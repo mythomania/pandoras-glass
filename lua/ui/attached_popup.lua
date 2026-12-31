@@ -53,19 +53,19 @@ AttachedPopup.__index = AttachedPopup
 local function add_slide_adjustments(adjust)
 	--: is(adjust, Optional(List(String)))
 	--: returns(List(String))
-	local out, has_x, has_y = {}, false, false --: is(out, List(String))
+	local slide_adjustments, has_x, has_y = {}, false, false --: is(slide_adjustments, List(String))
 	for i, name in ipairs(adjust or {}) do
-		out[i], has_x, has_y = name, has_x or name == "slide_x", has_y or name == "slide_y"
+		slide_adjustments[i], has_x, has_y = name, has_x or name == "slide_x", has_y or name == "slide_y"
 	end
-	if not has_x then out[#out + 1] = "slide_x" end
-	if not has_y then out[#out + 1] = "slide_y" end
-	return out
+	if not has_x then slide_adjustments[#slide_adjustments + 1] = "slide_x" end
+	if not has_y then slide_adjustments[#slide_adjustments + 1] = "slide_y" end
+	return slide_adjustments
 end
 
-local function create_popup_placement(placement, width, height, after)
-	--: is(placement, AttachedPopupPlacement); is(width, Number); is(height, Number); is(after, Number)
+local function create_popup_placement(placement, width, height, trailing_space_px)
+	--: is(placement, AttachedPopupPlacement); is(width, Number); is(height, Number); is(trailing_space_px, Number)
 	--: returns(popups.PopupPlacement)
-	return { reserved_right_px = ceil(after), rect = placement.anchor_rect, w = max(1, ceil(width)) + ceil(after), h = max(1, ceil(height)), anchor = placement.anchor, gravity = placement.gravity, dx = placement.offset_x, dy = placement.offset_y, constraint_adjustments = add_slide_adjustments(placement.constraint_adjustments), is_pointer_transparent = placement.is_pointer_transparent, grab = false, is_translucent = true }
+	return { reserved_right_px = ceil(trailing_space_px), rect = placement.anchor_rect, w = max(1, ceil(width)) + ceil(trailing_space_px), h = max(1, ceil(height)), anchor = placement.anchor, gravity = placement.gravity, dx = placement.offset_x, dy = placement.offset_y, constraint_adjustments = add_slide_adjustments(placement.constraint_adjustments), is_pointer_transparent = placement.is_pointer_transparent, grab = false, is_translucent = true }
 end
 
 -- Returns nil and an error message if the popup can't be opened.
@@ -75,46 +75,46 @@ function M.open(options)
 	--: is(options, AttachedPopupOptions)
 	--: returns(Optional(AttachedPopup), Optional(String))
 	local window = options.window
-	local wants = { w = 1, h = 1 }
+	local preferred_size = { w = 1, h = 1 }
 	-- w: the width that the popup keeps, in logical pixels, nil if it can change.
-	local held = { w = nil } --: is(held, { w = Optional(Number) })
+	local held_width = { w = nil } --: is(held_width, { w = Optional(Number) })
 	-- Gives the content its preferred size, regardless of the available space.
-	local arrange = { measure_intrinsic_widths = function(children)
+	local root_layout = { measure_intrinsic_widths = function(children)
 		local child = children.get_child(1)
 		return child:measure_intrinsic_widths()
-	end, place_children = function(children, room)
+	end, place_children = function(children, available_space)
 		local child = children.get_child(1)
 		local _, width = child:measure_intrinsic_widths()
 		local _, height = child:measure(width, nil)
 		child:set_position(0, 0)
-		return room.width, room.height or height
-	end } --: is(arrange, elements.LayoutManager)
+		return available_space.width, available_space.height or height
+	end } --: is(root_layout, elements.LayoutManager)
 	-- Records the preferred size of the content for the popup. If the popup keeps its width, wider content is clipped, because it would
 	-- otherwise extend into the space of what comes after the popup.
-	local cut = { measure_intrinsic_widths = function(children) return children.get_child(1):measure_intrinsic_widths() end, place_children = function(children, room)
+	local content_layout = { measure_intrinsic_widths = function(children) return children.get_child(1):measure_intrinsic_widths() end, place_children = function(children, available_space)
 		local child = children.get_child(1)
 		local narrow, width = child:measure_intrinsic_widths()
 		-- The logical pixels of the window are also those of the popup.
-		local most_w, most_h = window:get_available_size()
-		if most_w then width = max(narrow, min(width, most_w)) end
-		local w, height = child:measure(width, nil)
+		local max_width, max_height = window:get_available_size()
+		if max_width then width = max(narrow, min(width, max_width)) end
+		local content_width, height = child:measure(width, nil)
 		child:set_position(0, 0)
-		wants.w, wants.h = min(max(w, width), most_w or math.huge), min(height, most_h or math.huge)
-		return held.w or room.width, room.height or height
-	end } --: is(cut, elements.LayoutManager)
-	local inner = { discriminator = "group", layout_manager = cut, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { elements.create_part("near", options.create_content) } } --: is(inner, elements.Element)
+		preferred_size.w, preferred_size.h = min(max(content_width, width), max_width or math.huge), min(height, max_height or math.huge)
+		return held_width.w or available_space.width, available_space.height or height
+	end } --: is(content_layout, elements.LayoutManager)
+	local inner = { discriminator = "group", layout_manager = content_layout, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { elements.create_part("near", options.create_content) } } --: is(inner, elements.Element)
 	local ui = element_tree.new({ should_focus_first_element = false, person = options.user_preferences, ui_state = options.ui_state, width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = window.scale,
-		create_root_element = function() return { discriminator = "group", layout_manager = arrange, children = { inner } } end })
+		create_root_element = function() return { discriminator = "group", layout_manager = root_layout, children = { inner } } end })
 	ui:update()
-	local popup, error_message = window:open_popup(create_popup_placement(options.placement, wants.w * window.scale, wants.h * window.scale, 0))
+	local popup, error_message = window:open_popup(create_popup_placement(options.placement, preferred_size.w * window.scale, preferred_size.h * window.scale, 0))
 	if not popup then
 		-- Otherwise, what the content has read would keep notifying it, and the whole window would stay in memory.
 		ui:close()
 		return nil, error_message
 	end
-	local input = input_handlers.new(ui, options.now_ms, { set_text = options.copy_text, read_text = function(which, fn) window:read_clipboard_text(which, fn) end })
-	ui:resize(max(1, ceil(wants.w)), max(1, ceil(wants.h)), window.scale)
-	return setmetatable({ ui = ui, input = input, popup = popup, window = window, options = options, preferred_size = wants, w = wants.w, h = wants.h, placement = options.placement, trailing_space_px = 0, placement_requested_at_ms = options.now_ms(), is_closed = false, is_pointer_inside = false, held_width = held }, AttachedPopup)
+	local input = input_handlers.new(ui, options.now_ms, { set_text = options.copy_text, read_text = function(selection_name, callback) window:read_clipboard_text(selection_name, callback) end })
+	ui:resize(max(1, ceil(preferred_size.w)), max(1, ceil(preferred_size.h)), window.scale)
+	return setmetatable({ ui = ui, input = input, popup = popup, window = window, options = options, preferred_size = preferred_size, w = preferred_size.w, h = preferred_size.h, placement = options.placement, trailing_space_px = 0, placement_requested_at_ms = options.now_ms(), is_closed = false, is_pointer_inside = false, held_width = held_width }, AttachedPopup)
 end
 
 local function update_cursor(self)
@@ -133,27 +133,27 @@ function AttachedPopup:handle_event(event)
 	if event.discriminator == "drag" or event.discriminator == "touch_down" or event.discriminator == "touch_move" or event.discriminator == "touch_up" or event.discriminator == "touch_cancel" then return false end
 	if event.popup ~= popup then return false end
 	local left, top = popup:get_position()
-	local function told(what, x, y)
-		--: is(what, String); is(x, Number); is(y, Number)
+	local function report_pointer_event(event_type, x, y)
+		--: is(event_type, String); is(x, Number); is(y, Number)
 		--: returns(Boolean)
-		return on_pointer_event ~= nil and on_pointer_event(what, (left + x) / self.window.scale, (top + y) / self.window.scale, event)
+		return on_pointer_event ~= nil and on_pointer_event(event_type, (left + x) / self.window.scale, (top + y) / self.window.scale, event)
 	end
 	if event.discriminator == "popup_done" then self.is_closed = true
 	elseif event.discriminator == "resize" then self.ui:resize(popup.w / popup.scale, popup.h / popup.scale, popup.scale)
 	elseif event.discriminator == "pointer_move" then
 		local is_new = not self.is_pointer_inside
 		self.is_pointer_inside = true
-		if is_new then told("enter", event.x, event.y) end
-		if not told("move", event.x, event.y) then
+		if is_new then report_pointer_event("enter", event.x, event.y) end
+		if not report_pointer_event("move", event.x, event.y) then
 			input:move_pointer(event.x / popup.scale, event.y / popup.scale)
 			update_cursor(self)
 		end
 	elseif event.discriminator == "pointer_leave" then
 		self.is_pointer_inside = false
-		told("leave", 0, 0)
+		report_pointer_event("leave", 0, 0)
 		input:leave_window()
 	elseif event.discriminator == "pointer_button" then
-		if told(event.is_pressed and "press" or "release", event.x, event.y) then return true end
+		if report_pointer_event(event.is_pressed and "press" or "release", event.x, event.y) then return true end
 		local x, y, name = event.x / popup.scale, event.y / popup.scale, BUTTON_NAMES[event.button]
 		local modifiers = { device = "mouse", is_shift_pressed = event.shift, is_ctrl_pressed = event.ctrl, is_alt_pressed = event.alt, time_ms = event.time_ms } --: is(modifiers, input_handlers.PointerModifiers)
 		if name and event.is_pressed then input:press_button(x, y, name, modifiers) elseif name then input:release_button(x, y, name) end
@@ -192,15 +192,15 @@ function AttachedPopup:get_box()
 end
 
 -- Adds the areas of the window that are behind the backgrounds of the popup, for backdrop.backdrop_renderer.
-function AttachedPopup:add_backdrop_areas(out)
-	--: is(out, List(backdrop_renderer.BackdropArea))
+function AttachedPopup:add_backdrop_areas(backdrop_areas)
+	--: is(backdrop_areas, List(backdrop_renderer.BackdropArea))
 	--: returns()
 	local popup, wanted = self.popup, self.options.get_backdrop_effects()
 	if self.is_closed or #wanted == 0 or not popup:can_draw_frame() then return end
 	local left, top, scale = 0, 0, self.window.scale
 	left, top = popup:get_position()
 	for _, background in ipairs(self.ui:list_backgrounds()) do
-		out[#out + 1] = { x = left / scale + background.x, y = top / scale + background.y, width = background.width, height = background.height, corner_radius_px = min(background.corner_radius_px, background.width / 2, background.height / 2), effects = wanted }
+		backdrop_areas[#backdrop_areas + 1] = { x = left / scale + background.x, y = top / scale + background.y, width = background.width, height = background.height, corner_radius_px = min(background.corner_radius_px, background.width / 2, background.height / 2), effects = wanted }
 	end
 end
 
@@ -230,11 +230,11 @@ end
 -- Reserves space after the popup for others that follow it. In logical pixels. This space counts when the compositor moves the popup onto
 -- the screen, but it's empty and lets pointer events through. The popup with this space is never wider than the available size, so that
 -- others without space there are moved onto the screen separately.
-function AttachedPopup:set_trailing_space(by)
-	--: is(by, Number)
+function AttachedPopup:set_trailing_space(trailing_space_px)
+	--: is(trailing_space_px, Number)
 	--: returns()
-	if self.is_closed or self.trailing_space_px == by then return end
-	self.trailing_space_px = by
+	if self.is_closed or self.trailing_space_px == trailing_space_px then return end
+	self.trailing_space_px = trailing_space_px
 	self:set_placement(self.placement)
 end
 
@@ -253,9 +253,9 @@ function AttachedPopup:draw_if_changed()
 		for i, background in ipairs(ui:list_backgrounds()) do parts[i] = { x = background.x, y = background.y, w = background.width, h = background.height, corner_radius_px = background.corner_radius_px } end
 	end
 	if popup:set_background_blur(parts) then ui.tree_state.is_redraw_needed = true end
-	local list, changed = ui:create_frame()
-	if not list then return end
-	popup:present_frame(list, changed)
+	local display_list, changed_areas = ui:create_frame()
+	if not display_list then return end
+	popup:present_frame(display_list, changed_areas)
 	self.input:update_hover()
 	-- Another element may be under the pointer now.
 	if self.is_pointer_inside then update_cursor(self) end

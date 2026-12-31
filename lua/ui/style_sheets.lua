@@ -217,10 +217,10 @@ function M.merge_rules(rule, other_rule)
 	--: is(conditional_styles, List(ConditionalStyle)); is(rules, List(StyleRule))
 	if rule then rules[1] = rule end
 	if other_rule then rules[#rules + 1] = other_rule end
-	for _, part in ipairs(rules) do
-		apply_declarations(merged_rule, get_declarations(part))
-		merged_rule.should_show_all_options = part.should_show_all_options or merged_rule.should_show_all_options
-		for _, conditional_style in ipairs(part.conditional_styles or {}) do conditional_styles[#conditional_styles + 1] = conditional_style end
+	for _, applied_rule in ipairs(rules) do
+		apply_declarations(merged_rule, get_declarations(applied_rule))
+		merged_rule.should_show_all_options = applied_rule.should_show_all_options or merged_rule.should_show_all_options
+		for _, conditional_style in ipairs(applied_rule.conditional_styles or {}) do conditional_styles[#conditional_styles + 1] = conditional_style end
 	end
 	if #conditional_styles > 0 then merged_rule.conditional_styles = conditional_styles end
 	return merged_rule
@@ -315,45 +315,45 @@ function M.validate_rule(kind, rule)
 	--: is(declarations, List(ConditionalStyle))
 	for _, declaration in ipairs(rule.conditional_styles or {}) do declarations[#declarations + 1] = declaration end
 	local has_border, has_nine_patch, has_foreground, has_max_height = false, false, false, false
-	for _, w in ipairs(declarations) do
-		if ALWAYS_PRESENT_KINDS[kind] and (w.opacity or w.rotation_degrees or w.scale or w.blend_mode or w.clip_shape) then
+	for _, checked_declarations in ipairs(declarations) do
+		if ALWAYS_PRESENT_KINDS[kind] and (checked_declarations.opacity or checked_declarations.rotation_degrees or checked_declarations.scale or checked_declarations.blend_mode or checked_declarations.clip_shape) then
 			error(rule_name .. ": what is always there is always all there; what is in it can be turned, scaled, blended, cut or let through", 0)
 		end
-		if kind == "main" and (w.background_layers or w.opacity or w.rotation_degrees or w.scale or w.blend_mode or w.clip_shape) then
+		if kind == "main" and (checked_declarations.background_layers or checked_declarations.opacity or checked_declarations.rotation_degrees or checked_declarations.scale or checked_declarations.blend_mode or checked_declarations.clip_shape) then
 			error(rule_name .. ": a table that the page is about is as long as all its rows, of which only those that are seen are known; what lies behind can be said of the page", 0)
 		end
-		if (kind == "menu" or kind == "choices") and w.layout and w.layout.discriminator == "places" then
+		if (kind == "menu" or kind == "choices") and checked_declarations.layout and checked_declarations.layout.discriminator == "places" then
 			error(rule_name .. ": all that is in it has the same name, so it can't have places", 0)
 		end
-		if (kind == "menu" or kind == "dialog") and w.layout and w.layout.discriminator == "tiles" then
+		if (kind == "menu" or kind == "dialog") and checked_declarations.layout and checked_declarations.layout.discriminator == "tiles" then
 			error(rule_name .. ": it is as wide as what is in it, so how many columns there are would be a guess", 0)
 		end
-		if kind == "plane" and (w.layout or w.padding_inline_rem or w.padding_block_rem or w.padding_inline_start_rem or w.padding_inline_end_rem or w.padding_top_rem or w.padding_bottom_rem) then
+		if kind == "plane" and (checked_declarations.layout or checked_declarations.padding_inline_rem or checked_declarations.padding_block_rem or checked_declarations.padding_inline_start_rem or checked_declarations.padding_inline_end_rem or checked_declarations.padding_top_rem or checked_declarations.padding_bottom_rem) then
 			error(rule_name .. ": what is on a plane has its place there, up to the edge", 0)
 		end
-		if (kind == "mark" or kind == "draft") and (w.layout or w.min_width_rem or w.max_width_rem or w.min_height_rem or w.max_height_rem) then
+		if (kind == "mark" or kind == "draft") and (checked_declarations.layout or checked_declarations.min_width_rem or checked_declarations.max_width_rem or checked_declarations.min_height_rem or checked_declarations.max_height_rem) then
 			error(rule_name .. ": it is as large as it is on its plane, and at most a text is in it", 0)
 		end
-		if kind == "draft" and (w.padding_inline_rem or w.padding_block_rem or w.padding_inline_start_rem or w.padding_inline_end_rem or w.padding_top_rem or w.padding_bottom_rem) then
+		if kind == "draft" and (checked_declarations.padding_inline_rem or checked_declarations.padding_block_rem or checked_declarations.padding_inline_start_rem or checked_declarations.padding_inline_end_rem or checked_declarations.padding_top_rem or checked_declarations.padding_bottom_rem) then
 			error(rule_name .. ": it is as large as it is on its plane, and there is nothing in it", 0)
 		end
-		if (kind == "mark" or kind == "draft") and not w.ancestor_style_name and (w.is_focused or w.is_open or w.is_disabled) then
+		if (kind == "mark" or kind == "draft") and not checked_declarations.ancestor_style_name and (checked_declarations.is_focused or checked_declarations.is_open or checked_declarations.is_disabled) then
 			error(rule_name .. ": the keys are never there; the row of a mark has them, or the plane", 0)
 		end
-		if kind == "page" and (w.shadows or w.border_color or w.outline_color or w.corner_radius_rem) then
+		if kind == "page" and (checked_declarations.shadows or checked_declarations.border_color or checked_declarations.outline_color or checked_declarations.corner_radius_rem) then
 			error(rule_name .. ": the page has no edge that could have a shadow, a line, a ring or round corners", 0)
 		end
-		for i, layer in ipairs(w.background_layers or {}) do
+		for i, layer in ipairs(checked_declarations.background_layers or {}) do
 			if is_frame(layer) then
 				has_nine_patch = true
-				if i < #(w.background_layers or {}) then error(rule_name .. ": a frame is the last of what is behind", 0) end
+				if i < #(checked_declarations.background_layers or {}) then error(rule_name .. ": a frame is the last of what is behind", 0) end
 				if kind == "page" then error(rule_name .. ": the page has no edge that could have a frame", 0) end
 			end
 		end
-		for _, layer in ipairs(w.foreground_layers or {}) do
+		for _, layer in ipairs(checked_declarations.foreground_layers or {}) do
 			if is_frame(layer) then error(rule_name .. ": a frame lies behind", 0) end
 		end
-		has_border, has_foreground, has_max_height = has_border or w.border_color ~= nil, has_foreground or w.foreground_layers ~= nil, has_max_height or w.max_height_rem ~= nil
+		has_border, has_foreground, has_max_height = has_border or checked_declarations.border_color ~= nil, has_foreground or checked_declarations.foreground_layers ~= nil, has_max_height or checked_declarations.max_height_rem ~= nil
 	end
 	if has_nine_patch and has_border then error(rule_name .. ": a frame takes the place of the line", 0) end
 	if has_foreground and KINDS_WITHOUT_FOREGROUND[kind] then error(rule_name .. ": nothing can lie in front of a " .. kind, 0) end

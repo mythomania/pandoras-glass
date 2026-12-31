@@ -34,9 +34,9 @@ local max = math.max
 local FONT_SIZE_PX, HORIZONTAL_PADDING_PX, ICON_PADDING_PX = 14, 10, 5
 
 -- args: the fill color, the line color, the corner radius, the fill color under the pointer, and the color of the focus.
-local function draw_button_background(list, w, h, args, status)
-	list:round_rect(0, 0, w, h, args[3] or 0, status.is_hovered and args[4] or args[1], 1, args[2])
-	if status.is_focused and status.is_focused_by_keyboard then list:round_rect(2, 2, w - 4, h - 4, max(0, (args[3] or 0) - 2), nil, 1.5, args[5]) end
+local function draw_button_background(display_list, width, height, args, status)
+	display_list:round_rect(0, 0, width, height, args[3] or 0, status.is_hovered and args[4] or args[1], 1, args[2])
+	if status.is_focused and status.is_focused_by_keyboard then display_list:round_rect(2, 2, width - 4, height - 4, max(0, (args[3] or 0) - 2), nil, 1.5, args[5]) end
 end
 --: is(draw_button_background, elements.DrawFunction)
 
@@ -46,8 +46,8 @@ local TEXT_BUTTON_LAYOUT = { measure_intrinsic_widths = function(children)
 end, place_children = function(children)
 	local text = children.get_child(2)
 	local _, width = text:measure_intrinsic_widths()
-	local _, h = text:measure(width, nil)
-	local height, top = control_height.get_height_and_content_top(h)
+	local _, text_height = text:measure(width, nil)
+	local height, top = control_height.get_height_and_content_top(text_height)
 	text:set_position(HORIZONTAL_PADDING_PX, top)
 	children.get_child(1):measure(width + 2 * HORIZONTAL_PADDING_PX, height)
 	children.get_child(1):set_position(0, 0)
@@ -65,60 +65,60 @@ end } --: is(ICON_BUTTON_LAYOUT, elements.LayoutManager)
 local GAP_PX = 3
 local ROW_LAYOUT, ICON_AND_TEXT_LAYOUT = layout_functions.create_row_layout(GAP_PX), layout_functions.create_row_layout(6)
 -- Like ROW, but with a maximum width. Buttons that don't fit are cut off until the caller leaves them out.
-local function create_limited_row_layout(room, fits)
-	--: is(room, Number); is(fits, Function({ Number }, {}))
+local function create_limited_row_layout(max_width_px, on_visible_count_changed)
+	--: is(max_width_px, Number); is(on_visible_count_changed, Function({ Number }, {}))
 	--: returns(elements.LayoutManager)
 	return { measure_intrinsic_widths = function(children)
 		local narrow, width = ROW_LAYOUT.measure_intrinsic_widths(children)
-		return math.min(room, narrow), math.min(room, width)
-	end, place_children = function(children, within)
+		return math.min(max_width_px, narrow), math.min(max_width_px, width)
+	end, place_children = function(children, available_space)
 		local x, height, count = 0, 0, 0
 		for i = 1, children.count do
 			local child = children.get_child(i)
-			local _, own = child:measure_intrinsic_widths()
-			local width, h = child:measure(own, nil)
+			local _, preferred_width = child:measure_intrinsic_widths()
+			local width, child_height = child:measure(preferred_width, nil)
 			child:set_position(x, 0)
-			if x + width <= room then count, height = i, max(height, h) end
+			if x + width <= max_width_px then count, height = i, max(height, child_height) end
 			x = x + width + GAP_PX
 		end
-		if count < children.count then fits(count) end
-		return math.min(room, within.width, x - GAP_PX), height
+		if count < children.count then on_visible_count_changed(count) end
+		return math.min(max_width_px, available_space.width, x - GAP_PX), height
 	end }
 end
 
 function M.create_button_row(options)
 	--: is(options, ButtonRowOptions)
 	--: returns(elements.Element)
-	local colors, children, shows = options.colors, {}, options.button_content or "icon" --: is(children, List(elements.Element))
+	local colors, children, button_content = options.colors, {}, options.button_content or "icon" --: is(children, List(elements.Element))
 	for i, button in ipairs(options.buttons) do
-		local id, hint, is_on = button.id, button.shortcut_text, button.is_checked
+		local id, hint, is_checked = button.id, button.shortcut_text, button.is_checked
 		local text_color, halo = colors.text_color, colors.text_halo
 		if button.is_destructive then text_color, halo = colors.destructive_text_color, colors.destructive_text_halo end
 		local name = button.icon_name
-		local sign = name and shows ~= "label" and icons.create_icon_element(name, text_color, halo and halo.color or 0) or nil
-		local is_alone = sign ~= nil and shows == "icon"
+		local icon = name and button_content ~= "label" and icons.create_icon_element(name, text_color, halo and halo.color or 0) or nil
+		local is_alone = icon ~= nil and button_content == "icon"
 		if is_alone then hint = button.label .. (hint and " · " .. hint or "") end
 		if button.description then hint = (hint and hint .. "\n" or "") .. button.description end
 		local control = behaviors.create_button_control({ name = button.label, press = function() options.on_button_pressed(id) end }) --: is(control, controls.ControlProperties)
 		control.cursor_shape = "pointer"
-		if is_on ~= nil then control.role, control.checked_state = "radio", is_on and "true" or "false" end
+		if is_checked ~= nil then control.role, control.checked_state = "radio", is_checked and "true" or "false" end
 		if hint then
 			control.on_pointer_enter = function() options.on_hint_changed(hint) end
 			control.on_pointer_leave = function() options.on_hint_changed(nil) end
 		end
 		local text = { discriminator = "text", text = button.label, style = options.user_preferences.get_text_style(FONT_SIZE_PX), color = text_color, text_halo = halo, is_single_line = true } --: is(text, elements.Element)
 		local content = text --: is(content, elements.Element)
-		if sign and is_alone then content = sign
-		elseif sign then
-			local both = { sign, text } --: is(both, List(elements.Element))
-			content = { discriminator = "group", layout_manager = ICON_AND_TEXT_LAYOUT, children = both }
+		if icon and is_alone then content = icon
+		elseif icon then
+			local icon_and_text = { icon, text } --: is(icon_and_text, List(elements.Element))
+			content = { discriminator = "group", layout_manager = ICON_AND_TEXT_LAYOUT, children = icon_and_text }
 		end
 		children[i] = { discriminator = "group", key = id, control = control, layout_manager = is_alone and ICON_BUTTON_LAYOUT or TEXT_BUTTON_LAYOUT, children = {
-			{ discriminator = "drawing", width = 0, height = 0, draw = draw_button_background, draw_arguments = { is_on and colors.active_background_color or colors.background_color, is_on and (colors.active_border_color or colors.text_color) or colors.border_color, colors.corner_radius_px, colors.active_background_color, colors.text_color }, background_corner_radius = colors.corner_radius_px },
+			{ discriminator = "drawing", width = 0, height = 0, draw = draw_button_background, draw_arguments = { is_checked and colors.active_background_color or colors.background_color, is_checked and (colors.active_border_color or colors.text_color) or colors.border_color, colors.corner_radius_px, colors.active_background_color, colors.text_color }, background_corner_radius = colors.corner_radius_px },
 			content } }
 	end
-	local max_width_px, fits = options.max_width_px, options.on_visible_count_changed
-	return { discriminator = "group", key = options.label, control = { role = "toolbar", name = options.label }, layout_manager = max_width_px and fits and create_limited_row_layout(max_width_px, fits) or ROW_LAYOUT, children = children }
+	local max_width_px, on_visible_count_changed = options.max_width_px, options.on_visible_count_changed
+	return { discriminator = "group", key = options.label, control = { role = "toolbar", name = options.label }, layout_manager = max_width_px and on_visible_count_changed and create_limited_row_layout(max_width_px, on_visible_count_changed) or ROW_LAYOUT, children = children }
 end
 
 return M

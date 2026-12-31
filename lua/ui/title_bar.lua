@@ -6,14 +6,14 @@ local M = {}
 
 --: WrapInTitleBarFunction = Function({ elements.Element, Function({}, {}), String }, { elements.Element })
 
-local function draw_bar_background(list, w, h) list:fill(0, 0, w, h, 0xffdfe3ea) end
+local function draw_bar_background(display_list, width, height) display_list:fill(0, 0, width, height, 0xffdfe3ea) end
 --: is(draw_bar_background, elements.DrawFunction)
 
-local function draw_close_button(list, w, h, _, status)
-	if status.is_hovered then list:fill(0, 0, w, h, 0xffc3c9d4) end
-	local x, y = w / 2, h / 2
-	list:stroke({ x - 5, y - 5, x + 5, y + 5 }, 1.5, 0xff20242b)
-	list:stroke({ x - 5, y + 5, x + 5, y - 5 }, 1.5, 0xff20242b)
+local function draw_close_button(display_list, width, height, _, status)
+	if status.is_hovered then display_list:fill(0, 0, width, height, 0xffc3c9d4) end
+	local x, y = width / 2, height / 2
+	display_list:stroke({ x - 5, y - 5, x + 5, y + 5 }, 1.5, 0xff20242b)
+	display_list:stroke({ x - 5, y + 5, x + 5, y - 5 }, 1.5, 0xff20242b)
 end
 --: is(draw_close_button, elements.DrawFunction)
 

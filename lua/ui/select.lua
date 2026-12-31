@@ -78,20 +78,20 @@ local function handle_jump_key(self, key_event)
 	--: is(self, Select)
 	--: is(key_event, controls.Key)
 	--: returns(Boolean)
-	local asked, key, typed = self.o.source_queries, key_event.key_name, type_ahead.typed_text_from_key_event(key_event)
+	local source_queries, key_name, typed = self.o.source_queries, key_event.key_name, type_ahead.typed_text_from_key_event(key_event)
 	if typed == " " and not self.type_ahead:is_typing(key_event.time_ms) then typed = nil end
-	if key ~= "home" and key ~= "end" and not typed then return false end
+	if key_name ~= "home" and key_name ~= "end" and not typed then return false end
 	if not self.is_list_open then open_list(self) end
-	local function to(found)
-		--: is(found, Optional(String))
+	local function activate_found_key(found_key)
+		--: is(found_key, Optional(String))
 		--: returns()
-		set_active_key(self, found)
+		set_active_key(self, found_key)
 	end
-	if key == "home" then asked.find_key_at_delta(nil, 1, to)
-	elseif key == "end" then asked.find_key_at_delta(nil, huge, to)
+	if key_name == "home" then source_queries.find_key_at_delta(nil, 1, activate_found_key)
+	elseif key_name == "end" then source_queries.find_key_at_delta(nil, huge, activate_found_key)
 	elseif typed then
 		local text, later = self.type_ahead:add_typed_text(typed, key_event.time_ms)
-		asked.find_next_by_name_prefix(text, self.active_key, later, to)
+		source_queries.find_next_by_name_prefix(text, self.active_key, later, activate_found_key)
 	end
 	return true
 end
@@ -99,17 +99,17 @@ end
 -- Returns the control for the button, which must contain the element of the list.
 function Select:get_button_control()
 	--: returns(controls.ControlProperties)
-	local open, value, disabled = self:is_open(), self.o.get_selected_key(), self.o.is_disabled
+	local is_open, selected_key, is_disabled = self:is_open(), self.o.get_selected_key(), self.o.is_disabled
 	return {
-		is_disabled = disabled and disabled() or nil, role = "combobox", name = self.o.name, value_text = value and self.source.get_name(value) or "", is_focusable = true, popup_role = "listbox",
-		is_expanded = open,
+		is_disabled = is_disabled and is_disabled() or nil, role = "combobox", name = self.o.name, value_text = selected_key and self.source.get_name(selected_key) or "", is_focusable = true, popup_role = "listbox",
+		is_expanded = is_open,
 		press = function() open_list(self) end,
-		on_key = function(e)
-			if handle_jump_key(self, e) then return true end
-			if e.key_name ~= "enter" and e.text ~= " " and e.key_name ~= "down" and e.key_name ~= "up" then return false end
-			if e.is_repeat then return true end
+		on_key = function(key_event)
+			if handle_jump_key(self, key_event) then return true end
+			if key_event.key_name ~= "enter" and key_event.text ~= " " and key_event.key_name ~= "down" and key_event.key_name ~= "up" then return false end
+			if key_event.is_repeat then return true end
 			open_list(self)
-			if e.key_name == "up" then self.o.source_queries.find_key_at_delta(nil, 1, function(found) set_active_key(self, found) end) end
+			if key_event.key_name == "up" then self.o.source_queries.find_key_at_delta(nil, 1, function(found_key) set_active_key(self, found_key) end) end
 			return true
 		end,
 	}
@@ -122,25 +122,25 @@ function Select:get_list_control()
 	return {
 		role = "listbox", name = o.name, is_focusable = true, active_item_key = self.active_key, scroll_request_id = self.scroll_request_id, is_focus_requested = self.is_focus_requested,
 		-- While the list is open, it receives these keys even if the window uses them for something else.
-		should_capture_key = function(e) return e.key_name == "escape" or e.key_name == "enter" end,
+		should_capture_key = function(key_event) return key_event.key_name == "escape" or key_event.key_name == "enter" end,
 		item_selection = { is_multiple = false, list_selected_keys = function()
 			local value = o.get_selected_key()
 			return value and { value } or {}
 		end, set_selected_keys = function(keys) select_key(self, keys[1]) end },
-		on_focus_change = function(got)
-			if got then self.is_focus_requested = false end
+		on_focus_change = function(is_focused)
+			if is_focused then self.is_focus_requested = false end
 		end,
-		on_key = function(e)
-			local active, item_delta = self.active_key, e.item_delta
-			if handle_jump_key(self, e) then return true
-			elseif e.key_name == "tab" then
+		on_key = function(key_event)
+			local active, item_delta = self.active_key, key_event.item_delta
+			if handle_jump_key(self, key_event) then return true
+			elseif key_event.key_name == "tab" then
 				select_key(self, active)
 				return false
-			elseif e.key_name == "escape" then self:close()
-			elseif e.key_name == "enter" or e.text == " " or e.key_name == "up" and e.is_alt_pressed then
-				if not e.is_repeat then select_key(self, active) end
+			elseif key_event.key_name == "escape" then self:close()
+			elseif key_event.key_name == "enter" or key_event.text == " " or key_event.key_name == "up" and key_event.is_alt_pressed then
+				if not key_event.is_repeat then select_key(self, active) end
 			elseif item_delta then
-				o.source_queries.find_key_at_delta(active, item_delta, function(found) set_active_key(self, found) end)
+				o.source_queries.find_key_at_delta(active, item_delta, function(found_key) set_active_key(self, found_key) end)
 			else return false end
 			return true
 		end,

@@ -37,8 +37,8 @@ function M.new(options)
 	local copied = { clipboard = "", primary = "" }
 	--: is(copied, Map(String, String))
 	local input = input_handlers.new(ui, function() return clock.now_ms end, {
-		set_text = function(which, text) copied[which] = text end,
-		read_text = function(which, fn) fn(copied[which]) end,
+		set_text = function(selection_name, text) copied[selection_name] = text end,
+		read_text = function(selection_name, callback) callback(copied[selection_name]) end,
 	})
 	local self = setmetatable({ ui = ui, input = input, clock = clock, copied = copied, came = options.process_external_input, glyphs = options.glyphs,
 		surface = raster_painter.create_surface(options.memory, math.ceil(options.width * scale), math.ceil(options.height * scale)) }, TestWindow)
@@ -51,8 +51,8 @@ local function show(self)
 	--: returns()
 	self.ui.tree_state.ui_state:get_timer_queue():run_due_timers(self.clock.now_ms)
 	local function draw()
-		local list, changed = self.ui:create_frame()
-		if list then partial_redraw.redraw_rectangles(self.surface, list, changed, self.ui.tree_state.scale, self.glyphs, false) end
+		local display_list, changed_areas = self.ui:create_frame()
+		if display_list then partial_redraw.redraw_rectangles(self.surface, display_list, changed_areas, self.ui.tree_state.scale, self.glyphs, false) end
 	end
 	draw()
 	self.input:update_hover()
@@ -84,20 +84,20 @@ function TestWindow:advance_time(ms)
 	self:process_pending_changes()
 end
 
-local function search(node, role, name, seen)
+local function search(node, role, name, descriptions)
 	--: is(node, element_tree.Node)
 	--: is(role, String)
 	--: is(name, String)
-	--: is(seen, List(String))
+	--: is(descriptions, List(String))
 	--: returns(Optional(element_tree.Node))
 	if node.y == -math.huge then return nil end
 	local control = node.element.control
 	if control then
 		if control.role == role and control.name == name then return node end
-		seen[#seen + 1] = control.role .. " " .. (control.name or "")
+		descriptions[#descriptions + 1] = control.role .. " " .. (control.name or "")
 	end
 	for _, child in ipairs(node.children) do
-		local found = search(child, role, name, seen)
+		local found = search(child, role, name, descriptions)
 		if found then return found end
 	end
 	return nil
@@ -116,10 +116,10 @@ function TestWindow:get_node(role, name)
 	--: is(role, String)
 	--: is(name, String)
 	--: returns(element_tree.Node)
-	local seen = {}
-	--: is(seen, List(String))
-	return search(self.ui.root, role, name, seen)
-		or error("there is no " .. role .. " " .. name .. " but: " .. table.concat(seen, ", "), 0)
+	local descriptions = {}
+	--: is(descriptions, List(String))
+	return search(self.ui.root, role, name, descriptions)
+		or error("there is no " .. role .. " " .. name .. " but: " .. table.concat(descriptions, ", "), 0)
 end
 
 function TestWindow:press_at(x, y, modifiers)
@@ -197,8 +197,8 @@ function TestWindow:press_key(key, modifier_names)
 	--: is(key, String)
 	--: is(modifier_names, Optional(String))
 	--: returns(Boolean)
-	local held = modifier_names or ""
-	local ctrl, shift, alt = held:find("ctrl", 1, true) ~= nil, held:find("shift", 1, true) ~= nil, held:find("alt", 1, true) ~= nil
+	local held_modifiers = modifier_names or ""
+	local ctrl, shift, alt = held_modifiers:find("ctrl", 1, true) ~= nil, held_modifiers:find("shift", 1, true) ~= nil, held_modifiers:find("alt", 1, true) ~= nil
 	local text = key == "space" and " " or #key == 1 and not ctrl and not alt and key or nil
 	return send(self, key, text, shift, ctrl, alt)
 end
@@ -206,8 +206,8 @@ end
 function TestWindow:type_text(text)
 	--: is(text, String)
 	--: returns()
-	for c in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-		send(self, c, c, false, false, false)
+	for character in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+		send(self, character, character, false, false, false)
 	end
 end
 

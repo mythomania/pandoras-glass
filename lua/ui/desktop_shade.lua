@@ -1,7 +1,7 @@
 -- Watches whether the desktop uses a dark theme, with the settings portal that GNOME, KDE, Hyprland and others provide
 -- (org.freedesktop.portal.Settings). The key color-scheme is 1 for dark, 2 for light, and 0 for no preference.
 local bus_outcomes = require("services.bus_outcomes")
-local made = require("dbus.made.org_freedesktop_portal_Settings")
+local settings_portal = require("dbus.made.org_freedesktop_portal_Settings")
 local services = require("dbus.service")
 local values = require("dbus.variant_values")
 
@@ -27,16 +27,16 @@ function M.watch_dark_color_preference(portal_service, callback)
 	--: is(callback, Function({ Boolean }, {}))
 	--: returns(Function({}, {}))
 	local object, is_over = portal_service.object(PATH), false
-	local function tell(value)
+	local function report_value(value)
 		--: is(value, values.Value)
 		--: returns()
 		local number = number_in(value)
 		if number and not is_over then callback(number == DARK) end
 	end
-	local stop = made.hear.SettingChanged(object, function(setting_changed_signal)
-		if setting_changed_signal and setting_changed_signal.namespace == NAMESPACE and setting_changed_signal.key == KEY then tell(setting_changed_signal.value) end
+	local stop = settings_portal.hear.SettingChanged(object, function(setting_changed_signal)
+		if setting_changed_signal and setting_changed_signal.namespace == NAMESPACE and setting_changed_signal.key == KEY then report_value(setting_changed_signal.value) end
 	end)
-	made.call.Read(object, NAMESPACE, KEY, OPTIONS, function(read_answer) if read_answer then tell(read_answer.value) end end)
+	settings_portal.call.Read(object, NAMESPACE, KEY, OPTIONS, function(read_answer) if read_answer then report_value(read_answer.value) end end)
 	return function()
 		is_over = true
 		stop()

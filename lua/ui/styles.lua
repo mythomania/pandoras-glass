@@ -992,7 +992,7 @@ local function add_focus_styles(style_sheet, style_uses)
 	local focus_styles = {}
 	--: is(focus_styles, style_sheets.StyleSheet)
 	for name, rule in pairs(style_sheet) do focus_styles[name] = rule end
-	-- ring: the outline that replaces that of the browser, if the rule has none.
+	-- outline_color: the outline that replaces that of the browser, if the rule has none.
 	local function add_rule(name, rule, default_focus_style, outline_color)
 		--: is(name, String)
 		--: is(rule, style_sheets.StyleRule)

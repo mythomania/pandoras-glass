@@ -69,22 +69,22 @@ local KEYBOARD_EVENT_KEYS = { ctrl = "Control", alt = "Alt", shift = "Shift", su
 	space = "Space", up = "ArrowUp", down = "ArrowDown", left = "ArrowLeft", right = "ArrowRight", page_up = "PageUp",
 	page_down = "PageDown", home = "Home", ["end"] = "End", backspace = "Backspace", tab = "Tab", media_play = "MediaPlayPause", media_previous = "MediaTrackPrevious", media_next = "MediaTrackNext" }
 --: is(KEYBOARD_EVENT_KEYS, Map(String, String))
-for small, large in ("aA bB cC dD eE fF gG hH iI jJ kK lL mM nN oO pP qQ rR sS tT uU vV wW xX yY zZ"):gmatch("(%l)(%u)") do KEYBOARD_EVENT_KEYS[small] = large end
+for lowercase_letter, uppercase_letter in ("aA bB cC dD eE fF gG hH iI jJ kK lL mM nN oO pP qQ rR sS tT uU vV wW xX yY zZ"):gmatch("(%l)(%u)") do KEYBOARD_EVENT_KEYS[lowercase_letter] = uppercase_letter end
 for i = 1, 12 do KEYBOARD_EVENT_KEYS[("f%d"):format(i)] = ("F%d"):format(i) end
 
 -- Returns shortcuts in the format of aria-keyshortcuts: names from KeyboardEvent.key, with letters as on the keys.
 local function format_aria_shortcuts(keys)
 	--: is(keys, Optional(List(String)))
 	--: returns(String)
-	local out = {}
-	--: is(out, List(String))
+	local shortcuts_text = {}
+	--: is(shortcuts_text, List(String))
 	for i, key in ipairs(keys or {}) do
 		local parts = {}
 		--: is(parts, List(String))
 		for part in key:gmatch("[^+]+") do parts[#parts + 1] = KEYBOARD_EVENT_KEYS[part] or part end
-		out[i] = table.concat(parts, "+")
+		shortcuts_text[i] = table.concat(parts, "+")
 	end
-	return table.concat(out, " ")
+	return table.concat(shortcuts_text, " ")
 end
 
 local function create_text_node(text)
@@ -106,9 +106,9 @@ end
 local AttributeList = {}
 AttributeList.__index = AttributeList
 local function create_attribute_list()
-	local list = {}
-	--: is(list, List(Attribute))
-	return setmetatable({ list = list }, AttributeList)
+	local attributes = {}
+	--: is(attributes, List(Attribute))
+	return setmetatable({ list = attributes }, AttributeList)
 end
 -- Does nothing if the value is nil.
 function AttributeList:add(name, value)
@@ -157,11 +157,11 @@ local function create_field_element(writer, page_element, id)
 	--: is(page_element, page_description.FieldElement)
 	--: is(id, String)
 	--: returns(HtmlNode)
-	local all, text = create_attribute_list():add("id", id):add("class", format_class_names(page_element.style_rule, page_element.state_names)), page_element.text_field:get_text()
-	all:add_if("readonly", not page_element.text_field:is_editable())
-	if page_element.text_field.is_focus_requested then writer.focused_attributes = all end
-	if page_element.text_field:is_multiline() then return create_element("textarea", all:add("aria-label", page_element.accessible_name):add("data-letters", page_element.font_family).list, { create_text_node(text) }, { discriminator = "thing", page_element = page_element, id_prefix = writer.id_prefix }) end
-	local input = create_element("input", all:add("type", page_element.text_field.edited_text.password and "password" or page_element.is_search_field and "search" or "text"):add("aria-label", page_element.accessible_name):add("value", text):add("autocomplete", "off").list, {}, { discriminator = "thing", page_element = page_element, id_prefix = writer.id_prefix })
+	local attributes, text = create_attribute_list():add("id", id):add("class", format_class_names(page_element.style_rule, page_element.state_names)), page_element.text_field:get_text()
+	attributes:add_if("readonly", not page_element.text_field:is_editable())
+	if page_element.text_field.is_focus_requested then writer.focused_attributes = attributes end
+	if page_element.text_field:is_multiline() then return create_element("textarea", attributes:add("aria-label", page_element.accessible_name):add("data-letters", page_element.font_family).list, { create_text_node(text) }, { discriminator = "thing", page_element = page_element, id_prefix = writer.id_prefix }) end
+	local input = create_element("input", attributes:add("type", page_element.text_field.edited_text.password and "password" or page_element.is_search_field and "search" or "text"):add("aria-label", page_element.accessible_name):add("value", text):add("autocomplete", "off").list, {}, { discriminator = "thing", page_element = page_element, id_prefix = writer.id_prefix })
 	return page_element.is_search_field and create_element("search", {}, { input }) or input
 end
 
@@ -199,20 +199,20 @@ local function create_menu_element(writer, menu_items, accessible_name, menu_id,
 	--: is(menu_id, String)
 	--: is(outermost_menu_id, String)
 	--: returns(HtmlNode)
-	local html_nodes, first = {}, true
+	local html_nodes, is_first = {}, true
 	--: is(html_nodes, List(HtmlNode))
 	for _, item in ipairs(menu_items) do
 		if item.has_separator_above then html_nodes[#html_nodes + 1] = create_element("li", { { "role", "separator" } }, {}) end
-		local all, submenu_items, opens, inner = create_attribute_list():add("class", format_class_names(nil, item.state_names)):add("role", item.checked_state and "menuitemcheckbox" or "menuitem"):add("type", "button"), item.list_submenu_items, item.opened_dialog_key, menu_id .. "//" .. encode_key(item.key)
-		if item.checked_state then all:add("aria-checked", item.checked_state) end
-		if item.is_disabled then all:add("aria-disabled", "true")
-		elseif submenu_items then all:add("aria-haspopup", "menu"):add("popovertarget", inner)
-		elseif opens then all:add("command", "show-modal"):add("commandfor", format_dialog_id(writer.options, opens))
-		else all:add("popovertarget", outermost_menu_id):add("popovertargetaction", "hide") end
+		local attributes, submenu_items, opens, inner = create_attribute_list():add("class", format_class_names(nil, item.state_names)):add("role", item.checked_state and "menuitemcheckbox" or "menuitem"):add("type", "button"), item.list_submenu_items, item.opened_dialog_key, menu_id .. "//" .. encode_key(item.key)
+		if item.checked_state then attributes:add("aria-checked", item.checked_state) end
+		if item.is_disabled then attributes:add("aria-disabled", "true")
+		elseif submenu_items then attributes:add("aria-haspopup", "menu"):add("popovertarget", inner)
+		elseif opens then attributes:add("command", "show-modal"):add("commandfor", format_dialog_id(writer.options, opens))
+		else attributes:add("popovertarget", outermost_menu_id):add("popovertargetaction", "hide") end
 		-- The first item gets the focus when the menu opens, as in a window.
-		all:add_if("autofocus", first)
-		first = false
-		local children = { create_element("button", all.list, create_button_content(writer, item.text, nil, (submenu_items or item.checked_state) ~= nil), { discriminator = "item", item = item }) }
+		attributes:add_if("autofocus", is_first)
+		is_first = false
+		local children = { create_element("button", attributes.list, create_button_content(writer, item.text, nil, (submenu_items or item.checked_state) ~= nil), { discriminator = "item", item = item }) }
 		--: is(children, List(HtmlNode))
 		if submenu_items and not item.is_disabled then children[2] = create_menu_element(writer, submenu_items(), item.text, inner, outermost_menu_id) end
 		html_nodes[#html_nodes + 1] = create_element("li", { { "role", "none" } }, children)
@@ -247,27 +247,27 @@ function M.get_wave_shape(waveform)
 	for _, outline in ipairs(cached_wave_shapes) do
 		if outline.waveform == waveform then return outline.shape end
 	end
-	local columns, above, below = waveform.samples or {}, {}, {} --: is(above, List(String)); is(below, List(String))
-	local count = math.floor(#columns / 2)
-	local function percent(share)
-		--: is(share, Number)
+	local samples, top_points, bottom_points = waveform.samples or {}, {}, {} --: is(top_points, List(String)); is(bottom_points, List(String))
+	local count = math.floor(#samples / 2)
+	local function percent(fraction)
+		--: is(fraction, Number)
 		--: returns(String)
-		return math.floor(share * 1000 + 0.5) / 10 .. "%"
+		return math.floor(fraction * 1000 + 0.5) / 10 .. "%"
 	end
 	for i = 1, count do
 		local x = (i - 0.5) / count * waveform.known_fraction
 		if x > 1 then break end
-		local low, high = columns[2 * i - 1] or 0, columns[2 * i] or 0
-		above[#above + 1] = percent(x) .. " " .. percent(math.min(0.48, 0.5 - high / 254))
-		below[#below + 1] = percent(x) .. " " .. percent(math.max(0.52, 0.5 - low / 254))
+		local lowest_sample, highest_sample = samples[2 * i - 1] or 0, samples[2 * i] or 0
+		top_points[#top_points + 1] = percent(x) .. " " .. percent(math.min(0.48, 0.5 - highest_sample / 254))
+		bottom_points[#bottom_points + 1] = percent(x) .. " " .. percent(math.max(0.52, 0.5 - lowest_sample / 254))
 	end
 	local points = { "0% 48%" } --: is(points, List(String))
-	for _, point in ipairs(above) do points[#points + 1] = point end
+	for _, point in ipairs(top_points) do points[#points + 1] = point end
 	if waveform.known_fraction < 1 then points[#points + 1] = percent(waveform.known_fraction) .. " 48%" end
 	points[#points + 1] = "100% 48%"
 	points[#points + 1] = "100% 52%"
 	if waveform.known_fraction < 1 then points[#points + 1] = percent(waveform.known_fraction) .. " 52%" end
-	for i = #below, 1, -1 do points[#points + 1] = below[i] or "" end
+	for i = #bottom_points, 1, -1 do points[#points + 1] = bottom_points[i] or "" end
 	points[#points + 1] = "0% 52%"
 	local shape = "polygon(" .. table.concat(points, ", ") .. ")"
 	if #cached_wave_shapes >= 4 then table.remove(cached_wave_shapes, 1) end
@@ -279,20 +279,20 @@ end
 function M.format_plane_style(plane_element, get_picture_resource)
 	--: is(plane_element, page_description.PlaneElement); is(get_picture_resource, Optional(object_fit_css.GetPictureResource))
 	--: returns(String)
-	local plane, wide = plane_element.plane_view, ""
-	local inner = plane.fitted_area
-	if inner and plane.fit_mode then
-		local across, down = ("100cqw * %d / %d"):format(plane_element.content_width, math.max(1, math.floor(inner.width))), ("100cqh * %d / %d"):format(plane_element.content_width, math.max(1, math.floor(inner.height)))
-		if plane.fit_mode == "wide" then wide = "; --wide: calc(" .. across .. ")"
-		elseif plane.fit_mode == "original" then wide = ("; --wide: %dpx"):format(plane_element.content_width)
-		else wide = "; --wide: " .. (plane.fit_mode == "cover" and "max(" or "min(") .. (plane.fit_mode == "whole" and ("%dpx, "):format(plane_element.content_width) or "") .. across .. ", " .. down .. ")" end
-	elseif plane.fit_mode == "wide" then wide = "; --wide: 100%"
-	elseif plane.fit_mode == "all" then wide = ("; --wide: min(100cqw, 100cqh * %d / %d)"):format(plane_element.content_width, plane_element.content_height)
-	elseif plane.fit_mode == "cover" then wide = ("; scrollbar-width: none; --wide: max(100cqw, 100cqh * %d / %d)"):format(plane_element.content_width, plane_element.content_height)
-	elseif plane.fit_mode == "original" then wide = ("; --wide: %dpx"):format(plane_element.content_width)
-	elseif not plane.fit_mode then wide = ("; --wide: calc(%dpx * %d / 1000000)"):format(plane_element.content_width, math.floor(plane.scale * 1000000 + 0.5)) end
+	local plane, width_declaration = plane_element.plane_view, ""
+	local fitted_area = plane.fitted_area
+	if fitted_area and plane.fit_mode then
+		local width_for_view_width, width_for_view_height = ("100cqw * %d / %d"):format(plane_element.content_width, math.max(1, math.floor(fitted_area.width))), ("100cqh * %d / %d"):format(plane_element.content_width, math.max(1, math.floor(fitted_area.height)))
+		if plane.fit_mode == "wide" then width_declaration = "; --wide: calc(" .. width_for_view_width .. ")"
+		elseif plane.fit_mode == "original" then width_declaration = ("; --wide: %dpx"):format(plane_element.content_width)
+		else width_declaration = "; --wide: " .. (plane.fit_mode == "cover" and "max(" or "min(") .. (plane.fit_mode == "whole" and ("%dpx, "):format(plane_element.content_width) or "") .. width_for_view_width .. ", " .. width_for_view_height .. ")" end
+	elseif plane.fit_mode == "wide" then width_declaration = "; --wide: 100%"
+	elseif plane.fit_mode == "all" then width_declaration = ("; --wide: min(100cqw, 100cqh * %d / %d)"):format(plane_element.content_width, plane_element.content_height)
+	elseif plane.fit_mode == "cover" then width_declaration = ("; scrollbar-width: none; --wide: max(100cqw, 100cqh * %d / %d)"):format(plane_element.content_width, plane_element.content_height)
+	elseif plane.fit_mode == "original" then width_declaration = ("; --wide: %dpx"):format(plane_element.content_width)
+	elseif not plane.fit_mode then width_declaration = ("; --wide: calc(%dpx * %d / 1000000)"):format(plane_element.content_width, math.floor(plane.scale * 1000000 + 0.5)) end
 	-- While the user selects an area, touches draw instead of scrolling.
-	return ("--w: %d; --h: %d"):format(plane_element.content_width, plane_element.content_height) .. wide .. (plane:is_selecting_area() and "; touch-action: none" or "") .. (plane_element.background_images and get_picture_resource and "; " .. object_fit_css.format_background_declarations(plane_element.background_images, get_picture_resource) or "")
+	return ("--w: %d; --h: %d"):format(plane_element.content_width, plane_element.content_height) .. width_declaration .. (plane:is_selecting_area() and "; touch-action: none" or "") .. (plane_element.background_images and get_picture_resource and "; " .. object_fit_css.format_background_declarations(plane_element.background_images, get_picture_resource) or "")
 end
 
 -- Returns the `style` attribute that positions a box on a plane.
@@ -310,11 +310,11 @@ local function create_mark_element(plane_element, mark, id_prefix)
 	--: is(mark, zoomable_plane.PlaneMark)
 	--: is(id_prefix, String)
 	--: returns(HtmlNode)
-	local states, list = {}, plane_element.list_box
+	local states, list_box = {}, plane_element.list_box
 	--: is(states, List(String))
 	for i, state in ipairs(mark.state_names or {}) do states[i] = state end
 	-- ARIA has no equivalent, because the marks are hidden from screen readers.
-	if list and list.list_options.list_selection:is_key_selected(mark.key) then states[#states + 1] = "is-chosen" end
+	if list_box and list_box.list_options.list_selection:is_key_selected(mark.key) then states[#states + 1] = "is-chosen" end
 	return create_element("span", create_attribute_list():add("id", id_prefix .. encode_key(mark.key)):add("class", format_class_names(mark.style_rule, states)):add("style", format_plane_position(plane_element, { x = mark.x, y = mark.y, width = mark.width, height = mark.height })).list, mark.text and mark.text ~= "" and { create_text_node(mark.text) } or {})
 end
 
@@ -325,17 +325,17 @@ local function create_plane_element(writer, plane_element, attribute_list, eleme
 	--: is(element_origin, ElementOrigin)
 	--: is(id, String)
 	--: returns(HtmlNode)
-	local name, inside = plane_element.picture_name, {}
-	--: is(inside, List(HtmlNode))
+	local name, child_nodes = plane_element.picture_name, {}
+	--: is(child_nodes, List(HtmlNode))
 	if plane_element.plane_view.is_focus_requested then writer.focused_attributes = attribute_list end
 	local area = plane_element.plane_view:get_visible_selected_area()
 	local is_stepped = writer.options.is_picture_tiled
-	if name and is_stepped and is_stepped(name) then inside[1] = create_element("picture", {}, {}) elseif name then inside[1] = create_picture_element(writer, name, create_attribute_list(), "", nil) end
+	if name and is_stepped and is_stepped(name) then child_nodes[1] = create_element("picture", {}, {}) elseif name then child_nodes[1] = create_picture_element(writer, name, create_attribute_list(), "", nil) end
 	-- browser_client.planes draws the overlay in this element.
-	if plane_element.overlay then inside[#inside + 1] = create_element("svg", { { "aria-hidden", "true" } }, {}) end
-	for _, mark in ipairs(plane_element.marks or {}) do inside[#inside + 1] = create_mark_element(plane_element, mark, id .. "/") end
-	if area then inside[#inside + 1] = create_element("b", create_attribute_list():add("style", format_plane_position(plane_element, area)).list, {}) end
-	return create_element("figure", attribute_list:add("role", "group"):add("aria-label", plane_element.accessible_name):add("tabindex", "0"):add("style", M.format_plane_style(plane_element, writer.options.get_picture_resource)).list, { create_element("span", {}, inside) }, element_origin)
+	if plane_element.overlay then child_nodes[#child_nodes + 1] = create_element("svg", { { "aria-hidden", "true" } }, {}) end
+	for _, mark in ipairs(plane_element.marks or {}) do child_nodes[#child_nodes + 1] = create_mark_element(plane_element, mark, id .. "/") end
+	if area then child_nodes[#child_nodes + 1] = create_element("b", create_attribute_list():add("style", format_plane_position(plane_element, area)).list, {}) end
+	return create_element("figure", attribute_list:add("role", "group"):add("aria-label", plane_element.accessible_name):add("tabindex", "0"):add("style", M.format_plane_style(plane_element, writer.options.get_picture_resource)).list, { create_element("span", {}, child_nodes) }, element_origin)
 end
 
 local function create_row_element(writer, table_element, row_key, row_index)
@@ -344,53 +344,53 @@ local function create_row_element(writer, table_element, row_key, row_index)
 	--: is(row_key, String)
 	--: is(row_index, Number)
 	--: returns(HtmlNode)
-	local cells, list, states, before = {}, table_element.list_box, table_element.get_row_state_names, writer.id_prefix
+	local cells, list_box, get_row_state_names, outer_id_prefix = {}, table_element.list_box, table_element.get_row_state_names, writer.id_prefix
 	--: is(cells, List(HtmlNode))
-	local own = before .. encode_key(table_element.key) .. "/" .. encode_key(row_key)
+	local row_id = outer_id_prefix .. encode_key(table_element.key) .. "/" .. encode_key(row_key)
 	-- Tab moves to the active row, and not to each link in all rows.
-	writer.is_in_list = list ~= nil
+	writer.is_in_list = list_box ~= nil
 	for i, cell in ipairs(table_element.create_row_cells(row_key, writer.options.is_unseen or false)) do
 		local page_element = cell.page_element
-		writer.id_prefix = own .. "/" .. encode_key(cell.style_rule.name or "") .. "/"
+		writer.id_prefix = row_id .. "/" .. encode_key(cell.style_rule.name or "") .. "/"
 		cells[i] = create_element("td", create_attribute_list():add("class", format_class_names(cell.style_rule, cell.state_names)).list, page_element and writer.create_nodes(writer, page_element) or { create_text_node(cell.text or "") })
 	end
-	writer.id_prefix, writer.is_in_list = before, false
-	local all = create_attribute_list():add("id", own):add("class", format_class_names(table_element.row_style_rule, states and states(row_key))):add("aria-rowindex", ("%d"):format(row_index + 1)):add("draggable", table_element.is_row_draggable and "true" or nil)
-	if list then
-		local level = list.list_options.get_tree_position
+	writer.id_prefix, writer.is_in_list = outer_id_prefix, false
+	local attributes = create_attribute_list():add("id", row_id):add("class", format_class_names(table_element.row_style_rule, get_row_state_names and get_row_state_names(row_key))):add("aria-rowindex", ("%d"):format(row_index + 1)):add("draggable", table_element.is_row_draggable and "true" or nil)
+	if list_box then
+		local level = list_box.list_options.get_tree_position
 		if level then
-			local at, is_open = level(row_key)
-			if at then all:add("aria-level", ("%d"):format(at.depth)):add("aria-posinset", ("%d"):format(at.sibling_index)):add("aria-setsize", ("%d"):format(at.sibling_count)) end
-			if is_open ~= nil then all:add("aria-expanded", is_open and "true" or "false") end
+			local tree_position, is_open = level(row_key)
+			if tree_position then attributes:add("aria-level", ("%d"):format(tree_position.depth)):add("aria-posinset", ("%d"):format(tree_position.sibling_index)):add("aria-setsize", ("%d"):format(tree_position.sibling_count)) end
+			if is_open ~= nil then attributes:add("aria-expanded", is_open and "true" or "false") end
 		end
-		all:add("aria-selected", list.list_options.list_selection:is_key_selected(row_key) and "true" or "false"):add("tabindex", list.list_options.list_selection.active_key == row_key and "0" or "-1")
+		attributes:add("aria-selected", list_box.list_options.list_selection:is_key_selected(row_key) and "true" or "false"):add("tabindex", list_box.list_options.list_selection.active_key == row_key and "0" or "-1")
 	end
-	return create_element("tr", all.list, cells, { discriminator = "row", table = table_element, id = row_key, id_prefix = before })
+	return create_element("tr", attributes.list, cells, { discriminator = "row", table = table_element, id = row_key, id_prefix = outer_id_prefix })
 end
 
 local function create_table_nodes(writer, table_element)
 	--: is(writer, MarkupWriter)
 	--: is(table_element, page_description.TableElement)
 	--: returns(List(HtmlNode))
-	local heads, rows, count, list = {}, {}, table_element.item_source.count_items(), table_element.list_box
-	--: is(heads, List(HtmlNode))
+	local header_cells, rows, row_count, list_box = {}, {}, table_element.item_source.count_items(), table_element.list_box
+	--: is(header_cells, List(HtmlNode))
 	--: is(rows, List(HtmlNode))
-	for i, column in ipairs(table_element.columns) do heads[i] = create_element("th", { { "scope", "col" } }, { create_text_node(column.name) }) end
-	local own, reached, visible_rows, to = writer.id_prefix .. encode_key(table_element.key), false, writer.options.get_visible_rows(table_element)
-	for i = visible_rows, math.min(count, to) do
+	for i, column in ipairs(table_element.columns) do header_cells[i] = create_element("th", { { "scope", "col" } }, { create_text_node(column.name) }) end
+	local table_id, has_active_row, first_visible_row, last_visible_row = writer.id_prefix .. encode_key(table_element.key), false, writer.options.get_visible_rows(table_element)
+	for i = first_visible_row, math.min(row_count, last_visible_row) do
 		local id = table_element.item_source.find_key_at(i)
 		if id then
 			rows[#rows + 1] = create_row_element(writer, table_element, id, i)
-			reached = reached or list ~= nil and list.list_options.list_selection.active_key == id
+			has_active_row = has_active_row or list_box ~= nil and list_box.list_options.list_selection.active_key == id
 		end
 	end
-	local all = create_attribute_list():add("id", own):add("class", format_class_names(table_element.style_rule, table_element.state_names)):add("role", list and (list.list_options.get_tree_position and "treegrid" or "grid") or nil):add("aria-label", table_element.accessible_name)
-		:add("aria-multiselectable", list and "true" or nil):add("aria-rowcount", ("%d"):format(count + 1))
+	local attributes = create_attribute_list():add("id", table_id):add("class", format_class_names(table_element.style_rule, table_element.state_names)):add("role", list_box and (list_box.list_options.get_tree_position and "treegrid" or "grid") or nil):add("aria-label", table_element.accessible_name)
+		:add("aria-multiselectable", list_box and "true" or nil):add("aria-rowcount", ("%d"):format(row_count + 1))
 	local keys = format_aria_shortcuts(table_element.shortcuts)
 	-- Tab moves to the active row, or to the whole table if the page doesn't contain that row.
-	all:add("aria-keyshortcuts", keys ~= "" and keys or nil):add("tabindex", list and (reached and "-1" or "0") or nil)
-	return create_nodes_with_menu(writer, create_element("table", all.list, { create_element("thead", {}, { create_element("tr", {}, heads) }), create_element("tbody", {}, rows) }, { discriminator = "thing", page_element = table_element, id_prefix = writer.id_prefix }),
-		table_element.list_menu_items, table_element.accessible_name, own)
+	attributes:add("aria-keyshortcuts", keys ~= "" and keys or nil):add("tabindex", list_box and (has_active_row and "-1" or "0") or nil)
+	return create_nodes_with_menu(writer, create_element("table", attributes.list, { create_element("thead", {}, { create_element("tr", {}, header_cells) }), create_element("tbody", {}, rows) }, { discriminator = "thing", page_element = table_element, id_prefix = writer.id_prefix }),
+		table_element.list_menu_items, table_element.accessible_name, table_id)
 end
 
 local function create_child_nodes(writer, page_elements, id_prefix)
@@ -402,7 +402,7 @@ local function create_child_nodes(writer, page_elements, id_prefix)
 	--: is(html_nodes, List(HtmlNode))
 	writer.id_prefix = id_prefix
 	for _, child in ipairs(page_elements) do
-		for _, piece in ipairs(writer.create_nodes(writer, child)) do html_nodes[#html_nodes + 1] = piece end
+		for _, child_node in ipairs(writer.create_nodes(writer, child)) do html_nodes[#html_nodes + 1] = child_node end
 	end
 	writer.id_prefix = outer
 	return html_nodes
@@ -428,14 +428,14 @@ local function create_choice_element(writer, choice_element, id)
 	--: is(choice_element, page_description.SingleChoiceElement)
 	--: is(id, String)
 	--: returns(HtmlNode)
-	local source, children, all = choice_element.item_source, {}, create_attribute_list():add("id", id):add("class", format_class_names(choice_element.style_rule, choice_element.state_names))
+	local source, children, attributes = choice_element.item_source, {}, create_attribute_list():add("id", id):add("class", format_class_names(choice_element.style_rule, choice_element.state_names))
 	--: is(children, List(HtmlNode))
 	if page_description.shows_all_options(choice_element, writer.style_sheet) then
 		for i = 1, source.count_items() do
 			local key = source.find_key_at(i)
 			if key then children[#children + 1] = create_checkbox_element(create_attribute_list(), nil, source.get_name(key), key == choice_element.selected_key, choice_element.is_disabled, id, key, { discriminator = "one", choice_element = choice_element, key = key }, nil) end
 		end
-		return create_element("fieldset", all:add("role", "radiogroup"):add("aria-label", choice_element.accessible_name):add_if("disabled", choice_element.is_disabled).list, children, { discriminator = "thing", page_element = choice_element, id_prefix = writer.id_prefix })
+		return create_element("fieldset", attributes:add("role", "radiogroup"):add("aria-label", choice_element.accessible_name):add_if("disabled", choice_element.is_disabled).list, children, { discriminator = "thing", page_element = choice_element, id_prefix = writer.id_prefix })
 	end
 	-- Otherwise, the browser would select the first option.
 	if not choice_element.selected_key then children[1] = create_element("option", { { "value", "" }, { "hidden", "" }, { "selected", "" } }, {}) end
@@ -447,7 +447,7 @@ local function create_choice_element(writer, choice_element, id)
 			children[#children + 1] = create_element("option", key == choice_element.selected_key and { value, { "selected", "" } } or { value }, { create_text_node(source.get_name(key)) })
 		end
 	end
-	return create_element("select", all:add("aria-label", choice_element.accessible_name):add_if("disabled", choice_element.is_disabled).list, children, { discriminator = "thing", page_element = choice_element, id_prefix = writer.id_prefix })
+	return create_element("select", attributes:add("aria-label", choice_element.accessible_name):add_if("disabled", choice_element.is_disabled).list, children, { discriminator = "thing", page_element = choice_element, id_prefix = writer.id_prefix })
 end
 
 local function create_nodes_from_page_element(writer, page_element)
@@ -455,76 +455,76 @@ local function create_nodes_from_page_element(writer, page_element)
 	--: is(page_element, page_description.PageElement)
 	--: returns(List(HtmlNode))
 	local id = writer.id_prefix .. encode_key(page_element.key)
-	local all, from = create_attribute_list():add("id", id):add("class", format_class_names(page_element.style_rule, page_element.state_names)), { discriminator = "thing", page_element = page_element, id_prefix = writer.id_prefix }
-	--: is(from, ElementOrigin)
-	if page_element.discriminator == "heading" then return { create_element("h1", all.list, { create_text_node(page_element.text) }, from) }
+	local attributes, origin = create_attribute_list():add("id", id):add("class", format_class_names(page_element.style_rule, page_element.state_names)), { discriminator = "thing", page_element = page_element, id_prefix = writer.id_prefix }
+	--: is(origin, ElementOrigin)
+	if page_element.discriminator == "heading" then return { create_element("h1", attributes.list, { create_text_node(page_element.text) }, origin) }
 	elseif page_element.discriminator == "text" then
 		local progress = page_element.progress
 		if progress then
-			all:add("role", "progressbar"):add("aria-label", page_element.accessible_name):add("aria-valuenow", ("%d"):format(math.floor(progress * 100))):add("aria-valuetext", page_element.text)
-		else all:add("role", page_element.live_region_politeness) end
-		return { create_element(page_element.font_family == "fixed" and "pre" or "p", all.list, { create_text_node(page_element.text) }, from) }
-	elseif page_element.discriminator == "picture" then return { create_picture_element(writer, page_element.picture_name, all, page_element.alternative_text, from) }
+			attributes:add("role", "progressbar"):add("aria-label", page_element.accessible_name):add("aria-valuenow", ("%d"):format(math.floor(progress * 100))):add("aria-valuetext", page_element.text)
+		else attributes:add("role", page_element.live_region_politeness) end
+		return { create_element(page_element.font_family == "fixed" and "pre" or "p", attributes.list, { create_text_node(page_element.text) }, origin) }
+	elseif page_element.discriminator == "picture" then return { create_picture_element(writer, page_element.picture_name, attributes, page_element.alternative_text, origin) }
 	elseif page_element.discriminator == "link" then
 		if not page_description.is_allowed_link_url(page_element.target_url) then error("a link can't lead to " .. page_element.target_url, 0) end
-		return { create_element("a", all:add("tabindex", writer.is_in_list and "-1" or nil):add("href", page_element.target_url):add("aria-label", page_element.accessible_name ~= page_element.text and page_element.accessible_name or nil).list, create_button_content(writer, page_element.text, page_element.picture_name, false), from) }
+		return { create_element("a", attributes:add("tabindex", writer.is_in_list and "-1" or nil):add("href", page_element.target_url):add("aria-label", page_element.accessible_name ~= page_element.text and page_element.accessible_name or nil).list, create_button_content(writer, page_element.text, page_element.picture_name, false), origin) }
 	elseif page_element.discriminator == "button" then
 		local keys, items, opens, closes = format_aria_shortcuts(page_element.shortcuts), page_element.list_menu_items, page_element.opened_dialog_key, page_element.closed_dialog_key
-		all:add("type", "button"):add("tabindex", writer.is_in_list and "-1" or nil):add_if("disabled", page_element.is_disabled):add("aria-label", page_element.accessible_name ~= page_element.text and page_element.accessible_name or nil):add("title", page_element.text == "" and page_element.accessible_name or nil):add("aria-keyshortcuts", keys ~= "" and keys or nil)
-		if items then all:add("aria-haspopup", "menu"):add("popovertarget", "menu:" .. id)
-		elseif opens then all:add("command", "show-modal"):add("commandfor", format_dialog_id(writer.options, opens))
-		elseif closes then all:add("command", "close"):add("commandfor", format_dialog_id(writer.options, closes)) end
-		return create_nodes_with_menu(writer, create_element("button", all.list, create_button_content(writer, page_element.text, page_element.picture_name, items ~= nil), from), items, page_element.accessible_name or page_element.text, id)
+		attributes:add("type", "button"):add("tabindex", writer.is_in_list and "-1" or nil):add_if("disabled", page_element.is_disabled):add("aria-label", page_element.accessible_name ~= page_element.text and page_element.accessible_name or nil):add("title", page_element.text == "" and page_element.accessible_name or nil):add("aria-keyshortcuts", keys ~= "" and keys or nil)
+		if items then attributes:add("aria-haspopup", "menu"):add("popovertarget", "menu:" .. id)
+		elseif opens then attributes:add("command", "show-modal"):add("commandfor", format_dialog_id(writer.options, opens))
+		elseif closes then attributes:add("command", "close"):add("commandfor", format_dialog_id(writer.options, closes)) end
+		return create_nodes_with_menu(writer, create_element("button", attributes.list, create_button_content(writer, page_element.text, page_element.picture_name, items ~= nil), origin), items, page_element.accessible_name or page_element.text, id)
 	elseif page_element.discriminator == "range" then
 		-- With a maximum of 100, an arrow key changes the value by 1 in every browser.
-		all:add("type", "range"):add("tabindex", writer.is_in_list and "-1" or nil):add("min", "0"):add("max", "100"):add("step", "any"):add("value", ("%d"):format(math.floor(page_element.value * 100)))
+		attributes:add("type", "range"):add("tabindex", writer.is_in_list and "-1" or nil):add("min", "0"):add("max", "100"):add("step", "any"):add("value", ("%d"):format(math.floor(page_element.value * 100)))
 		-- The CSS clips the track with --wave and colors it up to --at.
 		local wave = page_element.waveform
-		if wave and wave.samples then all:add("data-wave", "1"):add("style", "--at: " .. math.floor(page_element.value * 1000 + 0.5) / 10 .. "%; --wave: " .. M.get_wave_shape(wave)) end
-		return { create_element("input", all:add("aria-label", page_element.accessible_name):add("aria-valuetext", page_element.value_text):add_if("disabled", page_element.is_disabled).list, {}, from) }
+		if wave and wave.samples then attributes:add("data-wave", "1"):add("style", "--at: " .. math.floor(page_element.value * 1000 + 0.5) / 10 .. "%; --wave: " .. M.get_wave_shape(wave)) end
+		return { create_element("input", attributes:add("aria-label", page_element.accessible_name):add("aria-valuetext", page_element.value_text):add_if("disabled", page_element.is_disabled).list, {}, origin) }
 	elseif page_element.discriminator == "meter" then
 		-- The CSS fills it up to --at.
-		local share = math.max(0, math.min(1, page_element.value))
-		all:add("role", "meter"):add("aria-label", page_element.accessible_name):add("aria-valuemin", "0"):add("aria-valuemax", "100"):add("aria-valuenow", ("%d"):format(math.floor(share * 100 + 0.5))):add("aria-valuetext", page_element.value_text)
-		return { create_element("span", all:add("style", "--at: " .. math.floor(share * 1000 + 0.5) / 10 .. "%").list, {}, from) }
+		local fraction = math.max(0, math.min(1, page_element.value))
+		attributes:add("role", "meter"):add("aria-label", page_element.accessible_name):add("aria-valuemin", "0"):add("aria-valuemax", "100"):add("aria-valuenow", ("%d"):format(math.floor(fraction * 100 + 0.5))):add("aria-valuetext", page_element.value_text)
+		return { create_element("span", attributes:add("style", "--at: " .. math.floor(fraction * 1000 + 0.5) / 10 .. "%").list, {}, origin) }
 	elseif page_element.discriminator == "field" then return { create_field_element(writer, page_element, id) }
 	elseif page_element.discriminator == "check" then
 		local states = {}
 		--: is(states, List(String))
 		if page_element.checked_state == "mixed" then states[1] = "mixed" end
 		for _, state in ipairs(page_element.state_names or {}) do states[#states + 1] = state end
-		return { create_checkbox_element(create_attribute_list():add("id", id):add("class", format_class_names(page_element.style_rule, states)), states, page_element.text, page_element.checked_state == "true", page_element.is_disabled, nil, nil, from, page_element.accessible_name) }
+		return { create_checkbox_element(create_attribute_list():add("id", id):add("class", format_class_names(page_element.style_rule, states)), states, page_element.text, page_element.checked_state == "true", page_element.is_disabled, nil, nil, origin, page_element.accessible_name) }
 	elseif page_element.discriminator == "one_of" then return { create_choice_element(writer, page_element, id) }
 	elseif page_element.discriminator == "unfold" then
 		local children = { create_element("summary", {}, { create_element("span", {}, { create_text_node(page_element.text) }) }) }
 		--: is(children, List(HtmlNode))
 		local outer = writer.id_prefix
 		writer.id_prefix = id .. "/"
-		for _, piece in ipairs(writer.create_nodes(writer, page_element.content)) do children[#children + 1] = piece end
+		for _, child_node in ipairs(writer.create_nodes(writer, page_element.content)) do children[#children + 1] = child_node end
 		writer.id_prefix = outer
-		return { create_element("details", all:add_if("open", page_element.is_open).list, children, from) }
+		return { create_element("details", attributes:add_if("open", page_element.is_open).list, children, origin) }
 	elseif page_element.discriminator == "group" then
-		local menu, before = page_element.list_menu_items, id .. "/"
+		local menu, menu_id_prefix = page_element.list_menu_items, id .. "/"
 		if page_element.key == "" then
 			if menu then error("a group with a menu needs a key", 0) end
-			all, before = create_attribute_list():add("class", format_class_names(page_element.style_rule, page_element.state_names)), writer.id_prefix
+			attributes, menu_id_prefix = create_attribute_list():add("class", format_class_names(page_element.style_rule, page_element.state_names)), writer.id_prefix
 		end
-		return create_nodes_with_menu(writer, create_element(page_element.is_navigation and "nav" or "div", all:add("role", (page_element.accessible_name or menu) and not page_element.is_navigation and "group" or nil):add("aria-label", page_element.accessible_name):add("tabindex", menu and "0" or nil).list,
-			create_child_nodes(writer, page_element.children, before), from), menu, page_element.accessible_name or "", id)
-	elseif page_element.discriminator == "plane" then return { create_plane_element(writer, page_element, all, from, id) }
+		return create_nodes_with_menu(writer, create_element(page_element.is_navigation and "nav" or "div", attributes:add("role", (page_element.accessible_name or menu) and not page_element.is_navigation and "group" or nil):add("aria-label", page_element.accessible_name):add("tabindex", menu and "0" or nil).list,
+			create_child_nodes(writer, page_element.children, menu_id_prefix), origin), menu, page_element.accessible_name or "", id)
+	elseif page_element.discriminator == "plane" then return { create_plane_element(writer, page_element, attributes, origin, id) }
 	elseif page_element.discriminator == "document" then
 		local documents, is_drawn, is_written = writer.options.get_document_url, writer.options.is_canvas_document, writer.options.is_script_document
 		-- A document without a name is a picture of what is named beside it.
-		if is_written and is_written(page_element.document_name) and page_element.accessible_name == "" then return { create_element("div", all:add("role", "document"):add("aria-hidden", "true").list, {}, from) } end
-		if is_written and is_written(page_element.document_name) then return { create_element("div", all:add("role", "document"):add("aria-label", page_element.accessible_name):add("tabindex", "0").list, {}, from) } end
-		if is_drawn and is_drawn(page_element.document_name) then return { create_element("canvas", all:add("role", "img"):add("aria-label", page_element.accessible_name):add("tabindex", "0").list, {}, from) } end
+		if is_written and is_written(page_element.document_name) and page_element.accessible_name == "" then return { create_element("div", attributes:add("role", "document"):add("aria-hidden", "true").list, {}, origin) } end
+		if is_written and is_written(page_element.document_name) then return { create_element("div", attributes:add("role", "document"):add("aria-label", page_element.accessible_name):add("tabindex", "0").list, {}, origin) } end
+		if is_drawn and is_drawn(page_element.document_name) then return { create_element("canvas", attributes:add("role", "img"):add("aria-label", page_element.accessible_name):add("tabindex", "0").list, {}, origin) } end
 		if not documents then error("nobody has said where the document " .. page_element.document_name .. " is", 0) end
 		if page_element.style_rule then error("the document " .. page_element.document_name .. " looks as it says itself, not as a look does", 0) end
 		local address = documents(page_element.document_name)
 		-- Another server could return anything.
 		if address:find("^[/\\][/\\]") or address:find("^[%w+.-]*:") or address:find("[%z\1-\32]") then error("a document has to be on the same server, not at " .. address, 0) end
 		-- The sandbox prevents scripts in the document from running.
-		return { create_element("iframe", all:add("src", address):add("title", page_element.accessible_name):add("sandbox", "allow-same-origin"):add("referrerpolicy", "no-referrer").list, {}, from) }
+		return { create_element("iframe", attributes:add("src", address):add("title", page_element.accessible_name):add("sandbox", "allow-same-origin"):add("referrerpolicy", "no-referrer").list, {}, origin) }
 	else return create_table_nodes(writer, page_element) end
 end
 
@@ -563,12 +563,12 @@ function M.create_body_nodes(page, options)
 	--: is(page, page_description.Page)
 	--: is(options, MarkupOptions)
 	--: returns(List(HtmlNode))
-	local writer, before = create_writer(page, options, ""), options.id_prefix or ""
+	local writer, id_prefix = create_writer(page, options, ""), options.id_prefix or ""
 	-- An HTML document can only have one <main>.
-	local html_nodes = { create_element("header", {}, create_child_nodes(writer, page.header_elements, before)), create_element(before == "" and "main" or "section", {}, create_child_nodes(writer, { page.main_element }, before .. "main:")) }
+	local html_nodes = { create_element("header", {}, create_child_nodes(writer, page.header_elements, id_prefix)), create_element(id_prefix == "" and "main" or "section", {}, create_child_nodes(writer, { page.main_element }, id_prefix .. "main:")) }
 	--: is(html_nodes, List(HtmlNode))
 	local side = page_description.get_sidebar(page)
-	if side then html_nodes[#html_nodes + 1] = create_element("aside", {}, create_child_nodes(writer, { side }, before .. "side:")) end
+	if side then html_nodes[#html_nodes + 1] = create_element("aside", {}, create_child_nodes(writer, { side }, id_prefix .. "side:")) end
 	for _, dialog in ipairs(page.dialogs or {}) do
 		html_nodes[#html_nodes + 1] = create_element("dialog", create_attribute_list():add("id", format_dialog_id(options, dialog.key)):add("class", format_class_names(dialog.style_rule, dialog.state_names)):add("aria-label", dialog.accessible_name):add_if("open", dialog.is_open).list,
 			create_child_nodes(writer, dialog.children, format_dialog_id(options, dialog.key) .. "/"), { discriminator = "dialog", dialog = dialog })

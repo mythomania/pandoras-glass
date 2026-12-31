@@ -75,38 +75,38 @@ function M.new(options, saved_state, linked_field)
 	--: is(options, TextFieldOptions)
 	--: is(saved_state, Optional(SavedFieldState))
 	--: returns(Field)
-	local before = nil
-	--: is(before, Optional(text_edit.SavedTextState))
+	local saved_text_state = nil
+	--: is(saved_text_state, Optional(text_edit.SavedTextState))
 	if saved_state then
-		before = { content = saved_state.content, anchor = saved_state.anchor, caret = saved_state.caret, affinity = saved_state.affinity, undo_stack = saved_state.undo_stack, redo_stack = saved_state.redo_stack }
+		saved_text_state = { content = saved_state.content, anchor = saved_state.anchor, caret = saved_state.caret, affinity = saved_state.affinity, undo_stack = saved_state.undo_stack, redo_stack = saved_state.redo_stack }
 	end
 	local other_field = linked_field
-	local on = other_field and other_field.edited_text:twin() or text_edit.new({ text = options.text, content = options.content, password = options.is_password, multiline = options.is_multiline, can_change = options.is_editable, now_ms = options.now_ms, saved_state = before })
-	local together = other_field and other_field.linked_fields or {} --: is(together, List(Field))
+	local edited_text = other_field and other_field.edited_text:twin() or text_edit.new({ text = options.text, content = options.content, password = options.is_password, multiline = options.is_multiline, can_change = options.is_editable, now_ms = options.now_ms, saved_state = saved_text_state })
+	local linked_fields = other_field and other_field.linked_fields or {} --: is(linked_fields, List(Field))
 	local coloring = nil
 	--: is(coloring, Optional(live_highlighting.Coloring))
 	local code = nil
 	--: is(code, Optional(CodeOptions))
 	local comparison = nil
 	--: is(comparison, Optional(text_comparisons.Comparison))
-	local marks, stop_marking = nil, nil --: is(marks, Optional(text_comparisons.Comparison)); is(stop_marking, Optional(Function({}, {})))
+	local change_marks, cancel_change_marking = nil, nil --: is(change_marks, Optional(text_comparisons.Comparison)); is(cancel_change_marking, Optional(Function({}, {})))
 	local folding = nil
 	--: is(folding, Optional(text_folding.Folding))
-	local opens = nil --: is(opens, Optional(Function({}, { Boolean })))
-	local worn, finds, begins = nil, nil, nil --: is(begins, Optional(virtualized_layout.Top)); is(worn, Optional(StyledEditor)); is(finds, Optional(Function({ SearchMode }, {})))
+	local try_begin_editing = nil --: is(try_begin_editing, Optional(Function({}, { Boolean })))
+	local styled_editor, open_search, initial_scroll_position = nil, nil, nil --: is(initial_scroll_position, Optional(virtualized_layout.Top)); is(styled_editor, Optional(StyledEditor)); is(open_search, Optional(Function({ SearchMode }, {})))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
 	local help = nil
 	--: is(help, Optional(field_help.Help))
-	local outline = nil
-	--: is(outline, Optional(ReadOutlineFunction))
-	local tokens = nil --: is(tokens, Optional(editor.Tokens))
-	local new = setmetatable({ edited_text = on, linked_fields = together, read_outline = outline, help = help, token_provider = tokens, comparison = comparison, change_marks = marks, cancel_change_marking = stop_marking, code_options = code, folding = folding, edit_revision = 0, live_highlighting = coloring, stop_following_edits = unfollow, highlight_revision = 0, changes = change_tracking.new(), on_text_changed = options.on_text_changed, last_recorded_content = on.content,
-		is_focus_requested = false, is_caret_reveal_requested = false, styled_editor = worn, open_search = finds, try_begin_editing = opens, initial_scroll_position = begins }, Field)
-	together = new.linked_fields
-	if other_field and #together == 0 then together[1] = other_field end
-	if other_field then together[#together + 1] = new end
-	return new
+	local read_outline = nil
+	--: is(read_outline, Optional(ReadOutlineFunction))
+	local token_provider = nil --: is(token_provider, Optional(editor.Tokens))
+	local field = setmetatable({ edited_text = edited_text, linked_fields = linked_fields, read_outline = read_outline, help = help, token_provider = token_provider, comparison = comparison, change_marks = change_marks, cancel_change_marking = cancel_change_marking, code_options = code, folding = folding, edit_revision = 0, live_highlighting = coloring, stop_following_edits = unfollow, highlight_revision = 0, changes = change_tracking.new(), on_text_changed = options.on_text_changed, last_recorded_content = edited_text.content,
+		is_focus_requested = false, is_caret_reveal_requested = false, styled_editor = styled_editor, open_search = open_search, try_begin_editing = try_begin_editing, initial_scroll_position = initial_scroll_position }, Field)
+	linked_fields = field.linked_fields
+	if other_field and #linked_fields == 0 then linked_fields[1] = other_field end
+	if other_field then linked_fields[#linked_fields + 1] = field end
+	return field
 end
 
 -- Separates the text from that of linked fields. Must be called when a linked field isn't displayed anymore.
@@ -159,7 +159,7 @@ function Field:select(anchor, caret)
 	--: is(anchor, Number); is(caret, Number)
 	--: returns(Boolean)
 	local edited_text = self.edited_text
-	for _, at in ipairs({ anchor, caret }) do if at < 0 or at > edited_text:length() or at % 1 ~= 0 or is_continuation_byte_at(edited_text:get_text_range(at, at + 1), 0) then return false end end
+	for _, byte_offset in ipairs({ anchor, caret }) do if byte_offset < 0 or byte_offset > edited_text:length() or byte_offset % 1 ~= 0 or is_continuation_byte_at(edited_text:get_text_range(byte_offset, byte_offset + 1), 0) then return false end end
 	self.edited_text:select(anchor, caret)
 	return true
 end
@@ -183,12 +183,12 @@ end
 local function compute_line_replacements(start_byte, old_text, new_text)
 	--: is(start_byte, Number); is(old_text, String); is(new_text, String)
 	--: returns(Optional(List(text_edit.TextReplacement)))
-	local work = difference.new(piece_tree.from_text(old_text), piece_tree.from_text(new_text), EXACT_DIFFERENCE_OPTIONS)
-	while not work:run_next_step(COMPARED_LINES_PER_STEP) do end
-	if #work.regions > MAX_REPLACEMENT_COUNT then return nil end
-	local out = {} --: is(out, List(text_edit.TextReplacement))
-	for i, region in ipairs(work.regions) do out[i] = { pos = start_byte + region.from_before, removed = old_text:sub(region.from_before + 1, region.before_end_byte), inserted = new_text:sub(region.from_after + 1, region.after_end_byte) } end
-	return out
+	local line_difference = difference.new(piece_tree.from_text(old_text), piece_tree.from_text(new_text), EXACT_DIFFERENCE_OPTIONS)
+	while not line_difference:run_next_step(COMPARED_LINES_PER_STEP) do end
+	if #line_difference.regions > MAX_REPLACEMENT_COUNT then return nil end
+	local replacements = {} --: is(replacements, List(text_edit.TextReplacement))
+	for i, region in ipairs(line_difference.regions) do replacements[i] = { pos = start_byte + region.from_before, removed = old_text:sub(region.from_before + 1, region.before_end_byte), inserted = new_text:sub(region.from_after + 1, region.after_end_byte) } end
+	return replacements
 end
 
 -- Returns the selected text for the clipboard, or nil. should_cut: also delete it, if the text can be edited.
@@ -216,24 +216,24 @@ function Field:update_content(version)
 	--: is(version, Version)
 	--: returns()
 	local edited_text = self.edited_text
-	local from, to, other_to = piece_tree.get_changed_range(edited_text.content, version)
-	if from == to and from == other_to then return end
-	local removed, inserted = edited_text:get_text_range(from, to), piece_tree.get_text_range(version, from, other_to)
-	local parts = #removed > MIN_LINE_DIFF_BYTES and #inserted > MIN_LINE_DIFF_BYTES and compute_line_replacements(from, removed, inserted) or { { pos = from, removed = removed, inserted = inserted } }
-	--: is(parts, List(text_edit.TextReplacement))
-	local function moved(at)
-		--: is(at, Number)
+	local start_byte, old_end, new_end = piece_tree.get_changed_range(edited_text.content, version)
+	if start_byte == old_end and start_byte == new_end then return end
+	local removed, inserted = edited_text:get_text_range(start_byte, old_end), piece_tree.get_text_range(version, start_byte, new_end)
+	local replacements = #removed > MIN_LINE_DIFF_BYTES and #inserted > MIN_LINE_DIFF_BYTES and compute_line_replacements(start_byte, removed, inserted) or { { pos = start_byte, removed = removed, inserted = inserted } }
+	--: is(replacements, List(text_edit.TextReplacement))
+	local function move_offset(byte_offset)
+		--: is(byte_offset, Number)
 		--: returns(Number)
-		local by = 0
-		for _, part in ipairs(parts) do
-			if at <= part.pos then break end
-			if at < part.pos + #part.removed then return part.pos + by end
-			by = by + #part.inserted - #part.removed
+		local length_change = 0
+		for _, replacement in ipairs(replacements) do
+			if byte_offset <= replacement.pos then break end
+			if byte_offset < replacement.pos + #replacement.removed then return replacement.pos + length_change end
+			length_change = length_change + #replacement.inserted - #replacement.removed
 		end
-		return at + by
+		return byte_offset + length_change
 	end
-	local after = { anchor = moved(edited_text.anchor), caret = moved(edited_text.caret) } --: is(after, text_edit.Selection)
-	edited_text:change(parts, "set", { after })
+	local selection = { anchor = move_offset(edited_text.anchor), caret = move_offset(edited_text.caret) } --: is(selection, text_edit.Selection)
+	edited_text:change(replacements, "set", { selection })
 	self:record_change()
 end
 
@@ -248,10 +248,10 @@ end
 function Field:undo_or_redo(is_forth)
 	--: is(is_forth, Boolean)
 	--: returns(Boolean)
-	local before = is_forth and #self.edited_text.redo_stack or #self.edited_text.undo_stack
+	local previous_step_count = is_forth and #self.edited_text.redo_stack or #self.edited_text.undo_stack
 	if is_forth then self.edited_text:redo() else self.edited_text:undo() end
 	self:record_change()
-	return (is_forth and #self.edited_text.redo_stack or #self.edited_text.undo_stack) < before
+	return (is_forth and #self.edited_text.redo_stack or #self.edited_text.undo_stack) < previous_step_count
 end
 
 -- Applies on_text_changed, and is_editable if it's set. The other options only apply to new fields.
@@ -282,10 +282,10 @@ function Field:set_editable(is_editable)
 	edited_text:let_change(is_editable)
 	if is_editable and help then help:prepare_for_editing() end
 	-- A read-only field doesn't show its caret, and scrolling doesn't move it. So it could be outside of the visible part.
-	local parts = styled_editor and styled_editor.editor.virtualized_layout
-	if is_editable and parts and #parts.viewport_layout.pars > 0 then
-		local at = parts:top().line_start_byte
-		if edited_text.caret < at or not parts:is_laid_out(edited_text.caret) then edited_text:select(at, at) end
+	local editor_layout = styled_editor and styled_editor.editor.virtualized_layout
+	if is_editable and editor_layout and #editor_layout.viewport_layout.pars > 0 then
+		local line_start = editor_layout:top().line_start_byte
+		if edited_text.caret < line_start or not editor_layout:is_laid_out(edited_text.caret) then edited_text:select(line_start, line_start) end
 	end
 	-- record_change() would scroll to the caret.
 	self:record_highlight_change()
@@ -298,10 +298,10 @@ function Field:compare_with(base, difference_options, base_highlighting_session)
 	--: returns()
 	local previous_comparison = self.comparison
 	if previous_comparison then previous_comparison:close() end
-	local new = base and text_comparisons.new(self.edited_text, base, difference_options or { ignores_space = false }, function() self:record_change() end) or nil
-	self.comparison = new
-	if new and base_highlighting_session then
-		new.coloring = live_highlighting.new(base_highlighting_session, function()
+	local new_comparison = base and text_comparisons.new(self.edited_text, base, difference_options or { ignores_space = false }, function() self:record_change() end) or nil
+	self.comparison = new_comparison
+	if new_comparison and base_highlighting_session then
+		new_comparison.coloring = live_highlighting.new(base_highlighting_session, function()
 			self.highlight_revision = self.highlight_revision + 1
 			self.changes:record_change("")
 		end)
@@ -318,18 +318,18 @@ function Field:mark_changes_since(base, schedule)
 	if stop then stop() end
 	self.cancel_change_marking = nil
 	if base then
-		self.cancel_change_marking = text_comparisons.slowly(self.edited_text, base, EXACT_DIFFERENCE_OPTIONS, function() end, schedule, function(own)
-			local old = self.change_marks
-			if old then old:close() end
-			self.change_marks, self.cancel_change_marking = own, nil
+		self.cancel_change_marking = text_comparisons.slowly(self.edited_text, base, EXACT_DIFFERENCE_OPTIONS, function() end, schedule, function(new_marks)
+			local previous_marks = self.change_marks
+			if previous_marks then previous_marks:close() end
+			self.change_marks, self.cancel_change_marking = new_marks, nil
 			self:record_highlight_change()
 			-- The user has edited a large changed part, such as in a file that was rewritten.
-			local function look()
-				if self.change_marks == own and own.is_rough and not self.cancel_change_marking then self:mark_changes_since(base, schedule) end
+			local function compare_again()
+				if self.change_marks == new_marks and new_marks.is_rough and not self.cancel_change_marking then self:mark_changes_since(base, schedule) end
 			end
-			local unfollow = self.edited_text:follow(function() if own.is_rough and not self.cancel_change_marking then schedule(look) end end)
-			own.on_closed = unfollow
-			if own.is_rough then schedule(look) end
+			local unfollow = self.edited_text:follow(function() if new_marks.is_rough and not self.cancel_change_marking then schedule(compare_again) end end)
+			new_marks.on_closed = unfollow
+			if new_marks.is_rough then schedule(compare_again) end
 		end)
 	elseif previous_change_marks then
 		previous_change_marks:close()
@@ -389,21 +389,21 @@ end
 function Field:select_first_change()
 	--: returns()
 	local comparison = self.comparison
-	local first = comparison and comparison.regions[1]
-	if not first then return end
-	self.edited_text:select(first.from_after, first.from_after)
+	local first_region = comparison and comparison.regions[1]
+	if not first_region then return end
+	self.edited_text:select(first_region.from_after, first_region.from_after)
 	self:record_change()
 end
 
 -- Returns the line and the text of each mark, without whitespace at its end.
-function Field:list_mark_locations(marks, max_bytes)
-	--: is(marks, List(syntax_highlighter.HighlightedRange)); is(max_bytes, Number)
+function Field:list_mark_locations(highlighted_ranges, max_bytes)
+	--: is(highlighted_ranges, List(syntax_highlighter.HighlightedRange)); is(max_bytes, Number)
 	--: returns(List(LocatedTextRange))
 	local content, located_text_ranges = self.edited_text.content, {} --: is(located_text_ranges, List(LocatedTextRange))
-	for i, mark in ipairs(marks) do
-		local text = piece_tree.get_text_range(content, mark.from_byte, math.min(mark.to_byte, mark.from_byte + max_bytes)):gsub("%s+$", "")
-		local place = { from_byte = mark.from_byte, to_byte = mark.from_byte + #text, text = text } --: is(place, QuotedTextRange)
-		located_text_ranges[i] = { text_range = place, line_number = (piece_tree.measure_before(content, mark.from_byte, piece_tree.lines)[1] or 0) + 1 }
+	for i, highlighted_range in ipairs(highlighted_ranges) do
+		local text = piece_tree.get_text_range(content, highlighted_range.from_byte, math.min(highlighted_range.to_byte, highlighted_range.from_byte + max_bytes)):gsub("%s+$", "")
+		local quoted_text_range = { from_byte = highlighted_range.from_byte, to_byte = highlighted_range.from_byte + #text, text = text } --: is(quoted_text_range, QuotedTextRange)
+		located_text_ranges[i] = { text_range = quoted_text_range, line_number = (piece_tree.measure_before(content, highlighted_range.from_byte, piece_tree.lines)[1] or 0) + 1 }
 	end
 	return located_text_ranges
 end
@@ -413,22 +413,22 @@ end
 function Field:select_quoted_text(quoted_text_range)
 	--: is(quoted_text_range, QuotedTextRange)
 	--: returns()
-	local edited_text, from, to = self.edited_text, quoted_text_range.from_byte, quoted_text_range.to_byte
-	if piece_tree.get_text_range(edited_text.content, from, to) ~= quoted_text_range.text then
+	local edited_text, start_byte, end_byte = self.edited_text, quoted_text_range.from_byte, quoted_text_range.to_byte
+	if piece_tree.get_text_range(edited_text.content, start_byte, end_byte) ~= quoted_text_range.text then
 		local text = edited_text:text()
-		local after, before = text:find(quoted_text_range.text, math.min(from, #text) + 1, true), nil --: is(before, Optional(Number))
+		local next_position, previous_position = text:find(quoted_text_range.text, math.min(start_byte, #text) + 1, true), nil --: is(previous_position, Optional(Number))
 		local position = text:find(quoted_text_range.text, 1, true)
-		while position and position <= from do
-			before = position
+		while position and position <= start_byte do
+			previous_position = position
 			position = text:find(quoted_text_range.text, position + 1, true)
 		end
-		local nearest = before and (not after or from + 1 - before <= after - from - 1) and before or after
+		local nearest = previous_position and (not next_position or start_byte + 1 - previous_position <= next_position - start_byte - 1) and previous_position or next_position
 		-- The position can now be in the middle of a character.
-		from = nearest and nearest - 1 or math.min(from, #text)
-		while from > 0 and is_continuation_byte_at(text, from) do from = from - 1 end
-		to = nearest and from + #quoted_text_range.text or from
+		start_byte = nearest and nearest - 1 or math.min(start_byte, #text)
+		while start_byte > 0 and is_continuation_byte_at(text, start_byte) do start_byte = start_byte - 1 end
+		end_byte = nearest and start_byte + #quoted_text_range.text or start_byte
 	end
-	edited_text:select(from, to)
+	edited_text:select(start_byte, end_byte)
 	self:request_focus()
 end
 
@@ -455,8 +455,8 @@ function Field:replace_range(start_byte, end_byte, text)
 	--: returns(Boolean)
 	local edited_text = self.edited_text
 	if not edited_text.can_change or start_byte < 0 or end_byte < start_byte or end_byte > edited_text:length() then return false end
-	local after = { anchor = start_byte + #text, caret = start_byte + #text } --: is(after, text_edit.Selection)
-	edited_text:change({ { pos = start_byte, removed = edited_text:get_text_range(start_byte, end_byte), inserted = text } }, "completion", { after })
+	local selection = { anchor = start_byte + #text, caret = start_byte + #text } --: is(selection, text_edit.Selection)
+	edited_text:change({ { pos = start_byte, removed = edited_text:get_text_range(start_byte, end_byte), inserted = text } }, "completion", { selection })
 	self:record_change()
 	return true
 end
@@ -466,18 +466,18 @@ end
 function Field:set_token_reader(read_tokens)
 	--: is(read_tokens, Optional(Function({ String }, { List(editor.Token) })))
 	--: returns()
-	local content, known = nil, {} --: is(content, Optional(Version)); is(known, List(editor.Token))
-	local tokens = nil --: is(tokens, Optional(editor.Tokens))
+	local content, cached_tokens = nil, {} --: is(content, Optional(Version)); is(cached_tokens, List(editor.Token))
+	local token_provider = nil --: is(token_provider, Optional(editor.Tokens))
 	if read_tokens then
-		tokens = { list_tokens_in_range = function(from, to)
-			local now = self.edited_text.content
-			if now ~= content then content, known = now, read_tokens(self.edited_text:text()) end
-			local out = {} --: is(out, List(editor.Token))
-			for _, token in ipairs(known) do if token.start_byte <= to and token.end_byte >= from then out[#out + 1] = token end end
-			return out
+		token_provider = { list_tokens_in_range = function(start_byte, end_byte)
+			local current_content = self.edited_text.content
+			if current_content ~= content then content, cached_tokens = current_content, read_tokens(self.edited_text:text()) end
+			local tokens = {} --: is(tokens, List(editor.Token))
+			for _, token in ipairs(cached_tokens) do if token.start_byte <= end_byte and token.end_byte >= start_byte then tokens[#tokens + 1] = token end end
+			return tokens
 		end }
 	end
-	self.token_provider = tokens
+	self.token_provider = token_provider
 	self:record_highlight_change()
 end
 
@@ -525,16 +525,16 @@ function Field:set_highlighting_session(highlighting_session)
 	local unfollow = self.stop_following_edits
 	if unfollow then unfollow() end
 	self.live_highlighting, self.stop_following_edits = nil, nil
-	local function told()
+	local function on_colors_changed()
 		self.highlight_revision = self.highlight_revision + 1
 		self.changes:record_change("")
 	end
 	if highlighting_session then
-		local own = live_highlighting.new(highlighting_session, told)
-		self.live_highlighting = own
-		self.stop_following_edits = self.edited_text:follow(function(from, to, text) own:replaced(from, to, text) end)
+		local new_highlighting = live_highlighting.new(highlighting_session, on_colors_changed)
+		self.live_highlighting = new_highlighting
+		self.stop_following_edits = self.edited_text:follow(function(start_byte, end_byte, text) new_highlighting:replaced(start_byte, end_byte, text) end)
 	end
-	told()
+	on_colors_changed()
 end
 
 -- Returns a number that changes when only the highlighting has changed.

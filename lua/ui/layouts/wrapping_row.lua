@@ -14,46 +14,46 @@ function M.create_layout(style)
 	--: is(style, WrappingRowStyle)
 	--: returns(layout_interface.Layout)
 	local gap = style.gap_rem or 0
-	local arrangement = {
+	local layout = {
 		compute_intrinsic_widths = function(children)
 			--: is(children, layout_interface.LayoutChildren)
-			local least, most = 0, max(0, children.count - 1) * gap
+			local min_width, preferred_width = 0, max(0, children.count - 1) * gap
 			for i = 1, children.count do
-				local a, b = children.get_intrinsic_widths(i)
-				least, most = max(least, a), most + b
+				local child_min_width, child_preferred_width = children.get_intrinsic_widths(i)
+				min_width, preferred_width = max(min_width, child_min_width), preferred_width + child_preferred_width
 			end
-			return least, most
+			return min_width, preferred_width
 		end,
 		place_children = function(available_size, children)
 			--: is(available_size, layout_interface.AvailableSize)
 			--: is(children, layout_interface.LayoutChildren)
-			local lines, xs, ws, hs, x, line = {}, {}, {}, {}, 0, nil
-			--: is(lines, List(RowLine))
-			--: is(line, Optional(RowLine))
-			--: is(xs, List(Number))
-			--: is(ws, List(Number))
-			--: is(hs, List(Number))
+			local rows, child_xs, child_widths, child_heights, x, row = {}, {}, {}, {}, 0, nil
+			--: is(rows, List(RowLine))
+			--: is(row, Optional(RowLine))
+			--: is(child_xs, List(Number))
+			--: is(child_widths, List(Number))
+			--: is(child_heights, List(Number))
 			for i = 1, children.count do
-				local a, b = children.get_intrinsic_widths(i)
-				local width = max(children.get_min_and_empty_width(i) or a, min(b, available_size.width))
+				local child_min_width, child_preferred_width = children.get_intrinsic_widths(i)
+				local width = max(children.get_min_and_empty_width(i) or child_min_width, min(child_preferred_width, available_size.width))
 				local height = children.measure_height(i, width)
-				if not line or x + width > available_size.width + 1e-4 then
-					if line then lines[#lines + 1] = line end
-					line, x = { first_index = i, last_index = i, height = 0 }, 0
+				if not row or x + width > available_size.width + 1e-4 then
+					if row then rows[#rows + 1] = row end
+					row, x = { first_index = i, last_index = i, height = 0 }, 0
 				end
-				line.last_index, line.height = i, max(line.height, height)
-				xs[i], ws[i], hs[i], x = x, width, height, x + width + gap
+				row.last_index, row.height = i, max(row.height, height)
+				child_xs[i], child_widths[i], child_heights[i], x = x, width, height, x + width + gap
 			end
-			if line then lines[#lines + 1] = line end
-			local height = max(0, #lines - 1) * gap
-			for _, line in ipairs(lines) do height = height + line.height end
-			local more, y = max(0, (available_size.height or 0) - height) / max(1, #lines), 0
-			for _, line in ipairs(lines) do
-				local h = line.height + more
-				for i = line.first_index, line.last_index do children.place_child(i, xs[i] or 0, y + (h - (hs[i] or 0)) / 2, ws[i] or 0, nil) end
-				y = y + h + gap
+			if row then rows[#rows + 1] = row end
+			local height = max(0, #rows - 1) * gap
+			for _, line in ipairs(rows) do height = height + line.height end
+			local extra_row_height, y = max(0, (available_size.height or 0) - height) / max(1, #rows), 0
+			for _, line in ipairs(rows) do
+				local row_height = line.height + extra_row_height
+				for i = line.first_index, line.last_index do children.place_child(i, child_xs[i] or 0, y + (row_height - (child_heights[i] or 0)) / 2, child_widths[i] or 0, nil) end
+				y = y + row_height + gap
 			end
-			return height + more * #lines
+			return height + extra_row_height * #rows
 		end,
 		create_css_declarations = function()
 			local css = { "display: flex", "flex-wrap: wrap", "align-items: center" }
@@ -62,8 +62,8 @@ function M.create_layout(style)
 			return css
 		end,
 	}
-	--: is(arrangement, layout_interface.Layout)
-	return arrangement
+	--: is(layout, layout_interface.Layout)
+	return layout
 end
 
 return M

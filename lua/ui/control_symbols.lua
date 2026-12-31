@@ -34,19 +34,19 @@ function M.get_symbol(symbol_name, is_right_to_left)
 	--: is(symbol_name, String)
 	--: is(is_right_to_left, Boolean)
 	--: returns(ControlSymbol)
-	local mark = SYMBOLS[symbol_name] or error("there is no mark " .. symbol_name, 0)
-	if not is_right_to_left or symbol_name ~= "beside" then return mark end
+	local symbol = SYMBOLS[symbol_name] or error("there is no mark " .. symbol_name, 0)
+	if not is_right_to_left or symbol_name ~= "beside" then return symbol end
 	local control_symbol = mirrored_symbols[symbol_name]
 	if control_symbol then return control_symbol end
 	local points = {}
 	--: is(points, List(SymbolPoint))
-	for i, point in ipairs(mark.points) do
+	for i, point in ipairs(symbol.points) do
 		local x, y = point[1], point[2]
 		local corner = { 1 - x, y }
 		--: is(corner, SymbolPoint)
 		points[i] = corner
 	end
-	local other_mark = { size_em = mark.size_em, points = points }
+	local other_mark = { size_em = symbol.size_em, points = points }
 	--: is(other_mark, ControlSymbol)
 	mirrored_symbols[symbol_name] = other_mark
 	return other_mark

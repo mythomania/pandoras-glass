@@ -217,7 +217,7 @@ local function place_visible_lines(children, space, first_index, first_offset_px
 	end
 end
 
--- columns: returns the number of columns for a size.
+-- compute_column_count: returns the number of columns for a size.
 local function create_key_navigation(compute_column_count)
 	--: is(compute_column_count, Function({ elements.AvailableSpace }, { Number }))
 	--: returns(Function({ String, elements.AvailableSpace, Number, Number, Number }, { Optional(Number) }))
@@ -380,8 +380,8 @@ end
 local ITEM_DELTA_BY_KEY = { up = -1, down = 1 }
 --: is(ITEM_DELTA_BY_KEY, Map(String, Number))
 
-M.scrolling_list_layout = { place_visible_items = function(items, available_space, index, offset) return place_visible_lines(items, available_space, index, offset, 0, 0) end, find_item_delta_for_key = function(key, _, seen)
-	return ITEM_DELTA_BY_KEY[key] or key == "page_down" and max(1, seen - 1) or key == "page_up" and -max(1, seen - 1) or nil
+M.scrolling_list_layout = { place_visible_items = function(items, available_space, index, offset) return place_visible_lines(items, available_space, index, offset, 0, 0) end, find_item_delta_for_key = function(key, _, visible_count)
+	return ITEM_DELTA_BY_KEY[key] or key == "page_down" and max(1, visible_count - 1) or key == "page_up" and -max(1, visible_count - 1) or nil
 end }
 --: is(M.scrolling_list_layout, elements.ScrollingLayout)
 

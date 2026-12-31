@@ -194,7 +194,7 @@ function UiState:create_nested_ui_context(is_quiet)
 	--: is(is_quiet, Boolean)
 	--: returns(elements.NestedUiContext)
 	local ui_state = self
-	return { set_stroke_phase = function(how) ui_state:set_stroke_phase(how) end, part_path = nil, is_quiet = is_quiet, get_scroll_position = function(name) return ui_state:get_scroll_position(name) end, discard_state = function(name) ui_state:release_scroll_position(name) end, interaction_state = ui_state:get_interaction_state(), timer_queue = ui_state:get_timer_queue(), item_query_queue = ui_state:get_item_query_queue() }
+	return { set_stroke_phase = function(phase) ui_state:set_stroke_phase(phase) end, part_path = nil, is_quiet = is_quiet, get_scroll_position = function(name) return ui_state:get_scroll_position(name) end, discard_state = function(name) ui_state:release_scroll_position(name) end, interaction_state = ui_state:get_interaction_state(), timer_queue = ui_state:get_timer_queue(), item_query_queue = ui_state:get_item_query_queue() }
 end
 
 function UiState:get_focus()

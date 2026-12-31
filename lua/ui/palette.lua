@@ -97,18 +97,18 @@ function M.new(options)
 		local item = order[i]
 		return item and item.key
 	end, find_index_of = function(key)
-		local at = by_key[key]
-		return at or #order + 1, at ~= nil
+		local index = by_key[key]
+		return index or #order + 1, index ~= nil
 	end, get_name = function(key)
 		local item = item_of(key)
 		return item and item.label or key
 	end } --: is(source, controls.ItemSource)
-	local choice = ui_state:get_list_selection("all")
-	local function active()
+	local list_selection = ui_state:get_list_selection("all")
+	local function get_active_item()
 		--: returns(Optional(PaletteItem))
-		return item_of(choice.active_key) or order[1]
+		return item_of(list_selection.active_key) or order[1]
 	end
-	local function pick(item)
+	local function run_item(item)
 		--: is(item, Optional(PaletteItem))
 		--: returns()
 		if not item then return end
@@ -116,47 +116,47 @@ function M.new(options)
 		item.run()
 	end
 	-- Returns whether the item was run. If it can only open in one place, it isn't.
-	local function pick_in(item, where)
-		--: is(item, Optional(PaletteItem)); is(where, String)
+	local function run_item_in_location(item, location)
+		--: is(item, Optional(PaletteItem)); is(location, String)
 		--: returns(Boolean)
-		local run = item and item.run_in_location
-		if not item or not run then return false end
+		local run_in_location = item and item.run_in_location
+		if not item or not run_in_location then return false end
 		if not item.should_keep_palette_open then options.close_palette() end
-		run(where)
+		run_in_location(location)
 		return true
 	end
-	local list = list_boxes.new({ name = options.accessible_name, item_source = source, source_queries = ui_state:get_item_query_queue():create_queries_for_source(source), list_selection = choice, should_open_on_single_press = true, open_items = function(keys) pick(item_of(keys[1])) end })
-	local function stop()
+	local list_box = list_boxes.new({ name = options.accessible_name, item_source = source, source_queries = ui_state:get_item_query_queue():create_queries_for_source(source), list_selection = list_selection, should_open_on_single_press = true, open_items = function(keys) run_item(item_of(keys[1])) end })
+	local function cancel_search()
 		token = token + 1
-		local before = running
+		local previous_operation = running
 		running = nil
-		if before then before.cancel() end
+		if previous_operation then previous_operation.cancel() end
 	end
-	-- is_current: the displayed items match the current text. is_run: run the first item as soon as they do.
-	local is_current, is_run = true, false --: is(is_current, Boolean); is(is_run, Boolean)
-	local timer, waiting = nil, {} --: is(timer, Optional(timer_queues.Timer)); is(waiting, List(Function({}, {})))
+	-- is_current: the displayed items match the current text. should_run_first_item: run the first item as soon as they do.
+	local is_current, should_run_first_item = true, false --: is(is_current, Boolean); is(should_run_first_item, Boolean)
+	local timer, delayed_searches = nil, {} --: is(timer, Optional(timer_queues.Timer)); is(delayed_searches, List(Function({}, {})))
 	-- is_typed: the text has changed, so the items for the previous text are removed immediately, because the user could run one of them.
 	-- Otherwise, they stay until the first new ones arrive, to avoid flickering.
-	local function ask(words, is_typed)
-		--: is(words, String); is(is_typed, Boolean)
+	local function start_search(search_text, is_typed)
+		--: is(search_text, String); is(is_typed, Boolean)
 		--: returns()
-		stop()
-		local mine, is_first = token, true
+		cancel_search()
+		local search_token, has_previous_items = token, true
 		if is_typed then
 			order, by_key, has_moved = {}, {}, false
 			noted:record_change("all")
 		end
-		local new = options.search(words, function(items)
-			if mine ~= token then return end
-			if is_first then order, by_key, is_first, has_moved = {}, {}, false, false end
+		local new_operation = options.search(search_text, function(items)
+			if search_token ~= token then return end
+			if has_previous_items then order, by_key, has_previous_items, has_moved = {}, {}, false, false end
 			for _, item in ipairs(items) do
 				local rank, known_at = get_rank(item), by_key[item.key]
-				local before = known_at and order[known_at]
-				if known_at and before then
-					if not item.should_replace_same_key or before.should_replace_same_key then continue end
+				local known_item = known_at and order[known_at]
+				if known_at and known_item then
+					if not item.should_replace_same_key or known_item.should_replace_same_key then continue end
 					table.remove(order, known_at)
-					rank = math.min(rank, get_rank(before))
-					item.is_first, item.rank = before.is_first or item.is_first, rank < math.huge and rank or nil
+					rank = math.min(rank, get_rank(known_item))
+					item.is_first, item.rank = known_item.is_first or item.is_first, rank < math.huge and rank or nil
 				end
 				local index = #order + 1
 				while index > 1 and get_rank(order[index - 1] or item) > rank do index = index - 1 end
@@ -165,68 +165,68 @@ function M.new(options)
 				table.insert(order, index, item)
 				for i = math.min(index, known_at or index), #order do by_key[(order[i] or item).key] = i end
 			end
-			local first = order[1]
-			if first and not has_moved then choice:set_selected_keys_and_activate_first({ first.key }) end
+			local first_item = order[1]
+			if first_item and not has_moved then list_selection:set_selected_keys_and_activate_first({ first_item.key }) end
 			noted:record_change("all")
 			-- If there are no items yet, Enter still waits.
 			is_current = #order > 0
-			if is_run and first then
-				is_run = false
+			if should_run_first_item and first_item then
+				should_run_first_item = false
 				-- The user hasn't seen yet that nothing else was found.
-				if not first.is_creation_offer then pick(first) end
+				if not first_item.is_creation_offer then run_item(first_item) end
 			end
 		end, function(run)
 			if not is_typed then return run() end
-			local others = waiting
-			others[#others + 1] = run
+			local scheduled_searches = delayed_searches
+			scheduled_searches[#scheduled_searches + 1] = run
 			if timer then return end
 			timer = ui_state:get_timer_queue():schedule_after(TYPING_PAUSE_MS, function()
-				timer, waiting = nil, {}
-				for _, one in ipairs(others) do if mine == token then one() end end
+				timer, delayed_searches = nil, {}
+				for _, run_search in ipairs(scheduled_searches) do if search_token == token then run_search() end end
 			end)
 		end)
-		if mine == token then running = new end
+		if search_token == token then running = new_operation end
 	end
-	local own = nil --: is(own, Optional(text_fields.Field))
+	local used_field = nil --: is(used_field, Optional(text_fields.Field))
 	local field = ui_state:get_text_field("words", { now_ms = options.now_ms, on_text_changed = function(text)
-		local before = timer
-		if before then ui_state:get_timer_queue():cancel_timer(before) end
-		timer, waiting = nil, {}
-		is_current, is_run = false, false
-		ask(text(), true)
+		local previous_timer = timer
+		if previous_timer then ui_state:get_timer_queue():cancel_timer(previous_timer) end
+		timer, delayed_searches = nil, {}
+		is_current, should_run_first_item = false, false
+		start_search(text(), true)
 	end })
-	own = field
+	used_field = field
 	field:set_token_reader(options.find_tokens)
 	field:request_focus()
-	ask(field:get_text(), false)
-	local function go(by)
-		--: is(by, Number)
+	start_search(field:get_text(), false)
+	local function move_by_items(item_delta)
+		--: is(item_delta, Number)
 		--: returns()
 		if #order == 0 then return end
-		local at = by_key[choice.active_key or ""] or 0
-		local item = order[(at - 1 + by) % #order + 1]
+		local active_index = by_key[list_selection.active_key or ""] or 0
+		local item = order[(active_index - 1 + item_delta) % #order + 1]
 		has_moved = true
-		if item then choice:set_selected_keys_and_activate_first({ item.key }) end
+		if item then list_selection:set_selected_keys_and_activate_first({ item.key }) end
 	end
-	local function small_of(key)
+	local function get_thumbnail(key)
 		--: is(key, String)
 		--: returns(Optional(ItemThumbnail))
 		local item = item_of(key)
-		local ask_small = item and item.get_thumbnail
-		return ask_small and ask_small() or nil
+		local load_thumbnail = item and item.get_thumbnail
+		return load_thumbnail and load_thumbnail() or nil
 	end
-	local function row(key)
+	local function create_row_cells(key)
 		--: is(key, String)
 		--: returns(List(page_description.TableCell))
 		noted:read("all")
-		local item, small = item_of(key), small_of(key)
+		local item, thumbnail = item_of(key), get_thumbnail(key)
 		local style_sheet = options.get_style_sheet()
-		local cell = { style_rule = style_sheet.small or EMPTY_STYLE_RULE, text = small and small.symbol_text or "" } --: is(cell, page_description.TableCell)
-		if small and small.image then cell = { style_rule = style_sheet.small or EMPTY_STYLE_RULE, page_element = { discriminator = "picture", key = "picture", style_rule = style_sheet.seen, picture_name = key, alternative_text = "" } } end
-		local note = item and item.secondary_text or small and small.text and small.text:gsub("%s+", " ") or ""
-		local beside, says = { style_rule = style_sheet.note or EMPTY_STYLE_RULE, text = note }, item and options.get_details_override and options.get_details_override(item) --: is(beside, page_description.TableCell)
-		if says then beside = { style_rule = style_sheet.note or EMPTY_STYLE_RULE, page_element = { discriminator = "text", key = "says", style_rule = style_sheet.says, text = says, live_region_politeness = "status" } } end
-		local press = item and item == active() and options.find_shortcut_action and options.find_shortcut_action(item) or nil
+		local cell = { style_rule = style_sheet.small or EMPTY_STYLE_RULE, text = thumbnail and thumbnail.symbol_text or "" } --: is(cell, page_description.TableCell)
+		if thumbnail and thumbnail.image then cell = { style_rule = style_sheet.small or EMPTY_STYLE_RULE, page_element = { discriminator = "picture", key = "picture", style_rule = style_sheet.seen, picture_name = key, alternative_text = "" } } end
+		local note = item and item.secondary_text or thumbnail and thumbnail.text and thumbnail.text:gsub("%s+", " ") or ""
+		local details_cell, details_override = { style_rule = style_sheet.note or EMPTY_STYLE_RULE, text = note }, item and options.get_details_override and options.get_details_override(item) --: is(details_cell, page_description.TableCell)
+		if details_override then details_cell = { style_rule = style_sheet.note or EMPTY_STYLE_RULE, page_element = { discriminator = "text", key = "says", style_rule = style_sheet.says, text = details_override, live_region_politeness = "status" } } end
+		local press = item and item == get_active_item() and options.find_shortcut_action and options.find_shortcut_action(item) or nil
 		local shortcut_text = item and item.shortcut_text --: is(shortcut_text, Optional(String))
 		if item and options.find_hint then shortcut_text = options.find_hint(item) end
 		local hint = { style_rule = style_sheet.hint or EMPTY_STYLE_RULE, text = shortcut_text or "" } --: is(hint, page_description.TableCell)
@@ -235,18 +235,18 @@ function M.new(options)
 			-- Keep the focus in the text.
 			field:request_focus()
 		end } } end
-		return { cell, { style_rule = style_sheet.label or EMPTY_STYLE_RULE, state_names = item and item.is_destructive and DESTRUCTIVE or nil, text = item and item.label or "" }, beside, hint }
+		return { cell, { style_rule = style_sheet.label or EMPTY_STYLE_RULE, state_names = item and item.is_destructive and DESTRUCTIVE or nil, text = item and item.label or "" }, details_cell, hint }
 	end
-	return { get_active_item = active, list_items = function() return order end, cancel_search = stop, get_text = function() return field:get_text() end, set_text = function(text)
+	return { get_active_item = get_active_item, list_items = function() return order end, cancel_search = cancel_search, get_text = function() return field:get_text() end, set_text = function(text)
 		field.edited_text:set_text(text)
 		field:record_change()
-	end, get_caret_offset = function() return field.edited_text.caret end, replace_text = function(from, to, text)
-		if field:replace_range(from, to, text) then field:request_focus() end
-	end, select_all = function() field.edited_text:select_all() end, repeat_search = function() ask(field:get_text(), false) end, invalidate_page = function() noted:record_change("all") end, get_page = function()
+	end, get_caret_offset = function() return field.edited_text.caret end, replace_text = function(start_byte, end_byte, text)
+		if field:replace_range(start_byte, end_byte, text) then field:request_focus() end
+	end, select_all = function() field.edited_text:select_all() end, repeat_search = function() start_search(field:get_text(), false) end, invalidate_page = function() noted:record_change("all") end, get_page = function()
 		noted:read("all")
 		local style_sheet = options.get_style_sheet()
 		local like = { { style_rule = style_sheet.small or EMPTY_STYLE_RULE, page_element = { discriminator = "picture", key = "picture", style_rule = style_sheet.seen, picture_name = "", alternative_text = "" } }, { style_rule = style_sheet.label or EMPTY_STYLE_RULE, text = "" }, { style_rule = style_sheet.note or EMPTY_STYLE_RULE, text = "" }, { style_rule = style_sheet.hint or EMPTY_STYLE_RULE, text = "" } } --: is(like, List(page_description.TableCell))
-		local main = { discriminator = "table", key = "all", sample_cells = like, style_rule = style_sheet.table, row_style_rule = style_sheet.row, accessible_name = options.accessible_name, columns = { { name = "Preview" }, { name = "Name" }, { name = "Details" }, { name = "Shortcut" } }, item_source = source, create_row_cells = row, list_box = list } --: is(main, page_description.PageElement)
+		local main = { discriminator = "table", key = "all", sample_cells = like, style_rule = style_sheet.table, row_style_rule = style_sheet.row, accessible_name = options.accessible_name, columns = { { name = "Preview" }, { name = "Name" }, { name = "Details" }, { name = "Shortcut" } }, item_source = source, create_row_cells = create_row_cells, list_box = list_box } --: is(main, page_description.PageElement)
 		if #order == 0 then main = { discriminator = "text", key = "nothing", style_rule = style_sheet.nothing, text = options.get_no_results_message(field:get_text()), live_region_politeness = "status" } end
 		local top = { { discriminator = "field", key = "words", style_rule = style_sheet.words, accessible_name = options.accessible_name, text_field = field } } --: is(top, List(page_description.PageElement))
 		if field:get_text() == "" then top[2] = { discriminator = "text", key = "help", style_rule = style_sheet.help, text = options.help_text } end
@@ -255,11 +255,11 @@ function M.new(options)
 		if status then top[#top + 1] = { discriminator = "text", key = "status", style_rule = style_sheet.help, text = status, live_region_politeness = "status" } end
 		return { title = options.accessible_name, style_sheet = style_sheet, header_elements = top, main_element = main }
 	end, find_image = function(name)
-		local small = small_of(name)
-		return small and small.image or options.empty_image
+		local thumbnail = get_thumbnail(name)
+		return thumbnail and thumbnail.image or options.empty_image
 	end, create_commands = function()
-		return { ["palette next"] = input_bindings.command_from_function(function() go(1) end), ["palette before"] = input_bindings.command_from_function(function() go(-1) end), ["palette run"] = input_bindings.command_from_function(function() if is_current then pick(active()) else is_run = true end end),
-			["palette close"] = input_bindings.command_from_function(options.close_palette), ["palette run in tab"] = { run = function() return is_current and pick_in(active(), "new_tab") end }, ["palette run in window"] = { run = function() return is_current and pick_in(active(), "new_window") end } }
+		return { ["palette next"] = input_bindings.command_from_function(function() move_by_items(1) end), ["palette before"] = input_bindings.command_from_function(function() move_by_items(-1) end), ["palette run"] = input_bindings.command_from_function(function() if is_current then run_item(get_active_item()) else should_run_first_item = true end end),
+			["palette close"] = input_bindings.command_from_function(options.close_palette), ["palette run in tab"] = { run = function() return is_current and run_item_in_location(get_active_item(), "new_tab") end }, ["palette run in window"] = { run = function() return is_current and run_item_in_location(get_active_item(), "new_window") end } }
 	end }
 end
 

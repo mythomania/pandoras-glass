@@ -7,7 +7,7 @@ local syntax_highlighter = require("writing.syntax_highlighter")
 local document = require("documents.document")
 local elements = require("ui.elements")
 local short_markdown = require("documents.short_markdown")
-local display_list = require("draw.display_list")
+local display_lists = require("draw.display_list")
 
 local M = {}
 
@@ -15,7 +15,7 @@ local max, min = math.max, math.min
 
 -- line_color: the color of lines. should_fill_width: the elements use the whole available width.
 --: MarkdownElementsOptions = {
---:   user_preferences = elements.UserPreferences, text_size_px = Number, text_color = Number, line_color = Number, text_halo = Optional(display_list.Halo), should_fill_width = Boolean,
+--:   user_preferences = elements.UserPreferences, text_size_px = Number, text_color = Number, line_color = Number, text_halo = Optional(display_lists.Halo), should_fill_width = Boolean,
 --:   most_bytes = Number,
 --: }
 --: ByteBudget = { remaining_bytes = Number }
@@ -33,95 +33,95 @@ local function take_text_within_budget(text, budget)
 	return short_markdown.truncate(text, remaining_bytes)
 end
 
-local function create_highlighted_ranges(all, length, name)
-	--: is(all, List(document.Mark)); is(length, Number); is(name, Optional(String))
+local function create_highlighted_ranges(marks, length, name)
+	--: is(marks, List(document.Mark)); is(length, Number); is(name, Optional(String))
 	--: returns(List(syntax_highlighter.HighlightedRange))
 	local highlighted_ranges = {} --: is(highlighted_ranges, List(syntax_highlighter.HighlightedRange))
 	if name then highlighted_ranges[1] = { from_byte = 0, to_byte = length, name = name } return highlighted_ranges end
 	local sorted = {} --: is(sorted, List(document.Mark))
-	for i, one in ipairs(all) do sorted[i] = one end
+	for i, mark in ipairs(marks) do sorted[i] = mark end
 	table.sort(sorted, function(a, b) return a.from_byte < b.from_byte end)
-	local at = 0
-	for _, one in ipairs(sorted) do
-		local kind = one.discriminator == "look" and HIGHLIGHT_NAMES_BY_STYLE[one.text_style] or one.discriminator == "code" and "text.literal" or one.discriminator == "link" and "markup.link.url" or nil
+	local covered_end = 0
+	for _, mark in ipairs(sorted) do
+		local kind = mark.discriminator == "look" and HIGHLIGHT_NAMES_BY_STYLE[mark.text_style] or mark.discriminator == "code" and "text.literal" or mark.discriminator == "link" and "markup.link.url" or nil
 		-- The ranges must not overlap when they are drawn, so only the outermost ones count.
-		if kind and one.from_byte >= at and one.from_byte < min(one.to_byte, length) then
-			at = min(one.to_byte, length)
-			highlighted_ranges[#highlighted_ranges + 1] = { from_byte = one.from_byte, to_byte = at, name = kind }
+		if kind and mark.from_byte >= covered_end and mark.from_byte < min(mark.to_byte, length) then
+			covered_end = min(mark.to_byte, length)
+			highlighted_ranges[#highlighted_ranges + 1] = { from_byte = mark.from_byte, to_byte = covered_end, name = kind }
 		end
 	end
 	return highlighted_ranges
 end
 
-local function draw_bar(list, w, h, args) list:fill(0, 0, w, h, args[1] or 0) end
+local function draw_bar(display_list, width, height, args) display_list:fill(0, 0, width, height, args[1] or 0) end
 --: is(draw_bar, elements.DrawFunction)
 -- Returns a layout that places the first child in a column of this width, and the second beside it.
-local function create_indented_layout(width, high)
-	--: is(width, Number); is(high, Boolean)
+local function create_indented_layout(indent_px, has_full_height)
+	--: is(indent_px, Number); is(has_full_height, Boolean)
 	--: returns(elements.LayoutManager)
 	return { measure_intrinsic_widths = function(children)
-		local narrow, wide = children.get_child(2):measure_intrinsic_widths()
-		return narrow + width, wide + width
-	end, place_children = function(children, room)
-		local sign, inner = children.get_child(1), children.get_child(2)
-		local w, height = inner:measure(max(1, room.width - width), nil)
-		inner:set_position(width, 0)
-		local _, sign_h = sign:measure(high and QUOTE_BAR_WIDTH_PX or width, high and height or nil)
-		sign:set_position(0, 0)
-		return w + width, max(height, high and 0 or sign_h)
+		local min_width, max_width = children.get_child(2):measure_intrinsic_widths()
+		return min_width + indent_px, max_width + indent_px
+	end, place_children = function(children, available_space)
+		local marker, content = children.get_child(1), children.get_child(2)
+		local content_width, height = content:measure(max(1, available_space.width - indent_px), nil)
+		content:set_position(indent_px, 0)
+		local _, marker_height = marker:measure(has_full_height and QUOTE_BAR_WIDTH_PX or indent_px, has_full_height and height or nil)
+		marker:set_position(0, 0)
+		return content_width + indent_px, max(height, has_full_height and 0 or marker_height)
 	end }
 end
 local QUOTE_LAYOUT, BLOCKS_LAYOUT, LIST_LAYOUT = create_indented_layout(12, true), layout_functions.create_column_layout(6), layout_functions.create_column_layout(2)
 local list_item_layouts_by_width = {} --: is(list_item_layouts_by_width, Map(Number, elements.LayoutManager))
 
 local create_block_elements = nil --: is(create_block_elements, Optional(Function({ List(document.Block), MarkdownElementsOptions, ByteBudget }, { List(elements.Element) })))
-local function create_group_element(blocks, options, budget, how)
-	--: is(blocks, List(document.Block)); is(options, MarkdownElementsOptions); is(budget, ByteBudget); is(how, elements.LayoutManager)
+local function create_group_element(blocks, options, budget, layout_manager)
+	--: is(blocks, List(document.Block)); is(options, MarkdownElementsOptions); is(budget, ByteBudget); is(layout_manager, elements.LayoutManager)
 	--: returns(elements.Element)
 	local block_elements = create_block_elements
-	return { discriminator = "group", layout_manager = how, children = block_elements and block_elements(blocks, options, budget) or {} }
+	return { discriminator = "group", layout_manager = layout_manager, children = block_elements and block_elements(blocks, options, budget) or {} }
 end
 
-create_block_elements = function(blocks, o, budget)
-	local out, user_preferences = {}, o.user_preferences --: is(out, List(elements.Element))
-	local function words(text, marks, name, size, letters)
-		--: is(text, String); is(marks, List(document.Mark)); is(name, Optional(String)); is(size, Number); is(letters, Optional(String))
+create_block_elements = function(blocks, options, budget)
+	local block_elements, user_preferences = {}, options.user_preferences --: is(block_elements, List(elements.Element))
+	local function add_text(text, text_marks, highlight_name, text_size_px, font_family)
+		--: is(text, String); is(text_marks, List(document.Mark)); is(highlight_name, Optional(String)); is(text_size_px, Number); is(font_family, Optional(String))
 		--: returns()
 		if not text:find("%S") then return end
-		local lettered, shown = user_preferences.find_text_style_in_font, take_text_within_budget(text, budget)
-		out[#out + 1] = { discriminator = "text", text = shown, style = letters and lettered and lettered(size, letters) or user_preferences.get_text_style(size), color = o.text_color, text_halo = o.text_halo, should_fill_width = o.should_fill_width,
-			highlighted_ranges = not letters and create_highlighted_ranges(marks, min(#text, #shown), name) or nil, highlight_colors = code_colors.get_syntax_colors(o.text_color) }
+		local find_text_style_in_font, shown_text = user_preferences.find_text_style_in_font, take_text_within_budget(text, budget)
+		block_elements[#block_elements + 1] = { discriminator = "text", text = shown_text, style = font_family and find_text_style_in_font and find_text_style_in_font(text_size_px, font_family) or user_preferences.get_text_style(text_size_px), color = options.text_color, text_halo = options.text_halo, should_fill_width = options.should_fill_width,
+			highlighted_ranges = not font_family and create_highlighted_ranges(text_marks, min(#text, #shown_text), highlight_name) or nil, highlight_colors = code_colors.get_syntax_colors(options.text_color) }
 	end
 	for _, block in ipairs(blocks) do
 		if budget.remaining_bytes <= 0 then break end
-		if block.discriminator == "paragraph" then words(block.text, block.marks, nil, o.text_size_px, nil)
-		elseif block.discriminator == "heading" then words(block.text, block.marks, "text.strong", o.text_size_px + max(0, 3 - block.level), nil)
-		elseif block.discriminator == "code" then words(block.text:gsub("\n+$", ""), block.marks, nil, o.text_size_px - 1, "fixed")
-		elseif block.discriminator == "line" then out[#out + 1] = { discriminator = "drawing", width = 0, height = 1, draw = draw_bar, draw_arguments = { o.line_color } }
+		if block.discriminator == "paragraph" then add_text(block.text, block.marks, nil, options.text_size_px, nil)
+		elseif block.discriminator == "heading" then add_text(block.text, block.marks, "text.strong", options.text_size_px + max(0, 3 - block.level), nil)
+		elseif block.discriminator == "code" then add_text(block.text:gsub("\n+$", ""), block.marks, nil, options.text_size_px - 1, "fixed")
+		elseif block.discriminator == "line" then block_elements[#block_elements + 1] = { discriminator = "drawing", width = 0, height = 1, draw = draw_bar, draw_arguments = { options.line_color } }
 		elseif block.discriminator == "quote" then
-			out[#out + 1] = { discriminator = "group", layout_manager = QUOTE_LAYOUT, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_bar, draw_arguments = { o.line_color } }, create_group_element(block.blocks, o, budget, BLOCKS_LAYOUT) } }
-		elseif block.discriminator == "group" then out[#out + 1] = create_group_element(block.blocks, o, budget, BLOCKS_LAYOUT)
+			block_elements[#block_elements + 1] = { discriminator = "group", layout_manager = QUOTE_LAYOUT, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_bar, draw_arguments = { options.line_color } }, create_group_element(block.blocks, options, budget, BLOCKS_LAYOUT) } }
+		elseif block.discriminator == "group" then block_elements[#block_elements + 1] = create_group_element(block.blocks, options, budget, BLOCKS_LAYOUT)
 		elseif block.discriminator == "list" then
-			local width = o.text_size_px * (block.is_numbered and 1.5 + 0.5 * #tostring(block.first_number + #block.items) or LIST_INDENT_EM * 0.75)
-			local how = list_item_layouts_by_width[width] or create_indented_layout(width, false)
-			list_item_layouts_by_width[width] = how
+			local width = options.text_size_px * (block.is_numbered and 1.5 + 0.5 * #tostring(block.first_number + #block.items) or LIST_INDENT_EM * 0.75)
+			local layout_manager = list_item_layouts_by_width[width] or create_indented_layout(width, false)
+			list_item_layouts_by_width[width] = layout_manager
 			local rows = {} --: is(rows, List(elements.Element))
 			for i, item in ipairs(block.items) do
 				if budget.remaining_bytes <= 0 then break end
-				local sign = item.is_checked ~= nil and (item.is_checked and "☑" or "☐") or block.is_numbered and (block.first_number + i - 1) .. "." or "•"
-				rows[i] = { discriminator = "group", layout_manager = how, children = { { discriminator = "text", text = sign, style = user_preferences.get_text_style(o.text_size_px), color = o.text_color, text_halo = o.text_halo, is_single_line = true }, create_group_element(item.blocks, o, budget, LIST_LAYOUT) } }
+				local marker_text = item.is_checked ~= nil and (item.is_checked and "☑" or "☐") or block.is_numbered and (block.first_number + i - 1) .. "." or "•"
+				rows[i] = { discriminator = "group", layout_manager = layout_manager, children = { { discriminator = "text", text = marker_text, style = user_preferences.get_text_style(options.text_size_px), color = options.text_color, text_halo = options.text_halo, is_single_line = true }, create_group_element(item.blocks, options, budget, LIST_LAYOUT) } }
 			end
-			out[#out + 1] = { discriminator = "group", layout_manager = LIST_LAYOUT, children = rows }
+			block_elements[#block_elements + 1] = { discriminator = "group", layout_manager = LIST_LAYOUT, children = rows }
 		elseif block.discriminator == "table" then
 			-- Each table row is a line of text, because the popups are too narrow for more.
 			for _, row in ipairs(block.rows) do
 				local cells, is_heading = {}, false --: is(cells, List(String)); is(is_heading, Boolean)
 				for i, cell in ipairs(row) do cells[i], is_heading = document.plain(cell.blocks):gsub("\n", " "), is_heading or cell.is_heading end
-				words(table.concat(cells, " · "), {}, is_heading and "text.strong" or nil, o.text_size_px, nil)
+				add_text(table.concat(cells, " · "), {}, is_heading and "text.strong" or nil, options.text_size_px, nil)
 			end
 		else end
 	end
-	return out
+	return block_elements
 end
 
 -- Returns elements that are placed below each other.

@@ -33,15 +33,15 @@ function M.prepare_editor(text_field, text_style)
 	--: returns(editor.Editor)
 	local styled_editor = text_field.styled_editor
 	if not styled_editor then
-		local ed = editor.new(text_field.edited_text, text_style)
-		ed:compare(text_field.comparison)
-		ed.differs = text_field.change_marks
-		ed:fold_with(text_field.folding)
-		ed.help, ed.coloring, ed.emphasis, ed.pairs, ed.tokens = text_field.help, text_field.live_highlighting, code_colors.EMPHASIS_BY_NAME, text_field.code_options ~= nil and text_field.edited_text.can_change, text_field.token_provider
-		text_field.styled_editor, ed.wants_sight, text_field.is_caret_reveal_requested = { text_style = text_style, editor = ed }, text_field.is_caret_reveal_requested, false
-		local initial_scroll_position, parts = text_field.initial_scroll_position, ed.virtualized_layout
+		local text_editor = editor.new(text_field.edited_text, text_style)
+		text_editor:compare(text_field.comparison)
+		text_editor.differs = text_field.change_marks
+		text_editor:fold_with(text_field.folding)
+		text_editor.help, text_editor.coloring, text_editor.emphasis, text_editor.pairs, text_editor.tokens = text_field.help, text_field.live_highlighting, code_colors.EMPHASIS_BY_NAME, text_field.code_options ~= nil and text_field.edited_text.can_change, text_field.token_provider
+		text_field.styled_editor, text_editor.wants_sight, text_field.is_caret_reveal_requested = { text_style = text_style, editor = text_editor }, text_field.is_caret_reveal_requested, false
+		local initial_scroll_position, parts = text_field.initial_scroll_position, text_editor.virtualized_layout
 		if initial_scroll_position and parts then parts:begin_at(initial_scroll_position) end
-		return ed
+		return text_editor
 	elseif styled_editor.text_style ~= text_style then
 		styled_editor.text_style = text_style
 		styled_editor.editor:restyle(text_style)
@@ -145,14 +145,14 @@ local MAX_FOLD_PREVIEW_LINES, MAX_FOLD_PREVIEW_BYTES = 12, 1000
 local function format_fold_preview(edited_text, fold)
 	--: is(edited_text, text_edit.Text); is(fold, folding.Fold)
 	--: returns(String)
-	local text, lines, least = edited_text:get_text_range(fold.start_byte, math.min(fold.end_byte, fold.start_byte + MAX_FOLD_PREVIEW_BYTES)), {}, nil --: is(lines, List(String)); is(least, Optional(String))
+	local text, lines, common_indent = edited_text:get_text_range(fold.start_byte, math.min(fold.end_byte, fold.start_byte + MAX_FOLD_PREVIEW_BYTES)), {}, nil --: is(lines, List(String)); is(common_indent, Optional(String))
 	for line in (text:gsub("\r\n?", "\n") .. "\n"):gmatch("([^\n]*)\n") do
 		local indent = line:match("^([ \t]*)%S")
-		if indent and (not least or #indent < #least) then least = indent end
+		if indent and (not common_indent or #indent < #common_indent) then common_indent = indent end
 		if #lines < MAX_FOLD_PREVIEW_LINES then lines[#lines + 1] = line end
 	end
 	while lines[#lines] and not (lines[#lines] or ""):find("%S") do lines[#lines] = nil end
-	for i, line in ipairs(lines) do lines[i] = line:sub(#(least or "") + 1) end
+	for i, line in ipairs(lines) do lines[i] = line:sub(#(common_indent or "") + 1) end
 	if fold.lines > #lines then lines[#lines + 1] = "…" end
 	return "~~~~~~\n" .. table.concat(lines, "\n") .. "\n~~~~~~"
 end
@@ -162,64 +162,64 @@ function M.create_text_field_control(options)
 	--: is(options, TextFieldControlOptions)
 	--: returns(controls.ControlProperties)
 	local text_field, on_editing_ended = options.text_field, options.on_editing_ended
-	local ed, edited_text, over = M.get_editor(text_field), text_field.edited_text, false
+	local text_editor, edited_text, has_ended = M.get_editor(text_field), text_field.edited_text, false
 	text_field:get_edit_revision()
 	local function finish(reason)
 		--: is(reason, text_fields.EditingEndReason)
 		--: returns()
-		if on_editing_ended and not over then
-			over = true
+		if on_editing_ended and not has_ended then
+			has_ended = true
 			on_editing_ended(reason)
 		end
 	end
 	return {
 		role = "textbox", name = options.accessible_name, value_text = (edited_text.password or edited_text.multiline) and "" or edited_text:text(), is_focusable = true, text_field = text_field, is_focus_requested = text_field.is_focus_requested,
-		on_focus_change = function(got)
+		on_focus_change = function(is_focused)
 			text_field.is_focus_requested = false
 			local help = text_field.help
-			if not got and help then help:close_popup() end
-			if not got then
-				ed:drop_preedit()
+			if not is_focused and help then help:close_popup() end
+			if not is_focused then
+				text_editor:drop_preedit()
 				finish("left")
 			end
 			text_field:record_change()
 		end,
-		on_key = function(e)
+		on_key = function(key_event)
 			local help = text_field.help
-			if help and help:handle_key(e) then return true end
-			if run_command_for_key(ed, text_field, e) then text_field:record_change() return true end
-			if on_editing_ended and e.key_name == "enter" and not edited_text.multiline and not e.is_repeat then finish("enter")
-			elseif on_editing_ended and e.key_name == "escape" then finish("escape")
-			elseif not type_text_from_key(edited_text, e) then return false end
-			local typed = e.text
-			if typed then text_commands.format_on_type(ed, text_field, typed) end
+			if help and help:handle_key(key_event) then return true end
+			if run_command_for_key(text_editor, text_field, key_event) then text_field:record_change() return true end
+			if on_editing_ended and key_event.key_name == "enter" and not edited_text.multiline and not key_event.is_repeat then finish("enter")
+			elseif on_editing_ended and key_event.key_name == "escape" then finish("escape")
+			elseif not type_text_from_key(edited_text, key_event) then return false end
+			local typed = key_event.text
+			if typed then text_commands.format_on_type(text_editor, text_field, typed) end
 			text_field:record_change()
 			if help and typed then help:handle_typed_text(typed) end
 			return true
 		end,
-		list_inner_controls = (text_field.comparison or text_field.folding) and function() return field_accessibility.list_inner_controls(ed, ed.width or 0) end or nil,
-		find_cursor_shape_at = (text_field.comparison or text_field.folding) and function(x, y) return ed:is_on_control(x, y) and "pointer" or nil end or nil,
-		should_capture_key = (text_field.code_options or text_field.help) and function(e)
+		list_inner_controls = (text_field.comparison or text_field.folding) and function() return field_accessibility.list_inner_controls(text_editor, text_editor.width or 0) end or nil,
+		find_cursor_shape_at = (text_field.comparison or text_field.folding) and function(x, y) return text_editor:is_on_control(x, y) and "pointer" or nil end or nil,
+		should_capture_key = (text_field.code_options or text_field.help) and function(key_event)
 			local help = text_field.help
-			return help ~= nil and help:should_capture_key(e) or text_field.code_options ~= nil and e.key_name == "tab" and not e.is_ctrl_pressed and edited_text.can_change
+			return help ~= nil and help:should_capture_key(key_event) or text_field.code_options ~= nil and key_event.key_name == "tab" and not key_event.is_ctrl_pressed and edited_text.can_change
 		end or nil,
 		announcement = text_field.help and text_field.help:get_announcement() or nil,
-		on_pointer_enter = (text_field.help or text_field.folding) and function(at)
-			local help, is_new, fold = text_field.help, ed:set_pointer_position(at.element_x, at.element_y)
+		on_pointer_enter = (text_field.help or text_field.folding) and function(pointer_position)
+			local help, is_new, fold = text_field.help, text_editor:set_pointer_position(pointer_position.element_x, pointer_position.element_y)
 			if is_new then text_field:record_change() end
 			-- Folded text has no position, so use the end of the line above.
 			if help and fold then help:handle_pointer_hover(fold.start_byte - (edited_text:get_text_range(fold.start_byte - 2, fold.start_byte) == "\r\n" and 2 or 1), format_fold_preview(edited_text, fold))
-			elseif help then help:handle_pointer_hover(ed:byte_under(at.element_x, at.element_y), nil) end
+			elseif help then help:handle_pointer_hover(text_editor:byte_under(pointer_position.element_x, pointer_position.element_y), nil) end
 		end or nil,
 		on_pointer_leave = (text_field.help or text_field.folding) and function()
 			local help = text_field.help
-			if ed:set_pointer_position(nil, nil) then text_field:record_change() end
+			if text_editor:set_pointer_position(nil, nil) then text_field:record_change() end
 			if help then help:handle_pointer_hover(nil, nil) end
 		end or nil,
-		get_copied_text = function(cut)
-			if cut and not edited_text.can_change then return nil end
-			local text, is_in_base = ed:selected_text()
-			if text and cut and not is_in_base then
+		get_copied_text = function(should_cut)
+			if should_cut and not edited_text.can_change then return nil end
+			local text, is_in_base = text_editor:selected_text()
+			if text and should_cut and not is_in_base then
 				edited_text:replace_selections({ "" }, "delete")
 				text_field:record_change()
 			end

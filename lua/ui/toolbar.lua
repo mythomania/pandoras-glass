@@ -78,24 +78,24 @@ local floor, max, min = math.floor, math.max, math.min
 -- ends of the track and the ends of the slider.
 local FONT_SIZE_PX, TOOLBAR_HEIGHT_PX, ICON_SIZE_PX, MIN_SLIDER_WIDTH_PX, KNOB_RADIUS_PX, TRACK_HEIGHT_PX = 13, control_height.HEIGHT, icons.ICON_SIZE_PX, 60, 6, 4
 
-local function draw_toolbar_background(list, w, h, args) list:round_rect(0, 0, w, h, args[3] or 0, args[1], 1, args[2]) end
+local function draw_toolbar_background(display_list, width, height, args) display_list:round_rect(0, 0, width, height, args[3] or 0, args[1], 1, args[2]) end
 --: is(draw_toolbar_background, elements.DrawFunction)
-local function draw_hover_background(list, w, h, args, status)
-	if status.is_hovered then list:round_rect(0, 0, w, h, args[1] or 0, args[2]) end
+local function draw_hover_background(display_list, width, height, args, status)
+	if status.is_hovered then display_list:round_rect(0, 0, width, height, args[1] or 0, args[2]) end
 end
 --: is(draw_hover_background, elements.DrawFunction)
 
 -- args: the value, its color, the color of the rest, and that of the outline or 0.
-local function draw_slider(list, w, h, args, status)
-	local value, color, line, outline, y = args[1] or 0, args[2] or 0, args[3] or 0, args[4] or 0, h / 2 - TRACK_HEIGHT_PX / 2
-	local long = max(0, w - 2 * KNOB_RADIUS_PX)
-	local at = KNOB_RADIUS_PX + long * value
-	if outline ~= 0 then list:round_rect(KNOB_RADIUS_PX - 1.5, y - 1.5, long + 3, TRACK_HEIGHT_PX + 3, TRACK_HEIGHT_PX / 2 + 1.5, outline) end
-	list:round_rect(KNOB_RADIUS_PX, y, long, TRACK_HEIGHT_PX, TRACK_HEIGHT_PX / 2, line)
-	list:round_rect(KNOB_RADIUS_PX, y, max(TRACK_HEIGHT_PX, at - KNOB_RADIUS_PX), TRACK_HEIGHT_PX, TRACK_HEIGHT_PX / 2, color)
-	local r = (status.is_hovered or status.is_pressed) and KNOB_RADIUS_PX or KNOB_RADIUS_PX - 1.5
-	if outline ~= 0 then list:round_rect(at - r - 1.5, h / 2 - r - 1.5, 2 * r + 3, 2 * r + 3, r + 1.5, outline) end
-	list:round_rect(at - r, h / 2 - r, 2 * r, 2 * r, r, color)
+local function draw_slider(display_list, width, height, args, status)
+	local value, color, line, outline, y = args[1] or 0, args[2] or 0, args[3] or 0, args[4] or 0, height / 2 - TRACK_HEIGHT_PX / 2
+	local track_width = max(0, width - 2 * KNOB_RADIUS_PX)
+	local knob_x = KNOB_RADIUS_PX + track_width * value
+	if outline ~= 0 then display_list:round_rect(KNOB_RADIUS_PX - 1.5, y - 1.5, track_width + 3, TRACK_HEIGHT_PX + 3, TRACK_HEIGHT_PX / 2 + 1.5, outline) end
+	display_list:round_rect(KNOB_RADIUS_PX, y, track_width, TRACK_HEIGHT_PX, TRACK_HEIGHT_PX / 2, line)
+	display_list:round_rect(KNOB_RADIUS_PX, y, max(TRACK_HEIGHT_PX, knob_x - KNOB_RADIUS_PX), TRACK_HEIGHT_PX, TRACK_HEIGHT_PX / 2, color)
+	local knob_radius = (status.is_hovered or status.is_pressed) and KNOB_RADIUS_PX or KNOB_RADIUS_PX - 1.5
+	if outline ~= 0 then display_list:round_rect(knob_x - knob_radius - 1.5, height / 2 - knob_radius - 1.5, 2 * knob_radius + 3, 2 * knob_radius + 3, knob_radius + 1.5, outline) end
+	display_list:round_rect(knob_x - knob_radius, height / 2 - knob_radius, 2 * knob_radius, 2 * knob_radius, knob_radius, color)
 end
 --: is(draw_slider, elements.DrawFunction)
 M.draw_slider = draw_slider
@@ -142,110 +142,110 @@ function M.get_waveform_draw_function(wave)
 	local function compute_sample_ranges(count)
 		--: is(count, Number)
 		--: returns(List(Number))
-		local out, pairs_count = {}, wave.pair_count --: is(out, List(Number))
-		local per = pairs_count / (count * max(wave.known_fraction, 1e-9))
-		local function low_at(at)
-			--: is(at, Number)
+		local sample_ranges, pair_count = {}, wave.pair_count --: is(sample_ranges, List(Number))
+		local pairs_per_pixel = pair_count / (count * max(wave.known_fraction, 1e-9))
+		local function get_low(pair_index)
+			--: is(pair_index, Number)
 			--: returns(Number)
-			return signed_byte_from_unsigned(wave.sample_pairs:byte(2 * at + 1) or 0)
+			return signed_byte_from_unsigned(wave.sample_pairs:byte(2 * pair_index + 1) or 0)
 		end
-		local function high_at(at)
-			--: is(at, Number)
+		local function get_high(pair_index)
+			--: is(pair_index, Number)
 			--: returns(Number)
-			return signed_byte_from_unsigned(wave.sample_pairs:byte(2 * at + 2) or 0)
+			return signed_byte_from_unsigned(wave.sample_pairs:byte(2 * pair_index + 2) or 0)
 		end
 		for i = 1, count do
-			local from, to = floor((i - 1) * per), floor(i * per)
-			if from >= pairs_count then break end
+			local start_pair, end_pair = floor((i - 1) * pairs_per_pixel), floor(i * pairs_per_pixel)
+			if start_pair >= pair_count then break end
 			local low, high = 127, -127
-			if per >= 1 then
-				for at = from, max(from, min(to, pairs_count) - 1) do
-					low, high = min(low, low_at(at)), max(high, high_at(at))
+			if pairs_per_pixel >= 1 then
+				for pair_index = start_pair, max(start_pair, min(end_pair, pair_count) - 1) do
+					low, high = min(low, get_low(pair_index)), max(high, get_high(pair_index))
 				end
 			else
-				local middle = max(0, (i - 0.5) * per - 0.5)
-				local before = min(pairs_count - 1, floor(middle))
-				local after, share = min(pairs_count - 1, before + 1), middle - before
-				low, high = low_at(before) + (low_at(after) - low_at(before)) * share, high_at(before) + (high_at(after) - high_at(before)) * share
+				local pair_position = max(0, (i - 0.5) * pairs_per_pixel - 0.5)
+				local previous_pair = min(pair_count - 1, floor(pair_position))
+				local next_pair, fraction = min(pair_count - 1, previous_pair + 1), pair_position - previous_pair
+				low, high = get_low(previous_pair) + (get_low(next_pair) - get_low(previous_pair)) * fraction, get_high(previous_pair) + (get_high(next_pair) - get_high(previous_pair)) * fraction
 			end
-			out[2 * i - 1], out[2 * i] = low, high
+			sample_ranges[2 * i - 1], sample_ranges[2 * i] = low, high
 		end
-		return out
+		return sample_ranges
 	end
 	-- Returns the outline for a track in a drawing.
 	local outlines = {} --: is(outlines, List(WaveformOutline))
-	local function get_outline(long, height)
-		--: is(long, Number); is(height, Number)
+	local function get_outline(track_width, height)
+		--: is(track_width, Number); is(height, Number)
 		--: returns(WaveformOutline)
 		for _, outline in ipairs(outlines) do
-			if outline.track_width_px == long and outline.height_px == height then return outline end
+			if outline.track_width_px == track_width and outline.height_px == height then return outline end
 		end
-		local columns = max(1, floor(long))
-		local levels, middle, half = compute_sample_ranges(columns), height / 2, height / 2 - 1
-		local known, each = #levels / 2, long / columns
-		local outline = { track_width_px = long, height_px = height, point_count = 0, xs = {}, top_ys = {}, bottom_ys = {}, top_points = {}, bottom_points = {}, known_end_x = KNOB_RADIUS_PX + known * each } --: is(outline, WaveformOutline)
-		local function add(x, low, high)
+		local column_count = max(1, floor(track_width))
+		local sample_ranges, center_y, half_height = compute_sample_ranges(column_count), height / 2, height / 2 - 1
+		local known_column_count, column_width = #sample_ranges / 2, track_width / column_count
+		local outline = { track_width_px = track_width, height_px = height, point_count = 0, xs = {}, top_ys = {}, bottom_ys = {}, top_points = {}, bottom_points = {}, known_end_x = KNOB_RADIUS_PX + known_column_count * column_width } --: is(outline, WaveformOutline)
+		local function add_point(x, low, high)
 			--: is(x, Number); is(low, Number); is(high, Number)
 			--: returns()
-			local n = outline.point_count + 1
+			local point_index = outline.point_count + 1
 			-- At least one pixel high, so that silence is a line.
-			local top, bottom = min(middle - high * half / 127, middle - 0.5), max(middle - low * half / 127, middle + 0.5)
-			outline.point_count, outline.xs[n], outline.top_ys[n], outline.bottom_ys[n] = n, x, top, bottom
-			outline.top_points[n], outline.bottom_points[n] = { x, top, 1 }, { x, bottom, 1 }
+			local top, bottom = min(center_y - high * half_height / 127, center_y - 0.5), max(center_y - low * half_height / 127, center_y + 0.5)
+			outline.point_count, outline.xs[point_index], outline.top_ys[point_index], outline.bottom_ys[point_index] = point_index, x, top, bottom
+			outline.top_points[point_index], outline.bottom_points[point_index] = { x, top, 1 }, { x, bottom, 1 }
 		end
-		if known > 0 then
-			add(KNOB_RADIUS_PX, levels[1] or 0, levels[2] or 0)
-			for i = 1, known do add(KNOB_RADIUS_PX + (i - 0.5) * each, levels[2 * i - 1] or 0, levels[2 * i] or 0) end
-			add(outline.known_end_x, levels[2 * known - 1] or 0, levels[2 * known] or 0)
+		if known_column_count > 0 then
+			add_point(KNOB_RADIUS_PX, sample_ranges[1] or 0, sample_ranges[2] or 0)
+			for i = 1, known_column_count do add_point(KNOB_RADIUS_PX + (i - 0.5) * column_width, sample_ranges[2 * i - 1] or 0, sample_ranges[2 * i] or 0) end
+			add_point(outline.known_end_x, sample_ranges[2 * known_column_count - 1] or 0, sample_ranges[2 * known_column_count] or 0)
 		end
 		if #outlines >= MAX_CACHED_OUTLINES then table.remove(outlines, 1) end
 		outlines[#outlines + 1] = outline
 		return outline
 	end
-	local function draw(list, w, h, args, status)
-		local long = max(0, w - 2 * KNOB_RADIUS_PX)
-		if long < MIN_WAVEFORM_WIDTH_PX then return draw_slider(list, w, h, args, status) end
-		local value, color, line, middle = args[1] or 0, args[2] or 0, args[3] or 0, h / 2
-		local outline, at = get_outline(long, h), KNOB_RADIUS_PX + long * value
-		local count, xs = outline.point_count, outline.xs
-		if count > 0 then
+	local function draw(display_list, width, height, args, status)
+		local track_width = max(0, width - 2 * KNOB_RADIUS_PX)
+		if track_width < MIN_WAVEFORM_WIDTH_PX then return draw_slider(display_list, width, height, args, status) end
+		local value, color, track_color, center_y = args[1] or 0, args[2] or 0, args[3] or 0, height / 2
+		local outline, knob_x = get_outline(track_width, height), KNOB_RADIUS_PX + track_width * value
+		local point_count, xs = outline.point_count, outline.xs
+		if point_count > 0 then
 			-- Split the shape at the current value. The part on the left has the color of the value.
-			local cut = max(KNOB_RADIUS_PX, min(outline.known_end_x, at))
+			local split_x = max(KNOB_RADIUS_PX, min(outline.known_end_x, knob_x))
 			-- The last point that isn't on the right of the split.
-			local last = max(1, min(count - 1, floor((cut - KNOB_RADIUS_PX) / long * max(1, floor(long)) + 0.5) + 1))
-			while last > 1 and (xs[last] or 0) > cut do last = last - 1 end
-			while last < count - 1 and (xs[last + 1] or 0) <= cut do last = last + 1 end
-			local from, to = xs[last] or 0, xs[last + 1] or 0
-			local share = to > from and (cut - from) / (to - from) or 0
-			local top = (outline.top_ys[last] or 0) + ((outline.top_ys[last + 1] or 0) - (outline.top_ys[last] or 0)) * share
-			local bottom = (outline.bottom_ys[last] or 0) + ((outline.bottom_ys[last + 1] or 0) - (outline.bottom_ys[last] or 0)) * share
-			if cut - KNOB_RADIUS_PX > 0.01 then
-				local played = {} --: is(played, harfbuzz.Contour)
-				for i = 1, last do played[#played + 1] = outline.top_points[i] end
-				played[#played + 1], played[#played + 2] = { cut, top, 1 }, { cut, bottom, 1 }
-				for i = last, 1, -1 do played[#played + 1] = outline.bottom_points[i] end
-				list:shape({ path = { played } }, color)
+			local last_played_point = max(1, min(point_count - 1, floor((split_x - KNOB_RADIUS_PX) / track_width * max(1, floor(track_width)) + 0.5) + 1))
+			while last_played_point > 1 and (xs[last_played_point] or 0) > split_x do last_played_point = last_played_point - 1 end
+			while last_played_point < point_count - 1 and (xs[last_played_point + 1] or 0) <= split_x do last_played_point = last_played_point + 1 end
+			local left_x, right_x = xs[last_played_point] or 0, xs[last_played_point + 1] or 0
+			local fraction = right_x > left_x and (split_x - left_x) / (right_x - left_x) or 0
+			local top = (outline.top_ys[last_played_point] or 0) + ((outline.top_ys[last_played_point + 1] or 0) - (outline.top_ys[last_played_point] or 0)) * fraction
+			local bottom = (outline.bottom_ys[last_played_point] or 0) + ((outline.bottom_ys[last_played_point + 1] or 0) - (outline.bottom_ys[last_played_point] or 0)) * fraction
+			if split_x - KNOB_RADIUS_PX > 0.01 then
+				local played_contour = {} --: is(played_contour, harfbuzz.Contour)
+				for i = 1, last_played_point do played_contour[#played_contour + 1] = outline.top_points[i] end
+				played_contour[#played_contour + 1], played_contour[#played_contour + 2] = { split_x, top, 1 }, { split_x, bottom, 1 }
+				for i = last_played_point, 1, -1 do played_contour[#played_contour + 1] = outline.bottom_points[i] end
+				display_list:shape({ path = { played_contour } }, color)
 			end
-			if outline.known_end_x - cut > 0.01 then
-				local rest = { { cut, top, 1 } } --: is(rest, harfbuzz.Contour)
-				for i = last + 1, count do
-					if (xs[i] or 0) > cut then rest[#rest + 1] = outline.top_points[i] end
+			if outline.known_end_x - split_x > 0.01 then
+				local remaining_contour = { { split_x, top, 1 } } --: is(remaining_contour, harfbuzz.Contour)
+				for i = last_played_point + 1, point_count do
+					if (xs[i] or 0) > split_x then remaining_contour[#remaining_contour + 1] = outline.top_points[i] end
 				end
-				for i = count, last + 1, -1 do
-					if (xs[i] or 0) > cut then rest[#rest + 1] = outline.bottom_points[i] end
+				for i = point_count, last_played_point + 1, -1 do
+					if (xs[i] or 0) > split_x then remaining_contour[#remaining_contour + 1] = outline.bottom_points[i] end
 				end
-				rest[#rest + 1] = { cut, bottom, 1 }
-				list:shape({ path = { rest } }, line)
+				remaining_contour[#remaining_contour + 1] = { split_x, bottom, 1 }
+				display_list:shape({ path = { remaining_contour } }, track_color)
 			end
 		end
 		-- The part that isn't known yet.
 		local x = outline.known_end_x
-		while x < KNOB_RADIUS_PX + long do
-			local width = min(DASH_WIDTH_PX, KNOB_RADIUS_PX + long - x)
-			list:fill(x, middle - 0.5, width, 1, x + width / 2 <= at and color or line)
+		while x < KNOB_RADIUS_PX + track_width do
+			local dash_width = min(DASH_WIDTH_PX, KNOB_RADIUS_PX + track_width - x)
+			display_list:fill(x, center_y - 0.5, dash_width, 1, x + dash_width / 2 <= knob_x and color or track_color)
 			x = x + DASH_WIDTH_PX + DASH_GAP_PX
 		end
-		list:fill(at - 1, 0, 2, h, color)
+		display_list:fill(knob_x - 1, 0, 2, height, color)
 	end
 	--: is(draw, elements.DrawFunction)
 	if #cached_waveform_drawings >= MAX_CACHED_WAVEFORM_DRAWINGS then table.remove(cached_waveform_drawings, 1) end
@@ -272,8 +272,8 @@ function M.create_live_slider_drawing(get_value, waveform, colors)
 	local function create_drawing(encoded_colors)
 		--: is(encoded_colors, String)
 		--: returns(elements.Element)
-		local ink, line, halo = encoded_colors:match("^(%d+) (%d+) (%d+)$")
-		local drawing = { discriminator = "drawing", width = 0, height = 0, draw = waveform and M.get_waveform_draw_function(waveform) or draw_slider, draw_arguments = { get_value(), tonumber(ink) or 0, tonumber(line) or 0, tonumber(halo) or 0 } } --: is(drawing, elements.Element)
+		local value_color, track_color, outline_color = encoded_colors:match("^(%d+) (%d+) (%d+)$")
+		local drawing = { discriminator = "drawing", width = 0, height = 0, draw = waveform and M.get_waveform_draw_function(waveform) or draw_slider, draw_arguments = { get_value(), tonumber(value_color) or 0, tonumber(track_color) or 0, tonumber(outline_color) or 0 } } --: is(drawing, elements.Element)
 		return drawing
 	end
 	if #cached_live_sliders >= MAX_CACHED_LIVE_SLIDERS then table.remove(cached_live_sliders, 1) end
@@ -284,55 +284,55 @@ end
 -- Draws the sound levels in a rectangle. Uses the values after values[from].
 -- "spectrum": the first half of the values are bars from 0 to 1, and the second half are the marks for their peaks. "smooth": the same as a
 -- filled curve, with a line for the peaks. "oscilloscope": samples from -1 to 1, as a line.
-function M.draw_sound_levels(display_list, x, y, w, height, kind, color, peak_color, values, from)
-	--: is(display_list, display_lists.DisplayList); is(x, Number); is(y, Number); is(w, Number); is(height, Number); is(kind, String); is(color, Number)
-	--: is(peak_color, Number); is(values, List(Number)); is(from, Number)
+function M.draw_sound_levels(display_list, x, y, width, height, visualization_type, color, peak_color, values, values_start)
+	--: is(display_list, display_lists.DisplayList); is(x, Number); is(y, Number); is(width, Number); is(height, Number); is(visualization_type, String); is(color, Number)
+	--: is(peak_color, Number); is(values, List(Number)); is(values_start, Number)
 	--: returns()
-	local count = #values - from
-	if kind == "spectrum" then
-		local bars = count / 2
-		local each = w / max(1, bars)
-		for i = 1, bars do
-			local level, peak = values[from + i] or 0, values[from + bars + i] or 0
-			local left, high = x + (i - 1) * each, max(1, level * height)
-			display_list:fill(left, y + height - high, max(1, each - 1), high, color)
-			if peak > level then display_list:fill(left, y + height - max(1, peak * height), max(1, each - 1), 1, peak_color) end
+	local count = #values - values_start
+	if visualization_type == "spectrum" then
+		local bar_count = count / 2
+		local bar_width = width / max(1, bar_count)
+		for i = 1, bar_count do
+			local level, peak = values[values_start + i] or 0, values[values_start + bar_count + i] or 0
+			local bar_x, bar_height = x + (i - 1) * bar_width, max(1, level * height)
+			display_list:fill(bar_x, y + height - bar_height, max(1, bar_width - 1), bar_height, color)
+			if peak > level then display_list:fill(bar_x, y + height - max(1, peak * height), max(1, bar_width - 1), 1, peak_color) end
 		end
-	elseif kind == "smooth" then
-		local bars = floor(count / 2)
-		if bars < 1 then return end
+	elseif visualization_type == "smooth" then
+		local bar_count = floor(count / 2)
+		if bar_count < 1 then return end
 		-- The curve goes through the middle of each bar, and continues horizontally to both edges.
-		local each, heights, peaks = w / bars, curve.interpolate_catmull_rom(values, from, bars), curve.interpolate_catmull_rom(values, from + bars, bars)
-		local places = #heights
-		local first, width = x + each / 2, (w - each) / max(1, places - 1)
+		local bar_width, heights, peaks = width / bar_count, curve.interpolate_catmull_rom(values, values_start, bar_count), curve.interpolate_catmull_rom(values, values_start + bar_count, bar_count)
+		local point_count = #heights
+		local first_x, point_distance = x + bar_width / 2, (width - bar_width) / max(1, point_count - 1)
 		-- Fill a column for each pixel. Filling a path of this size takes twice as long: 43 % of a core instead of 26 %, in a window 760 px
 		-- wide with software rendering.
-		for column = 0, max(1, floor(w)) - 1 do
-			local place = min(places - 1, max(0, (x + column + 0.5 - first) / max(1e-9, width)))
-			local before = floor(place)
-			local low, high = heights[before + 1] or 0, heights[min(places, before + 2)] or 0
-			local tall = max(1, (low + (high - low) * (place - before)) * height)
-			display_list:fill(x + column, y + height - tall, 1, tall, color)
+		for column = 0, max(1, floor(width)) - 1 do
+			local point_position = min(point_count - 1, max(0, (x + column + 0.5 - first_x) / max(1e-9, point_distance)))
+			local previous_index = floor(point_position)
+			local left_level, right_level = heights[previous_index + 1] or 0, heights[min(point_count, previous_index + 2)] or 0
+			local column_height = max(1, (left_level + (right_level - left_level) * (point_position - previous_index)) * height)
+			display_list:fill(x + column, y + height - column_height, 1, column_height, color)
 		end
-		local above, is_held = { x, y + height - max(1, (peaks[1] or 0) * height) }, false --: is(above, List(Number))
+		local peak_line, has_peak_above_bars = { x, y + height - max(1, (peaks[1] or 0) * height) }, false --: is(peak_line, List(Number))
 		for i, peak in ipairs(peaks) do
-			above[#above + 1], above[#above + 2] = first + (i - 1) * width, y + height - max(1, peak * height)
-			is_held = is_held or (peak - (heights[i] or 0)) * height > 1
+			peak_line[#peak_line + 1], peak_line[#peak_line + 2] = first_x + (i - 1) * point_distance, y + height - max(1, peak * height)
+			has_peak_above_bars = has_peak_above_bars or (peak - (heights[i] or 0)) * height > 1
 		end
-		above[#above + 1], above[#above + 2] = x + w, y + height - max(1, (peaks[#peaks] or 0) * height)
+		peak_line[#peak_line + 1], peak_line[#peak_line + 2] = x + width, y + height - max(1, (peaks[#peaks] or 0) * height)
 		-- If no peak is above its bar, the line would only thicken the edge.
-		if is_held then display_list:stroke(above, 1, peak_color) end
+		if has_peak_above_bars then display_list:stroke(peak_line, 1, peak_color) end
 	elseif count > 1 then
-		local line = {} --: is(line, List(Number))
+		local line_points = {} --: is(line_points, List(Number))
 		for i = 1, count do
-			line[#line + 1] = x + (i - 1) * w / (count - 1)
-			line[#line + 1] = y + height / 2 - (values[from + i] or 0) * height / 2
+			line_points[#line_points + 1] = x + (i - 1) * width / (count - 1)
+			line_points[#line_points + 1] = y + height / 2 - (values[values_start + i] or 0) * height / 2
 		end
-		display_list:stroke(line, 1.2, color)
+		display_list:stroke(line_points, 1.2, color)
 	end
 end
 -- args: 1 for "spectrum", 2 for "smooth" or 0 for "oscilloscope", the color, that of the peaks, and then the values.
-local function draw_levels(list, w, h, args) M.draw_sound_levels(list, 0, 0, w, h, args[1] == 1 and "spectrum" or args[1] == 2 and "smooth" or "oscilloscope", args[2] or 0, args[3] or 0, args, 3) end
+local function draw_levels(display_list, width, height, args) M.draw_sound_levels(display_list, 0, 0, width, height, args[1] == 1 and "spectrum" or args[1] == 2 and "smooth" or "oscilloscope", args[2] or 0, args[3] or 0, args, 3) end
 --: is(draw_levels, elements.DrawFunction)
 
 -- Returns the function that creates the display for a function that returns values. It's the same for the same values, so that only this
@@ -351,10 +351,10 @@ local function get_levels_drawing_function(get_values)
 	local function create_drawing(encoded_options)
 		--: is(encoded_options, String)
 		--: returns(elements.Element)
-		local kind, ink, line, wide = encoded_options:match("^(%S+) (%d+) (%d+) (%d+)$")
-		local args = { kind == "spectrum" and 1 or kind == "smooth" and 2 or 0, tonumber(ink) or 0, tonumber(line) or 0 } --: is(args, List(Number))
+		local visualization_type, color, peak_color, width = encoded_options:match("^(%S+) (%d+) (%d+) (%d+)$")
+		local args = { visualization_type == "spectrum" and 1 or visualization_type == "smooth" and 2 or 0, tonumber(color) or 0, tonumber(peak_color) or 0 } --: is(args, List(Number))
 		for _, value in ipairs(get_values()) do args[#args + 1] = value end
-		local drawing = { discriminator = "drawing", width = tonumber(wide) or 0, height = TOOLBAR_HEIGHT_PX - 10, draw = draw_levels, draw_arguments = args } --: is(drawing, elements.Element)
+		local drawing = { discriminator = "drawing", width = tonumber(width) or 0, height = TOOLBAR_HEIGHT_PX - 10, draw = draw_levels, draw_arguments = args } --: is(drawing, elements.Element)
 		return drawing
 	end
 	if #cached_levels_drawings >= MAX_CACHED_LEVELS_DRAWINGS then table.remove(cached_levels_drawings, 1) end
@@ -381,8 +381,8 @@ local row_layouts_by_flexible_index = {} --: is(row_layouts_by_flexible_index, M
 -- Has the width of the second child, which isn't drawn.
 local WIDEST_TEXT_LAYOUT = { measure_intrinsic_widths = function(children) return children.get_child(2):measure_intrinsic_widths() end, place_children = function(children)
 	local _, width = children.get_child(2):measure_intrinsic_widths()
-	local w, height = children.get_child(1):measure(width, nil)
-	children.get_child(1):set_position(width - w, 0)
+	local text_width, height = children.get_child(1):measure(width, nil)
+	children.get_child(1):set_position(width - text_width, 0)
 	return width, height
 end } --: is(WIDEST_TEXT_LAYOUT, elements.LayoutManager)
 
@@ -406,77 +406,77 @@ function M.value_from_pointer_input(pointer_input)
 	return max(0, min(1, (pointer_input.x - KNOB_RADIUS_PX) / max(1, pointer_input.element_width - 2 * KNOB_RADIUS_PX)))
 end
 
-local function create_slider_element(part, options)
-	--: is(part, ToolbarSlider); is(options, ToolbarOptions)
+local function create_slider_element(slider, options)
+	--: is(slider, ToolbarSlider); is(options, ToolbarOptions)
 	--: returns(elements.Element)
-	local colors, width = options.colors, part.width_px
-	local tip, left = part.get_tip, part.on_pointer_leave
-	local control = { role = "slider", name = part.label, value_text = part.get_value_text(), cursor_shape = "pointer", on_pointer_input = function(p)
-		if p.discriminator == "wheel" then
-			options.on_slider_wheel(part.id)
+	local colors, width = options.colors, slider.width_px
+	local get_tip, on_pointer_leave = slider.get_tip, slider.on_pointer_leave
+	local control = { role = "slider", name = slider.label, value_text = slider.get_value_text(), cursor_shape = "pointer", on_pointer_input = function(pointer_input)
+		if pointer_input.discriminator == "wheel" then
+			options.on_slider_wheel(slider.id)
 			return true
 		end
-		if p.discriminator == "press" and p.button ~= "left" then return false end
-		local value = M.value_from_pointer_input(p)
-		if p.discriminator == "press" or p.discriminator == "move" and p.button == "left" then part.set_value(value, true) elseif p.discriminator == "release" then part.set_value(value, false) end
-		if tip then options.on_hovered_tip_changed(function() return tip(value) end) end
+		if pointer_input.discriminator == "press" and pointer_input.button ~= "left" then return false end
+		local value = M.value_from_pointer_input(pointer_input)
+		if pointer_input.discriminator == "press" or pointer_input.discriminator == "move" and pointer_input.button == "left" then slider.set_value(value, true) elseif pointer_input.discriminator == "release" then slider.set_value(value, false) end
+		if get_tip then options.on_hovered_tip_changed(function() return get_tip(value) end) end
 		return true
-	end, on_pointer_leave = tip and function()
+	end, on_pointer_leave = get_tip and function()
 		options.on_hovered_tip_changed(nil)
-		if left then left() end
+		if on_pointer_leave then on_pointer_leave() end
 	end or nil } --: is(control, controls.ControlProperties)
-	local arrange = FLEXIBLE_SLIDER_LAYOUT --: is(arrange, elements.LayoutManager)
+	local layout_manager = FLEXIBLE_SLIDER_LAYOUT --: is(layout_manager, elements.LayoutManager)
 	if width then
-		arrange = slider_layouts_by_width[width] or create_centering_layout(width, TOOLBAR_HEIGHT_PX - 4, false)
-		slider_layouts_by_width[width] = arrange
+		layout_manager = slider_layouts_by_width[width] or create_centering_layout(width, TOOLBAR_HEIGHT_PX - 4, false)
+		slider_layouts_by_width[width] = layout_manager
 	end
-	local wave, live = part.get_waveform and part.get_waveform(), part.get_live_value
-	local drawing = { discriminator = "drawing", width = 0, height = 0, draw = wave and M.get_waveform_draw_function(wave) or draw_slider, draw_arguments = { part.get_value(), colors.text_color, colors.border_color, colors.text_halo and colors.text_halo.color or 0 } } --: is(drawing, elements.Element)
-	if live then drawing = M.create_live_slider_drawing(live, wave, { colors.text_color, colors.border_color, colors.text_halo and colors.text_halo.color or 0 }) end
-	return { discriminator = "group", key = part.id, control = control, layout_manager = arrange, children = { drawing } }
+	local waveform, get_live_value = slider.get_waveform and slider.get_waveform(), slider.get_live_value
+	local drawing = { discriminator = "drawing", width = 0, height = 0, draw = waveform and M.get_waveform_draw_function(waveform) or draw_slider, draw_arguments = { slider.get_value(), colors.text_color, colors.border_color, colors.text_halo and colors.text_halo.color or 0 } } --: is(drawing, elements.Element)
+	if get_live_value then drawing = M.create_live_slider_drawing(get_live_value, waveform, { colors.text_color, colors.border_color, colors.text_halo and colors.text_halo.color or 0 }) end
+	return { discriminator = "group", key = slider.id, control = control, layout_manager = layout_manager, children = { drawing } }
 end
 
-function M.create_toolbar_element(bar, options)
-	--: is(bar, Toolbar); is(options, ToolbarOptions)
+function M.create_toolbar_element(toolbar, options)
+	--: is(toolbar, Toolbar); is(options, ToolbarOptions)
 	--: returns(elements.Element)
-	local colors, children, flexible = options.colors, {}, 0 --: is(children, List(elements.Element)); is(flexible, Number)
-	local function text(which)
-		--: is(which, String)
+	local colors, children, flexible_child_index = options.colors, {}, 0 --: is(children, List(elements.Element)); is(flexible_child_index, Number)
+	local function create_text(text)
+		--: is(text, String)
 		--: returns(elements.Element)
-		return { discriminator = "text", text = which, style = options.user_preferences.get_text_style(FONT_SIZE_PX), color = colors.text_color, text_halo = colors.text_halo, is_single_line = true }
+		return { discriminator = "text", text = text, style = options.user_preferences.get_text_style(FONT_SIZE_PX), color = colors.text_color, text_halo = colors.text_halo, is_single_line = true }
 	end
-	for _, part in ipairs(bar.list_items()) do
-		if part.min_toolbar_width_px and options.width_px < part.min_toolbar_width_px then continue end
-		if part.discriminator == "button" then
-			local id, label, hint = part.id, part.label, options.on_hint_changed
+	for _, toolbar_item in ipairs(toolbar.list_items()) do
+		if toolbar_item.min_toolbar_width_px and options.width_px < toolbar_item.min_toolbar_width_px then continue end
+		if toolbar_item.discriminator == "button" then
+			local id, label, on_hint_changed = toolbar_item.id, toolbar_item.label, options.on_hint_changed
 			local control = behaviors.create_button_control({ name = label, press = function() options.run_action(id) end }) --: is(control, controls.ControlProperties)
 			control.cursor_shape = "pointer"
-			if hint then
-				control.on_pointer_enter = function() hint(label) end
-				control.on_pointer_leave = function() hint(nil) end
+			if on_hint_changed then
+				control.on_pointer_enter = function() on_hint_changed(label) end
+				control.on_pointer_leave = function() on_hint_changed(nil) end
 			end
 			children[#children + 1] = { discriminator = "group", key = id, control = control, layout_manager = BUTTON_LAYOUT, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_hover_background, draw_arguments = { colors.corner_radius_px, colors.active_background_color } },
-				icons.create_icon_element(part.icon_name, colors.text_color, colors.text_halo and colors.text_halo.color or 0) or { discriminator = "drawing", width = ICON_SIZE_PX, height = ICON_SIZE_PX, draw = draw_toolbar_background, draw_arguments = { colors.text_color, colors.text_halo and colors.text_halo.color or 0 } } } }
-		elseif part.discriminator == "slider" then
-			children[#children + 1] = create_slider_element(part, options)
-			if not part.width_px then flexible = #children end
-		elseif part.discriminator == "levels" then
-			local id, width, action = part.id, part.width_px, part.action_id or part.id
-			local control = behaviors.create_button_control({ name = part.label, press = function() options.run_action(action) end }) --: is(control, controls.ControlProperties)
+				icons.create_icon_element(toolbar_item.icon_name, colors.text_color, colors.text_halo and colors.text_halo.color or 0) or { discriminator = "drawing", width = ICON_SIZE_PX, height = ICON_SIZE_PX, draw = draw_toolbar_background, draw_arguments = { colors.text_color, colors.text_halo and colors.text_halo.color or 0 } } } }
+		elseif toolbar_item.discriminator == "slider" then
+			children[#children + 1] = create_slider_element(toolbar_item, options)
+			if not toolbar_item.width_px then flexible_child_index = #children end
+		elseif toolbar_item.discriminator == "levels" then
+			local id, width, action_id = toolbar_item.id, toolbar_item.width_px, toolbar_item.action_id or toolbar_item.id
+			local control = behaviors.create_button_control({ name = toolbar_item.label, press = function() options.run_action(action_id) end }) --: is(control, controls.ControlProperties)
 			control.cursor_shape = "pointer"
-			local arrange = slider_layouts_by_width[width] or create_centering_layout(width, TOOLBAR_HEIGHT_PX - 4, false)
-			slider_layouts_by_width[width] = arrange
+			local layout_manager = slider_layouts_by_width[width] or create_centering_layout(width, TOOLBAR_HEIGHT_PX - 4, false)
+			slider_layouts_by_width[width] = layout_manager
 			-- The levels change many times per second, so only this part is created again.
-			children[#children + 1] = { discriminator = "group", key = id, control = control, layout_manager = arrange, children = { elements.create_part("levels", get_levels_drawing_function(part.get_values), ("%s %d %d %d"):format(part.visualization_type, colors.text_color, colors.border_color, width)) } }
+			children[#children + 1] = { discriminator = "group", key = id, control = control, layout_manager = layout_manager, children = { elements.create_part("levels", get_levels_drawing_function(toolbar_item.get_values), ("%s %d %d %d"):format(toolbar_item.visualization_type, colors.text_color, colors.border_color, width)) } }
 		else
-			children[#children + 1] = { discriminator = "group", key = part.id, layout_manager = WIDEST_TEXT_LAYOUT, children = { text(part.text), text(part.widest_text) } }
+			children[#children + 1] = { discriminator = "group", key = toolbar_item.id, layout_manager = WIDEST_TEXT_LAYOUT, children = { create_text(toolbar_item.text), create_text(toolbar_item.widest_text) } }
 		end
 	end
-	local row = row_layouts_by_flexible_index[flexible] or layout_functions.create_row_layout(4, { [flexible] = 1 })
-	row_layouts_by_flexible_index[flexible] = row
+	local row = row_layouts_by_flexible_index[flexible_child_index] or layout_functions.create_row_layout(4, { [flexible_child_index] = 1 })
+	row_layouts_by_flexible_index[flexible_child_index] = row
 	local arrange = toolbar_layouts_by_width[options.width_px] or create_toolbar_layout(options.width_px)
 	toolbar_layouts_by_width = { [options.width_px] = arrange }
-	return { discriminator = "group", key = bar.id, control = { role = "toolbar", name = bar.label }, layout_manager = arrange, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_toolbar_background, draw_arguments = { colors.background_color, colors.border_color, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", key = "", layout_manager = row, children = children } } }
+	return { discriminator = "group", key = toolbar.id, control = { role = "toolbar", name = toolbar.label }, layout_manager = arrange, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_toolbar_background, draw_arguments = { colors.background_color, colors.border_color, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", key = "", layout_manager = row, children = children } } }
 end
 
 M.TOOLBAR_HEIGHT_PX = TOOLBAR_HEIGHT_PX

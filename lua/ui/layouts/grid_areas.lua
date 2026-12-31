@@ -48,19 +48,19 @@ local function distribute_extra_space(required_size, gap, first_track, last_trac
 	end
 	if remaining_size <= 0 or growable_track_count == 0 then return added_sizes end
 	-- Distribute the space equally up to the limit of each track, and then equally beyond the limits.
-	local growing = true
-	while growing and remaining_size > 1e-9 do
+	local can_grow = true
+	while can_grow and remaining_size > 1e-9 do
 		local growing_track_count, size_per_track = 0, huge
 		for i = first_track, last_track do
-			local track, room = tracks[i], (growth_limits[i] or 0) - (current_sizes[i] or 0) - (added_sizes[i] or 0)
-			if track and not track.fixed_size and room > 1e-9 then growing_track_count, size_per_track = growing_track_count + 1, min(size_per_track, room) end
+			local track, growth_space = tracks[i], (growth_limits[i] or 0) - (current_sizes[i] or 0) - (added_sizes[i] or 0)
+			if track and not track.fixed_size and growth_space > 1e-9 then growing_track_count, size_per_track = growing_track_count + 1, min(size_per_track, growth_space) end
 		end
-		growing = growing_track_count > 0
-		if growing then
+		can_grow = growing_track_count > 0
+		if can_grow then
 			size_per_track = min(size_per_track, remaining_size / growing_track_count)
 			for i = first_track, last_track do
-				local track, room = tracks[i], (growth_limits[i] or 0) - (current_sizes[i] or 0) - (added_sizes[i] or 0)
-				if track and not track.fixed_size and room > 1e-9 then added_sizes[i], remaining_size = (added_sizes[i] or 0) + size_per_track, remaining_size - size_per_track end
+				local track, growth_space = tracks[i], (growth_limits[i] or 0) - (current_sizes[i] or 0) - (added_sizes[i] or 0)
+				if track and not track.fixed_size and growth_space > 1e-9 then added_sizes[i], remaining_size = (added_sizes[i] or 0) + size_per_track, remaining_size - size_per_track end
 			end
 		end
 	end
@@ -83,86 +83,86 @@ local function compute_track_sizes(tracks, gap, requirements)
 	--: is(base_sizes, Map(Number, Number))
 	--: is(growth_limits, Map(Number, Number))
 	for i, track in ipairs(tracks) do base_sizes[i], growth_limits[i] = track.fixed_size or 0, track.fixed_size or huge end
-	local function sum_flex_factors(need)
-		--: is(need, SpaceRequirement)
+	local function sum_flex_factors(requirement)
+		--: is(requirement, SpaceRequirement)
 		--: returns(Number)
-		local all = 0
-		for i = need.first_track, need.last_track do
+		local total_flex_factor = 0
+		for i = requirement.first_track, requirement.last_track do
 			local track = tracks[i]
-			all = all + (track and track.flex_factor or 0)
+			total_flex_factor = total_flex_factor + (track and track.flex_factor or 0)
 		end
-		return all
+		return total_flex_factor
 	end
-	for _, need in ipairs(requirements) do
-		local i, track = need.first_track, tracks[need.first_track]
-		max_span = max(max_span, need.last_track - i + 1)
-		if i == need.last_track and track and not track.fixed_size and track.flex_factor == 0 then
-			base_sizes[i] = max(base_sizes[i] or 0, need.min_size)
-			growth_limits[i] = max(growth_limits[i] == huge and 0 or growth_limits[i] or 0, need.preferred_size, base_sizes[i] or 0)
+	for _, requirement in ipairs(requirements) do
+		local i, track = requirement.first_track, tracks[requirement.first_track]
+		max_span = max(max_span, requirement.last_track - i + 1)
+		if i == requirement.last_track and track and not track.fixed_size and track.flex_factor == 0 then
+			base_sizes[i] = max(base_sizes[i] or 0, requirement.min_size)
+			growth_limits[i] = max(growth_limits[i] == huge and 0 or growth_limits[i] or 0, requirement.preferred_size, base_sizes[i] or 0)
 		end
 	end
 	-- Children that span several tracks, starting with those that span two. All with the same span start with the same sizes, and the
 	-- largest result is used.
-	local function grow(sizes, more)
+	local function add_sizes(sizes, added_sizes)
 		--: is(sizes, Map(Number, Number))
-		--: is(more, Map(Number, Number))
+		--: is(added_sizes, Map(Number, Number))
 		--: returns()
-		for i in ipairs(tracks) do sizes[i] = (sizes[i] or 0) + (more[i] or 0) end
+		for i in ipairs(tracks) do sizes[i] = (sizes[i] or 0) + (added_sizes[i] or 0) end
 	end
 	for length = 2, max_span do
-		local more = {}
-		--: is(more, Map(Number, Number))
-		local function plan(got)
-			--: is(got, Map(Number, Number))
+		local added_sizes = {}
+		--: is(added_sizes, Map(Number, Number))
+		local function keep_largest_sizes(sizes)
+			--: is(sizes, Map(Number, Number))
 			--: returns()
-			for i in ipairs(tracks) do more[i] = max(more[i] or 0, got[i] or 0) end
+			for i in ipairs(tracks) do added_sizes[i] = max(added_sizes[i] or 0, sizes[i] or 0) end
 		end
-		local function each(f)
-			--: is(f, Function({ SpaceRequirement }, {}))
+		local function for_each_requirement(callback)
+			--: is(callback, Function({ SpaceRequirement }, {}))
 			--: returns()
 			for _, need in ipairs(requirements) do
-				if need.last_track - need.first_track + 1 == length and sum_flex_factors(need) == 0 then f(need) end
+				if need.last_track - need.first_track + 1 == length and sum_flex_factors(need) == 0 then callback(need) end
 			end
 		end
-		each(function(need) plan(distribute_extra_space(need.min_size, gap, need.first_track, need.last_track, base_sizes, growth_limits, tracks)) end)
-		grow(base_sizes, more)
+		for_each_requirement(function(need) keep_largest_sizes(distribute_extra_space(need.min_size, gap, need.first_track, need.last_track, base_sizes, growth_limits, tracks)) end)
+		add_sizes(base_sizes, added_sizes)
 		for i in ipairs(tracks) do growth_limits[i] = max(growth_limits[i] or 0, base_sizes[i] or 0) end
 		-- The same for the growth limits. Tracks that don't have one yet can take all of the space.
-		local free = {}
-		--: is(free, List(Boolean))
-		for i in ipairs(tracks) do free[i] = growth_limits[i] == huge end
+		local is_unlimited = {}
+		--: is(is_unlimited, List(Boolean))
+		for i in ipairs(tracks) do is_unlimited[i] = growth_limits[i] == huge end
 		for step = 1, 2 do
-			local now, to = {}, {}
-			--: is(now, Map(Number, Number))
-			--: is(to, Map(Number, Number))
+			local current_sizes, limits = {}, {}
+			--: is(current_sizes, Map(Number, Number))
+			--: is(limits, Map(Number, Number))
 			for i in ipairs(tracks) do
-				now[i] = growth_limits[i] == huge and base_sizes[i] or growth_limits[i] or 0
-				to[i] = free[i] and huge or now[i] or 0
+				current_sizes[i] = growth_limits[i] == huge and base_sizes[i] or growth_limits[i] or 0
+				limits[i] = is_unlimited[i] and huge or current_sizes[i] or 0
 			end
-			more = {}
-			each(function(need) plan(distribute_extra_space(step == 1 and need.min_size or need.preferred_size, gap, need.first_track, need.last_track, now, to, tracks)) end)
-			each(function(need)
+			added_sizes = {}
+			for_each_requirement(function(need) keep_largest_sizes(distribute_extra_space(step == 1 and need.min_size or need.preferred_size, gap, need.first_track, need.last_track, current_sizes, limits, tracks)) end)
+			for_each_requirement(function(need)
 				for i = need.first_track, need.last_track do
-					if growth_limits[i] == huge then growth_limits[i] = now[i] or 0 end
+					if growth_limits[i] == huge then growth_limits[i] = current_sizes[i] or 0 end
 				end
 			end)
 			for i in ipairs(tracks) do
-				if growth_limits[i] ~= huge then growth_limits[i] = (growth_limits[i] or 0) + (more[i] or 0) end
+				if growth_limits[i] ~= huge then growth_limits[i] = (growth_limits[i] or 0) + (added_sizes[i] or 0) end
 			end
 		end
 	end
 	-- If a child covers any flexible track, only the flexible ones grow for it.
-	local more = {}
-	--: is(more, Map(Number, Number))
-	for _, need in ipairs(requirements) do
-		local all, left = sum_flex_factors(need), need.min_size - (need.last_track - need.first_track) * gap
-		for i = need.first_track, need.last_track do left = left - (base_sizes[i] or 0) end
-		for i = need.first_track, need.last_track do
+	local added_sizes = {}
+	--: is(added_sizes, Map(Number, Number))
+	for _, requirement in ipairs(requirements) do
+		local total_flex_factor, remaining_size = sum_flex_factors(requirement), requirement.min_size - (requirement.last_track - requirement.first_track) * gap
+		for i = requirement.first_track, requirement.last_track do remaining_size = remaining_size - (base_sizes[i] or 0) end
+		for i = requirement.first_track, requirement.last_track do
 			local track = tracks[i]
-			if track and track.flex_factor > 0 and left > 0 then more[i] = max(more[i] or 0, left * track.flex_factor / all) end
+			if track and track.flex_factor > 0 and remaining_size > 0 then added_sizes[i] = max(added_sizes[i] or 0, remaining_size * track.flex_factor / total_flex_factor) end
 		end
 	end
-	grow(base_sizes, more)
+	add_sizes(base_sizes, added_sizes)
 	for i, track in ipairs(tracks) do
 		if growth_limits[i] == huge or track.flex_factor > 0 then growth_limits[i] = base_sizes[i] or 0 end
 	end
@@ -172,167 +172,167 @@ end
 function M.create_layout(style)
 	--: is(style, GridAreasStyle)
 	--: returns(layout_interface.Layout)
-	local gap, lines, count, shares = style.gap_rem or 0, style.area_names_by_row, #style.columns, 0
-	local spans, columns, rows = {}, {}, {}
-	--: is(spans, Map(String, GridArea))
+	local gap, area_names_by_row, column_count, total_flex_factor = style.gap_rem or 0, style.area_names_by_row, #style.columns, 0
+	local areas_by_name, columns, rows = {}, {}, {}
+	--: is(areas_by_name, Map(String, GridArea))
 	--: is(columns, List(Track))
 	--: is(rows, List(Track))
-	for c, column in ipairs(style.columns) do
-		local share = column.discriminator == "share" and column.flex_factor or 0
-		columns[c], shares = { fixed_size = column.discriminator == "fixed" and column.size_rem or nil, flex_factor = share }, shares + share
+	for column_index, column in ipairs(style.columns) do
+		local flex_factor = column.discriminator == "share" and column.flex_factor or 0
+		columns[column_index], total_flex_factor = { fixed_size = column.discriminator == "fixed" and column.size_rem or nil, flex_factor = flex_factor }, total_flex_factor + flex_factor
 	end
-	for l, line in ipairs(lines) do
-		rows[l] = { flex_factor = 0 }
-		for c, name in ipairs(line) do
-			local s = spans[name]
-			if s then s.first_column, s.last_column, s.last_row = min(s.first_column, c), max(s.last_column, c), l else
-				spans[name] = { first_column = c, last_column = c, first_row = l, last_row = l }
+	for row_index, area_names in ipairs(area_names_by_row) do
+		rows[row_index] = { flex_factor = 0 }
+		for column_index, name in ipairs(area_names) do
+			local area = areas_by_name[name]
+			if area then area.first_column, area.last_column, area.last_row = min(area.first_column, column_index), max(area.last_column, column_index), row_index else
+				areas_by_name[name] = { first_column = column_index, last_column = column_index, first_row = row_index, last_row = row_index }
 			end
 		end
 	end
-	for name, under in pairs(style.area_by_overlay_name or {}) do spans[name] = spans[under] or error("the arrangement has no place " .. under .. " for " .. name .. " to lie over", 0) end
+	for overlay_name, area_name in pairs(style.area_by_overlay_name or {}) do areas_by_name[overlay_name] = areas_by_name[area_name] or error("the arrangement has no place " .. area_name .. " for " .. overlay_name .. " to lie over", 0) end
 
-	local function span_of(children, i)
+	local function get_child_area(children, child_index)
 		--: is(children, layout_interface.LayoutChildren)
-		--: is(i, Number)
+		--: is(child_index, Number)
 		--: returns(GridArea)
-		local name = children.style_names[i] or ""
-		return spans[name] or error("the arrangement has no place for " .. name, 0)
+		local name = children.style_names[child_index] or ""
+		return areas_by_name[name] or error("the arrangement has no place for " .. name, 0)
 	end
 
-	local function needs(children)
+	local function list_width_requirements(children)
 		--: is(children, layout_interface.LayoutChildren)
 		--: returns(List(SpaceRequirement))
-		local list = {}
-		--: is(list, List(SpaceRequirement))
+		local requirements = {}
+		--: is(requirements, List(SpaceRequirement))
 		for i = 1, children.count do
-			local s = span_of(children, i)
-			local a, b = children.get_intrinsic_widths(i)
-			local says, bare = children.get_min_and_empty_width(i)
-			a = says or a
+			local area = get_child_area(children, i)
+			local min_width, preferred_width = children.get_intrinsic_widths(i)
+			local declared_min_width, empty_width = children.get_min_and_empty_width(i)
+			min_width = declared_min_width or min_width
 			-- As in CSS, the content of a child that covers a flexible column and another one doesn't affect their minimum widths. Only its
 			-- explicit minimum width does, or otherwise its padding.
-			if s.last_column > s.first_column then
-				for c = s.first_column, s.last_column do
-					local column = columns[c]
-					if column and column.flex_factor > 0 then a = says or bare end
+			if area.last_column > area.first_column then
+				for column_index = area.first_column, area.last_column do
+					local column = columns[column_index]
+					if column and column.flex_factor > 0 then min_width = declared_min_width or empty_width end
 				end
 			end
-			list[i] = { first_track = s.first_column, last_track = s.last_column, min_size = a, preferred_size = b }
+			requirements[i] = { first_track = area.first_column, last_track = area.last_column, min_size = min_width, preferred_size = preferred_width }
 		end
-		return list
+		return requirements
 	end
 
-	-- Returns the widths of the columns. room: the available width without gaps.
-	local function widths(least, most, room)
-		--: is(least, Map(Number, Number))
-		--: is(most, Map(Number, Number))
-		--: is(room, Number)
+	-- Returns the widths of the columns. available_width: without gaps.
+	local function compute_column_widths(min_widths, max_widths, available_width)
+		--: is(min_widths, Map(Number, Number))
+		--: is(max_widths, Map(Number, Number))
+		--: is(available_width, Number)
 		--: returns(Map(Number, Number))
-		local left, open = room, true
-		for c = 1, count do left = left - (least[c] or 0) end
-		while left > 1e-9 and open do
-			local able, part = 0, huge
-			for c = 1, count do
-				local more = (most[c] or 0) - (least[c] or 0)
-				if more > 1e-9 then able, part = able + 1, min(part, more) end
+		local remaining_width, can_grow = available_width, true
+		for column_index = 1, column_count do remaining_width = remaining_width - (min_widths[column_index] or 0) end
+		while remaining_width > 1e-9 and can_grow do
+			local growing_column_count, added_width = 0, huge
+			for column_index = 1, column_count do
+				local growth_space = (max_widths[column_index] or 0) - (min_widths[column_index] or 0)
+				if growth_space > 1e-9 then growing_column_count, added_width = growing_column_count + 1, min(added_width, growth_space) end
 			end
-			open = able > 0
-			part = min(part, left / max(1, able))
-			for c = 1, count do
-				if (most[c] or 0) - (least[c] or 0) > 1e-9 then least[c], left = (least[c] or 0) + part, left - part end
+			can_grow = growing_column_count > 0
+			added_width = min(added_width, remaining_width / max(1, growing_column_count))
+			for column_index = 1, column_count do
+				if (max_widths[column_index] or 0) - (min_widths[column_index] or 0) > 1e-9 then min_widths[column_index], remaining_width = (min_widths[column_index] or 0) + added_width, remaining_width - added_width end
 			end
 		end
 		-- A column whose longest word is wider than its share gets the width of that word, and the other flexible columns share the rest.
-		local all, free, out, settled = shares, max(0, left), {}, shares == 0
-		--: is(out, Map(Number, Boolean))
-		for c, column in ipairs(columns) do
-			if column.flex_factor > 0 then free = free + (least[c] or 0) end
+		local remaining_flex_factor, flexible_width, has_min_width, is_settled = total_flex_factor, max(0, remaining_width), {}, total_flex_factor == 0
+		--: is(has_min_width, Map(Number, Boolean))
+		for column_index, column in ipairs(columns) do
+			if column.flex_factor > 0 then flexible_width = flexible_width + (min_widths[column_index] or 0) end
 		end
-		while not settled do
-			settled = true
-			for c, column in ipairs(columns) do
-				if column.flex_factor > 0 and not out[c] and (least[c] or 0) > free * column.flex_factor / max(all, 1) + 1e-9 then
-					settled, out[c] = false, true
-					free, all = free - (least[c] or 0), all - column.flex_factor
+		while not is_settled do
+			is_settled = true
+			for column_index, column in ipairs(columns) do
+				if column.flex_factor > 0 and not has_min_width[column_index] and (min_widths[column_index] or 0) > flexible_width * column.flex_factor / max(remaining_flex_factor, 1) + 1e-9 then
+					is_settled, has_min_width[column_index] = false, true
+					flexible_width, remaining_flex_factor = flexible_width - (min_widths[column_index] or 0), remaining_flex_factor - column.flex_factor
 				end
 			end
 		end
-		for c, column in ipairs(columns) do
-			if column.flex_factor > 0 and not out[c] then least[c] = free * column.flex_factor / max(all, 1) end
+		for column_index, column in ipairs(columns) do
+			if column.flex_factor > 0 and not has_min_width[column_index] then min_widths[column_index] = flexible_width * column.flex_factor / max(remaining_flex_factor, 1) end
 		end
-		return least
+		return min_widths
 	end
 
-	local arrangement = {
+	local layout = {
 		compute_intrinsic_widths = function(children)
 			--: is(children, layout_interface.LayoutChildren)
-			local all = needs(children)
-			local track_sizes, most = compute_track_sizes(columns, gap, all)
-			local a, b, one = max(0, count - 1) * gap, max(0, count - 1) * gap, 0
+			local requirements = list_width_requirements(children)
+			local min_widths, max_widths = compute_track_sizes(columns, gap, requirements)
+			local min_width, preferred_width, flex_unit = max(0, column_count - 1) * gap, max(0, column_count - 1) * gap, 0
 			-- If the space is unlimited, the column that needs the most in relation to its flex factor determines the size of all flexible
 			-- columns.
-			for c, column in ipairs(columns) do
-				if column.flex_factor > 0 then one = max(one, (track_sizes[c] or 0) / max(1, column.flex_factor)) end
+			for column_index, column in ipairs(columns) do
+				if column.flex_factor > 0 then flex_unit = max(flex_unit, (min_widths[column_index] or 0) / max(1, column.flex_factor)) end
 			end
-			for _, need in ipairs(all) do
-				local left, share = need.preferred_size - (need.last_track - need.first_track) * gap, 0
-				for c = need.first_track, need.last_track do
-					local column = columns[c]
-					if column and column.flex_factor > 0 then share = share + column.flex_factor else left = left - (most[c] or 0) end
+			for _, need in ipairs(requirements) do
+				local remaining_width, flex_factor = need.preferred_size - (need.last_track - need.first_track) * gap, 0
+				for column_index = need.first_track, need.last_track do
+					local column = columns[column_index]
+					if column and column.flex_factor > 0 then flex_factor = flex_factor + column.flex_factor else remaining_width = remaining_width - (max_widths[column_index] or 0) end
 				end
-				if share > 0 then one = max(one, left / max(1, share)) end
+				if flex_factor > 0 then flex_unit = max(flex_unit, remaining_width / max(1, flex_factor)) end
 			end
-			for c, column in ipairs(columns) do
-				a, b = a + (track_sizes[c] or 0), b + (column.flex_factor > 0 and max(track_sizes[c] or 0, one * column.flex_factor) or most[c] or 0)
+			for column_index, column in ipairs(columns) do
+				min_width, preferred_width = min_width + (min_widths[column_index] or 0), preferred_width + (column.flex_factor > 0 and max(min_widths[column_index] or 0, flex_unit * column.flex_factor) or max_widths[column_index] or 0)
 			end
-			return a, b
+			return min_width, preferred_width
 		end,
 		place_children = function(available_size, children)
 			--: is(available_size, layout_interface.AvailableSize)
 			--: is(children, layout_interface.LayoutChildren)
-			local track_sizes, most = compute_track_sizes(columns, gap, needs(children))
-			local wide = widths(track_sizes, most, available_size.width - max(0, count - 1) * gap)
-			local xs, x, hs, ws, high_needs = {}, 0, {}, {}, {}
-			--: is(xs, List(Number))
-			--: is(hs, List(Number))
-			--: is(ws, List(Number))
-			--: is(high_needs, List(SpaceRequirement))
-			for c = 1, count do xs[c], x = x, x + (wide[c] or 0) + gap end
+			local min_widths, max_widths = compute_track_sizes(columns, gap, list_width_requirements(children))
+			local column_widths = compute_column_widths(min_widths, max_widths, available_size.width - max(0, column_count - 1) * gap)
+			local column_xs, x, child_heights, child_widths, height_requirements = {}, 0, {}, {}, {}
+			--: is(column_xs, List(Number))
+			--: is(child_heights, List(Number))
+			--: is(child_widths, List(Number))
+			--: is(height_requirements, List(SpaceRequirement))
+			for column_index = 1, column_count do column_xs[column_index], x = x, x + (column_widths[column_index] or 0) + gap end
 			for i = 1, children.count do
-				local s = span_of(children, i)
-				local width = (xs[s.last_column] or 0) + (wide[s.last_column] or 0) - (xs[s.first_column] or 0)
+				local area = get_child_area(children, i)
+				local width = (column_xs[area.last_column] or 0) + (column_widths[area.last_column] or 0) - (column_xs[area.first_column] or 0)
 				local height = children.measure_height(i, width)
-				ws[i], hs[i], high_needs[i] = width, height, { first_track = s.first_row, last_track = s.last_row, min_size = height, preferred_size = height }
+				child_widths[i], child_heights[i], height_requirements[i] = width, height, { first_track = area.first_row, last_track = area.last_row, min_size = height, preferred_size = height }
 			end
-			local highs = compute_track_sizes(rows, gap, high_needs)
-			local height = max(0, #lines - 1) * gap
-			for l = 1, #lines do height = height + (highs[l] or 0) end
-			local more, ys, y = max(0, (available_size.height or 0) - height) / max(1, #lines), {}, 0
-			if style.should_align_to_end then more, y = 0, max(0, (available_size.height or 0) - height) end
-			--: is(ys, List(Number))
-			for l = 1, #lines do
-				local h = (highs[l] or 0) + more
-				highs[l], ys[l], y = h, y, y + h + gap
+			local row_heights = compute_track_sizes(rows, gap, height_requirements)
+			local height = max(0, #area_names_by_row - 1) * gap
+			for row_index = 1, #area_names_by_row do height = height + (row_heights[row_index] or 0) end
+			local extra_row_height, row_ys, y = max(0, (available_size.height or 0) - height) / max(1, #area_names_by_row), {}, 0
+			if style.should_align_to_end then extra_row_height, y = 0, max(0, (available_size.height or 0) - height) end
+			--: is(row_ys, List(Number))
+			for row_index = 1, #area_names_by_row do
+				local row_height = (row_heights[row_index] or 0) + extra_row_height
+				row_heights[row_index], row_ys[row_index], y = row_height, y, y + row_height + gap
 			end
 			for i = 1, children.count do
-				local s = span_of(children, i)
-				local top = ys[s.first_row] or 0
-				children.place_child(i, xs[s.first_column] or 0, top + ((ys[s.last_row] or 0) + (highs[s.last_row] or 0) - top - (hs[i] or 0)) / 2, ws[i] or 0, nil)
+				local area = get_child_area(children, i)
+				local top = row_ys[area.first_row] or 0
+				children.place_child(i, column_xs[area.first_column] or 0, top + ((row_ys[area.last_row] or 0) + (row_heights[area.last_row] or 0) - top - (child_heights[i] or 0)) / 2, child_widths[i] or 0, nil)
 			end
-			return style.should_align_to_end and max(height, available_size.height or 0) or height + more * #lines
+			return style.should_align_to_end and max(height, available_size.height or 0) or height + extra_row_height * #area_names_by_row
 		end,
 		create_css_declarations = function()
-			local names, tracks = {}, {}
-			--: is(names, List(String))
+			local quoted_rows, tracks = {}, {}
+			--: is(quoted_rows, List(String))
 			--: is(tracks, List(String))
-			for l, line in ipairs(lines) do names[l] = '"' .. table.concat(line, " ") .. '"' end
+			for row_index, area_names in ipairs(area_names_by_row) do quoted_rows[row_index] = '"' .. table.concat(area_names, " ") .. '"' end
 			for _, column in ipairs(style.columns) do
 				if column.discriminator == "fixed" then tracks[#tracks + 1] = layout_interface.format_rem(column.size_rem)
 				elseif column.discriminator == "fit" then tracks[#tracks + 1] = "minmax(auto, max-content)"
 				else tracks[#tracks + 1] = layout_interface.format_number(column.flex_factor) .. "fr" end
 			end
-			local css = { "display: grid", "grid-template: " .. table.concat(names, " ") .. " / " .. table.concat(tracks, " "),
+			local css = { "display: grid", "grid-template: " .. table.concat(quoted_rows, " ") .. " / " .. table.concat(tracks, " "),
 				"align-items: center" }
 			--: is(css, List(String))
 			if style.should_align_to_end then css[#css + 1] = "align-content: end" end
@@ -340,8 +340,8 @@ function M.create_layout(style)
 			return css
 		end,
 	}
-	--: is(arrangement, layout_interface.Layout)
-	return arrangement
+	--: is(layout, layout_interface.Layout)
+	return layout
 end
 
 return M

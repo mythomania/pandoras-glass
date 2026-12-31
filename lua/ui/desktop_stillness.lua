@@ -1,7 +1,7 @@
 -- Watches whether the user has reduced the animations of the desktop, with the settings portal that GNOME, KDE and others provide
 -- (org.freedesktop.portal.Settings).
 local bus_outcomes = require("services.bus_outcomes")
-local made = require("dbus.made.org_freedesktop_portal_Settings")
+local settings_portal = require("dbus.made.org_freedesktop_portal_Settings")
 local services = require("dbus.service")
 local values = require("dbus.variant_values")
 
@@ -22,10 +22,10 @@ local SOURCES = {
 --: is(SOURCES, List(Source))
 
 -- Before version 2 of the portal, the value was wrapped in an additional variant.
-local function inside(value)
+local function unwrap_variant(value)
 	--: is(value, values.Value)
 	--: returns(values.Value)
-	if value.discriminator == "variant" then return inside(value.value) end
+	if value.discriminator == "variant" then return unwrap_variant(value.value) end
 	return value
 end
 
@@ -36,26 +36,26 @@ function M.watch_reduced_motion_preference(portal_service, callback)
 	--: is(portal_service, services.Service)
 	--: is(callback, Function({ Boolean }, {}))
 	--: returns(Function({}, {}))
-	local object, is_over, was, said = portal_service.object(PATH), false, false, {}
-	--: is(said, Map(Number, Boolean))
-	local function take(index, source, value)
+	local object, is_over, was_reduced, is_still_by_source = portal_service.object(PATH), false, false, {}
+	--: is(is_still_by_source, Map(Number, Boolean))
+	local function set_source_value(index, source, value)
 		--: is(index, Number); is(source, Source); is(value, values.Value)
 		--: returns()
 		if is_over then return end
-		said[index] = source.is_still(inside(value))
-		local now = false
-		for _, one in pairs(said) do now = now or one end
-		if now == was then return end
-		was = now
-		callback(now)
+		is_still_by_source[index] = source.is_still(unwrap_variant(value))
+		local is_reduced = false
+		for _, is_still in pairs(is_still_by_source) do is_reduced = is_reduced or is_still end
+		if is_reduced == was_reduced then return end
+		was_reduced = is_reduced
+		callback(is_reduced)
 	end
-	local stop = made.hear.SettingChanged(object, function(setting_changed_signal)
+	local stop = settings_portal.hear.SettingChanged(object, function(setting_changed_signal)
 		for index, source in ipairs(SOURCES) do
-			if setting_changed_signal and setting_changed_signal.namespace == source.namespace and setting_changed_signal.key == source.key then take(index, source, setting_changed_signal.value) end
+			if setting_changed_signal and setting_changed_signal.namespace == source.namespace and setting_changed_signal.key == source.key then set_source_value(index, source, setting_changed_signal.value) end
 		end
 	end)
 	for index, source in ipairs(SOURCES) do
-		made.call.Read(object, source.namespace, source.key, OPTIONS, function(read_answer) if read_answer then take(index, source, read_answer.value) end end)
+		settings_portal.call.Read(object, source.namespace, source.key, OPTIONS, function(read_answer) if read_answer then set_source_value(index, source, read_answer.value) end end)
 	end
 	return function()
 		is_over = true

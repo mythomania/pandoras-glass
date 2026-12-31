@@ -198,8 +198,7 @@ function PlaneView:set_resizable_window(frame)
 end
 
 -- Computes one axis of compute_window_for_zoom(). Returns the start and size of the window, and where the image starts in it.
--- at: the position of the pointer. from: where the image starts. by: the zoom factor. image: the new size of the image. own: the size of
--- the window. room_from, room_to: the available area.
+-- image_start: where the image starts. image_size: the new size of the image. available_start, available_end: the available area.
 local function compute_window_axis(pointer_position, image_start, zoom_factor, image_size, window_size, previous_image_size, available_start, available_end, should_keep_window_size)
 	--: is(pointer_position, Number); is(image_start, Number); is(zoom_factor, Number); is(image_size, Number); is(window_size, Number); is(previous_image_size, Number); is(available_start, Number)
 	--: is(available_end, Number); is(should_keep_window_size, Boolean)
@@ -215,7 +214,7 @@ end
 
 -- Returns the view and the window for a zoom. The window gets the size of the image if that fits in the available area. This way, its size
 -- only depends on the scale, and zooming out reverses zooming in. The point under the pointer stays in place unless the edge of the area
--- prevents that. room: the available area, relative to the top left corner of the window.
+-- prevents that. available_area: the available area, relative to the top left corner of the window.
 local function compute_window_for_zoom(self, pending_zoom, available_area)
 	--: is(self, PlaneView); is(pending_zoom, PendingZoom); is(available_area, popups.Rect)
 	--: returns(RequestedView, popups.Rect)
@@ -396,11 +395,11 @@ end
 -- A new area is finished when it's drawn, by dragging or by pressing two opposite corners. With the keyboard, an arrow key or Enter creates
 -- an area in the center of the view. Arrow keys move it, or with Shift its right and bottom edges. Enter finishes and Escape cancels. The
 -- user can also move and resize an existing area by dragging, and finish it with Enter.
--- done: called once with the area, or nil if the user canceled.
+-- on_finished: called once with the area, or nil if the user canceled.
 -- area: an existing area to adjust, or nil.
 -- grid: lines to which the edges snap while Ctrl is pressed. nil: only the edges of the plane.
--- each: called after each change of the area. The selection then only ends when cancel_area_selection() is called, dragging draws a new
--- area except at the edges of the existing one, and a press without a drag does nothing.
+-- on_area_changed: called after each change of the area. The selection then only ends when cancel_area_selection() is called, dragging
+-- draws a new area except at the edges of the existing one, and a press without a drag does nothing.
 function PlaneView:select_area(on_finished, area, grid, on_area_changed)
 	--: is(grid, Optional(PlaneGrid)); is(on_area_changed, Optional(Function({ PlaneArea }, {})))
 	--: is(on_finished, Function({ Optional(PlaneArea) }, {}))
@@ -416,7 +415,7 @@ function PlaneView:select_area(on_finished, area, grid, on_area_changed)
 	self:request_focus()
 end
 
--- Replaces the area during a selection, for example for undo. Doesn't call `each`.
+-- Replaces the area during a selection, for example for undo. Doesn't call on_area_changed().
 function PlaneView:set_selected_area(area)
 	--: is(area, PlaneArea)
 	--: returns()
@@ -572,8 +571,8 @@ local function move_area_edges(self, area, gripped_edges, dx, dy)
 	return moved_area
 end
 
--- Returns the edges that a press grabs during a selection with `each`: never the middle, and none if the area covers the whole plane,
--- because the edges would prevent the user from drawing a new area there.
+-- Returns the edges that a press grabs during a selection with on_area_changed(): never the middle, and none if the area covers the whole
+-- plane, because the edges would prevent the user from drawing a new area there.
 local function find_edge_grip(self, area_selection, point, max_distance)
 	--: is(self, PlaneView); is(area_selection, AreaSelection); is(point, Point); is(max_distance, Number)
 	--: returns(Optional(GrippedEdges))
@@ -721,7 +720,7 @@ local function compute_scale(self, width, height, view_size)
 	return self.fit_mode == "wide" and view_size.width / width or self.scale
 end
 
--- Returns the size of the whole plane in logical pixels at the scale for a view of this size. w, h: its size in units.
+-- Returns the size of the whole plane in logical pixels at the scale for a view of this size. width, height: its size in units.
 function PlaneView:compute_scaled_size(width, height, view_size)
 	--: is(width, Number)
 	--: is(height, Number)
@@ -741,7 +740,7 @@ local function constrain_position(position, content_size, view_size)
 	return max(view_size - content_size, min(0, floor(position + 0.5)))
 end
 
--- Returns the position closest to `at` at which a range is visible, or fills the view if it's longer.
+-- Returns the position closest to `position` at which a range is visible, or fills the view if it's longer.
 local function scroll_range_into_view(position, range_start, range_size, view_size)
 	--: is(position, Number)
 	--: is(range_start, Number)
@@ -774,7 +773,7 @@ function PlaneView:scroll_to_active_mark(plane_content)
 	end
 end
 
--- Computes the scale and the position. w, h: the size of the plane in units. room: the size of the view. x, y: the previous position.
+-- Computes the scale and the position. content_width, content_height: the size of the plane in units. x, y: the previous position.
 -- Returns the new position from the left, from the top, and from the side where reading starts.
 function PlaneView:update_layout(content_width, content_height, view_size, is_right_to_left, x, y)
 	--: is(content_width, Number)

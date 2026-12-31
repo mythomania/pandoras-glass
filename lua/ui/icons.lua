@@ -16,38 +16,38 @@ M.MAX_SEGMENT_COUNT = 5
 -- stroke_lines: drawn with round ends. filled_polygons: closed convex shapes.
 --: Icon = { stroke_lines = List(List(Number)), filled_polygons = List(List(Number)) }
 
-local function round_to_hundredths(v)
-	--: is(v, Number)
+local function round_to_hundredths(number)
+	--: is(number, Number)
 	--: returns(Number)
-	return floor(v * 100 + 0.5) / 100
+	return floor(number * 100 + 0.5) / 100
 end
 
 -- Returns the points of an arc around x, y. The angles are in degrees, clockwise from the top.
-local function create_arc(x, y, r, from, to)
-	--: is(x, Number); is(y, Number); is(r, Number); is(from, Number); is(to, Number)
+local function create_arc(x, y, radius, start_degrees, end_degrees)
+	--: is(x, Number); is(y, Number); is(radius, Number); is(start_degrees, Number); is(end_degrees, Number)
 	--: returns(List(Number))
-	local out, count = {}, max(2, ceil(math.abs(to - from) / 15)) --: is(out, List(Number))
+	local points, count = {}, max(2, ceil(math.abs(end_degrees - start_degrees) / 15)) --: is(points, List(Number))
 	for i = 0, count do
-		local a = (from + (to - from) * i / count) * pi / 180
-		out[#out + 1] = round_to_hundredths(x + r * sin(a))
-		out[#out + 1] = round_to_hundredths(y - r * cos(a))
+		local angle = (start_degrees + (end_degrees - start_degrees) * i / count) * pi / 180
+		points[#points + 1] = round_to_hundredths(x + radius * sin(angle))
+		points[#points + 1] = round_to_hundredths(y - radius * cos(angle))
 	end
-	return out
+	return points
 end
-local function create_circle(x, y, r)
-	--: is(x, Number); is(y, Number); is(r, Number)
+local function create_circle(x, y, radius)
+	--: is(x, Number); is(y, Number); is(radius, Number)
 	--: returns(List(Number))
-	return create_arc(x, y, r, 0, 360)
+	return create_arc(x, y, radius, 0, 360)
 end
 -- Joins several lines to one.
 local function join_lines(parts)
 	--: is(parts, List(List(Number)))
 	--: returns(List(Number))
-	local out = {} --: is(out, List(Number))
-	for _, part in ipairs(parts) do
-		for _, v in ipairs(part) do out[#out + 1] = v end
+	local points = {} --: is(points, List(Number))
+	for _, line in ipairs(parts) do
+		for _, coordinate in ipairs(line) do points[#points + 1] = coordinate end
 	end
-	return out
+	return points
 end
 local function create_rectangle(x, y, width, height)
 	--: is(x, Number); is(y, Number); is(width, Number); is(height, Number)
@@ -58,13 +58,13 @@ end
 local function mirror_horizontally(lines)
 	--: is(lines, List(List(Number)))
 	--: returns(List(List(Number)))
-	local out = {} --: is(out, List(List(Number)))
+	local mirrored_lines = {} --: is(mirrored_lines, List(List(Number)))
 	for i, line in ipairs(lines) do
-		local new = {} --: is(new, List(Number))
-		for index, v in ipairs(line) do new[index] = index % 2 == 1 and ICON_SIZE_PX - v or v end
-		out[i] = new
+		local mirrored_line = {} --: is(mirrored_line, List(Number))
+		for index, coordinate in ipairs(line) do mirrored_line[index] = index % 2 == 1 and ICON_SIZE_PX - coordinate or coordinate end
+		mirrored_lines[i] = mirrored_line
 	end
-	return out
+	return mirrored_lines
 end
 local function create_icon(strokes, solids)
 	--: is(strokes, List(List(Number))); is(solids, Optional(List(List(Number))))
@@ -143,24 +143,24 @@ local FILL_LINE_DISTANCE_PX, FILL_LINE_WIDTH_PX = 0.5, 1
 local function create_fill_lines(shape)
 	--: is(shape, List(Number))
 	--: returns(List(List(Number)))
-	local out, top, bottom = {}, math.huge, -math.huge --: is(out, List(List(Number)))
+	local fill_lines, top, bottom = {}, math.huge, -math.huge --: is(fill_lines, List(List(Number)))
 	for i = 2, #shape, 2 do top, bottom = min(top, shape[i] or 0), max(bottom, shape[i] or 0) end
 	local y = top + FILL_LINE_WIDTH_PX / 2
 	while y <= bottom - FILL_LINE_WIDTH_PX / 2 + 1e-9 do
 		local left, right = math.huge, -math.huge
 		for i = 1, #shape, 2 do
 			local x0, y0 = shape[i] or 0, shape[i + 1] or 0
-			local after = i + 2 <= #shape and i + 2 or 1
-			local x1, y1 = shape[after] or 0, shape[after + 1] or 0
+			local next_index = i + 2 <= #shape and i + 2 or 1
+			local x1, y1 = shape[next_index] or 0, shape[next_index + 1] or 0
 			if y0 ~= y1 and y >= min(y0, y1) and y <= max(y0, y1) then
 				local x = x0 + (x1 - x0) * (y - y0) / (y1 - y0)
 				left, right = min(left, x), max(right, x)
 			end
 		end
-		if right - left >= FILL_LINE_WIDTH_PX then out[#out + 1] = { left + FILL_LINE_WIDTH_PX / 2, y, right - FILL_LINE_WIDTH_PX / 2, y } end
+		if right - left >= FILL_LINE_WIDTH_PX then fill_lines[#fill_lines + 1] = { left + FILL_LINE_WIDTH_PX / 2, y, right - FILL_LINE_WIDTH_PX / 2, y } end
 		y = y + FILL_LINE_DISTANCE_PX
 	end
-	return out
+	return fill_lines
 end
 
 local draw_functions_by_name = {} --: is(draw_functions_by_name, Map(String, elements.DrawFunction))
@@ -168,20 +168,20 @@ local draw_functions_by_name = {} --: is(draw_functions_by_name, Map(String, ele
 local function get_draw_function(name)
 	--: is(name, String)
 	--: returns(Optional(elements.DrawFunction))
-	local known, icon = draw_functions_by_name[name], M.ICONS[name]
-	if known or not icon then return known end
+	local cached_function, icon = draw_functions_by_name[name], M.ICONS[name]
+	if cached_function or not icon then return cached_function end
 	local strokes, fills = icon.stroke_lines, {} --: is(fills, List(List(Number)))
 	for _, shape in ipairs(icon.filled_polygons) do
 		for _, line in ipairs(create_fill_lines(shape)) do fills[#fills + 1] = line end
 	end
-	local function draw(list, _, _, args)
+	local function draw(display_list, _, _, args)
 		local color, outline = args[1] or 0, args[2] or 0
 		if outline ~= 0 then
-			for _, line in ipairs(strokes) do list:stroke(line, STROKE_WIDTH_PX + 2.5, outline) end
-			for _, line in ipairs(fills) do list:stroke(line, FILL_LINE_WIDTH_PX + 2.5, outline) end
+			for _, line in ipairs(strokes) do display_list:stroke(line, STROKE_WIDTH_PX + 2.5, outline) end
+			for _, line in ipairs(fills) do display_list:stroke(line, FILL_LINE_WIDTH_PX + 2.5, outline) end
 		end
-		for _, line in ipairs(strokes) do list:stroke(line, STROKE_WIDTH_PX, color) end
-		for _, line in ipairs(fills) do list:stroke(line, FILL_LINE_WIDTH_PX, color) end
+		for _, line in ipairs(strokes) do display_list:stroke(line, STROKE_WIDTH_PX, color) end
+		for _, line in ipairs(fills) do display_list:stroke(line, FILL_LINE_WIDTH_PX, color) end
 	end
 	--: is(draw, elements.DrawFunction)
 	draw_functions_by_name[name] = draw

@@ -59,8 +59,8 @@ local function set_active_item(self, key)
 	--: is(key, Optional(String))
 	--: returns()
 	cancel_timer(self)
-	for of, sub in pairs(self.submenus) do
-		if of ~= key then sub:close() end
+	for item_key, submenu in pairs(self.submenus) do
+		if item_key ~= key then submenu:close() end
 	end
 	local previous_active_key = self.active_key
 	self.active_key, self.is_focus_requested = key, true
@@ -72,19 +72,19 @@ function Menu:close()
 	--: returns()
 	if not self.is_menu_open then return end
 	cancel_timer(self)
-	for _, sub in pairs(self.submenus) do sub:close() end
+	for _, submenu in pairs(self.submenus) do submenu:close() end
 	self.is_menu_open, self.active_key, self.pending_item_key, self.previous_pointer = false, nil, nil, nil
 	self.changes:record_change("open")
 end
 
--- last: make the last item active instead of the first.
-function Menu:open_menu(last)
-	--: is(last, Optional(Boolean))
+-- should_activate_last: make the last item active instead of the first.
+function Menu:open_menu(should_activate_last)
+	--: is(should_activate_last, Optional(Boolean))
 	--: returns()
 	local items = self.items()
-	local first = items[last and #items or 1]
+	local active_item = items[should_activate_last and #items or 1]
 	self.open_x, self.open_y, self.is_menu_open = nil, nil, true
-	set_active_item(self, first and first.key)
+	set_active_item(self, active_item and active_item.key)
 	self.changes:record_change("open")
 end
 
@@ -100,13 +100,13 @@ end
 function Menu:get_submenu(item)
 	--: is(item, MenuItem)
 	--: returns(Menu)
-	local sub, o = self.submenus[item.key], self.o
-	if not sub then
-		sub = create_menu({ name = item.name, list_items = function() return item.list_submenu_items and item.list_submenu_items() or {} end, item_query_queue = o.item_query_queue, timer_queue = o.timer_queue, is_right_to_left = o.is_right_to_left })
-		sub.parent_menu, sub.parent_item_key = self, item.key
-		self.submenus[item.key] = sub
+	local submenu, options = self.submenus[item.key], self.o
+	if not submenu then
+		submenu = create_menu({ name = item.name, list_items = function() return item.list_submenu_items and item.list_submenu_items() or {} end, item_query_queue = options.item_query_queue, timer_queue = options.timer_queue, is_right_to_left = options.is_right_to_left })
+		submenu.parent_menu, submenu.parent_item_key = self, item.key
+		self.submenus[item.key] = submenu
 	end
-	return sub
+	return submenu
 end
 
 local function close_all(self)
@@ -142,32 +142,32 @@ local function press_submenu_item(self, item, device)
 	else sub:open_menu() end
 end
 
--- stays: keep the menu open, for items that can be checked.
-local function run_item(self, item, stays, device)
+-- should_stay_open: keep the menu open, for items that can be checked.
+local function run_item(self, item, should_stay_open, device)
 	--: is(self, Menu)
 	--: is(item, MenuItem)
-	--: is(stays, Boolean)
+	--: is(should_stay_open, Boolean)
 	--: is(device, String)
 	--: returns()
 	if item.is_disabled then return end
 	if item.list_submenu_items then return press_submenu_item(self, item, device) end
-	if not stays then close_all(self) end
+	if not should_stay_open then close_all(self) end
 	if item.run then item.run() end
 end
 
 -- Returns whether the pointer moves toward a box beside it, within the triangle between its first position and the closest edge of the box.
-local function is_moving_toward(from, to, box)
-	--: is(from, controls.PointerPosition)
-	--: is(to, controls.PointerPosition)
+local function is_moving_toward(start_position, current_position, box)
+	--: is(start_position, controls.PointerPosition)
+	--: is(current_position, controls.PointerPosition)
 	--: is(box, controls.Box)
 	--: returns(Boolean)
-	local edge = nil
-	--: is(edge, Optional(Number))
-	if box.x >= from.x then edge = box.x elseif box.x + box.width <= from.x then edge = box.x + box.width end
-	if not edge or edge == from.x then return false end
-	local part = (to.x - from.x) / (edge - from.x)
-	if part <= 0 or part > 1 then return false end
-	return to.y >= from.y + (box.y - from.y) * part and to.y <= from.y + (box.y + box.height - from.y) * part
+	local near_edge = nil
+	--: is(near_edge, Optional(Number))
+	if box.x >= start_position.x then near_edge = box.x elseif box.x + box.width <= start_position.x then near_edge = box.x + box.width end
+	if not near_edge or near_edge == start_position.x then return false end
+	local fraction = (current_position.x - start_position.x) / (near_edge - start_position.x)
+	if fraction <= 0 or fraction > 1 then return false end
+	return current_position.y >= start_position.y + (box.y - start_position.y) * fraction and current_position.y <= start_position.y + (box.y + box.height - start_position.y) * fraction
 end
 
 -- Makes the item active and opens its submenu after the delay.
@@ -196,34 +196,34 @@ local function cancel_parent_timers(self)
 	end
 end
 
-local function handle_pointer_over_item(self, item, at)
+local function handle_pointer_over_item(self, item, pointer_position)
 	--: is(self, Menu)
 	--: is(item, MenuItem)
-	--: is(at, controls.PointerPosition)
+	--: is(pointer_position, controls.PointerPosition)
 	--: returns()
-	local key, previous_pointer, opened, on_way = item.key, self.previous_pointer, nil, false
-	--: is(opened, Optional(String))
+	local key, previous_pointer, open_item_key, is_moving_to_submenu = item.key, self.previous_pointer, nil, false
+	--: is(open_item_key, Optional(String))
 	cancel_parent_timers(self)
-	self.previous_pointer = at
+	self.previous_pointer = pointer_position
 	-- If the user has closed the submenu with a key while the pointer was over the item, keep it closed until the pointer has left the
 	-- item.
-	if self.key_with_closed_submenu == key and at.was_over_element then self.pending_item_key = key end
+	if self.key_with_closed_submenu == key and pointer_position.was_over_element then self.pending_item_key = key end
 	self.key_with_closed_submenu = nil
-	for of, sub in pairs(self.submenus) do
-		if sub.is_menu_open then opened = of end
+	for item_key, submenu in pairs(self.submenus) do
+		if submenu.is_menu_open then open_item_key = item_key end
 	end
-	if opened == key then
+	if open_item_key == key then
 		-- Makes the item with the open submenu active again, and no item in the submenu.
 		cancel_timer(self)
-		local sub = self:get_submenu(item)
-		if sub.active_key then
-			set_active_item(sub, nil)
+		local submenu = self:get_submenu(item)
+		if submenu.active_key then
+			set_active_item(submenu, nil)
 			set_active_item(self, key)
 		end
 		return
-	elseif opened then
-		for _, box in ipairs(at.open_overlay_boxes) do on_way = on_way or previous_pointer ~= nil and is_moving_toward(previous_pointer, at, box) end
-		if on_way or self.pending_item_key ~= key then schedule_submenu(self, item) end
+	elseif open_item_key then
+		for _, box in ipairs(pointer_position.open_overlay_boxes) do is_moving_to_submenu = is_moving_to_submenu or previous_pointer ~= nil and is_moving_toward(previous_pointer, pointer_position, box) end
+		if is_moving_to_submenu or self.pending_item_key ~= key then schedule_submenu(self, item) end
 		return
 	end
 	if self.active_key ~= key then set_active_item(self, key) end
@@ -247,45 +247,45 @@ local function handle_key(self, key_event)
 	local items = self.items()
 	local index, count, key, typed = find_item_index(items, self.active_key), #items, key_event.key_name, type_ahead.typed_text_from_key_event(key_event)
 	local item = items[index]
-	local into, out = self.o.is_right_to_left and "left" or "right", self.o.is_right_to_left and "right" or "left"
-	local opened = item and item.list_submenu_items and self:get_submenu(item).is_menu_open
+	local opening_key, closing_key = self.o.is_right_to_left and "left" or "right", self.o.is_right_to_left and "right" or "left"
+	local has_open_submenu = item and item.list_submenu_items and self:get_submenu(item).is_menu_open
 	cancel_timer(self)
 	cancel_parent_timers(self)
 	if key == "tab" then
 		close_all(self)
 		return false
-	elseif item and opened and (key == "escape" or key == out) then
+	elseif item and has_open_submenu and (key == "escape" or key == closing_key) then
 		self:get_submenu(item):close()
 		self.key_with_closed_submenu = item.key
-	elseif key == "escape" or key == out and self.parent_menu then
+	elseif key == "escape" or key == closing_key and self.parent_menu then
 		self:close()
 		local parent_menu = self.parent_menu
 		if parent_menu then parent_menu.key_with_closed_submenu = self.parent_item_key end
 	elseif count == 0 then return true
 	elseif key == "down" or key == "up" then
-		local to = items[key == "down" and index % count + 1 or (index - 2) % count + 1]
-		set_active_item(self, to and to.key)
+		local target_item = items[key == "down" and index % count + 1 or (index - 2) % count + 1]
+		set_active_item(self, target_item and target_item.key)
 	elseif key == "home" or key == "end" then
-		local to = items[key == "home" and 1 or count]
-		set_active_item(self, to and to.key)
+		local target_item = items[key == "home" and 1 or count]
+		set_active_item(self, target_item and target_item.key)
 	elseif item and (key == "enter" or key_event.text == " " and not self.type_ahead:is_typing(key_event.time_ms)) then
 		if not key_event.is_repeat then run_item(self, item, key_event.text == " " and item.checked_state ~= nil, "keyboard") end
-	elseif item and key == into and item.list_submenu_items then run_item(self, item, false, "keyboard")
+	elseif item and key == opening_key and item.list_submenu_items then run_item(self, item, false, "keyboard")
 	elseif typed then
 		local source = { count_items = function() return count end,
 			find_key_at = function(i)
 				local menu_item = items[i]
 				return menu_item and menu_item.key
 			end,
-			find_index_of = function(one) return find_item_index(items, one), true end,
-			get_name = function(one)
-				local menu_item = items[find_item_index(items, one)]
+			find_index_of = function(item_key) return find_item_index(items, item_key), true end,
+			get_name = function(item_key)
+				local menu_item = items[find_item_index(items, item_key)]
 				return menu_item and menu_item.name or ""
 			end }
 		--: is(source, controls.ItemSource)
 		local text, later = self.type_ahead:add_typed_text(typed, key_event.time_ms)
-		self.o.item_query_queue:create_queries_for_source(source).find_next_by_name_prefix(text, self.active_key, later, function(found)
-			if found and self.is_menu_open then set_active_item(self, found) end
+		self.o.item_query_queue:create_queries_for_source(source).find_next_by_name_prefix(text, self.active_key, later, function(found_key)
+			if found_key and self.is_menu_open then set_active_item(self, found_key) end
 		end)
 	end
 	return true
@@ -294,13 +294,13 @@ end
 -- Returns the control for the button that opens the menu, which must contain the element of the menu.
 function Menu:get_button_control()
 	--: returns(controls.ControlProperties)
-	local open = self:get_open_state()
+	local is_open = self:get_open_state()
 	return {
-		role = "button", name = self.o.name, is_focusable = true, popup_role = "menu", is_expanded = open,
+		role = "button", name = self.o.name, is_focusable = true, popup_role = "menu", is_expanded = is_open,
 		press = function() self:open_menu() end,
-		on_key = function(e)
-			if e.key_name ~= "enter" and e.text ~= " " and e.key_name ~= "down" and e.key_name ~= "up" then return false end
-			if not e.is_repeat then self:open_menu(e.key_name == "up") end
+		on_key = function(key_event)
+			if key_event.key_name ~= "enter" and key_event.text ~= " " and key_event.key_name ~= "down" and key_event.key_name ~= "up" then return false end
+			if not key_event.is_repeat then self:open_menu(key_event.key_name == "up") end
 			return true
 		end,
 	}
@@ -308,7 +308,7 @@ end
 
 function Menu:get_menu_control()
 	--: returns(controls.ControlProperties)
-	return { role = "menu", name = self.o.name, on_key = function(e) return handle_key(self, e) end }
+	return { role = "menu", name = self.o.name, on_key = function(key_event) return handle_key(self, key_event) end }
 end
 
 -- Returns the control for the element of an item, whose key must be that of the item.
@@ -317,24 +317,24 @@ function Menu:get_item_control(item)
 	--: returns(controls.ControlProperties)
 	local key = item.key
 	self.changes:read(key)
-	local sub, open = item.list_submenu_items and self:get_submenu(item), nil
-	--: is(open, Optional(Boolean))
-	if sub then open = sub:get_open_state() end
+	local submenu, is_submenu_open = item.list_submenu_items and self:get_submenu(item), nil
+	--: is(is_submenu_open, Optional(Boolean))
+	if submenu then is_submenu_open = submenu:get_open_state() end
 	return {
 		role = item.checked_state and "menuitemcheckbox" or "menuitem", name = item.name, is_disabled = item.is_disabled, checked_state = item.checked_state, is_focusable = true,
-		popup_role = sub and "menu" or nil, is_expanded = open,
+		popup_role = submenu and "menu" or nil, is_expanded = is_submenu_open,
 		is_focus_requested = self.is_focus_requested and self.active_key == key,
-		on_focus_change = function(got)
-			if not got then return end
+		on_focus_change = function(is_focused)
+			if not is_focused then return end
 			self.is_focus_requested = false
 			if self.active_key ~= key then set_active_item(self, key) end
 		end,
-		on_pointer_enter = function(at) handle_pointer_over_item(self, item, at) end,
+		on_pointer_enter = function(pointer_position) handle_pointer_over_item(self, item, pointer_position) end,
 		on_pointer_leave = function()
 			cancel_timer(self)
 			self.pending_item_key = nil
 		end,
-		press = function(p) run_item(self, item, false, p.device) end,
+		press = function(press_event) run_item(self, item, false, press_event.device) end,
 	}
 end
 

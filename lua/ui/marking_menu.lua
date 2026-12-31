@@ -65,51 +65,51 @@ local function slot_from_direction(dx, dy)
 	return floor(atan2(dx, -dy) / (2 * pi) * SLOT_COUNT + 0.5) % SLOT_COUNT + 1
 end
 
-local function draw_item_background(list, w, h, args)
-	list:round_rect(0, 0, w, h, min(h / 2, (args[3] or 0) * 3), args[1], 1, args[2])
+local function draw_item_background(display_list, width, height, args)
+	display_list:round_rect(0, 0, width, height, min(height / 2, (args[3] or 0) * 3), args[1], 1, args[2])
 end
 --: is(draw_item_background, elements.DrawFunction)
 
-local function draw_center(list, w, h, args)
-	list:round_rect(w / 2 - 4, h / 2 - 4, 8, 8, 4, args[1], 1, args[2])
+local function draw_center(display_list, width, height, args)
+	display_list:round_rect(width / 2 - 4, height / 2 - 4, 8, 8, 4, args[1], 1, args[2])
 end
 --: is(draw_center, elements.DrawFunction)
 
 local ITEM_LAYOUT = { measure_intrinsic_widths = function(children)
 	local _, width = children.get_child(2):measure_intrinsic_widths()
 	return width + 28, width + 28
-end, place_children = function(children, room)
+end, place_children = function(children, available_space)
 	local text = children.get_child(2)
 	local _, width = text:measure_intrinsic_widths()
 	local _, height = text:measure(width, nil)
 	text:set_position(14, 7)
 	children.get_child(1):measure(width + 28, height + 14)
 	children.get_child(1):set_position(0, 0)
-	return room.width, height + 14
+	return available_space.width, height + 14
 end } --: is(ITEM_LAYOUT, elements.LayoutManager)
 local ITEM_CONTENT_LAYOUT = { measure_intrinsic_widths = function(children)
-	local w = 0
+	local total_width = 0
 	for i = 1, children.count do
 		local _, width = children.get_child(i):measure_intrinsic_widths()
-		w = w + width + (i > 1 and 12 or 0)
+		total_width = total_width + width + (i > 1 and 12 or 0)
 	end
-	return w, w
-end, place_children = function(children, room)
-	local x, h, highs = 0, 0, {} --: is(highs, List(Number))
+	return total_width, total_width
+end, place_children = function(children, available_space)
+	local x, row_height, child_heights = 0, 0, {} --: is(child_heights, List(Number))
 	for i = 1, children.count do
 		local child = children.get_child(i)
 		local _, width = child:measure_intrinsic_widths()
 		local _, height = child:measure(width, nil)
-		highs[i], h = height, max(h, height)
+		child_heights[i], row_height = height, max(row_height, height)
 	end
 	-- The icon is less high than the text, so each is vertically centered.
 	for i = 1, children.count do
 		local child = children.get_child(i)
 		local _, width = child:measure_intrinsic_widths()
-		child:set_position(x, (h - (highs[i] or h)) / 2)
+		child:set_position(x, (row_height - (child_heights[i] or row_height)) / 2)
 		x = x + width + 12
 	end
-	return room.width, h
+	return available_space.width, row_height
 end } --: is(ITEM_CONTENT_LAYOUT, elements.LayoutManager)
 
 local function create_menu_element(self)
@@ -118,60 +118,60 @@ local function create_menu_element(self)
 	self.changes:read("")
 	local open_menu, colors, user_preferences = self.open_menu, self.options.get_colors(), self.options.user_preferences
 	if not open_menu then return { discriminator = "drawing", width = 1, height = 1, draw = draw_center, draw_arguments = { colors.background_color, colors.border_color } } end
-	local children, numbers = { { discriminator = "drawing", key = "middle", width = 0, height = 0, draw = draw_center, draw_arguments = { colors.background_color, colors.border_color } } }, {}
-	--: is(children, List(elements.Element)); is(numbers, List(Number))
+	local children, slots = { { discriminator = "drawing", key = "middle", width = 0, height = 0, draw = draw_center, draw_arguments = { colors.background_color, colors.border_color } } }, {}
+	--: is(children, List(elements.Element)); is(slots, List(Number))
 	for slot = 1, SLOT_COUNT do
 		local item = open_menu.items_by_slot[slot]
 		if item then
 			local is_active, hint = open_menu.active_slot == slot, item.shortcut_text
-			local text_color, halo = colors.text_color, colors.text_halo
-			if item.is_destructive then text_color, halo = colors.destructive_text_color, colors.destructive_text_halo end
-			local texts = {} --: is(texts, List(elements.Element))
-			local sign = item.icon_name and icons.create_icon_element(item.icon_name, text_color, halo and halo.color or 0)
-			if sign then texts[1] = sign end
-			texts[#texts + 1] = { discriminator = "text", key = "label", text = item.label, style = user_preferences.get_text_style(15), color = text_color, text_halo = halo, is_single_line = true }
-			if hint then texts[#texts + 1] = { discriminator = "text", key = "hint", text = hint, style = user_preferences.get_text_style(13), color = colors.secondary_text_color, text_halo = colors.text_halo, is_single_line = true } end
-			numbers[#numbers + 1] = slot
+			local text_color, text_halo = colors.text_color, colors.text_halo
+			if item.is_destructive then text_color, text_halo = colors.destructive_text_color, colors.destructive_text_halo end
+			local content_children = {} --: is(content_children, List(elements.Element))
+			local icon = item.icon_name and icons.create_icon_element(item.icon_name, text_color, text_halo and text_halo.color or 0)
+			if icon then content_children[1] = icon end
+			content_children[#content_children + 1] = { discriminator = "text", key = "label", text = item.label, style = user_preferences.get_text_style(15), color = text_color, text_halo = text_halo, is_single_line = true }
+			if hint then content_children[#content_children + 1] = { discriminator = "text", key = "hint", text = hint, style = user_preferences.get_text_style(13), color = colors.secondary_text_color, text_halo = colors.text_halo, is_single_line = true } end
+			slots[#slots + 1] = slot
 			children[#children + 1] = { discriminator = "group", key = tostring(slot), layout_manager = ITEM_LAYOUT, control = { role = "menuitem", name = item.label, is_selected = is_active }, children = {
 				{ discriminator = "drawing", width = 0, height = 0, draw = draw_item_background, draw_arguments = { is_active and colors.active_background_color or colors.background_color, is_active and colors.active_border_color or colors.border_color, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px * 3 },
-				{ discriminator = "group", layout_manager = ITEM_CONTENT_LAYOUT, children = texts } } }
+				{ discriminator = "group", layout_manager = ITEM_CONTENT_LAYOUT, children = content_children } } }
 		end
 	end
-	local function measured(items)
+	local function measure_items(items)
 		--: is(items, elements.LayoutChildren)
 		--: returns(Number, Number, List(Box))
-		local half, height, sizes = MENU_RADIUS_PX, MENU_RADIUS_PX, {}
-		--: is(sizes, List(Box))
-		for i, slot in ipairs(numbers) do
+		local half_width, half_height, item_boxes = MENU_RADIUS_PX, MENU_RADIUS_PX, {}
+		--: is(item_boxes, List(Box))
+		for i, slot in ipairs(slots) do
 			local child = items.get_child(i + 1)
 			local _, width = child:measure_intrinsic_widths()
-			local w, h = child:measure(width, nil)
-			local a = angle_from_slot(slot)
-			local x, y = sin(a) * MENU_RADIUS_PX * 0.75, -cos(a) * MENU_RADIUS_PX - h / 2
+			local item_width, item_height = child:measure(width, nil)
+			local angle = angle_from_slot(slot)
+			local x, y = sin(angle) * MENU_RADIUS_PX * 0.75, -cos(angle) * MENU_RADIUS_PX - item_height / 2
 			-- Items at the sides are aligned with the circle, and those at the top and bottom are centered.
-			x = abs(x) < 1 and -w / 2 or x > 0 and x or x - w
-			sizes[i] = { x = x, y = y, width = w, height = h }
-			half, height = max(half, abs(x), abs(x + w)), max(height, abs(y), abs(y + h))
+			x = abs(x) < 1 and -item_width / 2 or x > 0 and x or x - item_width
+			item_boxes[i] = { x = x, y = y, width = item_width, height = item_height }
+			half_width, half_height = max(half_width, abs(x), abs(x + item_width)), max(half_height, abs(y), abs(y + item_height))
 		end
-		return half + 1, height + 1, sizes
+		return half_width + 1, half_height + 1, item_boxes
 	end
-	local around = { measure_intrinsic_widths = function(items)
-		local half = measured(items)
-		return half * 2, half * 2
+	local layout_manager = { measure_intrinsic_widths = function(items)
+		local half_width = measure_items(items)
+		return half_width * 2, half_width * 2
 	end, place_children = function(items)
-		local half, height, sizes = measured(items)
-		local middle = items.get_child(1)
-		middle:measure(half * 2, height * 2)
-		middle:set_position(0, 0)
-		open_menu.width, open_menu.height = half * 2, height * 2
-		for i, box in ipairs(sizes) do
-			items.get_child(i + 1):set_position(half + box.x, height + box.y)
-			local placed_box = { x = half + box.x, y = height + box.y, width = box.width, height = box.height } --: is(placed_box, Box)
-			open_menu.boxes_by_slot[numbers[i] or 0] = placed_box
+		local half_width, half_height, item_boxes = measure_items(items)
+		local center = items.get_child(1)
+		center:measure(half_width * 2, half_height * 2)
+		center:set_position(0, 0)
+		open_menu.width, open_menu.height = half_width * 2, half_height * 2
+		for i, box in ipairs(item_boxes) do
+			items.get_child(i + 1):set_position(half_width + box.x, half_height + box.y)
+			local placed_box = { x = half_width + box.x, y = half_height + box.y, width = box.width, height = box.height } --: is(placed_box, Box)
+			open_menu.boxes_by_slot[slots[i] or 0] = placed_box
 		end
-		return half * 2, height * 2
-	end } --: is(around, elements.LayoutManager)
-	return { discriminator = "group", key = "menu", layout_manager = around, control = { role = "menu", name = "Actions" }, children = children }
+		return half_width * 2, half_height * 2
+	end } --: is(layout_manager, elements.LayoutManager)
+	return { discriminator = "group", key = "menu", layout_manager = layout_manager, control = { role = "menu", name = "Actions" }, children = children }
 end
 
 local function set_active_slot(self, slot)
@@ -191,8 +191,8 @@ local function open_popup(self)
 	--: returns()
 	local open_menu = self.open_menu
 	if not open_menu or self.attached_popup then return end
-	self.attached_popup = self.options.open_popup(function() return create_menu_element(self) end, open_menu.x, open_menu.y, function(what, x, y)
-		if what == "move" then self:handle_pointer_move(x, y) elseif what == "press" then self:handle_press(x, y) elseif what == "release" then self:handle_release(x, y) end
+	self.attached_popup = self.options.open_popup(function() return create_menu_element(self) end, open_menu.x, open_menu.y, function(event_type, x, y)
+		if event_type == "move" then self:handle_pointer_move(x, y) elseif event_type == "press" then self:handle_press(x, y) elseif event_type == "release" then self:handle_release(x, y) end
 		return true
 	end)
 end
@@ -218,9 +218,9 @@ end
 
 function MarkingMenu:close()
 	--: returns()
-	local near = self.attached_popup
+	local closed_popup = self.attached_popup
 	self.attached_popup, self.open_menu = nil, nil
-	if near then near:close() end
+	if closed_popup then closed_popup:close() end
 end
 
 -- Returns the slot of the item at a position. At the edge of the screen, the center of the menu can differ from the requested point.
@@ -229,10 +229,10 @@ local function find_slot_at(self, x, y)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns(Optional(Number))
-	local open_menu, near = self.open_menu, self.attached_popup
-	if not open_menu or not near then return nil end
-	local left, top = near.popup:get_position()
-	x, y = x - left / near.window.scale, y - top / near.window.scale
+	local open_menu, shown_popup = self.open_menu, self.attached_popup
+	if not open_menu or not shown_popup then return nil end
+	local left, top = shown_popup.popup:get_position()
+	x, y = x - left / shown_popup.window.scale, y - top / shown_popup.window.scale
 	for slot, box in pairs(open_menu.boxes_by_slot) do
 		if x >= box.x and x < box.x + box.width and y >= box.y and y < box.y + box.height then return slot end
 	end
@@ -310,10 +310,10 @@ function MarkingMenu:handle_release(x, y)
 	local left, top = self.attached_popup and self.attached_popup.popup:get_position()
 	local dx, dy = x - (left or 0) / (self.attached_popup and self.attached_popup.window.scale or 1) - open_menu.width / 2, y - (top or 0) / (self.attached_popup and self.attached_popup.window.scale or 1) - open_menu.height / 2
 	if item and sqrt(dx * dx + dy * dy) >= MIN_STROKE_LENGTH_PX then
-		local to = slot or slot_from_direction(dx, dy)
-		open_menu.items_by_slot[pressed_slot], open_menu.items_by_slot[to], open_menu.active_slot = open_menu.items_by_slot[to], item, to
+		local target_slot = slot or slot_from_direction(dx, dy)
+		open_menu.items_by_slot[pressed_slot], open_menu.items_by_slot[target_slot], open_menu.active_slot = open_menu.items_by_slot[target_slot], item, target_slot
 		open_menu.boxes_by_slot = {}
-		open_menu.on_item_action("place", item.id, to)
+		open_menu.on_item_action("place", item.id, target_slot)
 		self.changes:record_change("")
 	end
 end
@@ -338,23 +338,23 @@ local function activate_slot_near(self, slot)
 	--: returns()
 	local open_menu = self.open_menu
 	if not open_menu then return end
-	for far = 0, SLOT_COUNT / 2 do
-		for _, one in ipairs({ (slot - 1 + far) % SLOT_COUNT + 1, (slot - 1 - far) % SLOT_COUNT + 1 }) do
-			if open_menu.items_by_slot[one] then return set_active_slot(self, one) end
+	for slot_distance = 0, SLOT_COUNT / 2 do
+		for _, near_slot in ipairs({ (slot - 1 + slot_distance) % SLOT_COUNT + 1, (slot - 1 - slot_distance) % SLOT_COUNT + 1 }) do
+			if open_menu.items_by_slot[near_slot] then return set_active_slot(self, near_slot) end
 		end
 	end
 end
 
-local function move_active_slot(self, by)
+local function move_active_slot(self, direction)
 	--: is(self, MarkingMenu)
-	--: is(by, Number)
+	--: is(direction, Number)
 	--: returns()
 	local open_menu = self.open_menu
 	if not open_menu then return end
-	local at = open_menu.active_slot or by > 0 and 0 or 1
+	local slot = open_menu.active_slot or direction > 0 and 0 or 1
 	for _ = 1, SLOT_COUNT do
-		at = (at - 1 + by) % SLOT_COUNT + 1
-		if open_menu.items_by_slot[at] then return set_active_slot(self, at) end
+		slot = (slot - 1 + direction) % SLOT_COUNT + 1
+		if open_menu.items_by_slot[slot] then return set_active_slot(self, slot) end
 	end
 end
 
@@ -362,14 +362,14 @@ end
 -- run" runs it, and "menu close" closes the menu.
 function MarkingMenu:create_commands()
 	--: returns(input_bindings.Commands)
-	local out = { ["menu next"] = input_bindings.command_from_function(function() move_active_slot(self, 1) end), ["menu before"] = input_bindings.command_from_function(function() move_active_slot(self, -1) end),
+	local commands = { ["menu next"] = input_bindings.command_from_function(function() move_active_slot(self, 1) end), ["menu before"] = input_bindings.command_from_function(function() move_active_slot(self, -1) end),
 		["menu run"] = input_bindings.command_from_function(function()
 			local open_menu = self.open_menu
 			if open_menu and open_menu.active_slot then run_slot(self, open_menu.active_slot) end
 		end), ["menu close"] = input_bindings.command_from_function(function() self:close() end) }
-	--: is(out, input_bindings.Commands)
-	for slot = 1, SLOT_COUNT do out["menu " .. slot] = input_bindings.command_from_function(function() activate_slot_near(self, slot) end) end
-	return out
+	--: is(commands, input_bindings.Commands)
+	for slot = 1, SLOT_COUNT do commands["menu " .. slot] = input_bindings.command_from_function(function() activate_slot_near(self, slot) end) end
+	return commands
 end
 
 M.MarkingMenu = MarkingMenu

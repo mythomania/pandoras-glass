@@ -50,8 +50,8 @@ function M.list_inner_controls(text_editor, width)
 				inner_controls[#inner_controls + 1] = { key = "removed " .. key, control = control, box = boxes[key] }
 			end
 			if region.after_end_byte > region.from_after then
-				local last = piece_tree.get_text_range(content, region.after_end_byte - 1, region.after_end_byte) == "\n" and region.after_end_byte - 1 or region.after_end_byte
-				local control = { role = "insertion", name = "Added " .. format_line_range(line, parts:line_number(last) - line + 1) } --: is(control, controls.ControlProperties)
+				local end_byte = piece_tree.get_text_range(content, region.after_end_byte - 1, region.after_end_byte) == "\n" and region.after_end_byte - 1 or region.after_end_byte
+				local control = { role = "insertion", name = "Added " .. format_line_range(line, parts:line_number(end_byte) - line + 1) } --: is(control, controls.ControlProperties)
 				inner_controls[#inner_controls + 1] = { key = "added " .. key, control = control, box = nil }
 			end
 			next_region = next_region + 1

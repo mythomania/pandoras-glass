@@ -14,11 +14,11 @@ M.MIN_SYNTAX_COLOR_CONTRAST = 4
 -- The minimum and maximum share of the accent color in the background, so that it always has some color.
 local MAX_ACCENT_SHARE, MIN_ACCENT_SHARE = 0.7, 0.15
 
-local function linear_from_srgb(c)
-	--: is(c, Number)
+local function linear_from_srgb(channel)
+	--: is(channel, Number)
 	--: returns(Number)
-	c = c / 255
-	return c <= 0.04045 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4
+	channel = channel / 255
+	return channel <= 0.04045 and channel / 12.92 or ((channel + 0.055) / 1.055) ^ 2.4
 end
 
 -- Returns the relative luminance as defined in WCAG 2.2, from 0 to 1. Ignores transparency.
@@ -29,19 +29,19 @@ function M.compute_luminance(color)
 end
 
 -- Returns the contrast as defined in WCAG 2.2, from 1 to 21. Ignores transparency.
-function M.compute_contrast(one, other)
-	--: is(one, Number); is(other, Number)
+function M.compute_contrast(first_color, second_color)
+	--: is(first_color, Number); is(second_color, Number)
 	--: returns(Number)
-	local a, b = M.compute_luminance(one), M.compute_luminance(other)
+	local a, b = M.compute_luminance(first_color), M.compute_luminance(second_color)
 	return (max(a, b) + 0.05) / (min(a, b) + 0.05)
 end
 
 local function mix_colors(first_color, second_color, first_share)
 	--: is(first_color, Number); is(second_color, Number); is(first_share, Number)
 	--: returns(Number)
-	local out = 0xff000000
-	for _, place in ipairs({ 65536, 256, 1 }) do out = out + floor(floor(first_color / place) % 256 * first_share + floor(second_color / place) % 256 * (1 - first_share) + 0.5) * place end
-	return out
+	local mixed_color = 0xff000000
+	for _, channel_factor in ipairs({ 65536, 256, 1 }) do mixed_color = mixed_color + floor(floor(first_color / channel_factor) % 256 * first_share + floor(second_color / channel_factor) % 256 * (1 - first_share) + 0.5) * channel_factor end
+	return mixed_color
 end
 
 -- background_color: opaque, with as much of the accent color as possible while the text stays readable. outline_color: for a line around

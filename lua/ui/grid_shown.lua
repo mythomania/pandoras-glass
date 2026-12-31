@@ -1159,9 +1159,9 @@ end
 local function create_control(self)
 	--: is(self, GridView)
 	--: returns(controls.ControlProperties)
-	return { role = "grid", table_cells = create_table_cells(self), name = self.options.accessible_name, is_focusable = true, should_capture_key = function(key_event) return self.grid:can_handle_key(key_event) end, on_focus_change = function() self.grid.is_focus_requested = false end, on_key = function(e)
-		if self.is_rtl and (e.key_name == "left" or e.key_name == "right") then e.key_name = e.key_name == "left" and "right" or "left" end
-		return self.grid:handle_key(e)
+	return { role = "grid", table_cells = create_table_cells(self), name = self.options.accessible_name, is_focusable = true, should_capture_key = function(key_event) return self.grid:can_handle_key(key_event) end, on_focus_change = function() self.grid.is_focus_requested = false end, on_key = function(key_event)
+		if self.is_rtl and (key_event.key_name == "left" or key_event.key_name == "right") then key_event.key_name = key_event.key_name == "left" and "right" or "left" end
+		return self.grid:handle_key(key_event)
 	end, on_pointer_input = function(pointer_input) return handle_pointer_input(self, pointer_input) end, get_copied_text = function(should_cut)
 		local text = self.grid:copy_selection()
 		-- Only clear cells that are on the clipboard.

@@ -87,28 +87,28 @@ function M.new(options)
 	--: is(options, FieldHelpOptions)
 	--: returns(Help)
 	local edited_text, on_help_changed = options.edited_text, options.on_help_changed
-	local all = assisted_text.new({ event_loop = options.event_loop, content = function() return edited_text.content end, on_problems_changed = on_help_changed })
-	local popup, stop, hovered = nil, do_nothing, nil --: is(popup, Optional(HelpPopupContent)); is(stop, Function({}, {})); is(hovered, Optional(Number))
+	local assistants = assisted_text.new({ event_loop = options.event_loop, content = function() return edited_text.content end, on_problems_changed = on_help_changed })
+	local popup, cancel_request, hovered_byte = nil, do_nothing, nil --: is(popup, Optional(HelpPopupContent)); is(cancel_request, Function({}, {})); is(hovered_byte, Optional(Number))
 	-- cancel_request: cancels the request whose result opens the next popup. hover_change_count: changes whenever the pointer moves to
 	-- something else.
-	local self = setmetatable({ options = options, edited_text = edited_text, assisted_text = all, popup = popup, cancel_request = stop, hovered_byte = hovered, hover_change_count = 0, is_popup_hovered = false, has_unhandled_edit = false, stop_following_edits = do_nothing, changes = change_tracking.new() }, Help)
-	self.stop_following_edits = edited_text:follow(function(from, to, text)
-		all:replaced(from, to, text)
+	local self = setmetatable({ options = options, edited_text = edited_text, assisted_text = assistants, popup = popup, cancel_request = cancel_request, hovered_byte = hovered_byte, hover_change_count = 0, is_popup_hovered = false, has_unhandled_edit = false, stop_following_edits = do_nothing, changes = change_tracking.new() }, Help)
+	self.stop_following_edits = edited_text:follow(function(start_byte, end_byte, text)
+		assistants:replaced(start_byte, end_byte, text)
 		self.has_unhandled_edit = true
-		local open = self.popup
-		if not open then return end
+		local open_popup = self.popup
+		if not open_popup then return end
 		-- The previous suggestions stay valid while the user continues the word, until the assistants have returned new ones.
-		local by, is_lost = #text - (to - from), false
-		for _, item in ipairs(open.popup_items) do
+		local length_change, is_change_outdated = #text - (end_byte - start_byte), false
+		for _, item in ipairs(open_popup.popup_items) do
 			for _, change in ipairs(item.text_changes) do
-				if change.name ~= options.document_name or change.to_byte < from then continue end
-				if change.from_byte >= to and change.from_byte > from then change.from_byte, change.to_byte = change.from_byte + by, change.to_byte + by
-				elseif change.from_byte <= from and change.to_byte >= to then change.to_byte = change.to_byte + by
-				else is_lost = true end
+				if change.name ~= options.document_name or change.to_byte < start_byte then continue end
+				if change.from_byte >= end_byte and change.from_byte > start_byte then change.from_byte, change.to_byte = change.from_byte + length_change, change.to_byte + length_change
+				elseif change.from_byte <= start_byte and change.to_byte >= end_byte then change.to_byte = change.to_byte + length_change
+				else is_change_outdated = true end
 			end
 		end
-		if open.start_byte >= to and open.start_byte > from then open.start_byte = open.start_byte + by end
-		if is_lost or open.kind ~= "completion" then self:close_popup() end
+		if open_popup.start_byte >= end_byte and open_popup.start_byte > start_byte then open_popup.start_byte = open_popup.start_byte + length_change end
+		if is_change_outdated or open_popup.kind ~= "completion" then self:close_popup() end
 	end)
 	return self
 end
@@ -138,14 +138,14 @@ function Help:prepare_for_editing()
 end
 
 -- Returns the changes with names that are independent of the assistant: document_name for this text, and paths for other files.
-local function rename_text_changes(self, all, by)
-	--: is(self, Help); is(all, List(language_assistant.TextChange)); is(by, assisted_text.Line)
+local function rename_text_changes(self, text_changes, source_line)
+	--: is(self, Help); is(text_changes, List(language_assistant.TextChange)); is(source_line, assisted_text.Line)
 	--: returns(List(language_assistant.TextChange))
-	local text_changes = {} --: is(text_changes, List(language_assistant.TextChange))
-	for i, text_change in ipairs(all) do
-		text_changes[i] = { name = text_change.name == by.name and self.options.document_name or (by.helper_folder or "") .. "/" .. text_change.name, from_byte = text_change.from_byte, to_byte = text_change.to_byte, text = text_change.text }
+	local renamed_changes = {} --: is(renamed_changes, List(language_assistant.TextChange))
+	for i, text_change in ipairs(text_changes) do
+		renamed_changes[i] = { name = text_change.name == source_line.name and self.options.document_name or (source_line.helper_folder or "") .. "/" .. text_change.name, from_byte = text_change.from_byte, to_byte = text_change.to_byte, text = text_change.text }
 	end
-	return text_changes
+	return renamed_changes
 end
 
 -- Returns the problems to mark in a range, sorted. The list is empty if the user has turned marks off.
@@ -198,39 +198,39 @@ local function create_problem_texts(located_problems)
 end
 
 -- Returns whether all of these changes can be applied from here.
-local function can_apply_changes(self, all)
-	--: is(self, Help); is(all, List(language_assistant.TextChange))
+local function can_apply_changes(self, text_changes)
+	--: is(self, Help); is(text_changes, List(language_assistant.TextChange))
 	--: returns(Boolean)
 	if self.options.review_multi_file_changes then return true end
-	for _, text_change in ipairs(all) do if text_change.name ~= self.options.document_name then return false end end
+	for _, text_change in ipairs(text_changes) do if text_change.name ~= self.options.document_name then return false end end
 	return true
 end
 
 -- callback: receives the fixes for the problems at a position when they are known.
-local function find_fixes(self, at, callback)
-	--: is(self, Help); is(at, Number); is(callback, Function({ List(assisted_text.LocatedProblem), List(PopupItem) }, {}))
+local function find_fixes(self, byte_offset, callback)
+	--: is(self, Help); is(byte_offset, Number); is(callback, Function({ List(assisted_text.LocatedProblem), List(PopupItem) }, {}))
 	--: returns(Function({}, {}))
 	local is_over = false
 	local running = {} --: is(running, List(results.Operation))
 	local stop = self.assisted_text:ask_problems(function()
-		local located_problems = self.assisted_text:problems_at(at)
-		local left, items = #located_problems, {} --: is(items, List(List(PopupItem)))
-		if left == 0 then return callback(located_problems, {}) end
+		local located_problems = self.assisted_text:problems_at(byte_offset)
+		local pending_count, items_by_problem = #located_problems, {} --: is(items_by_problem, List(List(PopupItem)))
+		if pending_count == 0 then return callback(located_problems, {}) end
 		for i, located_problem in ipairs(located_problems) do
-			items[i] = {}
+			items_by_problem[i] = {}
 			running[#running + 1] = located_problem.problem.list_fixes(function(result)
 				--: is(result, results.Result(List(language_assistant.Fix)))
 				local popup_items = {} --: is(popup_items, List(PopupItem))
 				for _, fix in ipairs(result.discriminator == "done" and result.value or {}) do
-					local all = rename_text_changes(self, fix.changes, located_problem.line)
-					if can_apply_changes(self, all) then popup_items[#popup_items + 1] = { label = fix.title, explanation = nil, text_changes = all } end
+					local text_changes = rename_text_changes(self, fix.changes, located_problem.line)
+					if can_apply_changes(self, text_changes) then popup_items[#popup_items + 1] = { label = fix.title, explanation = nil, text_changes = text_changes } end
 				end
-				items[i], left = popup_items, left - 1
-				if left > 0 or is_over then return end
+				items_by_problem[i], pending_count = popup_items, pending_count - 1
+				if pending_count > 0 or is_over then return end
 				is_over = true
-				local all = {} --: is(all, List(PopupItem))
-				for _, these in ipairs(items) do for _, item in ipairs(these) do all[#all + 1] = item end end
-				callback(located_problems, all)
+				local fixes = {} --: is(fixes, List(PopupItem))
+				for _, problem_items in ipairs(items_by_problem) do for _, item in ipairs(problem_items) do fixes[#fixes + 1] = item end end
+				callback(located_problems, fixes)
 			end)
 		end
 	end)
@@ -246,33 +246,33 @@ function Help:get_word_range_at(byte_offset)
 	--: is(byte_offset, Number)
 	--: returns(Number, Number)
 	local content = self.edited_text.content
-	local begins = max(0, byte_offset - MAX_WORD_BYTES)
-	local before, after = piece_tree.get_text_range(content, begins, byte_offset):match("[%w_\128-\255]*$"), piece_tree.get_text_range(content, byte_offset, min(content.bytes, byte_offset + MAX_WORD_BYTES)):match("^[%w_\128-\255]*")
-	return byte_offset - #(before or ""), byte_offset + #(after or "")
+	local search_start = max(0, byte_offset - MAX_WORD_BYTES)
+	local word_start, word_end = piece_tree.get_text_range(content, search_start, byte_offset):match("[%w_\128-\255]*$"), piece_tree.get_text_range(content, byte_offset, min(content.bytes, byte_offset + MAX_WORD_BYTES)):match("^[%w_\128-\255]*")
+	return byte_offset - #(word_start or ""), byte_offset + #(word_end or "")
 end
 
 -- Shows the problems at a position immediately, and adds the explanation of the assistants when it arrives.
-local function show_information(self, at, by_pointer, with_explanation)
-	--: is(self, Help); is(at, Number); is(by_pointer, Boolean); is(with_explanation, Boolean)
+local function show_information(self, byte_offset, by_pointer, with_explanation)
+	--: is(self, Help); is(byte_offset, Number); is(by_pointer, Boolean); is(with_explanation, Boolean)
 	--: returns()
 	self:close_popup()
-	local located_problems = self:marks(at, at)
-	local first, explained, fixes = located_problems[1], {}, {} --: is(explained, List(PopupText)); is(fixes, List(PopupItem))
-	local from, to = self:get_word_range_at(at)
-	local popup = { kind = "about", start_byte = first and first.from_byte or from, end_byte = first and first.to_byte or to, popup_texts = create_problem_texts(located_problems), popup_items = {}, active_item_index = 0, captures_item_keys = false, caret_byte = self.edited_text.caret, was_requested_by_command = not by_pointer, was_opened_by_pointer = by_pointer } --: is(popup, HelpPopupContent)
+	local located_problems = self:marks(byte_offset, byte_offset)
+	local first_problem, explanations, fix_items = located_problems[1], {}, {} --: is(explanations, List(PopupText)); is(fix_items, List(PopupItem))
+	local word_start, word_end = self:get_word_range_at(byte_offset)
+	local popup = { kind = "about", start_byte = first_problem and first_problem.from_byte or word_start, end_byte = first_problem and first_problem.to_byte or word_end, popup_texts = create_problem_texts(located_problems), popup_items = {}, active_item_index = 0, captures_item_keys = false, caret_byte = self.edited_text.caret, was_requested_by_command = not by_pointer, was_opened_by_pointer = by_pointer } --: is(popup, HelpPopupContent)
 	local function shown_now()
 		-- The popup was closed in the meantime.
 		if self.popup ~= popup and #popup.popup_texts > 0 then return end
 		local texts = create_problem_texts(located_problems)
-		for _, popup_text in ipairs(explained) do texts[#texts + 1] = popup_text end
-		popup.popup_texts, popup.popup_items = texts, fixes
+		for _, popup_text in ipairs(explanations) do texts[#texts + 1] = popup_text end
+		popup.popup_texts, popup.popup_items = texts, fix_items
 		if #texts > 0 then set_popup(self, popup) end
 	end
-	if first then set_popup(self, popup) end
+	if first_problem then set_popup(self, popup) end
 	local stop_fixes, stop_explaining = do_nothing, do_nothing --: is(stop_fixes, Function({}, {})); is(stop_explaining, Function({}, {}))
-	if first and self.edited_text.can_change then
-		stop_fixes = find_fixes(self, at, function(_, items)
-			fixes = items
+	if first_problem and self.edited_text.can_change then
+		stop_fixes = find_fixes(self, byte_offset, function(_, items)
+			fix_items = items
 			shown_now()
 		end)
 	end
@@ -280,12 +280,12 @@ local function show_information(self, at, by_pointer, with_explanation)
 		stop_explaining = self.assisted_text:ask(function(text, told_one)
 			--: is(text, language_assistant.OpenText); is(told_one, results.ResultCallback(String))
 			local explain = text.explain
-			return explain and explain(at, told_one)
-		end, function(all, troubles)
-			--: is(all, List(assisted_text.HelperAnswer(String))); is(troubles, List(String))
-			for _, helper_answer in ipairs(all) do if helper_answer.answer_value:find("%S") then explained[#explained + 1] = { problem_kind = nil, text = helper_answer.answer_value } end end
+			return explain and explain(byte_offset, told_one)
+		end, function(answers, error_messages)
+			--: is(answers, List(assisted_text.HelperAnswer(String))); is(error_messages, List(String))
+			for _, helper_answer in ipairs(answers) do if helper_answer.answer_value:find("%S") then explanations[#explanations + 1] = { problem_kind = nil, text = helper_answer.answer_value } end end
 			shown_now()
-			if not by_pointer and #popup.popup_texts == 0 then self.options.show_message(troubles[1] or "No information") end
+			if not by_pointer and #popup.popup_texts == 0 then self.options.show_message(error_messages[1] or "No information") end
 		end, by_pointer)
 	end
 	self.cancel_request = function()
@@ -302,17 +302,17 @@ function Help:select_adjacent_problem(direction)
 	local edited_text = self.edited_text
 	self.cancel_request = self.assisted_text:ask_problems(function(is_whole)
 		local problems = self.assisted_text.problems
-		local first, last, best = problems[1], problems[#problems], nil --: is(best, Optional(assisted_text.LocatedProblem))
-		if not first or not last then return self.options.show_message(self.assisted_text:troubles()[1] or is_whole and "No errors" or "Still checking for errors") end
+		local first_problem, last_problem, target_problem = problems[1], problems[#problems], nil --: is(target_problem, Optional(assisted_text.LocatedProblem))
+		if not first_problem or not last_problem then return self.options.show_message(self.assisted_text:troubles()[1] or is_whole and "No errors" or "Still checking for errors") end
 		for _, located_problem in ipairs(problems) do
 			if direction > 0 and located_problem.from_byte > edited_text.caret then
-				best = located_problem
+				target_problem = located_problem
 				break
-			elseif direction < 0 and located_problem.from_byte < edited_text.caret then best = located_problem end
+			elseif direction < 0 and located_problem.from_byte < edited_text.caret then target_problem = located_problem end
 		end
-		best = best or direction > 0 and first or last
-		edited_text:select(best.from_byte, best.from_byte)
-		show_information(self, best.from_byte, false, false)
+		target_problem = target_problem or direction > 0 and first_problem or last_problem
+		edited_text:select(target_problem.from_byte, target_problem.from_byte)
+		show_information(self, target_problem.from_byte, false, false)
 		self.options.on_help_changed()
 	end)
 end
@@ -328,78 +328,78 @@ function Help:show_fixes()
 	local caret, edited_text = self.edited_text.caret, self.edited_text
 	self.cancel_request = find_fixes(self, caret, function(located_problems, items)
 		--: is(located_problems, List(assisted_text.LocatedProblem)); is(items, List(PopupItem))
-		local first = located_problems[1]
-		if not first then return self.options.show_message("No error here") end
+		local first_problem = located_problems[1]
+		if not first_problem then return self.options.show_message("No error here") end
 		if #items == 0 then return self.options.show_message("No fixes available") end
-		set_popup(self, { kind = "fixes", start_byte = first.from_byte, end_byte = first.to_byte, popup_texts = create_problem_texts(located_problems), popup_items = items, active_item_index = 1, captures_item_keys = true, caret_byte = edited_text.caret, was_requested_by_command = true, was_opened_by_pointer = false })
+		set_popup(self, { kind = "fixes", start_byte = first_problem.from_byte, end_byte = first_problem.to_byte, popup_texts = create_problem_texts(located_problems), popup_items = items, active_item_index = 1, captures_item_keys = true, caret_byte = edited_text.caret, was_requested_by_command = true, was_opened_by_pointer = false })
 	end)
 end
 
 -- Places -------------------------------------------------------------------------------------
 
--- find(text, position, callback): asks one assistant for locations. Returns nil if the assistant doesn't support this. none: the message if
--- there are no locations. title: that of the list if there are several.
-local function find_locations(self, title, none, find)
-	--: is(self, Help); is(title, String); is(none, String)
-	--: is(find, Function({ language_assistant.OpenText, Number, results.ResultCallback(List(language_assistant.TextPlace)) }, { Optional(results.Operation) }))
+-- find(text, position, callback): asks one assistant for locations. Returns nil if the assistant doesn't support this. empty_message: the
+-- message if there are no locations. title: that of the list if there are several.
+local function find_locations(self, title, empty_message, request_locations)
+	--: is(self, Help); is(title, String); is(empty_message, String)
+	--: is(request_locations, Function({ language_assistant.OpenText, Number, results.ResultCallback(List(language_assistant.TextPlace)) }, { Optional(results.Operation) }))
 	--: returns()
 	self:close_popup()
-	local edited_text, options, is_over = self.edited_text, self.options, false
-	local caret, is_said = edited_text.caret, false
+	local edited_text, options, has_answer = self.edited_text, self.options, false
+	local caret, is_message_shown = edited_text.caret, false
 	local stop = self.assisted_text:ask(function(text, told_one)
 		--: is(text, language_assistant.OpenText); is(told_one, results.ResultCallback(List(language_assistant.TextPlace)))
-		return find(text, caret, told_one)
-	end, function(all, troubles)
-		--: is(all, List(assisted_text.HelperAnswer(List(language_assistant.TextPlace)))); is(troubles, List(String))
-		is_over = true
-		local spots, known_names = {}, {} --: is(spots, List(TextLocation)); is(known_names, Set(String))
-		for _, helper_answer in ipairs(all) do
-			for _, place in ipairs(helper_answer.answer_value) do
+		return request_locations(text, caret, told_one)
+	end, function(answers, error_messages)
+		--: is(answers, List(assisted_text.HelperAnswer(List(language_assistant.TextPlace)))); is(error_messages, List(String))
+		has_answer = true
+		local all_locations, is_known = {}, {} --: is(all_locations, List(TextLocation)); is(is_known, Set(String))
+		for _, helper_answer in ipairs(answers) do
+			for _, text_place in ipairs(helper_answer.answer_value) do
 				local folder, path = helper_answer.by_line.helper_folder, nil --: is(path, Optional(String))
-				if place.name ~= helper_answer.by_line.name then
+				if text_place.name ~= helper_answer.by_line.name then
 					if not folder then continue end
-					path = folder .. "/" .. place.name
+					path = folder .. "/" .. text_place.name
 				end
-				local key = (path or "") .. "\0" .. place.from_byte
-				if known_names[key] or not path and place.to_byte > edited_text:length() then continue end
-				known_names[key], spots[#spots + 1] = true, { spot_path = path, spot_place = place }
+				local key = (path or "") .. "\0" .. text_place.from_byte
+				if is_known[key] or not path and text_place.to_byte > edited_text:length() then continue end
+				is_known[key], all_locations[#all_locations + 1] = true, { spot_path = path, spot_place = text_place }
 			end
 		end
-		if #spots == 0 then return options.show_message(troubles[1] or none) end
-		if is_said then options.show_message("") end
-		local visit, text_locations = options.visit_locations, {} --: is(text_locations, List(TextLocation))
-		if visit then return visit(spots, title) end
-		for _, text_location in ipairs(spots) do if not text_location.spot_path then text_locations[#text_locations + 1] = text_location end end
-		local first = text_locations[1]
-		if not first then return options.show_message(none) end
-		edited_text:select(first.spot_place.from_byte, first.spot_place.to_byte)
+		if #all_locations == 0 then return options.show_message(error_messages[1] or empty_message) end
+		if is_message_shown then options.show_message("") end
+		local visit_locations, own_locations = options.visit_locations, {} --: is(own_locations, List(TextLocation))
+		if visit_locations then return visit_locations(all_locations, title) end
+		for _, text_location in ipairs(all_locations) do if not text_location.spot_path then own_locations[#own_locations + 1] = text_location end end
+		local first_location = own_locations[1]
+		if not first_location then return options.show_message(empty_message) end
+		edited_text:select(first_location.spot_place.from_byte, first_location.spot_place.to_byte)
 		options.on_help_changed()
 	end)
 	options.event_loop.schedule(function()
-		if is_over then return end
-		is_said = true
+		if has_answer then return end
+		is_message_shown = true
 		options.show_message("Searching…")
 	end, options.event_loop.now_ms() + SEARCH_MESSAGE_DELAY_MS)
 	self.cancel_request = function()
-		if is_said and not is_over then options.show_message("") end
-		is_over = true
+		if is_message_shown and not has_answer then options.show_message("") end
+		has_answer = true
 		stop()
 	end
 end
 
 function Help:go_to_definition()
 	--: returns()
-	find_locations(self, "Definitions", "No definition found", function(text, at, callback)
+	find_locations(self, "Definitions", "No definition found", function(text, byte_offset, callback)
 		local find = text.find_definitions
-		return find and find(at, callback)
+		return find and find(byte_offset, callback)
 	end)
 end
 
 function Help:list_uses()
 	--: returns()
-	find_locations(self, "Uses", "No uses found", function(text, at, callback)
+	find_locations(self, "Uses", "No uses found", function(text, byte_offset, callback)
 		local find = text.find_uses
-		return find and find(at, callback)
+		return find and find(byte_offset, callback)
 	end)
 end
 
@@ -415,30 +415,30 @@ local function request_completions(self, is_called)
 		--: is(text, language_assistant.OpenText); is(told_one, results.ResultCallback(List(language_assistant.Completion)))
 		local complete = text.complete
 		return complete and complete(caret, told_one)
-	end, function(lists, troubles)
-		--: is(lists, List(assisted_text.HelperAnswer(List(language_assistant.Completion)))); is(troubles, List(String))
+	end, function(answers, error_messages)
+		--: is(answers, List(assisted_text.HelperAnswer(List(language_assistant.Completion)))); is(error_messages, List(String))
 		if edited_text.caret ~= caret then return end
-		local items, begins, known_names = {}, caret, {} --: is(items, List(PopupItem)); is(known_names, Set(String))
-		for _, all in ipairs(lists) do
-			for _, completion in ipairs(all.answer_value) do
-				local text_changes = rename_text_changes(self, completion.changes, all.by_line)
-				if known_names[completion.label] or not can_apply_changes(self, text_changes) then continue end
-				known_names[completion.label] = true
+		local items, start_byte, is_known = {}, caret, {} --: is(items, List(PopupItem)); is(is_known, Set(String))
+		for _, helper_answer in ipairs(answers) do
+			for _, completion in ipairs(helper_answer.answer_value) do
+				local text_changes = rename_text_changes(self, completion.changes, helper_answer.by_line)
+				if is_known[completion.label] or not can_apply_changes(self, text_changes) then continue end
+				is_known[completion.label] = true
 				for _, change in ipairs(text_changes) do
-					if change.name == self.options.document_name and change.from_byte <= caret and caret <= change.to_byte then begins = min(begins, change.from_byte) end
+					if change.name == self.options.document_name and change.from_byte <= caret and caret <= change.to_byte then start_byte = min(start_byte, change.from_byte) end
 				end
 				items[#items + 1] = { label = completion.label, explanation = completion.explanation, text_changes = text_changes }
 			end
 		end
 		-- Don't suggest what is already in the text, unless the user has asked for suggestions.
-		local only = #items == 1 and items[1]
-		local change = only and only.text_changes[1]
+		local single_item = #items == 1 and items[1]
+		local change = single_item and single_item.text_changes[1]
 		if change and not is_called and edited_text:get_text_range(change.from_byte, change.to_byte) == change.text then items = {} end
 		if #items == 0 then
-			if is_called and not self.popup then self.options.show_message(troubles[1] or "No suggestions") end
+			if is_called and not self.popup then self.options.show_message(error_messages[1] or "No suggestions") end
 			return self:close_popup()
 		end
-		set_popup(self, { kind = "completion", start_byte = begins, end_byte = caret, popup_texts = {}, popup_items = items, active_item_index = is_called and 1 or 0, captures_item_keys = true, caret_byte = caret, was_requested_by_command = is_called, was_opened_by_pointer = false })
+		set_popup(self, { kind = "completion", start_byte = start_byte, end_byte = caret, popup_texts = {}, popup_items = items, active_item_index = is_called and 1 or 0, captures_item_keys = true, caret_byte = caret, was_requested_by_command = is_called, was_opened_by_pointer = false })
 	end, not is_called)
 end
 
@@ -468,8 +468,8 @@ local function filter_items(self, popup)
 	--: is(self, Help); is(popup, HelpPopupContent)
 	--: returns(List(PopupItem))
 	local items, edited_text = {}, self.edited_text --: is(items, List(PopupItem))
-	local word = piece_tree.get_text_range(edited_text.content, popup.start_byte, min(edited_text.caret, popup.start_byte + MAX_WORD_BYTES)):gsub("^[\"']", ""):lower()
-	for _, item in ipairs(popup.popup_items) do if item.label:sub(1, #word):lower() == word then items[#items + 1] = item end end
+	local typed_text = piece_tree.get_text_range(edited_text.content, popup.start_byte, min(edited_text.caret, popup.start_byte + MAX_WORD_BYTES)):gsub("^[\"']", ""):lower()
+	for _, item in ipairs(popup.popup_items) do if item.label:sub(1, #typed_text):lower() == typed_text then items[#items + 1] = item end end
 	return items
 end
 
@@ -494,31 +494,31 @@ function Help:apply_item(item_index)
 	local popup, edited_text, name = self.popup, self.edited_text, self.options.document_name
 	local item = popup and popup.popup_items[item_index]
 	if not popup or not item then return end
-	local all, own = {}, true --: is(all, List(language_assistant.TextChange))
+	local text_changes, is_own_text = {}, true --: is(text_changes, List(language_assistant.TextChange))
 	for i, change in ipairs(item.text_changes) do
-		all[i] = change
-		own = own and change.name == name
+		text_changes[i] = change
+		is_own_text = is_own_text and change.name == name
 	end
 	self:close_popup()
 	if not edited_text.can_change then return end
-	local elsewhere = self.options.review_multi_file_changes
-	if not own then
-		if elsewhere then elsewhere(all) end
+	local review_multi_file_changes = self.options.review_multi_file_changes
+	if not is_own_text then
+		if review_multi_file_changes then review_multi_file_changes(text_changes) end
 		return
 	end
-	table.sort(all, function(a, b) return a.from_byte < b.from_byte end)
-	local parts, caret, by, ends = {}, edited_text.caret, 0, 0 --: is(parts, List(text_edit.TextReplacement))
-	local at = caret
-	for i, text_change in ipairs(all) do
-		if text_change.from_byte < ends or text_change.to_byte > edited_text:length() then return end
-		parts[i] = { pos = text_change.from_byte, removed = edited_text:get_text_range(text_change.from_byte, text_change.to_byte), inserted = text_change.text }
-		ends = text_change.to_byte
+	table.sort(text_changes, function(a, b) return a.from_byte < b.from_byte end)
+	local replacements, caret, length_change, previous_end = {}, edited_text.caret, 0, 0 --: is(replacements, List(text_edit.TextReplacement))
+	local old_caret = caret
+	for i, text_change in ipairs(text_changes) do
+		if text_change.from_byte < previous_end or text_change.to_byte > edited_text:length() then return end
+		replacements[i] = { pos = text_change.from_byte, removed = edited_text:get_text_range(text_change.from_byte, text_change.to_byte), inserted = text_change.text }
+		previous_end = text_change.to_byte
 		-- If the text at the caret was replaced, move the caret to the end of the new text.
-		if text_change.from_byte <= at and at <= text_change.to_byte then caret = text_change.from_byte + by + #text_change.text elseif text_change.to_byte < at then caret = caret + #text_change.text - (text_change.to_byte - text_change.from_byte) end
-		by = by + #text_change.text - (text_change.to_byte - text_change.from_byte)
+		if text_change.from_byte <= old_caret and old_caret <= text_change.to_byte then caret = text_change.from_byte + length_change + #text_change.text elseif text_change.to_byte < old_caret then caret = caret + #text_change.text - (text_change.to_byte - text_change.from_byte) end
+		length_change = length_change + #text_change.text - (text_change.to_byte - text_change.from_byte)
 	end
-	local after = { anchor = caret, caret = caret } --: is(after, text_edit.Selection)
-	if #parts > 0 then edited_text:change(parts, popup.kind == "completion" and "completion" or "fix", { after }) end
+	local selection = { anchor = caret, caret = caret } --: is(selection, text_edit.Selection)
+	if #replacements > 0 then edited_text:change(replacements, popup.kind == "completion" and "completion" or "fix", { selection }) end
 	self.options.on_help_changed()
 end
 
@@ -566,11 +566,11 @@ function Help:handle_key(event)
 	return true
 end
 
-local function run_after_pointer_rest(self, ms, f)
-	--: is(self, Help); is(ms, Number); is(f, Function({}, {}))
+local function run_after_pointer_rest(self, delay_ms, callback)
+	--: is(self, Help); is(delay_ms, Number); is(callback, Function({}, {}))
 	--: returns()
 	local hover_change_count = self.hover_change_count
-	self.options.event_loop.schedule(function() if self.hover_change_count == hover_change_count then f() end end, self.options.event_loop.now_ms() + ms)
+	self.options.event_loop.schedule(function() if self.hover_change_count == hover_change_count then callback() end end, self.options.event_loop.now_ms() + delay_ms)
 end
 
 -- Must be called when the pointer moves over the text. byte_offset: nil if it isn't over the text. replacement_markdown: explains what is
@@ -585,14 +585,14 @@ function Help:handle_pointer_hover(byte_offset, replacement_markdown)
 	if popup then run_after_pointer_rest(self, POPUP_CLOSE_DELAY_MS, function() if not self.is_popup_hovered then self:close_popup() end end) end
 	if not byte_offset or not replacement_markdown and not self.assisted_text:has_assistants() then return end
 	run_after_pointer_rest(self, EXPLANATION_DELAY_MS, function()
-		local now, wants = self.popup, self.options.get_help_settings()
-		if now and not now.was_opened_by_pointer or self.is_popup_hovered then return end
+		local current_popup, help_settings = self.popup, self.options.get_help_settings()
+		if current_popup and not current_popup.was_opened_by_pointer or self.is_popup_hovered then return end
 		if replacement_markdown then
 			self:close_popup()
 			local help_popup_content = { kind = "about", start_byte = byte_offset, end_byte = byte_offset, popup_texts = { { problem_kind = nil, text = replacement_markdown } }, popup_items = {}, active_item_index = 0, captures_item_keys = false, caret_byte = self.edited_text.caret, was_requested_by_command = false, was_opened_by_pointer = true } --: is(help_popup_content, HelpPopupContent)
 			return set_popup(self, help_popup_content)
 		end
-		if wants.should_explain_on_hover or #self:marks(byte_offset, byte_offset) > 0 then show_information(self, byte_offset, true, wants.should_explain_on_hover) end
+		if help_settings.should_explain_on_hover or #self:marks(byte_offset, byte_offset) > 0 then show_information(self, byte_offset, true, help_settings.should_explain_on_hover) end
 	end)
 end
 

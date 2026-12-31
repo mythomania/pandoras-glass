@@ -14,10 +14,10 @@ function M.find_item_delta(key, column_count, is_right_to_left, visible_item_cou
 	--: returns(Optional(Number))
 	if column_count > 1 and key == "right" then return is_right_to_left and -1 or 1 elseif column_count > 1 and key == "left" then return is_right_to_left and 1 or -1 end
 	local rows = max(1, floor(visible_item_count / column_count) - 1)
-	local by = key == "down" and 1 or key == "up" and -1 or key == "page_down" and rows or key == "page_up" and -rows or nil
-	if not by then return nil end
+	local item_delta = key == "down" and 1 or key == "up" and -1 or key == "page_down" and rows or key == "page_up" and -rows or nil
+	if not item_delta then return nil end
 	if active_index == 0 then return 1 end
-	return max(-floor((active_index - 1) / column_count), min(by, floor((item_count - active_index) / column_count))) * column_count
+	return max(-floor((active_index - 1) / column_count), min(item_delta, floor((item_count - active_index) / column_count))) * column_count
 end
 
 return M

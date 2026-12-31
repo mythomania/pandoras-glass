@@ -9,15 +9,15 @@ local M = {}
 -- Receives the content of the window, whether the window draws its own corners, and whether the desktop draws no border around it.
 --: WrapInBorderFunction = Function({ elements.Element, Boolean, Boolean }, { elements.Element })
 
-local FULL_SIZE_LAYOUT = { measure_intrinsic_widths = function(children) return children.get_child(1):measure_intrinsic_widths() end, place_children = function(children, room)
+local FULL_SIZE_LAYOUT = { measure_intrinsic_widths = function(children) return children.get_child(1):measure_intrinsic_widths() end, place_children = function(children, available_space)
 	for i = 1, children.count do
-		children.get_child(i):measure(room.width, room.height)
+		children.get_child(i):measure(available_space.width, available_space.height)
 		children.get_child(i):set_position(0, 0)
 	end
-	return room.width, room.height or 0
+	return available_space.width, available_space.height or 0
 end } --: is(FULL_SIZE_LAYOUT, elements.LayoutManager)
 
-local function draw_border(list, w, h, args) list:round_rect(0, 0, w, h, args[2] or 0, 0, 1, args[1] or 0) end
+local function draw_border(display_list, width, height, args) display_list:round_rect(0, 0, width, height, args[2] or 0, 0, 1, args[1] or 0) end
 --: is(draw_border, elements.DrawFunction)
 
 function M.create_border_wrapper(get_border)

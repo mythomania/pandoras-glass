@@ -9,9 +9,9 @@ local M = {}
 local function create_colors_by_name(colors)
 	--: is(colors, List(NamedColorGroup))
 	--: returns(Map(String, Number))
-	local out = {} --: is(out, Map(String, Number))
-	for _, color in ipairs(colors) do for name in color.token_names:gmatch("%S+") do out[name] = color.color end end
-	return out
+	local highlight_colors = {} --: is(highlight_colors, Map(String, Number))
+	for _, color in ipairs(colors) do for name in color.token_names:gmatch("%S+") do highlight_colors[name] = color.color end end
+	return highlight_colors
 end
 
 M.SYNTAX_COLORS_ON_LIGHT = create_colors_by_name({

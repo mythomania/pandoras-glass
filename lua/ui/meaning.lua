@@ -96,13 +96,13 @@ local function find_uncreated_item(self, id)
 	--: is(self, AccessibilityTree)
 	--: is(id, String)
 	--: returns(Optional(element_trees.Node), Optional(elements.ViewElement), Optional(String))
-	local above, last = id:match("^(.*)/([^/]*)$")
-	local node = above and self.ui.tree_state.nodes_by_path[above]
+	local parent_id, path_component = id:match("^(.*)/([^/]*)$")
+	local node = parent_id and self.ui.tree_state.nodes_by_path[parent_id]
 	local view = node and get_accessible_view(node)
-	if not node or not view or not last then return nil, nil, nil end
-	local key = element_trees.key_from_path_component(last)
-	local _, there = view.item_source.find_index_of(key)
-	if not there then return nil, nil, nil end
+	if not node or not view or not path_component then return nil, nil, nil end
+	local key = element_trees.key_from_path_component(path_component)
+	local _, index = view.item_source.find_index_of(key)
+	if not index then return nil, nil, nil end
 	return node, view, key
 end
 
@@ -130,10 +130,10 @@ local function find_column(self, id)
 	--: is(self, AccessibilityTree)
 	--: is(id, String)
 	--: returns(Optional(String), Optional(String))
-	local above, number = id:match("^(.*[^/])#(%d+)$")
-	local node = above and self.ui.tree_state.nodes_by_path[above]
+	local table_path, number = id:match("^(.*[^/])#(%d+)$")
+	local node = table_path and self.ui.tree_state.nodes_by_path[table_path]
 	local columns = node and node.element.control and node.element.control.column_names
-	return columns and columns[tonumber(number) or 0], above
+	return columns and columns[tonumber(number) or 0], table_path
 end
 
 -- A cell of a table that draws its cells itself.
@@ -142,12 +142,12 @@ local function find_drawn_cell(self, id)
 	--: is(self, AccessibilityTree)
 	--: is(id, String)
 	--: returns(Optional(DrawnCellReference))
-	local above, number, key = id:match("^(.-)##(%d+)#(.*)$")
-	local node = above and self.ui.tree_state.nodes_by_path[above]
+	local table_path, number, key = id:match("^(.-)##(%d+)#(.*)$")
+	local node = table_path and self.ui.tree_state.nodes_by_path[table_path]
 	local control = node and node.element.control
 	local cells = control and control.table_cells
-	if not above or not node or not control or not cells or not key then return nil end
-	return { table_path = above, table_node = node, table_cells = cells, column_count = #(control.column_names or {}), column_index = tonumber(number) or 0, row_key = key }
+	if not table_path or not node or not control or not cells or not key then return nil end
+	return { table_path = table_path, table_node = node, table_cells = cells, column_count = #(control.column_names or {}), column_index = tonumber(number) or 0, row_key = key }
 end
 local function format_cell_id(table_path, column_index, row_key)
 	--: is(table_path, String); is(column_index, Number); is(row_key, String)
@@ -161,12 +161,12 @@ local function find_inner_control(self, id)
 	--: is(self, AccessibilityTree)
 	--: is(id, String)
 	--: returns(Optional(InnerControlReference))
-	local above, key = id:match("^(.-)#~(.*)$")
-	local node = above and self.ui.tree_state.nodes_by_path[above]
-	local inner = node and node.element.control and node.element.control.list_inner_controls
-	if not above or not node or not inner then return nil end
-	for i, inner_control in ipairs(inner()) do
-		if inner_control.key == key then return { control_path = above, node = node, inner_control = inner_control, index_in_parent = i } end
+	local control_path, key = id:match("^(.-)#~(.*)$")
+	local node = control_path and self.ui.tree_state.nodes_by_path[control_path]
+	local list_controls = node and node.element.control and node.element.control.list_inner_controls
+	if not control_path or not node or not list_controls then return nil end
+	for i, inner_control in ipairs(list_controls()) do
+		if inner_control.key == key then return { control_path = control_path, node = node, inner_control = inner_control, index_in_parent = i } end
 	end
 	return nil
 end
@@ -174,8 +174,8 @@ end
 local function list_inner_controls(node)
 	--: is(node, element_trees.Node)
 	--: returns(Optional(List(controls.InnerControl)))
-	local inner = node.element.control and node.element.control.list_inner_controls
-	return inner and inner() or nil
+	local list_controls = node.element.control and node.element.control.list_inner_controls
+	return list_controls and list_controls() or nil
 end
 
 -- Returns nil if the object doesn't exist anymore.
@@ -184,18 +184,18 @@ function AccessibilityTree:describe_object(id)
 	--: returns(Optional(AccessibleObject))
 	local inner_control = find_inner_control(self, id)
 	if inner_control then
-		local box, at = compute_visible_box(inner_control.node), inner_control.inner_control.box
-		local about = { control = inner_control.inner_control.control, is_focused = false, box = box and at and { x = box.x + at.x, y = box.y + at.y, width = at.width, height = at.height } or nil, child_count = 0, are_children_virtual = false }
+		local control_box, inner_box = compute_visible_box(inner_control.node), inner_control.inner_control.box
+		local about = { control = inner_control.inner_control.control, is_focused = false, box = control_box and inner_box and { x = control_box.x + inner_box.x, y = control_box.y + inner_box.y, width = inner_box.width, height = inner_box.height } or nil, child_count = 0, are_children_virtual = false }
 		--: is(about, AccessibleObject)
 		return about
 	end
 	local drawn_cell = find_drawn_cell(self, id)
 	if drawn_cell then
-		local said, box = drawn_cell.table_cells.describe_cell(drawn_cell.row_key, drawn_cell.column_index), compute_visible_box(drawn_cell.table_node)
-		if not said then return nil end
-		local at, control = said.box, { role = "gridcell", name = said.name, is_selected = said.is_selected }
+		local drawn_cell_description, table_box = drawn_cell.table_cells.describe_cell(drawn_cell.row_key, drawn_cell.column_index), compute_visible_box(drawn_cell.table_node)
+		if not drawn_cell_description then return nil end
+		local cell_box, control = drawn_cell_description.box, { role = "gridcell", name = drawn_cell_description.name, is_selected = drawn_cell_description.is_selected }
 		--: is(control, controls.ControlProperties)
-		local about = { control = control, is_focused = self:get_focused_id() == id, box = box and at and { x = box.x + at.x, y = box.y + at.y, width = at.width, height = at.height } or nil, child_count = 0, are_children_virtual = false }
+		local about = { control = control, is_focused = self:get_focused_id() == id, box = table_box and cell_box and { x = table_box.x + cell_box.x, y = table_box.y + cell_box.y, width = cell_box.width, height = cell_box.height } or nil, child_count = 0, are_children_virtual = false }
 		--: is(about, AccessibleObject)
 		return about
 	end
@@ -206,16 +206,16 @@ function AccessibilityTree:describe_object(id)
 		return about
 	end
 	local node = find_node(self, id)
-	local focused = self:get_focused_id() == id
+	local is_focused = self:get_focused_id() == id
 	if not node then
 		local _, view, key = find_uncreated_item(self, id)
 		if not view or not key then return nil end
-		local is = change_tracking.run_untracked(function()
-			local said = find_control(view.create_item_element(key)) or { role = view.control and (view.control.role == "grid" or view.control.role == "treegrid") and "row" or "option", name = view.item_source.get_name(key) }
-			--: is(said, controls.ControlProperties)
-			return said
+		local item_control = change_tracking.run_untracked(function()
+			local control = find_control(view.create_item_element(key)) or { role = view.control and (view.control.role == "grid" or view.control.role == "treegrid") and "row" or "option", name = view.item_source.get_name(key) }
+			--: is(control, controls.ControlProperties)
+			return control
 		end)
-		local about = { control = is, is_focused = focused, box = nil, child_count = 0, are_children_virtual = false }
+		local about = { control = item_control, is_focused = is_focused, box = nil, child_count = 0, are_children_virtual = false }
 		--: is(about, AccessibleObject)
 		return about
 	end
@@ -224,15 +224,15 @@ function AccessibilityTree:describe_object(id)
 		--: is(control, controls.ControlProperties)
 		return { control = control, is_focused = false, box = { x = 0, y = 0, width = self.ui.width, height = self.ui.height }, child_count = #list_accessible_nodes(node), are_children_virtual = false }
 	end
-	local said = node
-	if is_view_item(node) then said = element_trees.find_outermost_control_element(node) or node end
-	local element, view = said.element, get_accessible_view(said)
+	local control_node = node
+	if is_view_item(node) then control_node = element_trees.find_outermost_control_element(node) or node end
+	local element, view = control_node.element, get_accessible_view(control_node)
 	local control = element.control or { role = "text", name = element.discriminator == "text" and element.text or nil }
 	--: is(control, controls.ControlProperties)
 	local cells = control.table_cells
-	if cells then return { control = control, is_focused = focused, box = compute_visible_box(node), are_children_virtual = true, child_count = (cells.count_rows() or 0) * #(control.column_names or {}) } end
-	return { control = control, is_focused = focused, box = compute_visible_box(node), are_children_virtual = view ~= nil,
-		child_count = view and change_tracking.run_untracked(function() return view.item_source.count_items() end) or #(list_inner_controls(said) or list_accessible_nodes(said)) }
+	if cells then return { control = control, is_focused = is_focused, box = compute_visible_box(node), are_children_virtual = true, child_count = (cells.count_rows() or 0) * #(control.column_names or {}) } end
+	return { control = control, is_focused = is_focused, box = compute_visible_box(node), are_children_virtual = view ~= nil,
+		child_count = view and change_tracking.run_untracked(function() return view.item_source.count_items() end) or #(list_inner_controls(control_node) or list_accessible_nodes(control_node)) }
 end
 
 -- Returns nil if the child isn't loaded yet.
@@ -275,9 +275,9 @@ function AccessibilityTree:get_parent_id(id)
 	if column then return table_path, 0 end
 	local node = find_node(self, id)
 	if not node then
-		local above, view, key = find_uncreated_item(self, id)
-		if not above or not view or not key then return nil, 0 end
-		return above.path, (view.item_source.find_index_of(key)) or 0
+		local view_node, view, key = find_uncreated_item(self, id)
+		if not view_node or not view or not key then return nil, 0 end
+		return view_node.path, (view.item_source.find_index_of(key)) or 0
 	end
 	local parent = node.parent
 	if parent and is_view_item(node) then
@@ -328,7 +328,7 @@ function AccessibilityTree:find_id_at(x, y)
 	--: is(y, Number)
 	--: returns(String)
 	local id = ""
-	local function into(node)
+	local function find_innermost(node)
 		--: is(node, element_trees.Node)
 		--: returns()
 		if node.drawn_x == -huge or node.y == -huge then return end
@@ -337,20 +337,20 @@ function AccessibilityTree:find_id_at(x, y)
 			if child and not element_trees.get_overlay_placement(child.element) and does_node_contain_point(child, x, y) then
 				local control = child.element.control
 				if is_view_item(child) then id = child.path elseif control or is_text_node(child) then id = child.path end
-				if not control or not ROLES_WITHOUT_ACCESSIBLE_CHILDREN[control.role] then into(child) end
+				if not control or not ROLES_WITHOUT_ACCESSIBLE_CHILDREN[control.role] then find_innermost(child) end
 				return
 			end
 		end
 	end
 	local overlays = self.ui.tree_state.overlays
 	for i = #overlays, 1, -1 do
-		local top = overlays[i]
-		if id == "" and top and top.y ~= -huge and does_node_contain_point(top, x, y) then
-			id = top.path
-			into(top)
+		local overlay = overlays[i]
+		if id == "" and overlay and overlay.y ~= -huge and does_node_contain_point(overlay, x, y) then
+			id = overlay.path
+			find_innermost(overlay)
 		end
 	end
-	if id == "" then into(self.ui.root) end
+	if id == "" then find_innermost(self.ui.root) end
 	local control = self.ui.tree_state.nodes_by_path[id]
 	if control then
 		local left, top = element_trees.compute_visible_box(control)
@@ -369,13 +369,13 @@ function AccessibilityTree:find_id_at(x, y)
 	-- The element with the `control` of an item has the id of the item. So do texts inside, except in rows, whose cells have ids of their
 	-- own.
 	local innermost = self.ui.tree_state.nodes_by_path[id]
-	local node, speaks = innermost, innermost ~= nil and innermost.element.control ~= nil
+	local node, has_control = innermost, innermost ~= nil and innermost.element.control ~= nil
 	while node do
 		if is_view_item(node) then
 			local speaker = element_trees.find_outermost_control_element(node) or node
-			local is = speaker.element.control
-			local whole = not is or ROLES_WITHOUT_ACCESSIBLE_CHILDREN[is.role] == true
-			return (whole or not speaks or innermost == speaker) and node.path or id
+			local item_control = speaker.element.control
+			local hides_children = not item_control or ROLES_WITHOUT_ACCESSIBLE_CHILDREN[item_control.role] == true
+			return (hides_children or not has_control or innermost == speaker) and node.path or id
 		end
 		node = node.parent
 	end

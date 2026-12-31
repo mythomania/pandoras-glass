@@ -41,10 +41,10 @@ Search.__index = Search
 local DEFAULT_STYLE_SHEET = style_sheets.create_style_sheet({ search = { layout = { discriminator = "across", gap_rem = 0.5 } }, rows = { layout = { discriminator = "down", gap_rem = 0.25 } } })
 local SEARCH_OPTIONS = { { id = "case", text = "Match case" }, { id = "word", text = "Whole words" }, { id = "pattern", text = "Regular expression" } }
 
-function M.new(kept)
-	--: is(kept, persistent_state.UiState)
+function M.new(ui_state)
+	--: is(ui_state, persistent_state.UiState)
 	--: returns(Search)
-	local self = setmetatable({ ui_state = kept, changes = change_tracking.new(), content_name = "", searchable_content = nil, previous_focus_path = nil, mode = "find", restore_caret = nil, replacement_message = "" }, Search)
+	local self = setmetatable({ ui_state = ui_state, changes = change_tracking.new(), content_name = "", searchable_content = nil, previous_focus_path = nil, mode = "find", restore_caret = nil, replacement_message = "" }, Search)
 	--: is(self.searchable_content, Optional(SearchableContent)); is(self.mode, text_fields.SearchMode); is(self.previous_focus_path, Optional(String)); is(self.restore_caret, Optional(Function({}, {})))
 	return self
 end
@@ -84,16 +84,16 @@ end
 function Search:open(name, searched, mode)
 	--: is(name, String); is(searched, SearchableContent); is(mode, text_fields.SearchMode)
 	--: returns()
-	local before, previous_mode, field, editing = self.searchable_content, self.mode, get_search_field(self), searched.editable_content
+	local previous_content, previous_mode, field, editing = self.searchable_content, self.mode, get_search_field(self), searched.editable_content
 	local wanted = editing and mode or "find" --: is(wanted, text_fields.SearchMode)
 	self.content_name, self.mode, self.replacement_message = name, wanted, ""
-	if before ~= searched then
-		if before then before.set_search_text("") else self.previous_focus_path = self.ui_state:get_interaction_state().focused_path end
+	if previous_content ~= searched then
+		if previous_content then previous_content.set_search_text("") else self.previous_focus_path = self.ui_state:get_interaction_state().focused_path end
 		self.searchable_content = searched
 	end
 	self.changes:record_change("")
 	if editing and wanted == "line" then
-		if before == searched then searched.set_search_text("") end
+		if previous_content == searched then searched.set_search_text("") end
 		self.restore_caret = editing.create_caret_restorer()
 		local line = get_line_field(self)
 		line.edited_text:set_text("")
@@ -101,7 +101,7 @@ function Search:open(name, searched, mode)
 		line:request_focus()
 		return
 	end
-	local is_new = before ~= searched or previous_mode == "line"
+	local is_new = previous_content ~= searched or previous_mode == "line"
 	if editing and is_new then editing.start_at_caret() end
 	-- If the user has selected something other than a match that the search went to, search for that.
 	local selected = editing and (is_new or searched.get_state().current_match_index == nil) and editing.get_selected_text() or nil
@@ -132,77 +132,77 @@ local function format_status(state)
 	local wrong = state.error_message
 	if wrong then return wrong end
 	if count == 0 then return state.is_complete and "No results" or "Searching…" end
-	local all = ("%d"):format(count) .. (state.is_complete and "" or "+")
-	if not current_match_index then return all .. " found" end
-	return ("%d of "):format(current_match_index) .. all .. (state.current_match_text ~= "" and ": " .. state.current_match_text or "")
+	local count_text = ("%d"):format(count) .. (state.is_complete and "" or "+")
+	if not current_match_index then return count_text .. " found" end
+	return ("%d of "):format(current_match_index) .. count_text .. (state.current_match_text ~= "" and ": " .. state.current_match_text or "")
 end
 
-local function create_line_bar(self, editing, own)
-	--: is(self, Search); is(editing, EditableContent); is(own, style_sheets.StyleSheet)
+local function create_line_bar(self, editing, style_sheet)
+	--: is(self, Search); is(editing, EditableContent); is(style_sheet, style_sheets.StyleSheet)
 	--: returns(page_description.GroupElement)
 	local line = get_line_field(self)
 	line:get_edit_revision()
-	return { discriminator = "group", key = "\0line", accessible_name = "Go to line in " .. self.content_name, style_rule = own.search_bar or DEFAULT_STYLE_SHEET.search, children = {
-		{ discriminator = "field", key = "text", style_rule = own.search_field, accessible_name = "Line number", text_field = line, on_editing_ended = function(how)
-			--: is(how, String)
-			if how == "escape" then
+	return { discriminator = "group", key = "\0line", accessible_name = "Go to line in " .. self.content_name, style_rule = style_sheet.search_bar or DEFAULT_STYLE_SHEET.search, children = {
+		{ discriminator = "field", key = "text", style_rule = style_sheet.search_field, accessible_name = "Line number", text_field = line, on_editing_ended = function(end_reason)
+			--: is(end_reason, String)
+			if end_reason == "escape" then
 				local returns = self.restore_caret
 				if returns then returns() end
 			end
-			if how ~= "left" then self:close() end
+			if end_reason ~= "left" then self:close() end
 		end },
-		{ discriminator = "text", key = "lines", style_rule = own.search_note, text = ("1–%d"):format(editing.count_lines()) },
-		{ discriminator = "button", key = "close", style_rule = own.search_button, text = "Close", shortcuts = { "escape" }, press = function() self:close() end },
+		{ discriminator = "text", key = "lines", style_rule = style_sheet.search_note, text = ("1–%d"):format(editing.count_lines()) },
+		{ discriminator = "button", key = "close", style_rule = style_sheet.search_button, text = "Close", shortcuts = { "escape" }, press = function() self:close() end },
 	} }
 end
 
 -- Returns the search bar, or nil if nothing is being searched. Uses the rules "search_bar" (for each row), "search_field", "search_button",
 -- "search_check" and "search_note" of the style sheet if they exist.
-function Search:create_search_bar(own)
-	--: is(own, style_sheets.StyleSheet)
+function Search:create_search_bar(style_sheet)
+	--: is(style_sheet, style_sheets.StyleSheet)
 	--: returns(Optional(page_description.GroupElement))
 	self.changes:read("")
 	local searched = self.searchable_content
 	if not searched then return nil end
 	local field = get_search_field(self)
 	field:get_edit_revision()
-	local text, none, editing = field:get_text(), false, searched.editable_content
-	if editing and self.mode == "line" then return create_line_bar(self, editing, own) end
+	local text, has_no_matches, editing = field:get_text(), false, searched.editable_content
+	if editing and self.mode == "line" then return create_line_bar(self, editing, style_sheet) end
 	local state = searched.get_state()
-	none = state.match_count == 0
-	local find = { discriminator = "group", key = "\0search", accessible_name = "Find in " .. self.content_name, style_rule = own.search_bar or DEFAULT_STYLE_SHEET.search, children = {
-		{ discriminator = "field", key = "text", style_rule = own.search_field, accessible_name = "Find in " .. self.content_name, text_field = field, is_search_field = true, on_editing_ended = function(how)
-			--: is(how, String)
-			if how == "enter" then searched.move_by_matches(1) elseif how == "escape" then self:close() end
+	has_no_matches = state.match_count == 0
+	local find = { discriminator = "group", key = "\0search", accessible_name = "Find in " .. self.content_name, style_rule = style_sheet.search_bar or DEFAULT_STYLE_SHEET.search, children = {
+		{ discriminator = "field", key = "text", style_rule = style_sheet.search_field, accessible_name = "Find in " .. self.content_name, text_field = field, is_search_field = true, on_editing_ended = function(end_reason)
+			--: is(end_reason, String)
+			if end_reason == "enter" then searched.move_by_matches(1) elseif end_reason == "escape" then self:close() end
 		end },
-		{ discriminator = "button", key = "back", style_rule = own.search_button, text = "Previous", is_disabled = none, shortcuts = { "shift+f3", "ctrl+shift+g" }, press = function() searched.move_by_matches(-1) end },
-		{ discriminator = "button", key = "on", style_rule = own.search_button, text = "Next", is_disabled = none, shortcuts = { "f3", "ctrl+g" }, press = function() searched.move_by_matches(1) end },
-		{ discriminator = "button", key = "close", style_rule = own.search_button, text = "Close", shortcuts = { "escape" }, press = function() self:close() end },
-		{ discriminator = "text", key = "found", style_rule = own.search_note, text = self.replacement_message ~= "" and self.replacement_message or text ~= "" and format_status(state) or "", live_region_politeness = "status" },
+		{ discriminator = "button", key = "back", style_rule = style_sheet.search_button, text = "Previous", is_disabled = has_no_matches, shortcuts = { "shift+f3", "ctrl+shift+g" }, press = function() searched.move_by_matches(-1) end },
+		{ discriminator = "button", key = "on", style_rule = style_sheet.search_button, text = "Next", is_disabled = has_no_matches, shortcuts = { "f3", "ctrl+g" }, press = function() searched.move_by_matches(1) end },
+		{ discriminator = "button", key = "close", style_rule = style_sheet.search_button, text = "Close", shortcuts = { "escape" }, press = function() self:close() end },
+		{ discriminator = "text", key = "found", style_rule = style_sheet.search_note, text = self.replacement_message ~= "" and self.replacement_message or text ~= "" and format_status(state) or "", live_region_politeness = "status" },
 	} } --: is(find, page_description.GroupElement)
 	if not editing then return find end
 	local rows, options = { find }, {} --: is(rows, List(page_description.PageElement)); is(options, List(page_description.PageElement))
 	if self.mode == "replace" and editing.can_replace() then
-		local by = get_replacement_field(self)
+		local replacement_field = get_replacement_field(self)
 		local function replace_all()
-			local count = editing.replace_all(by:get_text())
+			local count = editing.replace_all(replacement_field:get_text())
 			self.replacement_message = count == 1 and "Replaced 1 match" or ("Replaced %d matches"):format(count)
 			self.changes:record_change("")
 		end
-		rows[2] = { discriminator = "group", key = "replace", style_rule = own.search_bar or DEFAULT_STYLE_SHEET.search, children = {
-			{ discriminator = "field", key = "by", style_rule = own.search_field, accessible_name = "Replace with", text_field = by, on_editing_ended = function(how)
-				--: is(how, String)
-				if how == "enter" then editing.replace_current_match(by:get_text()) elseif how == "escape" then self:close() end
+		rows[2] = { discriminator = "group", key = "replace", style_rule = style_sheet.search_bar or DEFAULT_STYLE_SHEET.search, children = {
+			{ discriminator = "field", key = "by", style_rule = style_sheet.search_field, accessible_name = "Replace with", text_field = replacement_field, on_editing_ended = function(end_reason)
+				--: is(end_reason, String)
+				if end_reason == "enter" then editing.replace_current_match(replacement_field:get_text()) elseif end_reason == "escape" then self:close() end
 			end },
-			{ discriminator = "button", key = "one", style_rule = own.search_button, text = "Replace", is_disabled = none, press = function() editing.replace_current_match(by:get_text()) end },
-			{ discriminator = "button", key = "all", style_rule = own.search_button, text = "Replace all", is_disabled = none or not state.is_complete, shortcuts = { "ctrl+alt+enter" }, press = replace_all },
+			{ discriminator = "button", key = "one", style_rule = style_sheet.search_button, text = "Replace", is_disabled = has_no_matches, press = function() editing.replace_current_match(replacement_field:get_text()) end },
+			{ discriminator = "button", key = "all", style_rule = style_sheet.search_button, text = "Replace all", is_disabled = has_no_matches or not state.is_complete, shortcuts = { "ctrl+alt+enter" }, press = replace_all },
 		} }
 	end
-	for i, one in ipairs(SEARCH_OPTIONS) do
-		options[i] = { discriminator = "check", key = one.id, style_rule = own.search_check, text = one.text, checked_state = editing.is_option_enabled[one.id] and "true" or "false", set_checked = function(so) editing.set_option(one.id, so) end }
+	for i, search_option in ipairs(SEARCH_OPTIONS) do
+		options[i] = { discriminator = "check", key = search_option.id, style_rule = style_sheet.search_check, text = search_option.text, checked_state = editing.is_option_enabled[search_option.id] and "true" or "false", set_checked = function(is_enabled) editing.set_option(search_option.id, is_enabled) end }
 	end
 	if self.mode ~= "replace" and editing.can_replace() then
-		options[#options + 1] = { discriminator = "button", key = "replace", style_rule = own.search_button, text = "Replace…", shortcuts = { "ctrl+h" }, press = function() self:open(self.content_name, searched, "replace") end }
+		options[#options + 1] = { discriminator = "button", key = "replace", style_rule = style_sheet.search_button, text = "Replace…", shortcuts = { "ctrl+h" }, press = function() self:open(self.content_name, searched, "replace") end }
 	end
 	rows[#rows + 1] = { discriminator = "group", key = "options", style_rule = DEFAULT_STYLE_SHEET.search, children = options }
 	return { discriminator = "group", key = "\0searches", style_rule = DEFAULT_STYLE_SHEET.rows, children = rows }

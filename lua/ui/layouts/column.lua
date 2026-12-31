@@ -12,15 +12,15 @@ function M.create_layout(style)
 	--: is(style, ColumnStyle)
 	--: returns(layout_interface.Layout)
 	local gap = style.gap_rem or 0
-	local arrangement = {
+	local layout = {
 		compute_intrinsic_widths = function(children)
 			--: is(children, layout_interface.LayoutChildren)
-			local least, most = 0, 0
+			local min_width, preferred_width = 0, 0
 			for i = 1, children.count do
 				local a, b = children.get_intrinsic_widths(i)
-				least, most = max(least, children.get_min_and_empty_width(i) or a), max(most, b)
+				min_width, preferred_width = max(min_width, children.get_min_and_empty_width(i) or a), max(preferred_width, b)
 			end
-			return least, most
+			return min_width, preferred_width
 		end,
 		place_children = function(available_size, children)
 			--: is(available_size, layout_interface.AvailableSize)
@@ -28,17 +28,17 @@ function M.create_layout(style)
 			local width, height, heights = available_size.width, max(0, children.count - 1) * gap, {}
 			--: is(heights, List(Number))
 			for i = 1, children.count do
-				local h = children.measure_height(i, width)
-				heights[i], height = h, height + h
+				local child_height = children.measure_height(i, width)
+				heights[i], height = child_height, height + child_height
 			end
-			local left = max(0, (available_size.height or 0) - height)
-			local more, y = style.should_align_to_start and 0 or left / max(1, children.count), 0
+			local remaining_height = max(0, (available_size.height or 0) - height)
+			local extra_height, y = style.should_align_to_start and 0 or remaining_height / max(1, children.count), 0
 			for i = 1, children.count do
-				local h = (heights[i] or 0) + more
-				children.place_child(i, 0, y, width, more > 0 and h or nil)
-				y = y + h + gap
+				local row_height = (heights[i] or 0) + extra_height
+				children.place_child(i, 0, y, width, extra_height > 0 and row_height or nil)
+				y = y + row_height + gap
 			end
-			return height + left
+			return height + remaining_height
 		end,
 		create_css_declarations = function()
 			local css = { "display: grid", "grid-template-columns: 100%" }
@@ -48,8 +48,8 @@ function M.create_layout(style)
 			return css
 		end,
 	}
-	--: is(arrangement, layout_interface.Layout)
-	return arrangement
+	--: is(layout, layout_interface.Layout)
+	return layout
 end
 
 return M

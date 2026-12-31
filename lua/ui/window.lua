@@ -590,9 +590,9 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 			ui:set_active(event.is_window_focused)
 			has_keyboard = event.is_window_focused
 			if has_keyboard then
-				local reads = pending_reads
+				local due_reads = pending_reads
 				pending_reads = {}
-				for _, clipboard_read in ipairs(reads) do if system.now_ms() < clipboard_read.deadline_ms then clipboard_read.callback(window:get_data_offer("clipboard")) end end
+				for _, clipboard_read in ipairs(due_reads) do if system.now_ms() < clipboard_read.deadline_ms then clipboard_read.callback(window:get_data_offer("clipboard")) end end
 			end
 			if not event.is_window_focused then options.on_focus_lost() end
 		elseif event.discriminator == "pointer_move" then
@@ -689,10 +689,10 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 		-- A field that was just created has no position until it's drawn. Report it then.
 		if not text_input_state or math.abs(text_input_state.rect.x) < math.huge and math.abs(text_input_state.rect.y) < math.huge then window:set_text_input(text_input_state) end
 	end
-	local window_content = { options = options, on_hidden = function() end, on_shown = function() end, is_closed = false, shared_window = window_state, get_input_state = function() return { has_keyboard = has_keyboard, pointer_x = has_pointer and pointer_x or nil, pointer_y = has_pointer and pointer_y or nil } end, ui = ui, window = window, read_clipboard = read_clipboard, draw_if_changed = draw_if_changed, close = close, set_title = function(new)
-			if new == title then return end
-			title = new
-			if is_front then window:set_title(new) end
+	local window_content = { options = options, on_hidden = function() end, on_shown = function() end, is_closed = false, shared_window = window_state, get_input_state = function() return { has_keyboard = has_keyboard, pointer_x = has_pointer and pointer_x or nil, pointer_y = has_pointer and pointer_y or nil } end, ui = ui, window = window, read_clipboard = read_clipboard, draw_if_changed = draw_if_changed, close = close, set_title = function(new_title)
+			if new_title == title then return end
+			title = new_title
+			if is_front then window:set_title(new_title) end
 			frame_tracker:record_change("")
 		end, get_ms_until_next_event = function()
 			local menu_ms, extension_ms = menu and menu:get_ms_until_next_event(), extension and extension.get_ms_until_next_event()
@@ -1058,8 +1058,8 @@ end
 function Windows:run()
 	--: returns()
 	-- last_collection_ms: when memory was last freed. is_clean: whether memory was freed since the last event.
-	-- second_collection_ms: when to free memory a second time. The work that a closed window has started only ends at its next step and keeps its data
-	-- until then.
+	-- second_collection_ms: when to free memory a second time. The work that a closed window has started only ends at its next step and
+	-- keeps its data until then.
 	-- collect_garbage_step: frees memory in steps while there is nothing else to do.
 	local collect_garbage_step = nil --: is(collect_garbage_step, Optional(Function({ Number }, { Boolean })))
 	local was_window_closed, last_event_ms, last_collection_ms, is_clean, second_collection_ms = false, self.system.now_ms(), self.system.now_ms(), true, nil --: is(second_collection_ms, Optional(Number))

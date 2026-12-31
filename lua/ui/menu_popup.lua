@@ -44,12 +44,12 @@ end
 local function create_backgroundless_style_sheet(sheet)
 	--: is(sheet, style_sheets.StyleSheet)
 	--: returns(style_sheets.StyleSheet)
-	local out = {}
-	--: is(out, style_sheets.StyleSheet)
-	for name, rule in pairs(sheet) do out[name] = rule end
-	out.page = style_sheets.merge_rules(sheet.page, { background_color = style_sheets.NONE, padding_inline_rem = 0, padding_block_rem = 0 })
-	out.top, out.group = {}, {}
-	return style_sheets.create_style_sheet(out)
+	local new_style_sheet = {}
+	--: is(new_style_sheet, style_sheets.StyleSheet)
+	for name, rule in pairs(sheet) do new_style_sheet[name] = rule end
+	new_style_sheet.page = style_sheets.merge_rules(sheet.page, { background_color = style_sheets.NONE, padding_inline_rem = 0, padding_block_rem = 0 })
+	new_style_sheet.top, new_style_sheet.group = {}, {}
+	return style_sheets.create_style_sheet(new_style_sheet)
 end
 local backgroundless_style_sheets = weak_map()
 --: is(backgroundless_style_sheets, Map(style_sheets.StyleSheet, style_sheets.StyleSheet))
@@ -58,14 +58,14 @@ local backgroundless_style_sheets = weak_map()
 function M.open(options)
 	--: is(options, MenuPopupOptions)
 	--: returns(Optional(MenuPopup), Optional(String))
-	local kept, window = persistent_state.new(nil), options.window
-	local look = backgroundless_style_sheets[options.style_sheet] or create_backgroundless_style_sheet(options.style_sheet)
-	backgroundless_style_sheets[options.style_sheet] = look
-	local page = { title = options.accessible_name, style_sheet = look, header_elements = {}, main_element = { discriminator = "group", key = "all", accessible_name = options.accessible_name, list_menu_items = options.list_items, children = {
+	local ui_state, window = persistent_state.new(nil), options.window
+	local style_sheet = backgroundless_style_sheets[options.style_sheet] or create_backgroundless_style_sheet(options.style_sheet)
+	backgroundless_style_sheets[options.style_sheet] = style_sheet
+	local page = { title = options.accessible_name, style_sheet = style_sheet, header_elements = {}, main_element = { discriminator = "group", key = "all", accessible_name = options.accessible_name, list_menu_items = options.list_items, children = {
 		{ discriminator = "text", key = "room", text = " " } } } }
 	--: is(page, page_description.Page)
-	local ui = element_tree.new({ should_focus_first_element = true, person = options.user_preferences, ui_state = kept,
-		create_root_element = window_renderer.new({ user_preferences = options.user_preferences, ui_state = kept, get_page = function() return page end }), width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = window.scale })
+	local ui = element_tree.new({ should_focus_first_element = true, person = options.user_preferences, ui_state = ui_state,
+		create_root_element = window_renderer.new({ user_preferences = options.user_preferences, ui_state = ui_state, get_page = function() return page end }), width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = window.scale })
 	ui:update()
 	local input = input_handlers.new(ui, options.now_ms, { set_text = function() end, read_text = function(_, fn) fn(nil) end })
 	-- Open the menu with its key, because the popup determines the position, and not a pointer.
@@ -84,7 +84,7 @@ function M.open(options)
 		return nil, error_message
 	end
 	ui:resize(ceil(width), ceil(height), window.scale)
-	return setmetatable({ ui = ui, input = input, popup = popup, window = window, ui_state = kept, now_ms = options.now_ms, is_closed = false }, MenuPopup)
+	return setmetatable({ ui = ui, input = input, popup = popup, window = window, ui_state = ui_state, now_ms = options.now_ms, is_closed = false }, MenuPopup)
 end
 
 -- Returns whether the menu handled the event. It must receive every event of the window before anything else.
@@ -130,8 +130,8 @@ function MenuPopup:draw_if_changed()
 	if self.is_closed or not popup:can_draw_frame() then return end
 	ui:update()
 	if not ui.tree_state.is_redraw_needed then return end
-	local list, changed = ui:create_frame()
-	if list then popup:present_frame(list, changed) end
+	local display_list, changed_areas = ui:create_frame()
+	if display_list then popup:present_frame(display_list, changed_areas) end
 	self.input:update_hover()
 end
 

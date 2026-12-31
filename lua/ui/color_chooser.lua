@@ -26,28 +26,28 @@ function M.create_color_chooser(options)
 	end
 	--: is(trying, ColorPreviewCallback)
 	return { id = options.id, label = options.label, get_color = function() return options.get_color() or 0 end, get_value_text = function() return nil end, is_always_visible = function() return false end, list_groups = function()
-		local other_choices, now = options.list_other_choices(), options.get_color()
-		local is_known = now == nil or now == 0
+		local other_choices, current_color = options.list_other_choices(), options.get_color()
+		local is_known = current_color == nil or current_color == 0
 		for _, named_color in ipairs(options.palette) do
-			other_choices[#other_choices + 1] = { id = style_sheets.format_hex_color(named_color.color), label = named_color.label, sample_color = named_color.color, is_checked = named_color.color == now }
-			is_known = is_known or named_color.color == now
+			other_choices[#other_choices + 1] = { id = style_sheets.format_hex_color(named_color.color), label = named_color.label, sample_color = named_color.color, is_checked = named_color.color == current_color }
+			is_known = is_known or named_color.color == current_color
 		end
-		if now and not is_known then other_choices[#other_choices + 1] = { id = style_sheets.format_hex_color(now), label = style_sheets.format_hex_color(now), sample_color = now, is_checked = true } end
-		local more = { { id = "other", label = "Other…", is_checked = false } } --: is(more, List(choosers.ChooserChoice))
-		if options.pick_screen_color then more[2] = { id = "pick", label = "Pick from screen", is_checked = false } end
-		return { { label = "", discriminator = "one", choices = other_choices }, { label = "", discriminator = "do", choices = more } }
-	end, select_choice = function(picked)
-		for _, named_color in ipairs(options.palette) do if style_sheets.format_hex_color(named_color.color) == picked then return options.set_color(named_color.color) end end
-		local pick_color, dialog, now = options.pick_screen_color, options.open_color_dialog, options.get_color()
-		if picked == "pick" and pick_color then return pick_color(options.set_color) end
-		if picked ~= "other" then
+		if current_color and not is_known then other_choices[#other_choices + 1] = { id = style_sheets.format_hex_color(current_color), label = style_sheets.format_hex_color(current_color), sample_color = current_color, is_checked = true } end
+		local actions = { { id = "other", label = "Other…", is_checked = false } } --: is(actions, List(choosers.ChooserChoice))
+		if options.pick_screen_color then actions[2] = { id = "pick", label = "Pick from screen", is_checked = false } end
+		return { { label = "", discriminator = "one", choices = other_choices }, { label = "", discriminator = "do", choices = actions } }
+	end, select_choice = function(choice_id)
+		for _, named_color in ipairs(options.palette) do if style_sheets.format_hex_color(named_color.color) == choice_id then return options.set_color(named_color.color) end end
+		local pick_color, open_color_dialog, current_color = options.pick_screen_color, options.open_color_dialog, options.get_color()
+		if choice_id == "pick" and pick_color then return pick_color(options.set_color) end
+		if choice_id ~= "other" then
 			-- The current color, if the palette doesn't contain it.
-			if style_sheets.parse_hex_color(picked) then return end
-			return options.select_other_choice(picked)
+			if style_sheets.parse_hex_color(choice_id) then return end
+			return options.select_other_choice(choice_id)
 		end
-		local from = now and now ~= 0 and now or 0xffffffff
-		if dialog then return dialog(from, trying, options.set_color) end
-		options.prompt_for_text(options.label .. ", such as #e5484d or #e5484d80", style_sheets.format_hex_color(from), function(text) trying(text and style_sheets.parse_hex_color(text) or nil) end, function(text)
+		local initial_color = current_color and current_color ~= 0 and current_color or 0xffffffff
+		if open_color_dialog then return open_color_dialog(initial_color, trying, options.set_color) end
+		options.prompt_for_text(options.label .. ", such as #e5484d or #e5484d80", style_sheets.format_hex_color(initial_color), function(text) trying(text and style_sheets.parse_hex_color(text) or nil) end, function(text)
 			local color = style_sheets.parse_hex_color(text)
 			if color then return options.set_color(color) end
 			trying(nil)

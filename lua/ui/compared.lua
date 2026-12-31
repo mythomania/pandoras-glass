@@ -25,7 +25,7 @@ local function start_comparison(self)
 	end
 	comparison.swap = swap
 	-- The base can change although it isn't displayed, for example when its file changes.
-	self.stop_following_base = base.edited_text:follow(function(from, to, text) comparison:base_replaced(from, to, text) end)
+	self.stop_following_base = base.edited_text:follow(function(start_byte, end_byte, text) comparison:base_replaced(start_byte, end_byte, text) end)
 end
 
 local function do_nothing()
@@ -50,8 +50,8 @@ function FieldComparison:swap_sides()
 	local comparison = field.comparison
 	if comparison then
 		self.difference_options = comparison.difference_options
-		local at = comparison:in_base(field.edited_text.caret)
-		base.edited_text:select(at, at)
+		local base_position = comparison:in_base(field.edited_text.caret)
+		base.edited_text:select(base_position, base_position)
 	end
 	self:close()
 	self.edited_field, self.base_field = base, field

@@ -9,23 +9,23 @@ local STEPS_PER_SEGMENT = 4
 function M.interpolate_catmull_rom(values, start_offset, count)
 	--: is(values, List(Number)); is(start_offset, Number); is(count, Number)
 	--: returns(List(Number))
-	local out = {} --: is(out, List(Number))
-	local function at(i)
-		--: is(i, Number)
+	local interpolated_values = {} --: is(interpolated_values, List(Number))
+	local function get_value(index)
+		--: is(index, Number)
 		--: returns(Number)
-		return values[start_offset + max(1, min(count, i))] or 0
+		return values[start_offset + max(1, min(count, index))] or 0
 	end
 	for i = 1, count - 1 do
-		local before, a, b, after = at(i - 1), at(i), at(i + 1), at(i + 2)
+		local previous, start, end_, next_ = get_value(i - 1), get_value(i), get_value(i + 1), get_value(i + 2)
 		for step = 0, STEPS_PER_SEGMENT - 1 do
 			-- Catmull-Rom spline: at each value, the curve has the slope of the line between its neighbors.
-			local t = step / STEPS_PER_SEGMENT
-			local y = 0.5 * (2 * a + (b - before) * t + (2 * before - 5 * a + 4 * b - after) * t * t + (3 * a - before - 3 * b + after) * t * t * t)
-			out[#out + 1] = max(0, min(1, y))
+			local fraction = step / STEPS_PER_SEGMENT
+			local y = 0.5 * (2 * start + (end_ - previous) * fraction + (2 * previous - 5 * start + 4 * end_ - next_) * fraction * fraction + (3 * start - previous - 3 * end_ + next_) * fraction * fraction * fraction)
+			interpolated_values[#interpolated_values + 1] = max(0, min(1, y))
 		end
 	end
-	if count > 0 then out[#out + 1] = at(count) end
-	return out
+	if count > 0 then interpolated_values[#interpolated_values + 1] = get_value(count) end
+	return interpolated_values
 end
 
 return M

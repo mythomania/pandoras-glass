@@ -17,10 +17,10 @@ function M.create_button_control(options)
 	return {
 		role = "button", name = options.name, is_disabled = options.is_disabled, is_focusable = true, should_preserve_focus = options.should_preserve_focus,
 		press = function() options.press() end,
-		on_key = function(e)
-			if e.key_name ~= "enter" and e.text ~= " " then return false end
+		on_key = function(key_event)
+			if key_event.key_name ~= "enter" and key_event.text ~= " " then return false end
 			-- Ignore repeated key events.
-			if not e.is_repeat then options.press() end
+			if not key_event.is_repeat then options.press() end
 			return true
 		end,
 	}
@@ -35,9 +35,9 @@ function M.create_link_control(options)
 	return {
 		role = "link", name = options.name, is_focusable = true,
 		press = function() options.follow() end,
-		on_key = function(e)
-			if e.key_name ~= "enter" then return false end
-			if not e.is_repeat then options.follow() end
+		on_key = function(key_event)
+			if key_event.key_name ~= "enter" then return false end
+			if not key_event.is_repeat then options.follow() end
 			return true
 		end,
 	}
@@ -64,9 +64,9 @@ function M.create_checkbox_control(options)
 	return {
 		role = "checkbox", name = options.name, checked_state = options.checked_state, is_disabled = options.is_disabled, is_focusable = true,
 		press = change, set_checked = options.set_checked,
-		on_key = function(e)
-			if e.text ~= " " then return false end
-			if not e.is_repeat then change() end
+		on_key = function(key_event)
+			if key_event.text ~= " " then return false end
+			if not key_event.is_repeat then change() end
 			return true
 		end,
 	}
@@ -78,9 +78,9 @@ end
 function M.create_dialog_control(options)
 	--: is(options, DialogOptions)
 	--: returns(controls.ControlProperties)
-	return { role = "dialog", name = options.name, is_modal = true, on_key = function(e)
-		if e.key_name ~= "escape" then return false end
-		if not e.is_repeat then options.close() end
+	return { role = "dialog", name = options.name, is_modal = true, on_key = function(key_event)
+		if key_event.key_name ~= "escape" then return false end
+		if not key_event.is_repeat then options.close() end
 		return true
 	end }
 end

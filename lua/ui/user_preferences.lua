@@ -23,21 +23,21 @@ function M.new(default_fonts, text_scale, is_right_to_left, get_fonts_with_weigh
 	--: returns(elements.UserPreferences)
 	-- A text is laid out again if it gets a different style object, so return the same one for the same style.
 	local styles = {} --: is(styles, Map(text_layout.Fonts, Map(Number, text_layout.TextStyle)))
-	local function style_of(fonts, size)
+	local function get_style(fonts, size)
 		--: is(fonts, text_layout.Fonts); is(size, Number)
 		--: returns(text_layout.TextStyle)
-		local by = styles[fonts] or {} --: is(by, Map(Number, text_layout.TextStyle))
-		local style = by[size] or { fonts = fonts, size = size * text_scale } --: is(style, text_layout.TextStyle)
-		by[size] = style
-		styles[fonts] = by
+		local styles_by_size = styles[fonts] or {} --: is(styles_by_size, Map(Number, text_layout.TextStyle))
+		local style = styles_by_size[size] or { fonts = fonts, size = size * text_scale } --: is(style, text_layout.TextStyle)
+		styles_by_size[size] = style
+		styles[fonts] = styles_by_size
 		return style
 	end
-	return { is_right_to_left = is_right_to_left, em_px = 16 * text_scale, has_font_weights = get_fonts_with_weight ~= nil, find_text_style_in_font = find_fonts_of_family and function(size, letters)
+	return { is_right_to_left = is_right_to_left, em_px = 16 * text_scale, has_font_weights = get_fonts_with_weight ~= nil, find_text_style_in_font = find_fonts_of_family and function(size, font_family)
 		--: is(size, Number)
-		--: is(letters, String)
-		local font_choice = letters == "fixed" and get_font_choice and get_font_choice(letters) or nil
-		local fonts = font_choice and font_choice.fonts or find_fonts_of_family(letters)
-		return fonts and style_of(fonts, size * (font_choice and font_choice.size_factor or 1))
+		--: is(font_family, String)
+		local font_choice = font_family == "fixed" and get_font_choice and get_font_choice(font_family) or nil
+		local fonts = font_choice and font_choice.fonts or find_fonts_of_family(font_family)
+		return fonts and get_style(fonts, size * (font_choice and font_choice.size_factor or 1))
 	end or nil, get_text_style = function(size, weight)
 		local wanted, font_choice = weight or 400, get_font_choice and get_font_choice(nil)
 		local fonts = font_choice and font_choice.fonts or default_fonts
@@ -45,7 +45,7 @@ function M.new(default_fonts, text_scale, is_right_to_left, get_fonts_with_weigh
 			if not get_fonts_with_weight then error(("there are no fonts for text of weight %d"):format(wanted), 0) end
 			fonts = get_fonts_with_weight(wanted)
 		end
-		return style_of(fonts, size * (font_choice and font_choice.size_factor or 1))
+		return get_style(fonts, size * (font_choice and font_choice.size_factor or 1))
 	end }
 end
 

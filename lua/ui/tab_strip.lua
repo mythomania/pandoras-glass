@@ -33,23 +33,23 @@ local FONT_SIZE_PX, HORIZONTAL_PADDING_PX, CLOSE_BUTTON_SIZE_PX, GAP_PX, MAX_LAB
 
 -- args: the fill color, the line color, the corner radius, the line color under the pointer, and the color of the focus. Only the active
 -- tab has another fill color, so the pointer changes the line.
-local function draw_tab_background(list, w, h, args, status)
-	list:round_rect(0, 0, w, h, args[3] or 0, args[1], 1, status.is_hovered and args[4] or args[2])
-	if status.is_focused and status.is_focused_by_keyboard then list:round_rect(2, 2, w - 4, h - 4, max(0, (args[3] or 0) - 2), nil, 1.5, args[5]) end
+local function draw_tab_background(display_list, width, height, args, status)
+	display_list:round_rect(0, 0, width, height, args[3] or 0, args[1], 1, status.is_hovered and args[4] or args[2])
+	if status.is_focused and status.is_focused_by_keyboard then display_list:round_rect(2, 2, width - 4, height - 4, max(0, (args[3] or 0) - 2), nil, 1.5, args[5]) end
 end
 --: is(draw_tab_background, elements.DrawFunction)
 
 -- args: the color of the cross, that of its outline or 0, the fill color under the pointer, and the corner radius.
-local function draw_close_button(list, w, h, args, status)
-	if status.is_hovered then list:round_rect(0, 0, w, h, args[4] or 0, args[3]) end
-	local x, y, color, outline = w / 2, h / 2, args[1] or 0, args[2] or 0
-	local one, other = { x - 3.5, y - 3.5, x + 3.5, y + 3.5 }, { x + 3.5, y - 3.5, x - 3.5, y + 3.5 }
+local function draw_close_button(display_list, width, height, args, status)
+	if status.is_hovered then display_list:round_rect(0, 0, width, height, args[4] or 0, args[3]) end
+	local x, y, color, outline = width / 2, height / 2, args[1] or 0, args[2] or 0
+	local falling_line, rising_line = { x - 3.5, y - 3.5, x + 3.5, y + 3.5 }, { x + 3.5, y - 3.5, x - 3.5, y + 3.5 }
 	if outline ~= 0 then
-		list:stroke(one, 4, outline)
-		list:stroke(other, 4, outline)
+		display_list:stroke(falling_line, 4, outline)
+		display_list:stroke(rising_line, 4, outline)
 	end
-	list:stroke(one, 1.5, color)
-	list:stroke(other, 1.5, color)
+	display_list:stroke(falling_line, 1.5, color)
+	display_list:stroke(rising_line, 1.5, color)
 end
 --: is(draw_close_button, elements.DrawFunction)
 
@@ -61,8 +61,8 @@ local TAB_LAYOUT = { measure_intrinsic_widths = function(children)
 end, place_children = function(children)
 	local text = children.get_child(2)
 	local _, width = text:measure_intrinsic_widths()
-	local _, h = text:measure(width, nil)
-	local height, top = control_height.get_height_and_content_top(h)
+	local _, text_height = text:measure(width, nil)
+	local height, top = control_height.get_height_and_content_top(text_height)
 	text:set_position(HORIZONTAL_PADDING_PX, top)
 	if children.count > 2 then
 		children.get_child(3):measure(CLOSE_BUTTON_SIZE_PX, CLOSE_BUTTON_SIZE_PX)
@@ -93,8 +93,8 @@ function M.create_tab_strip(options)
 		control.on_pointer_enter = function() options.on_hovered_tab_changed(i) end
 		control.on_pointer_leave = function() options.on_hovered_tab_changed(nil) end
 		control.on_drag = function(dragged) if dragged.is_start then options.on_tab_dragged(i) end end
-		control.on_pointer_input = function(p)
-			if p.discriminator ~= "press" or p.button ~= "middle" then return false end
+		control.on_pointer_input = function(pointer_input)
+			if pointer_input.discriminator ~= "press" or pointer_input.button ~= "middle" then return false end
 			options.on_tab_closed(i)
 			return true
 		end

@@ -30,9 +30,9 @@ function M.get_background_values(pictures, layer)
 	--: is(pictures, GetPictureResource); is(layer, style_sheets.PictureLayer)
 	--: returns(String, String, String, String)
 	local width, scale, size = layer.image_width_rem, layer.scale, layer.natural_size
-	local own = size and size[1] or get_picture(pictures, layer.picture_name).width
-	local place, large, repeated = object_fit.get_css_background_values(layer.fit_mode, width and format_rem(width) or (scale or size) and format_number(own * (scale or 1)) .. "px" or nil)
-	return format_css_url(pictures, layer.picture_name), place, large, repeated
+	local image_width = size and size[1] or get_picture(pictures, layer.picture_name).width
+	local position, size_value, repeat_mode = object_fit.get_css_background_values(layer.fit_mode, width and format_rem(width) or (scale or size) and format_number(image_width * (scale or 1)) .. "px" or nil)
+	return format_css_url(pictures, layer.picture_name), position, size_value, repeat_mode
 end
 
 local function format_side_values(numbers, unit)
@@ -41,7 +41,7 @@ local function format_side_values(numbers, unit)
 	--: returns(String)
 	local parts = {}
 	--: is(parts, List(String))
-	for i, n in ipairs(numbers) do parts[i] = unit(n) end
+	for i, number in ipairs(numbers) do parts[i] = unit(number) end
 	return table.concat(parts, " ")
 end
 
@@ -50,11 +50,11 @@ function M.create_border_image_declaration(pictures, layer)
 	--: is(pictures, GetPictureResource); is(layer, style_sheets.PictureLayer)
 	--: returns(String)
 	local insets, scale, size = layer.slice_insets_px or {}, layer.scale or 1, layer.natural_size
-	local image, cut = get_picture(pictures, layer.picture_name), {} --: is(cut, List(Number))
+	local image, image_insets = get_picture(pictures, layer.picture_name), {} --: is(image_insets, List(Number))
 	-- The image can have a lower resolution than the picture.
-	local across, down = image.width / (size and size[1] or image.width), image.height / (size and size[2] or image.height)
-	for i, inset in ipairs(insets) do cut[i] = math.floor(inset * (i % 2 == 0 and across or down) + 0.5) end
-	return ("border-image: %s %s fill / %s%s"):format(format_css_url(pictures, layer.picture_name), format_side_values(cut, format_number),
+	local horizontal_scale, vertical_scale = image.width / (size and size[1] or image.width), image.height / (size and size[2] or image.height)
+	for i, inset in ipairs(insets) do image_insets[i] = math.floor(inset * (i % 2 == 0 and horizontal_scale or vertical_scale) + 0.5) end
+	return ("border-image: %s %s fill / %s%s"):format(format_css_url(pictures, layer.picture_name), format_side_values(image_insets, format_number),
 		layer.border_widths_rem and format_side_values(layer.border_widths_rem, format_rem) or format_side_values(insets, function(inset) return format_number(inset * scale) .. "px" end), layer.fit_mode == "tiled_nine_patch" and " round" or "")
 end
 

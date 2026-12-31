@@ -22,7 +22,7 @@ local floor, huge, max, min = math.floor, math.huge, math.max, math.min
 -- copy_text: puts a text on the clipboard that copy_selection() couldn't return immediately.
 -- open_cell(key, column): called for Enter and double clicks that have no other use in the cell.
 -- table_writer: receives the changes. nil: the table is read-only.
--- is_small: only read and show the first rows.
+-- is_thumbnail: only read and show the first rows.
 -- read_only_message: the hint when the user tries to edit while editing is turned off.
 -- show_message: shows a hint to the user.
 -- saved_state: a previous result of serialize_state().
@@ -476,8 +476,8 @@ local function compute_column_span(self)
 	return max(1, find_column_at(self, self.scroll_left) - COLUMN_MARGIN), min(count, find_column_at(self, self.scroll_left + self.view_width) + COLUMN_MARGIN)
 end
 
--- Requests rows and passes them to on_loaded, together with their lines, which don't include hidden rows. on_loaded isn't called if another query
--- has started since.
+-- Requests rows and passes them to on_loaded, together with their lines, which don't include hidden rows. on_loaded isn't called if another
+-- query has started since.
 local function request_lines(self, row_position, count, on_loaded, on_failed)
 	--: is(self, Grid); is(row_position, tables.RowPosition); is(count, Number); is(on_loaded, Function({ tables.RowPage, List(GridLine) }, {}))
 	--: is(on_failed, Function({}, {}))
@@ -1949,8 +1949,8 @@ end
 -- The cells that a move takes away. clearing_edits: the edits that clear them. source_grid: the grid that contains them.
 --: MovedCells = { clearing_edits = List(tables.CellEdit), source_grid = Grid }
 -- Pastes cells at the active cell or into the selection.
--- texts: the texts of the cells. values: their values with types, if known. is_typed_by_row: for each row, the columns whose text is parsed as if
--- the user had typed it.
+-- texts: the texts of the cells. values: their values with types, if known. is_typed_by_row: for each row, the columns whose text is parsed
+-- as if the user had typed it.
 -- moved_cells: what to clear after the cells were pasted.
 local function paste_cells(self, texts, values, is_typed_by_row, moved_cells)
 	--: is(moved_cells, Optional(MovedCells)); is(self, Grid); is(texts, List(List(String))); is(values, Optional(List(List(tables.Value))))

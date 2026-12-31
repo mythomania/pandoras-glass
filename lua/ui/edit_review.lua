@@ -42,39 +42,39 @@ local function index_rows(self)
 	--: returns()
 	local keys, rows, index_of, by_text = {}, {}, {}, {}
 	--: is(keys, List(String)); is(rows, Map(String, ReviewRow)); is(index_of, Map(String, Number)); is(by_text, List(List(ReviewRow)))
-	local texts, heads = 0, {} --: is(heads, List(ReviewRow))
+	local text_count, text_header_rows = 0, {} --: is(text_header_rows, List(ReviewRow))
 	for i in ipairs(self.edit_set.texts) do by_text[i] = {} end
 	for i, entry in ipairs(self.edit_set.entries) do
-		local seen = {} --: is(seen, Set(Number))
+		local has_row = {} --: is(has_row, Set(Number))
 		for _, edit_part in ipairs(entry.edit_parts) do
-			local list = by_text[edit_part.text]
-			if list and not seen[edit_part.text] then
-				list[#list + 1], seen[edit_part.text] = { text_index = edit_part.text, entry_index = i, edit_part = edit_part, sibling_index = 0, sibling_count = 0 }, true
+			local text_rows = by_text[edit_part.text]
+			if text_rows and not has_row[edit_part.text] then
+				text_rows[#text_rows + 1], has_row[edit_part.text] = { text_index = edit_part.text, entry_index = i, edit_part = edit_part, sibling_index = 0, sibling_count = 0 }, true
 			end
 		end
 	end
-	for i, list in ipairs(by_text) do
-		if #list > 0 then
-			table.sort(list, function(a, b)
+	for i, text_rows in ipairs(by_text) do
+		if #text_rows > 0 then
+			table.sort(text_rows, function(a, b)
 				--: is(a, ReviewRow); is(b, ReviewRow)
 				local x, y = a.edit_part and a.edit_part.from_byte or 0, b.edit_part and b.edit_part.from_byte or 0
 				if x ~= y then return x < y end
 				return (a.entry_index or 0) < (b.entry_index or 0)
 			end)
 			local key = ("text %d"):format(i)
-			texts = texts + 1
-			local review_row = { text_index = i, entry_index = nil, edit_part = nil, sibling_index = texts, sibling_count = 0 } --: is(review_row, ReviewRow)
-			keys[#keys + 1], rows[key], heads[#heads + 1] = key, review_row, review_row
+			text_count = text_count + 1
+			local review_row = { text_index = i, entry_index = nil, edit_part = nil, sibling_index = text_count, sibling_count = 0 } --: is(review_row, ReviewRow)
+			keys[#keys + 1], rows[key], text_header_rows[#text_header_rows + 1] = key, review_row, review_row
 			if not self.collapsed_texts[i] then
-				for k, row in ipairs(list) do
-					row.sibling_index, row.sibling_count = k, #list
-					local own = ("entry %d %d"):format(row.entry_index or 0, i)
-					keys[#keys + 1], rows[own] = own, row
+				for j, row in ipairs(text_rows) do
+					row.sibling_index, row.sibling_count = j, #text_rows
+					local entry_row_key = ("entry %d %d"):format(row.entry_index or 0, i)
+					keys[#keys + 1], rows[entry_row_key] = entry_row_key, row
 				end
 			end
 		end
 	end
-	for _, row in ipairs(heads) do row.sibling_count = texts end
+	for _, row in ipairs(text_header_rows) do row.sibling_count = text_count end
 	for i, key in ipairs(keys) do index_of[key] = i end
 	self.row_keys, self.rows_by_key, self.row_index_by_key, self.rows_by_text = keys, rows, index_of, by_text
 end
@@ -93,48 +93,48 @@ function M.new(options)
 	--: is(chosen, edit_sets.SelectedEntryIndices); is(closed, Set(Number)); is(keys, List(String)); is(rows, Map(String, ReviewRow))
 	--: is(index_of, Map(String, Number)); is(by_text, List(List(ReviewRow)))
 	for i in ipairs(options.edit_set.entries) do chosen[i] = true end
-	local noted, choice, field, shown, reader, previewed, wrong = change_tracking.new(), list_selections.new(nil), nil, nil, nil, nil, nil
-	--: is(field, Optional(text_fields.Field)); is(shown, Optional(Number)); is(reader, Optional(change_tracking.ChangeReader))
-	--: is(previewed, Optional(String)); is(wrong, Optional(String))
-	local self = setmetatable({ options = options, edit_set = options.edit_set, selected_entries = chosen, collapsed_texts = closed, row_keys = keys, rows_by_key = rows, row_index_by_key = index_of, rows_by_text = by_text, is_proposal = options.is_proposal ~= false, previewed_text = "", changes = noted, list_selection = choice, preview_field = field, previewed_text_index = shown, change_reader = reader, previewed_row_key = previewed, error_message = wrong }, EditReview)
+	local change_tracker, list_selection, field, previewed_text_index, reader, previewed_text, error_message = change_tracking.new(), list_selections.new(nil), nil, nil, nil, nil, nil
+	--: is(field, Optional(text_fields.Field)); is(previewed_text_index, Optional(Number)); is(reader, Optional(change_tracking.ChangeReader))
+	--: is(previewed_text, Optional(String)); is(error_message, Optional(String))
+	local self = setmetatable({ options = options, edit_set = options.edit_set, selected_entries = chosen, collapsed_texts = closed, row_keys = keys, rows_by_key = rows, row_index_by_key = index_of, rows_by_text = by_text, is_proposal = options.is_proposal ~= false, previewed_text = "", changes = change_tracker, list_selection = list_selection, preview_field = field, previewed_text_index = previewed_text_index, change_reader = reader, previewed_row_key = previewed_text, error_message = error_message }, EditReview)
 	index_rows(self)
 	local source = {
-		count_items = function() noted:read("rows") return #self.row_keys end,
-		find_key_at = function(index) noted:read("rows") return self.row_keys[index] end,
+		count_items = function() change_tracker:read("rows") return #self.row_keys end,
+		find_key_at = function(index) change_tracker:read("rows") return self.row_keys[index] end,
 		find_index_of = function(key)
-			noted:read("rows")
+			change_tracker:read("rows")
 			local index = self.row_index_by_key[key]
 			return index or 1, index ~= nil
 		end,
 		get_name = function(key) return self:get_row_label(key) end,
 	}
 	--: is(source, controls.ItemSource)
-	local list = nil --: is(list, Optional(list_boxes.ListBox))
-	list = list_boxes.new({ name = options.edit_set.title, item_source = source, source_queries = options.ui_state:get_item_query_queue():create_queries_for_source(source), list_selection = choice, open_items = function(open)
-		for _, key in ipairs(open) do
+	local list_box = nil --: is(list_box, Optional(list_boxes.ListBox))
+	list_box = list_boxes.new({ name = options.edit_set.title, item_source = source, source_queries = options.ui_state:get_item_query_queue():create_queries_for_source(source), list_selection = list_selection, open_items = function(opened_keys)
+		for _, key in ipairs(opened_keys) do
 			local row = self.rows_by_key[key]
 			local entry, open_one = row and row.entry_index, options.open_entry
 			if entry and open_one then open_one(entry) else self:toggle_text_row(key) end
 		end
-	end, on_key_before_list = function(e)
-		if self.is_proposal and (e.key_name == "space" or e.text == " ") and not e.is_ctrl_pressed and not e.is_alt_pressed then
-			local all = list and list:list_selected_keys() or {}
-			if #all == 0 then return false end
+	end, on_key_before_list = function(key_event)
+		if self.is_proposal and (key_event.key_name == "space" or key_event.text == " ") and not key_event.is_ctrl_pressed and not key_event.is_alt_pressed then
+			local selected_keys = list_box and list_box:list_selected_keys() or {}
+			if #selected_keys == 0 then return false end
 			-- All of them get the new state of the first one.
-			local so = self:get_checked_state(all[1] or "") ~= "true"
-			for _, key in ipairs(all) do self:set_entries_selected(self:list_entry_indices(key), so) end
+			local should_select = self:get_checked_state(selected_keys[1] or "") ~= "true"
+			for _, key in ipairs(selected_keys) do self:set_entries_selected(self:list_entry_indices(key), should_select) end
 			return true
 		end
 		return false
 	end, get_tree_position = function(key)
-		noted:read("rows")
+		change_tracker:read("rows")
 		local row = self.rows_by_key[key]
 		if not row then return nil, nil end
 		local level = { depth = row.entry_index and 2 or 1, sibling_index = row.sibling_index, sibling_count = row.sibling_count } --: is(level, controls.TreePosition)
 		if row.entry_index then return level, nil end
 		return level, not self.collapsed_texts[row.text_index]
 	end })
-	self.list = list
+	self.list = list_box
 	local function row(key)
 		--: is(key, String)
 		--: returns(List(page_description.TableCell))
@@ -142,11 +142,11 @@ function M.new(options)
 		local review_row = self.rows_by_key[key]
 		local label = self:get_row_label(key)
 		if not self.is_proposal then
-			local place = { style_rule = PLAIN_STYLE, page_element = { discriminator = "group", key = "in", style_rule = review_row and review_row.entry_index and MATCH_STYLE or PLAIN_STYLE, children = { { discriminator = "text", key = "place", text = label } } } } --: is(place, page_description.TableCell)
-			return { place }
+			local label_cell = { style_rule = PLAIN_STYLE, page_element = { discriminator = "group", key = "in", style_rule = review_row and review_row.entry_index and MATCH_STYLE or PLAIN_STYLE, children = { { discriminator = "text", key = "place", text = label } } } } --: is(label_cell, page_description.TableCell)
+			return { label_cell }
 		end
 		-- The checkbox doesn't include the label, so that a press on the label selects the row.
-		local check = { discriminator = "check", key = "on", text = "", accessible_name = label, checked_state = self:get_checked_state(key), set_checked = function(so) self:set_entries_selected(self:list_entry_indices(key), so) end } --: is(check, page_description.CheckboxElement)
+		local check = { discriminator = "check", key = "on", text = "", accessible_name = label, checked_state = self:get_checked_state(key), set_checked = function(is_checked) self:set_entries_selected(self:list_entry_indices(key), is_checked) end } --: is(check, page_description.CheckboxElement)
 		local cell = { style_rule = PLAIN_STYLE, page_element = { discriminator = "group", key = "in", style_rule = review_row and review_row.entry_index and ENTRY_ROW_STYLE or TEXT_ROW_STYLE, children = { check, { discriminator = "text", key = "label", text = label } } } } --: is(cell, page_description.TableCell)
 		return { cell }
 	end
@@ -188,11 +188,11 @@ end
 function EditReview:list_entry_indices(row_key)
 	--: is(row_key, String)
 	--: returns(List(Number))
-	local row, out = self.rows_by_key[row_key], {} --: is(out, List(Number))
-	if not row then return out end
+	local row, entry_indices = self.rows_by_key[row_key], {} --: is(entry_indices, List(Number))
+	if not row then return entry_indices end
 	if row.entry_index then return { row.entry_index } end
-	for _, review_row in ipairs(self.rows_by_text[row.text_index] or {}) do out[#out + 1] = review_row.entry_index end
-	return out
+	for _, review_row in ipairs(self.rows_by_text[row.text_index] or {}) do entry_indices[#entry_indices + 1] = review_row.entry_index end
+	return entry_indices
 end
 
 -- Returns "true", "false", or "mixed" for a text for which only some entries are selected.
@@ -247,19 +247,19 @@ local function get_text_around(content, start_byte, end_byte)
 	--: returns(String, String)
 	local start = start_byte
 	while start > 0 and start_byte - start < MAX_LINE_BYTES and content:byte(start) ~= 10 do start = start - 1 end
-	local finish, before = content:find("\n", end_byte + 1, true) or #content + 1, content:sub(start + 1, start_byte):gsub("^%s+", "")
-	if #before > MAX_BYTES_BEFORE_EDIT then
-		before = before:sub(-MAX_BYTES_BEFORE_EDIT):gsub("^[\128-\191]+", "")
+	local finish, text_before = content:find("\n", end_byte + 1, true) or #content + 1, content:sub(start + 1, start_byte):gsub("^%s+", "")
+	if #text_before > MAX_BYTES_BEFORE_EDIT then
+		text_before = text_before:sub(-MAX_BYTES_BEFORE_EDIT):gsub("^[\128-\191]+", "")
 		-- Start at the beginning of a word if there is one.
-		before = "…" .. (before:match("%s(%S.*)$") or before)
+		text_before = "…" .. (text_before:match("%s(%S.*)$") or text_before)
 	end
-	return before, content:sub(end_byte + 1, math.min(finish - 1, end_byte + MAX_LINE_BYTES))
+	return text_before, content:sub(end_byte + 1, math.min(finish - 1, end_byte + MAX_LINE_BYTES))
 end
 local function format_changed_line(content, start_byte, end_byte, replacement)
 	--: is(content, String); is(start_byte, Number); is(end_byte, Number); is(replacement, String)
 	--: returns(String)
-	local before, after = get_text_around(content, start_byte, end_byte)
-	local line = (before .. replacement .. after):gsub("^%s+", ""):gsub("[\r\n].*$", " …")
+	local text_before, text_after = get_text_around(content, start_byte, end_byte)
+	local line = (text_before .. replacement .. text_after):gsub("^%s+", ""):gsub("[\r\n].*$", " …")
 	if #line > MAX_LINE_BYTES then line = line:sub(1, MAX_LINE_BYTES):gsub("[\192-\255][\128-\191]*$", "") .. "…" end
 	return line
 end
@@ -296,37 +296,37 @@ function EditReview:update_preview(row_key)
 	local index = row and row.text_index or self.previewed_text_index
 	local text = index and self.edit_set.texts[index]
 	if not index or not text then return end
-	local all, why = nil, nil --: is(all, Optional(List(List(text_edit.TextReplacement)))); is(why, Optional(String))
-	if self.is_proposal then all, why = edit_sets.compute_replacements_by_text(self.edit_set, self.selected_entries) end
-	local parts = all and all[index] or {}
+	local replacements_by_text, error_message = nil, nil --: is(replacements_by_text, Optional(List(List(text_edit.TextReplacement)))); is(error_message, Optional(String))
+	if self.is_proposal then replacements_by_text, error_message = edit_sets.compute_replacements_by_text(self.edit_set, self.selected_entries) end
+	local replacements = replacements_by_text and replacements_by_text[index] or {}
 	local content, position = {}, 0 --: is(content, List(String))
-	for _, part in ipairs(parts) do
-		content[#content + 1], content[#content + 2] = text.content:sub(position + 1, part.pos), part.inserted
-		position = part.pos + #part.removed
+	for _, replacement in ipairs(replacements) do
+		content[#content + 1], content[#content + 2] = text.content:sub(position + 1, replacement.pos), replacement.inserted
+		position = replacement.pos + #replacement.removed
 	end
 	content[#content + 1] = text.content:sub(position + 1)
-	local whole = table.concat(content)
-	local check = self.edit_set.validate_content
-	self.error_message = why or #parts > 0 and check and check(index, whole) or nil
+	local new_text = table.concat(content)
+	local validate_content = self.edit_set.validate_content
+	self.error_message = error_message or #replacements > 0 and validate_content and validate_content(index, new_text) or nil
 	local field = self.preview_field
 	if index ~= self.previewed_text_index or not field then
 		self:close()
-		local new = text_fields.new({ text = whole, is_multiline = true, is_editable = false, now_ms = self.options.now_ms }, nil)
-		self.preview_field, self.previewed_text_index, field = new, index, new
-		new:set_code_options(self.options.get_code_options(index))
-		new:set_highlighting_session(self.options.create_highlighting_session(index, function() return new:get_text() end))
-		if self.is_proposal then new:compare_with(piece_tree.from_text(text.content), nil, self.options.create_highlighting_session(index, function() return text.content end)) end
-		new.edited_text:select(0, 0)
-	elseif whole ~= self.previewed_text then
+		local new_field = text_fields.new({ text = new_text, is_multiline = true, is_editable = false, now_ms = self.options.now_ms }, nil)
+		self.preview_field, self.previewed_text_index, field = new_field, index, new_field
+		new_field:set_code_options(self.options.get_code_options(index))
+		new_field:set_highlighting_session(self.options.create_highlighting_session(index, function() return new_field:get_text() end))
+		if self.is_proposal then new_field:compare_with(piece_tree.from_text(text.content), nil, self.options.create_highlighting_session(index, function() return text.content end)) end
+		new_field.edited_text:select(0, 0)
+	elseif new_text ~= self.previewed_text then
 		local caret = field.edited_text.caret
-		field.edited_text:set_text(whole)
-		field.edited_text:select(math.min(caret, #whole), math.min(caret, #whole))
+		field.edited_text:set_text(new_text)
+		field.edited_text:select(math.min(caret, #new_text), math.min(caret, #new_text))
 	end
-	self.previewed_text = whole
+	self.previewed_text = new_text
 	local edit_part = row and row.edit_part
 	if edit_part and self.is_proposal then
-		local to = edit_sets.map_position(parts, edit_part.from_byte)
-		field.edited_text:select(to, to)
+		local caret_position = edit_sets.map_position(replacements, edit_part.from_byte)
+		field.edited_text:select(caret_position, caret_position)
 	elseif edit_part then field.edited_text:select(edit_part.from_byte, edit_part.to_byte) end
 	if edit_part then field:reveal_caret() else field:record_change() end
 	self.changes:record_change("shown")
@@ -360,15 +360,15 @@ end
 function EditReview:replace_edit_set(new_edit_set, removed_entry_indices)
 	--: is(new_edit_set, edit_sets.EditSet); is(removed_entry_indices, List(Number))
 	--: returns()
-	local gone, picked, index = {}, {}, 0 --: is(gone, Set(Number)); is(picked, edit_sets.SelectedEntryIndices)
-	for _, removed_entry_index in ipairs(removed_entry_indices) do gone[removed_entry_index] = true end
+	local is_removed, selected_entries, index = {}, {}, 0 --: is(is_removed, Set(Number)); is(selected_entries, edit_sets.SelectedEntryIndices)
+	for _, removed_entry_index in ipairs(removed_entry_indices) do is_removed[removed_entry_index] = true end
 	for i in ipairs(self.edit_set.entries) do
-		if not gone[i] then
+		if not is_removed[i] then
 			index = index + 1
-			if self.selected_entries[i] then picked[index] = true end
+			if self.selected_entries[i] then selected_entries[index] = true end
 		end
 	end
-	self.edit_set, self.selected_entries = new_edit_set, picked
+	self.edit_set, self.selected_entries = new_edit_set, selected_entries
 	index_rows(self)
 	local previewed_text_index = self.previewed_text_index
 	self:close()
@@ -384,18 +384,18 @@ function EditReview:get_status_text()
 	self.changes:read("chosen")
 	self.changes:read("rows")
 	self.changes:read("proposes")
-	local count, all, texts, seen = 0, #self.edit_set.entries, 0, {} --: is(seen, Set(Number))
+	local entry_count, total_count, text_count, is_counted = 0, #self.edit_set.entries, 0, {} --: is(is_counted, Set(Number))
 	for i, entry in ipairs(self.edit_set.entries) do
 		if self.selected_entries[i] or not self.is_proposal then
-			count = count + 1
+			entry_count = entry_count + 1
 			for _, edit_part in ipairs(entry.edit_parts) do
-				if not seen[edit_part.text] then seen[edit_part.text], texts = true, texts + 1 end
+				if not is_counted[edit_part.text] then is_counted[edit_part.text], text_count = true, text_count + 1 end
 			end
 		end
 	end
-	if not self.is_proposal then return ("%s in %s"):format(count == 1 and "1 match" or count .. " matches", texts == 1 and "1 file" or texts .. " files") end
-	if count == 0 then return "No changes selected" end
-	return ("%s in %s"):format(count == all and (all == 1 and "1 change" or all .. " changes") or ("%d of %d changes"):format(count, all), texts == 1 and "1 file" or texts .. " files")
+	if not self.is_proposal then return ("%s in %s"):format(entry_count == 1 and "1 match" or entry_count .. " matches", text_count == 1 and "1 file" or text_count .. " files") end
+	if entry_count == 0 then return "No changes selected" end
+	return ("%s in %s"):format(entry_count == total_count and (total_count == 1 and "1 change" or total_count .. " changes") or ("%d of %d changes"):format(entry_count, total_count), text_count == 1 and "1 file" or text_count .. " files")
 end
 
 -- Returns why the selected entries can't be applied, or nil.
@@ -421,9 +421,9 @@ function EditReview:create_side_panel(row_style_rule)
 	--: returns(Optional(page_description.GroupElement))
 	self.changes:read("shown")
 	if not self.preview_field then return nil end
-	local table_, list, row = {}, self.list, self.row --: is(table_, List(page_description.PageElement))
-	if list and row then table_[1] = { discriminator = "table", key = "list", accessible_name = self.edit_set.title, columns = { { name = "Change" } }, item_source = list.list_options.item_source, create_row_cells = row, row_style_rule = row_style_rule, list_box = list } end
-	return { discriminator = "group", key = "changes", accessible_name = self.edit_set.title, children = table_ }
+	local child_elements, list_box, row = {}, self.list, self.row --: is(child_elements, List(page_description.PageElement))
+	if list_box and row then child_elements[1] = { discriminator = "table", key = "list", accessible_name = self.edit_set.title, columns = { { name = "Change" } }, item_source = list_box.list_options.item_source, create_row_cells = row, row_style_rule = row_style_rule, list_box = list_box } end
+	return { discriminator = "group", key = "changes", accessible_name = self.edit_set.title, children = child_elements }
 end
 
 -- Releases what the preview uses. select_row() creates it again.
