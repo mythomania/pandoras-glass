@@ -93,14 +93,14 @@ return function(memory)
 		local longest = 16
 		while longest > 1 and by_length:get(longest) == 0 do longest = longest - 1 end
 		add(longest, -1)
-		local lengths, codes, symbols, said = memory.Int32s(256), memory.Int32s(256), {}, {} --: is(symbols, List(String)); is(said, List(String))
+		local lengths, codes, symbols, parts = memory.Int32s(256), memory.Int32s(256), {}, {} --: is(symbols, List(String)); is(parts, List(String))
 		local ordered = {} --: is(ordered, List(Number))
 		for size = 1, 257 do
 			for symbol = 0, 255 do if sizes:get(symbol) == size then ordered[#ordered + 1] = symbol end end
 		end
 		local code, k = 0, 1
 		for length = 1, 16 do
-			said[length] = string.char(by_length:get(length))
+			parts[length] = string.char(by_length:get(length))
 			for _ = 1, by_length:get(length) do
 				local symbol = ordered[k] or 0
 				symbols[k] = string.char(symbol)
@@ -110,7 +110,7 @@ return function(memory)
 			end
 			code = code * 2
 		end
-		return { counts = table.concat(said), symbols = table.concat(symbols), lengths = lengths, codes = codes }
+		return { counts = table.concat(parts), symbols = table.concat(symbols), lengths = lengths, codes = codes }
 	end
 
 	local function blocks(sink, bits)
@@ -183,10 +183,10 @@ return function(memory)
 			local its = counts[which + 1]
 			if its then its:set(one, its:get(one) + 1) end
 		end, pause)
-		for i, one in ipairs(counts) do if i <= 2 or #components > 1 then codes[i] = codes_of(one) end end
+		for i, count in ipairs(counts) do if i <= 2 or #components > 1 then codes[i] = codes_of(count) end end
 
 		local PART = 65536
-		local out, bytes, size, kept, kept_bits = {}, memory.Bytes(PART + 16), 0, 0, 0 --: is(out, List(String))
+		local parts, bytes, size, kept, kept_bits = {}, memory.Bytes(PART + 16), 0, 0, 0 --: is(parts, List(String))
 		local function put(value, length)
 			--: is(value, Number); is(length, Number)
 			--: returns()
@@ -200,7 +200,7 @@ return function(memory)
 					size = size + 1
 				end
 			end
-			if size >= PART then out[#out + 1], size = bytes:text(0, size), 0 end
+			if size >= PART then parts[#parts + 1], size = bytes:text(0, size), 0 end
 		end
 		replay(function(which, one, value, length)
 			local its = codes[which + 1]
@@ -208,21 +208,21 @@ return function(memory)
 			if length > 0 then put(value, length) end
 		end, pause)
 		if kept_bits > 0 then put(lshift(1, 8 - kept_bits) - 1, 8 - kept_bits) end
-		out[#out + 1] = bytes:text(0, size)
+		parts[#parts + 1] = bytes:text(0, size)
 
 		local frame, scan_head, tables = string.char(what.bits) .. two(what.height) .. two(what.width) .. string.char(#components), string.char(#components), ""
-		for i, one in ipairs(components) do
-			frame = frame .. string.char(one.id, one.across * 16 + one.down, one.quantizer)
-			scan_head = scan_head .. string.char(one.id, i == 1 and 0 or 17)
+		for i, component in ipairs(components) do
+			frame = frame .. string.char(component.id, component.across * 16 + component.down, component.quantizer)
+			scan_head = scan_head .. string.char(component.id, i == 1 and 0 or 17)
 		end
-		for i, one in ipairs(codes) do
-			tables = tables .. string.char(floor((i - 1) / 2) + (i - 1) % 2 * 16) .. one.counts .. one.symbols
+		for i, code in ipairs(codes) do
+			tables = tables .. string.char(floor((i - 1) / 2) + (i - 1) % 2 * 16) .. code.counts .. code.symbols
 		end
 		-- Baseline only has 8 bits, and tables of 8 bits (B.2.2).
 		local is_baseline = what.bits == 8
 		for _, one in ipairs(what.quantizers) do if (one:byte(5) or 0) >= 16 then is_baseline = false end end
 		return "\255\216" .. what.density .. what.head .. what.colors .. table.concat(what.quantizers) .. segment(is_baseline and SOF0 or SOF1, frame) .. segment(DHT, tables)
-			.. segment(SOS, scan_head .. "\0\63\0") .. table.concat(out) .. "\255\217"
+			.. segment(SOS, scan_head .. "\0\63\0") .. table.concat(parts) .. "\255\217"
 	end
 
 	local function kept(jpeg, has_adobe, has_profile)

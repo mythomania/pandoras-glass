@@ -38,11 +38,11 @@ function M.wrap_with_cache(looks, path, small)
 	--: is(path, String)
 	--: is(small, Small)
 	--: returns(Small)
-	local function around(begins, read, side, told)
+	local function around(begins, read, side, callback)
 		--: is(begins, String)
 		--: is(read, Function({ results.ResultCallback(String) }, {}))
 		--: is(side, Number)
-		--: is(told, Function({ Optional(Look) }, {}))
+		--: is(callback, Function({ Optional(Look) }, {}))
 		local function of_kept(bytes, hear)
 			--: is(bytes, String)
 			--: is(hear, Function({ Optional(Look) }, {}))
@@ -53,7 +53,7 @@ function M.wrap_with_cache(looks, path, small)
 		looks.find(path, side, function(found)
 			local keep = found.keep
 			local function make()
-				if not keep then return small(begins, read, side, told) end
+				if not keep then return small(begins, read, side, callback) end
 				-- What small doesn't even want to read is only of another kind, and what couldn't be read now perhaps can be later.
 				local was_read = false
 				small(begins, function(hear)
@@ -63,25 +63,25 @@ function M.wrap_with_cache(looks, path, small)
 					end)
 				end, found.side, function(look)
 					local image = look and look.picture
-					if not look and was_read then return keep(nil, nil, function() told(nil) end) end
-					if not image then return told(look) end
+					if not look and was_read then return keep(nil, nil, function() callback(nil) end) end
+					if not image then return callback(look) end
 					-- It wasn't made smaller, so making it again costs no more than reading what would be kept.
 					if image.w < found.side and image.h < found.side then
-						if image.w <= side and image.h <= side then return told(look) end
-						return small(begins, read, side, told)
+						if image.w <= side and image.h <= side then return callback(look) end
+						return small(begins, read, side, callback)
 					end
 					keep(image, look and look.image_info, function(bytes)
-						if not bytes then return small(begins, read, side, told) end
-						of_kept(bytes, told)
+						if not bytes then return small(begins, read, side, callback) end
+						of_kept(bytes, callback)
 					end)
 				end)
 			end
 			local bytes = found.bytes
-			if found.has_failed then return told(nil) end
+			if found.has_failed then return callback(nil) end
 			if not bytes then return make() end
 			of_kept(bytes, function(look)
 				-- It's damaged, or what small is for isn't a picture.
-				if look and look.picture then told(look) else make() end
+				if look and look.picture then callback(look) else make() end
 			end)
 		end)
 	end
@@ -92,16 +92,16 @@ end
 -- As large as a list shows them, so that what was kept for one is found; and more than any that is kept.
 local ASKED, MOST = 320, 1024
 
-function M.first(looks, path, read_picture, told)
+function M.first(looks, path, read_picture, callback)
 	--: is(looks, PreviewCache)
 	--: is(path, String)
 	--: is(read_picture, Read)
-	--: is(told, Function({ Optional(Image), Optional(pictures.ImageInfo) }, {}))
+	--: is(callback, Function({ Optional(Image), Optional(pictures.ImageInfo) }, {}))
 	--: returns()
 	looks.find(path, ASKED, function(found)
 		local bytes = found.bytes
-		if not bytes then return told(nil, nil) end
-		read_picture({ bytes = bytes }, { fit = { width = MOST, height = MOST } }, function(image) told(image, image and found.known) end)
+		if not bytes then return callback(nil, nil) end
+		read_picture({ bytes = bytes }, { fit = { width = MOST, height = MOST } }, function(image) callback(image, image and found.known) end)
 	end)
 end
 

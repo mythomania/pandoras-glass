@@ -42,9 +42,9 @@ end
 local function settings_of(line)
 	--: is(line, String)
 	--: returns(Optional(List(Entry)))
-	local out, at = {}, 1 --: is(out, List(Entry))
-	while at <= #line do
-		local name, after = line:match("^%s*(%w[%w _%-/%.%(%)]*):%s*()", at)
+	local out, position = {}, 1 --: is(out, List(Entry))
+	while position <= #line do
+		local name, after = line:match("^%s*(%w[%w _%-/%.%(%)]*):%s*()", position)
 		if type(name) ~= "string" or type(after) ~= "number" then return nil end
 		local value, stop = nil, nil --: is(value, Optional(String)); is(stop, Optional(Number))
 		if line:sub(after, after) == '"' then
@@ -61,7 +61,7 @@ local function settings_of(line)
 			value = line:sub(after, stop - 1):gsub("%s+$", "")
 		end
 		entries.add_text(out, name, value)
-		at = (line:match("^%s*,()", stop) or line:match("^%s*()$", stop) or #line + 1)
+		position = (line:match("^%s*,()", stop) or line:match("^%s*()$", stop) or #line + 1)
 	end
 	return #out > 0 and out or nil
 end
@@ -101,9 +101,9 @@ local function read_novelai(fields, taken)
 	--: returns(Optional(List(Entry)))
 	local comment = fields.Comment
 	if fields.Software ~= "NovelAI" or not comment then return nil end
-	local own, why = json.parse(entries.exact(comment))
+	local own, error_message = json.parse(entries.exact(comment))
 	local p = record(own)
-	if not p then error("the settings aren't valid JSON (" .. (why or "") .. ")", 0) end
+	if not p then error("the settings aren't valid JSON (" .. (error_message or "") .. ")", 0) end
 	local function captions(name)
 		--: is(name, String)
 		--: returns(Optional(String), List(Json))
@@ -267,10 +267,10 @@ local programs = {
 function M.read(fields, taken)
 	--: is(fields, Fields); is(taken, Set(String))
 	--: returns(Optional(List(Entry)))
-	for _, one in ipairs(programs) do
-		local out = one.read(fields, taken)
+	for _, program in ipairs(programs) do
+		local out = program.read(fields, taken)
 		if out then
-			table.insert(out, 1, entries.text("Program", one.label))
+			table.insert(out, 1, entries.text("Program", program.label))
 			return out
 		end
 	end

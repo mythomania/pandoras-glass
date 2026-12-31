@@ -30,9 +30,9 @@ local function as_stored(way, w, h, part)
 	--: is(way, Number); is(w, Number); is(h, Number); is(part, Area)
 	--: returns(Area)
 	local _, right, down = spread(way, w, h)
-	local x, y, wide, high = part.x, part.y, part.width, part.height
-	if way > 4 then x, y, wide, high = y, x, high, wide end
-	return { x = right > 0 and x or w - x - wide, y = down > 0 and y or h - y - high, width = wide, height = high }
+	local x, y, width, height = part.x, part.y, part.width, part.height
+	if way > 4 then x, y, width, height = y, x, height, width end
+	return { x = right > 0 and x or w - x - width, y = down > 0 and y or h - y - height, width = width, height = height }
 end
 
 local function as_seen(way, w, h, part)

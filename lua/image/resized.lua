@@ -57,11 +57,11 @@ end
 local function scale(tools, it, area, is_deep, done)
 	--: is(tools, ResizingTools); is(it, Resampling); is(area, pictures.ImageRectangle); is(is_deep, Boolean); is(done, Function({ Optional(RawPixels), Optional(String) }, {}))
 	--: returns()
-	local memory, wide = tools.pixel_memory, area.width
-	local px, deep = memory.UInt32s(is_deep and 0 or wide * area.height), is_deep and memory.UInt16s(wide * area.height * 4) or nil
+	local memory, width = tools.pixel_memory, area.width
+	local px, deep = memory.UInt32s(is_deep and 0 or width * area.height), is_deep and memory.UInt16s(width * area.height * 4) or nil
 	local border = it.beside_argb
 	-- The columns that show something of the picture, counted in the scaled one, and where its first one goes.
-	local left, right = max(0, area.x - it.begins_x), min(it.all_columns, area.x + wide - it.begins_x)
+	local left, right = max(0, area.x - it.begins_x), min(it.all_columns, area.x + width - it.begins_x)
 	local to_x, columns = left + it.begins_x - area.x, max(0, right - left)
 	local across, down = it.axis_across, it.axis_down
 	local source_from, source_to = 0, 0
@@ -77,8 +77,8 @@ local function scale(tools, it, area, is_deep, done)
 		local first, to = down.first_pixels:get(from), from + 1
 		while to < bottom and (down.first_pixels:get(to) + down.pixels_each - first) * source_wide <= BAND do to = to + 1 end
 		local rows = down.first_pixels:get(to - 1) + down.pixels_each - first
-		it.fetch_pixels(source_from, first, source_wide, rows, function(got, why)
-			if not got then return done(nil, why) end
+		it.fetch_pixels(source_from, first, source_wide, rows, function(got, error_message)
+			if not got then return done(nil, error_message) end
 			local pixels = got
 			tools.run_in_slices(function(pause)
 				local its_px, its_deep, most = pixels.argb_pixels, pixels.deep_channels, pixels.deep_channels and 65535 or 255
@@ -88,8 +88,8 @@ local function scale(tools, it, area, is_deep, done)
 					for x = 0, source_wide - 1 do
 						local r, g, b, a
 						if its_deep then
-							local at = (y * source_wide + x) * 4
-							r, g, b, a = its_deep:get(at), its_deep:get(at + 1), its_deep:get(at + 2), its_deep:get(at + 3)
+							local offset = (y * source_wide + x) * 4
+							r, g, b, a = its_deep:get(offset), its_deep:get(offset + 1), its_deep:get(offset + 2), its_deep:get(offset + 3)
 						else
 							local value = its_px:get(y * source_wide + x)
 							r, g, b, a = floor(value / 65536) % 256, floor(value / 256) % 256, value % 256, floor(value / 2 ^ 24)
@@ -105,11 +105,11 @@ local function scale(tools, it, area, is_deep, done)
 					end
 					for x = 0, columns - 1 do
 						local r, g, b, a = 0, 0, 0, 0
-						local at, by = (froms:get(left + x) - source_from) * 4, (left + x) * count
+						local offset, by = (froms:get(left + x) - source_from) * 4, (left + x) * count
 						for k = 0, count - 1 do
 							local weight = weights:get(by + k)
-							r, g, b, a = r + weight * row:get(at), g + weight * row:get(at + 1), b + weight * row:get(at + 2), a + weight * row:get(at + 3)
-							at = at + 4
+							r, g, b, a = r + weight * row:get(offset), g + weight * row:get(offset + 1), b + weight * row:get(offset + 2), a + weight * row:get(offset + 3)
+							offset = offset + 4
 						end
 						local to_ = (y * columns + x) * 4
 						middle:set(to_, r)
@@ -123,14 +123,14 @@ local function scale(tools, it, area, is_deep, done)
 				local all = columns * 4
 				local sums = memory.Doubles(all)
 				for y = from, to - 1 do
-					local at, by = (down.first_pixels:get(y) - first) * all, y * down.pixels_each
+					local offset, by = (down.first_pixels:get(y) - first) * all, y * down.pixels_each
 					for i = 0, all - 1 do sums:set(i, 0) end
 					for k = 0, down.pixels_each - 1 do
 						local weight = down.pixel_weights:get(by + k)
-						for i = 0, all - 1 do sums:set(i, sums:get(i) + weight * middle:get(at + i)) end
-						at = at + all
+						for i = 0, all - 1 do sums:set(i, sums:get(i) + weight * middle:get(offset + i)) end
+						offset = offset + all
 					end
-					local out = (y + it.begins_y - area.y) * wide + to_x
+					local out = (y + it.begins_y - area.y) * width + to_x
 					for x = 0, columns - 1 do
 						local a = has_alpha and max(0, min(most, floor(sums:get(x * 4 + 3) + 0.5))) or most
 						-- The cubic weights go below 0 beside an edge.
@@ -156,15 +156,15 @@ local function scale(tools, it, area, is_deep, done)
 			end)
 		end)
 	end
-	local is_covered = columns == wide and area.y >= it.begins_y and area.y + area.height <= it.begins_y + it.all_rows
+	local is_covered = columns == width and area.y >= it.begins_y and area.y + area.height <= it.begins_y + it.all_rows
 	tools.run_in_slices(function(pause)
 		if is_covered or border == 0 then return end
 		for y = 0, area.height - 1 do
-			if deep then for i = y * wide * 4, (y + 1) * wide * 4 - 1 do deep:set(i, 65535) end else for i = y * wide, (y + 1) * wide - 1 do px:set(i, border) end end
+			if deep then for i = y * width * 4, (y + 1) * width * 4 - 1 do deep:set(i, 65535) end else for i = y * width, (y + 1) * width - 1 do px:set(i, border) end end
 			pause()
 		end
-	end, function(trouble)
-		if trouble then done(nil, trouble) else band(top) end
+	end, function(error_message)
+		if error_message then done(nil, error_message) else band(top) end
 	end)
 end
 
@@ -193,22 +193,22 @@ function M.new(tools, picture, part, plan)
 		local all = { x = 0, y = 0, width = plan.result_width, height = plan.result_height } --: is(all, pictures.ImageRectangle)
 		local area, is_deep = wanted.crop_rectangle or all, wanted.is_deep == true
 		local length, lengths = nil, nil --: is(length, Optional(Number)); is(lengths, Optional(List(Number)))
-		scale(tools, { axis_across = across, axis_down = down, begins_x = x, begins_y = y, all_columns = plan.scaled_width, all_rows = plan.scaled_height, beside_argb = WHITE, may_be_transparent = picture.has_alpha, is_unmultiplied = true, fetch_pixels = function(from_x, from_y, wide, high, told)
-			if picture.is_closed then return told(nil, "the image is closed") end
+		scale(tools, { axis_across = across, axis_down = down, begins_x = x, begins_y = y, all_columns = plan.scaled_width, all_rows = plan.scaled_height, beside_argb = WHITE, may_be_transparent = picture.has_alpha, is_unmultiplied = true, fetch_pixels = function(from_x, from_y, width, height, callback)
+			if picture.is_closed then return callback(nil, "the image is closed") end
 			-- Whole pixels of the picture, of which each is `by` ones here.
 			local left, top = floor(from_x / by), floor(from_y / by)
-			local own_wide, own_high = ceil((from_x + wide) / by) - left, ceil((from_y + high) / by) - top
+			local own_wide, own_high = ceil((from_x + width) / by) - left, ceil((from_y + height) / by) - top
 			local request = { number = wanted.number, crop_rectangle = { x = part.x + left, y = part.y + top, width = own_wide, height = own_high }, size = { width = own_wide * by, height = own_high * by }, is_stored = true, is_deep = is_deep and by == 1 } --: is(request, pictures.ImageReadOptions)
-			picture:read(request, function(image, why)
-				if not image then return told(nil, why) end
+			picture:read(request, function(image, error_message)
+				if not image then return callback(nil, error_message) end
 				length, lengths = image.length, image.lengths
-				if by == 1 then return told({ argb_pixels = image.px, deep_channels = image.rgba16_pixels }, nil) end
-				local px = tools.pixel_memory.UInt32s(wide * high)
-				for row = 0, high - 1 do px:copy(row * wide, image.px, (row + from_y - top * by) * image.w + from_x - left * by, wide) end
-				told({ argb_pixels = px, deep_channels = nil }, nil)
+				if by == 1 then return callback({ argb_pixels = image.px, deep_channels = image.rgba16_pixels }, nil) end
+				local px = tools.pixel_memory.UInt32s(width * height)
+				for row = 0, height - 1 do px:copy(row * width, image.px, (row + from_y - top * by) * image.w + from_x - left * by, width) end
+				callback({ argb_pixels = px, deep_channels = nil }, nil)
 			end)
-		end }, area, is_deep, function(pixels, why)
-			if not pixels then return done(nil, why) end
+		end }, area, is_deep, function(pixels, error_message)
+			if not pixels then return done(nil, error_message) end
 			done({ px = pixels.argb_pixels, rgba16_pixels = pixels.deep_channels, w = area.width, h = area.height, number = wanted.number or 0, length = length, lengths = lengths, width = plan.result_width, height = plan.result_height, image_info = nil }, nil)
 		end)
 	end
@@ -222,14 +222,14 @@ function M.resize_overlay(tools, over, part, plan)
 	local across, down = axis(memory, part.width, plan.scaled_width), axis(memory, part.height, plan.scaled_height)
 	local x, y = placed(plan)
 	-- At once, as whoever asks wants it.
-	local at_once = { pixel_memory = memory, run_in_slices = function(f, told)
+	local at_once = { pixel_memory = memory, run_in_slices = function(f, callback)
 		f(function() end)
-		told(nil)
+		callback(nil)
 	end } --: is(at_once, ResizingTools)
 	return function(area)
 		local out = memory.UInt32s(area.width * area.height)
-		scale(at_once, { axis_across = across, axis_down = down, begins_x = x, begins_y = y, all_columns = plan.scaled_width, all_rows = plan.scaled_height, beside_argb = 0, may_be_transparent = true, is_unmultiplied = false, fetch_pixels = function(from_x, from_y, wide, high, told)
-			told({ argb_pixels = over({ x = part.x + from_x, y = part.y + from_y, width = wide, height = high }), deep_channels = nil }, nil)
+		scale(at_once, { axis_across = across, axis_down = down, begins_x = x, begins_y = y, all_columns = plan.scaled_width, all_rows = plan.scaled_height, beside_argb = 0, may_be_transparent = true, is_unmultiplied = false, fetch_pixels = function(from_x, from_y, width, height, callback)
+			callback({ argb_pixels = over({ x = part.x + from_x, y = part.y + from_y, width = width, height = height }), deep_channels = nil }, nil)
 		end }, area, false, function(pixels) if pixels then out = pixels.argb_pixels end end)
 		return out
 	end

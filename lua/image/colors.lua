@@ -26,10 +26,10 @@ local TO_SRGB = { 3.13406, -1.61729, -0.49070, -0.97877, 1.91628, 0.03345, 0.071
 --: Curve = Function({ Number }, { Number })
 --: Change = { curves = List(memories.Doubles), matrix = List(Number), out = memories.Bytes, is_gray = Boolean, known = memories.UInt32s }
 
-local function u16(s, at)
+local function u16(s, position)
 	--: is(s, String)
 	--: returns(Number)
-	local a, b = s:byte(at + 1, at + 2)
+	local a, b = s:byte(position + 1, position + 2)
 	if not a or not b then error("its color profile is incomplete", 0) end
 	return a * 256 + b
 end
@@ -156,9 +156,9 @@ local function read(profile, memory)
 	local tags = {}
 	--: is(tags, Map(String, String))
 	for i = 0, min(u32(profile, 128), 200) - 1 do
-		local at = 132 + i * 12
-		local from, size = u32(profile, at + 4), u32(profile, at + 8)
-		tags[profile:sub(at + 1, at + 4)] = profile:sub(from + 1, from + size)
+		local position = 132 + i * 12
+		local from, size = u32(profile, position + 4), u32(profile, position + 8)
+		tags[profile:sub(position + 1, position + 4)] = profile:sub(from + 1, from + size)
 	end
 	local out = memory.Bytes(STEPS + 1)
 	for i = 0, STEPS do out:set(i, floor(store(i / STEPS) * 255 + 0.5)) end

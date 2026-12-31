@@ -32,10 +32,10 @@ local DAMAGED = "the image is damaged"
 -- What is kept of a component: blocks from x, y on, as many as w by h. from: its first value.
 --: Plane = { x = Number, y = Number, w = Number, h = Number, from = Number }
 
-local function byte(s, at)
-	--: is(s, String); is(at, Number)
+local function byte(s, position)
+	--: is(s, String); is(position, Number)
 	--: returns(Number)
-	return s:byte(at) or error(DAMAGED, 0)
+	return s:byte(position) or error(DAMAGED, 0)
 end
 local function pair(s, at)
 	--: is(s, String); is(at, Number)
@@ -51,22 +51,22 @@ local function read_frame(s, is_any)
 		if s:sub(1, 2) ~= "\255\216" then return nil end
 		local all, frame, scans, tables = in_jpeg.segments(s), nil, 0, {}
 		--: is(frame, Optional(in_jpeg.Segment)); is(tables, Map(Number, String))
-		for _, one in ipairs(all) do
-			local marker = one.marker
+		for _, segment in ipairs(all) do
+			local marker = segment.marker
 			if marker == SOF0 or marker == SOF1 or marker == SOF2 or is_any and (marker == SOF9 or marker == SOF10) then
 				if frame then return nil end
-				frame = one
+				frame = segment
 			elseif in_jpeg.is_frame(marker) or not is_any and (marker == 0xCC or marker == 0xDC) then return nil
 			elseif marker == SOS then scans = scans + 1
 			elseif marker == DQT then
-				local at = one.from
-				while at <= one.to do
-					local head = byte(s, at)
-					local stop = at + (head >= 16 and 128 or 64)
-					local values, before = s:sub(at, stop), tables[head % 16]
+				local position = segment.from
+				while position <= segment.to do
+					local head = byte(s, position)
+					local stop = position + (head >= 16 and 128 or 64)
+					local values, before = s:sub(position, stop), tables[head % 16]
 					-- One that changes between scans would have to be applied to the values.
 					if before and before ~= values and scans > 0 and not is_any then return nil end
-					tables[head % 16], at = values, stop + 1
+					tables[head % 16], position = values, stop + 1
 				end
 			end
 		end
@@ -102,11 +102,11 @@ return function(memory)
 		--: returns(memories.UInt16s, Number)
 		local out, code, symbol_at, total = memory.UInt16s(65536), 0, at + 16, 0
 		for length = 1, 16 do
-			local wide = 2 ^ (16 - length)
+			local width = 2 ^ (16 - length)
 			for _ = 1, byte(s, at + length - 1) do
-				if code + wide > 65536 then error(DAMAGED, 0) end
-				out:fill(code, wide, length * 256 + byte(s, symbol_at))
-				code, symbol_at, total = code + wide, symbol_at + 1, total + 1
+				if code + width > 65536 then error(DAMAGED, 0) end
+				out:fill(code, width, length * 256 + byte(s, symbol_at))
+				code, symbol_at, total = code + width, symbol_at + 1, total + 1
 			end
 		end
 		return out, at + 16 + total
@@ -133,9 +133,9 @@ return function(memory)
 			local its = blocks(size, factor, step) * step / factor
 			most = max(most, min(floor(its), all - from) - size)
 		end
-		for _, one in ipairs(jpeg.components) do
-			count(area.x, area.width, jpeg.width, one.across, jpeg.step_x)
-			count(area.y, area.height, jpeg.height, one.down, jpeg.step_y)
+		for _, component in ipairs(jpeg.components) do
+			count(area.x, area.width, jpeg.width, component.across, jpeg.step_x)
+			count(area.y, area.height, jpeg.height, component.down, jpeg.step_y)
 		end
 		return most
 	end
@@ -153,9 +153,9 @@ return function(memory)
 
 		-- The values of each block, in the order in which they are written. With several passes over the image all of it is needed, because they build on each other. The last block is for what isn't.
 		local planes, room = {}, 0 --: is(planes, List(Plane))
-		for i, one in ipairs(components) do
-			local plane = jpeg.is_progressive and { x = 0, y = 0, w = all_across * one.across, h = all_down * one.down, from = room }
-				or { x = area.x / step_x * one.across, y = area.y / step_y * one.down, w = across * one.across, h = down * one.down, from = room }
+		for i, component in ipairs(components) do
+			local plane = jpeg.is_progressive and { x = 0, y = 0, w = all_across * component.across, h = all_down * component.down, from = room }
+				or { x = area.x / step_x * component.across, y = area.y / step_y * component.down, w = across * component.across, h = down * component.down, from = room }
 			--: is(plane, Plane)
 			planes[i], room = plane, room + plane.w * plane.h * 64
 		end
@@ -172,13 +172,13 @@ return function(memory)
 		-- Bits ------------------------------------------------------------------
 		local view = memory.view(s)
 		-- at, stop: from 0. held: its lowest `bits` bits come next. made_up: how many bits are there that the file doesn't have.
-		local at, stop, held, bits, made_up = 0, 0, 0, 0, 0
+		local offset, stop, held, bits, made_up = 0, 0, 0, 0, 0
 		local function fill()
 			while bits <= 16 do
-				local one = at < stop and view:get(at) or -1
+				local one = offset < stop and view:get(offset) or -1
 				if one == 255 then
-					if at + 1 < stop and view:get(at + 1) == 0 then at = at + 2 else one = -1 end
-				elseif one >= 0 then at = at + 1 end
+					if offset + 1 < stop and view:get(offset + 1) == 0 then offset = offset + 2 else one = -1 end
+				elseif one >= 0 then offset = offset + 1 end
 				if one < 0 then one, made_up = 0, made_up + 8 end
 				held, bits = bor(lshift(held, 8), one), bits + 8
 			end
@@ -211,30 +211,30 @@ return function(memory)
 		local function check_end() if made_up > bits then error(DAMAGED, 0) end end
 		local function restart()
 			check_end()
-			while at < stop and view:get(at) == 255 do at = at + 1 end
-			local marker = at < stop and view:get(at) or 0
+			while offset < stop and view:get(offset) == 255 do offset = offset + 1 end
+			local marker = offset < stop and view:get(offset) or 0
 			if marker < 0xD0 or marker > 0xD7 then error(DAMAGED, 0) end
-			at, held, bits, made_up = at + 1, 0, 0, 0
+			offset, held, bits, made_up = offset + 1, 0, 0, 0
 		end
 
 		-- Scans -----------------------------------------------------------------
 		local dc, ac, interval = {}, {}, 0 --: is(dc, Map(Number, memories.UInt16s)); is(ac, Map(Number, memories.UInt16s))
 		-- run: how many blocks are still without values of this scan (G.1.2.2).
 		local last, run = memory.Int32s(4), 0
-		local function scan(one)
-			--: is(one, in_jpeg.Segment)
+		local function scan(segment)
+			--: is(segment, in_jpeg.Segment)
 			--: returns()
-			local count = byte(s, one.from)
-			local from = one.from + 1 + count * 2
+			local count = byte(s, segment.from)
+			local from = segment.from + 1 + count * 2
 			local first, final, high, low = byte(s, from), byte(s, from + 1), floor(byte(s, from + 2) / 16), byte(s, from + 2) % 16
 			if count < 1 or count > 4 or first > final or final > 63 or low > 13 then error(DAMAGED, 0) end
 			if not jpeg.is_progressive then first, final, high, low = 0, 63, 0, 0 elseif first > 0 and count > 1 or first == 0 and final > 0 then error(DAMAGED, 0) end
-			at, stop, held, bits, made_up, run = from + 2, one.to, 0, 0, 0, 0
+			offset, stop, held, bits, made_up, run = from + 2, segment.to, 0, 0, 0, 0
 			last:fill(0, 4, 0)
 			local which, dcs, acs = {}, {}, {} --: is(which, List(Number)); is(dcs, List(memories.UInt16s)); is(acs, List(memories.UInt16s))
 			local none = nil --: is(none, Optional(memories.UInt16s))
 			for k = 1, count do
-				local id, tables, found = byte(s, one.from + k * 2 - 1), byte(s, one.from + k * 2), 0
+				local id, tables, found = byte(s, segment.from + k * 2 - 1), byte(s, segment.from + k * 2), 0
 				for i, component in ipairs(components) do if component.id == id and found == 0 then found = i end end
 				if found == 0 then error(DAMAGED, 0) end
 				-- One that is missing only matters if it's needed. All of an empty one is an error.
@@ -349,11 +349,11 @@ return function(memory)
 
 			local only = count == 1 and components[which[1] or 1] or nil
 			-- A.2: one component alone has only the blocks that the image needs.
-			local wide = only and ceil(ceil(jpeg.width * only.across * 8 / step_x) / 8) or all_across
+			local width = only and ceil(ceil(jpeg.width * only.across * 8 / step_x) / 8) or all_across
 			local tall = only and ceil(ceil(jpeg.height * only.down * 8 / step_y) / 8) or all_down
 			local left = interval
 			for y = 0, tall - 1 do
-				for x = 0, wide - 1 do
+				for x = 0, width - 1 do
 					if interval > 0 then
 						if left == 0 then
 							restart()
@@ -378,18 +378,18 @@ return function(memory)
 			end
 		end
 		local quantizers = {} --: is(quantizers, List(String))
-		for _, one in ipairs(jpeg.segments) do
-			local from = one.from
-			if one.marker == DQT then quantizers[#quantizers + 1] = written.segment(DQT, s:sub(from, one.to))
-			elseif one.marker == DRI then interval = pair(s, from)
-			elseif one.marker == DHT then
-				while from <= one.to do
+		for _, segment in ipairs(jpeg.segments) do
+			local from = segment.from
+			if segment.marker == DQT then quantizers[#quantizers + 1] = written.segment(DQT, s:sub(from, segment.to))
+			elseif segment.marker == DRI then interval = pair(s, from)
+			elseif segment.marker == DHT then
+				while from <= segment.to do
 					local kind, lookup, next_at = byte(s, from), nil, 0
 					lookup, next_at = lookup_of(s, from + 1)
 					if kind >= 16 then ac[kind % 16] = lookup else dc[kind] = lookup end
 					from = next_at
 				end
-			elseif one.marker == SOS then scan(one) end
+			elseif segment.marker == SOS then scan(segment) end
 		end
 
 		-- The new file ----------------------------------------------------------
@@ -417,12 +417,12 @@ return function(memory)
 				for x = 0, across - 1 do
 					for i, component in ipairs(components) do
 						local plane = planes[i] or error(DAMAGED, 0)
-						local wide, tall = blocks(area.width, component.across, step_x), blocks(area.height, component.down, step_y)
+						local width, tall = blocks(area.width, component.across, step_x), blocks(area.height, component.down, step_y)
 						for v = 0, component.down - 1 do
 							for h = 0, component.across - 1 do
 								local column, row = x * component.across + h, y * component.down + v
 								-- A block that is only there to complete a group is empty (A.2.4), so that what was in it isn't in the file.
-								if column < wide and row < tall then add(i, values, place(plane, from_x * component.across + column, from_y * component.down + row)) else add(i, nil, 0) end
+								if column < width and row < tall then add(i, values, place(plane, from_x * component.across + column, from_y * component.down + row)) else add(i, nil, 0) end
 							end
 						end
 					end

@@ -30,11 +30,11 @@ function M.number(s, at, size, is_little)
 	return value
 end
 
-function M.read_byte_range(s, at, count)
-	--: is(s, String); is(at, Number); is(count, Number)
+function M.read_byte_range(s, position, count)
+	--: is(s, String); is(position, Number); is(count, Number)
 	--: returns(String)
-	if at < 1 or count < 0 or at + count - 1 > #s then error(CUT_OFF, 0) end
-	return s:sub(at, at + count - 1)
+	if position < 1 or count < 0 or position + count - 1 > #s then error(CUT_OFF, 0) end
+	return s:sub(position, position + count - 1)
 end
 
 function M.write(value, size, is_little)
@@ -62,7 +62,7 @@ end
 function M.utf16(s, is_little)
 	--: is(s, String); is(is_little, Boolean)
 	--: returns(String)
-	local first, out, at = s:sub(1, 2), {}, 1 --: is(out, List(String))
+	local first, parts, at = s:sub(1, 2), {}, 1 --: is(parts, List(String))
 	if first == "\255\254" or first == "\254\255" then is_little, at = first == "\255\254", 3 end
 	while at + 1 <= #s do
 		local unit = M.number(s, at, 2, is_little)
@@ -74,29 +74,29 @@ function M.utf16(s, is_little)
 				at = at + 2
 			end
 		end
-		out[#out + 1] = utf8.char(unit >= 0xD800 and unit < 0xE000 and 0xFFFD or unit)
+		parts[#parts + 1] = utf8.char(unit >= 0xD800 and unit < 0xE000 and 0xFFFD or unit)
 	end
-	return table.concat(out)
+	return table.concat(parts)
 end
 
 function M.patched(s, patches)
 	--: is(s, String); is(patches, List(Patch))
 	--: returns(String)
-	local sorted, out, at = {}, {}, 1 --: is(sorted, List(Patch)); is(out, List(String))
-	for i, one in ipairs(patches) do sorted[i] = one end
+	local sorted, parts, position = {}, {}, 1 --: is(sorted, List(Patch)); is(parts, List(String))
+	for i, patch in ipairs(patches) do sorted[i] = patch end
 	table.sort(sorted, function(a, b) return a.at < b.at end)
-	for _, one in ipairs(sorted) do
-		if one.at < 1 or one.at + #one.bytes - 1 > #s then error(CUT_OFF, 0) end
-		local bytes = one.bytes
-		if one.at < at then bytes = bytes:sub(at - one.at + 1) else
-			out[#out + 1] = s:sub(at, one.at - 1)
-			at = one.at
+	for _, patch in ipairs(sorted) do
+		if patch.at < 1 or patch.at + #patch.bytes - 1 > #s then error(CUT_OFF, 0) end
+		local bytes = patch.bytes
+		if patch.at < position then bytes = bytes:sub(position - patch.at + 1) else
+			parts[#parts + 1] = s:sub(position, patch.at - 1)
+			position = patch.at
 		end
-		out[#out + 1] = bytes
-		at = at + #bytes
+		parts[#parts + 1] = bytes
+		position = position + #bytes
 	end
-	out[#out + 1] = s:sub(at)
-	return table.concat(out)
+	parts[#parts + 1] = s:sub(position)
+	return table.concat(parts)
 end
 
 -- The pattern matches Base64, base64url and hexadecimal, with line breaks and "/" optionally escaped as in JSON.
@@ -125,15 +125,15 @@ function M.inflater(memory)
 	local new = create_inflate(memory).create_decoder
 	local function inflate(data, most)
 		--: is(data, String); is(most, Number)
-		local decoder, out, size = new(), {}, 0 --: is(out, List(String))
-		local ok, why = decoder:push(data, function(part)
+		local decoder, parts, size = new(), {}, 0 --: is(parts, List(String))
+		local ok, error_message = decoder:push(data, function(part)
 			size = size + #part
 			if size > most then error("it's larger than " .. math.floor(most / 2 ^ 20) .. " MiB after decompression", 0) end
-			out[#out + 1] = part
+			parts[#parts + 1] = part
 		end)
-		if ok then ok, why = decoder:finish() end
-		if not ok then error(why or "it can't be decompressed", 0) end
-		return table.concat(out)
+		if ok then ok, error_message = decoder:finish() end
+		if not ok then error(error_message or "it can't be decompressed", 0) end
+		return table.concat(parts)
 	end
 	--: is(inflate, Inflate)
 	return inflate

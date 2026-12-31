@@ -14,14 +14,14 @@ local memories = require("bind.memory")
 local floor, min = math.floor, math.min
 
 
-local function finish(from, alpha, count, change, to, at, right, is_stored)
+local function finish(from, alpha, count, change, to, offset, right, is_stored)
 	--: is(is_stored, Optional(Boolean))
 	--: is(from, memories.UInt32s)
 	--: is(alpha, Optional(memories.Bytes))
 	--: is(count, Number)
 	--: is(change, Optional(colors.Change))
 	--: is(to, memories.UInt32s)
-	--: is(at, Number)
+	--: is(offset, Number)
 	--: is(right, Number)
 	--: returns()
 	for i = 0, count - 1 do
@@ -37,7 +37,7 @@ local function finish(from, alpha, count, change, to, at, right, is_stored)
 			if a < 255 then r, g, b = floor(r * a / 255 + 0.5), floor(g * a / 255 + 0.5), floor(b * a / 255 + 0.5) end
 			v = a * 2 ^ 24 + r * 65536 + g * 256 + b
 		end
-		to:set(at + i * right, v)
+		to:set(offset + i * right, v)
 	end
 end
 

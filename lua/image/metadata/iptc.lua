@@ -22,20 +22,20 @@ local PREVIEWS, LARGE = { [200] = true, [201] = true, [202] = true }, 1000 --: i
 local function each(s, take)
 	--: is(s, String); is(take, Function({ Number, Number, Number, Number, Number }, {}))
 	--: returns()
-	local at = 1
+	local position = 1
 	for _ = 1, MOST do
-		if at + 4 > #s or s:byte(at) ~= 0x1C then break end
-		local begins, record, field, size = at, s:byte(at + 1) or 0, s:byte(at + 2) or 0, bytes.number(s, at + 3, 2, false)
-		at = at + 5
+		if position + 4 > #s or s:byte(position) ~= 0x1C then break end
+		local begins, record, field, size = position, s:byte(position + 1) or 0, s:byte(position + 2) or 0, bytes.number(s, position + 3, 2, false)
+		position = position + 5
 		-- Above that, these two bytes say how many bytes the size has.
 		if size >= 0x8000 then
-			local wide = size - 0x8000
-			if wide > 4 then error("a field is damaged", 0) end
-			size, at = bytes.number(s, at, wide, false), at + wide
+			local width = size - 0x8000
+			if width > 4 then error("a field is damaged", 0) end
+			size, position = bytes.number(s, position, width, false), position + width
 		end
-		if at + size - 1 > #s then error("a field is damaged", 0) end
-		take(record, field, at, size, begins)
-		at = at + size
+		if position + size - 1 > #s then error("a field is damaged", 0) end
+		take(record, field, position, size, begins)
+		position = position + size
 	end
 end
 
@@ -55,14 +55,14 @@ end
 function M.without_pictures(s, leave)
 	--: is(s, String); is(leave, Function({ String }, {}))
 	--: returns(String)
-	local out = {} --: is(out, List(String))
+	local parts = {} --: is(parts, List(String))
 	each(s, function(record, field, from, size, begins)
 		if record == 2 and PREVIEWS[field] or record > 2 then return leave("preview") end
 		local data = bytes.read_byte_range(s, from, size)
 		if size > LARGE and (record ~= 2 or not NAMES[field] or bytes.has_data(data) or data:find("[%z\1-\8\14-\31]")) then return leave("unknown data") end
-		out[#out + 1] = s:sub(begins, from + size - 1)
+		parts[#parts + 1] = s:sub(begins, from + size - 1)
 	end)
-	return table.concat(out)
+	return table.concat(parts)
 end
 
 function M.entries(fields)
@@ -71,7 +71,7 @@ function M.entries(fields)
 	local numbers, out = {}, {} --: is(numbers, List(Number)); is(out, List(entries.Entry))
 	for one in pairs(fields) do numbers[#numbers + 1] = one end
 	table.sort(numbers)
-	for _, one in ipairs(numbers) do entries.add_text(out, NAMES[one] or "Field 2:" .. one, table.concat(fields[one] or {}, ", ")) end
+	for _, number in ipairs(numbers) do entries.add_text(out, NAMES[number] or "Field 2:" .. number, table.concat(fields[number] or {}, ", ")) end
 	return out
 end
 

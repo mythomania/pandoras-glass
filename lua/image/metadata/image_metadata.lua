@@ -57,29 +57,29 @@ function M.new(o)
 		return container, found
 	end
 	-- Of a file with a flattened image: what its format says, then what every file has. size: of the file, in bytes.
-	local function interpret_packed(read_, why, size)
-		--: is(read_, Optional(flattened_reading.Found)); is(why, Optional(String)); is(size, Number)
+	local function interpret_packed(read_, error_message, size)
+		--: is(read_, Optional(flattened_reading.Found)); is(error_message, Optional(String)); is(size, Number)
 		--: returns(founds.Found, List(entries.Entry), List(property.Property))
 		local found = founds.new(read_ and read_.format.label or "Unknown")
-		if not read_ then founds.fail(found, "File", why or "it can't be read") end
+		if not read_ then founds.fail(found, "File", error_message or "it can't be read") end
 		local facts = read_ and read_.facts
 		for _, problem in ipairs(facts and facts.problems or {}) do founds.fail(found, found.format, problem) end
 		found.width, found.height = facts and facts.width, facts and facts.height
 		local meaning = interpreting.interpret(found, nil, size)
 		local sections = {} --: is(sections, List(entries.Entry))
-		for _, one in ipairs(facts and facts.sections or {}) do sections[#sections + 1] = one end
-		for _, one in ipairs(meaning.sections) do sections[#sections + 1] = one end
+		for _, entry in ipairs(facts and facts.sections or {}) do sections[#sections + 1] = entry end
+		for _, section in ipairs(meaning.sections) do sections[#sections + 1] = section end
 		for _, one in ipairs(facts and facts.properties or {}) do meaning.properties[#meaning.properties + 1] = one end
 		return found, sections, meaning.properties
 	end
-	local function read(s, told)
-		--: is(s, String); is(told, Function({ Read }, {}))
+	local function read(s, callback)
+		--: is(s, String); is(callback, Function({ Read }, {}))
 		--: returns()
 		local packed = o.flattened
 		if packed and packed.begins(s:sub(1, 4096)) then
-			packed.read_facts_of(s, function(read_, why)
-				local found, sections = interpret_packed(read_, why, #s)
-				told({ container = nil, found = found, hidden = nil, sections = sections, contents = {} })
+			packed.read_facts_of(s, function(read_, error_message)
+				local found, sections = interpret_packed(read_, error_message, #s)
+				callback({ container = nil, found = found, hidden = nil, sections = sections, contents = {} })
 			end)
 			return
 		end
@@ -88,14 +88,14 @@ function M.new(o)
 			--: is(hidden, Optional(stealth.Hidden))
 			--: returns()
 			local meaning = interpreting.interpret(found, hidden, #s)
-			told({ container = container, found = found, hidden = hidden, sections = meaning.sections, contents = meaning.contents })
+			callback({ container = container, found = found, hidden = hidden, sections = meaning.sections, contents = meaning.contents })
 		end
 		-- More bits are rounded when the image is decoded, and no known program writes metadata there.
 		local open = o.open
 		if not open or not found.is_lossless or (found.bits or 8) > 8 then return finish(nil) end
-		open({ bytes = s }, function(picture, why)
+		open({ bytes = s }, function(picture, error_message)
 			if not picture then
-				founds.fail(found, "Metadata in the pixels", why or "the image can't be decoded")
+				founds.fail(found, "Metadata in the pixels", error_message or "the image can't be decoded")
 				return finish(nil)
 			end
 			stealth.read(picture, inflate, function(hidden, trouble)
@@ -105,19 +105,19 @@ function M.new(o)
 			end)
 		end)
 	end
-	local function read_properties(file, name, told)
-		--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(List(property.Property))))
+	local function read_properties(file, name, callback)
+		--: is(file, files.File); is(name, Optional(String)); is(callback, results.ResultCallback(Optional(List(property.Property))))
 		if name and kinds.category_id_from_file_name(name) ~= "image" then
-			told(results.success(nil))
+			callback(results.success(nil))
 			return { cancel = function() end }
 		end
 		local packed = o.flattened
 		local function read_packed(with)
 			--: is(with, flattened_reading.Reading)
 			--: returns(results.Operation)
-			return with.read_facts(file, function(read_, why)
-				local _, _, all = interpret_packed(read_, why, file.size_bytes or 0)
-				told(results.success(read_ and all or nil))
+			return with.read_facts(file, function(read_, error_message)
+				local _, _, all = interpret_packed(read_, error_message, file.size_bytes or 0)
+				callback(results.success(read_ and all or nil))
 			end)
 		end
 		-- By its name, or without one by how it begins: a search reads each image, and one more read of each would be felt.
@@ -125,16 +125,16 @@ function M.new(o)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(in_parts(file, function(part)
 			-- Without metadata, the file can still be found by its name.
-			if part.discriminator == "failed" then return told(results.success(nil)) end
-			if part.discriminator ~= "done" then return told(part) end
+			if part.discriminator == "failed" then return callback(results.success(nil)) end
+			if part.discriminator ~= "done" then return callback(part) end
 			local s = part.value
 			if s and packed and packed.begins(s:sub(1, 4096)) then return steps.set_current_operation(read_packed(packed)) end
-			if not s then return told(results.success(nil)) end
+			if not s then return callback(results.success(nil)) end
 			local worked, all = pcall(function()
 				local _, found = found_in(s)
 				return interpreting.interpret(found, nil, #s).properties
 			end)
-			told(results.success(worked and all or nil))
+			callback(results.success(worked and all or nil))
 		end))
 		return steps.operation
 	end

@@ -71,17 +71,17 @@ function M.new(picture, wanted)
 	local most = is_mirrored and MOST / 4 or MOST
 	-- Marks are single pixels, and what is drawn over it has one for each of the picture.
 	local by = (wanted.is_named_nine or over) and 1 or min(1, sqrt(most / (part.width * part.height)))
-	local own = { changes = changes.new(), image = function() return nil end, width = part.width, height = part.height, insets = nil, error_message = nil, release = function() end } --: is(own, BackgroundImage)
+	local background_image = { changes = changes.new(), image = function() return nil end, width = part.width, height = part.height, insets = nil, error_message = nil, release = function() end } --: is(background_image, BackgroundImage)
 	local go_on = nil --: is(go_on, Optional(Function({}, {})))
-	own.image = function()
-		own.changes:read("")
+	background_image.image = function()
+		background_image.changes:read("")
 		-- An animation only goes on while somebody draws it.
 		local next_one = go_on
 		go_on = nil
 		if next_one and not is_over then next_one() end
 		return image
 	end
-	own.release = function()
+	background_image.release = function()
 		if is_over then return end
 		is_over = true
 		local asked, waits, all = request, timer, wanted.timers
@@ -90,12 +90,12 @@ function M.new(picture, wanted)
 	end
 	local function read()
 		local options = { number = number, crop_rectangle = part, size = { width = max(1, floor(part.width * by + 0.5)), height = max(1, floor(part.height * by + 0.5)) }, should_average_pixels = true } --: is(options, pictures.ImageReadOptions)
-		request = picture:read(options, function(got, why)
+		request = picture:read(options, function(got, error_message)
 			request = nil
 			if is_over then return end
 			if not got then
-				own.error_message = why
-				return own.changes:record_change("")
+				background_image.error_message = error_message
+				return background_image.changes:record_change("")
 			end
 			local now = got --: is(now, paints.Image)
 			if over then
@@ -111,7 +111,7 @@ function M.new(picture, wanted)
 				local insets = nine_patch.insets(function(x, y) return marked.px:get(y * marked.w + x) == 0xff000000 end, marked.w, marked.h)
 				if insets then
 					now = without_marks(memory, marked)
-					own.insets, own.width, own.height = insets, part.width - 2, part.height - 2
+					background_image.insets, background_image.width, background_image.height = insets, part.width - 2, part.height - 2
 				end
 			end
 			if is_mirrored then now = mirrored(memory, now) end
@@ -126,11 +126,11 @@ function M.new(picture, wanted)
 					read()
 				end)
 			end end
-			own.changes:record_change("")
+			background_image.changes:record_change("")
 		end)
 	end
 	read()
-	return own
+	return background_image
 end
 
 return M

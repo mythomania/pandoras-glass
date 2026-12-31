@@ -31,9 +31,9 @@ local function value_of(element, name, depth)
 		if list then
 			local texts, sources, is_flat = {}, {}, true --: is(texts, List(String)); is(sources, List(entries.Entry))
 			for i, item in ipairs(xml.children(list, "li", RDF)) do
-				local one, text = value_of(item, tostring(i), depth + 1)
-				if one.entries then is_flat = false end
-				sources[i], texts[i] = one, text
+				local entry, text = value_of(item, tostring(i), depth + 1)
+				if entry.entries then is_flat = false end
+				sources[i], texts[i] = entry, text
 			end
 			local text = table.concat(texts, kind == "Alt" and "\n" or ", ")
 			return is_flat and entries.text(name, text) or entries.group(name, sources), text
@@ -61,8 +61,8 @@ local function open(packet)
 	if packet:sub(1, 2) == "\254\255" or packet:sub(1, 2) == "\255\254" then packet = bytes.utf16(packet, false) end
 	-- The packet can be padded, also with zero bytes.
 	packet = packet:gsub("%z+$", "")
-	local root, why = xml.read(packet)
-	if not root then error("it isn't valid XML (" .. (why or "") .. ")", 0) end
+	local root, error_message = xml.read(packet)
+	if not root then error("it isn't valid XML (" .. (error_message or "") .. ")", 0) end
 	return root
 end
 
@@ -83,9 +83,9 @@ function M.read(packet)
 				xmp.properties[#xmp.properties + 1] = { prefix = PREFIXES[space] or "", name = name, text = text, entry = entries.text(words.split(name), #text > LONG and #text .. " characters" or text:find("^%d%d%d%d%-%d%d%-%d%d") and exif_tags.date(text) or text) }
 			end
 		end
-		for _, one in ipairs(xml.children(about, nil, nil)) do
-			local entry, text = value_of(one, words.split(one.name), 1)
-			xmp.properties[#xmp.properties + 1] = { prefix = PREFIXES[one.space] or "", name = one.name, text = text, entry = entry }
+		for _, element in ipairs(xml.children(about, nil, nil)) do
+			local entry, text = value_of(element, words.split(element.name), 1)
+			xmp.properties[#xmp.properties + 1] = { prefix = PREFIXES[element.space] or "", name = element.name, text = text, entry = entry }
 		end
 	end
 	return xmp
@@ -94,7 +94,7 @@ end
 function M.find_property_text(xmp, wanted)
 	--: is(xmp, Xmp); is(wanted, String)
 	--: returns(Optional(String))
-	for _, one in ipairs(xmp.properties) do if one.prefix .. ":" .. one.name == wanted and one.text ~= "" then return one.text end end
+	for _, property in ipairs(xmp.properties) do if property.prefix .. ":" .. property.name == wanted and property.text ~= "" then return property.text end end
 	return nil
 end
 
@@ -102,7 +102,7 @@ function M.entries(xmp)
 	--: is(xmp, Xmp)
 	--: returns(List(entries.Entry))
 	local out = {} --: is(out, List(entries.Entry))
-	for i, one in ipairs(xmp.properties) do out[i] = one.entry end
+	for i, property in ipairs(xmp.properties) do out[i] = property.entry end
 	return out
 end
 
@@ -151,14 +151,14 @@ function M.cropped(packet, w, h, leave)
 	local new = xml.element("RDF", RDF)
 	local is_empty = true
 	for _, about in ipairs(rdf and xml.children(rdf, "Description", RDF) or {}) do
-		local own = xml.element("Description", RDF)
+		local element = xml.element("Description", RDF)
 		for full, text in pairs(about.attributes) do
 			local space, name = full:match("^{(.*)}(.*)$")
 			local why = space and name and trouble_with(name, space, text)
 			if why then
 				if why ~= "" then leave(why) end
 			else
-				own.attributes[full] = value_of_name(name or full, text)
+				element.attributes[full] = value_of_name(name or full, text)
 				is_empty = is_empty and space == RDF
 			end
 		end
@@ -170,15 +170,15 @@ function M.cropped(packet, w, h, leave)
 				local text = xml.text(one)
 				local changed = value_of_name(one.name, text)
 				if changed ~= text then
-					local other = xml.element(one.name, one.space)
-					xml.append_text(other, changed)
-					one = other
+					local other_element = xml.element(one.name, one.space)
+					xml.append_text(other_element, changed)
+					one = other_element
 				end
-				xml.append_element(own, one)
+				xml.append_element(element, one)
 				is_empty = false
 			end
 		end
-		xml.append_element(new, own)
+		xml.append_element(new, element)
 	end
 	if is_empty then return nil end
 	local meta = xml.element("xmpmeta", "adobe:ns:meta/")

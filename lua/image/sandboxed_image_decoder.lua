@@ -500,21 +500,21 @@ return function(sys)
 			local w = math.min(f.AVFrame_width(frame) - from_x, f.AVFrame_width(whole) - math.max(0, x))
 			local h = math.min(f.AVFrame_height(frame) - from_y, f.AVFrame_height(whole) - math.max(0, y))
 			if w < 1 or h < 1 then return end
-			local source, other = frame, nil
-			--: is(other, Optional(ffmpeg.AVFrame))
+			local source, other_av_frame = frame, nil
+			--: is(other_av_frame, Optional(ffmpeg.AVFrame))
 			if f.AVFrame_format(frame) ~= f.AVFrame_format(whole) then
-				other = frame_like(whole, f.AVFrame_width(frame), f.AVFrame_height(frame), f.AVFrame_format(whole))
+				other_av_frame = frame_like(whole, f.AVFrame_width(frame), f.AVFrame_height(frame), f.AVFrame_format(whole))
 				if f.AVFrame_color_primaries(frame) > f.AVCOL_PRI_SMPTE432 then f.AVFrame_set_color_primaries(frame, f.AVCOL_PRI_UNSPECIFIED) end
-				local ok, reason = f.sws_scale_frame(scaler, other, frame)
+				local ok, reason = f.sws_scale_frame(scaler, other_av_frame, frame)
 				check(ok, "the tiles can't be combined", reason)
-				source = other
+				source = other_av_frame
 			end
 			local from, to = part_of(source, from_x, from_y, w, h), part_of(whole, math.max(0, x), math.max(0, y), w, h)
 			local ok, reason = f.av_frame_copy(to, from)
 			check(ok, "the tiles can't be combined", reason)
 			f.av_frame_free(from)
 			f.av_frame_free(to)
-			if other then f.av_frame_free(other) end
+			if other_av_frame then f.av_frame_free(other_av_frame) end
 		end
 
 		-- The whole picture. `why` is set if a tile is broken or missing: then the background is there.
@@ -630,14 +630,14 @@ return function(sys)
 		end
 
 		-- How often it can be halved while it's decoded and stays at least as large as it's wanted.
-		local function halvings(w, h, wide, high)
+		local function halvings(w, h, width, height)
 			--: is(w, Number)
 			--: is(h, Number)
-			--: is(wide, Number)
-			--: is(high, Number)
+			--: is(width, Number)
+			--: is(height, Number)
 			--: returns(Number)
 			-- Whether it's turned isn't known yet.
-			local by, count = math.max(math.min(wide / w, high / h), math.min(wide / h, high / w)), 0
+			local by, count = math.max(math.min(width / w, height / h), math.min(width / h, height / w)), 0
 			while by > 0 and count < 3 and by <= 0.5 ^ (count + 1) do count = count + 1 end
 			return count
 		end
@@ -667,7 +667,7 @@ return function(sys)
 		local function about(numbers)
 			--: is(numbers, List(Number))
 			--: returns(Optional(List(Number)))
-			local wide, high = numbers[1] or 0, numbers[2] or 0
+			local width, height = numbers[1] or 0, numbers[2] or 0
 			local is_small = numbers[3] == 1
 			local film = nil
 			if is_small then
@@ -688,7 +688,7 @@ return function(sys)
 			local w, h, lowres = 0, 0, 0
 			if id == f.AV_CODEC_ID_MJPEG and #list == 1 then
 				w, h = size_of(track)
-				if w > 0 and h > 0 then lowres = halvings(w, h, wide > 0 and wide or 1, high > 0 and high or 1) end
+				if w > 0 and h > 0 then lowres = halvings(w, h, width > 0 and width or 1, height > 0 and height or 1) end
 			end
 			-- Not for TIFF, whose good files it takes for broken if they say something that FFmpeg doesn't know.
 			local decoder, is_there = first_of(source, lowres, id ~= f.AV_CODEC_ID_TIFF)

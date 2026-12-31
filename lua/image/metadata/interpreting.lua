@@ -34,7 +34,7 @@ M.MOST_COMMON = { "Image generation", "Hidden in the pixels", "Character card", 
 local function says(all, what)
 	--: is(all, All); is(what, String)
 	--: returns()
-	for _, one in ipairs(all.contents) do if one == what then return end end
+	for _, content in ipairs(all.contents) do if content == what then return end end
 	all.contents[#all.contents + 1] = what
 end
 
@@ -59,10 +59,10 @@ local function find_by_prompt(all, list)
 	--: is(all, All); is(list, List(Entry))
 	--: returns()
 	find_by(all, "prompt", entries.find_text(list, "Prompt"))
-	for _, one in ipairs(list) do
-		local inside = one.entries or {} --: is(inside, List(Entry))
-		if one.name:find("^Character %d") then find_by(all, "prompt", entries.find_text(inside, "Prompt")) end
-		if one.name == "Settings" then find_by(all, "model", entries.find_text(inside, "Model")) end
+	for _, entry in ipairs(list) do
+		local inside = entry.entries or {} --: is(inside, List(Entry))
+		if entry.name:find("^Character %d") then find_by(all, "prompt", entries.find_text(inside, "Prompt")) end
+		if entry.name == "Settings" then find_by(all, "model", entries.find_text(inside, "Model")) end
 	end
 end
 
@@ -76,7 +76,7 @@ end
 local function has_prompt(list)
 	--: is(list, List(Entry))
 	--: returns(Boolean)
-	for _, one in ipairs(list) do if one.name == "Prompt" then return true end end
+	for _, entry in ipairs(list) do if entry.name == "Prompt" then return true end end
 	return false
 end
 
@@ -197,12 +197,12 @@ end
 local function join(list, between)
 	--: is(list, List(Optional(String))); is(between, String)
 	--: returns(String)
-	local out = {} --: is(out, List(String))
+	local parts = {} --: is(parts, List(String))
 	for i = 1, 8 do
 		local one = list[i]
-		if one and one ~= "" then out[#out + 1] = one end
+		if one and one ~= "" then parts[#parts + 1] = one end
 	end
-	return table.concat(out, between)
+	return table.concat(parts, between)
 end
 
 local function read_summary(all)
@@ -285,16 +285,16 @@ local function read_rest(all)
 	for _, one in ipairs(all.xmps) do section(all, "XMP", xmps.entries(one)) end
 	for _, one in ipairs(all.iptcs) do section(all, "IPTC", iptc.entries(one)) end
 	local texts, others = {}, {} --: is(texts, List(Entry)); is(others, List(Entry))
-	for _, one in ipairs(all.found.blocks) do
-		if one.kind == "xmp" then says(all, "XMP")
-		elseif one.kind == "iptc" then says(all, "IPTC")
-		elseif one.kind == "icc" then section(all, "Color profile", { entries.text("Name", icc.name(one.bytes) or "Unknown"), entries.text("Size", kilobytes(one.size)) })
-		elseif one.kind == "other" then
-			others[#others + 1] = entries.text(one.name, kilobytes(one.size))
-			says(all, one.name:find("^Thumbnail") and "thumbnail" or one.name:find("C2PA", 1, true) and "Content Credentials" or one.name:find("^Data after") and "data after the image" or "other data")
-		elseif one.kind == "text" and not all.taken[one.name] then
-			texts[#texts + 1] = entries.value(one.name, one.bytes)
-			says(all, one.name == "Comment" and "comment" or "text")
+	for _, block in ipairs(all.found.blocks) do
+		if block.kind == "xmp" then says(all, "XMP")
+		elseif block.kind == "iptc" then says(all, "IPTC")
+		elseif block.kind == "icc" then section(all, "Color profile", { entries.text("Name", icc.name(block.bytes) or "Unknown"), entries.text("Size", kilobytes(block.size)) })
+		elseif block.kind == "other" then
+			others[#others + 1] = entries.text(block.name, kilobytes(block.size))
+			says(all, block.name:find("^Thumbnail") and "thumbnail" or block.name:find("C2PA", 1, true) and "Content Credentials" or block.name:find("^Data after") and "data after the image" or "other data")
+		elseif block.kind == "text" and not all.taken[block.name] then
+			texts[#texts + 1] = entries.value(block.name, block.bytes)
+			says(all, block.name == "Comment" and "comment" or "text")
 		end
 	end
 	section(all, "Text", texts)
@@ -315,20 +315,20 @@ function M.interpret(found, hidden, size)
 	--: is(found, founds.Found); is(hidden, Optional(stealth.Hidden)); is(size, Number)
 	--: returns(Meaning)
 	local all = { found = found, hidden = hidden, size = size, tiffs = {}, xmps = {}, iptcs = {}, fields = {}, taken = {}, taken_tags = {}, contents = {}, sections = {}, properties = {} } --: is(all, All)
-	for _, one in ipairs(found.blocks) do
-		if one.kind == "text" then all.fields[one.name] = all.fields[one.name] or one.bytes
-		elseif one.kind == "exif" then
-			founds.attempt_part(found, one.name, function()
-				local tiff = tiffs.open(one.bytes, found.format == "TIFF")
+	for _, block in ipairs(found.blocks) do
+		if block.kind == "text" then all.fields[block.name] = all.fields[block.name] or block.bytes
+		elseif block.kind == "exif" then
+			founds.attempt_part(found, block.name, function()
+				local tiff = tiffs.open(block.bytes, found.format == "TIFF")
 				all.tiffs[#all.tiffs + 1] = tiff
-				for _, why in ipairs(tiff.problems) do founds.fail(found, one.name, why) end
+				for _, problem in ipairs(tiff.problems) do founds.fail(found, block.name, problem) end
 			end)
-		elseif one.kind == "xmp" then founds.attempt_part(found, one.name, function() all.xmps[#all.xmps + 1] = xmps.read(one.bytes) end)
-		elseif one.kind == "iptc" then founds.attempt_part(found, one.name, function() all.iptcs[#all.iptcs + 1] = iptc.read(one.bytes) end) end
+		elseif block.kind == "xmp" then founds.attempt_part(found, block.name, function() all.xmps[#all.xmps + 1] = xmps.read(block.bytes) end)
+		elseif block.kind == "iptc" then founds.attempt_part(found, block.name, function() all.iptcs[#all.iptcs + 1] = iptc.read(block.bytes) end) end
 	end
 	for _, reader in ipairs(readers) do founds.attempt_part(found, reader.name, function() reader.read(all) end) end
 	local problems, file = {}, {} --: is(problems, List(Entry)); is(file, List(Entry))
-	for i, one in ipairs(found.problems) do problems[i] = entries.text(one.what, one.why) end
+	for i, problem in ipairs(found.problems) do problems[i] = entries.text(problem.what, problem.why) end
 	section(all, "Not read", problems)
 	entries.add_text(file, "Format", found.format)
 	local width, height = found.width, found.height

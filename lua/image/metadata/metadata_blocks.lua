@@ -32,23 +32,23 @@ function M.add_block(found, kind, name, bytes)
 	if #found.blocks >= M.MOST_BLOCKS then error("it has too many parts", 0) end
 	if kind == "iptc" then bytes = bytes:gsub("%z+$", "") end
 	-- Some programs write the same metadata in two places, or the same comment for every frame of a GIF.
-	for _, one in ipairs((kind == "iptc" or kind == "xmp" or kind == "exif" or kind == "text") and found.blocks or {}) do if one.kind == kind and one.bytes == bytes and (kind ~= "text" or one.name == name) then return end end
+	for _, block in ipairs((kind == "iptc" or kind == "xmp" or kind == "exif" or kind == "text") and found.blocks or {}) do if block.kind == kind and block.bytes == bytes and (kind ~= "text" or block.name == name) then return end end
 	found.blocks[#found.blocks + 1] = { kind = kind, name = name, bytes = kind == "other" and "" or bytes, size = #bytes }
 end
 
-function M.fail(found, what, why)
-	--: is(found, Found); is(what, String); is(why, String)
+function M.fail(found, what, error_message)
+	--: is(found, Found); is(what, String); is(error_message, String)
 	--: returns()
-	if #found.problems < 100 then found.problems[#found.problems + 1] = { what = what, why = why } end
+	if #found.problems < 100 then found.problems[#found.problems + 1] = { what = what, why = error_message } end
 end
 
 function M.attempt_part(found, what, f)
 	--: is(found, Found); is(what, String); is(f, Function({}, {}))
 	--: returns()
-	local ok, why = pcall(function()
+	local ok, error_message = pcall(function()
 		f()
 	end)
-	if not ok then M.fail(found, what, why) end
+	if not ok then M.fail(found, what, error_message) end
 end
 
 local IPTC = 0x0404
@@ -57,15 +57,15 @@ local RESOURCES = { [0x0409] = "Thumbnail (Photoshop)", [0x040C] = "Thumbnail (P
 function M.resources(found, s)
 	--: is(found, Found); is(s, String)
 	--: returns()
-	local at = 1
-	while at + 11 <= #s and s:sub(at, at + 3) == "8BIM" do
-		local id, name = bytes_.number(s, at + 4, 2, false), bytes_.number(s, at + 6, 1, false)
+	local position = 1
+	while position + 11 <= #s and s:sub(position, position + 3) == "8BIM" do
+		local id, name = bytes_.number(s, position + 4, 2, false), bytes_.number(s, position + 6, 1, false)
 		-- The name with its length, and the data, are padded to an even size.
-		local size_at = at + 6 + name + 1 + (name + 1) % 2
+		local size_at = position + 6 + name + 1 + (name + 1) % 2
 		local size = bytes_.number(s, size_at, 4, false)
 		local data = bytes_.read_byte_range(s, size_at + 4, size)
 		if id == IPTC then M.add_block(found, "iptc", "IPTC", data) else M.add_block(found, "other", RESOURCES[id] or ("Photoshop resource %d"):format(id), data) end
-		at = size_at + 4 + size + size % 2
+		position = size_at + 4 + size + size % 2
 	end
 end
 

@@ -114,9 +114,9 @@ local EXIF = {
 	[41989] = { label = "Focal length (35 mm equivalent)", format = with(" mm", 0) }, [41990] = { label = "Scene", format = choice({ [0] = "Standard", "Landscape", "Portrait", "Night" }) }, [41991] = { label = "Gain", format = choice({ [0] = "None", "Low gain up", "High gain up", "Low gain down", "High gain down" }) },
 	[41992] = { label = "Contrast", format = choice({ [0] = "Normal", "Soft", "Hard" }) }, [41993] = { label = "Saturation", format = LEVELS }, [41994] = { label = "Sharpness", format = choice({ [0] = "Normal", "Soft", "Hard" }) }, [41996] = { label = "Subject distance range", format = choice({ [0] = "Unknown", "Macro", "Close", "Distant" }) },
 	[42016] = { label = "Image ID" }, [42032] = { label = "Camera owner" }, [42033] = { label = "Camera serial number" }, [42034] = { label = "Lens specification", format = function(v)
-		local least, most, wide, long = v[1] or 0, v[2] or 0, v[3] or 0, v[4] or 0
+		local least, most, width, long = v[1] or 0, v[2] or 0, v[3] or 0, v[4] or 0
 		local out = round(least, 1) .. (most ~= least and "–" .. round(most, 1) or "") .. " mm"
-		if wide > 0 then out = out .. " f/" .. round(wide, 1) .. (long > wide and "–" .. round(long, 1) or "") end
+		if width > 0 then out = out .. " f/" .. round(width, 1) .. (long > width and "–" .. round(long, 1) or "") end
 		return out
 	end }, [42035] = { label = "Lens maker" }, [42036] = { label = "Lens" }, [42037] = { label = "Lens serial number" }, [42038] = { label = "Image title" }, [42039] = { label = "Photographer" }, [42080] = { label = "Composite image", format = choice({ [0] = "Unknown", "No", "Yes", "Yes, when taken" }) }, [42240] = { label = "Gamma" },
 } --: is(EXIF, Map(Number, About))
@@ -212,16 +212,16 @@ function M.value(tiff, list, tag)
 		local text = tiffs.text(tiff, tag):gsub("%z+$", "")
 		return not text:find("[%z\1-\8\11\12\14-\31\127-\255]") and text ~= "" and text or nil
 	end
-	local all, out = tiffs.numbers(tiff, tag), {} --: is(out, List(String))
+	local all, parts = tiffs.numbers(tiff, tag), {} --: is(parts, List(String))
 	if #all == 0 then return nil end
 	if format then return format(all) end
 	if is == "components" then
 		local names = { "Y", "Cb", "Cr", "R", "G", "B" } --: is(names, List(String))
-		for _, one in ipairs(all) do out[#out + 1] = names[one] end
-		return table.concat(out, " ")
+		for _, one in ipairs(all) do parts[#parts + 1] = names[one] end
+		return table.concat(parts, " ")
 	end
-	for i = 1, math.min(#all, MOST_VALUES) do out[i] = round(all[i] or 0, 6) end
-	return table.concat(out, is == "bytes" and "." or ", ") .. (#all > MOST_VALUES and ", … (" .. #all .. " values)" or "")
+	for i = 1, math.min(#all, MOST_VALUES) do parts[i] = round(all[i] or 0, 6) end
+	return table.concat(parts, is == "bytes" and "." or ", ") .. (#all > MOST_VALUES and ", … (" .. #all .. " values)" or "")
 end
 
 return M

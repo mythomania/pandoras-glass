@@ -112,8 +112,8 @@ function M.new(o)
 		local name = steps.name(tile)
 		for _, one in ipairs(wanted) do
 			local is_its, is_all = false, true
-			for _, other in ipairs(one.tiles) do
-				local its_name = steps.name(other)
+			for _, other_tile in ipairs(one.tiles) do
+				local its_name = steps.name(other_tile)
 				if its_name == name then is_its = true end
 				if not kept[its_name] and not failed[its_name] then is_all = false end
 			end
@@ -137,11 +137,11 @@ function M.new(o)
 		local one = { name = name, stop = function() stop_it() end, is_over = false }
 		--: is(one, Getting)
 		getting[#getting + 1] = one
-		stop_it = source.fetch_tile(tile, function(image, trouble)
+		stop_it = source.fetch_tile(tile, function(image, error_message)
 			if one.is_over then return end
 			one.is_over = true
 			for i = #getting, 1, -1 do if getting[i] == one then table.remove(getting, i) end end
-			why = trouble
+			why = error_message
 			if image then
 				room.clock = room.clock + 1
 				local held = { cost = source.bytes(tile), used = room.clock, is_wanted = function() return tile.mipmap_level == last and tile.number == 0 or is_wanted(name) end, forget = function()
@@ -231,10 +231,10 @@ function M.viewer(o)
 	--: is(who, Who)
 	--: is(shown, Optional(Number))
 	local w, h, last, finest = of.width, of.height, of.coarsest_level, of.finest
-	local function in_sight(step, seen, number)
-		--: is(step, Number); is(seen, Box); is(number, Number)
+	local function in_sight(step, visible_box, number)
+		--: is(step, Number); is(visible_box, Box); is(number, Number)
 		--: returns(List(Tile))
-		return steps.in_sight(w, h, step, seen, number)
+		return steps.in_sight(w, h, step, visible_box, number)
 	end
 	local function has_all(tiles)
 		--: is(tiles, List(Tile))
@@ -284,29 +284,29 @@ function M.viewer(o)
 			if add(pieces, coarser, box) then return end
 		end
 	end
-	local function step_for(seen, scale, number)
-		--: is(seen, Box)
+	local function step_for(visible_box, scale, number)
+		--: is(visible_box, Box)
 		--: is(scale, Number)
 		--: is(number, Number)
 		--: returns(Number)
 		local share = o.share()
 		local step = steps.enough(last, scale, share, finest)
-		if not o.is_remote or has_all(in_sight(step, seen, number)) then return step end
+		if not o.is_remote or has_all(in_sight(step, visible_box, number)) then return step end
 		-- What is there already costs nothing.
-		if step > finest and has_all(in_sight(step - 1, seen, number)) then return step - 1 end
+		if step > finest and has_all(in_sight(step - 1, visible_box, number)) then return step - 1 end
 		local coarser = share < 1 and steps.enough(last, scale, share * KEEPS, finest) or step
-		return coarser > step and has_all(in_sight(coarser, seen, number)) and coarser or step
+		return coarser > step and has_all(in_sight(coarser, visible_box, number)) and coarser or step
 	end
 
-	local function look(seen, scale, number, is_moving, ahead)
+	local function look(visible_box, scale, number, is_moving, ahead)
 		--: is(ahead, Optional(Number))
-		--: is(seen, Box)
+		--: is(visible_box, Box)
 		--: is(scale, Number)
 		--: is(number, Number)
 		--: is(is_moving, Boolean)
 		--: returns(List(Piece(I)), Boolean)
-		local step = step_for(seen, scale, number)
-		local tiles, wanted = in_sight(step, seen, number), {}
+		local step = step_for(visible_box, scale, number)
+		local tiles, wanted = in_sight(step, visible_box, number), {}
 		--: is(wanted, List(Tile))
 		local is_all = has_all(tiles)
 		-- Something to see comes first.
@@ -317,18 +317,18 @@ function M.viewer(o)
 		local later = {} --: is(later, List(Tile))
 		if #tiles > 0 then
 			for i = 1, min(ahead or 0, of.count - 1) do
-				for _, tile in ipairs(in_sight(step, seen, (number + i) % of.count)) do later[#later + 1] = tile end
+				for _, tile in ipairs(in_sight(step, visible_box, (number + i) % of.count)) do later[#later + 1] = tile end
 			end
 		end
 		-- What is beside the current picture of an animation is out of date before anybody gets there.
 		if not o.is_remote and of.count == 1 and #tiles > 0 then
-			local x, y = seen.w * BESIDE, seen.h * BESIDE
-			local more = { x = seen.x - x, y = seen.y - y, w = seen.w + 2 * x, h = seen.h + 2 * y }
+			local x, y = visible_box.w * BESIDE, visible_box.h * BESIDE
+			local more = { x = visible_box.x - x, y = visible_box.y - y, w = visible_box.w + 2 * x, h = visible_box.h + 2 * y }
 			--: is(more, Box)
 			local around = in_sight(step, more, number)
 			for _, tile in ipairs(around) do wanted[#wanted + 1] = tile end
 			if is_all and step > finest and has_all(around) then
-				local middle = { x = seen.x + x / 2, y = seen.y + y / 2, w = max(1, seen.w - x), h = max(1, seen.h - y) }
+				local middle = { x = visible_box.x + x / 2, y = visible_box.y + y / 2, w = max(1, visible_box.w - x), h = max(1, visible_box.h - y) }
 				--: is(middle, Box)
 				for _, tile in ipairs(in_sight(step - 1, middle, number)) do wanted[#wanted + 1] = tile end
 			end
@@ -337,7 +337,7 @@ function M.viewer(o)
 		if is_all or shown == nil or of.count == 1 then shown = number end
 		local pieces = {}
 		--: is(pieces, List(Piece(I)))
-		for _, tile in ipairs(in_sight(step, seen, shown or number)) do put(pieces, tile) end
+		for _, tile in ipairs(in_sight(step, visible_box, shown or number)) do put(pieces, tile) end
 		return pieces, is_all
 	end
 	return { select_tiles = look, release = function() of.want(who, {}) end }

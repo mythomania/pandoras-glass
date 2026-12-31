@@ -39,20 +39,20 @@ function M.open(s, is_file)
 	local is_little = order == "II*\0"
 	local tiff = { bytes = s, is_little = is_little, lists = {}, problems = {} } --: is(tiff, Tiff)
 	local seen = {} --: is(seen, Set(Number))
-	local function read_list(at, name, from)
-		--: is(at, Number); is(name, String); is(from, Optional(Tag))
+	local function read_list(index, name, from)
+		--: is(index, Number); is(name, String); is(from, Optional(Tag))
 		--: returns(Number)
 		-- Damaged and malicious files can have circles.
-		if seen[at] or #tiff.lists >= MOST_LISTS then return 0 end
-		seen[at] = true
-		local count = number(s, at, 2, is_little)
+		if seen[index] or #tiff.lists >= MOST_LISTS then return 0 end
+		seen[index] = true
+		local count = number(s, index, 2, is_little)
 		if count > MOST_TAGS then error("too many tags", 0) end
-		local new = { name = name, at = at, end_at = at + 2 + count * 12, tags = {}, from = from } --: is(new, List_)
+		local new = { name = name, at = index, end_at = index + 2 + count * 12, tags = {}, from = from } --: is(new, List_)
 		local lists, place = tiff.lists, #tiff.lists + 1
 		lists[place] = new
 		local list = lists[place]
 		for i = 0, count - 1 do
-			local entry_at = at + 2 + i * 12
+			local entry_at = index + 2 + i * 12
 			local kind, amount = number(s, entry_at + 2, 2, is_little), number(s, entry_at + 4, 4, is_little)
 			local size = (SIZES[kind] or 0) * amount
 			local tag = { number = number(s, entry_at, 2, is_little), kind = kind, count = amount, size = size, at = entry_at + 8, entry_at = entry_at } --: is(tag, Tag)
@@ -64,10 +64,10 @@ function M.open(s, is_file)
 			if inside and (tag.kind == 4 or tag.kind == 13) then
 				for i = 0, math.min(tag.count, MOST_LISTS) - 1 do
 					local why = nil --: is(why, Optional(String))
-					local worked, trouble = pcall(function() read_list(number(s, tag.at + i * 4, 4, is_little) + 1, inside, tag) end)
+					local worked, error_message = pcall(function() read_list(number(s, tag.at + i * 4, 4, is_little) + 1, inside, tag) end)
 					if not worked then
-						why = trouble
-						tiff.problems[#tiff.problems + 1] = inside .. ": " .. trouble
+						why = error_message
+						tiff.problems[#tiff.problems + 1] = inside .. ": " .. error_message
 					end
 				end
 			end
@@ -218,13 +218,13 @@ function M.create_removal_patches(tiff, drops)
 	table.sort(gone, by_place)
 	table.sort(kept, by_place)
 	local next_kept, most = 1, 0
-	for _, one in ipairs(gone) do
-		while kept[next_kept] and kept[next_kept].from <= one.to do
+	for _, range in ipairs(gone) do
+		while kept[next_kept] and kept[next_kept].from <= range.to do
 			most = math.max(most, kept[next_kept].to)
 			next_kept = next_kept + 1
 		end
-		if most >= one.from then error("metadata and image data overlap", 0) end
-		patches[#patches + 1] = { at = one.from, bytes = ("\0"):rep(one.to - one.from + 1) }
+		if most >= range.from then error("metadata and image data overlap", 0) end
+		patches[#patches + 1] = { at = range.from, bytes = ("\0"):rep(range.to - range.from + 1) }
 	end
 	return patches
 end

@@ -32,14 +32,14 @@ return function(memory)
 	local function codes(huffman)
 		--: is(huffman, Huffman)
 		--: returns(Codes)
-		local all, code, at = { code = memory.Int32s(256), length = memory.Int32s(256) }, 0, 1
+		local all, code, position = { code = memory.Int32s(256), length = memory.Int32s(256) }, 0, 1
 		--: is(all, Codes)
 		for length = 1, 16 do
 			for _ = 1, huffman.counts:byte(length) or 0 do
-				local symbol = huffman.symbols:byte(at) or 0
+				local symbol = huffman.symbols:byte(position) or 0
 				all.code:set(symbol, code)
 				all.length:set(symbol, length)
-				code, at = code + 1, at + 1
+				code, position = code + 1, position + 1
 			end
 			code = code * 2
 		end
@@ -66,9 +66,9 @@ return function(memory)
 	local function digits(list)
 		--: is(list, List(Number))
 		--: returns(String)
-		local out = {} --: is(out, List(String))
-		for i, n in ipairs(list) do out[i] = string.char(n) end
-		return table.concat(out)
+		local parts = {} --: is(parts, List(String))
+		for i, n in ipairs(list) do parts[i] = string.char(n) end
+		return table.concat(parts)
 	end
 
 	return function(image, pause)
@@ -78,16 +78,16 @@ return function(memory)
 		if w < 1 or h < 1 or w > 65535 or h > 65535 then error("JPEG files can't have this size", 0) end
 		-- The colors have half the size, so 16 by 16 pixels are 6 blocks.
 		local across, down = floor((w + 15) / 16), floor((h + 15) / 16)
-		local wide, high = across * 16, down * 16
-		local light, blue, red = memory.Floats(wide * high), memory.Floats(wide * high / 4), memory.Floats(wide * high / 4)
-		for y = 0, high - 1 do
-			for x = 0, wide - 1 do
+		local width, height = across * 16, down * 16
+		local light, blue, red = memory.Floats(width * height), memory.Floats(width * height / 4), memory.Floats(width * height / 4)
+		for y = 0, height - 1 do
+			for x = 0, width - 1 do
 				local v = px:get(min(y, h - 1) * w + min(x, w - 1))
 				local r, g, b = band(rshift(v, 16), 255), band(rshift(v, 8), 255), band(v, 255)
-				light:set(y * wide + x, 0.299 * r + 0.587 * g + 0.114 * b - 128)
-				local at = floor(y / 2) * wide / 2 + floor(x / 2)
-				blue:set(at, blue:get(at) + (-0.168736 * r - 0.331264 * g + 0.5 * b) / 4)
-				red:set(at, red:get(at) + (0.5 * r - 0.418688 * g - 0.081312 * b) / 4)
+				light:set(y * width + x, 0.299 * r + 0.587 * g + 0.114 * b - 128)
+				local offset = floor(y / 2) * width / 2 + floor(x / 2)
+				blue:set(offset, blue:get(offset) + (-0.168736 * r - 0.331264 * g + 0.5 * b) / 4)
+				red:set(offset, red:get(offset) + (0.5 * r - 0.418688 * g - 0.081312 * b) / 4)
 			end
 			if pause and y % 16 == 15 then pause() end
 		end
@@ -158,9 +158,9 @@ return function(memory)
 		local last_light, last_blue, last_red = 0, 0, 0
 		for y = 0, down - 1 do
 			for x = 0, across - 1 do
-				for i = 0, 3 do last_light = put_block(light, wide, x * 16 + i % 2 * 8, y * 16 + floor(i / 2) * 8, light_divisors, light_dc, light_ac, last_light) end
-				last_blue = put_block(blue, wide / 2, x * 8, y * 8, color_divisors, color_dc, color_ac, last_blue)
-				last_red = put_block(red, wide / 2, x * 8, y * 8, color_divisors, color_dc, color_ac, last_red)
+				for i = 0, 3 do last_light = put_block(light, width, x * 16 + i % 2 * 8, y * 16 + floor(i / 2) * 8, light_divisors, light_dc, light_ac, last_light) end
+				last_blue = put_block(blue, width / 2, x * 8, y * 8, color_divisors, color_dc, color_ac, last_blue)
+				last_red = put_block(red, width / 2, x * 8, y * 8, color_divisors, color_dc, color_ac, last_red)
 			end
 			if pause then pause() end
 		end

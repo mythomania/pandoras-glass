@@ -147,12 +147,12 @@ return function(read)
 			elseif box.kind == "imir" then
 				if number(whole, from, 1) % 2 == 1 then left, right = right, left else top, bottom = bottom, top end
 			elseif box.kind == "clap" then
-				local wide, wide_by, high, high_by = signed(whole, from), signed(whole, from + 4), signed(whole, from + 8), signed(whole, from + 12)
+				local width, wide_by, height, high_by = signed(whole, from), signed(whole, from + 4), signed(whole, from + 8), signed(whole, from + 12)
 				local x, x_by, y, y_by = signed(whole, from + 16), signed(whole, from + 20), signed(whole, from + 24), signed(whole, from + 28)
-				if wide > 0 and wide_by > 0 and high > 0 and high_by > 0 and x_by > 0 and y_by > 0 then
+				if width > 0 and wide_by > 0 and height > 0 and high_by > 0 and x_by > 0 and y_by > 0 then
 					-- x and y: how far the middle of what is shown is from the middle of the picture.
-					local a, b = (w - wide / wide_by) / 2 + x / x_by, (h - high / high_by) / 2 + y / y_by
-					local c, d = w - wide / wide_by - a, h - high / high_by - b
+					local a, b = (w - width / wide_by) / 2 + x / x_by, (h - height / high_by) / 2 + y / y_by
+					local c, d = w - width / wide_by - a, h - height / high_by - b
 					-- More than there is isn't cut, as FFmpeg does it, too.
 					if a >= 0 and b >= 0 and c >= 0 and d >= 0 then
 						a, b, c, d = math.floor(a), math.floor(b), math.floor(c), math.floor(d)

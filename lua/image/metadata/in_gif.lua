@@ -20,10 +20,10 @@ local AFTER_XMP = 258
 local function parts_of(s, failed)
 	--: is(s, String); is(failed, Optional(Function({ String }, {})))
 	--: returns(List(Part), Number)
-	local out = {} --: is(out, List(Part))
+	local parts = {} --: is(parts, List(Part))
 	local flags = number(s, 11, 1, true)
 	local at = 14 + (flags >= 128 and 3 * 2 ^ (flags % 8 + 1) or 0)
-	out[1] = { kind = 0, at = 1, data = 1, to = at - 1 }
+	parts[1] = { kind = 0, at = 1, data = 1, to = at - 1 }
 	local function after_blocks(from)
 		--: is(from, Number)
 		--: returns(Number)
@@ -33,42 +33,42 @@ local function parts_of(s, failed)
 			if size == 0 then return from end
 		end
 	end
-	local worked, why = pcall(function()
+	local worked, error_message = pcall(function()
 		while true do
 			local kind = number(s, at, 1, true)
 			if kind == TRAILER then
-				out[#out + 1] = { kind = 0, at = at, data = at, to = at }
+				parts[#parts + 1] = { kind = 0, at = at, data = at, to = at }
 				at = at + 1
 				return
 			elseif kind == EXTENSION then
 				local to = after_blocks(at + 2)
-				out[#out + 1] = { kind = number(s, at + 1, 1, true), at = at, data = at + 2, to = to - 1 }
+				parts[#parts + 1] = { kind = number(s, at + 1, 1, true), at = at, data = at + 2, to = to - 1 }
 				at = to
 			elseif kind == IMAGE then
 				local own = number(s, at + 9, 1, true)
 				local to = after_blocks(at + 10 + (own >= 128 and 3 * 2 ^ (own % 8 + 1) or 0) + 1)
-				out[#out + 1] = { kind = 0, at = at, data = at, to = to - 1 }
+				parts[#parts + 1] = { kind = 0, at = at, data = at, to = to - 1 }
 				at = to
 			else error("there is something unknown in it", 0) end
 		end
 	end)
 	if not worked then
-		if not failed then error(why, 0) end
-		failed(why)
+		if not failed then error(error_message, 0) end
+		failed(error_message)
 		at = #s + 1
 	end
-	return out, at
+	return parts, at
 end
 
-local function joined(s, at)
-	--: is(s, String); is(at, Number)
+local function joined(s, position)
+	--: is(s, String); is(position, Number)
 	--: returns(String)
-	local out = {} --: is(out, List(String))
+	local parts = {} --: is(parts, List(String))
 	while true do
-		local size = number(s, at, 1, true)
-		if size == 0 then return table.concat(out) end
-		out[#out + 1] = s:sub(at + 1, at + size)
-		at = at + 1 + size
+		local size = number(s, position, 1, true)
+		if size == 0 then return table.concat(parts) end
+		parts[#parts + 1] = s:sub(position + 1, position + size)
+		position = position + 1 + size
 	end
 end
 
@@ -76,14 +76,14 @@ function M.read(s, found)
 	--: is(s, String); is(found, founds.Found)
 	--: returns()
 	found.width, found.height = number(s, 7, 2, true), number(s, 9, 2, true)
-	local all, ends = parts_of(s, function(why) founds.fail(found, "File", why) end)
-	for _, one in ipairs(all) do
-		if one.kind == COMMENT then founds.add_block(found, "text", "Comment", bytes.text(joined(s, one.data)))
-		elseif one.kind == APPLICATION then
-			local name = s:sub(one.data + 1, one.data + 11)
-			if name == "XMP DataXMP" then founds.add_block(found, "xmp", "XMP", s:sub(one.data + 12, one.to - AFTER_XMP))
-			elseif name == "ICCRGBG1012" then founds.add_block(found, "icc", "Color profile", joined(s, one.data + 12))
-			elseif not NEEDED[name] then founds.add_block(found, "other", "Extension " .. bytes.text((name:gsub("%c", "?"))), s:sub(one.data, one.to)) end
+	local all, ends = parts_of(s, function(error_message) founds.fail(found, "File", error_message) end)
+	for _, part in ipairs(all) do
+		if part.kind == COMMENT then founds.add_block(found, "text", "Comment", bytes.text(joined(s, part.data)))
+		elseif part.kind == APPLICATION then
+			local name = s:sub(part.data + 1, part.data + 11)
+			if name == "XMP DataXMP" then founds.add_block(found, "xmp", "XMP", s:sub(part.data + 12, part.to - AFTER_XMP))
+			elseif name == "ICCRGBG1012" then founds.add_block(found, "icc", "Color profile", joined(s, part.data + 12))
+			elseif not NEEDED[name] then founds.add_block(found, "other", "Extension " .. bytes.text((name:gsub("%c", "?"))), s:sub(part.data, part.to)) end
 		end
 	end
 	if ends <= #s then founds.add_block(found, "other", "Data after the image", s:sub(ends)) end
@@ -92,12 +92,12 @@ end
 function M.remove_metadata(s)
 	--: is(s, String)
 	--: returns(String)
-	local out = {} --: is(out, List(String))
-	for _, one in ipairs((parts_of(s, nil))) do
-		if one.kind == COMMENT or one.kind == APPLICATION and not NEEDED[s:sub(one.data + 1, one.data + 11)] then continue end
-		out[#out + 1] = s:sub(one.at, one.to)
+	local parts = {} --: is(parts, List(String))
+	for _, part in ipairs((parts_of(s, nil))) do
+		if part.kind == COMMENT or part.kind == APPLICATION and not NEEDED[s:sub(part.data + 1, part.data + 11)] then continue end
+		parts[#parts + 1] = s:sub(part.at, part.to)
 	end
-	return table.concat(out)
+	return table.concat(parts)
 end
 
 return M

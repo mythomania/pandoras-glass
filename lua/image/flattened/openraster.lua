@@ -15,21 +15,21 @@ local function list_layers(stack, count)
 	--: is(stack, Element); is(count, krita.Count)
 	--: returns(List(Entry))
 	local out = {} --: is(out, List(Entry))
-	for _, one in ipairs(xml.children(stack, nil, nil)) do
-		if one.name ~= "layer" and one.name ~= "stack" then continue end
+	for _, element in ipairs(xml.children(stack, nil, nil)) do
+		if element.name ~= "layer" and element.name ~= "stack" then continue end
 		if count.left <= 0 then
 			count.more = count.more + 1
 			continue
 		end
 		count.left = count.left - 1
-		local own = one.attributes
-		local name, kind = own.name or "", one.name == "stack" and "Group" or "Layer"
+		local own = element.attributes
+		local name, kind = own.name or "", element.name == "stack" and "Group" or "Layer"
 		local rest = krita.describe("", own.visibility ~= "hidden", tonumber(own.opacity or "") or 1, own["composite-op"] or "svg:src-over"):sub(#" · " + 1)
 		if name == "" then name = "(unnamed)" end
-		if one.name == "layer" then
+		if element.name == "layer" then
 			out[#out + 1] = entries.text(name, kind .. " · " .. rest)
 		else
-			local inside = list_layers(one, count)
+			local inside = list_layers(element, count)
 			table.insert(inside, 1, entries.text(kind, rest))
 			out[#out + 1] = entries.group(name, inside)
 		end

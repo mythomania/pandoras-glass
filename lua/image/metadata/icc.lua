@@ -17,9 +17,9 @@ function M.name(s)
 	local number, part = bytes.number, bytes.read_byte_range
 	local worked, name = pcall(function()
 		for i = 0, math.min(MOST_TAGS, number(s, 129, 4, false)) - 1 do
-			local at = 133 + i * 12
-			if s:sub(at, at + 3) ~= "desc" then continue end
-			local from = number(s, at + 4, 4, false) + 1
+			local position = 133 + i * 12
+			if s:sub(position, position + 3) ~= "desc" then continue end
+			local from = number(s, position + 4, 4, false) + 1
 			local kind = part(s, from, 4)
 			if kind == "desc" then return bytes.text((part(s, from + 12, number(s, from + 8, 4, false)):gsub("%z.*$", ""))) end
 			if kind ~= "mluc" then return nil end
@@ -53,9 +53,9 @@ function M.chunk(profile)
 		a = (a + (profile:byte(i) or 0)) % 65521
 		b = (b + a) % 65521
 	end
-	for at = 1, #profile, 65535 do
-		local part = profile:sub(at, at + 65534)
-		parts[#parts + 1] = (at + 65535 > #profile and "\1" or "\0") .. bytes.write(#part, 2, true) .. bytes.write(65535 - #part, 2, true) .. part
+	for position = 1, #profile, 65535 do
+		local part = profile:sub(position, position + 65534)
+		parts[#parts + 1] = (position + 65535 > #profile and "\1" or "\0") .. bytes.write(#part, 2, true) .. bytes.write(65535 - #part, 2, true) .. part
 	end
 	return { chunk_type = "iCCP", data = "ICC profile\0\0\120\1" .. table.concat(parts) .. bytes.write(b, 2, false) .. bytes.write(a, 2, false) }
 end

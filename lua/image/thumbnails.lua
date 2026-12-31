@@ -42,11 +42,11 @@ local A_DAY = 86400
 -- What a program adds of its own begins with X- (the standard, 5.2): width, height, how many pictures, and whether it has alpha.
 local OF_PICTURE = "X-Picture::Known"
 
-local function four(bytes, at)
+local function four(bytes, position)
 	--: is(bytes, String)
-	--: is(at, Number)
+	--: is(position, Number)
 	--: returns(Optional(Number))
-	local a, b, c, d = bytes:byte(at, at + 3)
+	local a, b, c, d = bytes:byte(position, position + 3)
 	return a and b and c and d and a * 2 ^ 24 + b * 65536 + c * 256 + d or nil
 end
 
@@ -72,12 +72,12 @@ function M.new(o)
 		--: returns(Map(String, String))
 		local out = {} --: is(out, Map(String, String))
 		if bytes:sub(1, 8) ~= "\137PNG\r\n\26\n" then return out end
-		local at = 9
+		local position = 9
 		while true do
-			local count, kind = four(bytes, at), bytes:sub(at + 4, at + 7)
-			if not count or kind == "IDAT" or kind == "IEND" or at + 11 + count > #bytes then return out end
+			local count, kind = four(bytes, position), bytes:sub(position + 4, position + 7)
+			if not count or kind == "IDAT" or kind == "IEND" or position + 11 + count > #bytes then return out end
 			if (kind == "tEXt" or kind == "zTXt") and count <= MOST_TEXT then
-				local name, text = bytes:sub(at + 8, at + 7 + count):match("^([^%z]+)%z(.*)$")
+				local name, text = bytes:sub(position + 8, position + 7 + count):match("^([^%z]+)%z(.*)$")
 				if name and text and kind == "zTXt" then
 					local parts, size, decoder = {}, 0, unpacker.create_decoder()
 					--: is(parts, List(String)); is(size, Number)
@@ -89,7 +89,7 @@ function M.new(o)
 				end
 				if name and text then out[name] = text end
 			end
-			at = at + 12 + count
+			position = position + 12 + count
 		end
 	end
 
@@ -122,15 +122,15 @@ function M.new(o)
 		-- Without what is said twice. What is written later goes to the end of the same file.
 		local new = o.private_folder_path .. "/made.new"
 		if files.status(new) then files.remove(new) end
-		local ok, why = files.make_private(o.private_folder_path)
+		local ok, error_message = files.make_private(o.private_folder_path)
 		local file = nil --: is(file, Optional(on_disk.File))
-		if ok then file, why = files.create(new) end
+		if ok then file, error_message = files.create(new) end
 		if file then
-			ok, why = file:write(o.memory.view(table.concat(lines)))
-			if ok then ok, why = files.rename(new, o.private_folder_path .. "/made") end
+			ok, error_message = file:write(o.memory.view(table.concat(lines)))
+			if ok then ok, error_message = files.rename(new, o.private_folder_path .. "/made") end
 			if ok then list = file else file:close() end
 		end
-		if not list then o.log("can't save the list of our thumbnails: " .. tostring(why)) end
+		if not list then o.log("can't save the list of our thumbnails: " .. tostring(error_message)) end
 		return out
 	end
 	local function note(name, own)
@@ -219,30 +219,30 @@ function M.new(o)
 		if not disk then return end
 		count = count + 1
 		-- Each of them, as the standard asks for: what make_private makes on the way there others can look into.
-		local ok, why = files.make_private(root)
-		if ok and folder == failed_in then ok, why = files.make_private(root .. "/fail") end
-		if ok then ok, why = files.make_private(root .. "/" .. folder) end
+		local ok, error_message = files.make_private(root)
+		if ok and folder == failed_in then ok, error_message = files.make_private(root .. "/fail") end
+		if ok then ok, error_message = files.make_private(root .. "/" .. folder) end
 		local new, file = ("%s/%s/%s-%d-%s"):format(root, folder, o.name, count, name), nil
 		--: is(file, Optional(on_disk.File))
 		if ok then
 			if files.status(new) then files.remove(new) end
-			file, why = files.create(new)
+			file, error_message = files.create(new)
 		end
 		if file then
-			ok, why = file:write(o.memory.view(bytes))
+			ok, error_message = file:write(o.memory.view(bytes))
 			file:close()
-			if ok then ok, why = files.rename(new, root .. "/" .. folder .. "/" .. name) end
+			if ok then ok, error_message = files.rename(new, root .. "/" .. folder .. "/" .. name) end
 			if not ok then files.remove(new) end
 		end
-		if not file or not ok then return o.log("can't save a thumbnail: " .. tostring(why)) end
+		if not file or not ok then return o.log("can't save a thumbnail: " .. tostring(error_message)) end
 		note(folder .. "/" .. name, { bytes = #bytes, seen_at = o.now_unix_seconds(), disk = disk })
 		make_room(folder .. "/" .. name)
 	end
 
-	local function find(path, side, told)
+	local function find(path, side, callback)
 		--: is(path, String)
 		--: is(side, Number)
-		--: is(told, Function({ looks.Found }, {}))
+		--: is(callback, Function({ looks.Found }, {}))
 		--: returns()
 		local size = SIZES[#SIZES]
 		for i = #SIZES, 1, -1 do
@@ -252,7 +252,7 @@ function M.new(o)
 		local folder, own_side = size and size.name or "xx-large", size and size.side or 1024
 		local status = files.stat(path)
 		-- The standard: of what is in these folders, none are made.
-		if not status or path:sub(1, #root + 1) == root .. "/" or path:sub(1, 1) ~= "/" then return told({ bytes = nil, known = nil, has_failed = false, side = own_side, keep = nil }) end
+		if not status or path:sub(1, #root + 1) == root .. "/" or path:sub(1, 1) ~= "/" then return callback({ bytes = nil, known = nil, has_failed = false, side = own_side, keep = nil }) end
 		local address, changed_at, bytes_count = M.address(path), ("%d"):format(status.mtime), ("%d"):format(status.size)
 		local name = hash.hex_from_bytes(hash.md5(address)) .. ".png"
 		local known_of = nil --: is(known_of, Optional(pictures.ImageInfo))
@@ -275,8 +275,8 @@ function M.new(o)
 		end
 		local bytes = nil --: is(bytes, Optional(String))
 		for _, one in ipairs(SIZES) do if one.side >= side * SHARE then bytes = bytes or at(one.name) end end
-		if not bytes and at(failed_in) then return told({ bytes = nil, known = nil, has_failed = true, side = own_side, keep = nil }) end
-		if not kept_from(path) then return told({ bytes = bytes, known = known_of, has_failed = false, side = own_side, keep = nil }) end
+		if not bytes and at(failed_in) then return callback({ bytes = nil, known = nil, has_failed = true, side = own_side, keep = nil }) end
+		if not kept_from(path) then return callback({ bytes = bytes, known = known_of, has_failed = false, side = own_side, keep = nil }) end
 		local texts = { "Software\0" .. o.name, "Thumb::URI\0" .. address, "Thumb::MTime\0" .. changed_at, "Thumb::Size\0" .. bytes_count } --: is(texts, List(String))
 		local function keep(image, known, kept)
 			--: is(image, Optional(raster.Image))
@@ -304,7 +304,7 @@ function M.new(o)
 		end
 		--: is(keep, looks.Keep)
 		-- With bytes as well, as they may be damaged.
-		told({ bytes = bytes, known = known_of, has_failed = false, side = own_side, keep = keep })
+		callback({ bytes = bytes, known = known_of, has_failed = false, side = own_side, keep = keep })
 	end
 
 	local function forget(path)

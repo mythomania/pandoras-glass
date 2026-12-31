@@ -160,19 +160,19 @@ local GIVES = { cut = "cut to fit", border = "white border", stretch = "stretche
 function M.label(wanted)
 	--: is(wanted, WantedDimensions)
 	--: returns(String)
-	local out = {} --: is(out, List(String))
+	local parts = {} --: is(parts, List(String))
 	local percent, misfit = wanted.scale_percent, wanted.when_misfit
-	if percent then out[1] = percent .. "%" end
+	if percent then parts[1] = percent .. "%" end
 	for _, side in ipairs(SIDES) do
 		local limits = M.find_side_limits(wanted, side)
 		if limits then
 			local least, most = limits.at_least, limits.at_most
 			local text = least == most and ("%d"):format(least or 0) or least and most and ("%d to %d"):format(least, most) or least and ("at least %d"):format(least) or ("at most %d"):format(most or 0)
-			out[#out + 1] = (NAMES[side] or "") .. " " .. text .. " px"
+			parts[#parts + 1] = (NAMES[side] or "") .. " " .. text .. " px"
 		end
 	end
-	if misfit and M.can_misfit(wanted) then out[#out + 1] = GIVES[misfit] end
-	return table.concat(out, ", ")
+	if misfit and M.can_misfit(wanted) then parts[#parts + 1] = GIVES[misfit] end
+	return table.concat(parts, ", ")
 end
 
 return M

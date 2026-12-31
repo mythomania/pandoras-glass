@@ -21,9 +21,9 @@ local MOST_PARTS = 5000
 local function after_pixels(s)
 	--: is(s, String)
 	--: returns(Optional(Number))
-	local last, at = nil, 1 --: is(last, Optional(Number))
+	local last, position = nil, 1 --: is(last, Optional(Number))
 	while true do
-		local found = s:find("IDAT", at, true) or s:find("fdAT", at, true)
+		local found = s:find("IDAT", position, true) or s:find("fdAT", position, true)
 		if not found then return last end
 		if found > 4 then
 			local all, ends = in_png.chunks(s, found - 4, function() end)
@@ -34,7 +34,7 @@ local function after_pixels(s)
 				return last
 			end
 		end
-		at = found + 1
+		position = found + 1
 	end
 end
 
@@ -43,15 +43,15 @@ end
 local function png(size, need, finish)
 	--: is(size, Number); is(need, Need); is(finish, End)
 	--: returns()
-	local out, kept, count, is_tail_tried = { in_png.BEGINS }, 0, 0, false --: is(out, List(String))
+	local parts, kept, count, is_tail_tried = { in_png.BEGINS }, 0, 0, false --: is(parts, List(String))
 	local function go(at)
 		--: is(at, Number)
 		--: returns()
 		count = count + 1
-		if at + 12 > size or count > MOST_PARTS then return finish(table.concat(out)) end
+		if at + 12 > size or count > MOST_PARTS then return finish(table.concat(parts)) end
 		return need(at, 8, function(head)
 			local length, kind = bytes.number(head, 1, 4, false), head:sub(5, 8)
-			if kind == "IEND" then return finish(table.concat(out)) end
+			if kind == "IEND" then return finish(table.concat(parts)) end
 			if kind == "IDAT" or kind == "fdAT" then
 				if is_tail_tried or size - at <= 2 * WINDOW then return go(at + 12 + length) end
 				is_tail_tried = true
@@ -61,9 +61,9 @@ local function png(size, need, finish)
 				end)
 			end
 			kept = kept + length
-			if kept > MOST or at + 12 + length > size then return finish(table.concat(out)) end
+			if kept > MOST or at + 12 + length > size then return finish(table.concat(parts)) end
 			return need(at, 12 + length, function(chunk)
-				out[#out + 1] = chunk
+				parts[#parts + 1] = chunk
 				return go(at + 12 + length)
 			end)
 		end)
@@ -74,8 +74,8 @@ end
 local function jpeg(size, need, finish)
 	--: is(size, Number); is(need, Need); is(finish, End)
 	--: returns()
-	local out, kept, count = { "\255\216" }, 0, 0 --: is(out, List(String))
-	local function done() return finish(table.concat(out) .. "\255\217") end
+	local parts, kept, count = { "\255\216" }, 0, 0 --: is(parts, List(String))
+	local function done() return finish(table.concat(parts) .. "\255\217") end
 	local function go(at)
 		--: is(at, Number)
 		--: returns()
@@ -92,7 +92,7 @@ local function jpeg(size, need, finish)
 			kept = kept + length
 			if kept > MOST then return done() end
 			return need(at, 2 + length, function(segment)
-				out[#out + 1] = segment
+				parts[#parts + 1] = segment
 				return go(at + 2 + length)
 			end)
 		end)
@@ -107,9 +107,9 @@ local WEBP_SIZED = { VP8X = 10, ["VP8 "] = 10, VP8L = 5 } --: is(WEBP_SIZED, Map
 local function webp(size, need, finish)
 	--: is(size, Number); is(need, Need); is(finish, End)
 	--: returns()
-	local out, kept, count = {}, 0, 0 --: is(out, List(String))
+	local parts, kept, count = {}, 0, 0 --: is(parts, List(String))
 	local function done()
-		local all = table.concat(out)
+		local all = table.concat(parts)
 		return finish("RIFF" .. bytes.write(#all + 4, 4, true) .. "WEBP" .. all)
 	end
 	local function go(at)
@@ -126,7 +126,7 @@ local function webp(size, need, finish)
 				local count = math.min(sized, length)
 				if at + 8 + count > size then return done() end
 				return need(at + 8, count, function(begins)
-					out[#out + 1] = kind .. bytes.write(count, 4, true) .. begins .. (count % 2 == 1 and "\0" or "")
+					parts[#parts + 1] = kind .. bytes.write(count, 4, true) .. begins .. (count % 2 == 1 and "\0" or "")
 					return go(at + whole)
 				end)
 			end
@@ -134,7 +134,7 @@ local function webp(size, need, finish)
 			kept = kept + length
 			if kept > MOST or at + 8 + length > size then return done() end
 			return need(at, math.min(whole, size - at), function(chunk)
-				out[#out + 1] = chunk
+				parts[#parts + 1] = chunk
 				return go(at + whole)
 			end)
 		end)
@@ -142,28 +142,28 @@ local function webp(size, need, finish)
 	return go(12)
 end
 
-return function(file, told)
-	--: is(file, files.File); is(told, results.ResultCallback(Optional(results.Content(String))))
+return function(file, callback)
+	--: is(file, files.File); is(callback, results.ResultCallback(Optional(results.Content(String))))
 	local steps, size, from, window, is_over = results.create_operation_sequence(), file.size_bytes or 0, 0, "", false
 	local function finish(all)
 		--: is(all, Optional(String))
 		if is_over then return end
 		is_over = true
-		told(results.success(all))
+		callback(results.success(all))
 	end
 	--: is(finish, End)
-	local function need(at, count, next_)
-		--: is(at, Number); is(count, Number); is(next_, Function({ String }, {}))
+	local function need(position, count, next_)
+		--: is(position, Number); is(count, Number); is(next_, Function({ String }, {}))
 		if is_over then return end
-		if at >= from and at + count <= from + #window then return next_(window:sub(at - from + 1, at - from + count)) end
-		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = math.min(math.max(count, WINDOW), size - at) }, function(part)
+		if position >= from and position + count <= from + #window then return next_(window:sub(position - from + 1, position - from + count)) end
+		steps.set_current_operation(file.read_part({ from_byte = position, count_bytes = math.min(math.max(count, WINDOW), size - position) }, function(part)
 			if is_over then return end
 			if part.discriminator ~= "done" then
 				is_over = true
-				return told(part)
+				return callback(part)
 			end
 			if #part.value < count then return finish(nil) end
-			from, window = at, part.value
+			from, window = position, part.value
 			return next_(window:sub(1, count))
 		end))
 	end

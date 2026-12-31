@@ -35,7 +35,7 @@ local function copy(tiff, name, at, is_file, leave)
 	--: is(tiff, tiffs.Tiff); is(name, String); is(at, Number); is(is_file, Boolean); is(leave, Leave)
 	--: returns(String)
 	local own = nil --: is(own, Optional(tiffs.List_))
-	for _, one in ipairs(tiff.lists) do if one.name == name and not own then own = one end end
+	for _, list in ipairs(tiff.lists) do if list.name == name and not own then own = list end end
 	if not own then return "" end
 	local tags, inner = {}, INSIDE[name] or {} --: is(tags, List(tiffs.Tag)); is(inner, Map(Number, String))
 	for _, tag in ipairs(own.tags) do

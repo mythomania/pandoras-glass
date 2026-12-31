@@ -40,31 +40,31 @@ local function part_of(picture, columns)
 	--: returns(pictures.ImageRectangle)
 	local w, h = size_of(picture)
 	local first, right, down = turned.spread(picture.exif_orientation or 1, w, h)
-	local last, wide = first + (columns - 1) * right + (h - 1) * down, picture.width
-	local x, y, to_x, to_y = first % wide, floor(first / wide), last % wide, floor(last / wide)
+	local last, width = first + (columns - 1) * right + (h - 1) * down, picture.width
+	local x, y, to_x, to_y = first % width, floor(first / width), last % width, floor(last / width)
 	return { x = min(x, to_x), y = min(y, to_y), width = math.abs(to_x - x) + 1, height = math.abs(to_y - y) + 1 }
 end
 
 -- count bytes from so many bits on, of an image that has the first `columns` columns as they're stored.
-local function bytes_at(image, way, columns, high, is_alpha, from, count)
-	--: is(image, pictures.Image); is(way, Number); is(columns, Number); is(high, Number); is(is_alpha, Boolean); is(from, Number); is(count, Number)
+local function bytes_at(image, way, columns, height, is_alpha, from, count)
+	--: is(image, pictures.Image); is(way, Number); is(columns, Number); is(height, Number); is(is_alpha, Boolean); is(from, Number); is(count, Number)
 	--: returns(String)
-	local px, out = image.px, {} --: is(out, List(String))
-	local first, right, down = turned.spread(way, columns, high)
+	local px, parts = image.px, {} --: is(parts, List(String))
+	local first, right, down = turned.spread(way, columns, height)
 	for i = 0, count - 1 do
 		local value = 0
 		for k = from + i * 8, from + i * 8 + 7 do
 			local pixel = is_alpha and k or floor(k / 3)
-			local v = px:get(first + floor(pixel / high) * right + pixel % high * down)
+			local v = px:get(first + floor(pixel / height) * right + pixel % height * down)
 			value = value * 2 + band(rshift(v, is_alpha and 24 or 16 - k % 3 * 8), 1)
 		end
-		out[i + 1] = string.char(value)
+		parts[i + 1] = string.char(value)
 	end
-	return table.concat(out)
+	return table.concat(parts)
 end
 
-function M.read(picture, inflate, told)
-	--: is(picture, pictures.Picture); is(inflate, bytes.Inflate); is(told, Function({ Optional(Hidden), Optional(String) }, {}))
+function M.read(picture, inflate, callback)
+	--: is(picture, pictures.Picture); is(inflate, bytes.Inflate); is(callback, Function({ Optional(Hidden), Optional(String) }, {}))
 	--: returns()
 	local w, h = size_of(picture)
 	local stored = picture.exif_orientation or 1
@@ -78,12 +78,12 @@ function M.read(picture, inflate, told)
 		--: returns()
 		local part = part_of(picture, columns)
 		local wanted = { crop_rectangle = part, size = { width = part.width, height = part.height }, is_stored = true } --: is(wanted, pictures.ImageReadOptions)
-		picture:read(wanted, function(image, why)
-			if image then done(image) else told(nil, why or "the image can't be decoded") end
+		picture:read(wanted, function(image, error_message)
+			if image then done(image) else callback(nil, error_message or "the image can't be decoded") end
 		end)
 	end
 	local head = min(w, columns_for(HEAD_BITS, true))
-	if w * h * 3 < HEAD_BITS then return told(nil, nil) end
+	if w * h * 3 < HEAD_BITS then return callback(nil, nil) end
 	read(head, function(image)
 		local way, is_alpha = nil, true --: is(way, Optional(Way))
 		for _, one in ipairs({ true, false }) do
@@ -92,18 +92,18 @@ function M.read(picture, inflate, told)
 				if found and found.is_alpha == one then way, is_alpha = found, one end
 			end
 		end
-		if not way then return told(nil, nil) end
+		if not way then return callback(nil, nil) end
 		local packed = way.is_packed
 		local bits = bytes.number(bytes_at(image, stored, head, h, is_alpha, SIGNATURE * 8, 4), 1, 4, false)
 		local all = HEAD_BITS + bits
-		if bits % 8 ~= 0 or bits / 8 > founds.MOST_TEXT or all > w * h * (is_alpha and 1 or 3) then return told(nil, "its length is invalid") end
+		if bits % 8 ~= 0 or bits / 8 > founds.MOST_TEXT or all > w * h * (is_alpha and 1 or 3) then return callback(nil, "its length is invalid") end
 		read(max(1, columns_for(all, is_alpha)), function(whole)
 			local worked, text_or_why = pcall(function()
 				local content = bytes_at(whole, stored, columns_for(all, is_alpha), h, is_alpha, HEAD_BITS, bits / 8)
 				return bytes.text(packed and inflate(content, founds.MOST_TEXT) or content)
 			end)
-			if not worked then return told(nil, text_or_why) end
-			told({ text = text_or_why, is_alpha = is_alpha, bits = all }, nil)
+			if not worked then return callback(nil, text_or_why) end
+			callback({ text = text_or_why, is_alpha = is_alpha, bits = all }, nil)
 		end)
 	end)
 end
@@ -111,19 +111,19 @@ end
 function M.clear(px, w, h, way, hidden)
 	--: is(px, memories.UInt32s); is(w, Number); is(h, Number); is(way, Number); is(hidden, Hidden)
 	--: returns()
-	local wide, high = way > 4 and h or w, way > 4 and w or h
-	local first, right, down = turned.spread(way, wide, high)
-	local count = hidden.is_alpha and wide * high or min(wide * high, ceil(hidden.bits / 3))
+	local width, height = way > 4 and h or w, way > 4 and w or h
+	local first, right, down = turned.spread(way, width, height)
+	local count = hidden.is_alpha and width * height or min(width * height, ceil(hidden.bits / 3))
 	for i = 0, count - 1 do
-		local at = first + floor(i / high) * right + i % high * down
-		local v = px:get(at)
+		local offset = first + floor(i / height) * right + i % height * down
+		local v = px:get(offset)
 		if hidden.is_alpha then
 			local a = floor(v / 2 ^ 24)
 			-- What was opaque or transparent before the bits were written is so again.
 			a = a >= 254 and 255 or a <= 1 and 0 or a - a % 2
-			px:set(at, a * 2 ^ 24 + v % 2 ^ 24)
+			px:set(offset, a * 2 ^ 24 + v % 2 ^ 24)
 		else
-			px:set(at, v - v % 2 - (floor(v / 256) % 2) * 256 - (floor(v / 65536) % 2) * 65536)
+			px:set(offset, v - v % 2 - (floor(v / 256) % 2) * 256 - (floor(v / 65536) % 2) * 65536)
 		end
 	end
 end

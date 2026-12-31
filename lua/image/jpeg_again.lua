@@ -28,16 +28,16 @@ local function tables_of(jpeg)
 	--: is(jpeg, crops.Jpeg)
 	--: returns(Map(Number, List(Number)))
 	local out, s = {}, jpeg.bytes --: is(out, Map(Number, List(Number)))
-	for _, one in ipairs(jpeg.segments) do
-		local at = one.from
-		while one.marker == DQT and at <= one.to do
-			local head = s:byte(at) or 0
-			local wide, list = head >= 16 and 2 or 1, {} --: is(list, List(Number))
+	for _, segment in ipairs(jpeg.segments) do
+		local position = segment.from
+		while segment.marker == DQT and position <= segment.to do
+			local head = s:byte(position) or 0
+			local width, list = head >= 16 and 2 or 1, {} --: is(list, List(Number))
 			for i = 0, 63 do
-				local a, b = s:byte(at + 1 + i * wide, at + (i + 1) * wide)
+				local a, b = s:byte(position + 1 + i * width, position + (i + 1) * width)
 				list[i + 1] = max(1, (a or 1) * (b and 256 or 1) + (b or 0))
 			end
-			out[head % 16], at = list, at + 1 + 64 * wide
+			out[head % 16], position = list, position + 1 + 64 * width
 		end
 	end
 	return out
@@ -48,9 +48,9 @@ local function is_in_rgb(jpeg)
 	--: is(jpeg, crops.Jpeg)
 	--: returns(Boolean)
 	local s, components, adobe = jpeg.bytes, jpeg.components, nil --: is(adobe, Optional(Number))
-	for _, one in ipairs(jpeg.segments) do
-		if one.marker == APP0 and s:sub(one.from, one.from + 4) == "JFIF\0" then return false end
-		if one.marker == APP14 and s:sub(one.from, one.from + 4) == "Adobe" then adobe = s:byte(one.from + 11) end
+	for _, segment in ipairs(jpeg.segments) do
+		if segment.marker == APP0 and s:sub(segment.from, segment.from + 4) == "JFIF\0" then return false end
+		if segment.marker == APP14 and s:sub(segment.from, segment.from + 4) == "Adobe" then adobe = s:byte(segment.from + 11) end
 	end
 	if adobe then return adobe == 0 end
 	local r, g, b = components[1], components[2], components[3]
@@ -75,8 +75,8 @@ return function(memory)
 			elseif count == 1 then components = { { id = 1, across = 1, down = 1, quantizer = light }, { id = 2, across = 1, down = 1, quantizer = color }, { id = 3, across = 1, down = 1, quantizer = color } }
 			elseif count > 2 then
 				for i = 1, 3 do
-					local one = jpeg.components[i]
-					if one then components[i] = { id = i, across = one.across, down = one.down, quantizer = one.quantizer } end
+					local component = jpeg.components[i]
+					if component then components[i] = { id = i, across = component.across, down = component.down, quantizer = component.quantizer } end
 				end
 			end
 		end
@@ -86,26 +86,26 @@ return function(memory)
 			for i = 2, is_gray and 1 or 3 do components[i] = { id = i, across = 1, down = 1, quantizer = color } end
 		end
 		local is_known = true
-		for _, one in ipairs(components) do is_known = is_known and tables[one.quantizer] ~= nil end
+		for _, component in ipairs(components) do is_known = is_known and tables[component.quantizer] ~= nil end
 		-- The usual tables are only meant for 8 bits.
 		if not is_known or quality and bits == 8 then
 			local usual, usual_color, own = {}, {}, {} --: is(own, List(writing.Component))
 			usual, usual_color = blocks.tables(quality or USUAL)
 			tables = { [0] = usual, [1] = usual_color }
-			for i, one in ipairs(components) do own[i] = { id = one.id, across = one.across, down = one.down, quantizer = (i == 1 or is_rgb) and 0 or 1 } end
+			for i, component in ipairs(components) do own[i] = { id = component.id, across = component.across, down = component.down, quantizer = (i == 1 or is_rgb) and 0 or 1 } end
 			components = own
 		end
 		local step_x, step_y, size, quantizers, by, is_there = 1, 1, 0, {}, {}, {} --: is(quantizers, List(String)); is(by, List(memories.Doubles)); is(is_there, Set(Number))
-		for i, one in ipairs(components) do
-			step_x, step_y, size = max(step_x, one.across), max(step_y, one.down), size + one.across * one.down * 64
-			local list, digits = tables[one.quantizer] or {}, {} --: is(digits, List(String))
+		for i, component in ipairs(components) do
+			step_x, step_y, size = max(step_x, component.across), max(step_y, component.down), size + component.across * component.down * 64
+			local list, digits = tables[component.quantizer] or {}, {} --: is(digits, List(String))
 			by[i] = blocks.divisors(list)
-			if not is_there[one.quantizer] then
-				is_there[one.quantizer] = true
+			if not is_there[component.quantizer] then
+				is_there[component.quantizer] = true
 				local is_wide = false
 				for _, n in ipairs(list) do is_wide = is_wide or n > 255 end
 				for k, n in ipairs(list) do digits[k] = is_wide and string.char(floor(n / 256), n % 256) or string.char(n) end
-				quantizers[#quantizers + 1] = written.segment(DQT, string.char((is_wide and 16 or 0) + one.quantizer) .. table.concat(digits))
+				quantizers[#quantizers + 1] = written.segment(DQT, string.char((is_wide and 16 or 0) + component.quantizer) .. table.concat(digits))
 			end
 		end
 		return { step_x = step_x * 8, step_y = step_y * 8, size = size, bits = bits, most = 2 ^ bits - 1, is_rgb = is_rgb, keeps_adobe = is_same, components = components, quantizers = quantizers, by = by }
@@ -125,24 +125,24 @@ return function(memory)
 		for y = 0, step_y - 1 do
 			local from, row = y * step_x, min(y, high - 1) * step_x
 			for x = 0, step_x - 1 do
-				local at = from + x
+				local offset = from + x
 				if y >= high or x >= wide then
 					local edge = row + min(x, wide - 1)
-					one:set(at, one:get(edge))
-					two:set(at, two:get(edge))
-					three:set(at, three:get(edge))
+					one:set(offset, one:get(edge))
+					two:set(offset, two:get(edge))
+					three:set(offset, three:get(edge))
 				else
 					local r, g, b = pixel(left + x, top + y)
 					if is_rgb then
-						one:set(at, r - middle)
-						two:set(at, g - middle)
-						three:set(at, b - middle)
+						one:set(offset, r - middle)
+						two:set(offset, g - middle)
+						three:set(offset, b - middle)
 					else
 						-- JFIF 1.02.
-						one:set(at, 0.299 * r + 0.587 * g + 0.114 * b - middle)
+						one:set(offset, 0.299 * r + 0.587 * g + 0.114 * b - middle)
 						if has_colors then
-							two:set(at, -0.168736 * r - 0.331264 * g + 0.5 * b)
-							three:set(at, 0.5 * r - 0.418688 * g - 0.081312 * b)
+							two:set(offset, -0.168736 * r - 0.331264 * g + 0.5 * b)
+							three:set(offset, 0.5 * r - 0.418688 * g - 0.081312 * b)
 						end
 					end
 				end

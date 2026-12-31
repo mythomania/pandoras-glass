@@ -23,24 +23,24 @@ local COLORS = { gAMA = true, cHRM = true, sRGB = true, iCCP = true, cICP = true
 local NEEDED = { IHDR = true, PLTE = true, IDAT = true, IEND = true, tRNS = true, bKGD = true, sBIT = true, hIST = true, pHYs = true, acTL = true, fcTL = true, fdAT = true } --: is(NEEDED, Set(String))
 local NAMES = { tIME = "Modification time", caBX = "Content Credentials (C2PA)", sPLT = "Suggested palette", vpAg = "Virtual page", oFFs = "Offset" } --: is(NAMES, Map(String, String))
 
-function M.chunks(s, at, failed)
-	--: is(s, String); is(at, Number); is(failed, Optional(Function({ String }, {})))
+function M.chunks(s, position, failed)
+	--: is(s, String); is(position, Number); is(failed, Optional(Function({ String }, {})))
 	--: returns(List(Placed), Number)
 	local out = {} --: is(out, List(Placed))
-	while at <= #s do
-		local size = at + 11 <= #s and number(s, at, 4, false) or 0
-		local kind = s:sub(at + 4, at + 7)
-		if at + 11 + size > #s then
+	while position <= #s do
+		local size = position + 11 <= #s and number(s, position, 4, false) or 0
+		local kind = s:sub(position + 4, position + 7)
+		if position + 11 + size > #s then
 			local why = "the file is truncated in a chunk (" .. bytes.text(kind) .. ")"
 			if not failed then error(why, 0) end
 			failed(why)
 			break
 		end
-		out[#out + 1] = { chunk_type = kind, at = at, size = size }
-		at = at + 12 + size
+		out[#out + 1] = { chunk_type = kind, at = position, size = size }
+		position = position + 12 + size
 		if kind == "IEND" then break end
 	end
-	return out, at
+	return out, position
 end
 
 function M.png(inflate)
@@ -89,30 +89,30 @@ function M.png(inflate)
 	return { read_chunks = read_chunks, read = function(s, found)
 		--: is(s, String); is(found, founds.Found)
 		found.width, found.height, found.bits, found.is_lossless = number(s, 17, 4, false), number(s, 21, 4, false), number(s, 25, 1, false), true
-		local all, ends = M.chunks(s, 9, function(why) founds.fail(found, "File", why) end)
+		local all, ends = M.chunks(s, 9, function(error_message) founds.fail(found, "File", error_message) end)
 		for _, one in ipairs(all) do if one.chunk_type == "acTL" then found.is_animated = true end end
 		read_chunks(found, s, all)
 		local last = all[#all]
 		if ends <= #s and last and last.chunk_type == "IEND" then founds.add_block(found, "other", "Data after the image", s:sub(ends)) end
 	end, without = function(s, way, chunk)
 		--: is(s, String); is(way, Number); is(chunk, Function({ String, String }, { String }))
-		local out = { M.BEGINS } --: is(out, List(String))
+		local parts = { M.BEGINS } --: is(parts, List(String))
 		for _, one in ipairs((M.chunks(s, 9, nil))) do
-			if NEEDED[one.chunk_type] or COLORS[one.chunk_type] then out[#out + 1] = part(s, one.at, one.size + 12) end
-			if one.chunk_type == "IHDR" and way ~= 1 then out[#out + 1] = chunk("eXIf", tiffs.orientation(way)) end
+			if NEEDED[one.chunk_type] or COLORS[one.chunk_type] then parts[#parts + 1] = part(s, one.at, one.size + 12) end
+			if one.chunk_type == "IHDR" and way ~= 1 then parts[#parts + 1] = chunk("eXIf", tiffs.orientation(way)) end
 		end
-		return table.concat(out)
+		return table.concat(parts)
 	end }
 end
 
 function M.list_color_and_density_chunks(s)
 	--: is(s, String)
 	--: returns(List(Chunk))
-	local out = {} --: is(out, List(Chunk))
+	local chunks = {} --: is(chunks, List(Chunk))
 	for _, one in ipairs((M.chunks(s, 9, function() end))) do
-		if COLORS[one.chunk_type] or one.chunk_type == "pHYs" then out[#out + 1] = { chunk_type = one.chunk_type, data = part(s, one.at + 8, one.size) } end
+		if COLORS[one.chunk_type] or one.chunk_type == "pHYs" then chunks[#chunks + 1] = { chunk_type = one.chunk_type, data = part(s, one.at + 8, one.size) } end
 	end
-	return out
+	return chunks
 end
 
 return M

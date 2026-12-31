@@ -51,8 +51,8 @@ function M.new(o)
 		if w < 1 or h < 1 or w > MOST_SIDE or h > MOST_SIDE or w % 1 > 0 or h % 1 > 0 then return nil, "an image of this size can't be written" end
 		local icc, exif, xmp = what.icc or "", what.exif or "", what.xmp or ""
 		-- What the process reads: these three, and then each picture after how long it's seen (ms, 4 bytes, the lowest first).
-		local file, why = o.files.in_memory("picture to write", icc .. exif .. xmp)
-		if not file then return nil, why end
+		local file, error_message = o.files.in_memory("picture to write", icc .. exif .. xmp)
+		if not file then return nil, error_message end
 		local count, is_over, process = 0, false, nil --: is(process, Optional(processes.SandboxedProcess))
 		local function drop()
 			--: returns()
@@ -80,14 +80,14 @@ function M.new(o)
 			count = count + 1
 			return true
 		end
-		local function finish(told)
-			--: is(told, Told)
+		local function finish(callback)
+			--: is(callback, Told)
 			--: returns(results.Operation)
 			local function fail(trouble)
 				--: is(trouble, Optional(String))
 				--: returns()
 				drop()
-				told(nil, trouble or "the image can't be written")
+				callback(nil, trouble or "the image can't be written")
 			end
 			local running = { cancel = function()
 				if not is_over then fail("it was stopped") end
@@ -113,7 +113,7 @@ function M.new(o)
 				if not new:read_from_shared_memory(0, into) then return fail("the image can't be written") end
 				local bytes = into:text(0, size)
 				drop()
-				told(bytes)
+				callback(bytes)
 			end)
 			return running
 		end
@@ -121,8 +121,8 @@ function M.new(o)
 		return job
 	end
 	local out = { has = function(format) return FORMATS[format] == true and o.library() ~= nil end, missing = function()
-		local _, why = o.library()
-		return why
+		local _, error_message = o.library()
+		return error_message
 	end, begin = begin } --: is(out, Writing)
 	return out
 end

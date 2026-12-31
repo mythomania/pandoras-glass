@@ -21,36 +21,36 @@ local MOST_EXTENDED = 16 * 2 ^ 20
 local function segments(s, failed)
 	--: is(s, String); is(failed, Optional(Function({ String }, {})))
 	--: returns(List(Segment), Number)
-	local out, at = {}, 3 --: is(out, List(Segment))
-	local function fail(why)
-		--: is(why, String)
+	local out, position = {}, 3 --: is(out, List(Segment))
+	local function fail(error_message)
+		--: is(error_message, String)
 		--: returns(List(Segment), Number)
-		if not failed then error(why, 0) end
-		failed(why)
+		if not failed then error(error_message, 0) end
+		failed(error_message)
 		return out, #s + 1
 	end
 	while true do
 		-- Any number of 0xFF can be before a marker.
-		at = s:match("^\255*()\255[^\255]", at) or at
-		if at + 1 > #s then return fail("the file is truncated") end
-		if s:byte(at) ~= 0xFF then return fail("a JPEG marker is missing") end
-		local marker = s:byte(at + 1) or 0
+		position = s:match("^\255*()\255[^\255]", position) or position
+		if position + 1 > #s then return fail("the file is truncated") end
+		if s:byte(position) ~= 0xFF then return fail("a JPEG marker is missing") end
+		local marker = s:byte(position + 1) or 0
 		if marker == EOI then
-			out[#out + 1] = { marker = marker, at = at, from = at + 2, to = at + 1 }
-			return out, at + 2
+			out[#out + 1] = { marker = marker, at = position, from = position + 2, to = position + 1 }
+			return out, position + 2
 		elseif marker == 1 or marker >= 0xD0 and marker <= 0xD7 then
-			at = at + 2
+			position = position + 2
 		else
-			local size = at + 3 <= #s and number(s, at + 2, 2, false) or 0
-			local to = at + 1 + size
+			local size = position + 3 <= #s and number(s, position + 2, 2, false) or 0
+			local to = position + 1 + size
 			if size < 2 or to > #s then return fail("the file is truncated") end
 			if marker == SOS then
 				local stop = s:find("\255[^%z\255\208-\215]", to + 1)
 				if not stop then return fail("the image data is truncated") end
 				to = stop - 1
 			end
-			out[#out + 1] = { marker = marker, at = at, from = at + 4, to = to }
-			at = to + 1
+			out[#out + 1] = { marker = marker, at = position, from = position + 4, to = to }
+			position = to + 1
 		end
 	end
 end
@@ -81,17 +81,17 @@ end
 function M.read(s, found)
 	--: is(s, String); is(found, founds.Found)
 	--: returns()
-	local all, ends = segments(s, function(why) founds.fail(found, "File", why) end)
+	local all, ends = segments(s, function(error_message) founds.fail(found, "File", error_message) end)
 	local extended, sizes, profiles, resources = {}, {}, {}, {}
 	--: is(extended, Map(String, List(bytes.Patch))); is(sizes, Map(String, Number)); is(profiles, List(String)); is(resources, List(String))
-	for _, one in ipairs(all) do
-		local marker = one.marker
+	for _, segment in ipairs(all) do
+		local marker = segment.marker
 		if M.is_frame(marker) and not found.width then
-			founds.attempt_part(found, "Dimensions", function() found.bits, found.height, found.width = number(s, one.from, 1, false), number(s, one.from + 1, 2, false), number(s, one.from + 3, 2, false) end)
+			founds.attempt_part(found, "Dimensions", function() found.bits, found.height, found.width = number(s, segment.from, 1, false), number(s, segment.from + 1, 2, false), number(s, segment.from + 3, 2, false) end)
 		end
 		if marker ~= COM and (marker < APP0 or marker > APP15) then continue end
-		local data = s:sub(one.from, one.to)
-		founds.attempt_part(found, "Segment at " .. one.at - 1, function()
+		local data = s:sub(segment.from, segment.to)
+		founds.attempt_part(found, "Segment at " .. segment.at - 1, function()
 			if marker == COM then founds.add_block(found, "text", "Comment", bytes.text((data:gsub("%z+$", ""))))
 			elseif marker == APP0 and data:sub(1, 5) == "JFIF\0" then
 				if #data > 14 then founds.add_block(found, "other", "Thumbnail (JFIF)", data:sub(15)) end
@@ -114,10 +114,10 @@ function M.read(s, found)
 			local size, at, out = sizes[id] or 0, 1, {} --: is(out, List(String))
 			if size > MOST_EXTENDED then error("it's larger than 16 MiB", 0) end
 			table.sort(parts, function(a, b) return a.at < b.at end)
-			for _, one in ipairs(parts) do
-				if one.at ~= at then error("a part is missing", 0) end
-				out[#out + 1] = one.bytes
-				at = at + #one.bytes
+			for _, part in ipairs(parts) do
+				if part.at ~= at then error("a part is missing", 0) end
+				out[#out + 1] = part.bytes
+				at = at + #part.bytes
 			end
 			if at ~= size + 1 then error("a part is missing", 0) end
 			founds.add_block(found, "xmp", "Extended XMP", table.concat(out))
@@ -132,28 +132,28 @@ end
 function M.remove_metadata(s, way)
 	--: is(s, String); is(way, Number)
 	--: returns(String)
-	local out, is_said = { "\255\216" }, way == 1 --: is(out, List(String)); is(is_said, Boolean)
+	local parts, is_said = { "\255\216" }, way == 1 --: is(parts, List(String)); is(is_said, Boolean)
 	local function say()
 		if is_said then return end
 		is_said = true
 		local exif = EXIF .. "\0" .. tiffs.orientation(way)
-		out[#out + 1] = "\255\225" .. bytes.write(#exif + 2, 2, false) .. exif
+		parts[#parts + 1] = "\255\225" .. bytes.write(#exif + 2, 2, false) .. exif
 	end
-	for _, one in ipairs((segments(s, nil))) do
-		local marker, data = one.marker, s:sub(one.from, one.from + 15)
+	for _, segment in ipairs((segments(s, nil))) do
+		local marker, data = segment.marker, s:sub(segment.from, segment.from + 15)
 		if marker == APP0 and data:sub(1, 5) == "JFIF\0" then
 			-- The last two bytes are the size of a thumbnail.
-			out[#out + 1] = "\255\224\0\16" .. bytes.read_byte_range(s, one.from, 12) .. "\0\0"
+			parts[#parts + 1] = "\255\224\0\16" .. bytes.read_byte_range(s, segment.from, 12) .. "\0\0"
 			say()
 			continue
 		end
 		local is_kept = marker == 0xE2 and data:sub(1, #ICC) == ICC or marker == 0xEE and data:sub(1, 5) == "Adobe" or marker ~= COM and (marker < APP0 or marker > APP15)
 		if is_kept then
 			say()
-			out[#out + 1] = s:sub(one.at, one.to)
+			parts[#parts + 1] = s:sub(segment.at, segment.to)
 		end
 	end
-	return table.concat(out)
+	return table.concat(parts)
 end
 
 return M

@@ -40,20 +40,20 @@ end
 local function outside(text, change)
 	--: is(text, String); is(change, Function({ String }, { String }))
 	--: returns(String)
-	local out, at = {}, 1 --: is(out, List(String))
-	while at <= #text do
-		local quote = text:find('"', at, true) or #text + 1
-		out[#out + 1] = change(text:sub(at, quote - 1))
+	local parts, position = {}, 1 --: is(parts, List(String))
+	while position <= #text do
+		local quote = text:find('"', position, true) or #text + 1
+		parts[#parts + 1] = change(text:sub(position, quote - 1))
 		local stop = quote + 1
 		while true do
 			stop = text:find('["\\]', stop) or #text + 1
 			if text:sub(stop, stop) ~= "\\" then break end
 			stop = stop + 2
 		end
-		out[#out + 1] = text:sub(quote, stop)
-		at = stop + 1
+		parts[#parts + 1] = text:sub(quote, stop)
+		position = stop + 1
 	end
-	return table.concat(out)
+	return table.concat(parts)
 end
 
 local function without_nan(text)
@@ -86,8 +86,8 @@ end
 function M.find_text(entries, name)
 	--: is(entries, List(Entry)); is(name, String)
 	--: returns(Optional(String))
-	for _, one in ipairs(entries) do
-		local own = one.name == name and one.source and json.parse(one.source)
+	for _, entry in ipairs(entries) do
+		local own = entry.name == name and entry.source and json.parse(entry.source)
 		if type(own) == "string" then return own end
 	end
 	return nil
@@ -103,18 +103,18 @@ local function write(entries, indent)
 	--: is(entries, List(Entry)); is(indent, String)
 	--: returns(String)
 	if #entries == 0 then return "{}" end
-	local out, taken = {}, {} --: is(out, List(String)); is(taken, Set(String))
-	for i, one in ipairs(entries) do
-		local own_name, count, inside = bytes.text(one.name), 1, one.entries
+	local parts, taken = {}, {} --: is(parts, List(String)); is(taken, Set(String))
+	for i, entry in ipairs(entries) do
+		local own_name, count, inside = bytes.text(entry.name), 1, entry.entries
 		local name = own_name
 		while taken[name] do
 			count = count + 1
 			name = own_name .. " (" .. count .. ")"
 		end
 		taken[name] = true
-		out[i] = indent .. INDENT .. json.serialize_text(name) .. ": " .. (inside and write(inside, indent .. INDENT) or one.source or "null")
+		parts[i] = indent .. INDENT .. json.serialize_text(name) .. ": " .. (inside and write(inside, indent .. INDENT) or entry.source or "null")
 	end
-	return "{\n" .. table.concat(out, ",\n") .. "\n" .. indent .. "}"
+	return "{\n" .. table.concat(parts, ",\n") .. "\n" .. indent .. "}"
 end
 
 function M.write(entries)

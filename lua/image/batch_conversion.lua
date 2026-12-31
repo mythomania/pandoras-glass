@@ -43,9 +43,9 @@ function M.new(o)
 	local function look(what, hearing)
 		--: is(what, PickedForConverting); is(hearing, LookingResults)
 		--: returns(Function({}, {}))
-		local hand, why = o.new_converter()
+		local hand, error_message = o.new_converter()
 		if not hand then
-			hearing.look_ended(why or "")
+			hearing.look_ended(error_message or "")
 			return function() end
 		end
 		local own, is_over = hand, false
@@ -66,18 +66,18 @@ function M.new(o)
 		return function() if not is_over then over() end end
 	end
 
-	local function convert(all, how, heard, told)
-		--: is(all, List(ImageToConvert)); is(how, picture_formats.ImageFormatOptions); is(heard, Function({ ConvertOutcome }, {})); is(told, Function({}, {}))
+	local function convert(all, how, callback, told)
+		--: is(all, List(ImageToConvert)); is(how, picture_formats.ImageFormatOptions); is(callback, Function({ ConvertOutcome }, {})); is(told, Function({}, {}))
 		--: returns(Function({}, {}))
 		local next_, again, working, pixels, parts = 1, {}, {}, 0, 0 --: is(again, List(ConvertJob)); is(working, List(BusyConverter))
 		local closed, is_stopped, is_told = {}, false, false --: is(closed, Map(String, String))
 		local count_of_hands, most_pixels = o.converting_room()
 		local mark = hash.hex_from_bytes(o.random_text(8))
 		local go_on
-		local function fail(found, why)
-			--: is(found, ImageToConvert); is(why, String)
+		local function fail(found, error_message)
+			--: is(found, ImageToConvert); is(error_message, String)
 			--: returns()
-			heard({ converted_image = found, converted_copy = { written_name = nil, copy_byte_count = nil, copy_lacks = nil, failed_why = why, is_folder_closed = false } })
+			callback({ converted_image = found, converted_copy = { written_name = nil, copy_byte_count = nil, copy_lacks = nil, failed_why = error_message, is_folder_closed = false } })
 		end
 		local function leave(one)
 			--: is(one, BusyConverter)
@@ -111,20 +111,20 @@ function M.new(o)
 			one.current_job, one.part_name = job, "." .. found.copy_name:sub(1, 200) .. ".part-" .. mark .. ("-%d"):format(parts)
 			one.held_pixels = found.image_pixels or most_pixels
 			pixels = pixels + one.held_pixels
-			one.busy_converter.convert_image(found, how, one.part_name, function(made)
+			one.busy_converter.convert_image(found, how, one.part_name, function(converted_copy)
 				one.current_job, pixels, one.held_pixels = nil, pixels - one.held_pixels, 0
-				local why = made.failed_why
+				local why = converted_copy.failed_why
 				if why then
-					if made.is_folder_closed then closed[found.copy_folder] = why end
+					if converted_copy.is_folder_closed then closed[found.copy_folder] = why end
 					fail(found, why)
-				else heard({ converted_image = found, converted_copy = made }) end
+				else callback({ converted_image = found, converted_copy = converted_copy }) end
 				go_on()
 			end)
 		end
 		local function new_hand()
 			--: returns(Optional(BusyConverter), Optional(String))
-			local hand, why = o.new_converter()
-			if not hand then return nil, why end
+			local hand, error_message = o.new_converter()
+			if not hand then return nil, error_message end
 			local one = { busy_converter = hand, current_job = nil, held_pixels = 0, part_name = "" } --: is(one, BusyConverter)
 			hand.converter_lost = function(trouble)
 				local job = one.current_job

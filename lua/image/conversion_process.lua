@@ -24,8 +24,8 @@ end
 function M.start(begin)
 	--: is(begin, Function({}, { Optional(streams.Stream), Optional(String) }))
 	--: returns(Optional(converting.ImageConverter), Optional(String))
-	local stream, why = begin()
-	if not stream then return nil, why end
+	local stream, error_message = begin()
+	if not stream then return nil, error_message end
 	local hearing, told, stopped = nil, nil, nil --: is(hearing, Optional(converting.LookingResults)); is(told, Optional(Function({ converting.ConvertedCopy }, {}))); is(stopped, Optional(Function({}, {})))
 	local link, is_closed, read = nil, false, telling.create_decoder() --: is(link, Optional(streams.Link))
 	local function send(list)
@@ -33,12 +33,12 @@ function M.start(begin)
 		--: returns()
 		if link then link:send(telling.encode_texts({ telling.encode_texts(list) })) end
 	end
-	local function tell_made(made)
-		--: is(made, converting.ConvertedCopy)
+	local function tell_made(converted_copy)
+		--: is(converted_copy, converting.ConvertedCopy)
 		--: returns()
 		local give = told
 		told = nil
-		if give then give(made) end
+		if give then give(converted_copy) end
 	end
 	local function hear(message)
 		--: is(message, List(String))
@@ -67,7 +67,7 @@ function M.start(begin)
 	local hand = { look_through = function(what, heard)
 		hearing = heard
 		local list = { "look", json.serialize(picture_formats.json_from_options(what.copy_format)), what.has_subfolders and "deep" or "" } --: is(list, List(String))
-		for _, one in ipairs(what.picked_paths) do list[#list + 1] = one end
+		for _, picked_path in ipairs(what.picked_paths) do list[#list + 1] = picked_path end
 		send(list)
 	end, convert_image = function(found, how, part, give)
 		told = give
@@ -114,15 +114,15 @@ function M.serve(stream, hand)
 			for i = 4, #message do paths[#paths + 1] = message[i] end
 			hand.look_through({ picked_paths = paths, has_subfolders = message[3] == "deep", copy_format = how }, {
 				to_convert = function(one) send({ "found", one.original_path, one.copy_folder, one.copy_name, one.is_copy_numbered and "numbered" or "", one.image_pixels and digits(one.image_pixels) or "", one.image_width and digits(one.image_width) or "", one.image_height and digits(one.image_height) or "", one.is_already_so and "already" or "" }) end,
-				not_convertible = function(path, why) send({ "left", path, why }) end,
+				not_convertible = function(path, error_message) send({ "left", path, error_message }) end,
 				not_images = function(count) send({ "others", digits(count) }) end,
 				all_found = function() send({ "looked" }) end,
 				in_subfolders = function(count, folders) send({ "below", digits(count), digits(folders) }) end,
-				look_ended = function(why) send({ "ended", why or "" }) end,
+				look_ended = function(error_message) send({ "ended", error_message or "" }) end,
 			})
 		elseif what == "convert" then
-			hand.convert_image({ original_path = message[4] or "", copy_folder = message[5] or "", copy_name = message[6] or "", is_copy_numbered = false, image_pixels = nil, image_width = nil, image_height = nil, is_already_so = false }, how, message[3] or "", function(made)
-				if made.failed_why then send({ "failed", made.failed_why, made.is_folder_closed and "place" or "" }) else send({ "made", made.written_name or "", digits(made.copy_byte_count or 0), made.copy_lacks or "" }) end
+			hand.convert_image({ original_path = message[4] or "", copy_folder = message[5] or "", copy_name = message[6] or "", is_copy_numbered = false, image_pixels = nil, image_width = nil, image_height = nil, is_already_so = false }, how, message[3] or "", function(converted_copy)
+				if converted_copy.failed_why then send({ "failed", converted_copy.failed_why, converted_copy.is_folder_closed and "place" or "" }) else send({ "made", converted_copy.written_name or "", digits(converted_copy.copy_byte_count or 0), converted_copy.copy_lacks or "" }) end
 			end)
 		end
 	end

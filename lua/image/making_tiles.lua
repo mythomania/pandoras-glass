@@ -53,9 +53,9 @@ function M.new(o)
 		wake(function() if one.users == 0 and one.asked == asked then let_go(one) end end, STAYS_MS)
 	end
 	-- told gets the open one, which is to be given back with done_with.
-	local function open(file, told)
+	local function open(file, callback)
 		--: is(file, files.File)
-		--: is(told, results.ResultCallback(Open))
+		--: is(callback, results.ResultCallback(Open))
 		--: returns()
 		local size, changed_at = file.size_bytes, file.changed_at_unix_seconds
 		for i, one in ipairs(all) do
@@ -65,14 +65,14 @@ function M.new(o)
 				all[#all + 1] = one
 				one.asked, one.users = one.asked + 1, one.users + 1
 				if one.picture then
-					wake(function() told(results.success(one)) end, 0)
+					wake(function() callback(results.success(one)) end, 0)
 				else
-					one.waiting[#one.waiting + 1] = told
+					one.waiting[#one.waiting + 1] = callback
 				end
 				return
 			end
 		end
-		local new = { file = file, picture = nil, content = "", users = 1, asked = 1, is_gone = false, waiting = { told } }
+		local new = { file = file, picture = nil, content = "", users = 1, asked = 1, is_gone = false, waiting = { callback } }
 		--: is(new, Open)
 		all[#all + 1] = new
 		if #all > MOST_OPEN and all[1] then let_go(all[1]) end
@@ -95,8 +95,8 @@ function M.new(o)
 			file.read(function(got)
 				if got.discriminator ~= "done" then return tell(got) end
 				new.content = got.value
-				o.open_picture({ bytes = got.value }, function(opened, why)
-					if not opened then return tell(results.failed(why or "The image can't be read.")) end
+				o.open_picture({ bytes = got.value }, function(opened, error_message)
+					if not opened then return tell(results.failed(error_message or "The image can't be read.")) end
 					new.picture = opened
 					tell(results.success(new))
 				end)
@@ -104,31 +104,31 @@ function M.new(o)
 		end)
 	end
 	-- Whoever stops it hears so at once, and what was opened for it can still be good for the next.
-	local function with(file, told, run)
+	local function with(file, callback, run)
 		--: is(file, files.File)
-		--: is(told, results.ResultCallback(T))
+		--: is(callback, results.ResultCallback(T))
 		--: is(run, Function({ picture.Picture, String, results.OperationSequence, results.ResultCallback(T) }, {}))
 		--: returns(results.Operation)
-		local own, is_over = results.create_operation_sequence(), false
+		local operation_sequence, is_over = results.create_operation_sequence(), false
 		local function tell(result)
 			--: is(result, results.Result(T))
 			--: returns()
 			if is_over then return end
 			is_over = true
-			told(result)
+			callback(result)
 		end
-		own.set_current_operation({ cancel = function() wake(function() tell({ discriminator = "stopped" }) end, 0) end })
+		operation_sequence.set_current_operation({ cancel = function() wake(function() tell({ discriminator = "stopped" }) end, 0) end })
 		open(file, function(got)
 			if got.discriminator ~= "done" then return tell(got) end
 			local one = got.value
 			local opened = one.picture
 			if is_over or not opened then return done_with(one) end
-			run(opened, one.content, own, function(result)
+			run(opened, one.content, operation_sequence, function(result)
 				done_with(one)
 				tell(result)
 			end)
 		end)
-		return own.operation
+		return operation_sequence.operation
 	end
 
 	local function is_shown(opened, size)
@@ -141,11 +141,11 @@ function M.new(o)
 		return opened.count > 1 or size <= steps.SMALL and (opened.finest < 0 or opened.width * opened.height <= SMALL_PIXELS)
 	end
 
-	local function look(file, told)
+	local function look(file, callback)
 		--: is(file, files.File)
-		--: is(told, results.ResultCallback(tiles.TiledImageInfo))
+		--: is(callback, results.ResultCallback(tiles.TiledImageInfo))
 		--: returns(results.Operation)
-		return with(file, told, function(opened, content, _, tell)
+		return with(file, callback, function(opened, content, _, tell)
 			local problem = opened.problem
 			local seen = { width = opened.width, height = opened.height, count = opened.count, has_alpha = opened.has_alpha, is_small = is_shown(opened, #content), media_type = SHOWN[opened.format] or "", finest = opened.finest, problem = problem and problem:sub(1, 1):upper() .. problem:sub(2) .. "." or nil, shows_preview = opened.shows_preview }
 			--: is(seen, tiles.TiledImageInfo)
@@ -154,15 +154,15 @@ function M.new(o)
 	end
 
 	-- keeps: what it's kept as.
-	local function read(file, tile, keeps, told)
+	local function read(file, tile, keeps, callback)
 		--: is(file, files.File)
 		--: is(tile, Optional(tiles.Tile))
 		--: is(keeps, String)
-		--: is(told, results.ResultCallback(results.Content(String)))
+		--: is(callback, results.ResultCallback(results.Content(String)))
 		--: returns(results.Operation)
 		local there = written.find_bytes(file, keeps)
-		if there then return results.deliver_later(o.event_loop, told, results.success(there)) end
-		return with(file, told, function(opened, content, own, tell)
+		if there then return results.deliver_later(o.event_loop, callback, results.success(there)) end
+		return with(file, callback, function(opened, content, operation_sequence, tell)
 			local w, h = opened.width, opened.height
 			local all_of_it = { mipmap_level = steps.get_coarsest_level(w, h), column = 0, row = 0, number = 0 } --: is(all_of_it, tiles.Tile)
 			-- Without pixels, it's as sharp in a list as that needs.
@@ -175,11 +175,11 @@ function M.new(o)
 			if not is_there then return tell(results.failed("This tile doesn't exist.")) end
 			local at, is_over = steps.get_tile_placement(w, h, one), false
 			local request = opened:read({ number = one.number, crop_rectangle = { x = at.x, y = at.y, width = math.min(at.w, w - at.x), height = math.min(at.h, h - at.y) },
-				size = { width = at.tile_width_px, height = at.tile_height_px }, should_average_pixels = true }, function(image, why)
+				size = { width = at.tile_width_px, height = at.tile_height_px }, should_average_pixels = true }, function(image, error_message)
 				if is_over then return end
 				is_over = true
-				if not image then return tell(results.failed(why or "The image can't be read.")) end
-				own.set_current_operation(written.write(image, function(made)
+				if not image then return tell(results.failed(error_message or "The image can't be read.")) end
+				operation_sequence.set_current_operation(written.write(image, function(made)
 					if made.discriminator == "done" then
 						local bytes = made.value
 						if not tile and SHOWN[opened.format] and not opened.is_packed and opened.finest == 0 and opened.count == 1 and #bytes >= CLEARLY * #content then bytes = content end
@@ -189,7 +189,7 @@ function M.new(o)
 					tell(made)
 				end))
 			end)
-			own.set_current_operation({ cancel = function()
+			operation_sequence.set_current_operation({ cancel = function()
 				if is_over then return end
 				is_over = true
 				request:cancel()
@@ -198,8 +198,8 @@ function M.new(o)
 		end)
 	end
 
-	return { read_info = look, read_small = function(file, told) return read(file, nil, "small", told) end, read_tile = function(wanted, told)
-		return read(wanted.file, wanted.tile, steps.name(wanted.tile), told)
+	return { read_info = look, read_small = function(file, callback) return read(file, nil, "small", callback) end, read_tile = function(tile_request, callback)
+		return read(tile_request.file, tile_request.tile, steps.name(tile_request.tile), callback)
 	end }
 end
 

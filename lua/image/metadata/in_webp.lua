@@ -17,16 +17,16 @@ local HAS_XMP, HAS_EXIF, IS_ANIMATED = 4, 8, 2
 local function chunks(s, failed)
 	--: is(s, String); is(failed, Optional(Function({ String }, {})))
 	--: returns(List(Chunk), Number)
-	local out, at, ends = {}, 13, math.min(#s, number(s, 5, 4, true) + 8) --: is(out, List(Chunk))
-	while at + 7 <= ends do
-		local size = number(s, at + 4, 4, true)
-		if at + 7 + size > #s then
+	local out, position, ends = {}, 13, math.min(#s, number(s, 5, 4, true) + 8) --: is(out, List(Chunk))
+	while position + 7 <= ends do
+		local size = number(s, position + 4, 4, true)
+		if position + 7 + size > #s then
 			if not failed then error("the file is truncated", 0) end
 			failed("the file is truncated")
 			return out, #s + 1
 		end
-		out[#out + 1] = { kind = s:sub(at, at + 3), at = at, size = size }
-		at = at + 8 + size + size % 2
+		out[#out + 1] = { kind = s:sub(position, position + 3), at = position, size = size }
+		position = position + 8 + size + size % 2
 	end
 	return out, ends + 1
 end
@@ -35,10 +35,10 @@ return function(read_png_chunks)
 	--: is(read_png_chunks, ReadChunks)
 	return { read = function(s, found)
 		--: is(s, String); is(found, founds.Found)
-		local all, ends = chunks(s, function(why) founds.fail(found, "File", why) end)
+		local all, ends = chunks(s, function(error_message) founds.fail(found, "File", error_message) end)
 		found.bits = 8
-		for _, one in ipairs(all) do
-			local from, kind = one.at + 8, one.kind
+		for _, chunk in ipairs(all) do
+			local from, kind = chunk.at + 8, chunk.kind
 			founds.attempt_part(found, bytes.text(kind), function()
 				if kind == "VP8X" then
 					found.width, found.height = number(s, from + 4, 3, true) + 1, number(s, from + 7, 3, true) + 1
@@ -49,35 +49,35 @@ return function(read_png_chunks)
 					found.width, found.height = found.width or size % 2 ^ 14 + 1, found.height or math.floor(size / 2 ^ 14) % 2 ^ 14 + 1
 				elseif kind == "VP8 " then
 					found.width, found.height = found.width or number(s, from + 6, 2, true) % 2 ^ 14, found.height or number(s, from + 8, 2, true) % 2 ^ 14
-				elseif kind == "ICCP" then founds.add_block(found, "icc", "Color profile", part(s, from, one.size))
-				elseif kind == "EXIF" then founds.add_block(found, "exif", "EXIF", (part(s, from, one.size):gsub("^Exif%z%z", "")))
-				elseif kind == "XMP " then founds.add_block(found, "xmp", "XMP", part(s, from, one.size))
+				elseif kind == "ICCP" then founds.add_block(found, "icc", "Color profile", part(s, from, chunk.size))
+				elseif kind == "EXIF" then founds.add_block(found, "exif", "EXIF", (part(s, from, chunk.size):gsub("^Exif%z%z", "")))
+				elseif kind == "XMP " then founds.add_block(found, "xmp", "XMP", part(s, from, chunk.size))
 				elseif kind == "PNGC" then
-					local inside = part(s, from, one.size)
-					read_png_chunks(found, inside, (in_png.chunks(inside, 1, function(why) founds.fail(found, "PNGC", why) end)))
-				elseif not NEEDED[kind] then founds.add_block(found, "other", "Chunk " .. bytes.text(kind), part(s, from, one.size)) end
+					local inside = part(s, from, chunk.size)
+					read_png_chunks(found, inside, (in_png.chunks(inside, 1, function(error_message) founds.fail(found, "PNGC", error_message) end)))
+				elseif not NEEDED[kind] then founds.add_block(found, "other", "Chunk " .. bytes.text(kind), part(s, from, chunk.size)) end
 			end)
 		end
 		if ends <= #s then founds.add_block(found, "other", "Data after the image", s:sub(ends)) end
 	end, without = function(s, way)
 		--: is(s, String); is(way, Number)
-		local out = {} --: is(out, List(String))
-		for _, one in ipairs((chunks(s, nil))) do
-			if not NEEDED[one.kind] then continue end
-			local data = part(s, one.at + 8, one.size)
-			if one.kind == "VP8X" then
+		local parts = {} --: is(parts, List(String))
+		for _, chunk in ipairs((chunks(s, nil))) do
+			if not NEEDED[chunk.kind] then continue end
+			local data = part(s, chunk.at + 8, chunk.size)
+			if chunk.kind == "VP8X" then
 				local flags = data:byte(1) or 0
 				if math.floor(flags / HAS_XMP) % 2 == 1 then flags = flags - HAS_XMP end
 				if math.floor(flags / HAS_EXIF) % 2 == 1 and way == 1 then flags = flags - HAS_EXIF end
 				data = string.char(flags) .. data:sub(2)
 			end
-			out[#out + 1] = one.kind .. bytes.write(#data, 4, true) .. data .. (#data % 2 == 1 and "\0" or "")
+			parts[#parts + 1] = chunk.kind .. bytes.write(#data, 4, true) .. data .. (#data % 2 == 1 and "\0" or "")
 		end
 		if way ~= 1 then
 			local exif = tiffs.orientation(way)
-			out[#out + 1] = "EXIF" .. bytes.write(#exif, 4, true) .. exif .. (#exif % 2 == 1 and "\0" or "")
+			parts[#parts + 1] = "EXIF" .. bytes.write(#exif, 4, true) .. exif .. (#exif % 2 == 1 and "\0" or "")
 		end
-		local all = table.concat(out)
+		local all = table.concat(parts)
 		return "RIFF" .. bytes.write(#all + 4, 4, true) .. "WEBP" .. all
 	end }
 end

@@ -70,16 +70,16 @@ function M.get_tile_placement(width, height, tile)
 	return { x = left * by, y = top * by, w = across * by, h = down * by, tile_width_px = across, tile_height_px = down }
 end
 
-function M.in_sight(width, height, step, seen, number)
+function M.in_sight(width, height, step, visible_box, number)
 	--: is(width, Number)
 	--: is(height, Number)
 	--: is(step, Number)
-	--: is(seen, Box)
+	--: is(visible_box, Box)
 	--: is(number, Number)
 	--: returns(List(Tile))
 	local side, all = TILE * 2 ^ step, {}
 	--: is(all, List({ tile = Tile, far = Number }))
-	local x0, y0, x1, y1 = max(0, seen.x), max(0, seen.y), min(width, seen.x + seen.w), min(height, seen.y + seen.h)
+	local x0, y0, x1, y1 = max(0, visible_box.x), max(0, visible_box.y), min(width, visible_box.x + visible_box.w), min(height, visible_box.y + visible_box.h)
 	if x1 <= x0 or y1 <= y0 then return {} end
 	local middle_x, middle_y = (x0 + x1) / 2 / side - 0.5, (y0 + y1) / 2 / side - 0.5
 	for row = floor(y0 / side), ceil(y1 / side) - 1 do

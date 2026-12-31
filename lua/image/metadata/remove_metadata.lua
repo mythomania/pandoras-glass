@@ -32,11 +32,11 @@ local function said_of(read)
 	--: is(read, readings.Read)
 	--: returns(String)
 	local out, is_there, is_said = {}, {}, {} --: is(out, List(String)); is(is_there, Set(String)); is(is_said, Set(String))
-	for _, one in ipairs(read.contents) do is_there[one] = true end
+	for _, content in ipairs(read.contents) do is_there[content] = true end
 	for _, one in ipairs(FIRST) do if is_there[one] then out[#out + 1], is_said[one] = one, true end end
 	local has_other = false
-	for _, one in ipairs(read.contents) do
-		if OTHER[one] then has_other = true elseif not is_said[one] then out[#out + 1] = one end
+	for _, content in ipairs(read.contents) do
+		if OTHER[content] then has_other = true elseif not is_said[content] then out[#out + 1] = content end
 	end
 	if has_other then out[#out + 1] = #out > 0 and "other metadata" or "metadata" end
 	if #read.found.problems > 0 then out[#out + 1] = "metadata that can't be read" end
@@ -47,10 +47,10 @@ end
 local function orientation_of(read)
 	--: is(read, readings.Read)
 	--: returns(Number)
-	for _, one in ipairs(read.found.blocks) do
-		if one.kind == "exif" then
+	for _, block in ipairs(read.found.blocks) do
+		if block.kind == "exif" then
 			local worked, way = pcall(function()
-				local tiff = tiffs.open(one.bytes, false)
+				local tiff = tiffs.open(block.bytes, false)
 				local tag = tiffs.find_tag(tiff, "Image", tiffs.ORIENTATION)
 				return tag and tiffs.numbers(tiff, tag)[1] or 1
 			end)
@@ -64,17 +64,17 @@ end
 return function(o)
 	--: is(o, Options)
 	-- The pixels again, without what is hidden in them.
-	local function clean(bytes, read, hidden, part, told)
-		--: is(bytes, String); is(read, readings.Read); is(hidden, stealth.Hidden); is(part, Optional(pictures.ImageRectangle)); is(told, Told)
+	local function clean(bytes, read, hidden, part, callback)
+		--: is(bytes, String); is(read, readings.Read); is(hidden, stealth.Hidden); is(part, Optional(pictures.ImageRectangle)); is(callback, Told)
 		--: returns()
-		if read.found.is_animated then return told(nil, false, FAILED .. "it's also in the pixels of an animated image.") end
-		o.open({ bytes = bytes }, function(picture, why)
-			if not picture then return told(nil, false, FAILED .. (why or "")) end
+		if read.found.is_animated then return callback(nil, false, FAILED .. "it's also in the pixels of an animated image.") end
+		o.open({ bytes = bytes }, function(picture, error_message)
+			if not picture then return callback(nil, false, FAILED .. (error_message or "")) end
 			local wanted = { crop_rectangle = part, is_stored = true } --: is(wanted, pictures.ImageReadOptions)
 			picture:read(wanted, function(image, trouble)
 				local way = picture.exif_orientation or 1
 				picture:close()
-				if not image then return told(nil, false, FAILED .. (trouble or "")) end
+				if not image then return callback(nil, false, FAILED .. (trouble or "")) end
 				-- Where a part of the image begins in what is hidden isn't looked for, so all of it is cleared.
 				if part then stealth.clear(image.px, image.w, image.h, 1, { text = "", is_alpha = hidden.is_alpha, bits = image.w * image.h * 3 })
 				else stealth.clear(image.px, image.w, image.h, way, hidden) end
@@ -82,55 +82,55 @@ return function(o)
 				if read.found.format == "PNG" then
 					-- The new file has red, green and blue, for which a profile of gray doesn't count.
 					local kind = bytes:byte(26) or 0
-					for _, one in ipairs(in_png.list_color_and_density_chunks(bytes)) do if one.chunk_type ~= "iCCP" or kind ~= 0 and kind ~= 4 then chunks[#chunks + 1] = one end end
+					for _, chunk in ipairs(in_png.list_color_and_density_chunks(bytes)) do if chunk.chunk_type ~= "iCCP" or kind ~= 0 and kind ~= 4 then chunks[#chunks + 1] = chunk end end
 				else
-					for _, one in ipairs(read.found.blocks) do if one.kind == "icc" and #chunks == 0 then chunks[1] = icc.chunk(one.bytes) end end
+					for _, block in ipairs(read.found.blocks) do if block.kind == "icc" and #chunks == 0 then chunks[1] = icc.chunk(block.bytes) end end
 				end
 				local has_color = false
-				for _, one in ipairs(chunks) do has_color = has_color or one.chunk_type ~= "pHYs" end
-				told(o.png(image, nil, nil, { chunks = chunks, is_straight = true, has_color = has_color }), true, "")
+				for _, chunk in ipairs(chunks) do has_color = has_color or chunk.chunk_type ~= "pHYs" end
+				callback(o.png(image, nil, nil, { chunks = chunks, is_straight = true, has_color = has_color }), true, "")
 			end)
 		end)
 	end
-	local function without(bytes, part, over, told)
-		--: is(bytes, String); is(part, Optional(pictures.ImageRectangle)); is(over, Optional(crop_files.RenderOverlay)); is(told, Told)
+	local function without(bytes, part, over, callback)
+		--: is(bytes, String); is(part, Optional(pictures.ImageRectangle)); is(over, Optional(crop_files.RenderOverlay)); is(callback, Told)
 		o.metadata_reader.read(bytes, function(read)
 			local container, hidden = read.container, read.hidden
-			if not container then return told(nil, false, FAILED .. "this file format isn't supported.") end
-			if #read.contents == 0 and #read.found.problems == 0 then return told(nil, false, NONE) end
+			if not container then return callback(nil, false, FAILED .. "this file format isn't supported.") end
+			if #read.contents == 0 and #read.found.problems == 0 then return callback(nil, false, NONE) end
 			-- w, h: how large it is to be; nil: as before.
 			local function verify(new, is_png, w, h)
 				--: is(new, String); is(is_png, Boolean); is(w, Number); is(h, Number)
 				--: returns()
 				o.metadata_reader.read(new, function(again)
-					if #again.contents > 0 or again.hidden or #again.found.problems > 0 then return told(nil, false, FAILED .. "some would remain (" .. (again.contents[1] or "it can't be read") .. ").") end
-					o.open({ bytes = new }, function(picture, why)
+					if #again.contents > 0 or again.hidden or #again.found.problems > 0 then return callback(nil, false, FAILED .. "some would remain (" .. (again.contents[1] or "it can't be read") .. ").") end
+					o.open({ bytes = new }, function(picture, error_message)
 						local is_same = picture ~= nil and picture.width == w and picture.height == h
 						if picture then picture:close() end
-						if not is_same then return told(nil, false, FAILED .. (why or "the pixels would change") .. ".") end
-						told(new, is_png, said_of(read))
+						if not is_same then return callback(nil, false, FAILED .. (error_message or "the pixels would change") .. ".") end
+						callback(new, is_png, said_of(read))
 					end)
 				end)
 			end
-			o.open({ bytes = bytes }, function(picture, why)
-				if not picture then return told(nil, false, FAILED .. (why or "the image can't be read") .. ".") end
+			o.open({ bytes = bytes }, function(picture, error_message)
+				if not picture then return callback(nil, false, FAILED .. (error_message or "the image can't be read") .. ".") end
 				local w, h = part and part.width or picture.width, part and part.height or picture.height
 				if hidden then
 					picture:close()
-					if over then return told(nil, false, FAILED .. "it's also in the pixels. Save the drawing first.") end
+					if over then return callback(nil, false, FAILED .. "it's also in the pixels. Save the drawing first.") end
 					return clean(bytes, read, hidden, part, function(new, is_png, trouble)
-						if new then verify(new, is_png, w, h) else told(nil, false, trouble) end
+						if new then verify(new, is_png, w, h) else callback(nil, false, trouble) end
 					end)
 				end
 				if part or over then
 					return o.cropping.crop({ picture = picture, bytes = bytes, jpeg = o.cropping.parse_jpeg(bytes), crop_rectangle = part or { x = 0, y = 0, width = w, height = h }, is_png = false, should_remove_hidden_data = true, render_overlay = over }, function(new, trouble)
 						picture:close()
-						if new then verify(new.bytes, new.is_png, w, h) else told(nil, false, FAILED .. (trouble or "") .. ".") end
+						if new then verify(new.bytes, new.is_png, w, h) else callback(nil, false, FAILED .. (trouble or "") .. ".") end
 					end)
 				end
 				picture:close()
 				local worked, new = pcall(function() return container.without(bytes, orientation_of(read)) end)
-				if worked then verify(new, false, w, h) else told(nil, false, FAILED .. new .. ".") end
+				if worked then verify(new, false, w, h) else callback(nil, false, FAILED .. new .. ".") end
 			end)
 		end)
 	end

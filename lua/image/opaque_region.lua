@@ -27,8 +27,8 @@ local MOST_PLACES = 1000
 local Solid = {}
 Solid.__index = Solid
 
-function M.new(picture, told)
-	--: is(picture, larges.Source); is(told, Function({}, {}))
+function M.new(picture, callback)
+	--: is(picture, larges.Source); is(callback, Function({}, {}))
 	--: returns(Solid)
 	-- cells: row after row, for those that have something.
 	local self = setmetatable({ across = 0, down = 0, width = picture.width, height = picture.height, cells = {}, is_known = false, has_any = false, request = nil, is_over = false }, Solid)
@@ -63,7 +63,7 @@ function M.new(picture, told)
 				if number + 1 < picture.count then return read(number + 1) end
 			end
 			self.is_known = image ~= nil
-			told()
+			callback()
 		end)
 	end
 	read(0)
@@ -75,31 +75,31 @@ function Solid:list_opaque_rectangles(x, y, scale, leeway, w, h)
 	--: returns(Optional(List(Rect)))
 	if not self.is_known or not self.has_any then return nil end
 	local across, down, cells = self.across, self.down, self.cells
-	local wide, high = self.width * scale / across, self.height * scale / down
-	local out, above = {}, {} --: is(out, List(Rect)); is(above, Map(String, Rect))
+	local width, height = self.width * scale / across, self.height * scale / down
+	local rects, above = {}, {} --: is(rects, List(Rect)); is(above, Map(String, Rect))
 	for row = 0, down - 1 do
 		local here, column = {}, 0 --: is(here, Map(String, Rect))
 		while column < across do
 			if cells[row * across + column] then
 				local first = column
 				while column < across and cells[row * across + column] do column = column + 1 end
-				local left, right = max(0, floor(x + first * wide - leeway)), min(w, ceil(x + column * wide + leeway))
-				local top, bottom = max(0, floor(y + row * high - leeway)), min(h, ceil(y + (row + 1) * high + leeway))
+				local left, right = max(0, floor(x + first * width - leeway)), min(w, ceil(x + column * width + leeway))
+				local top, bottom = max(0, floor(y + row * height - leeway)), min(h, ceil(y + (row + 1) * height + leeway))
 				if right > left and bottom > top then
 					-- What is as wide as the one above it is one with it.
 					local key = ("%d %d"):format(left, right)
-					local one = above[key]
-					if one then one.h = bottom - one.y else
+					local rect = above[key]
+					if rect then rect.h = bottom - rect.y else
 						local new = { x = left, y = top, w = right - left, h = bottom - top } --: is(new, Rect)
-						one, out[#out + 1] = new, new
+						rect, rects[#rects + 1] = new, new
 					end
-					here[key] = one
+					here[key] = rect
 				end
 			else column = column + 1 end
 		end
 		above = here
 	end
-	return out
+	return rects
 end
 
 function Solid:rects_of(memory, across, down, w, h, boxes)
@@ -114,9 +114,9 @@ function Solid:rects_of(memory, across, down, w, h, boxes)
 	end
 	local seen = memory.Bytes(columns * rows)
 	for i = 0, columns * rows - 1 do if self.cells[i] then seen:set(i, 1) end end
-	for _, one in ipairs(boxes) do
-		for row = cell_of(one.y, self.height, rows), cell_of(one.y + one.h, self.height, rows) do
-			for column = cell_of(one.x, self.width, columns), cell_of(one.x + one.w, self.width, columns) do seen:set(row * columns + column, 1) end
+	for _, box in ipairs(boxes) do
+		for row = cell_of(box.y, self.height, rows), cell_of(box.y + box.h, self.height, rows) do
+			for column = cell_of(box.x, self.width, columns), cell_of(box.x + box.w, self.width, columns) do seen:set(row * columns + column, 1) end
 		end
 	end
 	local px, at = memory.UInt32s(w * h), memory.Int32s(w)

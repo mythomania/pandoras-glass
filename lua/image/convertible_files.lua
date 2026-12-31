@@ -41,10 +41,10 @@ function M.new(o, cropping, png_chunk)
 	local all_containers = containers(bytes_.inflater(o.memory), png_chunk)
 
 	-- What the system said, without the path before it, which is said beside it: then many with the same reason can be told together.
-	local function because(what, why)
-		--: is(what, String); is(why, Optional(String))
+	local function because(what, error_message)
+		--: is(what, String); is(error_message, Optional(String))
 		--: returns(String)
-		local reason = why and why:match(": ([^:]+)$") or why
+		local reason = error_message and error_message:match(": ([^:]+)$") or error_message
 		return what .. (reason and ": " .. reason or "") .. "."
 	end
 	-- How it begins, or nil and why. Never a device or a pipe, which could keep it waiting forever.
@@ -55,8 +55,8 @@ function M.new(o, cropping, png_chunk)
 		local status = real and disk.status(real)
 		if not status then return nil, "No longer exists or can't be read.", 0 end
 		if status.file_type ~= "file" then return nil, "Not a file.", 0 end
-		local file, why = disk.open(at)
-		if not file then return nil, because("Can't be read", why), 0 end
+		local file, error_message = disk.open(at)
+		if not file then return nil, because("Can't be read", error_message), 0 end
 		local first, trouble = file:read(HEAD)
 		file:close()
 		return first, not first and because("Can't be read", trouble) or nil, status.size
@@ -94,7 +94,7 @@ function M.new(o, cropping, png_chunk)
 		local how, places = what.copy_format, {} --: is(places, Map(String, CopyPlace))
 		local ending = picture_formats.find_file_extension(false, how.format) or how.format
 		-- Folders are gone through in the order in which they're found, with what is in the current one.
-		local folders, next_folder, listed, next_listed = {}, 1, {}, 1 --: is(folders, List(FolderToLookIn)); is(listed, List(path.DirectoryEntry))
+		local folders, next_folder, directory_entries, next_listed = {}, 1, {}, 1 --: is(folders, List(FolderToLookIn)); is(directory_entries, List(path.DirectoryEntry))
 		local current = nil --: is(current, Optional(FolderToLookIn))
 		local next_path, has_looked, others = 1, false, 0
 		local below_count, below_folders, has_below = 0, 0, false
@@ -105,7 +105,7 @@ function M.new(o, cropping, png_chunk)
 			local known = places[folder]
 			if known then return known end
 			local place = { taken_names = {}, closed_why = nil } --: is(place, CopyPlace)
-			for _, one in ipairs(disk.list(folder) or {}) do place.taken_names[one.name] = true end
+			for _, directory_entry in ipairs(disk.list(folder) or {}) do place.taken_names[directory_entry.name] = true end
 			if not disk.can_write(folder) then place.closed_why = "Its folder can't be written to." end
 			places[folder] = place
 			return place
@@ -153,7 +153,7 @@ function M.new(o, cropping, png_chunk)
 		-- One thing more. Returns whether there was one.
 		local function step()
 			--: returns(Boolean)
-			local entry, folder = listed[next_listed], current
+			local entry, folder = directory_entries[next_listed], current
 			if entry and folder then
 				next_listed = next_listed + 1
 				local at = path.join(folder.looked_in_path, entry.name)
@@ -179,9 +179,9 @@ function M.new(o, cropping, png_chunk)
 			local new = current
 			if not new then return false end
 			next_folder, next_listed, has_below = next_folder + 1, 1, false
-			local entries, why = disk.list(new.looked_in_path)
-			listed = entries or {}
-			if not entries and (what.has_subfolders or not new.is_subfolder) then hearing.not_convertible(new.looked_in_path, because("Can't be read", why)) end
+			local entries, error_message = disk.list(new.looked_in_path)
+			directory_entries = entries or {}
+			if not entries and (what.has_subfolders or not new.is_subfolder) then hearing.not_convertible(new.looked_in_path, because("Can't be read", error_message)) end
 			return true
 		end
 		local function go_on()
@@ -212,8 +212,8 @@ function M.new(o, cropping, png_chunk)
 		--: is(found, converting.ImageToConvert); is(part, String); is(bytes, String)
 		--: returns(Optional(String), Optional(String), Boolean)
 		local at = path.join(found.copy_folder, part)
-		local file, why = disk.create(at)
-		if not file then return nil, because("The copy can't be saved", why), true end
+		local file, error_message = disk.create(at)
+		if not file then return nil, because("The copy can't be saved", error_message), true end
 		local ok, trouble = file:write(o.memory.view(bytes))
 		if ok then ok, trouble = file:sync() end
 		file:close()
@@ -240,27 +240,27 @@ function M.new(o, cropping, png_chunk)
 		return name, nil, false
 	end
 
-	local function convert(found, how, part, told)
-		--: is(found, converting.ImageToConvert); is(how, picture_formats.ImageFormatOptions); is(part, String); is(told, Function({ converting.ConvertedCopy }, {}))
+	local function convert(found, how, part, callback)
+		--: is(found, converting.ImageToConvert); is(how, picture_formats.ImageFormatOptions); is(part, String); is(callback, Function({ converting.ConvertedCopy }, {}))
 		--: returns()
 		local own = { is_given_up = false, opening_request = nil, opened_picture = nil } --: is(own, CurrentConversion)
 		doing = own
-		local function finish(made)
-			--: is(made, converting.ConvertedCopy)
+		local function finish(converted_copy)
+			--: is(converted_copy, converting.ConvertedCopy)
 			--: returns()
 			if own.is_given_up then return end
 			own.is_given_up, doing = true, nil
 			local picture = own.opened_picture
 			if picture then picture:close() end
-			told(made)
+			callback(converted_copy)
 		end
-		local function fail(why, is_place)
-			--: is(why, Optional(String)); is(is_place, Boolean)
+		local function fail(error_message, is_place)
+			--: is(error_message, Optional(String)); is(is_place, Boolean)
 			--: returns()
-			finish({ written_name = nil, copy_byte_count = nil, copy_lacks = nil, failed_why = why or "Unknown error.", is_folder_closed = is_place })
+			finish({ written_name = nil, copy_byte_count = nil, copy_lacks = nil, failed_why = error_message or "Unknown error.", is_folder_closed = is_place })
 		end
-		local first, why, size = begins(found.original_path)
-		if not first then return fail(why, false) end
+		local first, error_message, size = begins(found.original_path)
+		if not first then return fail(error_message, false) end
 		local too_large = files.problem_of_size(size)
 		if too_large then return fail("Can't be converted: " .. too_large .. ".", false) end
 		local bytes, trouble = disk.read_file(found.original_path)
@@ -285,8 +285,8 @@ function M.new(o, cropping, png_chunk)
 			end)
 		end)
 	end
-	local function stop(told)
-		--: is(told, Function({}, {}))
+	local function stop(callback)
+		--: is(callback, Function({}, {}))
 		--: returns()
 		local own = doing
 		if own then
@@ -294,7 +294,7 @@ function M.new(o, cropping, png_chunk)
 			local request, picture = own.opening_request, own.opened_picture
 			if picture then picture:close() elseif request then request:cancel() end
 		end
-		told()
+		callback()
 	end
 	local hand = { look_through = look, convert_image = convert, stop_image = stop, close_converter = function() stop(function() end) end, converter_lost = nil } --: is(hand, converting.ImageConverter)
 	return hand

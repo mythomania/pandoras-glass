@@ -63,10 +63,10 @@ function M.new(o)
 		local name = name_of(file, what)
 		if name then put(name, { file = file, bytes = bytes }) end
 	end
-	local function write(image, told, is_exact)
+	local function write(image, callback, is_exact)
 		--: is(is_exact, Optional(Boolean))
 		--: is(image, raster.Image)
-		--: is(told, results.ResultCallback(String))
+		--: is(callback, results.ResultCallback(String))
 		--: returns(results.Operation)
 		local bytes, is_over = "", false
 		local go_on = create_step_function(function(pause)
@@ -81,13 +81,13 @@ function M.new(o)
 				if o.event_loop.now_ms() >= until_ then return o.event_loop.schedule(some, 0) end
 			end
 			is_over = true
-			told(results.success(bytes))
+			callback(results.success(bytes))
 		end
 		o.event_loop.schedule(some, 0)
 		return { cancel = function()
 			if is_over then return end
 			is_over = true
-			o.event_loop.schedule(function() told({ discriminator = "stopped" }) end, 0)
+			o.event_loop.schedule(function() callback({ discriminator = "stopped" }) end, 0)
 		end }
 	end
 	return { write = write, find_bytes = find, store_bytes = keep }

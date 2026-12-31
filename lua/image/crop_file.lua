@@ -103,13 +103,13 @@ local function is_jpeg(bytes)
 end
 
 -- Whoever wanted the file can have closed the picture between two parts of it.
-local function read_from(source, wanted, told)
-	--: is(source, Wanted); is(wanted, pictures.ImageReadOptions); is(told, pictures.ImageReadCallback)
+local function read_from(source, wanted, callback)
+	--: is(source, Wanted); is(wanted, pictures.ImageReadOptions); is(callback, pictures.ImageReadCallback)
 	--: returns()
 	local picture, resized = source.picture, source.resized_part
-	if picture.is_closed then return told(nil, "the image is closed") end
-	if resized then return resized.read_resized(wanted, told) end
-	picture:read(wanted, told)
+	if picture.is_closed then return callback(nil, "the image is closed") end
+	if resized then return resized.read_resized(wanted, callback) end
+	picture:read(wanted, callback)
 end
 
 function M.new(o)
@@ -117,17 +117,17 @@ function M.new(o)
 	--: returns(Cropping)
 	local jpegs, agains, written, new_rows = jpeg_crops(o.memory), jpeg_agains(o.memory), jpeg_writing(o.memory), png_rows(o.memory)
 	-- Runs f a few ms at a time.
-	local function run(f, told)
-		--: is(f, Function({ Function({}, {}) }, {})); is(told, Function({ Optional(String) }, {}))
+	local function run(f, callback)
+		--: is(f, Function({ Function({}, {}) }, {})); is(callback, Function({ Optional(String) }, {}))
 		--: returns()
 		local go_on = create_step_function(f)
 		local function some()
 			local until_, is_over = o.now_ms() + SLICE, false
-			local ok, why = pcall(function()
+			local ok, error_message = pcall(function()
 				repeat is_over = go_on() until is_over or o.now_ms() >= until_
 			end)
-			if not ok then return told(why) end
-			if is_over then told(nil) else o.schedule(some, 0) end
+			if not ok then return callback(error_message) end
+			if is_over then callback(nil) else o.schedule(some, 0) end
 		end
 		some()
 	end
@@ -138,21 +138,21 @@ function M.new(o)
 		return turned.grid(picture.exif_orientation, jpeg.width, jpeg.height, jpeg.step_x, jpeg.step_y)
 	end
 	-- Calls each(image, pause) for the part, some rows at a time.
-	local function bands(source, part, is_deep, each, told)
-		--: is(source, Wanted); is(part, pictures.ImageRectangle); is(is_deep, Boolean); is(each, Function({ pictures.Image, Function({}, {}) }, {})); is(told, Function({ Optional(String) }, {}))
+	local function bands(source, part, is_deep, each, callback)
+		--: is(source, Wanted); is(part, pictures.ImageRectangle); is(is_deep, Boolean); is(each, Function({ pictures.Image, Function({}, {}) }, {})); is(callback, Function({ Optional(String) }, {}))
 		--: returns()
 		local rows = max(1, floor(BAND / part.width))
 		local function band(y)
 			--: is(y, Number)
 			--: returns()
-			if y >= part.height then return told(nil) end
+			if y >= part.height then return callback(nil) end
 			local high = min(rows, part.height - y)
 			local its = { x = part.x, y = part.y + y, width = part.width, height = high } --: is(its, pictures.ImageRectangle)
 			local wanted = { crop_rectangle = its, size = { width = part.width, height = high }, is_stored = true, is_deep = is_deep } --: is(wanted, pictures.ImageReadOptions)
-			read_from(source, wanted, function(image, why)
-				if not image then return told(why or "the image can't be read") end
+			read_from(source, wanted, function(image, error_message)
+				if not image then return callback(error_message or "the image can't be read") end
 				run(function(pause) each(image, pause) end, function(trouble)
-					if trouble then told(trouble) else band(y + high) end
+					if trouble then callback(trouble) else band(y + high) end
 				end)
 			end)
 		end
@@ -176,22 +176,22 @@ function M.new(o)
 	local function colors_of(wanted)
 		--: is(wanted, Wanted)
 		--: returns(List(png_file.Chunk), List(String), Boolean)
-		local picture, out, lost = wanted.picture, {}, {} --: is(out, List(png_file.Chunk)); is(lost, List(String))
+		local picture, chunks, lost = wanted.picture, {}, {} --: is(chunks, List(png_file.Chunk)); is(lost, List(String))
 		if picture.count > 1 then lost[1] = "Only the first frame of the animation is kept." end
 		if is_cmyk(wanted) then lost[#lost + 1] = "CMYK colors are converted to RGB." end
 		if picture.bits > 16 then lost[#lost + 1] = "Color depth is reduced to 16 bits per channel." end
 		if wanted.bytes:sub(1, 8) == in_png.BEGINS then return in_png.list_color_and_density_chunks(wanted.bytes), lost, picture.is_gray end
 		local profile, numbers = picture.profile, picture.numbers
 		local space = profile and icc.space(profile) or ""
-		if profile and (space == "RGB" or space == "GRAY") then out[1] = icc.chunk(profile)
+		if profile and (space == "RGB" or space == "GRAY") then chunks[1] = icc.chunk(profile)
 
 		elseif numbers then
 			-- 11.3.2.6: also that it isn't YCbCr, and uses the full range.
 			local primaries, curve = numbers:match("^(%d+) (%d+)$")
-			out[1] = { chunk_type = "cICP", data = string.char((tonumber(primaries) or 1) % 256, (tonumber(curve) or 13) % 256, 0, 1) }
+			chunks[1] = { chunk_type = "cICP", data = string.char((tonumber(primaries) or 1) % 256, (tonumber(curve) or 13) % 256, 0, 1) }
 		end
 		-- A profile for gray is only valid for a picture that has nothing else, and one for colors only for those.
-		return out, lost, space == "GRAY" or picture.is_gray and space ~= "RGB"
+		return chunks, lost, space == "GRAY" or picture.is_gray and space ~= "RGB"
 	end
 
 	local function doubt_of(picture)
@@ -201,8 +201,8 @@ function M.new(o)
 		return "Drawn colors can look different: the image's color space isn't sRGB."
 	end
 
-	local function as_png(wanted, read, told)
-		--: is(wanted, Wanted); is(read, Optional(readings.Read)); is(told, Told)
+	local function as_png(wanted, read, callback)
+		--: is(wanted, Wanted); is(read, Optional(readings.Read)); is(callback, Told)
 		--: returns()
 		local picture, part = wanted.picture, wanted.crop_rectangle
 		local chunks, lost, is_gray = colors_of(wanted)
@@ -213,16 +213,16 @@ function M.new(o)
 			-- What is drawn can have any color, and a profile for gray is only valid for a picture that has none.
 			if is_gray then
 				local left = {} --: is(left, List(png_file.Chunk))
-				for _, one in ipairs(chunks) do if one.chunk_type == "pHYs" then left[#left + 1] = one end end
+				for _, chunk in ipairs(chunks) do if chunk.chunk_type == "pHYs" then left[#left + 1] = chunk end end
 				if #left < #chunks then lost[#lost + 1] = "The grayscale color profile is removed." end
 				chunks, is_gray, map = left, false, nil
 			end
 			lost[#lost + 1] = doubt_of(picture)
 		end
-		for _, one in ipairs(chunks) do has_color = has_color or one.chunk_type ~= "pHYs" end
+		for _, chunk in ipairs(chunks) do has_color = has_color or chunk.chunk_type ~= "pHYs" end
 		if read then
-			local kept, said = cropping.filter_for_cropped_image(read, part.width, part.height, nil)
-			for _, one in ipairs(cropping.chunks(kept)) do chunks[#chunks + 1] = one end
+			local parts, said = cropping.filter_for_cropped_image(read, part.width, part.height, nil)
+			for _, chunk in ipairs(cropping.chunks(parts)) do chunks[#chunks + 1] = chunk end
 			if said then lost[#lost + 1] = said end
 		end
 		local function write(has_alpha)
@@ -233,15 +233,15 @@ function M.new(o)
 			bands(wanted, part, is_deep, function(image, pause)
 				local deep, px, drawn = image.rgba16_pixels, image.px, over and over({ x = part.x, y = part.y + top, width = image.w, height = image.h }) or nil
 				top = top + image.h
-				local wide = image.w
+				local width = image.w
 				local function read(y, row)
 					--: is(y, Number); is(row, memories.Int32s)
 					if deep then
-						for i = 0, wide * 4 - 1 do row:set(i, deep:get(y * wide * 4 + i)) end
+						for i = 0, width * 4 - 1 do row:set(i, deep:get(y * width * 4 + i)) end
 						return
 					end
-					for x = 0, wide - 1 do
-						local value = px:get(y * wide + x)
+					for x = 0, width - 1 do
+						local value = px:get(y * width + x)
 						row:set(x * 4, floor(value / 65536) % 256)
 						row:set(x * 4 + 1, floor(value / 256) % 256)
 						row:set(x * 4 + 2, value % 256)
@@ -254,23 +254,23 @@ function M.new(o)
 				local function read_mixed(y, row)
 					--: is(y, Number); is(row, memories.Int32s)
 					read(y, row)
-					for x = 0, wide - 1 do
-						local now = own:get(y * wide + x)
+					for x = 0, width - 1 do
+						local now = own:get(y * width + x)
 						if now >= 2 ^ 24 then
-							local at = x * 4
-							local r, g, b, a = paint(now, row:get(at), row:get(at + 1), row:get(at + 2), has_alpha and row:get(at + 3) or most, most)
-							row:set(at, floor(r + 0.5))
-							row:set(at + 1, floor(g + 0.5))
-							row:set(at + 2, floor(b + 0.5))
-							row:set(at + 3, floor(a + 0.5))
+							local offset = x * 4
+							local r, g, b, a = paint(now, row:get(offset), row:get(offset + 1), row:get(offset + 2), has_alpha and row:get(offset + 3) or most, most)
+							row:set(offset, floor(r + 0.5))
+							row:set(offset + 1, floor(g + 0.5))
+							row:set(offset + 2, floor(b + 0.5))
+							row:set(offset + 3, floor(a + 0.5))
 						end
 					end
 				end
 				--: is(read_mixed, png_rows.PixelRowReader)
 				rows.write_rows(read_mixed, image.h, pause)
-			end, function(why)
-				if why then return told(nil, why) end
-				told({ bytes = rows.finish(), is_png = true, data_loss_message = #lost > 0 and table.concat(lost, "\n") or nil })
+			end, function(error_message)
+				if error_message then return callback(nil, error_message) end
+				callback({ bytes = rows.finish(), is_png = true, data_loss_message = #lost > 0 and table.concat(lost, "\n") or nil })
 			end)
 		end
 		if not picture.has_alpha then return write(false) end
@@ -285,14 +285,14 @@ function M.new(o)
 				end
 				if i % 65536 == 65535 then pause() end
 			end
-		end, function(why)
-			if why then told(nil, why) else write(not is_opaque) end
+		end, function(error_message)
+			if error_message then callback(nil, error_message) else write(not is_opaque) end
 		end)
 	end
 
 	-- number: all of it is encoded with this quality; nil: as the file is, and blocks are copied where they can be.
-	local function as_jpeg(wanted, read, told, number)
-		--: is(wanted, Wanted); is(read, Optional(readings.Read)); is(told, Told); is(number, Optional(Number))
+	local function as_jpeg(wanted, read, callback, number)
+		--: is(wanted, Wanted); is(read, Optional(readings.Read)); is(callback, Told); is(number, Optional(Number))
 		--: returns()
 		local picture, jpeg, over, way = wanted.picture, wanted.jpeg, wanted.render_overlay, wanted.resized_part and 1 or wanted.picture.exif_orientation
 		local resized = wanted.resized_part
@@ -313,8 +313,8 @@ function M.new(o)
 			if picture.numbers and picture.numbers ~= "1 13" then lost[#lost + 1] = "Colors can look different: the color space isn't sRGB and has no profile to embed." end
 		end
 		if read then
-			local kept, said = cropping.filter_for_cropped_image(read, area.width, area.height, way)
-			head = cropping.segments(kept)
+			local parts, said = cropping.filter_for_cropped_image(read, area.width, area.height, way)
+			head = cropping.segments(parts)
 			if said then lost[#lost + 1] = said end
 		elseif way ~= 1 then head = cropping.segments({ cropping.create_orientation_part(way) }) end
 		local paint = painter(over and profile and space ~= "GRAY" and colors.colors(profile, o.memory) or nil)
@@ -348,8 +348,8 @@ function M.new(o)
 						end
 						pause()
 					end
-				end, function(trouble)
-					if trouble then return done(trouble) end
+				end, function(error_message)
+					if error_message then return done(error_message) end
 					if #list == 0 then return band(top + high) end
 					local request = { crop_rectangle = its, size = { width = its.width, height = its.height }, is_stored = true, is_deep = is_deep } --: is(request, pictures.ImageReadOptions)
 					read_from(wanted, request, function(image, why)
@@ -359,19 +359,19 @@ function M.new(o)
 						local scale = form.most / from
 						local function pixel(x, y)
 							--: is(x, Number); is(y, Number)
-							local at = first + x * right + y * down
-							local value = deep and 0 or px:get(at)
+							local offset = first + x * right + y * down
+							local value = deep and 0 or px:get(offset)
 							local r, g, b = floor(value / 65536) % 256, floor(value / 256) % 256, value % 256
-							if deep then r, g, b = deep:get(at * 4), deep:get(at * 4 + 1), deep:get(at * 4 + 2) end
+							if deep then r, g, b = deep:get(offset * 4), deep:get(offset * 4 + 1), deep:get(offset * 4 + 2) end
 							if has_alpha then
-								local alpha = deep and deep:get(at * 4 + 3) or floor(value / 2 ^ 24)
+								local alpha = deep and deep:get(offset * 4 + 3) or floor(value / 2 ^ 24)
 								if alpha < from then
 									-- Over white, with the values as they are stored, as other programs do.
 									local share = alpha / from
 									r, g, b, is_clear = from + (r - from) * share, from + (g - from) * share, from + (b - from) * share, true
 								end
 							end
-							local now = drawn and drawn:get(at) or 0
+							local now = drawn and drawn:get(offset) or 0
 							if now >= 2 ^ 24 then r, g, b = paint(now, r, g, b, from, from) end
 							return r * scale, g * scale, b * scale
 						end
@@ -397,7 +397,7 @@ function M.new(o)
 			--: is(bytes, String)
 			--: returns()
 			if is_clear then lost[#lost + 1] = "Transparent areas become white." end
-			told({ bytes = bytes, is_png = false, data_loss_message = #lost > 0 and table.concat(lost, "\n") or nil })
+			callback({ bytes = bytes, is_png = false, data_loss_message = #lost > 0 and table.concat(lost, "\n") or nil })
 		end
 		local function all_again()
 			local keeps_profile = profile ~= nil and (count == 1 and not has_new_colors or count == 3 and space ~= "GRAY")
@@ -407,17 +407,17 @@ function M.new(o)
 			local add = written.blocks(sink, form.bits)
 			encode(form, function() return true end, function() return values end, function() return 0 end, function(x, y)
 				local from = 0
-				for i, one in ipairs(components) do
-					local wide, tall = ceil(ceil(area.width * one.across * 8 / step_x) / 8), ceil(ceil(area.height * one.down * 8 / step_y) / 8)
-					for v = 0, one.down - 1 do
-						for u = 0, one.across - 1 do
-							add(i, x * one.across + u < wide and y * one.down + v < tall and values or nil, from)
+				for i, component in ipairs(components) do
+					local width, tall = ceil(ceil(area.width * component.across * 8 / step_x) / 8), ceil(ceil(area.height * component.down * 8 / step_y) / 8)
+					for v = 0, component.down - 1 do
+						for u = 0, component.across - 1 do
+							add(i, x * component.across + u < width and y * component.down + v < tall and values or nil, from)
 							from = from + 64
 						end
 					end
 				end
-			end, function(why)
-				if why then return told(nil, why) end
+			end, function(error_message)
+				if error_message then return callback(nil, error_message) end
 				local density, marks = "", ""
 				if header then density, marks = written.kept(header, form.keeps_adobe, keeps_profile)
 				elseif profile and keeps_profile then
@@ -434,7 +434,7 @@ function M.new(o)
 				run(function(pause)
 					bytes = written.file({ width = area.width, height = area.height, bits = form.bits, components = components, quantizers = form.quantizers, density = density, head = head, colors = marks }, replay, pause)
 				end, function(trouble)
-					if trouble then told(nil, trouble) else finish(bytes) end
+					if trouble then callback(nil, trouble) else finish(bytes) end
 				end)
 			end)
 		end
@@ -449,10 +449,10 @@ function M.new(o)
 			--: returns()
 			local size, room = form and form.size or 64, 1
 			local values, groups, across = o.memory.Int16s(size), {}, ceil(area.width / jpeg.step_x) --: is(groups, List(Number))
-			local function copy(why)
-				--: is(why, Optional(String))
+			local function copy(error_message)
+				--: is(error_message, Optional(String))
 				--: returns()
-				if why then return told(nil, why) end
+				if error_message then return callback(nil, error_message) end
 				local bytes = ""
 				run(function(pause)
 					bytes = jpegs.crop(jpeg, area, head, pause, { groups = groups, values = values, size = size })
@@ -480,12 +480,12 @@ function M.new(o)
 	end
 
 	-- In another format, with the encoders of o.write. number: its quality; nil: the usual one.
-	local function as_other(wanted, read, told, number)
-		--: is(wanted, Wanted); is(read, Optional(readings.Read)); is(told, Told); is(number, Optional(Number))
+	local function as_other(wanted, read, callback, number)
+		--: is(wanted, Wanted); is(read, Optional(readings.Read)); is(callback, Told); is(number, Optional(Number))
 		--: returns()
 		local picture, part, over, write, format = wanted.picture, wanted.crop_rectangle, wanted.render_overlay, o.write, wanted.format or ""
 		local other = OTHERS[format]
-		if not write or not other then return told(nil, "this format can't be written here") end
+		if not write or not other then return callback(nil, "this format can't be written here") end
 		local lost, profile, exif, xmp = {}, picture.profile, nil, nil --: is(lost, List(String)); is(exif, Optional(String)); is(xmp, Optional(String))
 		local count = other.is_moving and picture.count or 1
 		if picture.count > count then lost[#lost + 1] = "Only the first frame of the animation is kept." end
@@ -503,31 +503,31 @@ function M.new(o)
 		end
 		if over then lost[#lost + 1] = doubt_of(picture) end
 		if read then
-			local kept, said = cropping.filter_for_cropped_image(read, part.width, part.height, nil)
+			local parts, said = cropping.filter_for_cropped_image(read, part.width, part.height, nil)
 			local left = false
-			for _, one in ipairs(kept) do
+			for _, one in ipairs(parts) do
 				if one.kind == "exif" and other.keeps then exif = one.bytes elseif one.kind == "xmp" and other.keeps then xmp = one.bytes else left = true end
 			end
 			if said then lost[#lost + 1] = said end
 			if left then lost[#lost + 1] = other.keeps and "Comments and IPTC data are removed: " .. other.name .. " can't store them." or "Metadata is removed: " .. other.name .. " can't store it." end
 		end
-		local job, why = write.begin({ format = format, width = part.width, height = part.height, quality = number or other.usual, effort = EFFORT, loops = 0, icc = profile, exif = exif, xmp = xmp })
-		if not job then return told(nil, why) end
+		local job, error_message = write.begin({ format = format, width = part.width, height = part.height, quality = number or other.usual, effort = EFFORT, loops = 0, icc = profile, exif = exif, xmp = xmp })
+		if not job then return callback(nil, error_message) end
 		local paint, lengths = painter(over and profile and colors.colors(profile, o.memory) or nil), picture.lengths
 		local pixels, rows = o.memory.Bytes(part.width * part.height * 4), max(1, floor(BAND / part.width))
 		local function fail(trouble)
 			--: is(trouble, Optional(String))
 			--: returns()
 			job.drop()
-			told(nil, trouble or "the image can't be read")
+			callback(nil, trouble or "the image can't be read")
 		end
 		local function image(number_)
 			--: is(number_, Number)
 			--: returns()
 			if number_ == count then
 				job.finish(function(bytes, trouble)
-					if not bytes then return told(nil, trouble) end
-					told({ bytes = bytes, is_png = false, format = format, data_loss_message = #lost > 0 and table.concat(lost, "\n") or nil })
+					if not bytes then return callback(nil, trouble) end
+					callback({ bytes = bytes, is_png = false, format = format, data_loss_message = #lost > 0 and table.concat(lost, "\n") or nil })
 				end)
 				return
 			end
@@ -544,7 +544,7 @@ function M.new(o)
 				local request = { number = number_, crop_rectangle = its, size = { width = part.width, height = high }, is_stored = true } --: is(request, pictures.ImageReadOptions)
 				read_from(wanted, request, function(got, trouble)
 					if not got then return fail(trouble) end
-					local px, drawn, at = got.px, over and over(its) or nil, y * part.width * 4
+					local px, drawn, offset = got.px, over and over(its) or nil, y * part.width * 4
 					run(function(pause)
 						for i = 0, got.w * got.h - 1 do
 							local value = px:get(i)
@@ -554,10 +554,10 @@ function M.new(o)
 								r, g, b, a = paint(now, r, g, b, picture.has_alpha and a or 255, 255)
 								r, g, b, a = floor(r + 0.5), floor(g + 0.5), floor(b + 0.5), floor(a + 0.5)
 							end
-							pixels:set(at + i * 4, r)
-							pixels:set(at + i * 4 + 1, g)
-							pixels:set(at + i * 4 + 2, b)
-							pixels:set(at + i * 4 + 3, picture.has_alpha and a or 255)
+							pixels:set(offset + i * 4, r)
+							pixels:set(offset + i * 4 + 1, g)
+							pixels:set(offset + i * 4 + 2, b)
+							pixels:set(offset + i * 4 + 3, picture.has_alpha and a or 255)
 							if i % 65536 == 65535 then pause() end
 						end
 					end, function(later)
@@ -572,19 +572,19 @@ function M.new(o)
 
 	-- The closest one that isn't larger than this: as it would be anyway if that fits, and otherwise by halving the range of qualities, which takes 7 more.
 	-- encode(number, told): makes it with this quality, from low to high; nil: as it would be anyway.
-	local function at_most(encode, low, high, name, most, told)
-		--: is(encode, Function({ Optional(Number), Told }, {})); is(low, Number); is(high, Number); is(name, String); is(most, Number); is(told, Told)
+	local function at_most(encode, low, high, name, most, callback)
+		--: is(encode, Function({ Optional(Number), Told }, {})); is(low, Number); is(high, Number); is(name, String); is(most, Number); is(callback, Told)
 		--: returns()
 		local best, smallest = nil, nil --: is(best, Optional(New)); is(smallest, Optional(Number))
 		local function try()
 			--: returns()
 			if low > high then
-				if best then return told(best) end
-				return told(nil, ("no %s is that small: the smallest is %d bytes"):format(name, smallest or 0))
+				if best then return callback(best) end
+				return callback(nil, ("no %s is that small: the smallest is %d bytes"):format(name, smallest or 0))
 			end
 			local middle = floor((low + high) / 2)
-			encode(middle, function(new, why)
-				if not new then return told(nil, why) end
+			encode(middle, function(new, error_message)
+				if not new then return callback(nil, error_message) end
 				if #new.bytes <= most then best, low = new, middle + 1 else
 					high = middle - 1
 					smallest = min(smallest or #new.bytes, #new.bytes)
@@ -592,21 +592,21 @@ function M.new(o)
 				try()
 			end)
 		end
-		encode(nil, function(new, why)
-			if not new then return told(nil, why) end
-			if #new.bytes <= most then told(new) else try() end
+		encode(nil, function(new, error_message)
+			if not new then return callback(nil, error_message) end
+			if #new.bytes <= most then callback(new) else try() end
 		end)
 	end
 
 	-- The same with another picture, if it's to have other dimensions; or nil and why it can't have them.
-	local function resized(wanted, told)
-		--: is(wanted, Wanted); is(told, Told)
+	local function resized(wanted, callback)
+		--: is(wanted, Wanted); is(callback, Told)
 		--: returns(Optional(Wanted), Told, Optional(String))
 		local dimensions, part, picture, over = wanted.part_dimensions, wanted.crop_rectangle, wanted.picture, wanted.render_overlay
-		if not dimensions then return wanted, told, nil end
-		local plan, why = resizing.plan(dimensions, part.width, part.height)
-		if not plan then return nil, told, why end
-		if not resizing.is_changed(plan, part.width, part.height) then return wanted, told, nil end
+		if not dimensions then return wanted, callback, nil end
+		local plan, error_message = resizing.plan(dimensions, part.width, part.height)
+		if not plan then return nil, callback, error_message end
+		if not resizing.is_changed(plan, part.width, part.height) then return wanted, callback, nil end
 		local tools = { pixel_memory = o.memory, run_in_slices = run } --: is(tools, resizeds.ResizingTools)
 		local is_new_jpeg = wanted.is_jpeg or not wanted.format and not wanted.is_png and is_jpeg(wanted.bytes)
 		local new_over = nil --: is(new_over, Optional(RenderOverlay))
@@ -617,18 +617,18 @@ function M.new(o)
 		local new = { part_dimensions = nil, resized_part = resizeds.new(tools, picture, part, plan), picture = picture, bytes = wanted.bytes, jpeg = nil, crop_rectangle = { x = 0, y = 0, width = plan.result_width, height = plan.result_height }, is_png = wanted.is_png, is_jpeg = is_new_jpeg, format = wanted.format,
 			quality = wanted.quality, should_remove_hidden_data = wanted.should_remove_hidden_data, render_overlay = new_over } --: is(new, Wanted)
 		-- The JPEG that it becomes doesn't know what the original was.
-		if not is_new_jpeg or not is_cmyk(wanted) then return new, told, nil end
+		if not is_new_jpeg or not is_cmyk(wanted) then return new, callback, nil end
 		return new, function(made, trouble)
 			if made then made.data_loss_message = "CMYK colors are converted to RGB." .. (made.data_loss_message and "\n" .. made.data_loss_message or "") end
-			told(made, trouble)
+			callback(made, trouble)
 		end, nil
 	end
 
-	local function crop(as_wanted, tell)
-		--: is(as_wanted, Wanted); is(tell, Told)
+	local function crop(as_wanted, callback)
+		--: is(as_wanted, Wanted); is(callback, Told)
 		--: returns()
-		local new, told, problem = resized(as_wanted, tell)
-		if not new then return tell(nil, problem) end
+		local new, told, problem = resized(as_wanted, callback)
+		if not new then return callback(nil, problem) end
 		local wanted = new
 		local function go(read)
 			--: is(read, Optional(readings.Read))

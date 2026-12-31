@@ -84,9 +84,9 @@ local function share_of(picture)
 			local wanted = { number = tile.number, should_average_pixels = true, size = { width = at.tile_width_px, height = at.tile_height_px },
 				crop_rectangle = { x = at.x, y = at.y, width = min(at.w, picture.width - at.x), height = min(at.h, picture.height - at.y) } }
 			--: is(wanted, pictures.ImageReadOptions)
-			local request = picture:read(wanted, function(image, why)
-				for _, large in ipairs(shown) do large.error_message = why end
-				done(image, why)
+			local request = picture:read(wanted, function(image, error_message)
+				for _, large in ipairs(shown) do large.error_message = error_message end
+				done(image, error_message)
 			end)
 			return function() request:cancel() end
 		end }
@@ -126,8 +126,8 @@ function M.new(picture, all)
 	--: is(large.steps, Optional(scaled.ImagePyramid))
 	local of = shared.of
 	-- What draws it asks here, so it's also known then whether the next of several can come.
-	local as = { is_animated = whole.count > 1, width = of.width, height = of.height, last_level = of.coarsest_level, changes = of.changes, tile = of.tile, request_visible_tiles = function(seen, scale, number, is_moving)
-		local pieces, is_all = large.viewer.select_tiles(seen, scale, number, is_moving, large:ahead())
+	local as = { is_animated = whole.count > 1, width = of.width, height = of.height, last_level = of.coarsest_level, changes = of.changes, tile = of.tile, request_visible_tiles = function(visible_box, scale, number, is_moving)
+		local pieces, is_all = large.viewer.select_tiles(visible_box, scale, number, is_moving, large:ahead())
 		local parts = {}
 		--: is(parts, List(scaled.TileImage))
 		large.bytes = 0
@@ -146,18 +146,18 @@ function M.new(picture, all)
 	return large
 end
 
-function Large:draw(list, w, h, seen, scale)
+function Large:draw(list, w, h, visible_box, scale)
 	--: is(list, display.DisplayList)
 	--: is(w, Number)
 	--: is(h, Number)
-	--: is(seen, controls.Box)
+	--: is(visible_box, controls.Box)
 	--: is(scale, Number)
 	--: returns()
 	local part, whole, of = self.part, self.whole, self.steps
-	if not of or w <= 0 or h <= 0 or seen.w <= 0 or seen.h <= 0 then return end
+	if not of or w <= 0 or h <= 0 or visible_box.w <= 0 or visible_box.h <= 0 then return end
 	-- How many of the picture's pixels there are for a logical one.
 	local across, down = part.width / w, part.height / h
-	local x0, y0, x1, y1 = max(0, seen.x * across), max(0, seen.y * down), min(part.width, (seen.x + seen.w) * across), min(part.height, (seen.y + seen.h) * down)
+	local x0, y0, x1, y1 = max(0, visible_box.x * across), max(0, visible_box.y * down), min(part.width, (visible_box.x + visible_box.w) * across), min(part.height, (visible_box.y + visible_box.h) * down)
 	local box = { x = part.x + x0, y = part.y + y0, w = x1 - x0, h = y1 - y0 }
 	-- Until the first tile is there. Not below one, since transparent parts would show both.
 	local before = self.shared.first

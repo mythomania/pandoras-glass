@@ -76,7 +76,7 @@ end
 function M.filter_for_cropped_image(read, w, h, way)
 	--: is(read, readings.Read); is(w, Number); is(h, Number); is(way, Optional(Number))
 	--: returns(List(Part), Optional(String))
-	local out, names, left, is_left, damaged = {}, {}, {}, {}, {} --: is(out, List(Part)); is(names, Set(String)); is(left, List(String)); is(is_left, Set(String)); is(damaged, List(String))
+	local parts, names, left, is_left, damaged = {}, {}, {}, {}, {} --: is(parts, List(Part)); is(names, Set(String)); is(left, List(String)); is(is_left, Set(String)); is(damaged, List(String))
 	local function leave(what)
 		--: is(what, String)
 		if not is_left[what] then left[#left + 1], is_left[what] = what, true end
@@ -88,7 +88,7 @@ function M.filter_for_cropped_image(read, w, h, way)
 		--: returns()
 		if way and #new > MOST_IN_SEGMENT then return leave("large metadata") end
 		if kind == "exif" then is_turned = false end
-		out[#out + 1] = { kind = kind, name = name, bytes = new }
+		parts[#parts + 1] = { kind = kind, name = name, bytes = new }
 	end
 	local function add_text(name, text)
 		--: is(name, String); is(text, String)
@@ -100,66 +100,66 @@ function M.filter_for_cropped_image(read, w, h, way)
 		if new ~= text then leave("images in texts") end
 		if new ~= "" then add("text", name, new) end
 	end
-	for _, one in ipairs(read.found.blocks) do
+	for _, block in ipairs(read.found.blocks) do
 		local why = nil --: is(why, Optional(String))
-		if one.kind == "exif" then
-			local worked, new = pcall(function() return exif_edits.cropped(one.bytes, read.found.format == "TIFF", w, h, way or 1, leave) end)
+		if block.kind == "exif" then
+			local worked, new = pcall(function() return exif_edits.cropped(block.bytes, read.found.format == "TIFF", w, h, way or 1, leave) end)
 			if not worked then why = new elseif new then add("exif", "", new) end
-		elseif one.kind == "xmp" then
-			if one.name == "Extended XMP" then leave("large XMP data") else
-				local worked, new = pcall(function() return xmps.cropped(one.bytes, w, h, leave) end)
+		elseif block.kind == "xmp" then
+			if block.name == "Extended XMP" then leave("large XMP data") else
+				local worked, new = pcall(function() return xmps.cropped(block.bytes, w, h, leave) end)
 				if not worked then why = new elseif new then add("xmp", "", new) end
 			end
-		elseif one.kind == "iptc" then
-			local worked, new = pcall(function() return iptc.without_pictures(one.bytes, leave) end)
+		elseif block.kind == "iptc" then
+			local worked, new = pcall(function() return iptc.without_pictures(block.bytes, leave) end)
 			if not worked then why = new
 			elseif new and new ~= "" then
 				add("iptc", "", "8BIM\4\4\0\0" .. bytes_.write(#new, 4, false) .. new .. (#new % 2 == 1 and "\0" or ""))
 			end
-		elseif one.kind == "text" then add_text(one.name, one.bytes)
-		elseif one.kind == "other" then
-			if one.name:find("^Thumbnail") then leave("thumbnail") elseif one.name:find("MPF", 1, true) then leave("other images")
-			elseif one.name:find("C2PA", 1, true) then leave("Content Credentials") elseif one.name == "Photoshop layers" then leave("Photoshop layers")
-			elseif one.name:find("^Data after") then leave("data after the image") elseif one.size > LARGE then leave("unknown data") end
+		elseif block.kind == "text" then add_text(block.name, block.bytes)
+		elseif block.kind == "other" then
+			if block.name:find("^Thumbnail") then leave("thumbnail") elseif block.name:find("MPF", 1, true) then leave("other images")
+			elseif block.name:find("C2PA", 1, true) then leave("Content Credentials") elseif block.name == "Photoshop layers" then leave("Photoshop layers")
+			elseif block.name:find("^Data after") then leave("data after the image") elseif block.size > LARGE then leave("unknown data") end
 		end
-		if why then damaged[#damaged + 1] = one.name end
+		if why then damaged[#damaged + 1] = block.name end
 	end
 	-- Report unreadable parts, as they aren't copied.
-	for _, one in ipairs(read.container and read.found.problems or {}) do if one.what ~= "Color profile" and one.what ~= "Metadata in the pixels" and #damaged == 0 then damaged[1] = "damaged metadata" end end
+	for _, problem in ipairs(read.container and read.found.problems or {}) do if problem.what ~= "Color profile" and problem.what ~= "Metadata in the pixels" and #damaged == 0 then damaged[1] = "damaged metadata" end end
 	-- Cropping destroys metadata hidden in the pixels, so it's written as text.
 	local hidden = read.hidden
 	if hidden then
 		for name, text in pairs(generators.fields_in(hidden.text) or { parameters = hidden.text }) do if not names[name] then add_text(name, text) end end
 	end
-	if is_turned then out[#out + 1] = M.create_orientation_part(way or 1) end
+	if is_turned then parts[#parts + 1] = M.create_orientation_part(way or 1) end
 	local said = {} --: is(said, List(String))
 	if not read.container then said[1] = "Metadata of this format isn't copied." end
 	if #left > 0 then said[#said + 1] = words.lines("Removed (could show the cropped area): ", left) end
 	if #damaged > 0 then said[#said + 1] = words.lines("Removed (damaged): ", damaged) end
-	return out, #said > 0 and table.concat(said, "\n") or nil
+	return parts, #said > 0 and table.concat(said, "\n") or nil
 end
 
 function M.chunks(parts)
 	--: is(parts, List(Part))
 	--: returns(List(Chunk))
-	local out = {} --: is(out, List(Chunk))
-	for i, one in ipairs(parts) do
-		out[i] = one.kind == "exif" and { chunk_type = "eXIf", data = one.bytes } or one.kind == "xmp" and { chunk_type = "iTXt", data = "XML:com.adobe.xmp\0\0\0\0\0" .. one.bytes }
-			or one.kind == "iptc" and { chunk_type = "tEXt", data = "Raw profile type iptc\0" .. founds.raw_profile("iptc", one.bytes) } or text_chunk(one.name, one.bytes)
+	local chunks = {} --: is(chunks, List(Chunk))
+	for i, part in ipairs(parts) do
+		chunks[i] = part.kind == "exif" and { chunk_type = "eXIf", data = part.bytes } or part.kind == "xmp" and { chunk_type = "iTXt", data = "XML:com.adobe.xmp\0\0\0\0\0" .. part.bytes }
+			or part.kind == "iptc" and { chunk_type = "tEXt", data = "Raw profile type iptc\0" .. founds.raw_profile("iptc", part.bytes) } or text_chunk(part.name, part.bytes)
 	end
-	return out
+	return chunks
 end
 
 function M.segments(parts)
 	--: is(parts, List(Part))
 	--: returns(String)
 	local out = {} --: is(out, List(String))
-	for i, one in ipairs(parts) do
+	for i, part in ipairs(parts) do
 		-- JPEG has no names for texts.
-		local marker, data = "\254", one.bytes
-		if one.kind == "exif" then marker, data = "\225", "Exif\0\0" .. data
-		elseif one.kind == "xmp" then marker, data = "\225", "http://ns.adobe.com/xap/1.0/\0" .. data
-		elseif one.kind == "iptc" then marker, data = "\237", "Photoshop 3.0\0" .. data end
+		local marker, data = "\254", part.bytes
+		if part.kind == "exif" then marker, data = "\225", "Exif\0\0" .. data
+		elseif part.kind == "xmp" then marker, data = "\225", "http://ns.adobe.com/xap/1.0/\0" .. data
+		elseif part.kind == "iptc" then marker, data = "\237", "Photoshop 3.0\0" .. data end
 		out[i] = "\255" .. marker .. bytes_.write(#data + 2, 2, false) .. data
 	end
 	return table.concat(out)
