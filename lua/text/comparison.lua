@@ -51,7 +51,7 @@ end
 function M.create_from_regions(on, base, how, told, after, regions)
 	--: is(on, edits.Text); is(base, pieces.PieceTree); is(how, difference.DifferenceOptions); is(told, Function({}, {})); is(after, pieces.PieceTree); is(regions, List(difference.Region))
 	--: returns(Comparison)
-	local coloring, most = nil, nil --: is(coloring, Optional(colorings.Coloring)); is(most, Optional(Number))
+	local coloring, most = nil, nil --: is(coloring, Optional(colorings.LiveHighlighting)); is(most, Optional(Number))
 	local closed = nil --: is(closed, Optional(Function({}, {})))
 	local swap = nil --: is(swap, Optional(Function({}, {})))
 	local known, unfolded, unfollow = weak_map(), {}, nil
@@ -156,7 +156,7 @@ function Comparison:base_replaced(from, to, text)
 	--: returns()
 	self.base = pieces.replaced(self.base, from, to, text)
 	local coloring = self.coloring
-	if coloring then coloring:replaced(from, to, text) end
+	if coloring then coloring:on_text_replaced(from, to, text) end
 	self:set_how(self.difference_options)
 end
 

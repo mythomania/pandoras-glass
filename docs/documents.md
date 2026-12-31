@@ -7,10 +7,10 @@ What docs/interfaces.md says holds here, too. This is what is particular to them
 | `documents.document`: Reader, Document, Writer | what a text says and how it's built, changing it, making a new one | Markdown, HTML, Org, plain text, docx, epub, odt (all ours; odt is only read); pandoc; pdftotext; Tesseract |
 | `documents.document_converter`: Converter | from one format to another | pandoc, LibreOffice, any Reader with any Writer |
 | `documents.syntax`: SyntaxReader | how a program is built | tree-sitter, our own parser of Lua |
-| `writing.language_assistant`: Helper | mistakes, completion, definitions, renaming | language servers, Hunspell, our type checker (types.md, "In an editor") |
+| `writing.language_assistant`: LanguageAssistant | mistakes, completion, definitions, renaming | language servers, Hunspell, our type checker (types.md, "In an editor") |
 | `tables.table`: Table, Tables | rows and columns | CSV, SQLite, xlsx |
 
-Ordinary functions that work with any of them: `documents.document_diff` (two versions), `documents.text_merge` (two texts that came from the same one), `documents.searchable_text` (what is written in any file, for finding it: docs/finding.md), `writing.in_documents` (mistakes in a document),
+Ordinary functions that work with any of them: `documents.document_diff` (two versions), `documents.text_merge` (two texts that came from the same one), `documents.searchable_text` (what is written in any file, for finding it: docs/finding.md), `writing.document_problems` (mistakes in a document),
 `tables.list_rows`, `tables.group` and `tables.sort`.
 
 ## Documents
@@ -220,15 +220,15 @@ How it looks is best settled on the first version.
 
 A spell checker and a language server answer the same question: where is something wrong, and what could be there instead? The other things are Optional: a spell checker knows no
 definitions. Places are bytes everywhere; that language servers count in halves of UTF-16 stays in the impl.
-`writing/lsp.lua` makes a Helper of a language server, and `writing/language_server.lua` a language server of any Helper.
+`writing/language_client.lua` makes a LanguageAssistant of a language server, and `writing/language_server.lua` a language server of any LanguageAssistant.
 
-A Helper is told the text, as it need not be in a file yet. What it finds in other files it names as they are called in the folder that it was handed.
+A LanguageAssistant is told the text, as it need not be in a file yet. What it finds in other files it names as they are called in the folder that it was handed.
 
 **A problem belongs to one version of a text**, and a server says by itself, late, what it found. One that names the version is taken at its word, and one that can be asked is asked. harper-ls does neither, so nobody can know
 which version it means once it has seen two. For each changed text whose problems are asked for, another harper-ls is started then, which only ever sees that version: a process each time, but no guess. An answer to a question is
 only told if no text that it is about has changed since. That of Lua says nothing if nothing is wrong. Nobody knows then, so `list_problems` tells "not now".
 
-**Servers for code** are found and started by `pdog/startup/code_help.lua`; the editor only gets their Helpers. Each is one file in `writing/language_servers/` and one line of `code_help` in the settings. An entry is there only if the real server was tried shut in.
+**Servers for code** are found and started by `pdog/startup/code_help.lua`; the editor only gets their LanguageAssistants. Each is one file in `writing/language_servers/` and one line of `code_help` in the settings. An entry is there only if the real server was tried shut in.
 
 | entry | for | without more |
 |---|---|---|
@@ -243,7 +243,7 @@ only told if no text that it is about has changed since. That of Lua says nothin
 - **Files that others change** are told to it, in up to 4096 folders, without hidden ones and those in `.gitignore`.
 - **If it's missing, slow or broken,** typing goes on, and "Go to definition" says why there is no answer. After three unexpected ends within a minute it isn't started again until the minute is over.
 
-**"Go to definition" (F12) and "Find uses" (Shift+F12)** ask all Helpers of the text. One place is gone to; several are a list, which can be searched by text and file name. Another file opens in a window of its own. Back and Forward (Alt+Left, Alt+Right) lead through these places first (`pdog/text_navigation.lua`). A definition outside the folder, such as in a system header, isn't opened, and that is said.
+**"Go to definition" (F12) and "Find uses" (Shift+F12)** ask all LanguageAssistants of the text. One place is gone to; several are a list, which can be searched by text and file name. Another file opens in a window of its own. Back and Forward (Alt+Left, Alt+Right) lead through these places first (`pdog/text_navigation.lua`). A definition outside the folder, such as in a system header, isn't opened, and that is said.
 
 **Servers that need more** have no entry. What they would need is from their documentation and source; none of them was tried.
 
@@ -370,13 +370,13 @@ Built, in the tree (`data/schemas.lua`, `schema_names.lua`, `description.lua`):
 - **What isn't checked is said** by "Next error" once there is none: `pattern`, `if`, `not`, `multipleOf`, `uniqueItems`, `contains`, `dependencies` and others, and which of several `patternProperties` a name fits. Records with more than 1000 entries aren't compared with what they could be.
 - **What isn't set** is seen with "Show unset fields".
 
-**In the text** the same is a Helper (`data/completion.lua`, for `writing/language_assistant.lua`, as language servers are): problems, with the choices as fixes; names and choices that can be there; and what they are for. To complete, it puts a word in that isn't in the text and reads that, so it works with a bracket, a value or a colon missing, the same way for each format. What the description finds is a doubt, what can't be read is a mistake.
+**In the text** the same is a LanguageAssistant (`data/completion.lua`, for `writing/language_assistant.lua`, as language servers are): problems, with the choices as fixes; names and choices that can be there; and what they are for. To complete, it puts a word in that isn't in the text and reads that, so it works with a bracket, a value or a colon missing, the same way for each format. What the description finds is a doubt, what can't be read is a mistake.
 
-It's shown as everything that a Helper says, see “What is shown of a server's help”; the schema to download is offered above the text.
+It's shown as everything that a LanguageAssistant says, see “What is shown of a server's help”; the schema to download is offered above the text.
 
 *Missing:* offering the names and values that other items of a list have; schemas written in YAML.
 
-- **It's a Helper** (`writing.language_assistant`: problems, completing, explaining), so the text control has all of it, too, with the same words.
+- **It's a LanguageAssistant** (`writing.language_assistant`: problems, completing, explaining), so the text control has all of it, too, with the same words.
 
 ### Settings
 
@@ -426,7 +426,7 @@ its name. *Not tried.*
 5. **Changing many.** Then **large files,** with the tree of the text. Then **settings of other programs.** Then **the page.**
 
 **Agreed with those who work beside this.** *Tables:* the grid is handed what it writes to, so that a list in JSON, and a CSV that is open as text, become edits of that text; `tables.table` gets values for "not there" and for a list or record in a cell.
-*The text control:* several can follow a text (`on:follow`, on the branch `code`), its pieces take measures from others, the Helper's `change` takes edits, and the colors of YAML and TOML come from these readers. *The program:* it gets showing a thing by another Way,
+*The text control:* several can follow a text (`on:follow`, on the branch `code`), its pieces take measures from others, the LanguageAssistant's `apply_text_edits` takes edits, and the colors of YAML and TOML come from these readers. *The program:* it gets showing a thing by another Way,
 and one open text for each file; the part for step 1 is taken out of `viewers/text.lua` here.
 
 ### What depends on the user
@@ -573,7 +573,7 @@ Accessibility (AT-SPI), the input method and what is kept between starts only kn
 
 ### Where the colors come from
 
-**An interface, `writing.syntax_highlighter`:** `open(language, read, around)`, then `change(edits)` and `ask(from, to, told)`, which tells marks: from, to, and a word for what it is, such as `comment` or `function.call`. It knows no color. Tree-sitter is the first
+**An interface, `writing.syntax_highlighter`:** `open_session(language_name, read_text, surrounding_language_name)`, then `apply_edits(edits)` and `request_highlights(start_byte, end_byte, callback)`, which returns ranges with a highlight name such as `comment` or `function.call`. It knows no color. Tree-sitter is the first
 impl; a language server's semantic tokens can be a second, laid over the first. The same reader tells what is around a place: for folding, for selecting more, for the other bracket.
 
 **Tree-sitter as a library, in a locked process** (`lua/locked`), one for each open text that is seen. The process has the text, the tree and the grammar, and neither files nor network. A broken text can at worst color itself wrongly.
@@ -599,7 +599,7 @@ So it does **not** read only what changed: what a letter costs still grows with 
 done by the library ([R](https://github.com/tree-sitter/tree-sitter/blob/master/docs/src/using-parsers/queries/3-predicates-and-directives.md)); ours come as far as the grammars that ship use them.
 
 **Where the syntax is broken,** tree-sitter puts what it can't read into an `ERROR` node, and most queries color a keyword only in a complete statement. `writing.syntax_error_highlighting` adds patterns for the
-keywords in such nodes, taken from the query itself. `writing.unclosed_strings` is for strings that must end on their line, in languages whose grammar reads on to the next quote (`short_strings` in
+keywords in such nodes, taken from the query itself. `writing.unclosed_strings` is for strings that must end on their line, in languages whose grammar reads on to the next quote (`single_line_string_quotes` in
 `writing/shipped_languages.lua`): the process gets the line's last character as the missing quote, so that the text below keeps its colors. That includes quotes that the grammar sees no string at all in, as in CSS. The text itself isn't changed. In shell scripts a broken
 statement can still lose its colors, as the parser leaves its words out.
 
@@ -664,7 +664,7 @@ Both are data beside `lua/pdog/default_configuration.lua`. The control only gets
 
 ### What is shown of a server's help
 
-The Helpers that exist (`writing.language_assistant`) stay the interface. It's changed in two ways: `change` takes edits, as the protocol does ([R](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/),
+The LanguageAssistants that exist (`writing.language_assistant`) stay the interface. It's changed in two ways: `apply_text_edits` takes edits, as the protocol does ([R](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/),
 `TextDocumentSyncKind.Incremental`), and places are found in the tree. Now each letter would send the whole text, and each place is looked for from its beginning.
 
 | | how it's seen |
@@ -678,7 +678,7 @@ The Helpers that exist (`writing.language_assistant`) stay the interface. It's c
 
 Each is an action like all others, with an id, and says what it needs: a text, a place, a new name.
 
-*Built* for problems, fixes, completing and explaining (`writing/assisted_text.lua` asks, `ui/field_help.lua` has the state and the keys, `ui/help_popup.lua` shows it); definitions, uses and renaming can ask by `helped:ask`. A Helper gets what was typed after a pause of 250 ms, as edits; one that fails three times isn't asked again. `help` in the settings turns problems, the list that comes by itself and the explanations at the pointer off, for all, a type or a thing; the actions stay. *Missing:* turning them off for one place in a text; showing them in a page.
+*Built* for problems, fixes, completing and explaining (`writing/assisted_text.lua` asks, `ui/field_help.lua` has the state and the keys, `ui/help_popup.lua` shows it); definitions, uses and renaming can ask by `AssistedText:request_answers`. A LanguageAssistant gets what was typed after a pause of 250 ms, as edits; one that fails three times isn't asked again. `help` in the settings turns problems, the list that comes by itself and the explanations at the pointer off, for all, a type or a thing; the actions stay. *Missing:* turning them off for one place in a text; showing them in a page.
 
 **A change over many files** is a list of edits by file, applied with one step in each text's history and one Change that takes all back. If one of the files has changed meanwhile, nothing is applied.
 

@@ -272,7 +272,7 @@ function M.new(on, style)
 	--: returns(Editor)
 	local tl, drawn, parts = lay_out(on, style, false, nil)
 	local coloring = nil
-	--: is(coloring, Optional(colorings.Coloring))
+	--: is(coloring, Optional(colorings.LiveHighlighting))
 	local emphasis, marks_seen = nil, nil
 	--: is(emphasis, Optional(Map(String, String)))
 	--: is(marks_seen, Optional(List(colorers.HighlightedRange)))
@@ -307,7 +307,7 @@ function Editor:marks(first, last, is_seen)
 	local to = last <= caret and last or max(caret, last - longer)
 	if is_seen then coloring:request_range(from, to) end
 	local marks = coloring:get_ranges_between(from, to)
-	return pe and colorers.apply_edits(marks, { { start_byte = caret, removed = 0, added = pe.text } }) or marks
+	return pe and colorers.move_ranges_by_edits(marks, { { start_byte = caret, removed_byte_count = 0, added_text = pe.text } }) or marks
 end
 
 function Editor:follow_marks()
@@ -318,8 +318,8 @@ function Editor:follow_marks()
 		--: is(out, List(layout.Emphasis))
 		if not emphasis then return out end
 		for _, one in ipairs(self:marks(from, to, false)) do
-			local kind = named(emphasis, one.name)
-			if kind then out[#out + 1] = { start_byte = one.from_byte, end_byte = one.to_byte, font_style = kind } end
+			local kind = named(emphasis, one.highlight_name)
+			if kind then out[#out + 1] = { start_byte = one.start_byte, end_byte = one.end_byte, font_style = kind } end
 		end
 		return out
 	end
@@ -335,15 +335,15 @@ local function color_lines(lines, first, last, marks, by, colors)
 		local line, list = lines[index], {}
 		--: is(list, List(layout.ColoredRange))
 		local one = marks[i]
-		while line and one and one.from_byte - by < line.finish do
-			local color = named(colors, one.name)
-			if color and one.to_byte - by > line.start then
+		while line and one and one.start_byte - by < line.finish do
+			local color = named(colors, one.highlight_name)
+			if color and one.end_byte - by > line.start then
 				local par, base = line.par, line.start - line.rstart
-				local a, b = par:cp_index(max(one.from_byte - by, line.start) - base), par:cp_index(min(one.to_byte - by, line.finish) - 1 - base)
+				local a, b = par:cp_index(max(one.start_byte - by, line.start) - base), par:cp_index(min(one.end_byte - by, line.finish) - 1 - base)
 				list[#list + 1] = { first_code_point_index = a - line.first_code_point_index, last_code_point_index = b - line.first_code_point_index, color = color }
 			end
 			-- One that goes on in the next line is wanted there again.
-			if one.to_byte - by > line.finish then break end
+			if one.end_byte - by > line.finish then break end
 			i = i + 1
 			one = marks[i]
 		end
@@ -403,7 +403,7 @@ function Editor:set_visible_range(top, bottom)
 	--: is(bottom, Number)
 	local parts, coloring = self.virtualized_layout, self.coloring
 	if not parts then return 0 end
-	local marks = coloring and self.emphasis and coloring.marks or nil
+	local marks = coloring and self.emphasis and coloring.ranges or nil
 	if marks ~= self.marks_seen then
 		self.marks_seen = marks
 		parts:emphasize()
@@ -1087,11 +1087,11 @@ function Editor:problem_marks(first, last)
 	if not help or not start or not finish or self.preedit then return out end
 	for _, one in ipairs(help:marks(start.start, finish.finish)) do
 		-- What is folded has its mark on the line that stays.
-		if one.marked_end_byte >= start.start and (not self.virtualized_layout or self.virtualized_layout:is_laid_out(one.from_byte)) then
+		if one.marked_end_byte >= start.start and (not self.virtualized_layout or self.virtualized_layout:is_laid_out(one.start_byte)) then
 			local rects = {} --: is(rects, List(MarkBox))
-			for i, r in ipairs(self.tl:selection_rects(one.from_byte, max(one.marked_end_byte, one.from_byte), first, last)) do rects[i] = { x = r.x, y = r.y, w = r.w, h = r.h } end
-			if one.marked_end_byte <= one.from_byte then
-				local x, y, _, h = self.tl:caret_rect(one.from_byte, "down")
+			for i, r in ipairs(self.tl:selection_rects(one.start_byte, max(one.marked_end_byte, one.start_byte), first, last)) do rects[i] = { x = r.x, y = r.y, w = r.w, h = r.h } end
+			if one.marked_end_byte <= one.start_byte then
+				local x, y, _, h = self.tl:caret_rect(one.start_byte, "down")
 				rects[1] = { x = x, y = y, w = 0, h = h }
 			end
 			out[#out + 1] = { problem_severity = one.problem.diagnostic_severity, text_rects = rects }

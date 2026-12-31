@@ -494,9 +494,3 @@ lua/windows/system.lua: return
 lua/windows/window.lua: Window.go_to_desktop Window.may_have_moved Window.report_placement_change Window.tell_least Window.be_in_sight Window.switch_to_window Window.shift_now Window.discard_saved_position Window.screen_now Window.screens_changed Window.leave_place Window.open_popup Window.begin_move Window.settle Window.hide_cursor Window.read_clipboard_text Window.can_draw_frame Window.close
 lua/windows/window_events.lua: return
 lua/windows/worker_process.lua: M.new M.inside
-lua/writing/assisted_text.lua: Helped.need Helped.has_assistants Helped.close
-lua/writing/live_highlighting.lua: Coloring.close
-lua/writing/tree_colors.lua: return
-lua/writing/tree_colors_work.lua: return
-lua/writing/unpacking.lua: return
-lua/writing/unpacking_companion.lua: return

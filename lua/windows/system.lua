@@ -54,9 +54,9 @@ local indexed = require("search.indexed_source")
 local staying = require("files.permanent_drives")
 local thumbnails = require("image.thumbnails")
 local trash = require("windows.trash")
-local tree_colors = require("writing.tree_colors")
+local tree_sitter_highlighter = require("writing.tree_sitter_highlighter")
 local turns_of = require("windows.event_loop")
-local unpacking = require("writing.unpacking")
+local grammar_unpacker = require("writing.grammar_unpacker")
 local event_loops = require("event_loop")
 local watching = require("windows.file_watcher")
 local places = require("window.window_role")
@@ -197,7 +197,7 @@ return function(opts)
 		end)
 		return window.open(shown, o, where)
 	end
-	local unpack_languages = unpacking({ start = start, files = disk, log = log, folder = function()
+	local unpack_languages = grammar_unpacker.create_grammar_unpacker({ start = start, files = disk, log = log, get_destination_folder = function()
 		local own, why = own_directory("cache")
 		local folder = own and path.join(own, "languages")
 		if not folder then return nil, why end
@@ -253,14 +253,14 @@ return function(opts)
 		get_storage_properties = place_of,
 		sound_output_device = output,
 		open_video = films({ files = disk, memory = memory, root = opts.root, event_loop = socket, start_process = start_locked, now_ms = now_ms }),
-		syntax_languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages", ".dll.gz"),
+		syntax_languages = languages.list_built_in_languages(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages", ".dll.gz"),
 		create_last_commit_source = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
 			return require("repositories.git_commit")({ start = start_locked, files = disk, memory = memory, root = opts.root, get_folder = at, schedule = turns.wake, now_ms = now_ms, log = log })
 		end,
 		create_syntax_highlighter = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))
-			return tree_colors({ files = disk, memory = memory, root = opts.root, start = start_locked, schedule = turns.wake, now_ms = now_ms, languages = list, log = log, unpack_grammars = unpack_languages })
+			return tree_sitter_highlighter.create_tree_sitter_highlighter({ files = disk, memory = memory, root = opts.root, start = start_locked, schedule = turns.wake, now_ms = now_ms, list_languages = list, log = log, unpack_grammars = unpack_languages })
 		end,
 		pdf_support = require("pdf.open_pdf")({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms, platform = "windows-x86_64", folder = (own_path("data")) and (own_path("data") or "") .. "/libraries" }),
 		font_reader = require("font.font_reader").new({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms }),

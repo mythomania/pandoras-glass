@@ -36,7 +36,7 @@ local function marks_of(all, length, name)
 	--: is(all, List(documents.Mark)); is(length, Number); is(name, Optional(String))
 	--: returns(List(colorer.HighlightedRange))
 	local out = {} --: is(out, List(colorer.HighlightedRange))
-	if name then out[1] = { from_byte = 0, to_byte = length, name = name } return out end
+	if name then out[1] = { start_byte = 0, end_byte = length, highlight_name = name } return out end
 	local sorted = {} --: is(sorted, List(documents.Mark))
 	for i, one in ipairs(all) do sorted[i] = one end
 	table.sort(sorted, function(a, b) return a.from_byte < b.from_byte end)
@@ -46,7 +46,7 @@ local function marks_of(all, length, name)
 		-- They don't overlap for whoever draws them: of several the outermost counts.
 		if kind and one.from_byte >= at and one.from_byte < min(one.to_byte, length) then
 			at = min(one.to_byte, length)
-			out[#out + 1] = { from_byte = one.from_byte, to_byte = at, name = kind }
+			out[#out + 1] = { start_byte = one.from_byte, end_byte = at, highlight_name = kind }
 		end
 	end
 	return out

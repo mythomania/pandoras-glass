@@ -150,7 +150,7 @@ lua/documents/pandoc_tree.lua: Read Text Attributes
 lua/documents/pdf.lua: Options
 lua/documents/searchable_text.lua: Sheet Options Texts Read
 lua/documents/short_markdown.lua: Run Part
-lua/documents/source_mapped_document.lua: Piece TextPlace Edit Pack Language Held Said Turned Plan End
+lua/documents/source_mapped_document.lua: Piece Edit Pack Language Held Said Turned Plan End
 lua/documents/syntax.lua: What Node Problem
 lua/documents/source_mapped_xml.lua: Text Element Node
 lua/documents/tesseract.lua: Options
@@ -489,7 +489,7 @@ lua/browser_client/upload.lua: State Running Options
 lua/browser_client/viewers.lua: Options
 lua/input/compose.lua: Source Options Token Node Table Range
 lua/input/compose_files.lua: Options
-lua/input/dbus.lua: Options Reply Match Listener Call Server Message
+lua/input/dbus.lua: Options Reply Match Listener Call Message
 lua/input/dbus_value.lua: Num Text Items Variant Value
 lua/input/input_method.lua: System Segment Preedit Deletion Update Rect Field Key Waiting Told Attribute
 lua/input/keyboard.lua: Event
@@ -972,20 +972,8 @@ lua/windows/trash.lua: Options
 lua/windows/event_loop.lua: Watched M
 lua/windows/file_watcher.lua: Options
 lua/windows/window.lua: Queue
-lua/writing/syntax_error_highlighting.lua: Group
-lua/writing/external_checker.lua: Ended Change Fix Found Lines Started Limits Options
-lua/writing/syntax_highlighter.lua: Edit Told
-lua/writing/assisted_text.lua: Options Region Line Waiting
-lua/writing/language_assistant.lua: NewText TextPlace Fix Problem
-lua/writing/hunspell.lua: Options
-lua/writing/in_documents.lua: Laid
 lua/writing/languages.lua: Grammar Language
-lua/writing/lsp.lua: Options Server Session Text Opened Spot
-lua/writing/shebang.lua: Word Line Options Found Change
-lua/writing/shipped_languages.lua: Said
-lua/writing/tree_colors.lua: Options Run Asked
-lua/writing/tree_colors_work.lua: System Asked
-lua/writing/unpacking.lua: Options Places Question
+lua/writing/sandboxed_tree_sitter.lua: System
 lua/x11/clipboard.lua: Stream Options Got Reading Sending Client
 lua/pdog_tests/asking_test.lua: Late
 lua/pdog_tests/by_hand/page_test.lua: Png Act Case Seen Said Asked Made Drawn

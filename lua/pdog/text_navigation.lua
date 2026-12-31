@@ -57,11 +57,11 @@ local function go(field, files, spot)
 	end
 	if not path then
 		arrived(field)
-		field:show_place({ from_byte = place.from_byte, to_byte = place.to_byte, text = field.edited_text:get_text_range(place.from_byte, place.to_byte) })
+		field:show_place({ from_byte = place.start_byte, to_byte = place.end_byte, text = field.edited_text:get_text_range(place.start_byte, place.end_byte) })
 	elseif files then
 		local seen = place.source_excerpt
 		local text = seen and seen.name_text or ""
-		files.open(path, { from_byte = place.from_byte, to_byte = place.from_byte + #text, text = text }, arrived)
+		files.open(path, { from_byte = place.start_byte, to_byte = place.start_byte + #text, text = text }, arrived)
 	end
 end
 

@@ -59,12 +59,12 @@ local function command_of(o, path)
 	--: returns(Optional(List(String)), Optional(String))
 	local start = o.read_start(path)
 	if not start then return nil, "the file can't be read" end
-	local line = shebang.read(start)
+	local line = shebang.parse_shebang(start)
 	if not line then
 		if o.installed.get_program_state(path) == "runs" then return { path }, nil end
 		return nil, "no #! line, and the file isn't executable"
 	end
-	local program, before = shebang.find_interpreter(line, o.installed)
+	local program, before = shebang.find_started_program(line, o.installed)
 	if not program or not before then return nil, "“" .. (line.name or line.interpreter).text .. "” not found" end
 	local words = { program } --: is(words, List(String))
 	for _, word in ipairs(before) do words[#words + 1] = word end
@@ -76,7 +76,7 @@ end
 function M.fits(installed, path, start)
 	--: is(installed, installs.InstalledPrograms); is(path, String); is(start, Optional(String))
 	--: returns(Boolean)
-	return start ~= nil and shebang.read(start) ~= nil or installed.get_program_state(path) == "runs"
+	return start ~= nil and shebang.parse_shebang(start) ~= nil or installed.get_program_state(path) == "runs"
 end
 
 local function said_of(ending)

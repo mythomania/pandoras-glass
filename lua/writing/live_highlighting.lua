@@ -1,82 +1,85 @@
--- The colors of a text that is being edited: what is known of them by now, moved along with what is typed, and asked for where the text is seen.
---
---   coloring.new(colored, told) -> own. colored: from a writing.syntax_highlighter, opened with the text as it is now. told(): something is colored otherwise now
---   own:replaced(from, to, text): the bytes from `from` to before `to` have just become this text (text.edit's follows)
---   own:seen(from, to): this part is drawn now. It's asked for with some more on both sides, once for each state of the text
---   own:between(from, to) -> the marks that have something there, as far as they are known
---   own:close()
-local colorers = require("writing.syntax_highlighter")
+-- Keeps the highlighted ranges of a text while it's edited: moves the known ranges along with each edit, and requests those of the visible
+-- part.
+local syntax_highlighter = require("writing.syntax_highlighter")
 
 local M = {}
 
--- So much is asked for beyond what is seen (bytes), so that who scrolls comes to where it's known already.
-local BEYOND = 8192
+-- This many bytes before and after the visible part are requested, too, so that they are already highlighted when the user scrolls.
+local EXTRA_BYTES = 8192
 
-local Coloring = {}
-Coloring.__index = Coloring
+local LiveHighlighting = {}
+LiveHighlighting.__index = LiveHighlighting
 
-function M.new(colored, told)
-	--: is(colored, colorers.HighlightingSession); is(told, Function({}, {}))
-	--: returns(Coloring)
-	local marks = {} --: is(marks, List(colorers.HighlightedRange))
-	return setmetatable({ colored = colored, told = told, marks = marks, from = 0, to = 0, is_asked = false }, Coloring)
+-- session: A highlighting session that was opened with the current text. on_ranges_changed(): Called when a request has returned other
+-- ranges than the known ones.
+function M.new(session, on_ranges_changed)
+	--: is(session, syntax_highlighter.HighlightingSession); is(on_ranges_changed, Function({}, {}))
+	--: returns(LiveHighlighting)
+	local ranges = {} --: is(ranges, List(syntax_highlighter.HighlightedRange))
+	return setmetatable({ session = session, on_ranges_changed = on_ranges_changed, ranges = ranges, requested_start_byte = 0, requested_end_byte = 0, has_requested = false }, LiveHighlighting)
 end
 
-local function is_same(marks, others)
-	--: is(marks, List(colorers.HighlightedRange)); is(others, List(colorers.HighlightedRange))
+local function are_ranges_equal(ranges, other_ranges)
+	--: is(ranges, List(syntax_highlighter.HighlightedRange)); is(other_ranges, List(syntax_highlighter.HighlightedRange))
 	--: returns(Boolean)
-	if #marks ~= #others then return false end
-	for i, one in ipairs(marks) do
-		local other = others[i]
-		if not other or one.from_byte ~= other.from_byte or one.to_byte ~= other.to_byte or one.name ~= other.name then return false end
+	if #ranges ~= #other_ranges then return false end
+	for i, range in ipairs(ranges) do
+		local other_range = other_ranges[i]
+		if not other_range or range.start_byte ~= other_range.start_byte or range.end_byte ~= other_range.end_byte or range.highlight_name ~= other_range.highlight_name then return false end
 	end
 	return true
 end
 
-function Coloring:replaced(from, to, text)
-	--: is(from, Number); is(to, Number); is(text, String)
+-- Reports that the bytes from start_byte to before end_byte were replaced with inserted_text.
+function LiveHighlighting:on_text_replaced(start_byte, end_byte, inserted_text)
+	--: is(start_byte, Number); is(end_byte, Number); is(inserted_text, String)
 	--: returns()
-	local edit = { start_byte = from, removed = to - from, added = text }
-	--: is(edit, colorers.Edit)
-	self.marks = colorers.apply_edits(self.marks, { edit })
-	local by = #text - (to - from)
-	-- What was asked for is that part from now on, too: the colorer moves it along in the same way.
-	if self.from > from then self.from = math.max(from, self.from + by) end
-	if self.to >= from then self.to = math.max(from, self.to + by) end
-	self.colored.change({ edit })
+	local edit = { start_byte = start_byte, removed_byte_count = end_byte - start_byte, added_text = inserted_text }
+	--: is(edit, syntax_highlighter.HighlighterEdit)
+	self.ranges = syntax_highlighter.move_ranges_by_edits(self.ranges, { edit })
+	local offset_change = #inserted_text - (end_byte - start_byte)
+	-- Move the requested part with the text, as the highlighter also does.
+	if self.requested_start_byte > start_byte then self.requested_start_byte = math.max(start_byte, self.requested_start_byte + offset_change) end
+	if self.requested_end_byte >= start_byte then self.requested_end_byte = math.max(start_byte, self.requested_end_byte + offset_change) end
+	self.session.apply_edits({ edit })
 end
 
-function Coloring:request_range(from, to)
-	--: is(from, Number); is(to, Number)
+-- Call this for the visible part each time that it's drawn. Only sends a request if the previous one doesn't include the part.
+function LiveHighlighting:request_range(start_byte, end_byte)
+	--: is(start_byte, Number); is(end_byte, Number)
 	--: returns()
-	if self.is_asked and from >= self.from and to <= self.to then return end
-	from, to = math.max(0, from - BEYOND), to + BEYOND
-	self.from, self.to, self.is_asked = from, to, true
-	self.colored.ask(from, to, function(marks)
-		--: is(marks, List(colorers.HighlightedRange))
-		local before = self.marks
-		self.marks = marks
-		if not is_same(before, marks) then self.told() end
+	if self.has_requested and start_byte >= self.requested_start_byte and end_byte <= self.requested_end_byte then return end
+	start_byte, end_byte = math.max(0, start_byte - EXTRA_BYTES), end_byte + EXTRA_BYTES
+	self.requested_start_byte, self.requested_end_byte, self.has_requested = start_byte, end_byte, true
+	self.session.request_highlights(start_byte, end_byte, function(ranges)
+		--: is(ranges, List(syntax_highlighter.HighlightedRange))
+		local previous_ranges = self.ranges
+		self.ranges = ranges
+		if not are_ranges_equal(previous_ranges, ranges) then self.on_ranges_changed() end
 	end)
 end
 
-function Coloring:get_ranges_between(from, to)
-	--: is(from, Number); is(to, Number)
-	--: returns(List(colorers.HighlightedRange))
-	local out, marks = {}, self.marks
-	--: is(out, List(colorers.HighlightedRange))
-	local i = colorers.find_first_index_after(marks, from)
-	local one = marks[i]
-	while one and one.from_byte < to do
-		out[#out + 1] = one
+-- Returns the known ranges that overlap this part.
+function LiveHighlighting:get_ranges_between(start_byte, end_byte)
+	--: is(start_byte, Number); is(end_byte, Number)
+	--: returns(List(syntax_highlighter.HighlightedRange))
+	local found_ranges, ranges = {}, self.ranges
+	--: is(found_ranges, List(syntax_highlighter.HighlightedRange))
+	local i = syntax_highlighter.find_first_range_index_after(ranges, start_byte)
+	local range = ranges[i]
+	while range and range.start_byte < end_byte do
+		found_ranges[#found_ranges + 1] = range
 		i = i + 1
-		one = marks[i]
+		range = ranges[i]
 	end
-	return out
+	return found_ranges
 end
 
-function Coloring:close() self.colored.close() end
+function LiveHighlighting:close()
+	--: returns()
+	self.session.close()
+end
 
-M.Coloring = Coloring
+M.Coloring = LiveHighlighting
 
 return M

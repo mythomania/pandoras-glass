@@ -684,8 +684,8 @@ local function tints_of(self, number)
 		if not self.tints[code] then return end
 		local out = {} --: is(out, List(paint.Tint))
 		for _, one in ipairs(marks) do
-			local color = by.color(one.name)
-			if color then out[#out + 1] = { from = one.from_byte, to = one.to_byte, color = color } end
+			local color = by.color(one.highlight_name)
+			if color then out[#out + 1] = { from = one.start_byte, to = one.end_byte, color = color } end
 		end
 		self.tints[code] = out
 		wrote(self)

@@ -1,65 +1,72 @@
--- Help while somebody writes: what is wrong and what could be there instead, how a word goes on, where something comes from.
+-- What helps while a text is edited: problems and their fixes, completions, definitions, references and explanations. Language servers
+-- (writing.language_client), programs that check a file (writing.external_checker) and the app's own checks implement it.
 --
---   Helper: open(text, told): an OpenText. close(told): it's no longer needed; all texts are closed then
---   NewText: name: how the file is called in the folder that the Helper was handed, with "/" between names, also if it isn't there yet. content: what is to be looked at, which can be other than what is in the file
---   OpenText: as it was when it was told, as a Document is. Nothing here changes a file. "not now" without again_in_ms, from anything here: whatever answered is gone, so the text has to be opened again
---     list_problems(told): sorted by where they are. "not now" if nobody knows yet, as the program is still busy with it. Some never say that nothing is wrong: then it stays at that
---     change(content, told): the OpenText with this content. Whatever is asked of the one before it fails from then on. If this fails, the text is closed
---     edit(edits, told): the same for whoever knows what changed: each has text instead of the bytes from from_byte to before to_byte, all in the content before, sorted and not overlapping. nil: then only change can be called
---     close(told)
---     complete(at_byte, told): how it could go on there. nil in what only looks for mistakes, as with all that follows
---     find_definitions(at_byte, told): where the thing whose name is there comes into being. find_uses(at_byte, told): where its name is, with that place
---     explain(at_byte, told): what there is to say about it, as Markdown; "" for nothing
---     rename(renaming, told): what has to change so that the thing at at_byte is called new_name everywhere
---   Problem: kind: "mistake": it's wrong; "doubt": it may be; "hint": it could be better. list_fixes(told): each of them mends it. related_places: others that explain why, with what they have to do with it
---   Fix, Completion: changes: what has to change for it. title, label: for people
---   TextPlace: seen_place: what is there, for a list of several; nil: whoever tells the place doesn't have it. name_text: what stands from from_byte to to_byte. line_text: the line that it begins in, line_number: from 1.
---     Of long ones only the beginning
---   TextChange: in the file with this name, instead of the bytes from from_byte (0 is the first) to before to_byte. All changes of a list speak of the files as they are before any of them
---
--- For any Helper:
---   helper.apply(content, name, changes) -> the content of this file with those of the changes that are about it, or nil and why
--- lua/writing/in_documents.lua finds the problems in a document.
+-- All byte offsets are from 0, and the byte at end_byte isn't part of a range. relative_path is the path of a file in the folder that the
+-- assistant was created for, with "/" as separator. The file needn't exist.
 local results = require("results")
 
 local M = {}
 
 --: local Running = results.Operation
---: NewText = { name = String, content = results.Content(String) }
---: TextChange = { name = String, from_byte = Number, to_byte = Number, text = results.Content(String) }
---: TextEdit = { from_byte = Number, to_byte = Number, text = results.Content(String) }
---: SeenPlace = { line_number = Number, line_text = results.Content(String), name_text = results.Content(String) }
---: TextPlace = { name = String, from_byte = Number, to_byte = Number, source_excerpt = Optional(SeenPlace) }
---: Fix = { title = results.Content(String), changes = List(TextChange) }
---: ProblemKind = OneOf("mistake", "doubt", "hint")
---: RelatedPlace = { related_place = TextPlace, how_related = results.Content(String) }
---: Problem = { from_byte = Number, to_byte = Number, diagnostic_severity = ProblemKind, message = results.Content(String), related_places = Optional(List(RelatedPlace)), list_fixes = results.ReadOnly(Function({ results.ResultCallback(List(Fix)) }, { Running })) }
---: Completion = { label = results.Content(String), explanation = Optional(results.Content(String)), changes = List(TextChange) }
---: Renaming = { at_byte = Number, new_name = results.Content(String) }
---: OpenText = { name = String, content = results.Content(String), list_problems = Function({ results.ResultCallback(List(Problem)) }, { Running }), change = results.Idempotent(Function({ results.Content(String), results.ResultCallback(OpenText) }, { Running })), edit = Optional(results.Idempotent(Function({ List(TextEdit), results.ResultCallback(OpenText) }, { Running }))), close = results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { Running })), complete = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(List(Completion)) }, { Running }))), find_definitions = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(List(TextPlace)) }, { Running }))), find_uses = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(List(TextPlace)) }, { Running }))), explain = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(results.Content(String)) }, { Running }))), rename = Optional(results.ReadOnly(Function({ Renaming, results.ResultCallback(List(TextChange)) }, { Running }))) }
---: LanguageAssistant = { open = Function({ NewText, results.ResultCallback(OpenText) }, { Running }), close = results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { Running })) }
+-- content: The text to check, which can differ from the content of the file.
+--: TextToOpen = { relative_path = String, content = results.Content(String) }
+-- Replaces a range of a file. All edits of a list refer to the files as they are before the first one.
+--: FileEdit = { relative_path = String, start_byte = Number, end_byte = Number, new_text = results.Content(String) }
+--: TextEdit = { start_byte = Number, end_byte = Number, new_text = results.Content(String) }
+-- line_number: From 1. line_text: The line in which the range starts. name_text: The text of the range. Both can be
+-- cut off if they're long.
+--: SourceExcerpt = { line_number = Number, line_text = results.Content(String), name_text = results.Content(String) }
+-- source_excerpt: nil if the assistant doesn't have the text.
+--: FileTextRange = { relative_path = String, start_byte = Number, end_byte = Number, source_excerpt = Optional(SourceExcerpt) }
+--: ProblemFix = { title = results.Content(String), file_edits = List(FileEdit) }
+-- "mistake": an error. "doubt": possibly an error. "hint": could be improved.
+--: DiagnosticSeverity = OneOf("mistake", "doubt", "hint")
+-- Another place that explains a problem. relation_description: What it has to do with the problem, for the user.
+--: RelatedLocation = { related_location = FileTextRange, relation_description = results.Content(String) }
+-- list_fixes(callback): Each fix solves the problem by itself.
+--: TextProblem = { start_byte = Number, end_byte = Number, diagnostic_severity = DiagnosticSeverity, message = results.Content(String), related_locations = Optional(List(RelatedLocation)), list_fixes = results.ReadOnly(Function({ results.ResultCallback(List(ProblemFix)) }, { Running })) }
+-- label, explanation: For the user. explanation is Markdown.
+--: Completion = { label = results.Content(String), explanation = Optional(results.Content(String)), file_edits = List(FileEdit) }
+--: RenameRequest = { byte_offset = Number, new_name = results.Content(String) }
+-- One version of a text. Doesn't change files. All functions return "not now" without retry_after_ms if the assistant has lost the text,
+-- for example because a server has ended. The text has to be opened again then. Functions that an assistant doesn't support are nil.
+--
+-- list_problems(callback): In the order of the text. Returns "not now" while the assistant is still checking. Some assistants can't tell
+-- that there are no problems, and keep returning "not now".
+-- replace_content(content, callback): Returns an OpenText with the new content. Requests to the previous one fail from then on. If this
+-- fails, the text is closed.
+-- apply_text_edits(edits, callback): Like replace_content. The edits are sorted, don't overlap, and all refer to the previous content.
+-- complete(byte_offset, callback): Returns what can be inserted there.
+-- find_definitions(byte_offset, callback): Returns where the thing whose name is at this place is defined.
+-- find_references(byte_offset, callback): Returns where its name is, including the definition.
+-- explain(byte_offset, callback): Returns Markdown, or "" if there is nothing to say.
+-- rename(request, callback): Returns the edits that rename the thing at this place everywhere.
+--: OpenText = { relative_path = String, content = results.Content(String), list_problems = Function({ results.ResultCallback(List(TextProblem)) }, { Running }), replace_content = results.Idempotent(Function({ results.Content(String), results.ResultCallback(OpenText) }, { Running })), apply_text_edits = Optional(results.Idempotent(Function({ List(TextEdit), results.ResultCallback(OpenText) }, { Running }))), close = results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { Running })), complete = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(List(Completion)) }, { Running }))), find_definitions = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(List(FileTextRange)) }, { Running }))), find_references = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(List(FileTextRange)) }, { Running }))), explain = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(results.Content(String)) }, { Running }))), rename = Optional(results.ReadOnly(Function({ RenameRequest, results.ResultCallback(List(FileEdit)) }, { Running }))) }
+-- close(callback): Also closes all texts.
+--: LanguageAssistant = { open = Function({ TextToOpen, results.ResultCallback(OpenText) }, { Running }), close = results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { Running })) }
 
-function M.apply(content, name, changes)
-	--: is(content, String); is(name, String); is(changes, List(TextChange))
+-- Returns the content with those edits that are for this file, or nil and an error message if they overlap or are outside of the content.
+function M.apply_file_edits(content, relative_path, file_edits)
+	--: is(content, String); is(relative_path, String); is(file_edits, List(FileEdit))
 	--: returns(Optional(String), Optional(String))
-	local own, order = {}, {}
-	--: is(own, List(TextChange)); is(order, Map(TextChange, Number))
-	for i, one in ipairs(changes) do if one.name == name then own[#own + 1], order[one] = one, i end end
-	table.sort(own, function(a, b)
-		if a.from_byte ~= b.from_byte then return a.from_byte < b.from_byte end
-		if a.to_byte ~= b.to_byte then return a.to_byte < b.to_byte end
-		return (order[a] or 0) < (order[b] or 0)
+	local own_edits, index_by_edit = {}, {}
+	--: is(own_edits, List(FileEdit)); is(index_by_edit, Map(FileEdit, Number))
+	for i, file_edit in ipairs(file_edits) do if file_edit.relative_path == relative_path then own_edits[#own_edits + 1], index_by_edit[file_edit] = file_edit, i end end
+	table.sort(own_edits, function(first, second)
+		if first.start_byte ~= second.start_byte then return first.start_byte < second.start_byte end
+		if first.end_byte ~= second.end_byte then return first.end_byte < second.end_byte end
+		return (index_by_edit[first] or 0) < (index_by_edit[second] or 0)
 	end)
-	local out, at = {}, 0
-	--: is(out, List(String))
-	for _, one in ipairs(own) do
-		if one.from_byte < at then return nil, "two of these edits overlap" end
-		if one.to_byte > #content or one.to_byte < one.from_byte then return nil, "a change is about a place that isn't in this text" end
-		out[#out + 1] = content:sub(at + 1, one.from_byte)
-		out[#out + 1] = one.text
-		at = one.to_byte
+	local parts, copied_byte_count = {}, 0
+	--: is(parts, List(String))
+	for _, file_edit in ipairs(own_edits) do
+		if file_edit.start_byte < copied_byte_count then return nil, "two of these edits overlap" end
+		if file_edit.end_byte > #content or file_edit.end_byte < file_edit.start_byte then return nil, "a change is about a place that isn't in this text" end
+		parts[#parts + 1] = content:sub(copied_byte_count + 1, file_edit.start_byte)
+		parts[#parts + 1] = file_edit.new_text
+		copied_byte_count = file_edit.end_byte
 	end
-	return table.concat(out) .. content:sub(at + 1), nil
+	return table.concat(parts) .. content:sub(copied_byte_count + 1), nil
 end
 
 return M

@@ -32,7 +32,7 @@ function M.create_symbol_list(field, go)
 				local spot = spots[i]
 				if spot then
 					local place = spot.text_range
-					all[#all + 1] = { key = "symbol " .. i, label = (place.text:gsub("%s+", " ")), secondary_text = ("%s · Line %d"):format(outlines.label(one.name), spot.line), run = function() go(place) end }
+					all[#all + 1] = { key = "symbol " .. i, label = (place.text:gsub("%s+", " ")), secondary_text = ("%s · Line %d"):format(outlines.get_definition_type_label(one.highlight_name), spot.line), run = function() go(place) end }
 				end
 			end
 			known = all
