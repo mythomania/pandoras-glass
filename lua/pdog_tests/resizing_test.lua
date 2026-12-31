@@ -211,6 +211,23 @@ function T.a_crop_says_its_format_and_refuses_unknown_ones()
 	picture:close()
 end
 
+-- An 8x8 CMYK JPEG, whose blocks can't be copied if it has a DNL segment (ITU-T T.81, B.2.5).
+local function create_cmyk_jpeg(has_dnl_segment)
+	local huffman_table = "\0\1" .. ("\0"):rep(14) .. "\0"
+	return "\255\216" .. "\255\238\0\14Adobe\0\100\0\0\0\0\0" .. "\255\219\0\67\0" .. ("\1"):rep(64)
+		.. "\255\192\0\20\8\0\8\0\8\4\1\17\0\2\17\0\3\17\0\4\17\0" .. "\255\196\0\20\0" .. huffman_table .. "\255\196\0\20\16" .. huffman_table
+		.. "\255\218\0\14\4\1\0\2\0\3\0\4\0\0\63\0" .. "\0\0" .. (has_dnl_segment and "\255\220\0\4\0\8" or "") .. "\255\217"
+end
+
+function T.a_cmyk_image_says_that_its_colors_are_converted()
+	for _, has_dnl_segment in ipairs({ false, true }) do
+		local bytes = create_cmyk_jpeg(has_dnl_segment)
+		eq(image_cropper.parse_croppable_jpeg(bytes) ~= nil, not has_dnl_segment)
+		local _, new = resized(bytes, nil, "png")
+		assert((new.data_loss_message or ""):find("CMYK colors are converted to RGB.", 1, true), ("DNL segment: %s, message: %s"):format(tostring(has_dnl_segment), tostring(new.data_loss_message)))
+	end
+end
+
 -- The encoder is a stand-in that records what it gets, as the library with the real ones doesn't come with the program.
 function T.an_animation_goes_to_the_encoder_frame_by_frame()
 	local begun, frames = nil, {}

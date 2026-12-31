@@ -177,8 +177,9 @@ function M.create_image_cropper(options)
 	local function is_cmyk(job)
 		--: is(job, CropJob)
 		--: returns(Boolean)
-		local parsed_jpeg, source_bytes = job.parsed_jpeg, job.crop_request.source_bytes
-		if parsed_jpeg then return #parsed_jpeg.components == 4 end
+		local source_bytes = job.crop_request.source_bytes
+		local jpeg_header = job.parsed_jpeg or jpeg_cropper.parse_jpeg_header(source_bytes)
+		if jpeg_header then return #jpeg_header.components == 4 end
 		local has_tag, photometric = pcall(function()
 			local tiff = tiff_structure.parse_tiff(source_bytes, true)
 			local tag = tiff_structure.find_tag(tiff, "Image", PHOTOMETRIC_TAG)
