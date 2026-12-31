@@ -94,7 +94,7 @@ local function list_facts(facts, type_label)
 	local function add_number(name, n)
 		--: is(name, String); is(n, Optional(Number))
 		--: returns()
-		if n then out[#out + 1] = entries.source(name, json.number(n)) end
+		if n then out[#out + 1] = entries.source(name, json.serialize_number(n)) end
 	end
 	entries.add_text(out, "Format", facts.format)
 	local present = facts.present_bytes

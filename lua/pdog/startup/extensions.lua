@@ -74,7 +74,7 @@ function M.start(o)
 		--: returns(results.Operation)
 		local steps = results.create_operation_sequence()
 		local parent, name = folder_and_name(path)
-		local add = parent and o.folder_on_disk(parent).add_file_in_pieces
+		local add = parent and o.folder_on_disk(parent).add_file_in_chunks
 		if not add or not name then return results.deliver_later(tools, told, results.failed("files can't be added there")) end
 		steps.set_current_operation(add({ name = name, size_bytes = nil }, function(begun)
 			if begun.discriminator ~= "done" then return told(begun) end
@@ -120,7 +120,7 @@ function M.start(o)
 	local function found()
 		--: returns(List(extensible.ExtensibleProgram))
 		local all, taken = {}, {} --: is(all, List(extensible.ExtensibleProgram)); is(taken, Set(String))
-		local installed, commands_in = sys.installed, sys.commands
+		local installed, commands_in = sys.installed_programs, sys.create_command_runner
 		if not installed or not commands_in then return all end
 		local environment = {} --: is(environment, List(String))
 		for _, name in ipairs(HANDED) do
@@ -129,7 +129,7 @@ function M.start(o)
 		end
 		local commands = commands_in(nil)
 		for _, one in ipairs(relatives.KNOWN) do
-			local path = installs.find_path(installed, one.command_name)
+			local path = installs.find_program_path(installed, one.command_name)
 			local real = path and (sys.files.realpath(path) or path)
 			local program = path and real and not taken[real] and commands.open(path) or nil
 			if real and program then
@@ -141,7 +141,7 @@ function M.start(o)
 	end
 	local programs = found()
 	local known = listed(tools, programs)
-	local changes = changing.new({ listed_extensions = known, extensible_programs = programs, packages_folder = (sys.own_path("state") or o.person_home) .. "/extension_packages", package_files = sys.files,
+	local changes = changing.new({ listed_extensions = known, extensible_programs = programs, packages_folder = (sys.find_app_folder_path("state") or o.person_home) .. "/extension_packages", package_files = sys.files,
 		copy_package = function(file, path, told)
 			return write_new(path, function(write, filled)
 				return files.read_in_pieces(file, files.PIECE, write, function(read)

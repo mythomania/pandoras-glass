@@ -76,7 +76,7 @@ function M.sliced(tools, work, told)
 	--: is(tools, Tools); is(work, Function({ Function({}, {}) }, {})); is(told, Function({}, {}))
 	--: returns(Function({}, {}))
 	local ends_ms, is_stopped, collect_for = 0, false, tools.collect_for
-	local go_on = in_pieces(function(pause) work(function() if tools.now_ms() >= ends_ms then pause() end end) end)
+	local go_on = create_step_function(function(pause) work(function() if tools.now_ms() >= ends_ms then pause() end end) end)
 	local function go()
 		--: returns()
 		if is_stopped then return end
@@ -104,7 +104,7 @@ local function bytes_in(address)
 	--: is(address, String)
 	--: returns(Optional(String))
 	local from = address:match("^data:image/[^,;]*[^,]*;base64,()")
-	return from and hash.from_base64(address:sub(from)) or nil
+	return from and hash.bytes_from_base64(address:sub(from)) or nil
 end
 
 function M.new(o)
@@ -196,7 +196,7 @@ function M.new(o)
 							why = why or "Can't paste the image: " .. (trouble or "unknown format") .. "."
 							return add(nil, nil, nil, 0, 0)
 						end
-						add(nil, nil, "data:" .. mime .. ";base64," .. hash.base64(content), image.w, image.h)
+						add(nil, nil, "data:" .. mime .. ";base64," .. hash.base64_from_bytes(content), image.w, image.h)
 					end)
 				end
 				go(1)

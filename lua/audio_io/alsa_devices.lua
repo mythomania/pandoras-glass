@@ -167,7 +167,7 @@ return function(options)
 			if not own and not losses[1] then losses[1] = { lost_item_description = "programs that record through one of these, if it is a sound server", reason = "the kernel only knows who has the card" } end
 		end
 		if alsa.has_cards() and not files.stat(PROC) then losses[1] = { lost_item_description = "all programs that record", reason = "this kernel doesn't say who uses its sound cards" } end
-		return results.deliver_later(tools, told, results.with_losses(all, losses))
+		return results.deliver_later(tools, told, results.success_with_data_losses(all, losses))
 	end
 
 	local hearing = {} --: is(hearing, Map(Function({ String }, {}), Boolean))
@@ -177,15 +177,15 @@ return function(options)
 		for _, lost in ipairs(all) do lost(why) end
 	end)
 	local function follow(follower)
-		--: is(follower, results.Follower(sound_devices.SomethingChanged))
-		local steady, is_stopped, has_been = results.steady(follower), false, false
+		--: is(follower, results.EventListener(sound_devices.SomethingChanged))
+		local steady, is_stopped, has_been = results.create_deduplicating_listener(follower), false, false
 		local hearer = alsa.hearer(function() if not is_stopped then steady.on_event({}) end end)
 		local begin = function() end
 		local function lost(why)
 			--: is(why, String)
 			--: returns()
 			if is_stopped then return end
-			steady.interrupted(why)
+			steady.on_interrupted(why)
 			tools.schedule(begin, tools.now_ms() + AGAIN_MS)
 		end
 		begin = function()
@@ -193,7 +193,7 @@ return function(options)
 			alsa.ask("follow", { hearer }, false, function(result)
 				if result.discriminator ~= "done" then return lost(results.error_message_from_result(result)) end
 				if is_stopped then return end
-				steady.started({ can_have_missed_events = has_been })
+				steady.on_started({ can_have_missed_events = has_been })
 				has_been = true
 			end)
 		end

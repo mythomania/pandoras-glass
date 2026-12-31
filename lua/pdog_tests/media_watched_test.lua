@@ -25,7 +25,7 @@ function T.pixels_are_left_out_but_for_their_size(world)
 	assert(text:find("(800 bytes)", 1, true) and text:find("standard_deviation_px = 1", 1, true) and text:find("-> done", 1, true), text)
 	-- Whoever asks for it gets it, as the bytes that it is.
 	local all = {}
-	own = rendering_observer.Painter(painter, { began = require("call_observer").entries(world.tools, function(entry) all[#all + 1] = entry.call end), keeps_content = function(where) return where == "Image.values" end })
+	own = rendering_observer.Painter(painter, { began = require("call_observer").create_call_log_callback(world.tools, function(entry) all[#all + 1] = entry.call end), keeps_content = function(where) return where == "Image.values" end })
 	local result = world.value(function(told) return own.paint(step, told) end)
 	eq(#all[2].given.image.values.text, 800)
 	eq(all[2].result.value.values.text, images.text(result))

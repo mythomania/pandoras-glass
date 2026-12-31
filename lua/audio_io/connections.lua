@@ -16,6 +16,6 @@ local results = require("results")
 --: Direction = OneOf("gives", "takes")
 --: Port = { owner_name = String, name = String, kind = Kind, direction = Direction, list_connected = results.ReadOnly(Function({ results.ResultCallback(List(Port)) }, { Running })), connect = results.Idempotent(Function({ Port, results.ResultCallback(Nothing) }, { Running })), disconnect = results.Idempotent(Function({ Port, results.ResultCallback(Nothing) }, { Running })) }
 --: SomethingChanged = {}
---: Connections = { list_ports = results.ReadOnly(Function({ results.ResultCallback(List(Port)) }, { Running })), follow = results.ReadOnly(Function({ results.Follower(SomethingChanged) }, { Running })) }
+--: Connections = { list_ports = results.ReadOnly(Function({ results.ResultCallback(List(Port)) }, { Running })), follow = results.ReadOnly(Function({ results.EventListener(SomethingChanged) }, { Running })) }
 
 return {}

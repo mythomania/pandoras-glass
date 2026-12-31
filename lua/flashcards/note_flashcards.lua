@@ -203,10 +203,10 @@ function M.open(options)
 	local function graded(schedule, how)
 		--: is(schedule, Optional(Schedule)); is(how, decks.Grade)
 		--: returns(String)
-		local today = days.number((clock.local_time_from_unix_seconds(clock.now_unix_seconds())))
+		local today = days.day_number_from_day((clock.local_time_from_unix_seconds(clock.now_unix_seconds())))
 		local ease, length, late = rules.ease_of_new_percent, 1, 0
 		local day = schedule and schedule.day
-		if schedule and day then ease, length, late = schedule.ease_percent, math.max(1, schedule.length_days), math.max(0, today - days.number(day)) end
+		if schedule and day then ease, length, late = schedule.ease_percent, math.max(1, schedule.length_days), math.max(0, today - days.day_number_from_day(day)) end
 		if how == "easy" then
 			ease = ease + 20
 			length = (length + late) * ease / 100 * rules.easy_bonus_factor
@@ -216,7 +216,7 @@ function M.open(options)
 			length = how == "hard" and math.max(1, (length + late / 4) * rules.forgetting_factor) or 0
 		end
 		length = math.min(math.floor(length + 0.5), rules.longest_days)
-		return ("%s,%d,%d"):format(day_written(days.from_number(today + length)), length, ease)
+		return ("%s,%d,%d"):format(day_written(days.day_from_day_number(today + length)), length, ease)
 	end
 
 	--: Origin = { note = notebooks.Note, number = Number, side = Number }
@@ -283,7 +283,7 @@ function M.open(options)
 			end)
 		end
 		local own = { question = blocks_of(own_side.question), answer = blocks_of(own_side.answer), properties = all, comes_back_at_unix_seconds = day and clock.unix_seconds_from_local_time(day, 0, 0) or nil,
-		is_due = not (schedule and schedule.why_not) and (not day or days.number(day) <= days.number((clock.local_time_from_unix_seconds(clock.now_unix_seconds())))), is_same_as = function(other)
+		is_due = not (schedule and schedule.why_not) and (not day or days.day_number_from_day(day) <= days.day_number_from_day((clock.local_time_from_unix_seconds(clock.now_unix_seconds())))), is_same_as = function(other)
 			local mine, theirs = { note = page.note, number = number, side = side }, origins[other]
 			return theirs ~= nil and mine.number == theirs.number and mine.side == theirs.side and mine.note.key == theirs.note.key
 		end, grade = function(how, told)
@@ -325,9 +325,9 @@ function M.open(options)
 				at = at + 1
 				local note = listed.value[at]
 				if not note then return told(results.success(all)) end
-				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+				if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 				local is_one = false
-				for _, tag in ipairs(property.texts(note.properties, property.names.tag)) do is_one = is_one or (tag .. "/"):sub(1, #options.tag + 1) == options.tag .. "/" end
+				for _, tag in ipairs(property.list_texts(note.properties, property.names.tag)) do is_one = is_one or (tag .. "/"):sub(1, #options.tag + 1) == options.tag .. "/" end
 				if not is_one then return go_on() end
 				steps.set_current_operation(note.read(function(page)
 					if page.discriminator == "done" then
@@ -368,7 +368,7 @@ function M.open(options)
 				local known = { { discriminator = "text", name = "question", text = documents.plain(one.question) }, { discriminator = "text", name = "answer", text = documents.plain(one.answer) } }
 				--: is(known, List(property.Property))
 				for _, own in ipairs(one.properties) do known[#known + 1] = own end
-				if property.fits(known, wanted) then all[#all + 1] = one end
+				if property.matches_conditions(known, wanted) then all[#all + 1] = one end
 			end
 			told(results.list_page_result(all, nil))
 		end)
@@ -415,7 +415,7 @@ function M.open(options)
 			--: is(listed, results.Result(List(notebooks.Note)))
 			if listed.discriminator ~= "done" then return told(listed) end
 			for _, note in ipairs(listed.value) do if note.title == options.tag then return into(note) end end
-			steps.set_current_operation(notebook.change({ { discriminator = "new note", title = options.tag, blocks = {}, properties = { property.tag(options.tag) } } }, function(changed)
+			steps.set_current_operation(notebook.change({ { discriminator = "new note", title = options.tag, blocks = {}, properties = { property.create_tag_property(options.tag) } } }, function(changed)
 				if changed.discriminator ~= "done" then return told(changed) end
 				local note = changed.value.notes[1]
 				if note then into(note) else told({ discriminator = "unclear", error_message = "a note was created for it, but no longer exists" }) end

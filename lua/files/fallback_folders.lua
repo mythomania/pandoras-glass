@@ -20,7 +20,7 @@ local json = require("web.json")
 local memories = require("bind.memory")
 local on_disk = require("files.file_system")
 local paths = require("path")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 --: BeginsWith = Function({ String }, { OneOf("copy", "link", "nothing") })
 --: FolderChanges = { all_names = Function({}, { List(String) }), was_in_both = Function({ String }, { Boolean }), is_folder_changed = Function({ String }, { Boolean }), is_stand_in_changed = Function({ String }, { Boolean }),
@@ -133,7 +133,7 @@ function M.new(files, view)
 		local fields = {} --: is(fields, Map(String, json.Json))
 		for name, one in pairs(marks) do fields[name] = { discriminator = "list", items = { one.folder_mark or "", one.stand_in_mark or "", one.coming_mark or "" } } end
 		-- A name can be any bytes. It isn't to be there half, but it needs no waiting for a disk.
-		return files.replace_file(stand_in .. "/" .. NOTE, json.write_any({ discriminator = "object", fields = fields }), true) == true
+		return files.replace_file(stand_in .. "/" .. NOTE, json.serialize_surrogateescape({ discriminator = "object", fields = fields }), true) == true
 	end
 	local function read_marks(stand_in)
 		--: is(stand_in, String)
@@ -141,9 +141,9 @@ function M.new(files, view)
 		local out = {} --: is(out, Map(String, StandInMarks))
 		local text = files.read_file(stand_in .. "/" .. NOTE)
 		pcall(function()
-			for name, one in pairs(values.fields(json.read_any(text or ""))) do
-				local two = values.items(one)
-				local folder, own, coming = values.text(two[1]), values.text(two[2]), values.text(two[3])
+			for name, one in pairs(values.expect_fields(json.parse_surrogateescape(text or ""))) do
+				local two = values.expect_items(one)
+				local folder, own, coming = values.expect_text(two[1]), values.expect_text(two[2]), values.expect_text(two[3])
 				out[name] = { folder_mark = folder ~= "" and folder or nil, stand_in_mark = own ~= "" and own or nil, coming_mark = coming ~= "" and coming or nil }
 			end
 		end)
@@ -181,7 +181,7 @@ function M.new(files, view)
 		local out = {} --: is(out, Map(String, String))
 		local text = files.read_file(folder .. "/" .. RENAMED)
 		if text then pcall(function()
-			for from, to in pairs(values.fields(json.read_any(text))) do out[from] = values.text(to) end
+			for from, to in pairs(values.expect_fields(json.parse_surrogateescape(text))) do out[from] = values.expect_text(to) end
 		end) end
 		return out
 	end
@@ -267,7 +267,7 @@ function M.new(files, view)
 		if not trouble and is_another then
 			local fields = {} --: is(fields, Map(String, json.Json))
 			for from, to in pairs(renamed) do fields[from] = to end
-			local ok, why = files.replace_file(folder .. "/" .. RENAMED, json.write_any({ discriminator = "object", fields = fields }))
+			local ok, why = files.replace_file(folder .. "/" .. RENAMED, json.serialize_surrogateescape({ discriminator = "object", fields = fields }))
 			if not ok then trouble = why or "it can't be written" end
 		end
 		if trouble then return nil, trouble end

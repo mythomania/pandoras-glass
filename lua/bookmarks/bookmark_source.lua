@@ -34,9 +34,9 @@ function M.properties(title, folders, tags, added_unix_seconds)
 	--: is(title, Optional(String)); is(folders, List(String)); is(tags, List(String)); is(added_unix_seconds, Optional(Number))
 	--: returns(List(property.Property))
 	local all = {} --: is(all, List(property.Property))
-	if title and title ~= "" then all[#all + 1] = property.title(title) end
+	if title and title ~= "" then all[#all + 1] = property.create_title_property(title) end
 	if #folders > 0 then all[#all + 1] = { discriminator = "text", name = M.names.folder, text = table.concat(folders, "/") } end
-	for _, one in ipairs(tags) do all[#all + 1] = property.tag(one) end
+	for _, one in ipairs(tags) do all[#all + 1] = property.create_tag_property(one) end
 	if added_unix_seconds then all[#all + 1] = { discriminator = "time", name = M.names.added_at, unix_seconds = added_unix_seconds } end
 	return all
 end

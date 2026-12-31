@@ -74,7 +74,7 @@ A line is shown if both its ends are.
 ## Parts
 
 - `lua/audio_io/sound_graph.lua` (`SoundGraph`) and `lua/audio_io/connection_keeper.lua` (`Keeper`: what is remembered, and its `graph`) are both carried to a view as they
-  are (`lua/web/carried_from_annotations`). The view's address has the Keeper; the graph is its field, at `<address>/graph`. There is no adapter between them and the view.
+  are (`lua/web/codecs_from_annotations`). The view's address has the Keeper; the graph is its field, at `<address>/graph`. There is no adapter between them and the view.
 - `lua/pdog/sound_connections.lua`: what is shown, where (columns; a tile keeps its row while the view is open), which things are one tile, the path of a selection, the curve of a line.
 - `lua/pdog/viewers/sound_connections.lua`: the Way. A plane with a mark per tile, the lines and meters drawn over it, and the plane's Hand for the pointer. The
   selection is a `ui.choice` with a `ui.list`, as in the squares.

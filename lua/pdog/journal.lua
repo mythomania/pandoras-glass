@@ -19,7 +19,7 @@ local json = require("web.json")
 local pieces = require("text.piece_tree")
 local savings = require("files.save_queue")
 local kept_json = require("ui.persistent_state_json")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 
@@ -76,7 +76,7 @@ function Journal:load()
 	--: returns(Optional(Json))
 	local text = self.disk.read(self.name)
 	if not text then return nil end
-	local state = json.read_any(text)
+	local state = json.parse_surrogateescape(text)
 	if type(state) == "table" and state.discriminator == "object" then return state end
 	-- Don't overwrite it, as its content may still be needed.
 	local new = "open.new.json"
@@ -92,7 +92,7 @@ end
 function Journal:keep(state, done)
 	--: is(state, Json); is(done, Function({}, {}))
 	--: returns()
-	local worked, new_or_why = pcall(function() return json.write_any(state) end)
+	local worked, new_or_why = pcall(function() return json.serialize_surrogateescape(state) end)
 	if worked and new_or_why == self.before then return done() end
 	local function told(ok, why)
 		--: is(ok, Boolean); is(why, Optional(String))
@@ -170,7 +170,7 @@ function Journal:begin(of, name, state, failed)
 	local done, undone = kept_json.write_edits(state.undo_stack, held), kept_json.write_edits(state.redo_stack, held)
 	local is_long = content.bytes > PART or #held > 0
 	local worked, text = pcall(function()
-		return json.write_any(object({ of = of, name = name, text = not is_long and pieces.get_text(content) or nil, bytes = is_long and content.bytes or nil, held = #held > 0 and sum(held) or nil, anchor = state.anchor, caret = state.caret, affinity = state.affinity, done = done, undone = undone })) .. "\n"
+		return json.serialize_surrogateescape(object({ of = of, name = name, text = not is_long and pieces.get_text(content) or nil, bytes = is_long and content.bytes or nil, held = #held > 0 and sum(held) or nil, anchor = state.anchor, caret = state.caret, affinity = state.affinity, done = done, undone = undone })) .. "\n"
 	end)
 	if not worked then return nil, "it can't be written as JSON" end
 	local writer = self.disk.begin(PREFIX .. number, failed)
@@ -209,7 +209,7 @@ function Journal:add(number, step)
 	if step.discriminator == "new" then fields.edit = kept_json.write_edits({ step.edit }, held)
 	elseif step.discriminator == "more" then fields.edit = kept_json.write_edits({ step.edit }, held)
 	else fields.edit = nil end
-	local worked, line = pcall(function() return json.write_any(object(fields)) .. "\n" end)
+	local worked, line = pcall(function() return json.serialize_surrogateescape(object(fields)) .. "\n" end)
 	if not worked then line = nil end
 	if not line then return false, "it can't be written as JSON" end
 	local size = self.sizes[number]
@@ -234,8 +234,8 @@ end
 local function read_step(line, take)
 	--: is(line, String); is(take, Take)
 	--: returns(Step)
-	local f = values.fields(json.read_any(line))
-	local kind = values.text(f.is)
+	local f = values.expect_fields(json.parse_surrogateescape(line))
+	local kind = values.expect_text(f.is)
 	if kind == "undo" then return { discriminator = "undo" } elseif kind == "redo" then return { discriminator = "redo" } end
 	local edit = kept_json.read_edits(f.edit, take)[1]
 	if not edit then error("no edit", 0) end
@@ -294,8 +294,8 @@ local function first_line(source)
 	if not first then return "", nil end
 	-- Only that of a long text says so.
 	if first:find('"bytes":%d') then
-		local f = values.fields(json.read_any(first))
-		if f.bytes and source.bytes(after + values.number(f.bytes) + (f.held and values.number(f.held) or 0), 1) ~= "\n" then return first, nil end
+		local f = values.expect_fields(json.parse_surrogateescape(first))
+		if f.bytes and source.bytes(after + values.expect_number(f.bytes) + (f.held and values.expect_number(f.held) or 0), 1) ~= "\n" then return first, nil end
 	end
 	return first, after
 end
@@ -323,9 +323,9 @@ function Journal:text(number)
 	-- The program ended while the text was written.
 	if not from then return nil end
 	local worked, value = pcall(function()
-		local f = values.fields(json.read_any(first))
-		local bytes = f.bytes and values.number(f.bytes)
-		local content = bytes and long_text(source, from, bytes) or pieces.from_text(values.text(f.text))
+		local f = values.expect_fields(json.parse_surrogateescape(first))
+		local bytes = f.bytes and values.expect_number(f.bytes)
+		local content = bytes and long_text(source, from, bytes) or pieces.from_text(values.expect_text(f.text))
 		-- Where the next line begins, or the next long text behind one.
 		local at = bytes and from + bytes or from
 		local function take(count)
@@ -337,7 +337,7 @@ function Journal:text(number)
 		--: is(take, Take)
 		local done, undone = kept_json.read_edits(f.done, take), kept_json.read_edits(f.undone, take)
 		if bytes then at = at + 1 end
-		local on = edits.new({ multiline = true, now_ms = function() return 0 end, saved_state = { content = content, anchor = values.number(f.anchor), caret = values.number(f.caret), affinity = values.text(f.affinity), undo_stack = done, redo_stack = undone } })
+		local on = edits.new({ multiline = true, now_ms = function() return 0 end, saved_state = { content = content, anchor = values.expect_number(f.anchor), caret = values.expect_number(f.caret), affinity = values.expect_text(f.affinity), undo_stack = done, redo_stack = undone } })
 		-- The last line is incomplete if the program ended while writing it. Stop at the first invalid line, because later edits apply to a text that includes it.
 		while true do
 			local line, after = source.line(at)
@@ -354,7 +354,7 @@ function Journal:text(number)
 		end
 		local saved = on:create_saved_state()
 		if not saved then error("nothing", 0) end
-		local out = { of = values.text(f.of), name = values.text(f.name), saved = saved } --: is(out, Written)
+		local out = { of = values.expect_text(f.of), name = values.expect_text(f.name), saved = saved } --: is(out, Written)
 		return out
 	end)
 	return worked and value or nil

@@ -15,7 +15,7 @@ local words = require("commands.argument_list")
 
 --: local Json = json.Json
 --: local Running = results.Operation
---: Options = { tools = results.EventLoop, program = commands.Program, environment = List(String), place = places.Place, file_name = String }
+--: Options = { tools = results.EventLoop, program = commands.Program, environment = List(String), place = places.PathCapability, file_name = String }
 --: Known = { name = String, bookings = List(accounts.Said) }
 
 local function amounts_of(value)
@@ -39,10 +39,10 @@ return function(options)
 		--: returns(Running)
 		local output, said, is_stopped = {}, "", false
 		--: is(output, List(String))
-		local started, why = options.program:run(call, { directory = options.place, environment = options.environment }, { output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes) said = (said .. bytes):sub(-2000) end, on_exit = function(ending)
+		local started, why = options.program:run(call, { process_working_directory = options.place, environment = options.environment }, { on_output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes) said = (said .. bytes):sub(-2000) end, on_exit = function(ending)
 			if is_stopped then return told({ discriminator = "stopped" }) end
-			local worked, value = pcall(function() return json.read(table.concat(output)) end)
-			if ending.code ~= 0 or not worked or value == nil or value == false then return told(results.failed(said ~= "" and said or "hledger said nothing that can be understood")) end
+			local worked, value = pcall(function() return json.parse(table.concat(output)) end)
+			if ending.process_exit_code ~= 0 or not worked or value == nil or value == false then return told(results.failed(said ~= "" and said or "hledger said nothing that can be understood")) end
 			told(results.success(value))
 		end })
 		if not started then return results.deliver_later(options.tools, told, results.failed(why or "")) end
@@ -107,7 +107,7 @@ return function(options)
 					end)
 				end)
 			end
-			told(results.with_losses(all, {}))
+			told(results.success_with_data_losses(all, {}))
 		end)
 	end }
 end

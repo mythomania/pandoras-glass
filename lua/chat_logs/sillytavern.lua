@@ -35,7 +35,7 @@ local MOST_LINES = 3
 local function fields_of(line)
 	--: is(line, String)
 	--: returns(Optional(Map(String, json.Json)))
-	local value = json.read(line)
+	local value = json.parse(line)
 	return type(value) == "table" and value.discriminator == "object" and value.fields or nil
 end
 

@@ -7,14 +7,14 @@ local change_plan_observer = require("change_plans.change_plan_observer")
 
 --: Holding_hold = { does = "task.Holding.hold", on = task.Holding, result = Optional(results.Result(results.NoValue)) }
 --: Holding_let_go = { does = "task.Holding.let_go", on = task.Holding, result = Optional(results.Result(results.NoValue)) }
---: NotingEnds_plan_change = { does = "task.NotingEnds.plan_change", on = task.NotingEnds, given = Boolean, result = Optional(results.Result(change_plan.Plan)) }
+--: NotingEnds_plan_change = { does = "task.NotingEnds.plan_change", on = task.NotingEnds, given = Boolean, result = Optional(results.Result(change_plan.ChangePlan)) }
 --: Task_list_due = { does = "task.Task.list_due", on = task.Task, given = task.Span, result = Optional(results.Result(List(Number))) }
 --: Task_list_runs = { does = "task.Task.list_runs", on = task.Task, result = Optional(results.Result(task.History)) }
 --: Task_run_now = { does = "task.Task.run_now", on = task.Task, result = Optional(results.Result(results.NoValue)) }
 --: Tasks_list = { does = "task.Tasks.list", on = task.Tasks, result = Optional(results.Result(List(task.Task))) }
---: Call = OneOf(Holding_hold, Holding_let_go, NotingEnds_plan_change, Task_list_due, Task_list_runs, Task_run_now, Tasks_list, change_plan_observer.Plan_carry_out, change_plan_observer.Plan_discard, change_plan_observer.Snapshot_plan_return)
+--: Call = OneOf(Holding_hold, Holding_let_go, NotingEnds_plan_change, Task_list_due, Task_list_runs, Task_run_now, Tasks_list, change_plan_observer.ChangePlan_apply_changes, change_plan_observer.ChangePlan_discard, change_plan_observer.RestorableState_plan_restore)
 --: Watcher = { began = call_observer.CallStartedCallback(Call) }
---: Visitor = { Holding = Optional(Function({ task.Holding }, {})), NotingEnds = Optional(Function({ task.NotingEnds }, {})), Task = Optional(Function({ task.Task }, {})), Tasks = Optional(Function({ task.Tasks }, {})), Plan = Optional(Function({ change_plan.Plan }, {})), Snapshot = Optional(Function({ change_plan.Snapshot }, {})) }
+--: Visitor = { Holding = Optional(Function({ task.Holding }, {})), NotingEnds = Optional(Function({ task.NotingEnds }, {})), Task = Optional(Function({ task.Task }, {})), Tasks = Optional(Function({ task.Tasks }, {})), ChangePlan = Optional(Function({ change_plan.ChangePlan }, {})), RestorableState = Optional(Function({ change_plan.RestorableState }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -31,18 +31,18 @@ end
 local function change_plan_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(change_plan_observer.Visitor)
-	return { Plan = visitor.Plan, Snapshot = visitor.Snapshot }
+	return { ChangePlan = visitor.ChangePlan, RestorableState = visitor.RestorableState }
 end
-local function walk_change_plan_Plan(value, visitor)
-	--: is(value, change_plan.Plan)
+local function walk_change_plan_ChangePlan(value, visitor)
+	--: is(value, change_plan.ChangePlan)
 	--: is(visitor, Visitor)
 	--: returns()
-	change_plan_observer.walks.Plan(value, change_plan_visitor(visitor))
+	change_plan_observer.walks.ChangePlan(value, change_plan_visitor(visitor))
 end
-local function kind_change_plan_Plan(watcher)
+local function kind_change_plan_ChangePlan(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(change_plan.Plan, change_plan.Plan))
-	return change_plan_observer.kinds.Plan(change_plan_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(change_plan.ChangePlan, change_plan.ChangePlan))
+	return change_plan_observer.kinds.ChangePlan(change_plan_watcher(watcher))
 end
 
 function kinds.Outcome(_)
@@ -53,7 +53,7 @@ end
 function texts.Outcome(value)
 	--: is(value, task.Outcome)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Run(_)
@@ -64,7 +64,7 @@ end
 function texts.Run(value)
 	--: is(value, task.Run)
 	--: returns(String)
-	return call_observer.fields("Run", call_observer.field("began_at_unix_seconds", call_observer.number_text(value.began_at_unix_seconds)) .. call_observer.field("ended_at_unix_seconds", call_observer.optional_text(call_observer.number_text)(value.ended_at_unix_seconds)) .. call_observer.field("became", texts.Outcome(value.became)) .. call_observer.field("why", call_observer.optional_text(call_observer.quoted)(value.why)))
+	return call_observer.format_record("Run", call_observer.format_field("began_at_unix_seconds", call_observer.text_from_number(value.began_at_unix_seconds)) .. call_observer.format_field("ended_at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.ended_at_unix_seconds)) .. call_observer.format_field("became", texts.Outcome(value.became)) .. call_observer.format_field("why", call_observer.create_optional_formatter(call_observer.quote_text)(value.why)))
 end
 
 function kinds.History(_)
@@ -75,7 +75,7 @@ end
 function texts.History(value)
 	--: is(value, task.History)
 	--: returns(String)
-	return call_observer.fields("History", call_observer.field("runs", call_observer.list_text(texts.Run)(value.runs)) .. call_observer.field("known_since_unix_seconds", call_observer.optional_text(call_observer.number_text)(value.known_since_unix_seconds)))
+	return call_observer.format_record("History", call_observer.format_field("runs", call_observer.create_list_formatter(texts.Run)(value.runs)) .. call_observer.format_field("known_since_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.known_since_unix_seconds)))
 end
 
 function kinds.Span(_)
@@ -86,7 +86,7 @@ end
 function texts.Span(value)
 	--: is(value, task.Span)
 	--: returns(String)
-	return call_observer.fields("Span", call_observer.field("from_unix_seconds", call_observer.number_text(value.from_unix_seconds)) .. call_observer.field("to_unix_seconds", call_observer.number_text(value.to_unix_seconds)))
+	return call_observer.format_record("Span", call_observer.format_field("from_unix_seconds", call_observer.text_from_number(value.from_unix_seconds)) .. call_observer.format_field("to_unix_seconds", call_observer.text_from_number(value.to_unix_seconds)))
 end
 
 function kinds.Holding(watcher)
@@ -106,11 +106,11 @@ function kinds.Holding(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			is_held = value.is_held,
-			hold = call_observer.wrap_async_function(own_hold, call_observer.no_value, watcher.began, function(result)
+			hold = call_observer.wrap_async_function(own_hold, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "task.Holding.hold", on = on(), result = result } --: is(call, Holding_hold)
 				return call
 			end),
-			let_go = call_observer.wrap_async_function(own_let_go, call_observer.no_value, watcher.began, function(result)
+			let_go = call_observer.wrap_async_function(own_let_go, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "task.Holding.let_go", on = on(), result = result } --: is(call, Holding_let_go)
 				return call
 			end),
@@ -124,7 +124,7 @@ end
 function texts.Holding(value)
 	--: is(value, task.Holding)
 	--: returns(String)
-	return call_observer.fields("Holding", call_observer.field("is_held", call_observer.boolean_text(value.is_held)))
+	return call_observer.format_record("Holding", call_observer.format_field("is_held", call_observer.text_from_boolean(value.is_held)))
 end
 function walks.Holding(value, visitor)
 	--: is(value, task.Holding)
@@ -151,8 +151,8 @@ function kinds.NotingEnds(watcher)
 		local wrapped = {
 			is_noted = value.is_noted,
 			plan_change = function(given, told)
-			local given_noted = call_observer.boolean.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_plan_change(call_observer.boolean.unwrap(given), own_told) end, kind_change_plan_Plan(watcher), watcher.began, function(result)
+			local given_noted = call_observer.boolean_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_plan_change(call_observer.boolean_wrapper.unwrap(given), own_told) end, kind_change_plan_ChangePlan(watcher), watcher.began, function(result)
 				local call = { does = "task.NotingEnds.plan_change", on = on(), given = given_noted, result = result } --: is(call, NotingEnds_plan_change)
 				return call
 			end)(told)
@@ -167,7 +167,7 @@ end
 function texts.NotingEnds(value)
 	--: is(value, task.NotingEnds)
 	--: returns(String)
-	return call_observer.fields("NotingEnds", call_observer.field("is_noted", call_observer.boolean_text(value.is_noted)))
+	return call_observer.format_record("NotingEnds", call_observer.format_field("is_noted", call_observer.text_from_boolean(value.is_noted)))
 end
 function walks.NotingEnds(value, visitor)
 	--: is(value, task.NotingEnds)
@@ -200,7 +200,7 @@ function kinds.Task(watcher)
 			makes_up_for_missed = value.makes_up_for_missed,
 			list_due = function(given, told)
 			local given_noted = kinds.Span(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_list_due(kinds.Span(watcher).unwrap(given), own_told) end, call_observer.list(call_observer.number), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_list_due(kinds.Span(watcher).unwrap(given), own_told) end, call_observer.create_list_wrapper(call_observer.number_wrapper), watcher.began, function(result)
 				local call = { does = "task.Task.list_due", on = on(), given = given_noted, result = result } --: is(call, Task_list_due)
 				return call
 			end)(told)
@@ -209,12 +209,12 @@ function kinds.Task(watcher)
 				local call = { does = "task.Task.list_runs", on = on(), result = result } --: is(call, Task_list_runs)
 				return call
 			end) or nil,
-			run_now = call_observer.wrap_async_function(own_run_now, call_observer.no_value, watcher.began, function(result)
+			run_now = call_observer.wrap_async_function(own_run_now, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "task.Task.run_now", on = on(), result = result } --: is(call, Task_run_now)
 				return call
 			end),
-			holding = call_observer.optional(kinds.Holding(watcher)).wrap(value.holding),
-			noting_ends = call_observer.optional(kinds.NotingEnds(watcher)).wrap(value.noting_ends),
+			holding = call_observer.create_optional_wrapper(kinds.Holding(watcher)).wrap(value.holding),
+			noting_ends = call_observer.create_optional_wrapper(kinds.NotingEnds(watcher)).wrap(value.noting_ends),
 		} --: is(wrapped, task.Task)
 		kept[1] = wrapped
 		Task_originals[wrapped] = value
@@ -225,7 +225,7 @@ end
 function texts.Task(value)
 	--: is(value, task.Task)
 	--: returns(String)
-	return call_observer.fields("Task", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("about", call_observer.optional_text(call_observer.quoted)(value.about)) .. call_observer.field("times", call_observer.quoted(value.times)) .. call_observer.field("makes_up_for_missed", call_observer.boolean_text(value.makes_up_for_missed)) .. call_observer.field("holding", call_observer.optional_text(texts.Holding)(value.holding)) .. call_observer.field("noting_ends", call_observer.optional_text(texts.NotingEnds)(value.noting_ends)))
+	return call_observer.format_record("Task", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("about", call_observer.create_optional_formatter(call_observer.quote_text)(value.about)) .. call_observer.format_field("times", call_observer.quote_text(value.times)) .. call_observer.format_field("makes_up_for_missed", call_observer.text_from_boolean(value.makes_up_for_missed)) .. call_observer.format_field("holding", call_observer.create_optional_formatter(texts.Holding)(value.holding)) .. call_observer.format_field("noting_ends", call_observer.create_optional_formatter(texts.NotingEnds)(value.noting_ends)))
 end
 function walks.Task(value, visitor)
 	--: is(value, task.Task)
@@ -252,7 +252,7 @@ function kinds.Tasks(watcher)
 		local kept = {} --: is(kept, List(task.Tasks))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = call_observer.wrap_async_function(own_list, call_observer.list(kinds.Task(watcher)), watcher.began, function(result)
+			list = call_observer.wrap_async_function(own_list, call_observer.create_list_wrapper(kinds.Task(watcher)), watcher.began, function(result)
 				local call = { does = "task.Tasks.list", on = on(), result = result } --: is(call, Tasks_list)
 				return call
 			end),
@@ -284,7 +284,7 @@ end
 function texts.WentWell(value)
 	--: is(value, task.WentWell)
 	--: returns(String)
-	return call_observer.fields("WentWell", call_observer.field("last", texts.Run(value.last)))
+	return call_observer.format_record("WentWell", call_observer.format_field("last", texts.Run(value.last)))
 end
 
 function kinds.Failed(_)
@@ -295,7 +295,7 @@ end
 function texts.Failed(value)
 	--: is(value, task.Failed)
 	--: returns(String)
-	return call_observer.fields("Failed", call_observer.field("failures", call_observer.list_text(texts.Run)(value.failures)) .. call_observer.field("unknown", call_observer.list_text(texts.Run)(value.unknown)))
+	return call_observer.format_record("Failed", call_observer.format_field("failures", call_observer.create_list_formatter(texts.Run)(value.failures)) .. call_observer.format_field("unknown", call_observer.create_list_formatter(texts.Run)(value.unknown)))
 end
 
 function kinds.Unknown(_)
@@ -306,7 +306,7 @@ end
 function texts.Unknown(value)
 	--: is(value, task.Unknown)
 	--: returns(String)
-	return call_observer.fields("Unknown", call_observer.field("runs", call_observer.list_text(texts.Run)(value.runs)))
+	return call_observer.format_record("Unknown", call_observer.format_field("runs", call_observer.create_list_formatter(texts.Run)(value.runs)))
 end
 
 function kinds.Verdict(_)
@@ -330,7 +330,7 @@ end
 function texts.NoneMissed(value)
 	--: is(value, task.NoneMissed)
 	--: returns(String)
-	return call_observer.fields("NoneMissed", call_observer.field("count_due", call_observer.number_text(value.count_due)))
+	return call_observer.format_record("NoneMissed", call_observer.format_field("count_due", call_observer.text_from_number(value.count_due)))
 end
 
 function kinds.SomeMissed(_)
@@ -341,7 +341,7 @@ end
 function texts.SomeMissed(value)
 	--: is(value, task.SomeMissed)
 	--: returns(String)
-	return call_observer.fields("SomeMissed", call_observer.field("due", call_observer.list_text(call_observer.number_text)(value.due)) .. call_observer.field("unknown", call_observer.list_text(call_observer.number_text)(value.unknown)))
+	return call_observer.format_record("SomeMissed", call_observer.format_field("due", call_observer.create_list_formatter(call_observer.text_from_number)(value.due)) .. call_observer.format_field("unknown", call_observer.create_list_formatter(call_observer.text_from_number)(value.unknown)))
 end
 
 function kinds.MissedUnknown(_)
@@ -352,7 +352,7 @@ end
 function texts.MissedUnknown(value)
 	--: is(value, task.MissedUnknown)
 	--: returns(String)
-	return call_observer.fields("MissedUnknown", call_observer.field("due", call_observer.list_text(call_observer.number_text)(value.due)))
+	return call_observer.format_record("MissedUnknown", call_observer.format_field("due", call_observer.create_list_formatter(call_observer.text_from_number)(value.due)))
 end
 
 function kinds.Missed(_)
@@ -400,11 +400,11 @@ function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
 	--: returns()
-	if call.does == "change_plan.Plan.carry_out" then
+	if call.does == "change_plan.ChangePlan.apply_changes" then
 		change_plan_observer.visit(call, change_plan_visitor(visitor))
-	elseif call.does == "change_plan.Plan.discard" then
+	elseif call.does == "change_plan.ChangePlan.discard" then
 		change_plan_observer.visit(call, change_plan_visitor(visitor))
-	elseif call.does == "change_plan.Snapshot.plan_return" then
+	elseif call.does == "change_plan.RestorableState.plan_restore" then
 		change_plan_observer.visit(call, change_plan_visitor(visitor))
 	elseif call.does == "task.Holding.hold" then
 		walks.Holding(call.on, visitor)
@@ -412,7 +412,7 @@ function M.visit(call, visitor)
 		walks.Holding(call.on, visitor)
 	elseif call.does == "task.NotingEnds.plan_change" then
 		walks.NotingEnds(call.on, visitor)
-		call_observer.walk_result(walk_change_plan_Plan)(call.result, visitor)
+		call_observer.walk_result(walk_change_plan_ChangePlan)(call.result, visitor)
 	elseif call.does == "task.Task.list_due" then
 		walks.Task(call.on, visitor)
 	elseif call.does == "task.Task.list_runs" then
@@ -428,26 +428,26 @@ end
 function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
-	if call.does == "change_plan.Plan.carry_out" then
+	if call.does == "change_plan.ChangePlan.apply_changes" then
 		return change_plan_observer.to_text(call)
-	elseif call.does == "change_plan.Plan.discard" then
+	elseif call.does == "change_plan.ChangePlan.discard" then
 		return change_plan_observer.to_text(call)
-	elseif call.does == "change_plan.Snapshot.plan_return" then
+	elseif call.does == "change_plan.RestorableState.plan_restore" then
 		return change_plan_observer.to_text(call)
 	elseif call.does == "task.Holding.hold" then
-		return texts.Holding(call.on) .. ": hold()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Holding(call.on) .. ": hold()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "task.Holding.let_go" then
-		return texts.Holding(call.on) .. ": let_go()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Holding(call.on) .. ": let_go()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "task.NotingEnds.plan_change" then
-		return texts.NotingEnds(call.on) .. ": plan_change(" .. call_observer.boolean_text(call.given) .. ")" .. call_observer.result_text(change_plan_observer.texts.Plan)(call.result)
+		return texts.NotingEnds(call.on) .. ": plan_change(" .. call_observer.text_from_boolean(call.given) .. ")" .. call_observer.create_result_formatter(change_plan_observer.texts.ChangePlan)(call.result)
 	elseif call.does == "task.Task.list_due" then
-		return texts.Task(call.on) .. ": list_due(" .. texts.Span(call.given) .. ")" .. call_observer.result_text(call_observer.list_text(call_observer.number_text))(call.result)
+		return texts.Task(call.on) .. ": list_due(" .. texts.Span(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(call_observer.text_from_number))(call.result)
 	elseif call.does == "task.Task.list_runs" then
-		return texts.Task(call.on) .. ": list_runs()" .. call_observer.result_text(texts.History)(call.result)
+		return texts.Task(call.on) .. ": list_runs()" .. call_observer.create_result_formatter(texts.History)(call.result)
 	elseif call.does == "task.Task.run_now" then
-		return texts.Task(call.on) .. ": run_now()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Task(call.on) .. ": run_now()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	else
-		return texts.Tasks(call.on) .. ": list()" .. call_observer.result_text(call_observer.list_text(texts.Task))(call.result)
+		return texts.Tasks(call.on) .. ": list()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Task))(call.result)
 	end
 end
 

@@ -3,12 +3,12 @@
 --
 --   companion(sys): worker_process.lua's Inside
 local apart_values = require("library_process.protocol")
-local companions = require("worker_process")
+local worker_processes = require("worker_process")
 local disk_work = require("files.disk_worker_tasks")
 local streams = require("net.streams")
 
 return function(sys)
-	--: is(sys, companions.WorkerContext)
+	--: is(sys, worker_processes.WorkerContext)
 	local read, is_gone = apart_values.reader(), false
 	local work, go_on = disk_work.work(sys.files, sys.memory, sys.random, sys.now_ms)
 	local link = nil

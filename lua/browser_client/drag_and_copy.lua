@@ -18,7 +18,7 @@ function M.offer(all, verb, download)
 	--: returns(selections.DataSource)
 	local names, at, types = {}, {}, { handed.OWN } --: is(names, List(String)); is(at, List(Json)); is(types, List(String))
 	for _, one in ipairs(all) do names[#names + 1], at[#at + 1] = one.name, one.versioned_address end
-	local text, own = selections.text(table.concat(names, "\n")), json.write_any({ discriminator = "object", fields = { verb = verb, at = { discriminator = "list", items = at } } })
+	local text, own = selections.create_text_source(table.concat(names, "\n")), json.serialize_surrogateescape({ discriminator = "object", fields = { verb = verb, at = { discriminator = "list", items = at } } })
 	if download then types[#types + 1] = M.DOWNLOAD end
 	for _, mime in ipairs(text.types) do types[#types + 1] = mime end
 	return { types = types, write = function(mime, give)

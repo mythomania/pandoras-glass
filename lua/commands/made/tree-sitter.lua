@@ -2,11 +2,11 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
---: OfTreeSitterParse = { is = "tree-sitter parse", words = List(String), places = List(Place) }
+--: OfTreeSitterParse = { is = "tree-sitter parse", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfTreeSitterParse, words.Argument)
 do
 	local command = {}
@@ -14,19 +14,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfTreeSitterParse)
-		return { is = "tree-sitter parse", words = list, places = places }
+		return { is = "tree-sitter parse", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfTreeSitterParse))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tree-sitter", { "parse" }, list)
+		return words.create_call("tree-sitter", { "parse" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTreeSitterParse)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTreeSitterParse)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.paths(value)
 		--: is(value, Place)
@@ -56,12 +56,12 @@ do
 	function command.lang_name(value)
 		--: is(value, String)
 		--: returns(OfTreeSitterParse)
-		return made({ "--lang-name", words.text(value) }, {  })
+		return made({ "--lang-name", words.checked_text(value) }, {  })
 	end
 	function command.scope(value)
 		--: is(value, String)
 		--: returns(OfTreeSitterParse)
-		return made({ "--scope", words.text(value) }, {  })
+		return made({ "--scope", words.checked_text(value) }, {  })
 	end
 	function command.debug(value)
 		--: is(value, Optional(OneOf("quiet", "normal", "pretty")))
@@ -95,7 +95,7 @@ do
 	function command.timeout(value)
 		--: is(value, String)
 		--: returns(OfTreeSitterParse)
-		return made({ "--timeout", words.text(value) }, {  })
+		return made({ "--timeout", words.checked_text(value) }, {  })
 	end
 	function command.time()
 		--: returns(OfTreeSitterParse)
@@ -108,7 +108,7 @@ do
 	function command.edits(value)
 		--: is(value, String)
 		--: returns(OfTreeSitterParse)
-		return made({ "--edits", words.text(value) }, {  })
+		return made({ "--edits", words.checked_text(value) }, {  })
 	end
 	function command.encoding(value)
 		--: is(value, OneOf("utf8", "utf16-le", "utf16-be"))
@@ -135,7 +135,7 @@ do
 	function command.test_number(value)
 		--: is(value, Number)
 		--: returns(OfTreeSitterParse)
-		return made({ "--test-number", words.number(value) }, {  })
+		return made({ "--test-number", words.text_from_number(value) }, {  })
 	end
 	function command.rebuild()
 		--: returns(OfTreeSitterParse)

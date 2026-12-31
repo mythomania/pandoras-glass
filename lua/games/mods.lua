@@ -29,7 +29,7 @@ local function create_mod_lister(folder, file_name, format)
 		return function(callback)
 			--: is(callback, results.ResultCallback(games.Mod))
 			local new_mod_text = format.set_state_in_text(mod_text, is_on)
-			return mod_list_file.change(function(file_text)
+			return mod_list_file.edit_text(function(file_text)
 				for _, current_mod in ipairs(format.parse_mods(file_text)) do
 					if current_mod.name == parsed_mod.name and file_text:sub(current_mod.start_position, current_mod.end_position) == mod_text then return file_text:sub(1, current_mod.start_position - 1) .. new_mod_text .. file_text:sub(current_mod.end_position + 1), nil end
 				end
@@ -63,7 +63,7 @@ local RPG_MAKER_FORMAT = { parse_mods = function(text)
 	--: is(parsed_mods, List(ParsedMod))
 	-- The RPG Maker editor writes each plugin as a JSON object on a line of its own.
 	for start_position, line, next_position in text:gmatch("()({[^\r\n]*})()") do
-		local json_value = json.read(line)
+		local json_value = json.parse(line)
 		local plugin_fields = json_value ~= nil and schema.fields(json_value) or nil
 		if plugin_fields then
 			local name, description = plugin_fields.name, plugin_fields.description

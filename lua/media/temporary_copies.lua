@@ -12,9 +12,9 @@ local results = require("results")
 
 local M = {}
 
---: Copies = { tools = results.EventLoop, place = places.Place, folder = folders.Folder, count = Number }
---: Options = { tools = results.EventLoop, place = places.Place, folder = folders.Folder }
---: Copy = { place = places.Place, name = String, path = String, remove = Function({}, {}) }
+--: Copies = { tools = results.EventLoop, place = places.PathCapability, folder = folders.Folder, count = Number }
+--: Options = { tools = results.EventLoop, place = places.PathCapability, folder = folders.Folder }
+--: Copy = { place = places.PathCapability, name = String, path = String, remove = Function({}, {}) }
 
 local NAME, MOST_TRIES = "copy", 1000
 
@@ -29,7 +29,7 @@ function M.copy(copies, file, told)
 	--: is(file, files.File)
 	--: is(told, results.ResultCallback(Copy))
 	--: returns(results.Operation)
-	local steps, tries, add_folder = results.steps_with_progress(), 0, copies.folder.add_folder
+	local steps, tries, add_folder = results.create_operation_sequence_with_progress(), 0, copies.folder.add_folder
 	if not add_folder then return results.deliver_later(copies.tools, told, results.failed("nothing can be added there")) end
 	local add = add_folder
 	local function make()
@@ -37,7 +37,7 @@ function M.copy(copies, file, told)
 		copies.count, tries = copies.count + 1, tries + 1
 		local name = ("copy%d"):format(copies.count)
 		steps.set_current_operation(add(name, function(added)
-			if added.discriminator == "failed" and tries < MOST_TRIES and not steps.is_stopped() then return make() end
+			if added.discriminator == "failed" and tries < MOST_TRIES and not steps.is_canceled() then return make() end
 			if added.discriminator ~= "done" then return told(added) end
 			local own, place, is_removed = added.value, copies.place:create_restricted_child(name, "read"), false
 			local function remove(next_)
@@ -53,7 +53,7 @@ function M.copy(copies, file, told)
 				local copy = { place = place, name = NAME, path = place.path .. "/" .. NAME, remove = function() remove(function() end) end } --: is(copy, Copy)
 				told(results.success(copy))
 			end)
-			local follow = copying.follow_progress
+			local follow = copying.subscribe_to_progress
 			if follow then follow(steps.report_progress) end
 			steps.set_current_operation(copying)
 		end))

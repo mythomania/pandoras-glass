@@ -33,7 +33,7 @@ local tables = require("tables.table")
 local text_files = require("pdog.text_files")
 local thing = require("pdog.resource")
 local things = require("ui.page_description")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 local xlsx = require("tables.xlsx")
 local zips = require("files.formats.zip")
@@ -138,12 +138,12 @@ local function choices_from(saved)
 	--: is(out, Map(String, Choice))
 	if saved == nil then return out end
 	pcall(function()
-		for name, one in pairs(values.fields(saved)) do
-			local f = values.fields(one)
+		for name, one in pairs(values.expect_fields(saved)) do
+			local f = values.expect_fields(one)
 			local has_names, choice = f.has_names, { has_names = nil, reads = {} }
 			--: is(choice, Choice)
 			if type(has_names) == "boolean" then choice.has_names = has_names end
-			for id, as in pairs(values.fields(f.reads)) do choice.reads[id] = values.text(as) end
+			for id, as in pairs(values.expect_fields(f.reads)) do choice.reads[id] = values.expect_text(as) end
 			out[name] = choice
 		end
 	end)
@@ -651,9 +651,9 @@ return function(o)
 			-- The window goes on with another file, which has all changes.
 			local is_taken = false
 			local function save_as(given, context)
-				--: is(given, invoking.Args); is(context, invoking.Context)
+				--: is(given, invoking.ActionArguments); is(context, invoking.ActionContext)
 				--: returns()
-				local folder, name = places.read(given.to)
+				local folder, name = places.location_from_json(given.to)
 				local go_on = around.save_as
 				if not folder or not name or not go_on then return context.finish() end
 				content(function(made)
@@ -909,7 +909,7 @@ return function(o)
 					add("take_theirs", function() settle(false) end)
 				elseif unsaved > 0 and not is_saving then add("save", function() save() end) end
 				if kind ~= "sqlite" and around.save_as and not is_saving then
-					out[#out + 1] = { id = "save_as", required_parameters = { places.param(function() return around.resource.name end) }, run = save_as }
+					out[#out + 1] = { id = "save_as", required_parameters = { places.create_parameter(function() return around.resource.name end) }, run = save_as }
 				end
 				if kind == "csv" then
 					encoding.actions(add)

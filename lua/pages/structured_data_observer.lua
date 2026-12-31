@@ -16,7 +16,7 @@ end
 function texts.SaidText(value)
 	--: is(value, structured_data.SaidText)
 	--: returns(String)
-	return call_observer.fields("SaidText", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("text", call_observer.quoted(value.text)))
+	return call_observer.format_record("SaidText", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("text", call_observer.quote_text(value.text)))
 end
 
 function kinds.SaidThing(_)
@@ -27,7 +27,7 @@ end
 function texts.SaidThing(value)
 	--: is(value, structured_data.SaidThing)
 	--: returns(String)
-	return call_observer.fields("SaidThing", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("nested_item", texts.StructuredDataItem(value.nested_item)))
+	return call_observer.format_record("SaidThing", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("nested_item", texts.StructuredDataItem(value.nested_item)))
 end
 
 function kinds.Said(_)
@@ -50,7 +50,7 @@ end
 function texts.StructuredDataItem(value)
 	--: is(value, structured_data.StructuredDataItem)
 	--: returns(String)
-	return call_observer.fields("StructuredDataItem", call_observer.field("kinds", call_observer.list_text(call_observer.quoted)(value.kinds)) .. call_observer.field("properties", call_observer.list_text(texts.Said)(value.properties)))
+	return call_observer.format_record("StructuredDataItem", call_observer.format_field("kinds", call_observer.create_list_formatter(call_observer.quote_text)(value.kinds)) .. call_observer.format_field("properties", call_observer.create_list_formatter(texts.Said)(value.properties)))
 end
 
 -- For the wrappers of interfaces that have these types in them.

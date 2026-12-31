@@ -35,13 +35,13 @@ function kinds.Contrast(watcher)
 		local kept = {} --: is(kept, List(screen_light.Contrast))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			find_share = call_observer.wrap_async_function(own_find_share, call_observer.number, watcher.began, function(result)
+			find_share = call_observer.wrap_async_function(own_find_share, call_observer.number_wrapper, watcher.began, function(result)
 				local call = { does = "screen_light.Contrast.find_share", on = on(), result = result } --: is(call, Contrast_find_share)
 				return call
 			end),
 			change = function(given, told)
-			local given_noted = call_observer.number.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_change(call_observer.number.unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.number_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_change(call_observer.number_wrapper.unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "screen_light.Contrast.change", on = on(), given = given_noted, result = result } --: is(call, Contrast_change)
 				return call
 			end)(told)
@@ -85,19 +85,19 @@ function kinds.ScreenLight(watcher)
 		local wrapped = {
 			screen_name = value.screen_name,
 			plug_name = value.plug_name,
-			find_brightness = call_observer.wrap_async_function(own_find_brightness, call_observer.number, watcher.began, function(result)
+			find_brightness = call_observer.wrap_async_function(own_find_brightness, call_observer.number_wrapper, watcher.began, function(result)
 				local call = { does = "screen_light.ScreenLight.find_brightness", on = on(), result = result } --: is(call, ScreenLight_find_brightness)
 				return call
 			end),
 			change_brightness = function(given, told)
-			local given_noted = call_observer.number.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_change_brightness(call_observer.number.unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.number_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_change_brightness(call_observer.number_wrapper.unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "screen_light.ScreenLight.change_brightness", on = on(), given = given_noted, result = result } --: is(call, ScreenLight_change_brightness)
 				return call
 			end)(told)
 		end,
-			contrast = call_observer.optional(kinds.Contrast(watcher)).wrap(value.contrast),
-			follow = own_follow and call_observer.observe_subscription(own_follow, call_observer.number, watcher.began, function(heard)
+			contrast = call_observer.create_optional_wrapper(kinds.Contrast(watcher)).wrap(value.contrast),
+			follow = own_follow and call_observer.observe_subscription(own_follow, call_observer.number_wrapper, watcher.began, function(heard)
 				local call = { does = "screen_light.ScreenLight.follow", on = on(), heard = heard } --: is(call, ScreenLight_follow)
 				return call
 			end) or nil,
@@ -111,7 +111,7 @@ end
 function texts.ScreenLight(value)
 	--: is(value, screen_light.ScreenLight)
 	--: returns(String)
-	return call_observer.fields("ScreenLight", call_observer.field("screen_name", call_observer.quoted(value.screen_name)) .. call_observer.field("plug_name", call_observer.optional_text(call_observer.quoted)(value.plug_name)) .. call_observer.field("contrast", call_observer.optional_text(texts.Contrast)(value.contrast)))
+	return call_observer.format_record("ScreenLight", call_observer.format_field("screen_name", call_observer.quote_text(value.screen_name)) .. call_observer.format_field("plug_name", call_observer.create_optional_formatter(call_observer.quote_text)(value.plug_name)) .. call_observer.format_field("contrast", call_observer.create_optional_formatter(texts.Contrast)(value.contrast)))
 end
 function walks.ScreenLight(value, visitor)
 	--: is(value, screen_light.ScreenLight)
@@ -137,7 +137,7 @@ function kinds.ScreenLights(watcher)
 		local kept = {} --: is(kept, List(screen_light.ScreenLights))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = call_observer.wrap_async_function(own_list, call_observer.list(kinds.ScreenLight(watcher)), watcher.began, function(result)
+			list = call_observer.wrap_async_function(own_list, call_observer.create_list_wrapper(kinds.ScreenLight(watcher)), watcher.began, function(result)
 				local call = { does = "screen_light.ScreenLights.list", on = on(), result = result } --: is(call, ScreenLights_list)
 				return call
 			end),
@@ -206,17 +206,17 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "screen_light.Contrast.find_share" then
-		return texts.Contrast(call.on) .. ": find_share()" .. call_observer.result_text(call_observer.number_text)(call.result)
+		return texts.Contrast(call.on) .. ": find_share()" .. call_observer.create_result_formatter(call_observer.text_from_number)(call.result)
 	elseif call.does == "screen_light.Contrast.change" then
-		return texts.Contrast(call.on) .. ": change(" .. call_observer.number_text(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Contrast(call.on) .. ": change(" .. call_observer.text_from_number(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "screen_light.ScreenLight.find_brightness" then
-		return texts.ScreenLight(call.on) .. ": find_brightness()" .. call_observer.result_text(call_observer.number_text)(call.result)
+		return texts.ScreenLight(call.on) .. ": find_brightness()" .. call_observer.create_result_formatter(call_observer.text_from_number)(call.result)
 	elseif call.does == "screen_light.ScreenLight.change_brightness" then
-		return texts.ScreenLight(call.on) .. ": change_brightness(" .. call_observer.number_text(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.ScreenLight(call.on) .. ": change_brightness(" .. call_observer.text_from_number(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "screen_light.ScreenLight.follow" then
-		return texts.ScreenLight(call.on) .. ": follow()" .. call_observer.heard_text(call_observer.number_text)(call.heard)
+		return texts.ScreenLight(call.on) .. ": follow()" .. call_observer.create_subscription_event_formatter(call_observer.text_from_number)(call.heard)
 	else
-		return texts.ScreenLights(call.on) .. ": list()" .. call_observer.result_text(call_observer.list_text(texts.ScreenLight))(call.result)
+		return texts.ScreenLights(call.on) .. ": list()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.ScreenLight))(call.result)
 	end
 end
 

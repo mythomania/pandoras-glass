@@ -86,7 +86,7 @@ function M.read(text, translations)
 		--: returns(Optional(Json), Optional(String))
 		written = texts.strip_prefix(written, "\239\187\191") or written
 		if not json.is_utf8(written) then return nil, "it isn't UTF-8" end
-		return json.read(written)
+		return json.parse(written)
 	end
 	local whole, why = parsed(text)
 	if whole == nil then return nil, "its package.json can't be read: " .. (why or "it isn't JSON") end

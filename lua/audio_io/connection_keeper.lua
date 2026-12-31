@@ -15,7 +15,7 @@
 --     program_file, icon_name, said: the thing's program_file, icon_name and about, for showing it while it isn't there. Not compared: two that differ only in these
 --       are the same
 --
--- A Keeper can be carried to a window or a page (connection_keeper_codec.lua, made by lua/web/carried_from_annotations/write_codecs.lua; made again after every change here).
+-- A Keeper can be carried to a window or a page (connection_keeper_codec.lua, made by lua/web/codecs_from_annotations/write_codecs.lua; made again after every change here).
 local results = require("results")
 local sound_graph = require("audio_io.sound_graph")
 
@@ -49,7 +49,7 @@ local sound_graph = require("audio_io.sound_graph")
 --: ConnectionStore = {
 --:   graph = sound_graph.SoundGraph,
 --:   read_connections = results.ReadOnly(Function({ results.ResultCallback(Looked) }, { results.Operation })),
---:   follow = results.ReadOnly(Function({ results.Follower(Changed) }, { results.Operation })),
+--:   follow = results.ReadOnly(Function({ results.EventListener(Changed) }, { results.Operation })),
 --:   remember = results.Idempotent(Function({ sound_graph.Pair, results.ResultCallback(Remembering) }, { results.Operation })),
 --:   add_connection = results.Idempotent(Function({ SavedConnection, results.ResultCallback(results.NoValue) }, { results.Operation })),
 --:   forget = results.Idempotent(Function({ SavedConnection, results.ResultCallback(results.NoValue) }, { results.Operation })),

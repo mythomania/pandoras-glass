@@ -4,21 +4,21 @@ There is one format for saying things about files, mails, games, people and ever
 
 ## Concepts
 
-- **Property** (`lua/search/property.lua`): a name with a text, number, time or boolean. Everything known about a thing is a property, including its title and content. A thing can have several properties with the same name, such as tags. Names are free-form data; common ones have constructors, such as `property.tag("blue")`, so that programs agree on them.
-- **Condition**: an optional property name, a kind of match and a value. Without a name it applies to any property. In a list of conditions, all must hold. `property.typed("invoice may")` turns typed text into conditions, one per word, and `property.fits(properties, conditions)` defines what they mean. Every implementation must follow that meaning, check the remaining conditions itself, or fail; it must never ignore a condition. Mail servers and web stores are the exception: their text search works in their own way, and their interfaces say so.
+- **Property** (`lua/search/property.lua`): a name with a text, number, time or boolean. Everything known about a thing is a property, including its title and content. A thing can have several properties with the same name, such as tags. Names are free-form data; common ones have constructors, such as `property.create_tag_property("blue")`, so that programs agree on them.
+- **Condition**: an optional property name, a kind of match and a value. Without a name it applies to any property. In a list of conditions, all must hold. `property.conditions_from_search_text("invoice may")` turns typed text into conditions, one per word, and `property.matches_conditions(properties, conditions)` defines what they mean. Every implementation must follow that meaning, check the remaining conditions itself, or fail; it must never ignore a condition. Mail servers and web stores are the exception: their text search works in their own way, and their interfaces say so.
 - **UnreadText**: a property for text that is large or far away, consisting of a name and a function that reads it. It's only read if the result depends on it, after all other properties. If reading fails, that is a loss.
 - **File content** is an UnreadText. The caller passes in a `ReadText` that can extract it; `documents.searchable_text` builds one from the document and table readers. Files without text, such as pictures, have no `text` property, which isn't a loss. A damaged document is one.
 - **Properties from a file's content,** such as the camera of a photo, come from a `ReadProperties` (`lua/files/file_search.lua`), which the caller passes in. It has a version, which is part of the version of an indexed file. Those of images are in metadata.md.
-- **Findable(T)** (`lua/search/searchable.lua`): anything with `find(conditions, told)`, which returns results in parts. It says nothing about where the things are. Items that couldn't be examined are listed in the part's `losses`.
-- **Shelf(T)** (`lua/resource_annotations/mark.lua`): properties stored outside the thing, such as bookmarks, notes and tags. It's a Findable too. `take_out` removes the entry from the shelf, not the thing itself.
+- **SearchableSource(T)** (`lua/search/searchable.lua`): anything with `find_items(conditions, callback)`, which returns results in parts. It says nothing about where the things are. Items that couldn't be examined are listed in the part's `losses`.
+- **Shelf(T)** (`lua/resource_annotations/mark.lua`): properties stored outside the thing, such as bookmarks, notes and tags. It's a SearchableSource too. `take_out` removes the entry from the shelf, not the thing itself.
 
 ## What can be searched
 
-- Mailboxes, shelves, file collections, notebooks and card decks are Findables themselves.
+- Mailboxes, shelves, file collections, notebooks and card decks are SearchableSources themselves.
 - Games, people, events, tasks, feed entries, bookings and offers get one from their interface's `findable`, which lists all items and checks each.
-- Folders: `finding.findable(tools, folder, read_text)` in `lua/folders/folder_search.lua` searches a folder and its subfolders; names are the property "title". `with_texts` in `lua/files/file_search.lua` adds file content to any file collection.
+- Folders: `folder_search.create_searchable_source(event_loop, folder, read_text)` in `lua/folders/folder_search.lua` searches a folder and its subfolders; names are the property "title". `with_texts` in `lua/files/file_search.lua` adds file content to any file collection.
 - Our own store accepts conditions in its queries (store.md).
-- `finding.all` combines several Findables. Results arrive as soon as any source has some, and a failing source is reported without stopping the others.
+- `searchable.combine_sources` combines several SearchableSources. Results arrive as soon as any source has some, and a failing source is reported without stopping the others.
 
 ## Finding a thing again
 
@@ -28,7 +28,7 @@ Some keys are only as stable as the source: a todo.txt line or a booking without
 
 ## Which things fit: the index
 
-`indexed.new({ filed, source, … }).findable` (`lua/search/indexed_source.lua`) is a Findable of the same things that doesn't go through all of them. It's for sources without a search of their own; mail servers and our store don't need it. Each source has its own index file, so removing a source means deleting its file.
+`indexed_source.new({ index_file, source, … }).findable` (`lua/search/indexed_source.lua`) is a SearchableSource of the same things that doesn't go through all of them. It's for sources without a search of their own; mail servers and our store don't need it. Each source has its own index file, so removing a source means deleting its file.
 
 **What is indexed.** The SQLite file has sorted entries for:
 
@@ -51,30 +51,30 @@ Scripts without spaces, and words over 24 bytes, are indexed as character pairs 
 
 - While changes are followed, only changed things are indexed again.
 - After a start or a gap, all things are listed and compared. Missing ones are only removed after a complete listing.
-- Sources that don't report changes, such as feeds and accounts, are asked again every 15 minutes, calendars more often. Until then, results have a loss with `since_unix_seconds`: newer changes may be missing. `look_again`, used by "Reload", asks at once.
+- Sources that don't report changes, such as feeds and accounts, are asked again every 15 minutes, calendars more often. Until then, results have a loss with `since_unix_seconds`: newer changes may be missing. `refresh`, used by "Reload", asks at once.
 
-**While it's being built,** `find` returns matches so far, and reports how many things of each source haven't been examined. Names and other small properties are indexed first, then texts. The work is done in pieces in another process and continues after a restart.
+**While it's being built,** `find_items` returns matches so far, and reports how many things of each source haven't been examined. Names and other small properties are indexed first, then texts. The work is done in pieces in another process and continues after a restart.
 
 **Size.** 1.7 times the text, measured with 742 files of our own code and docs. Most of that is the folded text, kept to check adjacent words. The file can be rebuilt at any time, so it's in the cache directory and not in backups.
 
 ## Privacy of the index
 
 - The index contains nearly all indexed text. Only its user can read the file, and the log never says what is in it.
-- Deleted content is overwritten (SQLite `secure_delete`): at once if the program deletes it through `take_out`, otherwise when the index learns of it.
-- Things on encrypted or removable disks, behind a password, or on a disk with unknown properties are only indexed if the user agrees; otherwise `indexed.new` refuses. `sys.place_of` returns the properties of a folder's disk, and the user can mark a disk as staying with the computer (`sys.staying`).
-- If the user withdraws that consent, or says that a disk no longer stays with the computer, the caller must call `give_up`, which deletes the file.
+- Deleted content is overwritten (SQLite `secure_delete`): at once if the program deletes it through `erase_deleted_items`, otherwise when the index learns of it.
+- Things on encrypted or removable disks, behind a password, or on a disk with unknown properties are only indexed if the user agrees; otherwise `indexed_source.new` refuses. `sys.get_storage_properties` returns the properties of a folder's disk, and the user can mark a disk as staying with the computer (`sys.staying`).
+- If the user withdraws that consent, or says that a disk no longer stays with the computer, the caller must call `delete_index`, which deletes the file.
 - Passwords are never indexed.
-- By default, file content is only indexed in places that the user has opened as a source (`read_text_if` in `lua/folders/folder_search.lua`).
+- By default, file content is only indexed in places that the user has opened as a source (`read_text_if_opened` in `lua/folders/folder_search.lua`).
 
 ## Which conditions fit
 
 The reverse question is which of many condition sets fit one thing. It's meant for rules, such as how something is displayed, notifications and automation.
 
-`fitting = conditions_by.new()` (`lua/search/condition_matching.lua`) has `fitting.add(conditions, what)`, which returns a function that removes the set, and `fitting.of(properties, unread)`, which returns every `what` whose conditions hold, in no particular order.
+`matcher = condition_matching.new()` (`lua/search/condition_matching.lua`) has `matcher.add_conditions(conditions, value)`, which returns a function that removes the set, and `matcher.find_matches(properties, unread)`, which returns every `value` whose conditions hold, in no particular order.
 
 - Each set is stored under one of its conditions, the one shared with the fewest other sets. "any of" is stored under each part.
 - Exact values are looked up directly, and numbers and times in a tree of ranges. Text conditions are stored under a piece of up to 8 bytes, and each piece of the thing's text is looked up.
-- Matches are verified with `property.fits`. Unread texts are never read, and a condition that depends on one doesn't fit, not even inside "not".
+- Matches are verified with `property.matches_conditions`. Unread texts are never read, and a condition that depends on one doesn't fit, not even inside "not".
 - It's in memory only, so the caller adds the conditions again at each start.
 
 ## Performance

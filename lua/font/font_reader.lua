@@ -24,7 +24,7 @@ local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
 local processes = require("sandboxed_process.process")
 local raster = require("draw.raster")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 
@@ -61,7 +61,7 @@ local WRONG = "its reader answered wrongly"
 --: }
 --: FontReader = { open = Function({ String, Function({ Optional(Font), Optional(String) }, {}) }, {}) }
 --: Options = {
---:   start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.Process), Optional(String) }),
+--:   start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }),
 --:   files = files.Files,
 --:   memory = memories.Memory,
 --:   root = String,
@@ -76,7 +76,7 @@ local function hex(text)
 end
 
 local function new_font(o, process, file, count)
-	--: is(o, Options); is(process, processes.Process); is(file, files.File); is(count, Number)
+	--: is(o, Options); is(process, processes.SandboxedProcess); is(file, files.File); is(count, Number)
 	--: returns(Font)
 	local memory = o.memory
 	local is_closed = false
@@ -87,7 +87,7 @@ local function new_font(o, process, file, count)
 	local function ask(numbers, text, most_ms, take, lost)
 		--: is(numbers, List(Number)); is(text, String); is(most_ms, Number); is(take, Function({ List(Number) }, {})); is(lost, Function({ String }, {}))
 		--: returns()
-		process:ask(numbers, text, most_ms, function(answer, why)
+		process:send_request(numbers, text, most_ms, function(answer, why)
 			--: is(answer, Optional(message.Message)); is(why, Optional(String))
 			if is_closed then return end
 			if not answer then return lost(why or "it can't be read") end
@@ -100,7 +100,7 @@ local function new_font(o, process, file, count)
 	local function tell_only(numbers, text)
 		--: is(numbers, List(Number)); is(text, String)
 		--: returns()
-		process:ask(numbers, text, TEXT_MS, function() end)
+		process:send_request(numbers, text, TEXT_MS, function() end)
 	end
 
 	local function doubles(size)
@@ -108,7 +108,7 @@ local function new_font(o, process, file, count)
 		--: returns(memories.Doubles)
 		if not (size >= 0 and size <= MOST_DOUBLES) then error(WRONG, 0) end
 		local out = memory.Doubles(math.max(1, size))
-		if size > 0 and not process:read(0, out:subarray(0, size):bytes()) then error(WRONG, 0) end
+		if size > 0 and not process:read_from_shared_memory(0, out:subarray(0, size):bytes()) then error(WRONG, 0) end
 		return out
 	end
 
@@ -169,8 +169,8 @@ local function new_font(o, process, file, count)
 			local size, out = numbers[1] or 0, {} --: is(out, List(String))
 			if not (size > 0 and size <= MOST_SAID) then error(WRONG, 0) end
 			local room = memory.Bytes(size)
-			if not process:read(0, room) then error(WRONG, 0) end
-			for i, one in ipairs(values.items((contents.read(room:text(0, size))))) do if i <= count then out[i] = values.text(one) end end
+			if not process:read_from_shared_memory(0, room) then error(WRONG, 0) end
+			for i, one in ipairs(values.expect_items((contents.parse(room:text(0, size))))) do if i <= count then out[i] = values.expect_text(one) end end
 			told(out)
 		end, function() told({}) end)
 	end, face = function(index, told)
@@ -178,7 +178,7 @@ local function new_font(o, process, file, count)
 			local size = numbers[1] or 0
 			if not (size > 0 and size <= MOST_SAID) then error(WRONG, 0) end
 			local room = memory.Bytes(size)
-			if not process:read(0, room) then error(WRONG, 0) end
+			if not process:read_from_shared_memory(0, room) then error(WRONG, 0) end
 			local text = room:text(0, size)
 			local face = faces.read(text)
 			glyphs, kept, asked_axes, asked_features = {}, 0, {}, {}
@@ -236,7 +236,7 @@ local function new_font(o, process, file, count)
 			if w == 0 then return told(nil) end
 			if not (w > 0 and h > 0 and w <= MOST_SIDE and h <= MOST_SIDE and math.abs(left) <= MOST_SIDE and math.abs(top) <= MOST_SIDE) then error(WRONG, 0) end
 			local px = memory.UInt32s(w * h)
-			if not process:read(0, px:bytes()) then error(WRONG, 0) end
+			if not process:read_from_shared_memory(0, px:bytes()) then error(WRONG, 0) end
 			told({ image = { px = px, w = w, h = h }, left = left, top = top })
 		end, function() told(nil) end)
 	end, close = function()
@@ -257,16 +257,16 @@ function M.new(o)
 		if not file then return told(nil, why or "it can't be read") end
 		local own = file
 		local size = own:size()
-		local work = { directory = o.root .. "/lua/", module = "font/sandboxed_font_reader", libraries = { "harfbuzz" }, film = own, readable = { o.root .. "/data/brotli/dictionary.bin.gz" }, limits = { memory = MOST_MEMORY, file = MOST_FILE }, start_ms = START_MS }
+		local work = { module_folder_path = o.root .. "/lua/", module_name = "font/sandboxed_font_reader", libraries = { "harfbuzz" }, input_file = own, readable_file_paths = { o.root .. "/data/brotli/dictionary.bin.gz" }, limits = { max_memory_bytes = MOST_MEMORY, max_shared_memory_bytes = MOST_FILE }, max_start_cpu_ms = START_MS }
 		--: is(work, processes.SandboxedProcessOptions)
-		local process, cause = nil, nil --: is(process, Optional(processes.Process)); is(cause, Optional(String))
+		local process, cause = nil, nil --: is(process, Optional(processes.SandboxedProcess)); is(cause, Optional(String))
 		if size then process, cause = o.start(work) end
 		if not process then
 			own:close()
 			return told(nil, cause or "it can't be read")
 		end
 		local running = process
-		running:ask({ size or 0 }, "open", OPEN_MS, function(answer, stops)
+		running:send_request({ size or 0 }, "open", OPEN_MS, function(answer, stops)
 			--: is(answer, Optional(message.Message)); is(stops, Optional(String))
 			local numbers = answer and answer.numbers
 			local count = numbers and numbers[2] or 0

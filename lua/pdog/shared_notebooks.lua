@@ -10,7 +10,7 @@ local in_folder = require("notes.note_folder")
 local looking = require("pdog.open_folder_search")
 local note_files = require("pdog.note_files")
 local notes_source = require("pdog.notes_source")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local reaching = require("pdog.resource_client")
 local results = require("results")
 local thing = require("pdog.resource")
@@ -109,7 +109,7 @@ function M.new(tools, reach, root, list)
 		while rest ~= "" do
 			local name, more = rest:match("^/list/([^/#]+)(.*)$")
 			if not name or not more then return nil end
-			names[#names + 1], rest = percent.decoded(name), more
+			names[#names + 1], rest = percent.decode(name), more
 		end
 		return "/" .. table.concat(names, "/")
 	end, read = function(folder, paths, told)

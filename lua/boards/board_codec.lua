@@ -1,748 +1,748 @@
--- From lua/boards/board.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
-local carried = require("web.codec")
+-- From lua/boards/board.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
+local codec = require("web.codec")
 local board = require("boards.board")
 local json = require("web.json")
-local values = require("web.argument_validation")
+local json_validation = require("web.json_validation")
 
--- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "0b31af78"
+-- Changes when the types change, so that cached responses of other types aren't decoded.
+local TYPES_HASH = "0b31af78"
 local M = {}
--- What each thing is that was given out, by its Entry; and in the page, where each came from.
+-- On the computer, the object of each registered object. In the page, the address of each object.
 
 function M.RotatedRectangle(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.RotatedRectangle))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.RotatedRectangle))
+	local function write(value, path)
 		--: is(value, board.RotatedRectangle)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("x", carried.number.write(value.x, way .. "/x")), carried.field("y", carried.number.write(value.y, way .. "/y")), carried.field("width", carried.number.write(value.width, way .. "/width")), carried.field("height", carried.number.write(value.height, way .. "/height")), carried.field("turned_radians", carried.number.write(value.turned_radians, way .. "/turned_radians")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("x", codec.number.write(value.x, path .. "/x")), codec.serialize_field("y", codec.number.write(value.y, path .. "/y")), codec.serialize_field("width", codec.number.write(value.width, path .. "/width")), codec.serialize_field("height", codec.number.write(value.height, path .. "/height")), codec.serialize_field("turned_radians", codec.number.write(value.turned_radians, path .. "/turned_radians")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.RotatedRectangle)
-		local f = values.fields(value)
-		return { x = carried.number.read(f.x), y = carried.number.read(f.y), width = carried.number.read(f.width), height = carried.number.read(f.height), turned_radians = carried.number.read(f.turned_radians) }
+		local fields = json_validation.expect_fields(value)
+		return { x = codec.number.read(fields.x), y = codec.number.read(fields.y), width = codec.number.read(fields.width), height = codec.number.read(fields.height), turned_radians = codec.number.read(fields.turned_radians) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Point(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.Point))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.Point))
+	local function write(value, path)
 		--: is(value, board.Point)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("x", carried.number.write(value.x, way .. "/x")), carried.field("y", carried.number.write(value.y, way .. "/y")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("x", codec.number.write(value.x, path .. "/x")), codec.serialize_field("y", codec.number.write(value.y, path .. "/y")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Point)
-		local f = values.fields(value)
-		return { x = carried.number.read(f.x), y = carried.number.read(f.y) }
+		local fields = json_validation.expect_fields(value)
+		return { x = codec.number.read(fields.x), y = codec.number.read(fields.y) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Dash(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.Dash))
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.Dash))
 	local function write(value)
 		--: is(value, board.Dash)
 		--: returns(String)
-		return json.any_text(value)
+		return json.serialize_surrogateescape_text(value)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Dash)
-		local text = values.text(value)
+		local text = json_validation.expect_text(value)
 		if text == "dashed" then return "dashed" end
 		if text == "dotted" then return "dotted" end
-		return values.wrong("Dash")
+		return json_validation.reject("Dash")
 	end
-	local function key(_)
+	local function key_from_value(_)
 		--: is(_, board.Dash)
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Align(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.Align))
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.Align))
 	local function write(value)
 		--: is(value, board.Align)
 		--: returns(String)
-		return json.any_text(value)
+		return json.serialize_surrogateescape_text(value)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Align)
-		local text = values.text(value)
+		local text = json_validation.expect_text(value)
 		if text == "left" then return "left" end
 		if text == "center" then return "center" end
 		if text == "right" then return "right" end
-		return values.wrong("Align")
+		return json_validation.reject("Align")
 	end
-	local function key(_)
+	local function key_from_value(_)
 		--: is(_, board.Align)
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.ItemStyle(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.ItemStyle))
-	local function write(value, way)
+function M.ItemStyle(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.ItemStyle))
+	local function write(value, path)
 		--: is(value, board.ItemStyle)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("color", carried.optional(carried.text).write(value.color, way .. "/color")), carried.field("fill", carried.optional(carried.text).write(value.fill, way .. "/fill")), carried.field("line_width", carried.optional(carried.number).write(value.line_width, way .. "/line_width")), carried.field("opacity", carried.optional(carried.number).write(value.opacity, way .. "/opacity")), carried.field("text_size", carried.optional(carried.number).write(value.text_size, way .. "/text_size")), carried.field("dash", carried.optional(M.Dash(side)).write(value.dash, way .. "/dash")), carried.field("align", carried.optional(M.Align(side)).write(value.align, way .. "/align")), carried.field("is_rounded", carried.boolean.write(value.is_rounded, way .. "/is_rounded")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("color", codec.optional(codec.text).write(value.color, path .. "/color")), codec.serialize_field("fill", codec.optional(codec.text).write(value.fill, path .. "/fill")), codec.serialize_field("line_width", codec.optional(codec.number).write(value.line_width, path .. "/line_width")), codec.serialize_field("opacity", codec.optional(codec.number).write(value.opacity, path .. "/opacity")), codec.serialize_field("text_size", codec.optional(codec.number).write(value.text_size, path .. "/text_size")), codec.serialize_field("dash", codec.optional(M.Dash(endpoint)).write(value.dash, path .. "/dash")), codec.serialize_field("align", codec.optional(M.Align(endpoint)).write(value.align, path .. "/align")), codec.serialize_field("is_rounded", codec.boolean.write(value.is_rounded, path .. "/is_rounded")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.ItemStyle)
-		local f = values.fields(value)
-		return { color = carried.optional(carried.text).read(f.color), fill = carried.optional(carried.text).read(f.fill), line_width = carried.optional(carried.number).read(f.line_width), opacity = carried.optional(carried.number).read(f.opacity), text_size = carried.optional(carried.number).read(f.text_size), dash = carried.optional(M.Dash(side)).read(f.dash), align = carried.optional(M.Align(side)).read(f.align), is_rounded = carried.boolean.read(f.is_rounded) }
+		local fields = json_validation.expect_fields(value)
+		return { color = codec.optional(codec.text).read(fields.color), fill = codec.optional(codec.text).read(fields.fill), line_width = codec.optional(codec.number).read(fields.line_width), opacity = codec.optional(codec.number).read(fields.opacity), text_size = codec.optional(codec.number).read(fields.text_size), dash = codec.optional(M.Dash(endpoint)).read(fields.dash), align = codec.optional(M.Align(endpoint)).read(fields.align), is_rounded = codec.boolean.read(fields.is_rounded) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.ItemMetadata(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.ItemMetadata))
-	local function write(value, way)
+function M.ItemMetadata(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.ItemMetadata))
+	local function write(value, path)
 		--: is(value, board.ItemMetadata)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("groups", carried.list(carried.text, side).write(value.groups, way .. "/groups")), carried.field("frame", carried.optional(carried.text).write(value.frame, way .. "/frame")), carried.field("link", carried.optional(carried.content).write(value.link, way .. "/link")), carried.field("is_locked", carried.boolean.write(value.is_locked, way .. "/is_locked")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("groups", codec.list(codec.text, endpoint).write(value.groups, path .. "/groups")), codec.serialize_field("frame", codec.optional(codec.text).write(value.frame, path .. "/frame")), codec.serialize_field("link", codec.optional(codec.content).write(value.link, path .. "/link")), codec.serialize_field("is_locked", codec.boolean.write(value.is_locked, path .. "/is_locked")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.ItemMetadata)
-		local f = values.fields(value)
-		return { groups = carried.list(carried.text, side).read(f.groups), frame = carried.optional(carried.text).read(f.frame), link = carried.optional(carried.content).read(f.link), is_locked = carried.boolean.read(f.is_locked) }
+		local fields = json_validation.expect_fields(value)
+		return { groups = codec.list(codec.text, endpoint).read(fields.groups), frame = codec.optional(codec.text).read(fields.frame), link = codec.optional(codec.content).read(fields.link), is_locked = codec.boolean.read(fields.is_locked) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.ShapeKind(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.ShapeKind))
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.ShapeKind))
 	local function write(value)
 		--: is(value, board.ShapeKind)
 		--: returns(String)
-		return json.any_text(value)
+		return json.serialize_surrogateescape_text(value)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.ShapeKind)
-		local text = values.text(value)
+		local text = json_validation.expect_text(value)
 		if text == "rectangle" then return "rectangle" end
 		if text == "ellipse" then return "ellipse" end
 		if text == "diamond" then return "diamond" end
-		return values.wrong("ShapeKind")
+		return json_validation.reject("ShapeKind")
 	end
-	local function key(_)
+	local function key_from_value(_)
 		--: is(_, board.ShapeKind)
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Text(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.Text))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.Text))
+	local function write(value, path)
 		--: is(value, board.Text)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"text\""), carried.field("text", carried.content.write(value.text, way .. "/text")), carried.field("is_markdown", carried.boolean.write(value.is_markdown, way .. "/is_markdown")), carried.field("is_wrapped", carried.boolean.write(value.is_wrapped, way .. "/is_wrapped")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"text\""), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")), codec.serialize_field("is_markdown", codec.boolean.write(value.is_markdown, path .. "/is_markdown")), codec.serialize_field("is_wrapped", codec.boolean.write(value.is_wrapped, path .. "/is_wrapped")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Text)
-		local f = values.fields(value)
-		return { discriminator = "text", text = carried.content.read(f.text), is_markdown = carried.boolean.read(f.is_markdown), is_wrapped = carried.boolean.read(f.is_wrapped) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "text", text = codec.content.read(fields.text), is_markdown = codec.boolean.read(fields.is_markdown), is_wrapped = codec.boolean.read(fields.is_wrapped) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Shape(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.Shape))
-	local function write(value, way)
+function M.Shape(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.Shape))
+	local function write(value, path)
 		--: is(value, board.Shape)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"shape\""), carried.field("shape", M.ShapeKind(side).write(value.shape, way .. "/shape")), carried.field("text", carried.optional(carried.content).write(value.text, way .. "/text")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"shape\""), codec.serialize_field("shape", M.ShapeKind(endpoint).write(value.shape, path .. "/shape")), codec.serialize_field("text", codec.optional(codec.content).write(value.text, path .. "/text")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Shape)
-		local f = values.fields(value)
-		return { discriminator = "shape", shape = M.ShapeKind(side).read(f.shape), text = carried.optional(carried.content).read(f.text) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "shape", shape = M.ShapeKind(endpoint).read(fields.shape), text = codec.optional(codec.content).read(fields.text) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.FileThere(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.FileThere))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.FileThere))
+	local function write(value, path)
 		--: is(value, board.FileThere)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"file\""), carried.field("address", carried.content.write(value.address, way .. "/address")), carried.field("subpath", carried.optional(carried.content).write(value.subpath, way .. "/subpath")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"file\""), codec.serialize_field("address", codec.content.write(value.address, path .. "/address")), codec.serialize_field("subpath", codec.optional(codec.content).write(value.subpath, path .. "/subpath")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.FileThere)
-		local f = values.fields(value)
-		return { discriminator = "file", address = carried.content.read(f.address), subpath = carried.optional(carried.content).read(f.subpath) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "file", address = codec.content.read(fields.address), subpath = codec.optional(codec.content).read(fields.subpath) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Address(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.Address))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.Address))
+	local function write(value, path)
 		--: is(value, board.Address)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"address\""), carried.field("address", carried.content.write(value.address, way .. "/address")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"address\""), codec.serialize_field("address", codec.content.write(value.address, path .. "/address")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Address)
-		local f = values.fields(value)
-		return { discriminator = "address", address = carried.content.read(f.address) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "address", address = codec.content.read(fields.address) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Group(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.Group))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.Group))
+	local function write(value, path)
 		--: is(value, board.Group)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"group\""), carried.field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"group\""), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Group)
-		local f = values.fields(value)
-		return { discriminator = "group", text = carried.content.read(f.text) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "group", text = codec.content.read(fields.text) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Crop(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.Crop))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.Crop))
+	local function write(value, path)
 		--: is(value, board.Crop)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("x", carried.number.write(value.x, way .. "/x")), carried.field("y", carried.number.write(value.y, way .. "/y")), carried.field("width", carried.number.write(value.width, way .. "/width")), carried.field("height", carried.number.write(value.height, way .. "/height")), carried.field("of_width", carried.number.write(value.of_width, way .. "/of_width")), carried.field("of_height", carried.number.write(value.of_height, way .. "/of_height")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("x", codec.number.write(value.x, path .. "/x")), codec.serialize_field("y", codec.number.write(value.y, path .. "/y")), codec.serialize_field("width", codec.number.write(value.width, path .. "/width")), codec.serialize_field("height", codec.number.write(value.height, path .. "/height")), codec.serialize_field("of_width", codec.number.write(value.of_width, path .. "/of_width")), codec.serialize_field("of_height", codec.number.write(value.of_height, path .. "/of_height")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Crop)
-		local f = values.fields(value)
-		return { x = carried.number.read(f.x), y = carried.number.read(f.y), width = carried.number.read(f.width), height = carried.number.read(f.height), of_width = carried.number.read(f.of_width), of_height = carried.number.read(f.of_height) }
+		local fields = json_validation.expect_fields(value)
+		return { x = codec.number.read(fields.x), y = codec.number.read(fields.y), width = codec.number.read(fields.width), height = codec.number.read(fields.height), of_width = codec.number.read(fields.of_width), of_height = codec.number.read(fields.of_height) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Picture(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.Picture))
-	local function write(value, way)
+function M.Picture(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.Picture))
+	local function write(value, path)
 		--: is(value, board.Picture)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"picture\""), carried.field("address", carried.optional(carried.content).write(value.address, way .. "/address")), carried.field("crop", carried.optional(M.Crop(side)).write(value.crop, way .. "/crop")), carried.field("is_mirrored_across", carried.boolean.write(value.is_mirrored_across, way .. "/is_mirrored_across")), carried.field("is_mirrored_down", carried.boolean.write(value.is_mirrored_down, way .. "/is_mirrored_down")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"picture\""), codec.serialize_field("address", codec.optional(codec.content).write(value.address, path .. "/address")), codec.serialize_field("crop", codec.optional(M.Crop(endpoint)).write(value.crop, path .. "/crop")), codec.serialize_field("is_mirrored_across", codec.boolean.write(value.is_mirrored_across, path .. "/is_mirrored_across")), codec.serialize_field("is_mirrored_down", codec.boolean.write(value.is_mirrored_down, path .. "/is_mirrored_down")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Picture)
-		local f = values.fields(value)
-		return { discriminator = "picture", address = carried.optional(carried.content).read(f.address), crop = carried.optional(M.Crop(side)).read(f.crop), is_mirrored_across = carried.boolean.read(f.is_mirrored_across), is_mirrored_down = carried.boolean.read(f.is_mirrored_down) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "picture", address = codec.optional(codec.content).read(fields.address), crop = codec.optional(M.Crop(endpoint)).read(fields.crop), is_mirrored_across = codec.boolean.read(fields.is_mirrored_across), is_mirrored_down = codec.boolean.read(fields.is_mirrored_down) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Stroke(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.Stroke))
-	local function write(value, way)
+function M.Stroke(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.Stroke))
+	local function write(value, path)
 		--: is(value, board.Stroke)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"stroke\""), carried.field("relative_points", carried.list(M.Point(side), side).write(value.relative_points, way .. "/relative_points")), carried.field("is_free", carried.boolean.write(value.is_free, way .. "/is_free")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"stroke\""), codec.serialize_field("relative_points", codec.list(M.Point(endpoint), endpoint).write(value.relative_points, path .. "/relative_points")), codec.serialize_field("is_free", codec.boolean.write(value.is_free, path .. "/is_free")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Stroke)
-		local f = values.fields(value)
-		return { discriminator = "stroke", relative_points = carried.list(M.Point(side), side).read(f.relative_points), is_free = carried.boolean.read(f.is_free) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "stroke", relative_points = codec.list(M.Point(endpoint), endpoint).read(fields.relative_points), is_free = codec.boolean.read(fields.is_free) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.LineEnd(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.LineEnd))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.LineEnd))
+	local function write(value, path)
 		--: is(value, board.LineEnd)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("connected_item_id", carried.optional(carried.text).write(value.connected_item_id, way .. "/connected_item_id")), carried.field("has_arrow", carried.boolean.write(value.has_arrow, way .. "/has_arrow")), carried.field("is_aimed", carried.boolean.write(value.is_aimed, way .. "/is_aimed")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("connected_item_id", codec.optional(codec.text).write(value.connected_item_id, path .. "/connected_item_id")), codec.serialize_field("has_arrow", codec.boolean.write(value.has_arrow, path .. "/has_arrow")), codec.serialize_field("is_aimed", codec.boolean.write(value.is_aimed, path .. "/is_aimed")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.LineEnd)
-		local f = values.fields(value)
-		return { connected_item_id = carried.optional(carried.text).read(f.connected_item_id), has_arrow = carried.boolean.read(f.has_arrow), is_aimed = carried.boolean.read(f.is_aimed) }
+		local fields = json_validation.expect_fields(value)
+		return { connected_item_id = codec.optional(codec.text).read(fields.connected_item_id), has_arrow = codec.boolean.read(fields.has_arrow), is_aimed = codec.boolean.read(fields.is_aimed) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Line(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.Line))
-	local function write(value, way)
+function M.Line(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.Line))
+	local function write(value, path)
 		--: is(value, board.Line)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"line\""), carried.field("relative_points", carried.list(M.Point(side), side).write(value.relative_points, way .. "/relative_points")), carried.field("source_end", M.LineEnd(side).write(value.source_end, way .. "/source_end")), carried.field("target_end", M.LineEnd(side).write(value.target_end, way .. "/target_end")), carried.field("text", carried.optional(carried.content).write(value.text, way .. "/text")), carried.field("is_square", carried.boolean.write(value.is_square, way .. "/is_square")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"line\""), codec.serialize_field("relative_points", codec.list(M.Point(endpoint), endpoint).write(value.relative_points, path .. "/relative_points")), codec.serialize_field("source_end", M.LineEnd(endpoint).write(value.source_end, path .. "/source_end")), codec.serialize_field("target_end", M.LineEnd(endpoint).write(value.target_end, path .. "/target_end")), codec.serialize_field("text", codec.optional(codec.content).write(value.text, path .. "/text")), codec.serialize_field("is_square", codec.boolean.write(value.is_square, path .. "/is_square")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Line)
-		local f = values.fields(value)
-		return { discriminator = "line", relative_points = carried.list(M.Point(side), side).read(f.relative_points), source_end = M.LineEnd(side).read(f.source_end), target_end = M.LineEnd(side).read(f.target_end), text = carried.optional(carried.content).read(f.text), is_square = carried.boolean.read(f.is_square) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "line", relative_points = codec.list(M.Point(endpoint), endpoint).read(fields.relative_points), source_end = M.LineEnd(endpoint).read(fields.source_end), target_end = M.LineEnd(endpoint).read(fields.target_end), text = codec.optional(codec.content).read(fields.text), is_square = codec.boolean.read(fields.is_square) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Unknown(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.Unknown))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.Unknown))
+	local function write(value, path)
 		--: is(value, board.Unknown)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"unknown\""), carried.field("name", carried.text.write(value.name, way .. "/name")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"unknown\""), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Unknown)
-		local f = values.fields(value)
-		return { discriminator = "unknown", name = carried.text.read(f.name) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "unknown", name = codec.text.read(fields.name) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.ItemContent(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.ItemContent))
-	local function write(value, way)
+function M.ItemContent(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.ItemContent))
+	local function write(value, path)
 		--: is(value, board.ItemContent)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		if value.discriminator == "text" then return M.Text(side).write(value, way) end
-		if value.discriminator == "shape" then return M.Shape(side).write(value, way) end
-		if value.discriminator == "file" then return M.FileThere(side).write(value, way) end
-		if value.discriminator == "address" then return M.Address(side).write(value, way) end
-		if value.discriminator == "group" then return M.Group(side).write(value, way) end
-		if value.discriminator == "picture" then return M.Picture(side).write(value, way) end
-		if value.discriminator == "stroke" then return M.Stroke(side).write(value, way) end
-		if value.discriminator == "line" then return M.Line(side).write(value, way) end
-		return M.Unknown(side).write(value, way)
+		if value.discriminator == "text" then return M.Text(endpoint).write(value, path) end
+		if value.discriminator == "shape" then return M.Shape(endpoint).write(value, path) end
+		if value.discriminator == "file" then return M.FileThere(endpoint).write(value, path) end
+		if value.discriminator == "address" then return M.Address(endpoint).write(value, path) end
+		if value.discriminator == "group" then return M.Group(endpoint).write(value, path) end
+		if value.discriminator == "picture" then return M.Picture(endpoint).write(value, path) end
+		if value.discriminator == "stroke" then return M.Stroke(endpoint).write(value, path) end
+		if value.discriminator == "line" then return M.Line(endpoint).write(value, path) end
+		return M.Unknown(endpoint).write(value, path)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.ItemContent)
-		local which = values.text(values.fields(value).discriminator)
-		if which == "text" then return M.Text(side).read(value) end
-		if which == "shape" then return M.Shape(side).read(value) end
-		if which == "file" then return M.FileThere(side).read(value) end
-		if which == "address" then return M.Address(side).read(value) end
-		if which == "group" then return M.Group(side).read(value) end
-		if which == "picture" then return M.Picture(side).read(value) end
-		if which == "stroke" then return M.Stroke(side).read(value) end
-		if which == "line" then return M.Line(side).read(value) end
-		if which == "unknown" then return M.Unknown(side).read(value) end
-		return values.wrong("ItemContent")
+		local discriminator = json_validation.expect_text(json_validation.expect_fields(value).discriminator)
+		if discriminator == "text" then return M.Text(endpoint).read(value) end
+		if discriminator == "shape" then return M.Shape(endpoint).read(value) end
+		if discriminator == "file" then return M.FileThere(endpoint).read(value) end
+		if discriminator == "address" then return M.Address(endpoint).read(value) end
+		if discriminator == "group" then return M.Group(endpoint).read(value) end
+		if discriminator == "picture" then return M.Picture(endpoint).read(value) end
+		if discriminator == "stroke" then return M.Stroke(endpoint).read(value) end
+		if discriminator == "line" then return M.Line(endpoint).read(value) end
+		if discriminator == "unknown" then return M.Unknown(endpoint).read(value) end
+		return json_validation.reject("ItemContent")
 	end
-	local function key(value)
+	local function key_from_value(value)
 		--: is(value, board.ItemContent)
 		--: returns(Optional(String))
-		if value.discriminator == "text" then return M.Text(side).key(value) end
-		if value.discriminator == "shape" then return M.Shape(side).key(value) end
-		if value.discriminator == "file" then return M.FileThere(side).key(value) end
-		if value.discriminator == "address" then return M.Address(side).key(value) end
-		if value.discriminator == "group" then return M.Group(side).key(value) end
-		if value.discriminator == "picture" then return M.Picture(side).key(value) end
-		if value.discriminator == "stroke" then return M.Stroke(side).key(value) end
-		if value.discriminator == "line" then return M.Line(side).key(value) end
-		return M.Unknown(side).key(value)
+		if value.discriminator == "text" then return M.Text(endpoint).key_from_value(value) end
+		if value.discriminator == "shape" then return M.Shape(endpoint).key_from_value(value) end
+		if value.discriminator == "file" then return M.FileThere(endpoint).key_from_value(value) end
+		if value.discriminator == "address" then return M.Address(endpoint).key_from_value(value) end
+		if value.discriminator == "group" then return M.Group(endpoint).key_from_value(value) end
+		if value.discriminator == "picture" then return M.Picture(endpoint).key_from_value(value) end
+		if value.discriminator == "stroke" then return M.Stroke(endpoint).key_from_value(value) end
+		if value.discriminator == "line" then return M.Line(endpoint).key_from_value(value) end
+		return M.Unknown(endpoint).key_from_value(value)
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Item(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.Item))
-	local function write(value, way)
+function M.Item(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.Item))
+	local function write(value, path)
 		--: is(value, board.Item)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("rectangle", M.RotatedRectangle(side).write(value.rectangle, way .. "/rectangle")), carried.field("style", M.ItemStyle(side).write(value.style, way .. "/style")), carried.field("metadata", M.ItemMetadata(side).write(value.metadata, way .. "/metadata")), carried.field("content", M.ItemContent(side).write(value.content, way .. "/content")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("id", codec.text.write(value.id, path .. "/id")), codec.serialize_field("rectangle", M.RotatedRectangle(endpoint).write(value.rectangle, path .. "/rectangle")), codec.serialize_field("style", M.ItemStyle(endpoint).write(value.style, path .. "/style")), codec.serialize_field("metadata", M.ItemMetadata(endpoint).write(value.metadata, path .. "/metadata")), codec.serialize_field("content", M.ItemContent(endpoint).write(value.content, path .. "/content")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Item)
-		local f = values.fields(value)
-		return { id = carried.text.read(f.id), rectangle = M.RotatedRectangle(side).read(f.rectangle), style = M.ItemStyle(side).read(f.style), metadata = M.ItemMetadata(side).read(f.metadata), content = M.ItemContent(side).read(f.content) }
+		local fields = json_validation.expect_fields(value)
+		return { id = codec.text.read(fields.id), rectangle = M.RotatedRectangle(endpoint).read(fields.rectangle), style = M.ItemStyle(endpoint).read(fields.style), metadata = M.ItemMetadata(endpoint).read(fields.metadata), content = M.ItemContent(endpoint).read(fields.content) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Add(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.Add))
-	local function write(value, way)
+function M.Add(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.Add))
+	local function write(value, path)
 		--: is(value, board.Add)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"add\""), carried.field("item", M.Item(side).write(value.item, way .. "/item")), carried.field("above_item_id", carried.optional(carried.text).write(value.above_item_id, way .. "/above_item_id")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"add\""), codec.serialize_field("item", M.Item(endpoint).write(value.item, path .. "/item")), codec.serialize_field("above_item_id", codec.optional(codec.text).write(value.above_item_id, path .. "/above_item_id")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Add)
-		local f = values.fields(value)
-		return { discriminator = "add", item = M.Item(side).read(f.item), above_item_id = carried.optional(carried.text).read(f.above_item_id) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "add", item = M.Item(endpoint).read(fields.item), above_item_id = codec.optional(codec.text).read(fields.above_item_id) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Remove(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.Remove))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.Remove))
+	local function write(value, path)
 		--: is(value, board.Remove)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"remove\""), carried.field("id", carried.text.write(value.id, way .. "/id")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"remove\""), codec.serialize_field("id", codec.text.write(value.id, path .. "/id")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Remove)
-		local f = values.fields(value)
-		return { discriminator = "remove", id = carried.text.read(f.id) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "remove", id = codec.text.read(fields.id) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.RectangleEdit(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.RectangleEdit))
-	local function write(value, way)
+function M.RectangleEdit(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.RectangleEdit))
+	local function write(value, path)
 		--: is(value, board.RectangleEdit)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"place\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("rectangle", M.RotatedRectangle(side).write(value.rectangle, way .. "/rectangle")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"place\""), codec.serialize_field("id", codec.text.write(value.id, path .. "/id")), codec.serialize_field("rectangle", M.RotatedRectangle(endpoint).write(value.rectangle, path .. "/rectangle")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.RectangleEdit)
-		local f = values.fields(value)
-		return { discriminator = "place", id = carried.text.read(f.id), rectangle = M.RotatedRectangle(side).read(f.rectangle) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "place", id = codec.text.read(fields.id), rectangle = M.RotatedRectangle(endpoint).read(fields.rectangle) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.ContentEdit(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.ContentEdit))
-	local function write(value, way)
+function M.ContentEdit(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.ContentEdit))
+	local function write(value, path)
 		--: is(value, board.ContentEdit)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"what\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("content", M.ItemContent(side).write(value.content, way .. "/content")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"what\""), codec.serialize_field("id", codec.text.write(value.id, path .. "/id")), codec.serialize_field("content", M.ItemContent(endpoint).write(value.content, path .. "/content")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.ContentEdit)
-		local f = values.fields(value)
-		return { discriminator = "what", id = carried.text.read(f.id), content = M.ItemContent(side).read(f.content) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "what", id = codec.text.read(fields.id), content = M.ItemContent(endpoint).read(fields.content) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.StyleEdit(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.StyleEdit))
-	local function write(value, way)
+function M.StyleEdit(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.StyleEdit))
+	local function write(value, path)
 		--: is(value, board.StyleEdit)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"look\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("style", M.ItemStyle(side).write(value.style, way .. "/style")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"look\""), codec.serialize_field("id", codec.text.write(value.id, path .. "/id")), codec.serialize_field("style", M.ItemStyle(endpoint).write(value.style, path .. "/style")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.StyleEdit)
-		local f = values.fields(value)
-		return { discriminator = "look", id = carried.text.read(f.id), style = M.ItemStyle(side).read(f.style) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "look", id = codec.text.read(fields.id), style = M.ItemStyle(endpoint).read(fields.style) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.MetadataEdit(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.MetadataEdit))
-	local function write(value, way)
+function M.MetadataEdit(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.MetadataEdit))
+	local function write(value, path)
 		--: is(value, board.MetadataEdit)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"belongs\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("metadata", M.ItemMetadata(side).write(value.metadata, way .. "/metadata")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"belongs\""), codec.serialize_field("id", codec.text.write(value.id, path .. "/id")), codec.serialize_field("metadata", M.ItemMetadata(endpoint).write(value.metadata, path .. "/metadata")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.MetadataEdit)
-		local f = values.fields(value)
-		return { discriminator = "belongs", id = carried.text.read(f.id), metadata = M.ItemMetadata(side).read(f.metadata) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "belongs", id = codec.text.read(fields.id), metadata = M.ItemMetadata(endpoint).read(fields.metadata) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.OrderEdit(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.OrderEdit))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.OrderEdit))
+	local function write(value, path)
 		--: is(value, board.OrderEdit)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"order\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("above_item_id", carried.optional(carried.text).write(value.above_item_id, way .. "/above_item_id")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"order\""), codec.serialize_field("id", codec.text.write(value.id, path .. "/id")), codec.serialize_field("above_item_id", codec.optional(codec.text).write(value.above_item_id, path .. "/above_item_id")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.OrderEdit)
-		local f = values.fields(value)
-		return { discriminator = "order", id = carried.text.read(f.id), above_item_id = carried.optional(carried.text).read(f.above_item_id) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "order", id = codec.text.read(fields.id), above_item_id = codec.optional(codec.text).read(fields.above_item_id) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Edit(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.Edit))
-	local function write(value, way)
+function M.Edit(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.Edit))
+	local function write(value, path)
 		--: is(value, board.Edit)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		if value.discriminator == "add" then return M.Add(side).write(value, way) end
-		if value.discriminator == "remove" then return M.Remove(side).write(value, way) end
-		if value.discriminator == "place" then return M.RectangleEdit(side).write(value, way) end
-		if value.discriminator == "what" then return M.ContentEdit(side).write(value, way) end
-		if value.discriminator == "look" then return M.StyleEdit(side).write(value, way) end
-		if value.discriminator == "belongs" then return M.MetadataEdit(side).write(value, way) end
-		return M.OrderEdit(side).write(value, way)
+		if value.discriminator == "add" then return M.Add(endpoint).write(value, path) end
+		if value.discriminator == "remove" then return M.Remove(endpoint).write(value, path) end
+		if value.discriminator == "place" then return M.RectangleEdit(endpoint).write(value, path) end
+		if value.discriminator == "what" then return M.ContentEdit(endpoint).write(value, path) end
+		if value.discriminator == "look" then return M.StyleEdit(endpoint).write(value, path) end
+		if value.discriminator == "belongs" then return M.MetadataEdit(endpoint).write(value, path) end
+		return M.OrderEdit(endpoint).write(value, path)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Edit)
-		local which = values.text(values.fields(value).discriminator)
-		if which == "add" then return M.Add(side).read(value) end
-		if which == "remove" then return M.Remove(side).read(value) end
-		if which == "place" then return M.RectangleEdit(side).read(value) end
-		if which == "what" then return M.ContentEdit(side).read(value) end
-		if which == "look" then return M.StyleEdit(side).read(value) end
-		if which == "belongs" then return M.MetadataEdit(side).read(value) end
-		if which == "order" then return M.OrderEdit(side).read(value) end
-		return values.wrong("Edit")
+		local discriminator = json_validation.expect_text(json_validation.expect_fields(value).discriminator)
+		if discriminator == "add" then return M.Add(endpoint).read(value) end
+		if discriminator == "remove" then return M.Remove(endpoint).read(value) end
+		if discriminator == "place" then return M.RectangleEdit(endpoint).read(value) end
+		if discriminator == "what" then return M.ContentEdit(endpoint).read(value) end
+		if discriminator == "look" then return M.StyleEdit(endpoint).read(value) end
+		if discriminator == "belongs" then return M.MetadataEdit(endpoint).read(value) end
+		if discriminator == "order" then return M.OrderEdit(endpoint).read(value) end
+		return json_validation.reject("Edit")
 	end
-	local function key(value)
+	local function key_from_value(value)
 		--: is(value, board.Edit)
 		--: returns(Optional(String))
-		if value.discriminator == "add" then return M.Add(side).key(value) end
-		if value.discriminator == "remove" then return M.Remove(side).key(value) end
-		if value.discriminator == "place" then return M.RectangleEdit(side).key(value) end
-		if value.discriminator == "what" then return M.ContentEdit(side).key(value) end
-		if value.discriminator == "look" then return M.StyleEdit(side).key(value) end
-		if value.discriminator == "belongs" then return M.MetadataEdit(side).key(value) end
-		return M.OrderEdit(side).key(value)
+		if value.discriminator == "add" then return M.Add(endpoint).key_from_value(value) end
+		if value.discriminator == "remove" then return M.Remove(endpoint).key_from_value(value) end
+		if value.discriminator == "place" then return M.RectangleEdit(endpoint).key_from_value(value) end
+		if value.discriminator == "what" then return M.ContentEdit(endpoint).key_from_value(value) end
+		if value.discriminator == "look" then return M.StyleEdit(endpoint).key_from_value(value) end
+		if value.discriminator == "belongs" then return M.MetadataEdit(endpoint).key_from_value(value) end
+		return M.OrderEdit(endpoint).key_from_value(value)
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Board(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.Board))
-	local function write(value, way)
+function M.Board(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.Board))
+	local function write(value, path)
 		--: is(value, board.Board)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("items", carried.list(M.Item(side), side).write(value.items, way .. "/items")), carried.field("supported_features", carried.list(carried.text, side).write(value.supported_features, way .. "/supported_features")), carried.field("background", carried.optional(carried.text).write(value.background, way .. "/background")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("items", codec.list(M.Item(endpoint), endpoint).write(value.items, path .. "/items")), codec.serialize_field("supported_features", codec.list(codec.text, endpoint).write(value.supported_features, path .. "/supported_features")), codec.serialize_field("background", codec.optional(codec.text).write(value.background, path .. "/background")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Board)
-		local f = values.fields(value)
-		return { items = carried.list(M.Item(side), side).read(f.items), supported_features = carried.list(carried.text, side).read(f.supported_features), background = carried.optional(carried.text).read(f.background) }
+		local fields = json_validation.expect_fields(value)
+		return { items = codec.list(M.Item(endpoint), endpoint).read(fields.items), supported_features = codec.list(codec.text, endpoint).read(fields.supported_features), background = codec.optional(codec.text).read(fields.background) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Changed(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.Changed))
-	local function write(value, way)
+function M.Changed(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.Changed))
+	local function write(value, path)
 		--: is(value, board.Changed)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("board", M.Board(side).write(value.board, way .. "/board")), carried.field("inverse_edits", carried.list(M.Edit(side), side).write(value.inverse_edits, way .. "/inverse_edits")), carried.field("unfit", carried.list(M.Edit(side), side).write(value.unfit, way .. "/unfit")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("board", M.Board(endpoint).write(value.board, path .. "/board")), codec.serialize_field("inverse_edits", codec.list(M.Edit(endpoint), endpoint).write(value.inverse_edits, path .. "/inverse_edits")), codec.serialize_field("unfit", codec.list(M.Edit(endpoint), endpoint).write(value.unfit, path .. "/unfit")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Changed)
-		local f = values.fields(value)
-		return { board = M.Board(side).read(f.board), inverse_edits = carried.list(M.Edit(side), side).read(f.inverse_edits), unfit = carried.list(M.Edit(side), side).read(f.unfit) }
+		local fields = json_validation.expect_fields(value)
+		return { board = M.Board(endpoint).read(fields.board), inverse_edits = codec.list(M.Edit(endpoint), endpoint).read(fields.inverse_edits), unfit = codec.list(M.Edit(endpoint), endpoint).read(fields.unfit) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.File(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board.File))
-	local function write(value, way)
+function M.File(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board.File))
+	local function write(value, path)
 		--: is(value, board.File)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("format", carried.text.write(value.format, way .. "/format")), carried.field("content", carried.content.write(value.content, way .. "/content")), carried.field("board", M.Board(side).write(value.board, way .. "/board")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("format", codec.text.write(value.format, path .. "/format")), codec.serialize_field("content", codec.content.write(value.content, path .. "/content")), codec.serialize_field("board", M.Board(endpoint).write(value.board, path .. "/board")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.File)
-		local f = values.fields(value)
-		return { format = carried.text.read(f.format), content = carried.content.read(f.content), board = M.Board(side).read(f.board) }
+		local fields = json_validation.expect_fields(value)
+		return { format = codec.text.read(fields.format), content = codec.content.read(fields.content), board = M.Board(endpoint).read(fields.board) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 return M

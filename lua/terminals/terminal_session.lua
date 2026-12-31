@@ -30,7 +30,7 @@ local M = {}
 --: Program = { write = Function({ String }, { Boolean }), press = Optional(Function({ terminal.Press }, { Boolean })), resize = Optional(Function({ programs.Size }, {})), is_typing_shown = Function({}, { Boolean }), hang_up = Function({}, {}), end_now = Function({}, {}) }
 --: Options = { tools = results.EventLoop, name = String, size = terminal.Size, history_bytes = Number, decompress = Optional(Function({ String }, { Optional(String) })), can_resize = Boolean, has_pointer = Boolean, load = Optional(Function({}, {})), rename = Function({ String }, {}), forget = Optional(Function({}, {})), remove = Function({}, {}) }
 --: Held = { terminal = Terminal, run = Function({ Program }, {}), output = Function({ String }, {}), ended = Function({ terminal.ExitStatus }, {}), begin_again = Function({ Number, Number }, {}), loaded = Function({}, {}), interrupted = Function({ String }, {}), went_on = Function({}, {}), call_it = Function({ String }, {}) }
---: Listener = { follower = results.Follower(Happening), has_begun = Boolean }
+--: Listener = { follower = results.EventListener(Happening), has_begun = Boolean }
 
 -- What is seen is told at most so often, and one that says it's still drawing isn't believed for longer (ms).
 local FRAME_MS, DRAWING_MS = 8, 150
@@ -229,7 +229,7 @@ function M.new(options)
 		if is_loaded or why_not then return act(told) end
 		local steps = results.create_operation_sequence()
 		when_loaded(function()
-			if steps.is_stopped() then steps.set_current_operation(results.deliver_later(tools, told, { discriminator = "stopped" })) else steps.set_current_operation(act(told)) end
+			if steps.is_canceled() then steps.set_current_operation(results.deliver_later(tools, told, { discriminator = "stopped" })) else steps.set_current_operation(act(told)) end
 		end)
 		return steps.operation
 	end
@@ -240,8 +240,8 @@ function M.new(options)
 		--: returns(results.Operation)
 		if ending then return results.deliver_later(tools, told, results.failed("the program has ended")) end
 		if is_gone or not program then return results.deliver_later(tools, told, results.failed("the terminal was taken away from the program")) end
-		if why_not then return results.deliver_later(tools, told, { discriminator = "not now", error_message = why_not, again_in_ms = nil }) end
-		if not program.write(bytes) then return results.deliver_later(tools, told, { discriminator = "not now", error_message = "the program doesn't read what is typed", again_in_ms = nil }) end
+		if why_not then return results.deliver_later(tools, told, { discriminator = "not now", error_message = why_not, retry_after_ms = nil }) end
+		if not program.write(bytes) then return results.deliver_later(tools, told, { discriminator = "not now", error_message = "the program doesn't read what is typed", retry_after_ms = nil }) end
 		if waits_for == "a command" and bytes:find("[\r\n]") then waits_for = nil end
 		return results.deliver_later(tools, told, results.success_without_value)
 	end
@@ -275,10 +275,10 @@ function M.new(options)
 					-- It gets all that the others have already, and from then on what they get.
 					entry.has_begun = true
 					followers[#followers + 1] = entry
-					follower.started({ can_have_missed_events = false })
+					follower.on_started({ can_have_missed_events = false })
 					follower.on_event({ discriminator = "seen", screen = not is_due and last_screen or look() })
 				end)
-				if why_not and not entry.has_begun then follower.interrupted(why_not) end
+				if why_not and not entry.has_begun then follower.on_interrupted(why_not) end
 			end, tools.now_ms())
 			return { cancel = function()
 				is_stopped = true
@@ -287,7 +287,7 @@ function M.new(options)
 		end,
 		read_screen = function(told)
 			return soon_after(told, function(own_told)
-				if why_not then return results.deliver_later(tools, own_told, { discriminator = "not now", error_message = why_not, again_in_ms = nil }) end
+				if why_not then return results.deliver_later(tools, own_told, { discriminator = "not now", error_message = why_not, retry_after_ms = nil }) end
 				return results.deliver_later(tools, own_told, results.success(look()))
 			end)
 		end,
@@ -348,7 +348,7 @@ function M.new(options)
 			return results.deliver_later(tools, told, results.success_without_value)
 		end,
 		remove = function(told)
-			if not ending then return results.deliver_later(tools, told, { discriminator = "not now", error_message = "the program still runs", again_in_ms = nil }) end
+			if not ending then return results.deliver_later(tools, told, { discriminator = "not now", error_message = "the program still runs", retry_after_ms = nil }) end
 			options.remove()
 			return results.deliver_later(tools, told, results.success_without_value)
 		end,
@@ -391,14 +391,14 @@ function M.new(options)
 		end,
 		interrupted = function(why)
 			if ending then return end
-			if not why_not then for _, one in ipairs(followers) do one.follower.interrupted(why) end end
+			if not why_not then for _, one in ipairs(followers) do one.follower.on_interrupted(why) end end
 			why_not, is_loaded, is_loading = why, false, false
 			let_go()
 		end,
 		went_on = function()
 			if not why_not then return end
 			why_not = nil
-			for _, one in ipairs(followers) do one.follower.started({ can_have_missed_events = true }) end
+			for _, one in ipairs(followers) do one.follower.on_started({ can_have_missed_events = true }) end
 			soon()
 		end,
 		call_it = function(new_name) made.name = new_name end,

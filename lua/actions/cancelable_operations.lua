@@ -1,41 +1,41 @@
--- What was begun and isn't over yet, so that one place can call it off, the latest first. From ~/git/interact, packages/actions.
---
---   pending.new() -> Pending: start() -> Work. cancel() -> whether there was anything to call off. is_active()
---   Work: is_stopped(). when_stopped(f): f runs once if it's called off; the last f given is the one. done(): it's over, however it ended
+-- Keeps track of running operations, so that the latest one can be canceled from one place. Based on ~/git/interact, packages/actions.
 local M = {}
 
---: Work = { is_stopped = Function({}, { Boolean }), when_stopped = Function({ Function({}, {}) }, {}), mark_finished = Function({}, {}) }
---: Pending = { start = Function({}, { Work }), cancel = Function({}, { Boolean }), is_active = Function({}, { Boolean }) }
---: One = { is_stopped = Boolean, stopped = Optional(Function({}, {})) }
+-- set_cancel_callback(callback): Sets the function that is called once if the operation is canceled. Replaces the previous one.
+-- mark_finished(): Must be called when the operation has ended, whether or not it succeeded.
+--: CancelableOperation = { is_operation_canceled = Function({}, { Boolean }), set_cancel_callback = Function({ Function({}, {}) }, {}), mark_finished = Function({}, {}) }
+-- cancel_latest(): Returns whether there was an operation to cancel.
+--: CancelableOperations = { start = Function({}, { CancelableOperation }), cancel_latest = Function({}, { Boolean }), has_operations = Function({}, { Boolean }) }
+--: OperationState = { was_canceled = Boolean, on_cancel = Optional(Function({}, {})) }
 
-function M.new()
-	--: returns(Pending)
-	local all = {} --: is(all, List(One))
-	local function drop(one)
-		--: is(one, One)
+function M.create_operations()
+	--: returns(CancelableOperations)
+	local operations = {} --: is(operations, List(OperationState))
+	local function remove_operation(operation)
+		--: is(operation, OperationState)
 		--: returns()
-		for i, other in ipairs(all) do
-			if other == one then
-				table.remove(all, i)
+		for index, other_operation in ipairs(operations) do
+			if other_operation == operation then
+				table.remove(operations, index)
 				return
 			end
 		end
 	end
 	return {
 		start = function()
-			local one = { is_stopped = false, stopped = nil } --: is(one, One)
-			all[#all + 1] = one
-			return { is_stopped = function() return one.is_stopped end, when_stopped = function(f) one.stopped = f end, mark_finished = function() drop(one) end }
+			local operation = { was_canceled = false, on_cancel = nil } --: is(operation, OperationState)
+			operations[#operations + 1] = operation
+			return { is_operation_canceled = function() return operation.was_canceled end, set_cancel_callback = function(callback) operation.on_cancel = callback end, mark_finished = function() remove_operation(operation) end }
 		end,
-		cancel = function()
-			local one = table.remove(all)
-			if not one then return false end
-			one.is_stopped = true
-			local stopped = one.stopped
-			if stopped then stopped() end
+		cancel_latest = function()
+			local operation = table.remove(operations)
+			if not operation then return false end
+			operation.was_canceled = true
+			local on_cancel = operation.on_cancel
+			if on_cancel then on_cancel() end
 			return true
 		end,
-		is_active = function() return #all > 0 end,
+		has_operations = function() return #operations > 0 end,
 	}
 end
 

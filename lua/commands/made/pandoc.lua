@@ -2,11 +2,11 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
---: OfPandoc = { is = "pandoc", words = List(String), places = List(Place) }
+--: OfPandoc = { is = "pandoc", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPandoc, words.Argument)
 do
 	local command = {}
@@ -14,19 +14,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPandoc)
-		return { is = "pandoc", words = list, places = places }
+		return { is = "pandoc", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPandoc))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pandoc", {  }, list)
+		return words.create_call("pandoc", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,27 +36,27 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.from(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--from=" .. words.text(value) }, {  })
+		return made({ "--from=" .. words.checked_text(value) }, {  })
 	end
 	function command.read(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--read=" .. words.text(value) }, {  })
+		return made({ "--read=" .. words.checked_text(value) }, {  })
 	end
 	function command.to(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--to=" .. words.text(value) }, {  })
+		return made({ "--to=" .. words.checked_text(value) }, {  })
 	end
 	function command.write(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--write=" .. words.text(value) }, {  })
+		return made({ "--write=" .. words.checked_text(value) }, {  })
 	end
 	function command.output(value)
 		--: is(value, Place)
@@ -106,7 +106,7 @@ do
 	function command.list_extensions(value)
 		--: is(value, Optional(String))
 		--: returns(OfPandoc)
-		if value then return made({ "--list-extensions=" .. words.text(value) }, {  }) end return made({ "--list-extensions" }, {})
+		if value then return made({ "--list-extensions=" .. words.checked_text(value) }, {  }) end return made({ "--list-extensions" }, {})
 	end
 	function command.list_highlight_languages()
 		--: returns(OfPandoc)
@@ -127,22 +127,22 @@ do
 	function command.shift_heading_level_by(value)
 		--: is(value, Number)
 		--: returns(OfPandoc)
-		return made({ "--shift-heading-level-by=" .. words.number(value) }, {  })
+		return made({ "--shift-heading-level-by=" .. words.text_from_number(value) }, {  })
 	end
 	function command.base_header_level(value)
 		--: is(value, Number)
 		--: returns(OfPandoc)
-		return made({ "--base-header-level=" .. words.number(value) }, {  })
+		return made({ "--base-header-level=" .. words.text_from_number(value) }, {  })
 	end
 	function command.indented_code_classes(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--indented-code-classes=" .. words.text(value) }, {  })
+		return made({ "--indented-code-classes=" .. words.checked_text(value) }, {  })
 	end
 	function command.default_image_extension(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--default-image-extension=" .. words.text(value) }, {  })
+		return made({ "--default-image-extension=" .. words.checked_text(value) }, {  })
 	end
 	function command.file_scope(value)
 		--: is(value, Optional(OneOf("true", "false")))
@@ -152,17 +152,17 @@ do
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--filter=" .. words.text(value) }, {  })
+		return made({ "--filter=" .. words.checked_text(value) }, {  })
 	end
 	function command.lua_filter(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--lua-filter=" .. words.text(value) }, {  })
+		return made({ "--lua-filter=" .. words.checked_text(value) }, {  })
 	end
 	function command.metadata(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--metadata=" .. words.text(value) }, {  })
+		return made({ "--metadata=" .. words.checked_text(value) }, {  })
 	end
 	function command.metadata_file(value)
 		--: is(value, Place)
@@ -177,7 +177,7 @@ do
 	function command.tab_stop(value)
 		--: is(value, Number)
 		--: returns(OfPandoc)
-		return made({ "--tab-stop=" .. words.number(value) }, {  })
+		return made({ "--tab-stop=" .. words.text_from_number(value) }, {  })
 	end
 	function command.track_changes(value)
 		--: is(value, OneOf("accept", "reject", "all"))
@@ -206,17 +206,17 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--template=" .. words.text(value) }, {  })
+		return made({ "--template=" .. words.checked_text(value) }, {  })
 	end
 	function command.variable(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--variable=" .. words.text(value) }, {  })
+		return made({ "--variable=" .. words.checked_text(value) }, {  })
 	end
 	function command.variable_json(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--variable-json=" .. words.text(value) }, {  })
+		return made({ "--variable-json=" .. words.checked_text(value) }, {  })
 	end
 	function command.sandbox(value)
 		--: is(value, Optional(OneOf("true", "false")))
@@ -226,7 +226,7 @@ do
 	function command.print_default_template(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--print-default-template=" .. words.text(value) }, {  })
+		return made({ "--print-default-template=" .. words.checked_text(value) }, {  })
 	end
 	function command.print_default_data_file(value)
 		--: is(value, Place)
@@ -241,7 +241,7 @@ do
 	function command.dpi(value)
 		--: is(value, Number)
 		--: returns(OfPandoc)
-		return made({ "--dpi=" .. words.number(value) }, {  })
+		return made({ "--dpi=" .. words.text_from_number(value) }, {  })
 	end
 	function command.wrap(value)
 		--: is(value, OneOf("auto", "none", "preserve"))
@@ -251,7 +251,7 @@ do
 	function command.columns(value)
 		--: is(value, Number)
 		--: returns(OfPandoc)
-		return made({ "--columns=" .. words.number(value) }, {  })
+		return made({ "--columns=" .. words.text_from_number(value) }, {  })
 	end
 	function command.toc(value)
 		--: is(value, Optional(OneOf("true", "false")))
@@ -266,7 +266,7 @@ do
 	function command.toc_depth(value)
 		--: is(value, Number)
 		--: returns(OfPandoc)
-		return made({ "--toc-depth=" .. words.number(value) }, {  })
+		return made({ "--toc-depth=" .. words.text_from_number(value) }, {  })
 	end
 	function command.lof(value)
 		--: is(value, Optional(OneOf("true", "false")))
@@ -300,12 +300,12 @@ do
 	function command.highlight_style(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--highlight-style=" .. words.text(value) }, {  })
+		return made({ "--highlight-style=" .. words.checked_text(value) }, {  })
 	end
 	function command.print_highlight_style(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--print-highlight-style=" .. words.text(value) }, {  })
+		return made({ "--print-highlight-style=" .. words.checked_text(value) }, {  })
 	end
 	function command.syntax_definition(value)
 		--: is(value, Place)
@@ -315,27 +315,27 @@ do
 	function command.include_in_header(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--include-in-header=" .. words.text(value) }, {  })
+		return made({ "--include-in-header=" .. words.checked_text(value) }, {  })
 	end
 	function command.include_before_body(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--include-before-body=" .. words.text(value) }, {  })
+		return made({ "--include-before-body=" .. words.checked_text(value) }, {  })
 	end
 	function command.include_after_body(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--include-after-body=" .. words.text(value) }, {  })
+		return made({ "--include-after-body=" .. words.checked_text(value) }, {  })
 	end
 	function command.resource_path(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--resource-path=" .. words.text(value) }, {  })
+		return made({ "--resource-path=" .. words.checked_text(value) }, {  })
 	end
 	function command.request_header(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--request-header=" .. words.text(value) }, {  })
+		return made({ "--request-header=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_check_certificate(value)
 		--: is(value, Optional(OneOf("true", "false")))
@@ -410,7 +410,7 @@ do
 	function command.number_offset(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--number-offset=" .. words.text(value) }, {  })
+		return made({ "--number-offset=" .. words.checked_text(value) }, {  })
 	end
 	function command.listings(value)
 		--: is(value, Optional(OneOf("true", "false")))
@@ -425,7 +425,7 @@ do
 	function command.slide_level(value)
 		--: is(value, Number)
 		--: returns(OfPandoc)
-		return made({ "--slide-level=" .. words.number(value) }, {  })
+		return made({ "--slide-level=" .. words.text_from_number(value) }, {  })
 	end
 	function command.section_divs(value)
 		--: is(value, Optional(OneOf("true", "false")))
@@ -440,37 +440,37 @@ do
 	function command.id_prefix(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--id-prefix=" .. words.text(value) }, {  })
+		return made({ "--id-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.title_prefix(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--title-prefix=" .. words.text(value) }, {  })
+		return made({ "--title-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.css(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--css=" .. words.text(value) }, {  })
+		return made({ "--css=" .. words.checked_text(value) }, {  })
 	end
 	function command.reference_doc(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--reference-doc=" .. words.text(value) }, {  })
+		return made({ "--reference-doc=" .. words.checked_text(value) }, {  })
 	end
 	function command.split_level(value)
 		--: is(value, Number)
 		--: returns(OfPandoc)
-		return made({ "--split-level=" .. words.number(value) }, {  })
+		return made({ "--split-level=" .. words.text_from_number(value) }, {  })
 	end
 	function command.chunk_template(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--chunk-template=" .. words.text(value) }, {  })
+		return made({ "--chunk-template=" .. words.checked_text(value) }, {  })
 	end
 	function command.epub_chapter_level(value)
 		--: is(value, Number)
 		--: returns(OfPandoc)
-		return made({ "--epub-chapter-level=" .. words.number(value) }, {  })
+		return made({ "--epub-chapter-level=" .. words.text_from_number(value) }, {  })
 	end
 	function command.epub_cover_image(value)
 		--: is(value, Place)
@@ -505,12 +505,12 @@ do
 	function command.pdf_engine(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--pdf-engine=" .. words.text(value) }, {  })
+		return made({ "--pdf-engine=" .. words.checked_text(value) }, {  })
 	end
 	function command.pdf_engine_opt(value)
 		--: is(value, String)
 		--: returns(OfPandoc)
-		return made({ "--pdf-engine-opt=" .. words.text(value) }, {  })
+		return made({ "--pdf-engine-opt=" .. words.checked_text(value) }, {  })
 	end
 	function command.citeproc()
 		--: returns(OfPandoc)
@@ -542,7 +542,7 @@ do
 	function command.mathjax(value)
 		--: is(value, Optional(String))
 		--: returns(OfPandoc)
-		if value then return made({ "--mathjax=" .. words.text(value) }, {  }) end return made({ "--mathjax" }, {})
+		if value then return made({ "--mathjax=" .. words.checked_text(value) }, {  }) end return made({ "--mathjax" }, {})
 	end
 	function command.mathml()
 		--: returns(OfPandoc)
@@ -551,12 +551,12 @@ do
 	function command.webtex(value)
 		--: is(value, Optional(String))
 		--: returns(OfPandoc)
-		if value then return made({ "--webtex=" .. words.text(value) }, {  }) end return made({ "--webtex" }, {})
+		if value then return made({ "--webtex=" .. words.checked_text(value) }, {  }) end return made({ "--webtex" }, {})
 	end
 	function command.katex(value)
 		--: is(value, Optional(String))
 		--: returns(OfPandoc)
-		if value then return made({ "--katex=" .. words.text(value) }, {  }) end return made({ "--katex" }, {})
+		if value then return made({ "--katex=" .. words.checked_text(value) }, {  }) end return made({ "--katex" }, {})
 	end
 	function command.gladtex()
 		--: returns(OfPandoc)

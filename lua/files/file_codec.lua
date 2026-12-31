@@ -1,238 +1,238 @@
--- From lua/files/file.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
-local carried = require("web.codec")
+-- From lua/files/file.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
+local codec = require("web.codec")
 local file = require("files.file")
 local json = require("web.json")
-local values = require("web.argument_validation")
-local weak = require("web.weak_map")
+local json_validation = require("web.json_validation")
+local weak_maps = require("web.weak_map")
 local property_codec = require("search.property_codec")
 
--- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "1a559137"
+-- Changes when the types change, so that cached responses of other types aren't decoded.
+local TYPES_HASH = "32e13ba4"
 local M = {}
--- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local Writing_of = weak.create() --: is(Writing_of, weak.WeakTable(carried.Entry, file.Writing))
-local Writing_at = weak.create() --: is(Writing_at, weak.WeakTable(file.Writing, String))
-local File_of = weak.create() --: is(File_of, weak.WeakTable(carried.Entry, file.File))
-local File_at = weak.create() --: is(File_at, weak.WeakTable(file.File, String))
+-- On the computer, the object of each registered object. In the page, the address of each object.
+local Writing_by_registered_object = weak_maps.create() --: is(Writing_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, file.Writing))
+local Writing_addresses = weak_maps.create() --: is(Writing_addresses, weak_maps.WeakTable(file.Writing, String))
+local File_by_registered_object = weak_maps.create() --: is(File_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, file.File))
+local File_addresses = weak_maps.create() --: is(File_addresses, weak_maps.WeakTable(file.File, String))
 
 function M.ExpectedContentSize(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(file.ExpectedContentSize))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(file.ExpectedContentSize))
+	local function write(value, path)
 		--: is(value, file.ExpectedContentSize)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("size_bytes", carried.optional(carried.number).write(value.size_bytes, way .. "/size_bytes")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("size_bytes", codec.optional(codec.number).write(value.size_bytes, path .. "/size_bytes")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(file.ExpectedContentSize)
-		local f = values.fields(value)
-		return { size_bytes = carried.optional(carried.number).read(f.size_bytes) }
+		local fields = json_validation.expect_fields(value)
+		return { size_bytes = codec.optional(codec.number).read(fields.size_bytes) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Range(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(file.Range))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(file.Range))
+	local function write(value, path)
 		--: is(value, file.Range)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("from_byte", carried.number.write(value.from_byte, way .. "/from_byte")), carried.field("count_bytes", carried.number.write(value.count_bytes, way .. "/count_bytes")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("from_byte", codec.number.write(value.from_byte, path .. "/from_byte")), codec.serialize_field("count_bytes", codec.number.write(value.count_bytes, path .. "/count_bytes")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(file.Range)
-		local f = values.fields(value)
-		return { from_byte = carried.number.read(f.from_byte), count_bytes = carried.number.read(f.count_bytes) }
+		local fields = json_validation.expect_fields(value)
+		return { from_byte = codec.number.read(fields.from_byte), count_bytes = codec.number.read(fields.count_bytes) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Writing(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(file.Writing))
-	local function write(value, way)
+function M.Writing(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(file.Writing))
+	local function write(value, path)
 		--: is(value, file.Writing)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = Writing_at.get(value)
-		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_write = value.write
-		calls["write"] = { side_effects = "changes", call = function(given, own_way, hear)
-			local own_given = carried.content.read(given)
-			return carried.give(function(told) return own_write(own_given, told) end, carried.no_value, own_way, hear)
+		local address = Writing_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local write_function = value.write
+		remote_methods["write"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+			local argument = codec.content.read(json_value)
+			return codec.serve_call(function(on_result) return write_function(argument, on_result) end, codec.no_value, result_path, callback)
 		end }
-		local own_finish = value.finish
-		calls["finish"] = { side_effects = "changes", call = function(_, own_way, hear)
-			return carried.give(own_finish, M.File(side), own_way, hear)
+		local finish_function = value.finish
+		remote_methods["finish"] = { side_effects = "changes", call = function(_, result_path, callback)
+			return codec.serve_call(finish_function, M.File(endpoint), result_path, callback)
 		end }
-		local own_cancel = value.cancel
-		calls["cancel"] = { side_effects = "changes", call = function(_, own_way, hear)
-			return carried.give(own_cancel, carried.no_value, own_way, hear)
+		local cancel_function = value.cancel
+		remote_methods["cancel"] = { side_effects = "changes", call = function(_, result_path, callback)
+			return codec.serve_call(cancel_function, codec.no_value, result_path, callback)
 		end }
-		local entry = side.register_object(way, "files.file.Writing", carried.join({  }), calls)
-		Writing_of.set(entry, value)
-		return entry.text
+		local registered_object = endpoint.register_object(path, "files.file.Writing", codec.join_fields({  }), remote_methods)
+		Writing_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(file.Writing)
-		local f = values.fields(value)
-		local at = values.text(f.at)
-		if values.is_nil(f.can) then
-			local entry = side.find_object(at)
-			return entry and Writing_of.get(entry) or values.wrong("Writing")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and Writing_by_registered_object.get(registered_object) or json_validation.reject("Writing")
 		end
-		local own = {
-			write = function(given, told) return carried.ask(side, at, "write", "changes", carried.content.write(given, ""), carried.no_value, told) end,
-			finish = function(told) return carried.ask(side, at, "finish", "changes", nil, M.File(side), told) end,
-			cancel = function(told) return carried.ask(side, at, "cancel", "changes", nil, carried.no_value, told) end,
-		} --: is(own, file.Writing)
-		Writing_at.set(own, at)
-		return own
+		local remote_object = {
+			write = function(argument, callback) return codec.call_remote_method(endpoint, address, "write", "changes", codec.content.write(argument, ""), codec.no_value, callback) end,
+			finish = function(callback) return codec.call_remote_method(endpoint, address, "finish", "changes", nil, M.File(endpoint), callback) end,
+			cancel = function(callback) return codec.call_remote_method(endpoint, address, "cancel", "changes", nil, codec.no_value, callback) end,
+		} --: is(remote_object, file.Writing)
+		Writing_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.File(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(file.File))
-	local function write(value, way)
+function M.File(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(file.File))
+	local function write(value, path)
 		--: is(value, file.File)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = File_at.get(value)
-		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_read = value.read
-		calls["read"] = { side_effects = "reads", is_immutable = true, call = function(_, own_way, hear)
-			return carried.give(own_read, carried.content, own_way, hear)
+		local address = File_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local read_function = value.read
+		remote_methods["read"] = { side_effects = "reads", is_immutable = true, call = function(_, result_path, callback)
+			return codec.serve_call(read_function, codec.content, result_path, callback)
 		end }
-		local own_read_part = value.read_part
-		calls["read_part"] = { side_effects = "reads", call = function(given, own_way, hear)
-			local own_given = M.Range(side).read(given)
-			return carried.give(function(told) return own_read_part(own_given, told) end, carried.content, own_way, hear)
+		local read_part_function = value.read_part
+		remote_methods["read_part"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+			local argument = M.Range(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return read_part_function(argument, on_result) end, codec.content, result_path, callback)
 		end }
-		local own_replace = value.replace
-		if own_replace then
-			calls["replace"] = { side_effects = "can repeat", destroys = true, call = function(given, own_way, hear)
-				local own_given = carried.content.read(given)
-				return carried.give(function(told) return own_replace(own_given, told) end, M.File(side), own_way, hear)
+		local replace_function = value.replace
+		if replace_function then
+			remote_methods["replace"] = { side_effects = "can repeat", can_destroy_data = true, call = function(json_value, result_path, callback)
+				local argument = codec.content.read(json_value)
+				return codec.serve_call(function(on_result) return replace_function(argument, on_result) end, M.File(endpoint), result_path, callback)
 			end }
 		end
-		local own_replace_in_pieces = value.replace_in_pieces
-		if own_replace_in_pieces then
-			calls["replace_in_pieces"] = { side_effects = "changes", call = function(given, own_way, hear)
-				local own_given = M.ExpectedContentSize(side).read(given)
-				return carried.give(function(told) return own_replace_in_pieces(own_given, told) end, M.Writing(side), own_way, hear)
+		local replace_in_pieces_function = value.replace_in_pieces
+		if replace_in_pieces_function then
+			remote_methods["replace_in_pieces"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+				local argument = M.ExpectedContentSize(endpoint).read(json_value)
+				return codec.serve_call(function(on_result) return replace_in_pieces_function(argument, on_result) end, M.Writing(endpoint), result_path, callback)
 			end }
 		end
-		local own_set_is_program = value.set_is_program
-		if own_set_is_program then
-			calls["set_is_program"] = { side_effects = "can repeat", call = function(given, own_way, hear)
-				local own_given = carried.boolean.read(given)
-				return carried.give(function(told) return own_set_is_program(own_given, told) end, M.File(side), own_way, hear)
+		local set_is_program_function = value.set_is_program
+		if set_is_program_function then
+			remote_methods["set_is_program"] = { side_effects = "can repeat", call = function(json_value, result_path, callback)
+				local argument = codec.boolean.read(json_value)
+				return codec.serve_call(function(on_result) return set_is_program_function(argument, on_result) end, M.File(endpoint), result_path, callback)
 			end }
 		end
-		local own_set_changed_at = value.set_changed_at
-		if own_set_changed_at then
-			calls["set_changed_at"] = { side_effects = "can repeat", call = function(given, own_way, hear)
-				local own_given = carried.number.read(given)
-				return carried.give(function(told) return own_set_changed_at(own_given, told) end, M.File(side), own_way, hear)
+		local set_changed_at_function = value.set_changed_at
+		if set_changed_at_function then
+			remote_methods["set_changed_at"] = { side_effects = "can repeat", call = function(json_value, result_path, callback)
+				local argument = codec.number.read(json_value)
+				return codec.serve_call(function(on_result) return set_changed_at_function(argument, on_result) end, M.File(endpoint), result_path, callback)
 			end }
 		end
-		local own_delete_everywhere = value.delete_everywhere
-		if own_delete_everywhere then
-			calls["delete_everywhere"] = { side_effects = "can repeat", destroys = true, call = function(_, own_way, hear)
-				return carried.give(own_delete_everywhere, carried.no_value, own_way, hear)
+		local delete_everywhere_function = value.delete_everywhere
+		if delete_everywhere_function then
+			remote_methods["delete_everywhere"] = { side_effects = "can repeat", can_destroy_data = true, call = function(_, result_path, callback)
+				return codec.serve_call(delete_everywhere_function, codec.no_value, result_path, callback)
 			end }
 		end
-		local own_list_properties = value.list_properties
-		if own_list_properties then
-			calls["list_properties"] = { side_effects = "reads", call = function(_, own_way, hear)
-				return carried.give(own_list_properties, carried.list(property_codec.Property(side), side), own_way, hear)
+		local list_properties_function = value.list_properties
+		if list_properties_function then
+			remote_methods["list_properties"] = { side_effects = "reads", call = function(_, result_path, callback)
+				return codec.serve_call(list_properties_function, codec.list(property_codec.Property(endpoint), endpoint), result_path, callback)
 			end }
 		end
-		local own_set_property = value.set_property
-		if own_set_property then
-			calls["set_property"] = { side_effects = "can repeat", call = function(given, own_way, hear)
-				local own_given = property_codec.Property(side).read(given)
-				return carried.give(function(told) return own_set_property(own_given, told) end, carried.no_value, own_way, hear)
+		local set_property_function = value.set_property
+		if set_property_function then
+			remote_methods["set_property"] = { side_effects = "can repeat", call = function(json_value, result_path, callback)
+				local argument = property_codec.Property(endpoint).read(json_value)
+				return codec.serve_call(function(on_result) return set_property_function(argument, on_result) end, codec.no_value, result_path, callback)
 			end }
 		end
-		local own_add_another_property = value.add_another_property
-		if own_add_another_property then
-			calls["add_another_property"] = { side_effects = "can repeat", call = function(given, own_way, hear)
-				local own_given = property_codec.Property(side).read(given)
-				return carried.give(function(told) return own_add_another_property(own_given, told) end, carried.no_value, own_way, hear)
+		local add_another_property_function = value.add_another_property
+		if add_another_property_function then
+			remote_methods["add_another_property"] = { side_effects = "can repeat", call = function(json_value, result_path, callback)
+				local argument = property_codec.Property(endpoint).read(json_value)
+				return codec.serve_call(function(on_result) return add_another_property_function(argument, on_result) end, codec.no_value, result_path, callback)
 			end }
 		end
-		local own_remove_property = value.remove_property
-		if own_remove_property then
-			calls["remove_property"] = { side_effects = "can repeat", destroys = true, call = function(given, own_way, hear)
-				local own_given = property_codec.Property(side).read(given)
-				return carried.give(function(told) return own_remove_property(own_given, told) end, carried.no_value, own_way, hear)
+		local remove_property_function = value.remove_property
+		if remove_property_function then
+			remote_methods["remove_property"] = { side_effects = "can repeat", can_destroy_data = true, call = function(json_value, result_path, callback)
+				local argument = property_codec.Property(endpoint).read(json_value)
+				return codec.serve_call(function(on_result) return remove_property_function(argument, on_result) end, codec.no_value, result_path, callback)
 			end }
 		end
-		local entry = side.register_object(way, "files.file.File", carried.join({ carried.field("size_bytes", carried.optional(carried.number).write(value.size_bytes, way .. "/size_bytes")), carried.field("changed_at_unix_seconds", carried.optional(carried.number).write(value.changed_at_unix_seconds, way .. "/changed_at_unix_seconds")), carried.field("version", carried.optional(carried.text).write(value.version, way .. "/version")), carried.field("is_program", carried.optional(carried.boolean).write(value.is_program, way .. "/is_program")), carried.field("unpacks_before_bytes", carried.optional(carried.number).write(value.unpacks_before_bytes, way .. "/unpacks_before_bytes")), carried.field("data_losses_on_change", carried.list(carried.loss, side).write(value.data_losses_on_change, way .. "/data_losses_on_change")), carried.field("is_size_needed_first", carried.optional(carried.boolean).write(value.is_size_needed_first, way .. "/is_size_needed_first")) }), calls)
-		File_of.set(entry, value)
-		return entry.text
+		local registered_object = endpoint.register_object(path, "files.file.File", codec.join_fields({ codec.serialize_field("size_bytes", codec.optional(codec.number).write(value.size_bytes, path .. "/size_bytes")), codec.serialize_field("changed_at_unix_seconds", codec.optional(codec.number).write(value.changed_at_unix_seconds, path .. "/changed_at_unix_seconds")), codec.serialize_field("version", codec.optional(codec.text).write(value.version, path .. "/version")), codec.serialize_field("is_program", codec.optional(codec.boolean).write(value.is_program, path .. "/is_program")), codec.serialize_field("unpacks_before_bytes", codec.optional(codec.number).write(value.unpacks_before_bytes, path .. "/unpacks_before_bytes")), codec.serialize_field("data_losses_on_change", codec.list(codec.data_loss, endpoint).write(value.data_losses_on_change, path .. "/data_losses_on_change")), codec.serialize_field("is_size_needed_first", codec.optional(codec.boolean).write(value.is_size_needed_first, path .. "/is_size_needed_first")) }), remote_methods)
+		File_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(file.File)
-		local f = values.fields(value)
-		local at = values.text(f.at)
-		if values.is_nil(f.can) then
-			local entry = side.find_object(at)
-			return entry and File_of.get(entry) or values.wrong("File")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and File_by_registered_object.get(registered_object) or json_validation.reject("File")
 		end
-		local can = carried.names(f.can)
-		local own = {
-			is_same_as = function(other) return carried.is_same(at, File_at.get(other)) end,
-			size_bytes = carried.optional(carried.number).read(f.size_bytes),
-			changed_at_unix_seconds = carried.optional(carried.number).read(f.changed_at_unix_seconds),
-			version = carried.optional(carried.text).read(f.version),
-			is_program = carried.optional(carried.boolean).read(f.is_program),
-			unpacks_before_bytes = carried.optional(carried.number).read(f.unpacks_before_bytes),
-			data_losses_on_change = carried.list(carried.loss, side).read(f.data_losses_on_change),
-			read = function(told) return carried.ask(side, at, "read", "reads", nil, carried.content, told) end,
-			read_part = function(given, told) return carried.ask(side, at, "read_part", "reads", M.Range(side).write(given, ""), carried.content, told) end,
-			replace = can["replace"] and function(given, told) return carried.ask(side, at, "replace", "can repeat", carried.content.write(given, ""), M.File(side), told) end or nil,
-			replace_in_pieces = can["replace_in_pieces"] and function(given, told) return carried.ask(side, at, "replace_in_pieces", "changes", M.ExpectedContentSize(side).write(given, ""), M.Writing(side), told) end or nil,
-			is_size_needed_first = carried.optional(carried.boolean).read(f.is_size_needed_first),
-			set_is_program = can["set_is_program"] and function(given, told) return carried.ask(side, at, "set_is_program", "can repeat", carried.boolean.write(given, ""), M.File(side), told) end or nil,
-			set_changed_at = can["set_changed_at"] and function(given, told) return carried.ask(side, at, "set_changed_at", "can repeat", carried.number.write(given, ""), M.File(side), told) end or nil,
-			delete_everywhere = can["delete_everywhere"] and function(told) return carried.ask(side, at, "delete_everywhere", "can repeat", nil, carried.no_value, told) end or nil,
-			list_properties = can["list_properties"] and function(told) return carried.ask(side, at, "list_properties", "reads", nil, carried.list(property_codec.Property(side), side), told) end or nil,
-			set_property = can["set_property"] and function(given, told) return carried.ask(side, at, "set_property", "can repeat", property_codec.Property(side).write(given, ""), carried.no_value, told) end or nil,
-			add_another_property = can["add_another_property"] and function(given, told) return carried.ask(side, at, "add_another_property", "can repeat", property_codec.Property(side).write(given, ""), carried.no_value, told) end or nil,
-			remove_property = can["remove_property"] and function(given, told) return carried.ask(side, at, "remove_property", "can repeat", property_codec.Property(side).write(given, ""), carried.no_value, told) end or nil,
-		} --: is(own, file.File)
-		File_at.set(own, at)
-		return own
+		local method_names = codec.read_method_names(fields.can)
+		local remote_object = {
+			is_same_as = function(other) return codec.is_same_address(address, File_addresses.get(other)) end,
+			size_bytes = codec.optional(codec.number).read(fields.size_bytes),
+			changed_at_unix_seconds = codec.optional(codec.number).read(fields.changed_at_unix_seconds),
+			version = codec.optional(codec.text).read(fields.version),
+			is_program = codec.optional(codec.boolean).read(fields.is_program),
+			unpacks_before_bytes = codec.optional(codec.number).read(fields.unpacks_before_bytes),
+			data_losses_on_change = codec.list(codec.data_loss, endpoint).read(fields.data_losses_on_change),
+			read = function(callback) return codec.call_remote_method(endpoint, address, "read", "reads", nil, codec.content, callback) end,
+			read_part = function(argument, callback) return codec.call_remote_method(endpoint, address, "read_part", "reads", M.Range(endpoint).write(argument, ""), codec.content, callback) end,
+			replace = method_names["replace"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "replace", "can repeat", codec.content.write(argument, ""), M.File(endpoint), callback) end or nil,
+			replace_in_pieces = method_names["replace_in_pieces"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "replace_in_pieces", "changes", M.ExpectedContentSize(endpoint).write(argument, ""), M.Writing(endpoint), callback) end or nil,
+			is_size_needed_first = codec.optional(codec.boolean).read(fields.is_size_needed_first),
+			set_is_program = method_names["set_is_program"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "set_is_program", "can repeat", codec.boolean.write(argument, ""), M.File(endpoint), callback) end or nil,
+			set_changed_at = method_names["set_changed_at"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "set_changed_at", "can repeat", codec.number.write(argument, ""), M.File(endpoint), callback) end or nil,
+			delete_everywhere = method_names["delete_everywhere"] and function(callback) return codec.call_remote_method(endpoint, address, "delete_everywhere", "can repeat", nil, codec.no_value, callback) end or nil,
+			list_properties = method_names["list_properties"] and function(callback) return codec.call_remote_method(endpoint, address, "list_properties", "reads", nil, codec.list(property_codec.Property(endpoint), endpoint), callback) end or nil,
+			set_property = method_names["set_property"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "set_property", "can repeat", property_codec.Property(endpoint).write(argument, ""), codec.no_value, callback) end or nil,
+			add_another_property = method_names["add_another_property"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "add_another_property", "can repeat", property_codec.Property(endpoint).write(argument, ""), codec.no_value, callback) end or nil,
+			remove_property = method_names["remove_property"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "remove_property", "can repeat", property_codec.Property(endpoint).write(argument, ""), codec.no_value, callback) end or nil,
+		} --: is(remote_object, file.File)
+		File_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 return M

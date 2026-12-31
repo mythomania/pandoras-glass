@@ -2,11 +2,11 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
---: OfPwCli = { is = "pw-cli", words = List(String), places = List(Place) }
+--: OfPwCli = { is = "pw-cli", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPwCli, words.Argument)
 do
 	local command = {}
@@ -14,19 +14,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPwCli)
-		return { is = "pw-cli", words = list, places = places }
+		return { is = "pw-cli", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPwCli))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pw-cli", {  }, list)
+		return words.create_call("pw-cli", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPwCli)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPwCli)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfPwCli)

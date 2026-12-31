@@ -56,7 +56,7 @@ function M.new(o)
 	local list, folders, tools = o.trash.list, o.trash.folders, o.event_loop
 	if not list or not folders then return nil end
 	local known, is_listed = {}, false --: is(known, Map(String, Known))
-	local followers = {} --: is(followers, List(results.Follower(Changes)))
+	local followers = {} --: is(followers, List(results.EventListener(Changes)))
 	-- The trash's folders that are followed, by path.
 	local watched = {} --: is(watched, Map(String, Running))
 	local is_asked, looks = false, nil --: is(looks, Optional(Function({}, {})))
@@ -110,9 +110,9 @@ function M.new(o)
 		end
 		for path in pairs(wanted) do
 			if watched[path] then continue end
-			local follow = o.get_folder(path).follow_changes
+			local follow = o.get_folder(path).subscribe_to_changes
 			is_other = true
-			watched[path] = follow and follow({ started = function() end, interrupted = function() end, on_event = function() ask() end }) or { cancel = function() end }
+			watched[path] = follow and follow({ on_started = function() end, on_interrupted = function() end, on_event = function() ask() end }) or { cancel = function() end }
 		end
 		return is_other
 	end
@@ -160,9 +160,9 @@ function M.new(o)
 			is_over = true
 			told({ discriminator = "stopped" })
 		end }
-	end, follow_changes = function(follower)
+	end, subscribe_to_changes = function(follower)
 		followers[#followers + 1] = follower
-		follower.started({ can_have_missed_events = false })
+		follower.on_started({ can_have_missed_events = false })
 		watch()
 		if not looks then
 			looks = look_on

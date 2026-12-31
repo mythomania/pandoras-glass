@@ -9,7 +9,7 @@
 --   layer:adopt(popup): makes it the parent of an xdg_popup that was created without one
 --   layer:close(): has to be called before the surface is destroyed
 local connection = require("wayland.connection")
-local places = require("window.pinning")
+local places = require("window.window_role")
 local wire = require("wayland.wire_format")
 
 local ceil, max = math.ceil, math.max
@@ -36,37 +36,37 @@ function M.problem(global, where)
 	--: returns(Optional(String))
 	if where.discriminator == "ordinary" then return nil end
 	if not global then return "this desktop doesn't support the layer-shell protocol" end
-	if where.keyboard == "when clicked" and global.version < ON_DEMAND then return "this desktop's layer-shell is too old for keyboard focus on click" end
-	return places.problem(where)
+	if where.keyboard_focus_mode == "when clicked" and global.version < ON_DEMAND then return "this desktop's layer-shell is too old for keyboard focus on click" end
+	return places.find_validation_error(where)
 end
 
 -- Sends everything except the level, which is set differently at creation.
 local function tell(self, where, w, h)
 	--: is(self, Layer)
-	--: is(where, places.Pinned)
+	--: is(where, places.PinnedWindow)
 	--: is(w, Number); is(h, Number)
 	--: returns()
-	local conn, id, edges, gaps, room = self.place.conn, self.id, where.edges, where.gaps, where.room
+	local conn, id, edges, gaps, room = self.place.conn, self.id, where.edges, where.gaps, where.reserved_space_mode
 	-- 0 means to fill the available space, which is only allowed between two opposite edges.
 	local wide = edges.left and edges.right and 0 or max(1, ceil(w))
 	local high = edges.top and edges.bottom and 0 or max(1, ceil(h))
 	local zone = 0
 	if room.discriminator == "ignores" then zone = -1
 	elseif room.discriminator == "keeps free" then
-		local edge = places.kept_edge(where)
-		zone = ceil(room.size or (edge == "top" or edge == "bottom") and high or wide)
+		local edge = places.find_reservable_edge(where)
+		zone = ceil(room.reserved_size or (edge == "top" or edge == "bottom") and high or wide)
 	else zone = 0 end
 	self.w, self.h = wide, high
 	conn:send(id, 0, u32(wide) .. u32(high)) -- set_size
 	conn:send(id, 1, u32((edges.top and 1 or 0) + (edges.bottom and 2 or 0) + (edges.left and 4 or 0) + (edges.right and 8 or 0))) -- set_anchor
 	conn:send(id, 2, u32(zone)) -- set_exclusive_zone
 	conn:send(id, 3, gaps and u32(ceil(gaps.top)) .. u32(ceil(gaps.right)) .. u32(ceil(gaps.bottom)) .. u32(ceil(gaps.left)) or u32(0):rep(4)) -- set_margin
-	conn:send(id, 4, u32(KEYBOARDS[where.keyboard] ?? 0)) -- set_keyboard_interactivity
+	conn:send(id, 4, u32(KEYBOARDS[where.keyboard_focus_mode] ?? 0)) -- set_keyboard_interactivity
 end
 
 function M.new(place, where, w, h, heard)
 	--: is(place, Place)
-	--: is(where, places.Pinned)
+	--: is(where, places.PinnedWindow)
 	--: is(w, Number); is(h, Number)
 	--: is(heard, Heard)
 	--: returns(Layer)
@@ -87,7 +87,7 @@ function M.new(place, where, w, h, heard)
 end
 
 function Layer:change(where, w, h)
-	--: is(where, places.Pinned)
+	--: is(where, places.PinnedWindow)
 	--: is(w, Number); is(h, Number)
 	--: returns(Boolean)
 	if where.level ~= self.level then

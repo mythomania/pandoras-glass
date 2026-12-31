@@ -24,7 +24,7 @@ programs.main("apart.lua", function()
 	if command[1] == INSIDE then
 		if programs.run({ "ip", "link", "set", "lo", "up" }) ~= 0 then programs.fail("the network can't be used") end
 		-- The privileges for "ip" don't reach the command.
-		programs.replace({ "setpriv", "--ambient-caps=-all", "--inh-caps=-all", unpack(command, 2) })
+		programs.replace_process({ "setpriv", "--ambient-caps=-all", "--inh-caps=-all", unpack(command, 2) })
 	end
 	ffi.cdef("int mkfifo(const char *path, unsigned int mode); void *signal(int number, void *handler);")
 	if command[1] == AFTER then
@@ -35,11 +35,11 @@ programs.main("apart.lua", function()
 		return
 	end
 
-	local get = programs.get
+	local get = programs.get_environment_variable
 	local before = get("TESTS_APART")
-	if before and programs.files.find_file_type(before) == "dir" and get("HOME") == before .. "/home" then programs.replace(command) end
+	if before and programs.files.find_file_type(before) == "dir" and get("HOME") == before .. "/home" then programs.replace_process(command) end
 
-	local folder = programs.fresh()
+	local folder = programs.create_temporary_folder()
 	local set = { TESTS_APART = folder, TESTS_OWN_NETWORK = false }
 	for name, value in pairs(GONE) do set[name] = value end
 	for name, below in pairs({ HOME = "home", XDG_STATE_HOME = "state", XDG_CONFIG_HOME = "config", XDG_CACHE_HOME = "cache", XDG_DATA_HOME = "data", XDG_RUNTIME_DIR = "run" }) do
@@ -49,7 +49,7 @@ programs.main("apart.lua", function()
 	-- Whoever still has the other end of this open isn't done yet. The command keeps the process id, so what is sent to that reaches it.
 	assert(ffi.C.mkfifo(folder .. "/open", 384) == 0, "cannot make a pipe") -- 0600
 	local own = programs.root .. "/lua/pdog_tests/apart.lua"
-	programs.leave(programs.luajit({ own, AFTER, folder }), { input = "", output = "nothing", said = "nothing", at = "/" })
+	programs.start_detached(programs.luajit_command({ own, AFTER, folder }), { input = "", output = "nothing", stderr = "nothing", working_directory = "/" })
 	local open = assert(io.open(folder .. "/open", "wb"))
 
 	-- A network of its own, in which there is only this machine (network_namespaces(7)): a browser fetches things by itself, such as the extensions that a
@@ -60,10 +60,10 @@ programs.main("apart.lua", function()
 		for _, word in ipairs(words) do all[#all + 1] = word end
 		return all
 	end
-	if programs.run(inside({ "ip", "link", "set", "lo", "up" }), { said = "nothing" }) == 0 then
+	if programs.run(inside({ "ip", "link", "set", "lo", "up" }), { stderr = "nothing" }) == 0 then
 		set.TESTS_OWN_NETWORK = "1"
-		command = inside(programs.luajit({ own, INSIDE, unpack(command) }))
+		command = inside(programs.luajit_command({ own, INSIDE, unpack(command) }))
 	end
-	programs.replace(command, { set = set })
+	programs.replace_process(command, { environment_changes = set })
 	open:close()
 end)

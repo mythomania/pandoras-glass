@@ -97,17 +97,17 @@ end
 function M.plan_parts(division, name)
 	--: is(division, Division)
 	--: is(name, String)
-	--: returns(List(plans.Change), List(plans.IrreversibleLoss))
+	--: returns(List(plans.PlannedChange), List(plans.IrreversibleLoss))
 	local changes, losses = {}, {}
-	--: is(changes, List(plans.Change)); is(losses, List(plans.IrreversibleLoss))
+	--: is(changes, List(plans.PlannedChange)); is(losses, List(plans.IrreversibleLoss))
 	for _, part in ipairs(division.goes) do
 		local text = describe(part.volume.label, part.volume.format, part.size_bytes)
-		changes[#changes + 1] = { discriminator = "removes", label = "a volume of " .. name, previous_value = text, new_value = nil, waits_for_restart = false }
+		changes[#changes + 1] = { discriminator = "removes", label = "a volume of " .. name, previous_value = text, new_value = nil, requires_restart = false }
 		-- Also without a format: that means that nobody knows it as well as that there is none (disks.disk).
 		losses[#losses + 1] = { lost_item_description = "everything on " .. text, reason = "the volume goes" }
 	end
 	for _, piece in ipairs(division.pieces) do
-		if not piece.kept then changes[#changes + 1] = { discriminator = "adds", label = "a volume of " .. name, previous_value = nil, new_value = describe(piece.label, piece.format, piece.size_bytes), waits_for_restart = false } end
+		if not piece.kept then changes[#changes + 1] = { discriminator = "adds", label = "a volume of " .. name, previous_value = nil, new_value = describe(piece.label, piece.format, piece.size_bytes), requires_restart = false } end
 	end
 	return changes, losses
 end

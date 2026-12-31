@@ -83,7 +83,7 @@ local function in_order(value)
 	--: is(value, Optional(Json))
 	--: returns(List(String))
 	if type(value) ~= "table" or value.discriminator ~= "object" then return {} end
-	return value.order or M.sorted(value.fields)
+	return value.field_order or M.sorted(value.fields)
 end
 
 -- What a Type doesn't have. Whoever checks by it alone finds less than there may be wrong.
@@ -205,7 +205,7 @@ function M.reader(document, gaps, among)
 		end
 		-- Some write the choices of a text as numbers.
 		if #numbers > 0 and value.type == "string" then
-			for _, n in ipairs(numbers) do texts[#texts + 1] = json.number(n) end
+			for _, n in ipairs(numbers) do texts[#texts + 1] = json.serialize_number(n) end
 			return { discriminator = "text", choices = texts }
 		end
 		if #texts > 0 then others[#others + 1] = { discriminator = "text", choices = texts, format = text_of(value.format) } end

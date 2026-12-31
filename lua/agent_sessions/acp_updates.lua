@@ -206,7 +206,7 @@ function M.new(live, known, session_id, uses)
 		if kind == "plan" then
 			local first, before = plan_id, plan_number
 			local id = first or id_of(message, "plan")
-			local entry = known.unknown(id, "plan", json.write(update.entries or ""))
+			local entry = known.unknown(id, "plan", json.serialize(update.entries or ""))
 			plan_id, plan_number = id, first and number
 			if first then live.change(entry) else live.add(entry) end
 			-- Each says all of it. The first stays where it is among the others.
@@ -226,7 +226,7 @@ function M.new(live, known, session_id, uses)
 			lose(message)
 			return true
 		end
-		live.add(known.unknown(id_of(message, "update"), kind, json.write({ discriminator = "object", fields = update })))
+		live.add(known.unknown(id_of(message, "update"), kind, json.serialize({ discriminator = "object", fields = update })))
 		lose(message)
 		return true
 	end

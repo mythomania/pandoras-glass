@@ -48,16 +48,16 @@ local function parse(text, data_at)
 	--: is(text, String); is(data_at, Number)
 	--: returns(Header)
 	if not json.is_utf8(text) then error(WRONG, 0) end
-	local all = json.read_in_order(text)
+	local all = json.parse_in_order(text)
 	if type(all) ~= "table" or all.discriminator ~= "object" then return error(WRONG, 0) end
 	local header = { metadata = {}, tensors = {}, ends_at = data_at } --: is(header, Header)
-	for _, name in ipairs(all.order or {}) do
+	for _, name in ipairs(all.field_order or {}) do
 		local one = all.fields[name]
 		if type(one) ~= "table" or one.discriminator ~= "object" then return error(WRONG, 0) end
 		if name == "__metadata__" then
-			for _, key in ipairs(one.order or {}) do
+			for _, key in ipairs(one.field_order or {}) do
 				local value = one.fields[key]
-				if value ~= nil then header.metadata[#header.metadata + 1] = { key = key, value = type(value) == "string" and value or json.write(value) } end
+				if value ~= nil then header.metadata[#header.metadata + 1] = { key = key, value = type(value) == "string" and value or json.serialize(value) } end
 			end
 			continue
 		end

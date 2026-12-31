@@ -202,7 +202,7 @@ local function pointer_of(self, key)
 	--: is(key, String)
 	--: returns(nears.Pointer)
 	return function(what, x, y, e)
-		--: is(e, windows.Event)
+		--: is(e, windows.WindowEvent)
 		local pressed = self.pressed_control
 		if what == "enter" or what == "leave" then
 			if what == "enter" then self.hovered_control_key, self.since = key, self.o.now_ms()
@@ -258,7 +258,7 @@ function Beside:backs(out)
 end
 
 function Beside:event(e)
-	--: is(e, windows.Event)
+	--: is(e, windows.WindowEvent)
 	--: returns(Boolean)
 	for _, one in pairs(self.all) do
 		if one.near:event(e) then return true end

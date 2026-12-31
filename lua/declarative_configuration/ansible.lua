@@ -21,8 +21,8 @@ local running = require("repositories.command_queue")
 local schema = require("net.schema")
 local whole_run = require("programs.run_to_completion")
 
---: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, environment = List(String), folder = String, playbook = String, inventory = String, connection = Optional(String) }
---: Found = { changes = List(plans.Change), losses = List(plans.IrreversibleLoss), unknowns = List(String), problems = List(String), printed = String }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, environment = List(String), folder = String, playbook = String, inventory = String, connection = Optional(String) }
+--: Found = { changes = List(plans.PlannedChange), losses = List(plans.IrreversibleLoss), unknowns = List(String), problems = List(String), printed = String }
 
 local NONE = {} --: is(NONE, schema.Fields)
 local function fields_of(value)
@@ -37,7 +37,7 @@ local function side(value)
 	--: returns(Optional(String))
 	if value == nil or type(value) == "table" and value.discriminator == "null" then return nil end
 	if type(value) == "string" then return value ~= "" and value or nil end
-	return json.write(value)
+	return json.serialize(value)
 end
 
 return function(options)
@@ -59,7 +59,7 @@ return function(options)
 		return ("{{ %s if ansible_connection | default(%s) == 'local' else %s }}"):format(quoted(folder .. "/" .. name), quoted(options.connection or "ssh"), quoted(elsewhere))
 	end
 	local own_places = { discriminator = "object", fields = { ansible_remote_tmp = here_or("remote", "~/.ansible/tmp"), ansible_async_dir = here_or("async", "~/.ansible_async") } } --: is(own_places, json.Json)
-	local general = { ansible.extra_vars(json.write(own_places)), ansible.diff(), ansible.inventory_file(options.inventory) } --: is(general, List(ansible_made.OfAnsiblePlaybook))
+	local general = { ansible.extra_vars(json.serialize(own_places)), ansible.diff(), ansible.inventory_file(options.inventory) } --: is(general, List(ansible_made.OfAnsiblePlaybook))
 	if options.connection then general[#general + 1] = ansible.connection(options.connection) end
 
 	local function add_one(found, where, result)
@@ -97,8 +97,8 @@ return function(options)
 			is_gone = is_gone or schema.text(fields_of(diff.after).state) == "absent"
 			is_new = is_new or schema.text(fields_of(diff.before).state) == "absent" or diff.before == "" and diff.after ~= nil and diff.after ~= ""
 		end
-		local kind = is_gone and "removes" or is_new and "adds" or "changes" --: is(kind, plans.ChangeKind)
-		found.changes[#found.changes + 1] = { discriminator = kind, label = what, previous_value = not is_new and #before > 0 and table.concat(before, "\n") or nil, new_value = not is_gone and #after > 0 and table.concat(after, "\n") or nil, waits_for_restart = false }
+		local kind = is_gone and "removes" or is_new and "adds" or "changes" --: is(kind, plans.ChangeAction)
+		found.changes[#found.changes + 1] = { discriminator = kind, label = what, previous_value = not is_new and #before > 0 and table.concat(before, "\n") or nil, new_value = not is_gone and #after > 0 and table.concat(after, "\n") or nil, requires_restart = false }
 		if is_gone then found.losses[#found.losses + 1] = { lost_item_description = what, reason = "it's deleted" } end
 	end
 
@@ -115,7 +115,7 @@ return function(options)
 		whole_run.run(runner, steps, ansible.call(call), { has_side_effects = not is_check, network = true }, fail, function(whole)
 			-- Warnings and other callbacks can print before it.
 			local start = whole.output:find("{", 1, true)
-			local top = schema.fields((json.read(whole.output:sub(start or 1))))
+			local top = schema.fields((json.parse(whole.output:sub(start or 1))))
 			if not top or not start then
 				local text = whole_run.plain(whole.stderr_text:find("%S") and whole.stderr_text or whole.output)
 				return fail(results.failed(text ~= "" and text or ("ansible-playbook ended with %d"):format(whole.code)))
@@ -152,10 +152,10 @@ return function(options)
 	end
 
 	local all = { list_earlier = nil, plan = function(told)
-		--: is(told, results.ResultCallback(plans.Plan))
+		--: is(told, results.ResultCallback(plans.ChangePlan))
 		return running.queued(runner, function(steps, told_)
 			run(steps, true, told_, function(found)
-				local plan = { changes = found.changes, losses = found.losses, unknowns = found.unknowns, download_bytes = nil, carry_out = plans.once(tools, function(told_end)
+				local plan = { changes = found.changes, irreversible_losses = found.losses, unknown_effects = found.unknowns, download_size_bytes = nil, apply_changes = plans.create_single_use_apply(tools, function(told_end)
 					--: is(told_end, results.ResultCallback(results.NoValue))
 					return running.queued(runner, function(own_steps, tell)
 						run(own_steps, true, tell, function(now)
@@ -163,7 +163,7 @@ return function(options)
 							run(own_steps, false, tell, function() tell(results.success_without_value) end)
 						end)
 					end, told_end)
-				end) } --: is(plan, plans.Plan)
+				end) } --: is(plan, plans.ChangePlan)
 				told_(results.success(plan))
 			end)
 		end, told)

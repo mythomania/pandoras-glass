@@ -151,7 +151,7 @@ function Pictures:read(content)
 	end
 	if keys.U == "1" or keys.P then return { answer = answer("ENOTSUP:places given by others") } end
 	if action == "t" or action == "T" or action == "q" then
-		local picture, why = made(self, keys, hash.from_base64(payload or ""))
+		local picture, why = made(self, keys, hash.bytes_from_base64(payload or ""))
 		if not picture then return { answer = answer(why or "EINVAL") } end
 		if action == "q" then return { answer = answer("OK") } end
 		if id == 0 then

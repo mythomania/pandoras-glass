@@ -44,8 +44,8 @@ end
 function SAVES.sound_exactly(world, saver)
 	local film = sound_film(7, changing(7), { title = "100%: H\195\164, a;b=c", composer = "Nobody" })
 	local both = save(world, saver, film, { format = format_of(saver, "WAV"), quality = { discriminator = "exact" } })
-	eq(#both.losses, 1)
-	eq(both.losses[1].lost_item_description, "composer")
+	eq(#both.data_losses, 1)
+	eq(both.data_losses[1].lost_item_description, "composer")
 	local opened = open(world, both.value)
 	eq(opened.about.title, film.about.title)
 	eq(opened.seconds, 7)
@@ -71,7 +71,7 @@ function SAVES.is_stopped(world, saver)
 	local last
 	eq(world.ask(function(told)
 		local running = saver.save(wanted_file(world, { film = sound_film(3000, changing(3000)), format = format_of(saver, "WAV"), quality = { discriminator = "exact" } }, world.folder(own.path)), told)
-		running.follow_progress(function(progress) last = progress end)
+		running.subscribe_to_progress(function(progress) last = progress end)
 		world.tools.schedule(running.cancel, world.tools.now_ms() + 300)
 		return running
 	end).discriminator, "stopped")
@@ -84,7 +84,7 @@ function CUTS.sound(world, cutter)
 	local film = sound_film(7, changing(7), { title = "T" })
 	local file = save(world, SAVERS.of_our_own(world), film, { format = { name = "WAV", ending = "wav", most_sounds = 1, can_be_exact = true }, quality = { discriminator = "exact" } }).value
 	local first = world.value(function(told) return cutter.cut(wanted_file(world, { file = file, from_seconds = 0, to_seconds = 2.3 }, world.folder(world.directory().path)), told) end)
-	eq(#first.losses, 0)
+	eq(#first.data_losses, 0)
 	local cut = first.value
 	eq(cut.from_seconds, 0)
 	assert(cut.to_seconds >= 2.3 and cut.to_seconds < 2.4, cut.to_seconds)

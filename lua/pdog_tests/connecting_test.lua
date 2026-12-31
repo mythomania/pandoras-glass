@@ -1,16 +1,16 @@
 -- The window with the link that lets a device in: the picture to scan, and what there is to see and to do.
 local handed = require("pdog_tests.handed")
-local connecting = require("web.device_link")
+local connecting = require("web.device_connection_view")
 local hash = require("web.hash")
 local images = require("text.glyphs")
 local keeping = require("ui.persistent_state")
 local layouts = require("text.layout")
-local lines = require("web.page_connection")
+local lines = require("web.shared_object_server")
 local looks = require("ui.style_sheets")
 local memory = require("bind.memory")
 local paints = require("draw.gradients_and_images")
 local persons = require("ui.user_preferences")
-local qr = require("web.qr")
+local qr = require("web.qr_code")
 local servers = require("web.server")
 local shown = require("ui.window_renderer")
 local things = require("ui.page_description")
@@ -48,8 +48,8 @@ local WRITTEN = {
 function T.codes_are_those_that_another_program_writes()
 	for _, one in ipairs(WRITTEN) do
 		local code = qr.encode(TEXT:sub(1, one.bytes))
-		eq(code.size, one.size) eq(#code.cells, code.size * code.size)
-		eq(hash.hex(hash.sha256(table.concat(code.cells))), one.hash, one.bytes .. " bytes")
+		eq(code.size, one.size) eq(#code.modules, code.size * code.size)
+		eq(hash.hex_from_bytes(hash.sha256(table.concat(code.modules))), one.hash, one.bytes .. " bytes")
 	end
 	eq(qr.encode(TEXT:sub(1, 321)).size, 61)
 	local ok, why = pcall(function()
@@ -60,7 +60,7 @@ end
 
 local FIREFOX = "Mozilla/5.0 (Android 16; Mobile; rv:160.0) Gecko/160.0 Firefox/160.0"
 -- time: unix_time's
---: Started = { trial = trials.Trial, handing = servers.Handing, copied = List(String), picture = Function({}, { Optional(paints.Image) }), time = trials.Clock }
+--: Started = { trial = trials.Trial, handing = servers.HostedSite, copied = List(String), picture = Function({}, { Optional(paints.Image) }), time = trials.Clock }
 -- A listener that nobody connects to.
 local Listener = {}
 Listener.__index = Listener
@@ -83,11 +83,11 @@ local function start(origin)
 			return (string.char(count % 256)):rep(bytes)
 		end })
 	local none = {}
-	--: is(none, lines.Things)
-	local handing = server:hand_out({ name = "songs", port = 8443, origins = function() return { origin or "https://songs.example" } end,
-		content = function() return nil end, get_shared_objects = function() return none end, stamp = "1" }) or error("nothing is handed out", 0)
+	--: is(none, lines.SharedObjects)
+	local handing = server:host_site({ site_name = "songs", port = 8443, get_base_urls = function() return { origin or "https://songs.example" } end,
+		get_content = function() return nil end, get_shared_objects = function() return none end, page_build_id = "1" }) or error("nothing is handed out", 0)
 	local kept, person = keeping.new(nil), persons.new(support.style(16).fonts, 1, false)
-	local view = connecting.new({ hosted_site = handing, access_description = "Whoever is connected can see and change your songs.", copy = function(text) copied[#copied + 1] = text end,
+	local view = connecting.new({ hosted_site = handing, access_description = "Whoever is connected can see and change your songs.", copy_to_clipboard = function(text) copied[#copied + 1] = text end,
 		timers = kept:timers(), memory = support.memory })
 	local look = looks.sheet({ page = { layout = { discriminator = "down", gap_rem = 0.5 } }, scan = { layout = { discriminator = "down", gap_rem = 0.5 } }, device = { layout = { discriminator = "across", gap_rem = 0.5 } } })
 	local function page()
@@ -97,9 +97,9 @@ local function start(origin)
 		--: is(all, things.Page)
 		return all
 	end
-	local function picture() return view:picture("code") end
+	local function picture() return view:get_image("code") end
 	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, w = 640, h = 900, clock = clock,
-		root = shown.new({ person = person, ui_state = kept, page = page, pictures = function(name) return view:picture(name) end }) })
+		root = shown.new({ person = person, ui_state = kept, page = page, pictures = function(name) return view:get_image(name) end }) })
 	return { trial = trial, handing = handing, copied = copied, picture = picture, time = time }
 end
 
@@ -117,20 +117,20 @@ function T.a_link_is_there_until_it_was_used_or_is_too_old()
 	local first, picture = copied[1] or "", one.picture()
 	assert((first:find("^https://songs%.example/#%x+$")))
 	-- A press takes a second.
-	eq(handing:left(first), 299000)
+	eq(handing:get_remaining_link_ms(first), 299000)
 	-- Too old: another one, and another picture.
 	t:wait(298999) t:need("button", "Copied") eq(one.picture(), picture)
-	t:wait(1) eq(t:find("button", "Copied"), nil) eq(handing:left(first), nil) eq(one.picture() ~= picture, true)
+	t:wait(1) eq(t:find("button", "Copied"), nil) eq(handing:get_remaining_link_ms(first), nil) eq(one.picture() ~= picture, true)
 	t:press("button", "Copy link")
 	local second = copied[2] or ""
 	eq(second ~= first, true)
 	-- Used: it is gone at once, and the device is there.
-	eq(handing.devices:enter(word_of(first), FIREFOX), nil)
-	assert((handing.devices:enter(word_of(second), FIREFOX))) t:settle()
+	eq(handing.device_registry:register_device(word_of(first), FIREFOX), nil)
+	assert((handing.device_registry:register_device(word_of(second), FIREFOX))) t:settle()
 	t:need("heading", "1 device") t:need("button", "Disconnect Firefox on Android") t:press("button", "Copy link")
-	eq(copied[3] ~= second, true) eq(handing:left(second), nil) eq(handing:left(copied[3] or ""), 299000)
+	eq(copied[3] ~= second, true) eq(handing:get_remaining_link_ms(second), nil) eq(handing:get_remaining_link_ms(copied[3] or ""), 299000)
 	-- The timer of the one that was used changes nothing for its successor.
-	t:wait(200000) eq(handing:left(copied[3] or ""), 99000) t:need("button", "Copied")
+	t:wait(200000) eq(handing:get_remaining_link_ms(copied[3] or ""), 99000) t:need("button", "Copied")
 end
 
 -- A picture to scan would lead a phone to itself.
@@ -138,7 +138,7 @@ function T.a_link_for_this_computer_only_says_so()
 	for link, is in pairs({ ["http://localhost:80/#a"] = true, ["https://songs.localhost/#a"] = true, ["http://127.0.0.1:80/#a"] = true, ["http://127.1.2.3/#a"] = true,
 		["http://[::1]:80/#a"] = true, ["https://machine.example.ts.net/#a"] = false, ["http://localhost.example/#a"] = false, ["http://127.0.0.1.example/#a"] = false,
 		["http://192.168.1.5:80/#a"] = false, ["http://[fd7a::1]:80/#a"] = false }) do
-		eq(connecting.is_here(link), is, link)
+		eq(connecting.is_local_link(link), is, link)
 	end
 	local one = start("http://localhost:8443")
 	local t = one.trial
@@ -164,22 +164,22 @@ function T.who_is_connected_can_be_ended()
 	local one = start()
 	local t, handing = one.trial, one.handing
 	for _, name in ipairs({ FIREFOX, "curl" }) do
-		handing.devices:enter(word_of(handing:invite()), name)
+		handing.device_registry:register_device(word_of(handing:create_invitation_link()), name)
 	end
 	t:settle() t:need("heading", "2 devices") t:need("group", "Unknown browser")
-	local device = handing.devices:list()[1] or error("nobody", 0)
+	local device = handing.device_registry:list_devices()[1] or error("nobody", 0)
 	eq(says(t, device.id), "Connected just now")
 	t:settle() one.time.now = one.time.now + 60 t:wait(60000) eq(says(t, device.id), "Connected 1 minute ago")
 	-- Its page opens and closes.
 	local ended = {}
 	--: is(ended, List(Number))
-	local wire = { next = function() return nil end, send = function() end, unsent = function() return 0 end, close = function(code) ended[#ended + 1] = code end }
-	--: is(wire, lines.Wire)
-	local page = handing.line:connect(device.id, wire) t:settle() eq(says(t, device.id), "Connected 1 minute ago, open now")
-	page:gone() t:settle() eq(says(t, device.id), "Connected 1 minute ago")
-	handing.line:connect(device.id, wire) t:settle()
+	local wire = { read_message = function() return nil end, send = function() end, get_unsent_byte_count = function() return 0 end, close = function(code) ended[#ended + 1] = code end }
+	--: is(wire, lines.WebSocketConnection)
+	local page = handing.shared_object_server:connect(device.id, wire) t:settle() eq(says(t, device.id), "Connected 1 minute ago, open now")
+	page:on_connection_closed() t:settle() eq(says(t, device.id), "Connected 1 minute ago")
+	handing.shared_object_server:connect(device.id, wire) t:settle()
 	t:press("button", "Disconnect Firefox on Android")
-	eq(ended[1], 4001) eq(#handing.devices:list(), 1) t:need("heading", "1 device") eq(t:find("button", "Disconnect Firefox on Android"), nil)
+	eq(ended[1], 4001) eq(#handing.device_registry:list_devices(), 1) t:need("heading", "1 device") eq(t:find("button", "Disconnect Firefox on Android"), nil)
 	t:press("button", "Disconnect Unknown browser") t:need("heading", "No devices connected")
 end
 

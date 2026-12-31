@@ -17,12 +17,12 @@ local wire = require("wayland.wire_format")
 local u32, read_u32, read_i32, read_string = wire.u32, wire.read_u32, wire.read_i32, wire.read_string
 
 --: Connection = { new_id = Method({ Optional(Function({ Number, String }, {})), Optional(Map(Number, Boolean)) }, { Number }), adopt = Method({ Number, Function({ Number, String }, {}) }, {}), send = Method({ Number, Number, Optional(String), Optional(List(libc.Descriptor)) }, {}), global = Method({ String }, { Optional(wire.Global) }), bind = Method({ wire.Global, Number, Optional(Function({ Number, String }, {})) }, { Number, Number }) }
---: local State = text_input.State
+--: local State = text_input.TextInputState
 
 --: local Preedit = input_methods.Preedit
 --: local Deletion = input_methods.Deletion
 --: local Segment = input_methods.Segment
---: local Event = text_input.Event
+--: local Event = text_input.InputMethodEvent
 
 -- The last state that was sent to the compositor.
 --: Sent = { enabled = Optional(Boolean), surrounding = Optional(String), content = Optional(String), rect = Optional(String) }

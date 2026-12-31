@@ -14,11 +14,11 @@
 --   thing.in_folder(reach, folder_at, name) -> the address of the entry with this name
 local texts = require("unicode.text_operations")
 local described = require("web.type_descriptions")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local json = require("web.json")
 local reaching = require("pdog.resource_client")
 local results = require("results")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 
@@ -26,21 +26,21 @@ local M = {}
 --: Resource = { address = String, versioned_address = String, type_name = String, name = String, value = Map(String, Json), can = Set(String) }
 
 local function record_of(types, name, value)
-	--: is(types, described.Types)
+	--: is(types, described.TypeDescriptions)
 	--: is(name, String)
 	--: is(value, Map(String, Json))
-	--: returns(Optional(described.Record), Optional(String))
+	--: returns(Optional(described.RecordType), Optional(String))
 	local own = types[name]
 	if not own then return nil end
 	if own.discriminator == "record" then return own, name end
 	if own.discriminator == "cases" then
-		local says = value[own.field]
+		local says = value[own.discriminator_field]
 		for _, one in ipairs(own.case_names) do
 			local record = types[one]
 			if record and record.discriminator == "record" then
 				for _, field in ipairs(record.fields) do
 					local kind = field.data_type
-					if field.name == own.field and kind.discriminator == "just" and kind.text == says then return record, one end
+					if field.name == own.discriminator_field and kind.discriminator == "just" and kind.text == says then return record, one end
 				end
 			else return nil end
 		end
@@ -64,7 +64,7 @@ function M.find_entity_tag(thing)
 end
 
 function M.read(types, name, value)
-	--: is(types, described.Types)
+	--: is(types, described.TypeDescriptions)
 	--: is(name, String)
 	--: is(value, Json)
 	--: returns(Optional(Resource))
@@ -74,16 +74,16 @@ function M.read(types, name, value)
 	local at, called, can = fields.at, fields.name, {}
 	--: is(can, Set(String))
 	if not record or not type_ or type(at) ~= "string" then return nil end
-	for _, one in ipairs(values.is_list(fields.can) and values.items(fields.can) or {}) do if type(one) == "string" then can[one] = true end end
+	for _, one in ipairs(values.is_list(fields.can) and values.expect_items(fields.can) or {}) do if type(one) == "string" then can[one] = true end end
 	local name_now = "" --: is(name_now, String)
 	if type(called) == "string" then name_now = called end
 	return { address = M.strip_version(at), versioned_address = at, type_name = type_, name = name_now, value = fields, can = can }
 end
 
 function M.record(types, thing)
-	--: is(types, described.Types)
+	--: is(types, described.TypeDescriptions)
 	--: is(thing, Resource)
-	--: returns(Optional(described.Record))
+	--: returns(Optional(described.RecordType))
 	local own = types[thing.type_name]
 	return own and own.discriminator == "record" and own or nil
 end
@@ -91,15 +91,15 @@ end
 M.LINK = "folders.folder.Link"
 
 function M.find_part_of_type(types, thing, wanted)
-	--: is(types, described.Types)
+	--: is(types, described.TypeDescriptions)
 	--: is(thing, Resource)
 	--: is(wanted, String)
 	--: returns(Optional(Resource))
-	if described.fits(types, thing.type_name, wanted) then return thing end
+	if described.is_assignable(types, thing.type_name, wanted) then return thing end
 	local record = M.record(types, thing)
 	for _, field in ipairs(record and record.fields or {}) do
 		local kind, value = field.data_type, thing.value[field.name]
-		if kind.discriminator == "type" and value ~= nil and described.fits(types, kind.name, wanted) then
+		if kind.discriminator == "type" and value ~= nil and described.is_assignable(types, kind.name, wanted) then
 			local inner = M.read(types, kind.name, value)
 			if inner then
 				inner.name = thing.name
@@ -115,7 +115,7 @@ function M.split_entry_address(at)
 	--: returns(Optional(String), Optional(String))
 	local folder, name = at:match("^(.*)/list/([^/]*)$")
 	if not folder or not name then return nil end
-	return folder, percent.decoded(name)
+	return folder, percent.decode(name)
 end
 
 function M.in_folder(reach, folder_at, name)
@@ -129,7 +129,7 @@ end
 -- All pages of the list, combined.
 function M.list(reach, types, folder_at, told)
 	--: is(reach, reaching.ResourceClient)
-	--: is(types, described.Types)
+	--: is(types, described.TypeDescriptions)
 	--: is(folder_at, String)
 	--: is(told, Function({ Optional(List(Resource)), String }, {}))
 	--: returns()
@@ -140,8 +140,8 @@ function M.list(reach, types, folder_at, told)
 		--: returns()
 		reach.call(at, name, nil, function(listed)
 			if listed.discriminator ~= "done" then return told(nil, results.error_message_from_result(listed)) end
-			local f = values.fields(listed.value.value)
-			for _, one in ipairs(values.items(f.items)) do
+			local f = values.expect_fields(listed.value.value)
+			for _, one in ipairs(values.expect_items(f.items)) do
 				local own = M.read(types, "folders.folder.Entry", one)
 				if own then all[#all + 1] = own end
 			end

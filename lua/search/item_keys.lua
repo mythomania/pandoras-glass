@@ -1,36 +1,36 @@
--- Creates keys (results.Key) for things whose source has none, or has duplicates.
---
---   keys.new() -> distinct(key) -> the same key, or "KEY 2" for its second occurrence, and so on. Use it for one listing, in the order of the source, so that adding things at the end doesn't change existing keys
---   keys.of_content(texts) -> a short key derived from the content, for things without any other identifier. It changes whenever the content does
+-- Creates keys (results.Key) for items whose source has none, or has duplicates.
 local hash = require("web.hash")
 
 local M = {}
 
-function M.new()
+-- Returns a function that returns the key unchanged the first time, then "KEY 2" and so on. Use it for one listing, in the order of the
+-- source, so that adding items at the end doesn't change existing keys.
+function M.create_deduplicator()
 	--: returns(Function({ String }, { String }))
-	local counts, taken = {}, {}
-	--: is(counts, Map(String, Number)); is(taken, Set(String))
+	local counts, used_keys = {}, {}
+	--: is(counts, Map(String, Number)); is(used_keys, Set(String))
 	return function(key)
-		local own = key
-		while taken[own] do
+		local unique_key = key
+		while used_keys[unique_key] do
 			counts[key] = (counts[key] or 1) + 1
-			own = ("%s %d"):format(key, counts[key] or 0)
+			unique_key = ("%s %d"):format(key, counts[key] or 0)
 		end
-		taken[own] = true
-		return own
+		used_keys[unique_key] = true
+		return unique_key
 	end
 end
 
 -- 128 bits, so accidental collisions are practically impossible.
-local DIGITS = 32
+local KEY_DIGITS = 32
 
-function M.of_content(texts)
+-- Returns a key for an item without any other identifier. It changes whenever the content does.
+function M.key_from_content(texts)
 	--: is(texts, List(String))
 	--: returns(String)
-	local all = {}
-	--: is(all, List(String))
-	for i, one in ipairs(texts) do all[i] = #one .. " " .. one end
-	return hash.hex(hash.sha256(table.concat(all))):sub(1, DIGITS)
+	local parts = {}
+	--: is(parts, List(String))
+	for i, text in ipairs(texts) do parts[i] = #text .. " " .. text end
+	return hash.hex_from_bytes(hash.sha256(table.concat(parts))):sub(1, KEY_DIGITS)
 end
 
 return M

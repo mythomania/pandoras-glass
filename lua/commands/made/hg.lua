@@ -2,11 +2,11 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
---: OfHg = { is = "hg", words = List(String), places = List(Place) }
+--: OfHg = { is = "hg", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHg, words.Argument)
 do
 	local command = {}
@@ -14,19 +14,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHg)
-		return { is = "hg", words = list, places = places }
+		return { is = "hg", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHg))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", {  }, list)
+		return words.create_call("hg", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,12 +36,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.cwd(value)
 		--: is(value, Place)
@@ -63,17 +63,17 @@ do
 	function command.color(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--color", words.text(value) }, {  })
+		return made({ "--color", words.checked_text(value) }, {  })
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--config-file", words.text(value) }, {  })
+		return made({ "--config-file", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfHg)
@@ -86,12 +86,12 @@ do
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--encoding", words.text(value) }, {  })
+		return made({ "--encoding", words.checked_text(value) }, {  })
 	end
 	function command.encodingmode(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--encodingmode", words.text(value) }, {  })
+		return made({ "--encodingmode", words.checked_text(value) }, {  })
 	end
 	function command.traceback()
 		--: returns(OfHg)
@@ -120,7 +120,7 @@ do
 	function command.pager(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--pager", words.text(value) }, {  })
+		return made({ "--pager", words.checked_text(value) }, {  })
 	end
 	function command.f()
 		--: returns(OfHg)
@@ -149,12 +149,12 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfHg)
@@ -167,12 +167,12 @@ do
 	function command.flagname(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--flagname=" .. words.text(value) }, {  })
+		return made({ "--flagname=" .. words.checked_text(value) }, {  })
 	end
 	function command.flagname_(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--flagname", words.text(value) }, {  })
+		return made({ "--flagname", words.checked_text(value) }, {  })
 	end
 	function command.ffoo()
 		--: returns(OfHg)
@@ -181,12 +181,12 @@ do
 	function command.d(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "-d", words.text(value) }, {  })
+		return made({ "-d", words.checked_text(value) }, {  })
 	end
 	function command.k(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "-k", words.text(value) }, {  })
+		return made({ "-k", words.checked_text(value) }, {  })
 	end
 	function command.m()
 		--: returns(OfHg)
@@ -195,22 +195,22 @@ do
 	function command.u(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "-u", words.text(value) }, {  })
+		return made({ "-u", words.checked_text(value) }, {  })
 	end
 	function command.b(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "-b", words.text(value) }, {  })
+		return made({ "-b", words.checked_text(value) }, {  })
 	end
 	function command.P(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "-P", words.text(value) }, {  })
+		return made({ "-P", words.checked_text(value) }, {  })
 	end
 	function command.l(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "-l", words.text(value) }, {  })
+		return made({ "-l", words.checked_text(value) }, {  })
 	end
 	function command.apply_changes()
 		--: returns(OfHg)
@@ -231,12 +231,12 @@ do
 	function command.style(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--style", words.text(value) }, {  })
+		return made({ "--style", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.addremove()
 		--: returns(OfHg)
@@ -261,12 +261,12 @@ do
 	function command.note(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--note", words.text(value) }, {  })
+		return made({ "--note", words.checked_text(value) }, {  })
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile(value)
 		--: is(value, Place)
@@ -276,12 +276,12 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.currentdate()
 		--: returns(OfHg)
@@ -294,12 +294,12 @@ do
 	function command.limit(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--limit", words.text(value) }, {  })
+		return made({ "--limit", words.checked_text(value) }, {  })
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.check_heads()
 		--: returns(OfHg)
@@ -308,22 +308,22 @@ do
 	function command.tombstone(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--tombstone", words.text(value) }, {  })
+		return made({ "--tombstone", words.checked_text(value) }, {  })
 	end
 	function command.date_(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.oldtemplate(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--oldtemplate", words.text(value) }, {  })
+		return made({ "--oldtemplate", words.checked_text(value) }, {  })
 	end
 	function command.dateformat(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--dateformat", words.text(value) }, {  })
+		return made({ "--dateformat", words.checked_text(value) }, {  })
 	end
 	function command.changesets()
 		--: returns(OfHg)
@@ -349,7 +349,7 @@ do
 	function command.message_(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile_(value)
 		--: is(value, Place)
@@ -359,12 +359,12 @@ do
 	function command.date__(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user_(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.branchsort()
 		--: returns(OfHg)
@@ -390,12 +390,12 @@ do
 	function command.source_type(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--source-type", words.text(value) }, {  })
+		return made({ "--source-type", words.checked_text(value) }, {  })
 	end
 	function command.dest_type(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--dest-type", words.text(value) }, {  })
+		return made({ "--dest-type", words.checked_text(value) }, {  })
 	end
 	function command.authormap(value)
 		--: is(value, Place)
@@ -424,27 +424,27 @@ do
 	function command.program(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--program", words.text(value) }, {  })
+		return made({ "--program", words.checked_text(value) }, {  })
 	end
 	function command.option(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--option", words.text(value) }, {  })
+		return made({ "--option", words.checked_text(value) }, {  })
 	end
 	function command.from(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--from", words.text(value) }, {  })
+		return made({ "--from", words.checked_text(value) }, {  })
 	end
 	function command.to(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--to", words.text(value) }, {  })
+		return made({ "--to", words.checked_text(value) }, {  })
 	end
 	function command.change(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--change", words.text(value) }, {  })
+		return made({ "--change", words.checked_text(value) }, {  })
 	end
 	function command.per_file()
 		--: returns(OfHg)
@@ -484,7 +484,7 @@ do
 	function command.message__(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile__(value)
 		--: is(value, Place)
@@ -494,22 +494,22 @@ do
 	function command.date___(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user__(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.ssh(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--ssh", words.text(value) }, {  })
+		return made({ "--ssh", words.checked_text(value) }, {  })
 	end
 	function command.remotecmd(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--remotecmd", words.text(value) }, {  })
+		return made({ "--remotecmd", words.checked_text(value) }, {  })
 	end
 	function command.insecure()
 		--: returns(OfHg)
@@ -522,12 +522,12 @@ do
 	function command.base(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--base", words.text(value) }, {  })
+		return made({ "--base", words.checked_text(value) }, {  })
 	end
 	function command.source(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--source", words.text(value) }, {  })
+		return made({ "--source", words.checked_text(value) }, {  })
 	end
 	function command.working_dir()
 		--: returns(OfHg)
@@ -552,12 +552,12 @@ do
 	function command.key(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--key", words.text(value) }, {  })
+		return made({ "--key", words.checked_text(value) }, {  })
 	end
 	function command.message___(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.edit_()
 		--: returns(OfHg)
@@ -566,12 +566,12 @@ do
 	function command.date____(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user___(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.follow()
 		--: returns(OfHg)
@@ -584,7 +584,7 @@ do
 	function command.date_____(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.copies()
 		--: returns(OfHg)
@@ -593,7 +593,7 @@ do
 	function command.keyword(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--keyword", words.text(value) }, {  })
+		return made({ "--keyword", words.checked_text(value) }, {  })
 	end
 	function command.removed()
 		--: returns(OfHg)
@@ -606,22 +606,22 @@ do
 	function command.user____(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.only_branch(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--only-branch", words.text(value) }, {  })
+		return made({ "--only-branch", words.checked_text(value) }, {  })
 	end
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.prune(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--prune", words.text(value) }, {  })
+		return made({ "--prune", words.checked_text(value) }, {  })
 	end
 	function command.patch_()
 		--: returns(OfHg)
@@ -634,7 +634,7 @@ do
 	function command.limit_(value)
 		--: is(value, Number)
 		--: returns(OfHg)
-		return made({ "--limit", words.number(value) }, {  })
+		return made({ "--limit", words.text_from_number(value) }, {  })
 	end
 	function command.no_merges()
 		--: returns(OfHg)
@@ -651,7 +651,7 @@ do
 	function command.limit__(value)
 		--: is(value, Number)
 		--: returns(OfHg)
-		return made({ "--limit", words.number(value) }, {  })
+		return made({ "--limit", words.text_from_number(value) }, {  })
 	end
 	function command.commands(value)
 		--: is(value, Place)
@@ -693,7 +693,7 @@ do
 	function command.limit___(value)
 		--: is(value, Number)
 		--: returns(OfHg)
-		return made({ "--limit", words.number(value) }, {  })
+		return made({ "--limit", words.text_from_number(value) }, {  })
 	end
 	function command.default()
 		--: returns(OfHg)
@@ -719,7 +719,7 @@ do
 	function command.size(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--size", words.text(value) }, {  })
+		return made({ "--size", words.checked_text(value) }, {  })
 	end
 	function command.to_normal()
 		--: returns(OfHg)
@@ -728,7 +728,7 @@ do
 	function command.ssh_(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--ssh", words.text(value) }, {  })
+		return made({ "--ssh", words.checked_text(value) }, {  })
 	end
 	function command.pull()
 		--: returns(OfHg)
@@ -745,12 +745,12 @@ do
 	function command.patches(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--patches", words.text(value) }, {  })
+		return made({ "--patches", words.checked_text(value) }, {  })
 	end
 	function command.ssh__(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--ssh", words.text(value) }, {  })
+		return made({ "--ssh", words.checked_text(value) }, {  })
 	end
 	function command.create_repo()
 		--: returns(OfHg)
@@ -775,7 +775,7 @@ do
 	function command.message____(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile___(value)
 		--: is(value, Place)
@@ -785,12 +785,12 @@ do
 	function command.date______(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user_____(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.edit___()
 		--: returns(OfHg)
@@ -803,17 +803,17 @@ do
 	function command.user______(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.date_______(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.message_____(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile____(value)
 		--: is(value, Place)
@@ -831,17 +831,17 @@ do
 	function command.user_______(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.date________(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.message______(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile_____(value)
 		--: is(value, Place)
@@ -859,7 +859,7 @@ do
 	function command.message_______(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile______(value)
 		--: is(value, Place)
@@ -913,7 +913,7 @@ do
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.force_____()
 		--: returns(OfHg)
@@ -946,7 +946,7 @@ do
 	function command.name_(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.move()
 		--: returns(OfHg)
@@ -991,7 +991,7 @@ do
 	function command.name__(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.empty()
 		--: returns(OfHg)
@@ -1004,7 +1004,7 @@ do
 	function command.message________(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile_______(value)
 		--: is(value, Place)
@@ -1090,7 +1090,7 @@ do
 	function command.unified(value)
 		--: is(value, Number)
 		--: returns(OfHg)
-		return made({ "--unified", words.number(value) }, {  })
+		return made({ "--unified", words.text_from_number(value) }, {  })
 	end
 	function command.root(value)
 		--: is(value, Place)
@@ -1104,7 +1104,7 @@ do
 	function command.name___(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.force________()
 		--: returns(OfHg)
@@ -1117,12 +1117,12 @@ do
 	function command.addinclude(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--addinclude", words.text(value) }, {  })
+		return made({ "--addinclude", words.checked_text(value) }, {  })
 	end
 	function command.removeinclude(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--removeinclude", words.text(value) }, {  })
+		return made({ "--removeinclude", words.checked_text(value) }, {  })
 	end
 	function command.auto_remove_includes()
 		--: returns(OfHg)
@@ -1131,17 +1131,17 @@ do
 	function command.addexclude(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--addexclude", words.text(value) }, {  })
+		return made({ "--addexclude", words.checked_text(value) }, {  })
 	end
 	function command.import_rules(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--import-rules", words.text(value) }, {  })
+		return made({ "--import-rules", words.checked_text(value) }, {  })
 	end
 	function command.removeexclude(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--removeexclude", words.text(value) }, {  })
+		return made({ "--removeexclude", words.checked_text(value) }, {  })
 	end
 	function command.clear()
 		--: returns(OfHg)
@@ -1162,7 +1162,7 @@ do
 	function command.ssh___(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--ssh", words.text(value) }, {  })
+		return made({ "--ssh", words.checked_text(value) }, {  })
 	end
 	function command.plain()
 		--: returns(OfHg)
@@ -1179,12 +1179,12 @@ do
 	function command.bookmark(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--bookmark", words.text(value) }, {  })
+		return made({ "--bookmark", words.checked_text(value) }, {  })
 	end
 	function command.bundlename(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--bundlename", words.text(value) }, {  })
+		return made({ "--bundlename", words.checked_text(value) }, {  })
 	end
 	function command.intro()
 		--: returns(OfHg)
@@ -1205,12 +1205,12 @@ do
 	function command.bcc(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--bcc", words.text(value) }, {  })
+		return made({ "--bcc", words.checked_text(value) }, {  })
 	end
 	function command.cc(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--cc", words.text(value) }, {  })
+		return made({ "--cc", words.checked_text(value) }, {  })
 	end
 	function command.diffstat_()
 		--: returns(OfHg)
@@ -1224,7 +1224,7 @@ do
 	function command.from_(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--from", words.text(value) }, {  })
+		return made({ "--from", words.checked_text(value) }, {  })
 	end
 	function command.test()
 		--: returns(OfHg)
@@ -1238,32 +1238,32 @@ do
 	function command.reply_to(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--reply-to", words.text(value) }, {  })
+		return made({ "--reply-to", words.checked_text(value) }, {  })
 	end
 	function command.subject(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--subject", words.text(value) }, {  })
+		return made({ "--subject", words.checked_text(value) }, {  })
 	end
 	function command.in_reply_to(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--in-reply-to", words.text(value) }, {  })
+		return made({ "--in-reply-to", words.checked_text(value) }, {  })
 	end
 	function command.flag(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--flag", words.text(value) }, {  })
+		return made({ "--flag", words.checked_text(value) }, {  })
 	end
 	function command.to_(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--to", words.text(value) }, {  })
+		return made({ "--to", words.checked_text(value) }, {  })
 	end
 	function command.ssh____(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--ssh", words.text(value) }, {  })
+		return made({ "--ssh", words.checked_text(value) }, {  })
 	end
 	function command.stack()
 		--: returns(OfHg)
@@ -1272,22 +1272,22 @@ do
 	function command.test_vcr(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--test-vcr", words.text(value) }, {  })
+		return made({ "--test-vcr", words.checked_text(value) }, {  })
 	end
 	function command.reviewer(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--reviewer", words.text(value) }, {  })
+		return made({ "--reviewer", words.checked_text(value) }, {  })
 	end
 	function command.blocker(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--blocker", words.text(value) }, {  })
+		return made({ "--blocker", words.checked_text(value) }, {  })
 	end
 	function command.comment(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--comment", words.text(value) }, {  })
+		return made({ "--comment", words.checked_text(value) }, {  })
 	end
 	function command.fold()
 		--: returns(OfHg)
@@ -1336,22 +1336,22 @@ do
 	function command.comment_(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--comment", words.text(value) }, {  })
+		return made({ "--comment", words.checked_text(value) }, {  })
 	end
 	function command.source_(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--source", words.text(value) }, {  })
+		return made({ "--source", words.checked_text(value) }, {  })
 	end
 	function command.base_(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--base", words.text(value) }, {  })
+		return made({ "--base", words.checked_text(value) }, {  })
 	end
 	function command.dest(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--dest", words.text(value) }, {  })
+		return made({ "--dest", words.checked_text(value) }, {  })
 	end
 	function command.collapse()
 		--: returns(OfHg)
@@ -1360,7 +1360,7 @@ do
 	function command.message_________(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.edit______()
 		--: returns(OfHg)
@@ -1386,7 +1386,7 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.stop()
 		--: returns(OfHg)
@@ -1403,7 +1403,7 @@ do
 	function command.auto_orphans(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--auto-orphans", words.text(value) }, {  })
+		return made({ "--auto-orphans", words.checked_text(value) }, {  })
 	end
 	function command.addremove__()
 		--: returns(OfHg)
@@ -1416,7 +1416,7 @@ do
 	function command.message__________(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile_________(value)
 		--: is(value, Place)
@@ -1426,12 +1426,12 @@ do
 	function command.date_________(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user________(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.ignore_all_space_()
 		--: returns(OfHg)
@@ -1456,7 +1456,7 @@ do
 	function command.base__(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--base", words.text(value) }, {  })
+		return made({ "--base", words.checked_text(value) }, {  })
 	end
 	function command.incremental()
 		--: returns(OfHg)
@@ -1489,12 +1489,12 @@ do
 	function command.date__________(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user_________(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.force_________()
 		--: returns(OfHg)
@@ -1511,7 +1511,7 @@ do
 	function command.bookmark_(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--bookmark", words.text(value) }, {  })
+		return made({ "--bookmark", words.checked_text(value) }, {  })
 	end
 	function command.soft()
 		--: returns(OfHg)
@@ -1524,12 +1524,12 @@ do
 	function command.source__(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--source", words.text(value) }, {  })
+		return made({ "--source", words.checked_text(value) }, {  })
 	end
 	function command.branch_(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.all____()
 		--: returns(OfHg)
@@ -1538,17 +1538,17 @@ do
 	function command.prune_(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--prune", words.text(value) }, {  })
+		return made({ "--prune", words.checked_text(value) }, {  })
 	end
 	function command.merge_(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--merge", words.text(value) }, {  })
+		return made({ "--merge", words.checked_text(value) }, {  })
 	end
 	function command.parent(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--parent", words.text(value) }, {  })
+		return made({ "--parent", words.checked_text(value) }, {  })
 	end
 	function command.edit________()
 		--: returns(OfHg)
@@ -1565,7 +1565,7 @@ do
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--filter", words.text(value) }, {  })
+		return made({ "--filter", words.checked_text(value) }, {  })
 	end
 	function command.allow_dirty_working_copy()
 		--: returns(OfHg)
@@ -1574,12 +1574,12 @@ do
 	function command.note_(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--note", words.text(value) }, {  })
+		return made({ "--note", words.checked_text(value) }, {  })
 	end
 	function command.message___________(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile__________(value)
 		--: is(value, Place)
@@ -1589,17 +1589,17 @@ do
 	function command.date___________(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user__________(value)
 		--: is(value, String)
 		--: returns(OfHg)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	M.itself = command
 end
 
---: OfHgAbort = { is = "hg abort", words = List(String), places = List(Place) }
+--: OfHgAbort = { is = "hg abort", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgAbort, words.Argument)
 do
 	local command = {}
@@ -1607,19 +1607,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgAbort)
-		return { is = "hg abort", words = list, places = places }
+		return { is = "hg abort", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgAbort))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "abort" }, list)
+		return words.create_call("hg", { "abort" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgAbort)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1629,7 +1629,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgAbort)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfHgAbort)
@@ -1638,7 +1638,7 @@ do
 	M.abort = command
 end
 
---: OfHgAdd = { is = "hg add", words = List(String), places = List(Place) }
+--: OfHgAdd = { is = "hg add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgAdd, words.Argument)
 do
 	local command = {}
@@ -1646,19 +1646,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgAdd)
-		return { is = "hg add", words = list, places = places }
+		return { is = "hg add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgAdd))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "add" }, list)
+		return words.create_call("hg", { "add" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgAdd)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1668,17 +1668,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgAdd)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgAdd)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgAdd)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.subrepos()
 		--: returns(OfHgAdd)
@@ -1691,7 +1691,7 @@ do
 	M.add = command
 end
 
---: OfHgAddremove = { is = "hg addremove", words = List(String), places = List(Place) }
+--: OfHgAddremove = { is = "hg addremove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgAddremove, words.Argument)
 do
 	local command = {}
@@ -1699,19 +1699,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgAddremove)
-		return { is = "hg addremove", words = list, places = places }
+		return { is = "hg addremove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgAddremove))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "addremove" }, list)
+		return words.create_call("hg", { "addremove" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgAddremove)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1721,12 +1721,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgAddremove)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.similarity(value)
 		--: is(value, String)
 		--: returns(OfHgAddremove)
-		return made({ "--similarity", words.text(value) }, {  })
+		return made({ "--similarity", words.checked_text(value) }, {  })
 	end
 	function command.subrepos()
 		--: returns(OfHgAddremove)
@@ -1735,12 +1735,12 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgAddremove)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgAddremove)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfHgAddremove)
@@ -1749,7 +1749,7 @@ do
 	M.addremove = command
 end
 
---: OfHgAnnotate = { is = "hg annotate", words = List(String), places = List(Place) }
+--: OfHgAnnotate = { is = "hg annotate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgAnnotate, words.Argument)
 do
 	local command = {}
@@ -1757,19 +1757,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgAnnotate)
-		return { is = "hg annotate", words = list, places = places }
+		return { is = "hg annotate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgAnnotate))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "annotate" }, list)
+		return words.create_call("hg", { "annotate" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgAnnotate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1779,12 +1779,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgAnnotate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgAnnotate)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.follow()
 		--: returns(OfHgAnnotate)
@@ -1825,12 +1825,12 @@ do
 	function command.skip(value)
 		--: is(value, String)
 		--: returns(OfHgAnnotate)
-		return made({ "--skip", words.text(value) }, {  })
+		return made({ "--skip", words.checked_text(value) }, {  })
 	end
 	function command.line_range(value)
 		--: is(value, String)
 		--: returns(OfHgAnnotate)
-		return made({ "--line-range", words.text(value) }, {  })
+		return made({ "--line-range", words.checked_text(value) }, {  })
 	end
 	function command.ignore_all_space()
 		--: returns(OfHgAnnotate)
@@ -1851,22 +1851,22 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgAnnotate)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgAnnotate)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgAnnotate)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.annotate = command
 end
 
---: OfHgArchive = { is = "hg archive", words = List(String), places = List(Place) }
+--: OfHgArchive = { is = "hg archive", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgArchive, words.Argument)
 do
 	local command = {}
@@ -1874,19 +1874,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgArchive)
-		return { is = "hg archive", words = list, places = places }
+		return { is = "hg archive", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgArchive))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "archive" }, list)
+		return words.create_call("hg", { "archive" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgArchive)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1896,7 +1896,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgArchive)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.no_decode()
 		--: returns(OfHgArchive)
@@ -1905,17 +1905,17 @@ do
 	function command.prefix(value)
 		--: is(value, String)
 		--: returns(OfHgArchive)
-		return made({ "--prefix", words.text(value) }, {  })
+		return made({ "--prefix", words.checked_text(value) }, {  })
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgArchive)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.type(value)
 		--: is(value, String)
 		--: returns(OfHgArchive)
-		return made({ "--type", words.text(value) }, {  })
+		return made({ "--type", words.checked_text(value) }, {  })
 	end
 	function command.subrepos()
 		--: returns(OfHgArchive)
@@ -1924,17 +1924,17 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgArchive)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgArchive)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.archive = command
 end
 
---: OfHgBackout = { is = "hg backout", words = List(String), places = List(Place) }
+--: OfHgBackout = { is = "hg backout", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgBackout, words.Argument)
 do
 	local command = {}
@@ -1942,19 +1942,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgBackout)
-		return { is = "hg backout", words = list, places = places }
+		return { is = "hg backout", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgBackout))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "backout" }, list)
+		return words.create_call("hg", { "backout" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgBackout)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1964,7 +1964,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgBackout)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.merge()
 		--: returns(OfHgBackout)
@@ -1981,12 +1981,12 @@ do
 	function command.parent(value)
 		--: is(value, String)
 		--: returns(OfHgBackout)
-		return made({ "--parent", words.text(value) }, {  })
+		return made({ "--parent", words.checked_text(value) }, {  })
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgBackout)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.edit()
 		--: returns(OfHgBackout)
@@ -1995,22 +1995,22 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfHgBackout)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgBackout)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgBackout)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfHgBackout)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile(value)
 		--: is(value, Place)
@@ -2020,17 +2020,17 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfHgBackout)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfHgBackout)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	M.backout = command
 end
 
---: OfHgBisect = { is = "hg bisect", words = List(String), places = List(Place) }
+--: OfHgBisect = { is = "hg bisect", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgBisect, words.Argument)
 do
 	local command = {}
@@ -2038,19 +2038,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgBisect)
-		return { is = "hg bisect", words = list, places = places }
+		return { is = "hg bisect", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgBisect))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "bisect" }, list)
+		return words.create_call("hg", { "bisect" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgBisect)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2060,7 +2060,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgBisect)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.reset()
 		--: returns(OfHgBisect)
@@ -2085,7 +2085,7 @@ do
 	function command.command(value)
 		--: is(value, String)
 		--: returns(OfHgBisect)
-		return made({ "--command", words.text(value) }, {  })
+		return made({ "--command", words.checked_text(value) }, {  })
 	end
 	function command.noupdate()
 		--: returns(OfHgBisect)
@@ -2094,7 +2094,7 @@ do
 	M.bisect = command
 end
 
---: OfHgBook = { is = "hg book", words = List(String), places = List(Place) }
+--: OfHgBook = { is = "hg book", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgBook, words.Argument)
 do
 	local command = {}
@@ -2102,19 +2102,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgBook)
-		return { is = "hg book", words = list, places = places }
+		return { is = "hg book", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgBook))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "book" }, list)
+		return words.create_call("hg", { "book" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgBook)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2124,7 +2124,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgBook)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.r()
 		--: returns(OfHgBook)
@@ -2133,7 +2133,7 @@ do
 	M.book = command
 end
 
---: OfHgBookmarks = { is = "hg bookmarks", words = List(String), places = List(Place) }
+--: OfHgBookmarks = { is = "hg bookmarks", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgBookmarks, words.Argument)
 do
 	local command = {}
@@ -2141,19 +2141,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgBookmarks)
-		return { is = "hg bookmarks", words = list, places = places }
+		return { is = "hg bookmarks", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgBookmarks))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "bookmarks" }, list)
+		return words.create_call("hg", { "bookmarks" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgBookmarks)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2163,7 +2163,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgBookmarks)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfHgBookmarks)
@@ -2172,7 +2172,7 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgBookmarks)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.delete()
 		--: returns(OfHgBookmarks)
@@ -2181,7 +2181,7 @@ do
 	function command.rename(value)
 		--: is(value, String)
 		--: returns(OfHgBookmarks)
-		return made({ "--rename", words.text(value) }, {  })
+		return made({ "--rename", words.checked_text(value) }, {  })
 	end
 	function command.inactive()
 		--: returns(OfHgBookmarks)
@@ -2194,12 +2194,12 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgBookmarks)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.bookmarks = command
 end
 
---: OfHgBranch = { is = "hg branch", words = List(String), places = List(Place) }
+--: OfHgBranch = { is = "hg branch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgBranch, words.Argument)
 do
 	local command = {}
@@ -2207,19 +2207,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgBranch)
-		return { is = "hg branch", words = list, places = places }
+		return { is = "hg branch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgBranch))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "branch" }, list)
+		return words.create_call("hg", { "branch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgBranch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2229,7 +2229,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgBranch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfHgBranch)
@@ -2242,12 +2242,12 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgBranch)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	M.branch = command
 end
 
---: OfHgBranches = { is = "hg branches", words = List(String), places = List(Place) }
+--: OfHgBranches = { is = "hg branches", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgBranches, words.Argument)
 do
 	local command = {}
@@ -2255,19 +2255,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgBranches)
-		return { is = "hg branches", words = list, places = places }
+		return { is = "hg branches", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgBranches))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "branches" }, list)
+		return words.create_call("hg", { "branches" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgBranches)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2277,7 +2277,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgBranches)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.active()
 		--: returns(OfHgBranches)
@@ -2290,17 +2290,17 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgBranches)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgBranches)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.branches = command
 end
 
---: OfHgBundle = { is = "hg bundle", words = List(String), places = List(Place) }
+--: OfHgBundle = { is = "hg bundle", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgBundle, words.Argument)
 do
 	local command = {}
@@ -2308,19 +2308,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgBundle)
-		return { is = "hg bundle", words = list, places = places }
+		return { is = "hg bundle", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgBundle))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "bundle" }, list)
+		return words.create_call("hg", { "bundle" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgBundle)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2330,7 +2330,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgBundle)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.exact()
 		--: returns(OfHgBundle)
@@ -2343,17 +2343,17 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgBundle)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfHgBundle)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.base(value)
 		--: is(value, String)
 		--: returns(OfHgBundle)
-		return made({ "--base", words.text(value) }, {  })
+		return made({ "--base", words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfHgBundle)
@@ -2362,17 +2362,17 @@ do
 	function command.type(value)
 		--: is(value, String)
 		--: returns(OfHgBundle)
-		return made({ "--type", words.text(value) }, {  })
+		return made({ "--type", words.checked_text(value) }, {  })
 	end
 	function command.ssh(value)
 		--: is(value, String)
 		--: returns(OfHgBundle)
-		return made({ "--ssh", words.text(value) }, {  })
+		return made({ "--ssh", words.checked_text(value) }, {  })
 	end
 	function command.remotecmd(value)
 		--: is(value, String)
 		--: returns(OfHgBundle)
-		return made({ "--remotecmd", words.text(value) }, {  })
+		return made({ "--remotecmd", words.checked_text(value) }, {  })
 	end
 	function command.insecure()
 		--: returns(OfHgBundle)
@@ -2381,7 +2381,7 @@ do
 	M.bundle = command
 end
 
---: OfHgCat = { is = "hg cat", words = List(String), places = List(Place) }
+--: OfHgCat = { is = "hg cat", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgCat, words.Argument)
 do
 	local command = {}
@@ -2389,19 +2389,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgCat)
-		return { is = "hg cat", words = list, places = places }
+		return { is = "hg cat", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgCat))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "cat" }, list)
+		return words.create_call("hg", { "cat" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgCat)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2411,17 +2411,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgCat)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.output(value)
 		--: is(value, String)
 		--: returns(OfHgCat)
-		return made({ "--output", words.text(value) }, {  })
+		return made({ "--output", words.checked_text(value) }, {  })
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgCat)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.decode()
 		--: returns(OfHgCat)
@@ -2430,22 +2430,22 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgCat)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgCat)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgCat)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.cat = command
 end
 
---: OfHgClone = { is = "hg clone", words = List(String), places = List(Place) }
+--: OfHgClone = { is = "hg clone", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgClone, words.Argument)
 do
 	local command = {}
@@ -2453,19 +2453,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgClone)
-		return { is = "hg clone", words = list, places = places }
+		return { is = "hg clone", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgClone))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "clone" }, list)
+		return words.create_call("hg", { "clone" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgClone)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2475,7 +2475,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgClone)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.noupdate()
 		--: returns(OfHgClone)
@@ -2484,17 +2484,17 @@ do
 	function command.updaterev(value)
 		--: is(value, String)
 		--: returns(OfHgClone)
-		return made({ "--updaterev", words.text(value) }, {  })
+		return made({ "--updaterev", words.checked_text(value) }, {  })
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgClone)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfHgClone)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.pull()
 		--: returns(OfHgClone)
@@ -2511,12 +2511,12 @@ do
 	function command.ssh(value)
 		--: is(value, String)
 		--: returns(OfHgClone)
-		return made({ "--ssh", words.text(value) }, {  })
+		return made({ "--ssh", words.checked_text(value) }, {  })
 	end
 	function command.remotecmd(value)
 		--: is(value, String)
 		--: returns(OfHgClone)
-		return made({ "--remotecmd", words.text(value) }, {  })
+		return made({ "--remotecmd", words.checked_text(value) }, {  })
 	end
 	function command.insecure()
 		--: returns(OfHgClone)
@@ -2525,7 +2525,7 @@ do
 	M.clone = command
 end
 
---: OfHgCommit = { is = "hg commit", words = List(String), places = List(Place) }
+--: OfHgCommit = { is = "hg commit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgCommit, words.Argument)
 do
 	local command = {}
@@ -2533,19 +2533,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgCommit)
-		return { is = "hg commit", words = list, places = places }
+		return { is = "hg commit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgCommit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "commit" }, list)
+		return words.create_call("hg", { "commit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgCommit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2555,7 +2555,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgCommit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.addremove()
 		--: returns(OfHgCommit)
@@ -2592,17 +2592,17 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgCommit)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgCommit)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfHgCommit)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile(value)
 		--: is(value, Place)
@@ -2612,12 +2612,12 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfHgCommit)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfHgCommit)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.subrepos()
 		--: returns(OfHgCommit)
@@ -2626,7 +2626,7 @@ do
 	M.commit = command
 end
 
---: OfHgConfig = { is = "hg config", words = List(String), places = List(Place) }
+--: OfHgConfig = { is = "hg config", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgConfig, words.Argument)
 do
 	local command = {}
@@ -2634,19 +2634,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgConfig)
-		return { is = "hg config", words = list, places = places }
+		return { is = "hg config", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgConfig))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "config" }, list)
+		return words.create_call("hg", { "config" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgConfig)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2656,7 +2656,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgConfig)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.untrusted()
 		--: returns(OfHgConfig)
@@ -2693,12 +2693,12 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgConfig)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.config = command
 end
 
---: OfHgContinue = { is = "hg continue", words = List(String), places = List(Place) }
+--: OfHgContinue = { is = "hg continue", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgContinue, words.Argument)
 do
 	local command = {}
@@ -2706,19 +2706,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgContinue)
-		return { is = "hg continue", words = list, places = places }
+		return { is = "hg continue", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgContinue))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "continue" }, list)
+		return words.create_call("hg", { "continue" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgContinue)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2728,7 +2728,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgContinue)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfHgContinue)
@@ -2737,7 +2737,7 @@ do
 	M.continue = command
 end
 
---: OfHgCopy = { is = "hg copy", words = List(String), places = List(Place) }
+--: OfHgCopy = { is = "hg copy", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgCopy, words.Argument)
 do
 	local command = {}
@@ -2745,19 +2745,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgCopy)
-		return { is = "hg copy", words = list, places = places }
+		return { is = "hg copy", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgCopy))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "copy" }, list)
+		return words.create_call("hg", { "copy" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgCopy)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2767,12 +2767,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgCopy)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.forget(value)
 		--: is(value, String)
 		--: returns(OfHgCopy)
-		return made({ "--forget", words.text(value) }, {  })
+		return made({ "--forget", words.checked_text(value) }, {  })
 	end
 	function command.after()
 		--: returns(OfHgCopy)
@@ -2781,7 +2781,7 @@ do
 	function command.at_rev(value)
 		--: is(value, String)
 		--: returns(OfHgCopy)
-		return made({ "--at-rev", words.text(value) }, {  })
+		return made({ "--at-rev", words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfHgCopy)
@@ -2790,12 +2790,12 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgCopy)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgCopy)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfHgCopy)
@@ -2804,7 +2804,7 @@ do
 	M.copy = command
 end
 
---: OfHgDiff = { is = "hg diff", words = List(String), places = List(Place) }
+--: OfHgDiff = { is = "hg diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgDiff, words.Argument)
 do
 	local command = {}
@@ -2812,19 +2812,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgDiff)
-		return { is = "hg diff", words = list, places = places }
+		return { is = "hg diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgDiff))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "diff" }, list)
+		return words.create_call("hg", { "diff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgDiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2834,27 +2834,27 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgDiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgDiff)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.from(value)
 		--: is(value, String)
 		--: returns(OfHgDiff)
-		return made({ "--from", words.text(value) }, {  })
+		return made({ "--from", words.checked_text(value) }, {  })
 	end
 	function command.to(value)
 		--: is(value, String)
 		--: returns(OfHgDiff)
-		return made({ "--to", words.text(value) }, {  })
+		return made({ "--to", words.checked_text(value) }, {  })
 	end
 	function command.change(value)
 		--: is(value, String)
 		--: returns(OfHgDiff)
-		return made({ "--change", words.text(value) }, {  })
+		return made({ "--change", words.checked_text(value) }, {  })
 	end
 	function command.ignore_changes_from_ancestors()
 		--: returns(OfHgDiff)
@@ -2907,7 +2907,7 @@ do
 	function command.unified(value)
 		--: is(value, Number)
 		--: returns(OfHgDiff)
-		return made({ "--unified", words.number(value) }, {  })
+		return made({ "--unified", words.text_from_number(value) }, {  })
 	end
 	function command.stat()
 		--: returns(OfHgDiff)
@@ -2921,12 +2921,12 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgDiff)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgDiff)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.subrepos()
 		--: returns(OfHgDiff)
@@ -2935,7 +2935,7 @@ do
 	M.diff = command
 end
 
---: OfHgExport = { is = "hg export", words = List(String), places = List(Place) }
+--: OfHgExport = { is = "hg export", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgExport, words.Argument)
 do
 	local command = {}
@@ -2943,19 +2943,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgExport)
-		return { is = "hg export", words = list, places = places }
+		return { is = "hg export", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgExport))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "export" }, list)
+		return words.create_call("hg", { "export" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgExport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2965,17 +2965,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgExport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.bookmark(value)
 		--: is(value, String)
 		--: returns(OfHgExport)
-		return made({ "--bookmark", words.text(value) }, {  })
+		return made({ "--bookmark", words.checked_text(value) }, {  })
 	end
 	function command.output(value)
 		--: is(value, String)
 		--: returns(OfHgExport)
-		return made({ "--output", words.text(value) }, {  })
+		return made({ "--output", words.checked_text(value) }, {  })
 	end
 	function command.switch_parent()
 		--: returns(OfHgExport)
@@ -2984,7 +2984,7 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgExport)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.text_()
 		--: returns(OfHgExport)
@@ -3005,12 +3005,12 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgExport)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.export = command
 end
 
---: OfHgFiles = { is = "hg files", words = List(String), places = List(Place) }
+--: OfHgFiles = { is = "hg files", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgFiles, words.Argument)
 do
 	local command = {}
@@ -3018,19 +3018,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgFiles)
-		return { is = "hg files", words = list, places = places }
+		return { is = "hg files", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgFiles))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "files" }, list)
+		return words.create_call("hg", { "files" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgFiles)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3040,12 +3040,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgFiles)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgFiles)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.print0()
 		--: returns(OfHgFiles)
@@ -3054,17 +3054,17 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgFiles)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgFiles)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgFiles)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.subrepos()
 		--: returns(OfHgFiles)
@@ -3073,7 +3073,7 @@ do
 	M.files = command
 end
 
---: OfHgForget = { is = "hg forget", words = List(String), places = List(Place) }
+--: OfHgForget = { is = "hg forget", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgForget, words.Argument)
 do
 	local command = {}
@@ -3081,19 +3081,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgForget)
-		return { is = "hg forget", words = list, places = places }
+		return { is = "hg forget", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgForget))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "forget" }, list)
+		return words.create_call("hg", { "forget" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgForget)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3103,7 +3103,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgForget)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.interactive()
 		--: returns(OfHgForget)
@@ -3112,12 +3112,12 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgForget)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgForget)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfHgForget)
@@ -3126,7 +3126,7 @@ do
 	M.forget = command
 end
 
---: OfHgGraft = { is = "hg graft", words = List(String), places = List(Place) }
+--: OfHgGraft = { is = "hg graft", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgGraft, words.Argument)
 do
 	local command = {}
@@ -3134,19 +3134,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgGraft)
-		return { is = "hg graft", words = list, places = places }
+		return { is = "hg graft", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgGraft))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "graft" }, list)
+		return words.create_call("hg", { "graft" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgGraft)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3156,22 +3156,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgGraft)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgGraft)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.base(value)
 		--: is(value, String)
 		--: returns(OfHgGraft)
-		return made({ "--base", words.text(value) }, {  })
+		return made({ "--base", words.checked_text(value) }, {  })
 	end
 	function command.to(value)
 		--: is(value, String)
 		--: returns(OfHgGraft)
-		return made({ "--to", words.text(value) }, {  })
+		return made({ "--to", words.checked_text(value) }, {  })
 	end
 	function command.continue()
 		--: returns(OfHgGraft)
@@ -3212,17 +3212,17 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfHgGraft)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfHgGraft)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfHgGraft)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfHgGraft)
@@ -3231,7 +3231,7 @@ do
 	M.graft = command
 end
 
---: OfHgGrep = { is = "hg grep", words = List(String), places = List(Place) }
+--: OfHgGrep = { is = "hg grep", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgGrep, words.Argument)
 do
 	local command = {}
@@ -3239,19 +3239,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgGrep)
-		return { is = "hg grep", words = list, places = places }
+		return { is = "hg grep", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgGrep))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "grep" }, list)
+		return words.create_call("hg", { "grep" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgGrep)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3261,7 +3261,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgGrep)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.print0()
 		--: returns(OfHgGrep)
@@ -3298,7 +3298,7 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgGrep)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.all_files()
 		--: returns(OfHgGrep)
@@ -3315,22 +3315,22 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgGrep)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgGrep)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgGrep)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.grep = command
 end
 
---: OfHgHeads = { is = "hg heads", words = List(String), places = List(Place) }
+--: OfHgHeads = { is = "hg heads", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgHeads, words.Argument)
 do
 	local command = {}
@@ -3338,19 +3338,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgHeads)
-		return { is = "hg heads", words = list, places = places }
+		return { is = "hg heads", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgHeads))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "heads" }, list)
+		return words.create_call("hg", { "heads" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgHeads)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3360,12 +3360,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgHeads)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgHeads)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.topo()
 		--: returns(OfHgHeads)
@@ -3382,17 +3382,17 @@ do
 	function command.style(value)
 		--: is(value, String)
 		--: returns(OfHgHeads)
-		return made({ "--style", words.text(value) }, {  })
+		return made({ "--style", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgHeads)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.heads = command
 end
 
---: OfHgHelp = { is = "hg help", words = List(String), places = List(Place) }
+--: OfHgHelp = { is = "hg help", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgHelp, words.Argument)
 do
 	local command = {}
@@ -3400,19 +3400,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgHelp)
-		return { is = "hg help", words = list, places = places }
+		return { is = "hg help", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgHelp))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "help" }, list)
+		return words.create_call("hg", { "help" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgHelp)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3422,7 +3422,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgHelp)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.extension()
 		--: returns(OfHgHelp)
@@ -3439,12 +3439,12 @@ do
 	function command.system(value)
 		--: is(value, String)
 		--: returns(OfHgHelp)
-		return made({ "--system", words.text(value) }, {  })
+		return made({ "--system", words.checked_text(value) }, {  })
 	end
 	M.help = command
 end
 
---: OfHgIdentify = { is = "hg identify", words = List(String), places = List(Place) }
+--: OfHgIdentify = { is = "hg identify", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgIdentify, words.Argument)
 do
 	local command = {}
@@ -3452,19 +3452,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgIdentify)
-		return { is = "hg identify", words = list, places = places }
+		return { is = "hg identify", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgIdentify))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "identify" }, list)
+		return words.create_call("hg", { "identify" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgIdentify)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3474,12 +3474,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgIdentify)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgIdentify)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.num()
 		--: returns(OfHgIdentify)
@@ -3504,12 +3504,12 @@ do
 	function command.ssh(value)
 		--: is(value, String)
 		--: returns(OfHgIdentify)
-		return made({ "--ssh", words.text(value) }, {  })
+		return made({ "--ssh", words.checked_text(value) }, {  })
 	end
 	function command.remotecmd(value)
 		--: is(value, String)
 		--: returns(OfHgIdentify)
-		return made({ "--remotecmd", words.text(value) }, {  })
+		return made({ "--remotecmd", words.checked_text(value) }, {  })
 	end
 	function command.insecure()
 		--: returns(OfHgIdentify)
@@ -3518,12 +3518,12 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgIdentify)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.identify = command
 end
 
---: OfHgImport = { is = "hg import", words = List(String), places = List(Place) }
+--: OfHgImport = { is = "hg import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgImport, words.Argument)
 do
 	local command = {}
@@ -3531,19 +3531,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgImport)
-		return { is = "hg import", words = list, places = places }
+		return { is = "hg import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgImport))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "import" }, list)
+		return words.create_call("hg", { "import" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgImport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3553,12 +3553,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgImport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.strip(value)
 		--: is(value, Number)
 		--: returns(OfHgImport)
-		return made({ "--strip", words.number(value) }, {  })
+		return made({ "--strip", words.text_from_number(value) }, {  })
 	end
 	function command.base(value)
 		--: is(value, Place)
@@ -3605,7 +3605,7 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfHgImport)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile(value)
 		--: is(value, Place)
@@ -3615,22 +3615,22 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfHgImport)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfHgImport)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.similarity(value)
 		--: is(value, String)
 		--: returns(OfHgImport)
-		return made({ "--similarity", words.text(value) }, {  })
+		return made({ "--similarity", words.checked_text(value) }, {  })
 	end
 	M.import = command
 end
 
---: OfHgIncoming = { is = "hg incoming", words = List(String), places = List(Place) }
+--: OfHgIncoming = { is = "hg incoming", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgIncoming, words.Argument)
 do
 	local command = {}
@@ -3638,19 +3638,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgIncoming)
-		return { is = "hg incoming", words = list, places = places }
+		return { is = "hg incoming", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgIncoming))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "incoming" }, list)
+		return words.create_call("hg", { "incoming" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgIncoming)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3660,7 +3660,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgIncoming)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfHgIncoming)
@@ -3678,7 +3678,7 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgIncoming)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.bookmarks()
 		--: returns(OfHgIncoming)
@@ -3687,7 +3687,7 @@ do
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfHgIncoming)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.remote_hidden()
 		--: returns(OfHgIncoming)
@@ -3704,7 +3704,7 @@ do
 	function command.limit(value)
 		--: is(value, Number)
 		--: returns(OfHgIncoming)
-		return made({ "--limit", words.number(value) }, {  })
+		return made({ "--limit", words.text_from_number(value) }, {  })
 	end
 	function command.no_merges()
 		--: returns(OfHgIncoming)
@@ -3721,22 +3721,22 @@ do
 	function command.style(value)
 		--: is(value, String)
 		--: returns(OfHgIncoming)
-		return made({ "--style", words.text(value) }, {  })
+		return made({ "--style", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgIncoming)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.ssh(value)
 		--: is(value, String)
 		--: returns(OfHgIncoming)
-		return made({ "--ssh", words.text(value) }, {  })
+		return made({ "--ssh", words.checked_text(value) }, {  })
 	end
 	function command.remotecmd(value)
 		--: is(value, String)
 		--: returns(OfHgIncoming)
-		return made({ "--remotecmd", words.text(value) }, {  })
+		return made({ "--remotecmd", words.checked_text(value) }, {  })
 	end
 	function command.insecure()
 		--: returns(OfHgIncoming)
@@ -3749,7 +3749,7 @@ do
 	M.incoming = command
 end
 
---: OfHgInit = { is = "hg init", words = List(String), places = List(Place) }
+--: OfHgInit = { is = "hg init", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgInit, words.Argument)
 do
 	local command = {}
@@ -3757,19 +3757,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgInit)
-		return { is = "hg init", words = list, places = places }
+		return { is = "hg init", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgInit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "init" }, list)
+		return words.create_call("hg", { "init" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgInit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3779,17 +3779,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgInit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.ssh(value)
 		--: is(value, String)
 		--: returns(OfHgInit)
-		return made({ "--ssh", words.text(value) }, {  })
+		return made({ "--ssh", words.checked_text(value) }, {  })
 	end
 	function command.remotecmd(value)
 		--: is(value, String)
 		--: returns(OfHgInit)
-		return made({ "--remotecmd", words.text(value) }, {  })
+		return made({ "--remotecmd", words.checked_text(value) }, {  })
 	end
 	function command.insecure()
 		--: returns(OfHgInit)
@@ -3798,7 +3798,7 @@ do
 	M.init = command
 end
 
---: OfHgLocate = { is = "hg locate", words = List(String), places = List(Place) }
+--: OfHgLocate = { is = "hg locate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgLocate, words.Argument)
 do
 	local command = {}
@@ -3806,19 +3806,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgLocate)
-		return { is = "hg locate", words = list, places = places }
+		return { is = "hg locate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgLocate))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "locate" }, list)
+		return words.create_call("hg", { "locate" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgLocate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3828,12 +3828,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgLocate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgLocate)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.print0()
 		--: returns(OfHgLocate)
@@ -3846,17 +3846,17 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgLocate)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgLocate)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.locate = command
 end
 
---: OfHgLog = { is = "hg log", words = List(String), places = List(Place) }
+--: OfHgLog = { is = "hg log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgLog, words.Argument)
 do
 	local command = {}
@@ -3864,19 +3864,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgLog)
-		return { is = "hg log", words = list, places = places }
+		return { is = "hg log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgLog))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "log" }, list)
+		return words.create_call("hg", { "log" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgLog)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3886,7 +3886,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgLog)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.follow()
 		--: returns(OfHgLog)
@@ -3899,7 +3899,7 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfHgLog)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.copies()
 		--: returns(OfHgLog)
@@ -3908,17 +3908,17 @@ do
 	function command.keyword(value)
 		--: is(value, String)
 		--: returns(OfHgLog)
-		return made({ "--keyword", words.text(value) }, {  })
+		return made({ "--keyword", words.checked_text(value) }, {  })
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgLog)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.line_range(value)
 		--: is(value, String)
 		--: returns(OfHgLog)
-		return made({ "--line-range", words.text(value) }, {  })
+		return made({ "--line-range", words.checked_text(value) }, {  })
 	end
 	function command.removed()
 		--: returns(OfHgLog)
@@ -3931,27 +3931,27 @@ do
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfHgLog)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.only_branch(value)
 		--: is(value, String)
 		--: returns(OfHgLog)
-		return made({ "--only-branch", words.text(value) }, {  })
+		return made({ "--only-branch", words.checked_text(value) }, {  })
 	end
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfHgLog)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.bookmark(value)
 		--: is(value, String)
 		--: returns(OfHgLog)
-		return made({ "--bookmark", words.text(value) }, {  })
+		return made({ "--bookmark", words.checked_text(value) }, {  })
 	end
 	function command.prune(value)
 		--: is(value, String)
 		--: returns(OfHgLog)
-		return made({ "--prune", words.text(value) }, {  })
+		return made({ "--prune", words.checked_text(value) }, {  })
 	end
 	function command.patch()
 		--: returns(OfHgLog)
@@ -3964,7 +3964,7 @@ do
 	function command.limit(value)
 		--: is(value, Number)
 		--: returns(OfHgLog)
-		return made({ "--limit", words.number(value) }, {  })
+		return made({ "--limit", words.text_from_number(value) }, {  })
 	end
 	function command.no_merges()
 		--: returns(OfHgLog)
@@ -3981,27 +3981,27 @@ do
 	function command.style(value)
 		--: is(value, String)
 		--: returns(OfHgLog)
-		return made({ "--style", words.text(value) }, {  })
+		return made({ "--style", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgLog)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgLog)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgLog)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.log = command
 end
 
---: OfHgManifest = { is = "hg manifest", words = List(String), places = List(Place) }
+--: OfHgManifest = { is = "hg manifest", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgManifest, words.Argument)
 do
 	local command = {}
@@ -4009,19 +4009,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgManifest)
-		return { is = "hg manifest", words = list, places = places }
+		return { is = "hg manifest", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgManifest))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "manifest" }, list)
+		return words.create_call("hg", { "manifest" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgManifest)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4031,12 +4031,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgManifest)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgManifest)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfHgManifest)
@@ -4045,12 +4045,12 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgManifest)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.manifest = command
 end
 
---: OfHgMerge = { is = "hg merge", words = List(String), places = List(Place) }
+--: OfHgMerge = { is = "hg merge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgMerge, words.Argument)
 do
 	local command = {}
@@ -4058,19 +4058,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgMerge)
-		return { is = "hg merge", words = list, places = places }
+		return { is = "hg merge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgMerge))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "merge" }, list)
+		return words.create_call("hg", { "merge" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgMerge)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4080,7 +4080,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgMerge)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfHgMerge)
@@ -4089,7 +4089,7 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgMerge)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.preview()
 		--: returns(OfHgMerge)
@@ -4102,12 +4102,12 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfHgMerge)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	M.merge = command
 end
 
---: OfHgNone = { is = "hg none", words = List(String), places = List(Place) }
+--: OfHgNone = { is = "hg none", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgNone, words.Argument)
 do
 	local command = {}
@@ -4115,19 +4115,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgNone)
-		return { is = "hg none", words = list, places = places }
+		return { is = "hg none", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgNone))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "none" }, list)
+		return words.create_call("hg", { "none" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgNone)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4137,12 +4137,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgNone)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.none = command
 end
 
---: OfHgOutgoing = { is = "hg outgoing", words = List(String), places = List(Place) }
+--: OfHgOutgoing = { is = "hg outgoing", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgOutgoing, words.Argument)
 do
 	local command = {}
@@ -4150,19 +4150,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgOutgoing)
-		return { is = "hg outgoing", words = list, places = places }
+		return { is = "hg outgoing", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgOutgoing))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "outgoing" }, list)
+		return words.create_call("hg", { "outgoing" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgOutgoing)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4172,7 +4172,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgOutgoing)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfHgOutgoing)
@@ -4181,7 +4181,7 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgOutgoing)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.newest_first()
 		--: returns(OfHgOutgoing)
@@ -4194,7 +4194,7 @@ do
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfHgOutgoing)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.patch()
 		--: returns(OfHgOutgoing)
@@ -4207,7 +4207,7 @@ do
 	function command.limit(value)
 		--: is(value, Number)
 		--: returns(OfHgOutgoing)
-		return made({ "--limit", words.number(value) }, {  })
+		return made({ "--limit", words.text_from_number(value) }, {  })
 	end
 	function command.no_merges()
 		--: returns(OfHgOutgoing)
@@ -4224,22 +4224,22 @@ do
 	function command.style(value)
 		--: is(value, String)
 		--: returns(OfHgOutgoing)
-		return made({ "--style", words.text(value) }, {  })
+		return made({ "--style", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgOutgoing)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.ssh(value)
 		--: is(value, String)
 		--: returns(OfHgOutgoing)
-		return made({ "--ssh", words.text(value) }, {  })
+		return made({ "--ssh", words.checked_text(value) }, {  })
 	end
 	function command.remotecmd(value)
 		--: is(value, String)
 		--: returns(OfHgOutgoing)
-		return made({ "--remotecmd", words.text(value) }, {  })
+		return made({ "--remotecmd", words.checked_text(value) }, {  })
 	end
 	function command.insecure()
 		--: returns(OfHgOutgoing)
@@ -4252,7 +4252,7 @@ do
 	M.outgoing = command
 end
 
---: OfHgParents = { is = "hg parents", words = List(String), places = List(Place) }
+--: OfHgParents = { is = "hg parents", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgParents, words.Argument)
 do
 	local command = {}
@@ -4260,19 +4260,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgParents)
-		return { is = "hg parents", words = list, places = places }
+		return { is = "hg parents", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgParents))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "parents" }, list)
+		return words.create_call("hg", { "parents" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgParents)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4282,27 +4282,27 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgParents)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgParents)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.style(value)
 		--: is(value, String)
 		--: returns(OfHgParents)
-		return made({ "--style", words.text(value) }, {  })
+		return made({ "--style", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgParents)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.parents = command
 end
 
---: OfHgPaths = { is = "hg paths", words = List(String), places = List(Place) }
+--: OfHgPaths = { is = "hg paths", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgPaths, words.Argument)
 do
 	local command = {}
@@ -4310,19 +4310,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgPaths)
-		return { is = "hg paths", words = list, places = places }
+		return { is = "hg paths", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgPaths))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "paths" }, list)
+		return words.create_call("hg", { "paths" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgPaths)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4332,17 +4332,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgPaths)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgPaths)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.paths = command
 end
 
---: OfHgPhase = { is = "hg phase", words = List(String), places = List(Place) }
+--: OfHgPhase = { is = "hg phase", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgPhase, words.Argument)
 do
 	local command = {}
@@ -4350,19 +4350,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgPhase)
-		return { is = "hg phase", words = list, places = places }
+		return { is = "hg phase", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgPhase))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "phase" }, list)
+		return words.create_call("hg", { "phase" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgPhase)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4372,7 +4372,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgPhase)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.public()
 		--: returns(OfHgPhase)
@@ -4393,12 +4393,12 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgPhase)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	M.phase = command
 end
 
---: OfHgPull = { is = "hg pull", words = List(String), places = List(Place) }
+--: OfHgPull = { is = "hg pull", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgPull, words.Argument)
 do
 	local command = {}
@@ -4406,19 +4406,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgPull)
-		return { is = "hg pull", words = list, places = places }
+		return { is = "hg pull", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgPull))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "pull" }, list)
+		return words.create_call("hg", { "pull" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgPull)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4428,7 +4428,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgPull)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.update()
 		--: returns(OfHgPull)
@@ -4445,17 +4445,17 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgPull)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.bookmark(value)
 		--: is(value, String)
 		--: returns(OfHgPull)
-		return made({ "--bookmark", words.text(value) }, {  })
+		return made({ "--bookmark", words.checked_text(value) }, {  })
 	end
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfHgPull)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.remote_hidden()
 		--: returns(OfHgPull)
@@ -4464,12 +4464,12 @@ do
 	function command.ssh(value)
 		--: is(value, String)
 		--: returns(OfHgPull)
-		return made({ "--ssh", words.text(value) }, {  })
+		return made({ "--ssh", words.checked_text(value) }, {  })
 	end
 	function command.remotecmd(value)
 		--: is(value, String)
 		--: returns(OfHgPull)
-		return made({ "--remotecmd", words.text(value) }, {  })
+		return made({ "--remotecmd", words.checked_text(value) }, {  })
 	end
 	function command.insecure()
 		--: returns(OfHgPull)
@@ -4478,7 +4478,7 @@ do
 	M.pull = command
 end
 
---: OfHgPurge = { is = "hg purge", words = List(String), places = List(Place) }
+--: OfHgPurge = { is = "hg purge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgPurge, words.Argument)
 do
 	local command = {}
@@ -4486,19 +4486,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgPurge)
-		return { is = "hg purge", words = list, places = places }
+		return { is = "hg purge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgPurge))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "purge" }, list)
+		return words.create_call("hg", { "purge" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgPurge)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4508,7 +4508,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgPurge)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.abort_on_err()
 		--: returns(OfHgPurge)
@@ -4545,17 +4545,17 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgPurge)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgPurge)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.purge = command
 end
 
---: OfHgPush = { is = "hg push", words = List(String), places = List(Place) }
+--: OfHgPush = { is = "hg push", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgPush, words.Argument)
 do
 	local command = {}
@@ -4563,19 +4563,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgPush)
-		return { is = "hg push", words = list, places = places }
+		return { is = "hg push", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgPush))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "push" }, list)
+		return words.create_call("hg", { "push" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgPush)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4585,7 +4585,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgPush)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfHgPush)
@@ -4594,12 +4594,12 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgPush)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.bookmark(value)
 		--: is(value, String)
 		--: returns(OfHgPush)
-		return made({ "--bookmark", words.text(value) }, {  })
+		return made({ "--bookmark", words.checked_text(value) }, {  })
 	end
 	function command.all_bookmarks()
 		--: returns(OfHgPush)
@@ -4608,7 +4608,7 @@ do
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfHgPush)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.new_branch()
 		--: returns(OfHgPush)
@@ -4617,7 +4617,7 @@ do
 	function command.pushvars(value)
 		--: is(value, String)
 		--: returns(OfHgPush)
-		return made({ "--pushvars", words.text(value) }, {  })
+		return made({ "--pushvars", words.checked_text(value) }, {  })
 	end
 	function command.publish()
 		--: returns(OfHgPush)
@@ -4626,12 +4626,12 @@ do
 	function command.ssh(value)
 		--: is(value, String)
 		--: returns(OfHgPush)
-		return made({ "--ssh", words.text(value) }, {  })
+		return made({ "--ssh", words.checked_text(value) }, {  })
 	end
 	function command.remotecmd(value)
 		--: is(value, String)
 		--: returns(OfHgPush)
-		return made({ "--remotecmd", words.text(value) }, {  })
+		return made({ "--remotecmd", words.checked_text(value) }, {  })
 	end
 	function command.insecure()
 		--: returns(OfHgPush)
@@ -4640,7 +4640,7 @@ do
 	M.push = command
 end
 
---: OfHgRecover = { is = "hg recover", words = List(String), places = List(Place) }
+--: OfHgRecover = { is = "hg recover", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgRecover, words.Argument)
 do
 	local command = {}
@@ -4648,19 +4648,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgRecover)
-		return { is = "hg recover", words = list, places = places }
+		return { is = "hg recover", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgRecover))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "recover" }, list)
+		return words.create_call("hg", { "recover" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgRecover)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4670,7 +4670,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgRecover)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.verify()
 		--: returns(OfHgRecover)
@@ -4679,7 +4679,7 @@ do
 	M.recover = command
 end
 
---: OfHgRemove = { is = "hg remove", words = List(String), places = List(Place) }
+--: OfHgRemove = { is = "hg remove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgRemove, words.Argument)
 do
 	local command = {}
@@ -4687,19 +4687,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgRemove)
-		return { is = "hg remove", words = list, places = places }
+		return { is = "hg remove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgRemove))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "remove" }, list)
+		return words.create_call("hg", { "remove" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgRemove)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4709,7 +4709,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgRemove)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfHgRemove)
@@ -4730,12 +4730,12 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgRemove)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgRemove)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfHgRemove)
@@ -4744,7 +4744,7 @@ do
 	M.remove = command
 end
 
---: OfHgRename = { is = "hg rename", words = List(String), places = List(Place) }
+--: OfHgRename = { is = "hg rename", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgRename, words.Argument)
 do
 	local command = {}
@@ -4752,19 +4752,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgRename)
-		return { is = "hg rename", words = list, places = places }
+		return { is = "hg rename", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgRename))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "rename" }, list)
+		return words.create_call("hg", { "rename" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgRename)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4774,7 +4774,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgRename)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.forget()
 		--: returns(OfHgRename)
@@ -4787,7 +4787,7 @@ do
 	function command.at_rev(value)
 		--: is(value, String)
 		--: returns(OfHgRename)
-		return made({ "--at-rev", words.text(value) }, {  })
+		return made({ "--at-rev", words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfHgRename)
@@ -4796,12 +4796,12 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgRename)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgRename)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfHgRename)
@@ -4810,7 +4810,7 @@ do
 	M.rename = command
 end
 
---: OfHgResolve = { is = "hg resolve", words = List(String), places = List(Place) }
+--: OfHgResolve = { is = "hg resolve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgResolve, words.Argument)
 do
 	local command = {}
@@ -4818,19 +4818,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgResolve)
-		return { is = "hg resolve", words = list, places = places }
+		return { is = "hg resolve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgResolve))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "resolve" }, list)
+		return words.create_call("hg", { "resolve" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgResolve)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4840,7 +4840,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgResolve)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfHgResolve)
@@ -4869,27 +4869,27 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfHgResolve)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgResolve)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgResolve)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgResolve)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.resolve = command
 end
 
---: OfHgRevert = { is = "hg revert", words = List(String), places = List(Place) }
+--: OfHgRevert = { is = "hg revert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgRevert, words.Argument)
 do
 	local command = {}
@@ -4897,19 +4897,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgRevert)
-		return { is = "hg revert", words = list, places = places }
+		return { is = "hg revert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgRevert))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "revert" }, list)
+		return words.create_call("hg", { "revert" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgRevert)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4919,7 +4919,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgRevert)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfHgRevert)
@@ -4928,12 +4928,12 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfHgRevert)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgRevert)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.no_backup()
 		--: returns(OfHgRevert)
@@ -4946,12 +4946,12 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgRevert)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgRevert)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfHgRevert)
@@ -4960,7 +4960,7 @@ do
 	M.revert = command
 end
 
---: OfHgRollback = { is = "hg rollback", words = List(String), places = List(Place) }
+--: OfHgRollback = { is = "hg rollback", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgRollback, words.Argument)
 do
 	local command = {}
@@ -4968,19 +4968,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgRollback)
-		return { is = "hg rollback", words = list, places = places }
+		return { is = "hg rollback", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgRollback))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "rollback" }, list)
+		return words.create_call("hg", { "rollback" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgRollback)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4990,7 +4990,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgRollback)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfHgRollback)
@@ -5003,7 +5003,7 @@ do
 	M.rollback = command
 end
 
---: OfHgRoot = { is = "hg root", words = List(String), places = List(Place) }
+--: OfHgRoot = { is = "hg root", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgRoot, words.Argument)
 do
 	local command = {}
@@ -5011,19 +5011,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgRoot)
-		return { is = "hg root", words = list, places = places }
+		return { is = "hg root", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgRoot))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "root" }, list)
+		return words.create_call("hg", { "root" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgRoot)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5033,7 +5033,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgRoot)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.share_source()
 		--: returns(OfHgRoot)
@@ -5042,12 +5042,12 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgRoot)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.root = command
 end
 
---: OfHgServe = { is = "hg serve", words = List(String), places = List(Place) }
+--: OfHgServe = { is = "hg serve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgServe, words.Argument)
 do
 	local command = {}
@@ -5055,19 +5055,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgServe)
-		return { is = "hg serve", words = list, places = places }
+		return { is = "hg serve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgServe))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "serve" }, list)
+		return words.create_call("hg", { "serve" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgServe)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5077,7 +5077,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgServe)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.accesslog(value)
 		--: is(value, Place)
@@ -5091,7 +5091,7 @@ do
 	function command.daemon_postexec(value)
 		--: is(value, String)
 		--: returns(OfHgServe)
-		return made({ "--daemon-postexec", words.text(value) }, {  })
+		return made({ "--daemon-postexec", words.checked_text(value) }, {  })
 	end
 	function command.errorlog(value)
 		--: is(value, Place)
@@ -5101,22 +5101,22 @@ do
 	function command.port(value)
 		--: is(value, String)
 		--: returns(OfHgServe)
-		return made({ "--port", words.text(value) }, {  })
+		return made({ "--port", words.checked_text(value) }, {  })
 	end
 	function command.address(value)
 		--: is(value, String)
 		--: returns(OfHgServe)
-		return made({ "--address", words.text(value) }, {  })
+		return made({ "--address", words.checked_text(value) }, {  })
 	end
 	function command.prefix(value)
 		--: is(value, String)
 		--: returns(OfHgServe)
-		return made({ "--prefix", words.text(value) }, {  })
+		return made({ "--prefix", words.checked_text(value) }, {  })
 	end
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfHgServe)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.web_conf(value)
 		--: is(value, Place)
@@ -5140,17 +5140,17 @@ do
 	function command.cmdserver(value)
 		--: is(value, String)
 		--: returns(OfHgServe)
-		return made({ "--cmdserver", words.text(value) }, {  })
+		return made({ "--cmdserver", words.checked_text(value) }, {  })
 	end
 	function command.templates(value)
 		--: is(value, String)
 		--: returns(OfHgServe)
-		return made({ "--templates", words.text(value) }, {  })
+		return made({ "--templates", words.checked_text(value) }, {  })
 	end
 	function command.style(value)
 		--: is(value, String)
 		--: returns(OfHgServe)
-		return made({ "--style", words.text(value) }, {  })
+		return made({ "--style", words.checked_text(value) }, {  })
 	end
 	function command.ipv6()
 		--: returns(OfHgServe)
@@ -5172,7 +5172,7 @@ do
 	M.serve = command
 end
 
---: OfHgShelve = { is = "hg shelve", words = List(String), places = List(Place) }
+--: OfHgShelve = { is = "hg shelve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgShelve, words.Argument)
 do
 	local command = {}
@@ -5180,19 +5180,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgShelve)
-		return { is = "hg shelve", words = list, places = places }
+		return { is = "hg shelve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgShelve))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "shelve" }, list)
+		return words.create_call("hg", { "shelve" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgShelve)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5202,7 +5202,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgShelve)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.addremove()
 		--: returns(OfHgShelve)
@@ -5219,7 +5219,7 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfHgShelve)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.delete()
 		--: returns(OfHgShelve)
@@ -5240,12 +5240,12 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfHgShelve)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfHgShelve)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.patch()
 		--: returns(OfHgShelve)
@@ -5262,17 +5262,17 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgShelve)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgShelve)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.shelve = command
 end
 
---: OfHgStatus = { is = "hg status", words = List(String), places = List(Place) }
+--: OfHgStatus = { is = "hg status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgStatus, words.Argument)
 do
 	local command = {}
@@ -5280,19 +5280,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgStatus)
-		return { is = "hg status", words = list, places = places }
+		return { is = "hg status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgStatus))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "status" }, list)
+		return words.create_call("hg", { "status" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgStatus)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5302,7 +5302,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgStatus)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfHgStatus)
@@ -5343,7 +5343,7 @@ do
 	function command.terse(value)
 		--: is(value, String)
 		--: returns(OfHgStatus)
-		return made({ "--terse", words.text(value) }, {  })
+		return made({ "--terse", words.checked_text(value) }, {  })
 	end
 	function command.copies()
 		--: returns(OfHgStatus)
@@ -5356,22 +5356,22 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgStatus)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.change(value)
 		--: is(value, String)
 		--: returns(OfHgStatus)
-		return made({ "--change", words.text(value) }, {  })
+		return made({ "--change", words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfHgStatus)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfHgStatus)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.subrepos()
 		--: returns(OfHgStatus)
@@ -5380,12 +5380,12 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgStatus)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.status = command
 end
 
---: OfHgSummary = { is = "hg summary", words = List(String), places = List(Place) }
+--: OfHgSummary = { is = "hg summary", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgSummary, words.Argument)
 do
 	local command = {}
@@ -5393,19 +5393,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgSummary)
-		return { is = "hg summary", words = list, places = places }
+		return { is = "hg summary", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgSummary))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "summary" }, list)
+		return words.create_call("hg", { "summary" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgSummary)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5415,7 +5415,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgSummary)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.remote()
 		--: returns(OfHgSummary)
@@ -5424,7 +5424,7 @@ do
 	M.summary = command
 end
 
---: OfHgTag = { is = "hg tag", words = List(String), places = List(Place) }
+--: OfHgTag = { is = "hg tag", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgTag, words.Argument)
 do
 	local command = {}
@@ -5432,19 +5432,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgTag)
-		return { is = "hg tag", words = list, places = places }
+		return { is = "hg tag", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgTag))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "tag" }, list)
+		return words.create_call("hg", { "tag" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgTag)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5454,7 +5454,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgTag)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfHgTag)
@@ -5467,7 +5467,7 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgTag)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.remove()
 		--: returns(OfHgTag)
@@ -5480,22 +5480,22 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfHgTag)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfHgTag)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfHgTag)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	M.tag = command
 end
 
---: OfHgTags = { is = "hg tags", words = List(String), places = List(Place) }
+--: OfHgTags = { is = "hg tags", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgTags, words.Argument)
 do
 	local command = {}
@@ -5503,19 +5503,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgTags)
-		return { is = "hg tags", words = list, places = places }
+		return { is = "hg tags", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgTags))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "tags" }, list)
+		return words.create_call("hg", { "tags" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgTags)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5525,17 +5525,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgTags)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgTags)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.tags = command
 end
 
---: OfHgTip = { is = "hg tip", words = List(String), places = List(Place) }
+--: OfHgTip = { is = "hg tip", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgTip, words.Argument)
 do
 	local command = {}
@@ -5543,19 +5543,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgTip)
-		return { is = "hg tip", words = list, places = places }
+		return { is = "hg tip", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgTip))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "tip" }, list)
+		return words.create_call("hg", { "tip" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgTip)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5565,7 +5565,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgTip)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.patch()
 		--: returns(OfHgTip)
@@ -5578,17 +5578,17 @@ do
 	function command.style(value)
 		--: is(value, String)
 		--: returns(OfHgTip)
-		return made({ "--style", words.text(value) }, {  })
+		return made({ "--style", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgTip)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.tip = command
 end
 
---: OfHgUnbundle = { is = "hg unbundle", words = List(String), places = List(Place) }
+--: OfHgUnbundle = { is = "hg unbundle", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgUnbundle, words.Argument)
 do
 	local command = {}
@@ -5596,19 +5596,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgUnbundle)
-		return { is = "hg unbundle", words = list, places = places }
+		return { is = "hg unbundle", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgUnbundle))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "unbundle" }, list)
+		return words.create_call("hg", { "unbundle" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgUnbundle)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5618,7 +5618,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgUnbundle)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.update()
 		--: returns(OfHgUnbundle)
@@ -5635,42 +5635,42 @@ do
 	function command.shape_patterns(value)
 		--: is(value, String)
 		--: returns(OfHgUnbundle)
-		return made({ "--shape-patterns", words.text(value) }, {  })
+		return made({ "--shape-patterns", words.checked_text(value) }, {  })
 	end
 	function command.shape_narrow_patterns(value)
 		--: is(value, String)
 		--: returns(OfHgUnbundle)
-		return made({ "--shape-narrow-patterns", words.text(value) }, {  })
+		return made({ "--shape-narrow-patterns", words.checked_text(value) }, {  })
 	end
 	function command.shape_files(value)
 		--: is(value, String)
 		--: returns(OfHgUnbundle)
-		return made({ "--shape-files", words.text(value) }, {  })
+		return made({ "--shape-files", words.checked_text(value) }, {  })
 	end
 	function command.shape_files_hidden(value)
 		--: is(value, String)
 		--: returns(OfHgUnbundle)
-		return made({ "--shape-files-hidden", words.text(value) }, {  })
+		return made({ "--shape-files-hidden", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgUnbundle)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.check(value)
 		--: is(value, String)
 		--: returns(OfHgUnbundle)
-		return made({ "--check", words.text(value) }, {  })
+		return made({ "--check", words.checked_text(value) }, {  })
 	end
 	function command.option(value)
 		--: is(value, String)
 		--: returns(OfHgUnbundle)
-		return made({ "--option", words.text(value) }, {  })
+		return made({ "--option", words.checked_text(value) }, {  })
 	end
 	M.unbundle = command
 end
 
---: OfHgUnshelve = { is = "hg unshelve", words = List(String), places = List(Place) }
+--: OfHgUnshelve = { is = "hg unshelve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgUnshelve, words.Argument)
 do
 	local command = {}
@@ -5678,19 +5678,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgUnshelve)
-		return { is = "hg unshelve", words = list, places = places }
+		return { is = "hg unshelve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgUnshelve))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "unshelve" }, list)
+		return words.create_call("hg", { "unshelve" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgUnshelve)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5700,7 +5700,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgUnshelve)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.abort()
 		--: returns(OfHgUnshelve)
@@ -5721,22 +5721,22 @@ do
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfHgUnshelve)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfHgUnshelve)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfHgUnshelve)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	M.unshelve = command
 end
 
---: OfHgUpdate = { is = "hg update", words = List(String), places = List(Place) }
+--: OfHgUpdate = { is = "hg update", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgUpdate, words.Argument)
 do
 	local command = {}
@@ -5744,19 +5744,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgUpdate)
-		return { is = "hg update", words = list, places = places }
+		return { is = "hg update", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgUpdate))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "update" }, list)
+		return words.create_call("hg", { "update" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgUpdate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5766,7 +5766,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgUpdate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.clean()
 		--: returns(OfHgUpdate)
@@ -5783,22 +5783,22 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfHgUpdate)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgUpdate)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfHgUpdate)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	M.update = command
 end
 
---: OfHgVerify = { is = "hg verify", words = List(String), places = List(Place) }
+--: OfHgVerify = { is = "hg verify", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgVerify, words.Argument)
 do
 	local command = {}
@@ -5806,19 +5806,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgVerify)
-		return { is = "hg verify", words = list, places = places }
+		return { is = "hg verify", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgVerify))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "verify" }, list)
+		return words.create_call("hg", { "verify" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgVerify)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5828,7 +5828,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgVerify)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.full()
 		--: returns(OfHgVerify)
@@ -5837,7 +5837,7 @@ do
 	M.verify = command
 end
 
---: OfHgVersion = { is = "hg version", words = List(String), places = List(Place) }
+--: OfHgVersion = { is = "hg version", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHgVersion, words.Argument)
 do
 	local command = {}
@@ -5845,19 +5845,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHgVersion)
-		return { is = "hg version", words = list, places = places }
+		return { is = "hg version", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHgVersion))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hg", { "version" }, list)
+		return words.create_call("hg", { "version" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHgVersion)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5867,12 +5867,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHgVersion)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfHgVersion)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.purge_unknown()
 		--: returns(OfHgVersion)
@@ -5885,17 +5885,17 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfHgVersion)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.source(value)
 		--: is(value, String)
 		--: returns(OfHgVersion)
-		return made({ "--source", words.text(value) }, {  })
+		return made({ "--source", words.checked_text(value) }, {  })
 	end
 	function command.dest(value)
 		--: is(value, String)
 		--: returns(OfHgVersion)
-		return made({ "--dest", words.text(value) }, {  })
+		return made({ "--dest", words.checked_text(value) }, {  })
 	end
 	function command.initial_clone_minimal()
 		--: returns(OfHgVersion)

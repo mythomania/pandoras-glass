@@ -22,7 +22,7 @@ local function moving(o)
 		--: is(from, String); is(to, String); is(seen, Optional(String))
 		--: is(told, Function({ Optional(String) }, {}))
 		--: returns()
-		folder.find_seen(o.get_folder(paths.dirname(from)), name_of(from), seen, function(found)
+		folder.get_unchanged_entry(o.get_folder(paths.dirname(from)), name_of(from), seen, function(found)
 			if found.discriminator ~= "done" then return told(results.error_message_from_result(found)) end
 			local one, place = found.value, { folder = o.get_folder(paths.dirname(to)), name = name_of(to) } --: is(place, folder.EntryDestination)
 			if one.discriminator == "file" and one.move_to then one.move_to(place, function(moved) told(moved.discriminator ~= "done" and results.error_message_from_result(moved) or nil) end)

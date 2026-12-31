@@ -1714,7 +1714,7 @@ function M.reader(tools, parts)
 		--: is(none, List(results.DataLoss))
 		local reading, why = language.read({ original.content })
 		if not reading then return results.deliver_later(tools, told, results.failed(why or "")) end
-		return results.deliver_later(tools, told, results.with_losses(source.document(tools, M.FORMAT, language, { content = original.content, part_texts = { original.content }, parsed_document = reading, pack = source.pack_text(tools), finish = function() end, is_text = true }), none))
+		return results.deliver_later(tools, told, results.success_with_data_losses(source.document(tools, M.FORMAT, language, { content = original.content, part_texts = { original.content }, parsed_document = reading, pack = source.pack_text(tools), finish = function() end, is_text = true }), none))
 	end }
 end
 
@@ -1728,7 +1728,7 @@ function M.writer(tools)
 		--: is(losses, List(results.DataLoss))
 		local text = M.serialize(new.blocks, function(what, why, content) losses[#losses + 1] = { lost_item_description = what, content = content, reason = why } end, 1)
 		if title then text = '---\ntitle: "' .. title:gsub('["\n]', " ") .. '"\n---\n\n' .. text end
-		return results.deliver_later(tools, told, results.with_losses(text .. "\n", losses))
+		return results.deliver_later(tools, told, results.success_with_data_losses(text .. "\n", losses))
 	end }
 end
 

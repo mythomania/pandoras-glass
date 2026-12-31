@@ -28,7 +28,7 @@ end
 function texts.State(value)
 	--: is(value, running_program.State)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Use(_)
@@ -39,7 +39,7 @@ end
 function texts.Use(value)
 	--: is(value, running_program.Use)
 	--: returns(String)
-	return call_observer.fields("Use", call_observer.field("processor_seconds", call_observer.optional_text(call_observer.number_text)(value.processor_seconds)) .. call_observer.field("memory_bytes", call_observer.number_text(value.memory_bytes)) .. call_observer.field("read_bytes", call_observer.optional_text(call_observer.number_text)(value.read_bytes)) .. call_observer.field("written_bytes", call_observer.optional_text(call_observer.number_text)(value.written_bytes)))
+	return call_observer.format_record("Use", call_observer.format_field("processor_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.processor_seconds)) .. call_observer.format_field("memory_bytes", call_observer.text_from_number(value.memory_bytes)) .. call_observer.format_field("read_bytes", call_observer.create_optional_formatter(call_observer.text_from_number)(value.read_bytes)) .. call_observer.format_field("written_bytes", call_observer.create_optional_formatter(call_observer.text_from_number)(value.written_bytes)))
 end
 
 function kinds.Pausing(watcher)
@@ -58,11 +58,11 @@ function kinds.Pausing(watcher)
 		local kept = {} --: is(kept, List(running_program.Pausing))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			pause = call_observer.wrap_async_function(own_pause, call_observer.no_value, watcher.began, function(result)
+			pause = call_observer.wrap_async_function(own_pause, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "running_program.Pausing.pause", on = on(), result = result } --: is(call, Pausing_pause)
 				return call
 			end),
-			go_on = call_observer.wrap_async_function(own_go_on, call_observer.no_value, watcher.began, function(result)
+			go_on = call_observer.wrap_async_function(own_go_on, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "running_program.Pausing.go_on", on = on(), result = result } --: is(call, Pausing_go_on)
 				return call
 			end),
@@ -115,16 +115,16 @@ function kinds.RunningProgram(watcher)
 				local call = { does = "running_program.RunningProgram.measure", on = on(), result = result } --: is(call, RunningProgram_measure)
 				return call
 			end),
-			pausing = call_observer.optional(kinds.Pausing(watcher)).wrap(value.pausing),
-			ask_to_end = call_observer.wrap_async_function(own_ask_to_end, call_observer.no_value, watcher.began, function(result)
+			pausing = call_observer.create_optional_wrapper(kinds.Pausing(watcher)).wrap(value.pausing),
+			ask_to_end = call_observer.wrap_async_function(own_ask_to_end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "running_program.RunningProgram.ask_to_end", on = on(), result = result } --: is(call, RunningProgram_ask_to_end)
 				return call
 			end),
-			end_now = call_observer.wrap_async_function(own_end_now, call_observer.no_value, watcher.began, function(result)
+			end_now = call_observer.wrap_async_function(own_end_now, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "running_program.RunningProgram.end_now", on = on(), result = result } --: is(call, RunningProgram_end_now)
 				return call
 			end),
-			is_same_as = call_observer.compared(value.is_same_as, kinds.RunningProgram(watcher)),
+			is_same_as = call_observer.wrap_comparison(value.is_same_as, kinds.RunningProgram(watcher)),
 		} --: is(wrapped, running_program.RunningProgram)
 		kept[1] = wrapped
 		RunningProgram_originals[wrapped] = value
@@ -135,7 +135,7 @@ end
 function texts.RunningProgram(value)
 	--: is(value, running_program.RunningProgram)
 	--: returns(String)
-	return call_observer.fields("RunningProgram", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("command", call_observer.optional_text(call_observer.quoted)(value.command)) .. call_observer.field("started_at_unix_seconds", call_observer.optional_text(call_observer.number_text)(value.started_at_unix_seconds)) .. call_observer.field("pausing", call_observer.optional_text(texts.Pausing)(value.pausing)))
+	return call_observer.format_record("RunningProgram", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("command", call_observer.create_optional_formatter(call_observer.quote_text)(value.command)) .. call_observer.format_field("started_at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.started_at_unix_seconds)) .. call_observer.format_field("pausing", call_observer.create_optional_formatter(texts.Pausing)(value.pausing)))
 end
 function walks.RunningProgram(value, visitor)
 	--: is(value, running_program.RunningProgram)
@@ -161,7 +161,7 @@ function kinds.RunningPrograms(watcher)
 		local kept = {} --: is(kept, List(running_program.RunningPrograms))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = call_observer.wrap_async_function(own_list, call_observer.list(kinds.RunningProgram(watcher)), watcher.began, function(result)
+			list = call_observer.wrap_async_function(own_list, call_observer.create_list_wrapper(kinds.RunningProgram(watcher)), watcher.began, function(result)
 				local call = { does = "running_program.RunningPrograms.list", on = on(), result = result } --: is(call, RunningPrograms_list)
 				return call
 			end),
@@ -232,19 +232,19 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "running_program.Pausing.pause" then
-		return texts.Pausing(call.on) .. ": pause()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Pausing(call.on) .. ": pause()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "running_program.Pausing.go_on" then
-		return texts.Pausing(call.on) .. ": go_on()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Pausing(call.on) .. ": go_on()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "running_program.RunningProgram.find_state" then
-		return texts.RunningProgram(call.on) .. ": find_state()" .. call_observer.result_text(texts.State)(call.result)
+		return texts.RunningProgram(call.on) .. ": find_state()" .. call_observer.create_result_formatter(texts.State)(call.result)
 	elseif call.does == "running_program.RunningProgram.measure" then
-		return texts.RunningProgram(call.on) .. ": measure()" .. call_observer.result_text(texts.Use)(call.result)
+		return texts.RunningProgram(call.on) .. ": measure()" .. call_observer.create_result_formatter(texts.Use)(call.result)
 	elseif call.does == "running_program.RunningProgram.ask_to_end" then
-		return texts.RunningProgram(call.on) .. ": ask_to_end()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.RunningProgram(call.on) .. ": ask_to_end()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "running_program.RunningProgram.end_now" then
-		return texts.RunningProgram(call.on) .. ": end_now()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.RunningProgram(call.on) .. ": end_now()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	else
-		return texts.RunningPrograms(call.on) .. ": list()" .. call_observer.result_text(call_observer.list_text(texts.RunningProgram))(call.result)
+		return texts.RunningPrograms(call.on) .. ": list()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.RunningProgram))(call.result)
 	end
 end
 

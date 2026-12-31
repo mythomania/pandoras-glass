@@ -72,7 +72,7 @@ end
 function texts.ToneStep(value)
 	--: is(value, audio_mixing.ToneStep)
 	--: returns(String)
-	return call_observer.fields("ToneStep", call_observer.field("samples_per_second", call_observer.number_text(value.samples_per_second)) .. call_observer.field("first", call_observer.number_text(value.first)) .. call_observer.field("count", call_observer.number_text(value.count)) .. call_observer.field("hz", call_observer.number_text(value.hz)))
+	return call_observer.format_record("ToneStep", call_observer.format_field("samples_per_second", call_observer.text_from_number(value.samples_per_second)) .. call_observer.format_field("first", call_observer.text_from_number(value.first)) .. call_observer.format_field("count", call_observer.text_from_number(value.count)) .. call_observer.format_field("hz", call_observer.text_from_number(value.hz)))
 end
 
 function kinds.NoiseStep(_)
@@ -83,7 +83,7 @@ end
 function texts.NoiseStep(value)
 	--: is(value, audio_mixing.NoiseStep)
 	--: returns(String)
-	return call_observer.fields("NoiseStep", call_observer.field("samples_per_second", call_observer.number_text(value.samples_per_second)) .. call_observer.field("count", call_observer.number_text(value.count)) .. call_observer.field("seed", call_observer.number_text(value.seed)) .. call_observer.field("standard_deviation", call_observer.number_text(value.standard_deviation)))
+	return call_observer.format_record("NoiseStep", call_observer.format_field("samples_per_second", call_observer.text_from_number(value.samples_per_second)) .. call_observer.format_field("count", call_observer.text_from_number(value.count)) .. call_observer.format_field("seed", call_observer.text_from_number(value.seed)) .. call_observer.format_field("standard_deviation", call_observer.text_from_number(value.standard_deviation)))
 end
 
 function kinds.LouderStep(watcher)
@@ -100,7 +100,7 @@ end
 function texts.LouderStep(value)
 	--: is(value, LouderStep)
 	--: returns(String)
-	return call_observer.fields("LouderStep", call_observer.field("samples", sounds_observer.texts.Samples(value.samples)) .. call_observer.field("first", call_observer.number_text(value.first)) .. call_observer.field("times", animated_values_observer.texts.Value(value.times)))
+	return call_observer.format_record("LouderStep", call_observer.format_field("samples", sounds_observer.texts.Samples(value.samples)) .. call_observer.format_field("first", call_observer.text_from_number(value.first)) .. call_observer.format_field("times", animated_values_observer.texts.Value(value.times)))
 end
 
 function kinds.MixedStep(watcher)
@@ -109,7 +109,7 @@ function kinds.MixedStep(watcher)
 	local function create_observed_value(value)
 		--: is(value, audio_mixing.MixedStep)
 		--: returns(MixedStep)
-		local own = { discriminator = "mixed", all = call_observer.list(kind_sounds_Samples(watcher)).create_observed_value(value.all) } --: is(own, MixedStep)
+		local own = { discriminator = "mixed", all = call_observer.create_list_wrapper(kind_sounds_Samples(watcher)).create_observed_value(value.all) } --: is(own, MixedStep)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -117,7 +117,7 @@ end
 function texts.MixedStep(value)
 	--: is(value, MixedStep)
 	--: returns(String)
-	return call_observer.fields("MixedStep", call_observer.field("all", call_observer.list_text(sounds_observer.texts.Samples)(value.all)))
+	return call_observer.format_record("MixedStep", call_observer.format_field("all", call_observer.create_list_formatter(sounds_observer.texts.Samples)(value.all)))
 end
 
 function kinds.FilteredStep(watcher)
@@ -134,7 +134,7 @@ end
 function texts.FilteredStep(value)
 	--: is(value, FilteredStep)
 	--: returns(String)
-	return call_observer.fields("FilteredStep", call_observer.field("samples", sounds_observer.texts.Samples(value.samples)) .. call_observer.field("kept", sounds_observer.texts.Kept(value.kept)) .. call_observer.field("hz", call_observer.number_text(value.hz)))
+	return call_observer.format_record("FilteredStep", call_observer.format_field("samples", sounds_observer.texts.Samples(value.samples)) .. call_observer.format_field("kept", sounds_observer.texts.Kept(value.kept)) .. call_observer.format_field("hz", call_observer.text_from_number(value.hz)))
 end
 
 function kinds.RearrangedStep(watcher)
@@ -151,7 +151,7 @@ end
 function texts.RearrangedStep(value)
 	--: is(value, RearrangedStep)
 	--: returns(String)
-	return call_observer.fields("RearrangedStep", call_observer.field("samples", sounds_observer.texts.Samples(value.samples)) .. call_observer.field("channels", call_observer.list_text(call_observer.list_text(call_observer.number_text))(value.channels)))
+	return call_observer.format_record("RearrangedStep", call_observer.format_field("samples", sounds_observer.texts.Samples(value.samples)) .. call_observer.format_field("channels", call_observer.create_list_formatter(call_observer.create_list_formatter(call_observer.text_from_number))(value.channels)))
 end
 
 function kinds.ResampledStep(watcher)
@@ -168,7 +168,7 @@ end
 function texts.ResampledStep(value)
 	--: is(value, ResampledStep)
 	--: returns(String)
-	return call_observer.fields("ResampledStep", call_observer.field("samples", sounds_observer.texts.Samples(value.samples)) .. call_observer.field("samples_per_second", call_observer.number_text(value.samples_per_second)) .. call_observer.field("count", call_observer.number_text(value.count)) .. call_observer.field("from", call_observer.number_text(value.from)) .. call_observer.field("step", call_observer.number_text(value.step)))
+	return call_observer.format_record("ResampledStep", call_observer.format_field("samples", sounds_observer.texts.Samples(value.samples)) .. call_observer.format_field("samples_per_second", call_observer.text_from_number(value.samples_per_second)) .. call_observer.format_field("count", call_observer.text_from_number(value.count)) .. call_observer.format_field("from", call_observer.text_from_number(value.from)) .. call_observer.format_field("step", call_observer.text_from_number(value.step)))
 end
 
 function kinds.StretchedStep(watcher)
@@ -185,7 +185,7 @@ end
 function texts.StretchedStep(value)
 	--: is(value, StretchedStep)
 	--: returns(String)
-	return call_observer.fields("StretchedStep", call_observer.field("samples", sounds_observer.texts.Samples(value.samples)) .. call_observer.field("speed", call_observer.number_text(value.speed)) .. call_observer.field("count", call_observer.number_text(value.count)))
+	return call_observer.format_record("StretchedStep", call_observer.format_field("samples", sounds_observer.texts.Samples(value.samples)) .. call_observer.format_field("speed", call_observer.text_from_number(value.speed)) .. call_observer.format_field("count", call_observer.text_from_number(value.count)))
 end
 
 function kinds.Step(watcher)
@@ -238,7 +238,7 @@ function kinds.Mixer(watcher)
 			most_off = value.most_off,
 			why_not = function(given)
 			local given_noted = kinds.Step(watcher).create_observed_value(given)
-			return call_observer.wrap_sync_function(function() return own_why_not(kinds.Step(watcher).unwrap(given)) end, call_observer.optional(call_observer.text), watcher.began, function(answer)
+			return call_observer.wrap_sync_function(function() return own_why_not(kinds.Step(watcher).unwrap(given)) end, call_observer.create_optional_wrapper(call_observer.text_wrapper), watcher.began, function(answer)
 				local call = { does = "audio_mixing.Mixer.why_not", on = on(), given = given_noted, answer = answer } --: is(call, Mixer_why_not)
 				return call
 			end)()
@@ -260,7 +260,7 @@ end
 function texts.Mixer(value)
 	--: is(value, audio_mixing.Mixer)
 	--: returns(String)
-	return call_observer.fields("Mixer", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("most_off", call_observer.number_text(value.most_off)))
+	return call_observer.format_record("Mixer", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("most_off", call_observer.text_from_number(value.most_off)))
 end
 function walks.Mixer(value, visitor)
 	--: is(value, audio_mixing.Mixer)
@@ -296,9 +296,9 @@ function M.to_text(call)
 	if call.does == "sounds.SoundSource.read" then
 		return sounds_observer.to_text(call)
 	elseif call.does == "audio_mixing.Mixer.why_not" then
-		return texts.Mixer(call.on) .. ": why_not" .. "(" .. texts.Step(call.given) .. ")" .. call_observer.answer_text(call_observer.optional_text(call_observer.quoted))(call.answer)
+		return texts.Mixer(call.on) .. ": why_not" .. "(" .. texts.Step(call.given) .. ")" .. call_observer.create_return_value_formatter(call_observer.create_optional_formatter(call_observer.quote_text))(call.answer)
 	else
-		return texts.Mixer(call.on) .. ": mix(" .. texts.Step(call.given) .. ")" .. call_observer.result_text(sounds_observer.texts.Samples)(call.result)
+		return texts.Mixer(call.on) .. ": mix(" .. texts.Step(call.given) .. ")" .. call_observer.create_result_formatter(sounds_observer.texts.Samples)(call.result)
 	end
 end
 

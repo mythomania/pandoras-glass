@@ -96,7 +96,7 @@ function M.address_book(options)
 				kind, content = fields.parameter(property, "TYPE"):lower(), text
 				if not kind:find("/", 1, true) then kind = kind == "" and "application/octet-stream" or "image/" .. kind end
 			end
-			local bytes = content and hash.from_base64((content:gsub("%s", "")))
+			local bytes = content and hash.bytes_from_base64((content:gsub("%s", "")))
 			if kind and bytes then return { content_type = kind, content = bytes } end
 		end
 		return nil
@@ -129,7 +129,7 @@ function M.address_book(options)
 				--: is(parameters, Map(String, String))
 				if label:find("^[%w-]+$") then parameters.TYPE = label:upper()
 				elseif label ~= "" then
-					local group = "item" .. hash.hex(tools.random(3))
+					local group = "item" .. hash.hex_from_bytes(tools.random(3))
 					parameters.group = group
 					local labeled = fields.list_properties(own, "X-ABLABEL")
 					labeled[#labeled + 1] = fields.property(label, { group = group })
@@ -207,15 +207,15 @@ function M.address_book(options)
 		if changes.is_without_birthday then fields.set_property(own, "BDAY", nil) end
 		if birthday then
 			local year = birthday.year
-			if not days.is_real({ year = year or 2000, month = birthday.month, day = birthday.day }) then return "there is no such day" end
+			if not days.is_valid_day({ year = year or 2000, month = birthday.month, day = birthday.day }) then return "there is no such day" end
 			if year then fields.set_property(own, "BDAY", fields.property(("%04d-%02d-%02d"):format(year, birthday.month, birthday.day):gsub("%-", is_new and "" or "-"), nil))
 			elseif is_new then fields.set_property(own, "BDAY", fields.property(("--%02d%02d"):format(birthday.month, birthday.day), nil))
 			else fields.set_property(own, "BDAY", fields.property(("%04d-%02d-%02d"):format(NO_YEAR, birthday.month, birthday.day), { ["X-APPLE-OMIT-YEAR"] = tostring(NO_YEAR) })) end
 		end
 		if changes.is_without_picture then fields.set_property(own, "PHOTO", nil) end
 		if picture then
-			if is_new then fields.set_property(own, "PHOTO", fields.property("data:" .. picture.content_type .. ";base64," .. hash.base64(picture.content), nil))
-			else fields.set_property(own, "PHOTO", fields.property(hash.base64(picture.content), { ENCODING = "b", TYPE = picture.content_type:gsub("^image/", ""):upper() })) end
+			if is_new then fields.set_property(own, "PHOTO", fields.property("data:" .. picture.content_type .. ";base64," .. hash.base64_from_bytes(picture.content), nil))
+			else fields.set_property(own, "PHOTO", fields.property(hash.base64_from_bytes(picture.content), { ENCODING = "b", TYPE = picture.content_type:gsub("^image/", ""):upper() })) end
 		end
 		return nil
 	end
@@ -315,7 +315,7 @@ function M.address_book(options)
 		end)
 	end
 	local book = { name = options.name, list_people = list, find_one = find_one, add_person = add and function(person, told)
-		local uid, own = hash.hex(tools.random(16)), {}
+		local uid, own = hash.hex_from_bytes(tools.random(16)), {}
 		--: is(own, Component)
 		fields.set_property(own, "VERSION", fields.property("3.0", nil))
 		fields.set_property(own, "UID", fields.property(uid, nil))
@@ -323,8 +323,8 @@ function M.address_book(options)
 			postal_addresses = person.postal_addresses, links = person.links, birthday = person.birthday, notes = person.notes, labels = person.labels, picture = person.picture })
 		if why then return no(told, why) end
 		return add({ uid = uid, text = text_of(own) }, tell(told))
-	end or nil, follow_changes = function(follower)
-		return card.subscribe_by_polling(tools, options.poll_ms, cards, { started = follower.started, interrupted = follower.interrupted, on_event = function(changed)
+	end or nil, subscribe_to_changes = function(follower)
+		return card.subscribe_by_polling(tools, options.poll_ms, cards, { on_started = follower.on_started, on_interrupted = follower.on_interrupted, on_event = function(changed)
 			local person = make(changed.card)
 			if not person then return end
 			if changed.discriminator == "added" then follower.on_event({ discriminator = "added", person = person }) elseif changed.discriminator == "changed" then follower.on_event({ discriminator = "changed", person = person }) else follower.on_event({ discriminator = "removed", person = person }) end

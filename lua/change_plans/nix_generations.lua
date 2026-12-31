@@ -1,41 +1,39 @@
--- What Nix keeps of a profile: numbered links beside it, one for each time that it was changed.
---
---   generations.list(runner, profile, steps, fail, next): next(List(Generation)), the newest first; none if there is no such profile. runner: of nix-env, with TZ=UTC in its
---     environment, as it tells local times. profile: its path
---   Generation: { number, made_at_unix_seconds, is_current }
---   generations.is_busy(said) -> whether Nix failed because another one was at it. For runners
+-- Lists the generations of a Nix profile: numbered links next to it, one for each time that it was changed.
 local nix_env = require("commands.made.nix-env").itself
 local results = require("results")
-local running = require("repositories.command_queue")
+local command_queue = require("repositories.command_queue")
 local times = require("services.times")
 
 local M = {}
 
 --: Generation = { number = Number, made_at_unix_seconds = Optional(Number), is_current = Boolean }
 
-function M.list(runner, profile, steps, fail, next_)
-	--: is(runner, running.Runner)
-	--: is(profile, String)
-	--: is(steps, results.OperationSequence)
-	--: is(fail, Function({ results.ErrorResult }, {}))
-	--: is(next_, Function({ List(Generation) }, {}))
+-- Calls callback(generations), the newest first. The list is empty if the profile doesn't exist.
+-- runner: Runs nix-env. Its environment needs TZ=UTC, because nix-env prints local times.
+function M.list_generations(runner, profile_path, operation_sequence, on_failure, callback)
+	--: is(runner, command_queue.Runner)
+	--: is(profile_path, String)
+	--: is(operation_sequence, results.OperationSequence)
+	--: is(on_failure, Function({ results.ErrorResult }, {}))
+	--: is(callback, Function({ List(Generation) }, {}))
 	--: returns()
-	running.run_read_only(runner, steps, nix_env.call({ nix_env.raw("--profile"), nix_env.raw(profile), nix_env.list_generations() }), fail, function(output)
-		local all = {} --: is(all, List(Generation))
+	command_queue.run_read_only(runner, operation_sequence, nix_env.call({ nix_env.raw("--profile"), nix_env.raw(profile_path), nix_env.list_generations() }), on_failure, function(output)
+		local generations = {} --: is(generations, List(Generation))
 		for line in output:gmatch("[^\n]+") do
-			local number, day, time, rest = line:match("^%s*(%d+)%s+(%d+%-%d+%-%d+) (%d+:%d+:%d+)(.*)$")
-			local own = tonumber(number or "")
-			if own and day and time then all[#all + 1] = { number = own, made_at_unix_seconds = times.seconds(day .. "T" .. time .. "Z"), is_current = rest ~= nil and rest:find("(current)", 1, true) ~= nil } end
+			local number_text, date, time, remaining_text = line:match("^%s*(%d+)%s+(%d+%-%d+%-%d+) (%d+:%d+:%d+)(.*)$")
+			local generation_number = tonumber(number_text or "")
+			if generation_number and date and time then generations[#generations + 1] = { number = generation_number, made_at_unix_seconds = times.seconds(date .. "T" .. time .. "Z"), is_current = remaining_text ~= nil and remaining_text:find("(current)", 1, true) ~= nil } end
 		end
-		table.sort(all, function(a, b) return a.number > b.number end)
-		next_(all)
+		table.sort(generations, function(a, b) return a.number > b.number end)
+		callback(generations)
 	end)
 end
 
-function M.is_lock_error(said)
-	--: is(said, String)
+-- Returns whether this error output of Nix means that another Nix process has locked the database. For command_queue.Runner.
+function M.is_lock_error(message)
+	--: is(message, String)
 	--: returns(Boolean)
-	return said:find("database is locked", 1, true) ~= nil or said:find("is busy", 1, true) ~= nil
+	return message:find("database is locked", 1, true) ~= nil or message:find("is busy", 1, true) ~= nil
 end
 
 return M

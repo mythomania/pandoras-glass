@@ -57,7 +57,7 @@ function M.record(tools, memory, wanted, impl, told)
 	--: is(impl, Impl)
 	--: is(told, results.ResultCallback(results.WithDataLosses(Recorded)))
 	--: returns(results.Operation)
-	local source, steps, losses = wanted.live, results.steps_with_progress(), {}
+	local source, steps, losses = wanted.live, results.create_operation_sequence_with_progress(), {}
 	--: is(losses, List(results.DataLoss))
 	local shown, sounding = source.pictures, source.sound
 	if shown and not impl.has_pictures then
@@ -110,7 +110,7 @@ function M.record(tools, memory, wanted, impl, told)
 		if words then losses[#losses + 1] = { lost_item_description = ("what came after %.2f s"):format(seconds), reason = words } end
 		local recorded = { seconds = seconds, count_pieces = broken or count_done } --: is(recorded, Recorded)
 		if recorded.count_pieces == 0 then return told(results.failed(words or "nothing came")) end
-		told(results.with_losses(recorded, losses))
+		told(results.success_with_data_losses(recorded, losses))
 	end
 
 	local function begin(number)
@@ -270,7 +270,7 @@ function M.record(tools, memory, wanted, impl, told)
 	end)
 	stop_source = running.cancel
 	steps.set_current_operation(running)
-	return { follow_progress = steps.operation.follow_progress, cancel = function()
+	return { subscribe_to_progress = steps.operation.subscribe_to_progress, cancel = function()
 		running.cancel()
 		tools.schedule(end_all, tools.now_ms())
 	end }
@@ -284,7 +284,7 @@ function M.list_pieces(folder, told)
 		--: is(listed, results.Result(List(folders.Entry)))
 		if listed.discriminator ~= "done" then return told(listed) end
 		local all, pieces = {}, {}
-		--: is(all, List(folders.PlacedFile))
+		--: is(all, List(folders.FileEntry))
 		--: is(pieces, List(files.File))
 		for _, one in ipairs(listed.value) do
 			if one.discriminator == "file" then

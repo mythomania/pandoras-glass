@@ -5,7 +5,7 @@
 --     list_people(told): by name. Lost is what can't be understood
 --     find_one(key, told): nil if there is nobody with this key now
 --     add_person(person, told): the Person as they are then. nil where one can only read
---     follow_changes(follower): from now on, wherever it was done
+--     subscribe_to_changes(follower): from now on, wherever it was done
 --   Person: as they were when they were told
 --     key: the same after a change
 --     label: what one's address or number is for, such as "work" or "home", or ""
@@ -40,7 +40,7 @@ local M
 --: PersonChanged = { discriminator = "changed", person = Person }
 --: PersonRemoved = { discriminator = "removed", person = Person }
 --: PersonHappening = OneOf(PersonAdded, PersonChanged, PersonRemoved)
---: AddressBook = { name = String, list_people = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Person)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Person)) }, { Running })), add_person = Optional(Function({ NewPerson, results.ResultCallback(Person) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(PersonHappening) }, { Running }))), remove_with_all_people = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
+--: AddressBook = { name = String, list_people = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Person)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Person)) }, { Running })), add_person = Optional(Function({ NewPerson, results.ResultCallback(Person) }, { Running })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(PersonHappening) }, { Running }))), remove_with_all_people = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
 --: AddressBookAccount = { list_address_books = results.ReadOnly(Function({ results.ResultCallback(List(AddressBook)) }, { Running })), add_address_book = Optional(Function({ String, results.ResultCallback(AddressBook) }, { Running })) }
 
 -- Who only has a name.
@@ -53,7 +53,7 @@ end
 function M.properties_of(person)
 	--: is(person, Person)
 	--: returns(List(property.Property))
-	local all = { property.title(person.name) }
+	local all = { property.create_title_property(person.name) }
 	--: is(all, List(property.Property))
 	local function add(kind, text)
 		--: is(kind, String); is(text, String)
@@ -79,21 +79,21 @@ end
 function M.findable(book)
 	--: is(book, AddressBook)
 	--: returns(finding.SearchableSource(Person))
-	return finding.by_looking(book.list_people, M.properties_of)
+	return finding.create_searchable_from_list(book.list_people, M.properties_of)
 end
 
 -- For impls that can tell what has changed without listing all: their Source goes in here.
-M.sources = weak_map() --: is(M.sources, Map(AddressBook, sources.Source(Person)))
+M.sources = weak_map() --: is(M.sources, Map(AddressBook, sources.IndexSource(Person)))
 
 function M.source(tools, book)
 	--: is(tools, results.EventLoop); is(book, AddressBook)
-	--: returns(sources.Source(Person))
-	local known, follow_changes, follow, is_heard = M.sources[book], book.follow_changes, nil, nil
+	--: returns(sources.IndexSource(Person))
+	local known, subscribe_to_changes, follow, is_heard = M.sources[book], book.subscribe_to_changes, nil, nil
 	--: is(follow, Optional(sources.SubscribeToChanges)); is(is_heard, Optional(Function({}, { Boolean })))
 	if known then return known end
-	if follow_changes then follow, is_heard = sources.following(follow_changes, function(happening) return happening.person.key end) end
-	return sources.create_source_from_list({ event_loop = tools, list = book.list_people, get_key = function(person) return person.key end, find_one = book.find_one, properties_of = M.properties_of,
-		follow = follow, is_notified_immediately = is_heard, again_ms = sources.AGAIN_MS })
+	if subscribe_to_changes then follow, is_heard = sources.create_change_subscription(subscribe_to_changes, function(happening) return happening.person.key end) end
+	return sources.create_source_from_list({ event_loop = tools, list_all_items = book.list_people, get_key = function(person) return person.key end, find_one = book.find_one, properties_from_item = M.properties_of,
+		subscribe_to_item_changes = follow, is_notified_immediately = is_heard, check_interval_ms = sources.DEFAULT_CHECK_INTERVAL_MS })
 end
 
 return M

@@ -95,11 +95,11 @@ local function followed(tools, own, most_ms, late, told, begin)
 		told(result)
 	end
 	local heard = begin(tell)
-	running = own.follow({ started = function() end, interrupted = function() end, on_event = function(one)
+	running = own.follow({ on_started = function() end, on_interrupted = function() end, on_event = function(one)
 		if one.discriminator ~= "seen" or is_over then return end
 		heard(one.screen)
 	end })
-	tools.schedule(function() tell({ discriminator = "not now", error_message = late, again_in_ms = nil }) end, tools.now_ms() + most_ms)
+	tools.schedule(function() tell({ discriminator = "not now", error_message = late, retry_after_ms = nil }) end, tools.now_ms() + most_ms)
 	return { cancel = function() tell({ discriminator = "stopped" }) end }
 end
 

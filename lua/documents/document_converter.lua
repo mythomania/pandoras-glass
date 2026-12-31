@@ -77,8 +77,8 @@ function M.from_reader_and_writer(tools, reader, writer)
 				if written.discriminator ~= "done" then return told(written) end
 				local losses, content = {}, written.value.value
 				--: is(losses, List(results.DataLoss))
-				for _, one in ipairs(read.value.losses) do losses[#losses + 1] = one end
-				for _, one in ipairs(written.value.losses) do losses[#losses + 1] = one end
+				for _, one in ipairs(read.value.data_losses) do losses[#losses + 1] = one end
+				for _, one in ipairs(written.value.data_losses) do losses[#losses + 1] = one end
 				if before.read_picture then
 					for _, block in ipairs(documents.texts(before.blocks)) do
 						for _, mark in ipairs(block.marks) do if mark.discriminator == "picture" and not mark.address:find("^%a+:") then losses[#losses + 1] = { lost_item_description = "a picture", content = mark.address, reason = "only its address is in the new document" } else continue end end
@@ -88,15 +88,15 @@ function M.from_reader_and_writer(tools, reader, writer)
 				-- Another program than this one would have to read it.
 				if not format then
 					local converted = { content = content, format = order.target.format, is_checked = false } --: is(converted, Converted)
-					return told(results.with_losses(converted, losses))
+					return told(results.success_with_data_losses(converted, losses))
 				end
 				steps.set_current_operation(reader.read({ content = content, format = format }, function(again)
 					if again.discriminator == "stopped" then return told(again) end
 					local converted = { content = content, format = order.target.format, is_checked = false } --: is(converted, Converted)
-					if again.discriminator ~= "done" then return told(results.with_losses(converted, losses)) end
+					if again.discriminator ~= "done" then return told(results.success_with_data_losses(converted, losses)) end
 					for _, one in ipairs(comparing.find_data_losses(before.blocks, again.value.value.blocks)) do losses[#losses + 1] = one end
 					converted.is_checked = true
-					told(results.with_losses(converted, losses))
+					told(results.success_with_data_losses(converted, losses))
 				end))
 			end))
 		end))

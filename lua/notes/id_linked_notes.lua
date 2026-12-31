@@ -81,7 +81,7 @@ function M.notation(options)
 		if not document or not reading then return nil, why end
 		local said, body_from = header.read(content)
 		local own = { title = header.title(said), properties = {}, day = nil, document = document, reading = reading, links = noted.links(document, reading), sayings = {}, tasks = {} } --: is(own, keepings.Read)
-		local day_text = options.has_days and property.texts(said, M.names.day)[1]
+		local day_text = options.has_days and property.list_texts(said, M.names.day)[1]
 		if day_text then
 			local year, month, day = day_text:match("^(%d+)%-(%d+)%-(%d+)$")
 			own.day = { year = tonumber(year or "") or 0, month = tonumber(month or "") or 1, day = tonumber(day or "") or 1 }
@@ -89,7 +89,7 @@ function M.notation(options)
 		for _, one in ipairs(said) do if one.name ~= header.name and not (day_text and one.name == M.names.day) then own.properties[#own.properties + 1] = one end end
 		if options.to_dos and is_so(said, M.names.is_to_do) then
 			local due, done = time_in(said, M.names.due), time_in(said, M.names.done_at)
-			own.tasks[1] = { block = nil, title = own.title, due = due and { discriminator = "time", unix_seconds = due, zone_name = nil } or nil, priority = nil, labels = property.texts(said, property.names.tag), is_done = done ~= nil, done_at_unix_seconds = done, comes_back = false, can_finish = true, from_source = 0, to_source = body_from }
+			own.tasks[1] = { block = nil, title = own.title, due = due and { discriminator = "time", unix_seconds = due, zone_name = nil } or nil, priority = nil, labels = property.list_texts(said, property.names.tag), is_done = done ~= nil, done_at_unix_seconds = done, comes_back = false, can_finish = true, from_source = 0, to_source = body_from }
 		end
 		own.properties = noted.with_tags(own.properties, document)
 		for _, box in ipairs(noted.tasks(document, reading, content)) do own.tasks[#own.tasks + 1] = boxes.read(box, parts, take_tag) end
@@ -207,7 +207,7 @@ function M.notation(options)
 		title = title or "Untitled"
 		local problem = problem_of_title(title)
 		if problem then return nil, problem end
-		local said = { property.title(title) }
+		local said = { property.create_title_property(title) }
 		--: is(said, List(property.Property))
 		if day then said[2] = { discriminator = "text", name = M.names.day, text = title } end
 		for _, one in ipairs(options.always) do
@@ -250,7 +250,7 @@ function M.notation(options)
 		if head.read.day then return nil, "daily notes are named after their day" end
 		local said, body_from = header.read(head.content)
 		local all = without(said, header.name)
-		all[#all + 1] = property.title(title)
+		all[#all + 1] = property.create_title_property(title)
 		return { key = head.key, content = header.serialize_note(all, head.content:sub(body_from + 1)) }, nil
 	end, set = function(_, head, taken, put)
 		local content, why = changed(head.content, taken, put)
@@ -268,7 +268,7 @@ function M.notation(options)
 		local today = (clock.local_time_from_unix_seconds(clock.now_unix_seconds()))
 		for _, head in ipairs(index.heads) do
 			local day = head.read.day
-			if day and days.number(day) == days.number(today) then
+			if day and days.day_number_from_day(day) == days.day_number_from_day(today) then
 				local _, body_from = header.read(head.content)
 				return { key = head.key, content = head.content:sub(1, body_from) .. noted.appended(head.content:sub(body_from + 1), written) }, nil
 			end
@@ -292,7 +292,7 @@ function M.notation(options)
 				local problem = problem_of_title(title)
 				if problem then return nil, problem end
 				said = without(said, header.name)
-				said[#said + 1] = property.title(title)
+				said[#said + 1] = property.create_title_property(title)
 			end
 			if due or changes.is_without_due then said = without(said, M.names.due) end
 			-- A day is until its end.
@@ -300,9 +300,9 @@ function M.notation(options)
 			if labels then
 				said = without(said, property.names.tag)
 				for _, one in ipairs(labels) do
-					local problem = problem_of(property.tag(one))
+					local problem = problem_of(property.create_tag_property(one))
 					if problem then return nil, problem end
-					said[#said + 1] = property.tag(one)
+					said[#said + 1] = property.create_tag_property(one)
 				end
 			end
 		end

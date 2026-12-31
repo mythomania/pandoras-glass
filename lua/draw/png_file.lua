@@ -2,11 +2,11 @@
 --
 --   png_file(memory) -> write; memory: bind.memory
 --   write(image, pause, texts, more) -> the bytes of the file. image: { px, w, h } with premultiplied 0xAARRGGBB as in draw.raster, in sRGB. The file
---     only has an alpha channel if the image has transparent pixels. pause (optional): called every few ms, as for in_pieces in sandbox.lua. texts
+--     only has an alpha channel if the image has transparent pixels. pause (optional): called every few ms, as for create_step_function in sandbox.lua. texts
 --     (optional): metadata (11.3.3.2, tEXt), each as "Name\0text", in ASCII
 --     more (optional): chunks: others to write before the pixels, each { kind, data }. is_straight: the image isn't premultiplied, so that its values are written exactly. has_color: these chunks say what the colors mean, so sRGB isn't written
 local bit = require("bit")
-local deflates = require("deflate")
+local create_deflate = require("deflate")
 local memories = require("bind.memory")
 local png_chunk = require("draw.png_chunk")
 local raster = require("draw.raster")
@@ -24,7 +24,7 @@ local PART = 16384
 
 return function(memory)
 	--: is(memory, memories.Memory)
-	local pack, chunk = deflates(memory).pack, png_chunk(memory)
+	local pack, chunk = create_deflate(memory).compress_chunk, png_chunk(memory)
 
 	local function four(value)
 		--: is(value, Number)

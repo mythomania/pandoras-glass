@@ -1,439 +1,465 @@
--- Starts programs and changes files, for the Lua here and in lua/annotated_lua/ that builds, fetches, checks or arranges things. No shell is in between: the words reach a
--- program as they are. It is outside (lua/sandbox.lua); what it returns can be handed inside.
+-- Runs programs and changes files for the scripts that build, download, check and generate things. No shell is involved: a program receives
+-- its arguments unchanged. Runs outside the sandbox (lua/sandbox.lua); sandboxed code can be given what it returns.
 --
---   dofile(root .. "/lua/script_host.lua")(root, modules) -> programs. modules: sandbox.modules() of root's lua/, which it installs
+--   dofile(root .. "/lua/script_host.lua")(root, modules) -> script_host. modules: sandbox.modules() of root's lua/, which this installs
 --
---   root: of the repository, absolute. files: files.file_system of this computer. memory: bind.memory. c: the C library, or on Windows win. shown(path): as other programs take it. os, arch: LuaJIT's jit.os and jit.arch
---   get(name) -> of the environment, or nil if it's missing or empty; get(name, true): also ""
---   find(name) -> its path by PATH, or nil
---   run(words, how?) -> its exit code; 128 and the signal if one ended it, as shells have it; 127 if there is no such program. how, each if wanted:
---     at: the folder it runs in. set: { NAME = text, or false for none }: other than in this environment
---     input: a text that it reads; without, it reads what this program does. seconds: it's ended after so many, with 124
---     output: "text": returned after the code; "error": to the standard error; "nothing": nowhere; { path }: into that file, which is made anew. said: the same for its standard error; "output": where the output goes
---     most_bytes: only on Windows, how much memory it can have. For Linux: limit_memory(bytes), which holds for this process and all that it starts from then on
---   must(words, how?) -> like run, but fails unless it's 0, and returns only the text
---   each(jobs, most, ended?) -> whether all returned 0. job: { words = , how = }. So many run at the same time, in this order; ended(job, code, text) is called as each ends, and nothing more
---     is started once it returns false
---   leave(words, how?): starts it, and nobody waits for it
---   luajit(words) -> the words that run a Lua file with this repository's LuaJIT. checking(words) -> those that run a program of lua/annotated_lua/ (run.lua there)
---   replace(words, how): this process becomes that program, with the same id. Only returns if it can't. Only on Linux
---   processors() -> how many this process may use. lock_of_user(name, count): waits until fewer than `count` others of this user have a lock of this name, and takes one, which is
---     given back when this process and all that it starts from then on have ended. On Windows it does nothing
---   fresh(within?) -> a new folder that only this user can look into, in that one or where temporary files go
---   temporary(body, within?) -> what body(folder) returns. The folder is new, and gone afterwards, also if body fails or this program is asked to end: then what runs is waited for, nothing more is started
---   write(path, text), append(path, text), read(path), copy(from, to), make_dirs(path), remove_all(path), names(folder, pattern?) -> sorted: they fail if they can't
---     copy takes folders too, links as they are, and with whatever can be run
---   sha256(path) -> as hex
---   tell(text): to the standard error. fail(text): ends what main runs. main(name, body): runs it, and ends this process with the number that it returns, or 0; a failure is told as "name: text", with 1
+-- Functions raise an error if they fail, unless their comment says otherwise. A command is a list: the program, then its arguments.
+--
+-- Fields besides the functions below:
+--   root: absolute path of the repository
+--   files: files.file_system of this computer
+--   memory: bind.memory
+--   c: the C library; on Windows, the library win
+--   native_path_from_path(path): the path as other programs take it
+--   os, arch: jit.os and jit.arch
+--
+-- Options of a command, all optional:
+--   working_directory
+--   environment_changes: { NAME = text, or false to remove it }, relative to this process's environment
+--   input: text for the standard input. Default: this process's standard input
+--   output: where the standard output goes. Default: this process's standard output
+--     "text": returned after the exit code
+--     "error": the standard error
+--     "nothing": discarded
+--     { path }: a file, which is replaced
+--   stderr: the same for the standard error, or "output": wherever the standard output goes
+--   timeout_seconds: ends the program after this time, with exit code 124
+--   max_memory_bytes: only on Windows. On Linux, use limit_memory
 local ffi = require("ffi")
 
-return function(given_root, modules)
+return function(native_root, modules)
 	modules.install()
 	local is_windows = jit.os == "Windows"
-	local sys = dofile(given_root .. (is_windows and "/lua/windows.lua" or "/lua/linux.lua"))({ root = given_root, only_c = true, libraries = is_windows and { "win" } or nil })
-	local c, memory = is_windows and sys.libraries.win or sys.c, sys.memory
-	local own_files = modules.require(is_windows and "windows.files" or "linux.files")(c, memory)
-	local files = is_windows and own_files.on_disk or own_files.on_disk()
+	local system = dofile(native_root .. (is_windows and "/lua/windows.lua" or "/lua/linux.lua"))({ root = native_root, only_c = true, libraries = is_windows and { "win" } or nil })
+	local c, memory = is_windows and system.libraries.win or system.c, system.memory
+	local system_files = modules.require(is_windows and "windows.files" or "linux.files")(c, memory)
+	local files = is_windows and system_files.on_disk or system_files.on_disk()
 	local path, hash = modules.require("path"), modules.require("web.hash")
-	local M = { files = files, memory = memory, c = c, shown = files.native_path_from_path, os = jit.os, arch = jit.arch }
+	local script_host = { files = files, memory = memory, c = c, native_path_from_path = files.native_path_from_path, os = jit.os, arch = jit.arch }
 
-	local Failure = {}
-	Failure.__index = Failure
-	function Failure:__tostring() return self.text end
-	local function fail(text) error(setmetatable({ text = text }, Failure), 0) end
-	M.fail = fail
-	function M.tell(text) io.stderr:write(text) end
-	local function must(value, why)
-		if not value then fail(tostring(why)) end
+	local ScriptError = {}
+	ScriptError.__index = ScriptError
+	function ScriptError:__tostring() return self.error_message end
+	-- Ends the body of main, which prints error_message without a traceback.
+	local function fail(error_message) error(setmetatable({ error_message = error_message }, ScriptError), 0) end
+	script_host.fail = fail
+	-- Writes to the standard error.
+	function script_host.write_error(text) io.stderr:write(text) end
+	local function require_value(value, error_message)
+		if not value then fail(tostring(error_message)) end
 		return value
 	end
-	M.root = must(files.realpath(must(files.path_from_native_path(given_root), given_root)))
+	script_host.root = require_value(files.realpath(require_value(files.path_from_native_path(native_root), native_root)))
 
-	function M.get(name, also_empty)
+	-- Returns nil if the variable is missing or, unless allows_empty, empty.
+	function script_host.get_environment_variable(name, allows_empty)
 		local value = os.getenv(name)
-		return (value ~= "" or also_empty) and value or nil
+		return (value ~= "" or allows_empty) and value or nil
 	end
-	function M.luajit(words)
-		local all = { M.shown(M.root .. "/bin/luajit" .. (is_windows and ".exe" or "")) }
-		for _, word in ipairs(words) do all[#all + 1] = word end
-		return all
+	-- Returns the command that runs a Lua file with the repository's LuaJIT. arguments: the file, then its arguments.
+	function script_host.luajit_command(arguments)
+		local command = { script_host.native_path_from_path(script_host.root .. "/bin/luajit" .. (is_windows and ".exe" or "")) }
+		for _, argument in ipairs(arguments) do command[#command + 1] = argument end
+		return command
 	end
+	-- Returns the command that runs a program of lua/annotated_lua/. arguments: the program, relative to that folder, then its arguments.
 	-- start.lua finds its folder by the "/" before its name, on Windows, too.
-	function M.checking(words) return M.luajit({ (M.shown(M.root):gsub("\\", is_windows and "/" or "%0")) .. "/lua/pdog/start.lua", "start=annotated_lua.run", unpack(words) }) end
+	function script_host.annotated_lua_command(arguments) return script_host.luajit_command({ (script_host.native_path_from_path(script_host.root):gsub("\\", is_windows and "/" or "%0")) .. "/lua/pdog/start.lua", "start=annotated_lua.run", unpack(arguments) }) end
 
 	-- Files ------------------------------------------------------------------------------------------
 
-	function M.read(p) return must(files.read_file(p)) end
-	function M.write(p, text) must(files.replace_file(p, text, true)) end
-	function M.append(p, text)
-		local file = assert(io.open(M.shown(p), "ab"))
+	function script_host.read(file_path) return require_value(files.read_file(file_path)) end
+	function script_host.write(file_path, text) require_value(files.replace_file(file_path, text, true)) end
+	function script_host.append(file_path, text)
+		local file = assert(io.open(script_host.native_path_from_path(file_path), "ab"))
 		assert(file:write(text))
 		assert(file:close())
 	end
-	function M.make_dirs(p)
-		if files.find_file_type(p) == "dir" then return end
-		local up = path.dirname(p)
-		if up ~= p then M.make_dirs(up) end
-		local ok, why = (files.make_unsynced_dir or files.make_dir)(p)
-		if not ok and files.find_file_type(p) ~= "dir" then fail(why) end
+	-- Creates the folder and its missing parents.
+	function script_host.make_dirs(folder_path)
+		if files.find_file_type(folder_path) == "dir" then return end
+		local parent_path = path.dirname(folder_path)
+		if parent_path ~= folder_path then script_host.make_dirs(parent_path) end
+		local is_created, error_message = (files.make_unsynced_dir or files.make_dir)(folder_path)
+		if not is_created and files.find_file_type(folder_path) ~= "dir" then fail(error_message) end
 	end
-	function M.names(folder, pattern)
-		local all = {}
-		for _, entry in ipairs(must(files.list(folder))) do
-			if not pattern or entry.name:find(pattern) then all[#all + 1] = entry.name end
+	-- Returns the sorted names in a folder, only those that match the Lua pattern if there is one.
+	function script_host.list_names(folder, pattern)
+		local names = {}
+		for _, entry in ipairs(require_value(files.list(folder))) do
+			if not pattern or entry.name:find(pattern) then names[#names + 1] = entry.name end
 		end
-		return all
+		return names
 	end
-	function M.remove_all(p)
-		if not files.is_link(p) then
-			local kind = files.find_file_type(p)
-			if not kind then return end
-			if kind == "dir" then
-				for _, name in ipairs(M.names(p)) do M.remove_all(path.join(p, name)) end
-				must(files.remove_dir(p))
+	-- Removes a file, a link, or a folder with its content. Does nothing if the path does not exist.
+	function script_host.remove_all(removed_path)
+		if not files.is_link(removed_path) then
+			local file_type = files.find_file_type(removed_path)
+			if not file_type then return end
+			if file_type == "dir" then
+				for _, name in ipairs(script_host.list_names(removed_path)) do script_host.remove_all(path.join(removed_path, name)) end
+				require_value(files.remove_dir(removed_path))
 				return
 			end
 		end
-		must(files.remove(p))
+		require_value(files.remove(removed_path))
 	end
-	function M.copy(from, to)
-		if files.is_link(from) then
-			must((files.make_unsynced_link or files.make_link)(must(files.read_link(from)), to))
-		elseif files.find_file_type(from) == "dir" then
-			M.make_dirs(to)
-			for _, name in ipairs(M.names(from)) do M.copy(path.join(from, name), path.join(to, name)) end
+	-- Copies a file or a folder with its content. Keeps links as they are and files executable.
+	function script_host.copy(source_path, destination_path)
+		if files.is_link(source_path) then
+			require_value((files.make_unsynced_link or files.make_link)(require_value(files.read_link(source_path)), destination_path))
+		elseif files.find_file_type(source_path) == "dir" then
+			script_host.make_dirs(destination_path)
+			for _, name in ipairs(script_host.list_names(source_path)) do script_host.copy(path.join(source_path, name), path.join(destination_path, name)) end
 		else
-			M.write(to, M.read(from))
-			local status = not is_windows and files.status(from)
-			if status and math.floor(status.rights / 64) % 2 == 1 then must(files.set_rights(to, 493)) end -- 0755
+			script_host.write(destination_path, script_host.read(source_path))
+			local status = not is_windows and files.status(source_path)
+			if status and math.floor(status.rights / 64) % 2 == 1 then require_value(files.set_rights(destination_path, 493)) end -- 0755
 		end
 	end
-	function M.sha256(p)
-		local file, sum = must(files.open(p)), hash.sha256_in_pieces()
+	-- Returns the hash in hexadecimal.
+	function script_host.sha256(file_path)
+		local file, digest = require_value(files.open(file_path)), hash.create_sha256_digest()
 		while true do
-			local bytes = must(file:read(1048576))
+			local bytes = require_value(file:read(1048576))
 			if bytes == "" then break end
-			sum.add(bytes)
+			digest.add_bytes(bytes)
 		end
 		file:close()
-		return hash.hex(sum.finish())
+		return hash.hex_from_bytes(digest.finish())
 	end
 
 	-- Programs ---------------------------------------------------------------------------------------
 
-	local TOO_LATE, MISSING = 124, 127
-	-- start(words, how) -> look(may_wait) -> its code once it has ended, and the text; or MISSING
-	local start, pause
+	local TIMEOUT_EXIT_CODE, NOT_FOUND_EXIT_CODE = 124, 127
+	-- start_process(command, options) -> poll_process(is_blocking) -> the exit code and the output text, or nil while the program runs.
+	-- A program that is missing or cannot be started ends with NOT_FOUND_EXIT_CODE.
+	local start_process, wait_ms
 	if is_windows then
 		ffi.cdef("int _putenv(const char *);")
-		local turns = modules.require("windows.event_loop")(c, function(text) io.stderr:write(text, "\n") end)
-		local program = modules.require("windows.starting")(c, memory, turns).program
-		function pause(ms) turns.wait(ms) end
-		function M.find(name)
+		local event_loop = modules.require("windows.event_loop")(c, function(message) io.stderr:write(message, "\n") end)
+		local start_program = modules.require("windows.starting")(c, memory, event_loop).program
+		function wait_ms(ms) event_loop.wait(ms) end
+		-- Returns the path of a program found through PATH, or nil.
+		function script_host.find_program(name)
 			if name:find("[/\\]") then return files.path_from_native_path(name) end
 			if not name:lower():find("%.exe$") then name = name .. ".exe" end
 			for folder in (os.getenv("PATH") or ""):gmatch("[^;]+") do
-				local at = files.path_from_native_path(folder .. "\\" .. name)
-				if at and files.find_file_type(at) == "file" then return at end
+				local program_path = files.path_from_native_path(folder .. "\\" .. name)
+				if program_path and files.find_file_type(program_path) == "file" then return program_path end
 			end
 		end
-		function start(words, how)
-			local at = M.find(words[1])
-			if not at then
-				if how.said ~= "nothing" then io.stderr:write("there is no ", words[1], "\n") end
-				return function() return MISSING, "" end
+		function start_process(command, options)
+			local program_path = script_host.find_program(command[1])
+			if not program_path then
+				if options.stderr ~= "nothing" then io.stderr:write("there is no ", command[1], "\n") end
+				return function() return NOT_FOUND_EXIT_CODE, "" end
 			end
-			-- What is started takes this process' environment.
-			local before = {}
-			for name, value in pairs(how.set or {}) do
-				before[name] = os.getenv(name) or ""
+			-- The program inherits this process's environment.
+			local previous_values = {}
+			for name, value in pairs(options.environment_changes or {}) do
+				previous_values[name] = os.getenv(name) or ""
 				ffi.C._putenv(name .. "=" .. (value or ""))
 			end
-			local own, why = program({ path = at, words = { unpack(words, 2) }, directory = how.at or must(files.cwd()), most_bytes = how.most_bytes, pipes = c.WIN_USUAL_PIPES })
-			for name, value in pairs(before) do ffi.C._putenv(name .. "=" .. value) end
-			if not own then
-				io.stderr:write(why, "\n")
-				return function() return MISSING, "" end
+			local process, error_message = start_program({ path = program_path, words = { unpack(command, 2) }, directory = options.working_directory or require_value(files.cwd()), most_bytes = options.max_memory_bytes, pipes = c.WIN_USUAL_PIPES })
+			for name, value in pairs(previous_values) do ffi.C._putenv(name .. "=" .. value) end
+			if not process then
+				io.stderr:write(error_message, "\n")
+				return function() return NOT_FOUND_EXIT_CODE, "" end
 			end
-			local until_ms = how.seconds and c.win_now_ms() + how.seconds * 1000
-			local rest, parts, is_late = how.input or "", {}, false
-			local function feed()
-				if rest ~= "" then
-					local n = own.to:write(rest)
-					-- It reads no more, which is no failure.
-					rest = n and rest:sub(n + 1) or ""
+			local deadline_ms = options.timeout_seconds and c.win_now_ms() + options.timeout_seconds * 1000
+			local remaining_input, output_parts, is_timed_out = options.input or "", {}, false
+			local function write_input()
+				if remaining_input ~= "" then
+					local written_byte_count = process.to:write(remaining_input)
+					-- A write fails if the program has closed its input, which is no error.
+					remaining_input = written_byte_count and remaining_input:sub(written_byte_count + 1) or ""
 				end
-				if rest == "" then own.to:close() else own.to:watch(feed, "write") end
+				if remaining_input == "" then process.to:close() else process.to:watch(write_input, "write") end
 			end
-			local open = 2
-			-- C's library there ends lines with "\r\n" in what a program prints, and would do it once more in what this one does.
-			local function take(from, to, file)
-				local kept = ""
-				from:watch(function()
-					local text = from:read(65536)
+			local open_pipe_count = 2
+			-- The C library on Windows writes "\n" as "\r\n", in the program and again in this process, so "\r\n" becomes "\n" here.
+			local function forward_output(pipe, output_target, file)
+				local pending_text = ""
+				pipe:watch(function()
+					local text = pipe:read(65536)
 					if not text then
-						from:close()
-						open = open - 1
-						text = kept
-						kept = ""
-					elseif type(to) ~= "table" then
-						text = kept .. text
-						kept = text:sub(-1) == "\r" and "\r" or ""
-						text = text:sub(1, #text - #kept):gsub("\r\n", "\n")
+						pipe:close()
+						open_pipe_count = open_pipe_count - 1
+						text = pending_text
+						pending_text = ""
+					elseif type(output_target) ~= "table" then
+						text = pending_text .. text
+						pending_text = text:sub(-1) == "\r" and "\r" or ""
+						text = text:sub(1, #text - #pending_text):gsub("\r\n", "\n")
 					end
-					if to == "text" then parts[#parts + 1] = text elseif to ~= "nothing" then file:write(text) end
+					if output_target == "text" then output_parts[#output_parts + 1] = text elseif output_target ~= "nothing" then file:write(text) end
 				end)
 			end
-			local output = how.output
-			local into = type(output) == "table" and assert(io.open(M.shown(output[1]), "wb"))
-			take(own.from, output, output == "error" and io.stderr or into or io.stdout)
-			-- These are two pipes there, so with "output" the order between the two isn't always the one in which they were written.
-			local said_into = type(how.said) == "table" and assert(io.open(M.shown(how.said[1]), "wb"))
-			if how.said == "output" then take(own.said, output, output == "error" and io.stderr or into or io.stdout) else take(own.said, how.said, said_into or io.stderr) end
-			feed()
-			return function(may_wait)
+			local output = options.output
+			local output_file = type(output) == "table" and assert(io.open(script_host.native_path_from_path(output[1]), "wb"))
+			forward_output(process.from, output, output == "error" and io.stderr or output_file or io.stdout)
+			-- With "output", the two streams still use separate pipes, so their relative order may be lost.
+			local stderr_file = type(options.stderr) == "table" and assert(io.open(script_host.native_path_from_path(options.stderr[1]), "wb"))
+			if options.stderr == "output" then forward_output(process.said, output, output == "error" and io.stderr or output_file or io.stdout) else forward_output(process.said, options.stderr, stderr_file or io.stderr) end
+			write_input()
+			return function(is_blocking)
 				repeat
-					local code = c.win_program_result(own.own)
-					if until_ms and code < 0 and c.win_now_ms() >= until_ms then
-						is_late, until_ms = true, nil
-						c.win_end(own.own)
+					local exit_code = c.win_program_result(process.own)
+					if deadline_ms and exit_code < 0 and c.win_now_ms() >= deadline_ms then
+						is_timed_out, deadline_ms = true, nil
+						c.win_end(process.own)
 					end
-					if code >= 0 and open == 0 or is_late then
-						own.close()
-						if into then into:close() end
-						if said_into then said_into:close() end
-						return is_late and TOO_LATE or code, table.concat(parts)
+					if exit_code >= 0 and open_pipe_count == 0 or is_timed_out then
+						process.close()
+						if output_file then output_file:close() end
+						if stderr_file then stderr_file:close() end
+						return is_timed_out and TIMEOUT_EXIT_CODE or exit_code, table.concat(output_parts)
 					end
-					if may_wait then turns.wait(10) end
-				until not may_wait
+					if is_blocking then event_loop.wait(10) end
+				until not is_blocking
 			end
 		end
 	else
-		local ending = modules.require("linux.termination_signals")(c)
+		local termination_signals = modules.require("linux.termination_signals")(c)
 		ffi.cdef("int execve(const char *path, char *const *words, char *const *environment); int dup2(int from, int to); int fcntl(int fd, int what, ...); int close(int fd); int open(const char *path, int how, ...);")
-		-- Nothing is ever written to it.
-		local quiet = assert(c.pipe2(c.O_CLOEXEC))
-		local asked = c.new.pollfd(1)
-		asked:set_fd(0, quiet)
-		asked:set_events(0, c.POLLIN)
-		function pause(ms) c.poll(asked, ms) end
-		function M.find(name)
+		-- Never written to, so polling it only waits.
+		local silent_pipe = assert(c.pipe2(c.O_CLOEXEC))
+		local poll_descriptors = c.new.pollfd(1)
+		poll_descriptors:set_fd(0, silent_pipe)
+		poll_descriptors:set_events(0, c.POLLIN)
+		function wait_ms(ms) c.poll(poll_descriptors, ms) end
+		-- Returns the path of a program found through PATH, or nil. Returns a name with "/" unchecked.
+		function script_host.find_program(name)
 			if name:find("/", 1, true) then return name end
 			for folder in (os.getenv("PATH") or ""):gmatch("[^:]+") do
-				local at = folder .. "/" .. name
-				if files.find_file_type(at) == "file" and c.access(at, c.X_OK) then return at end
+				local program_path = folder .. "/" .. name
+				if files.find_file_type(program_path) == "file" and c.access(program_path, c.X_OK) then return program_path end
 			end
 		end
-		local function environment(set)
-			local all = {}
-			for entry in M.read("/proc/self/environ"):gmatch("[^%z]+") do
-				if (set or {})[entry:match("^[^=]*")] == nil then all[#all + 1] = entry end
+		local function list_environment(changes)
+			local entries = {}
+			for entry in script_host.read("/proc/self/environ"):gmatch("[^%z]+") do
+				if (changes or {})[entry:match("^[^=]*")] == nil then entries[#entries + 1] = entry end
 			end
 			local names = {}
-			for name, value in pairs(set or {}) do names[#names + 1] = value and name or nil end
+			for name, value in pairs(changes or {}) do names[#names + 1] = value and name or nil end
 			table.sort(names)
-			for _, name in ipairs(names) do all[#all + 1] = name .. "=" .. set[name] end
-			return all
+			for _, name in ipairs(names) do entries[#entries + 1] = name .. "=" .. changes[name] end
+			return entries
 		end
-		local function listed(texts)
-			local list = ffi.new("const char *[?]", #texts + 1)
-			for index, text in ipairs(texts) do list[index - 1] = text end
-			return ffi.cast("char *const *", list), list
+		local function c_string_array(strings)
+			local pointers = ffi.new("const char *[?]", #strings + 1)
+			for index, text in ipairs(strings) do pointers[index - 1] = text end
+			return ffi.cast("char *const *", pointers), pointers
 		end
-		function M.replace(words, how)
-			local at = M.find(words[1]) or fail("there is no " .. words[1])
+		-- Replaces this process with the program, which keeps the process id. Only on Linux. Of the options, uses only environment_changes.
+		function script_host.replace_process(command, options)
+			local program_path = script_host.find_program(command[1]) or fail("there is no " .. command[1])
 			io.stdout:flush()
-			local all = environment(how and how.set)
-			local own_words, first = listed(words)
-			local own_environment, second = listed(all)
-			ffi.C.execve(at, own_words, own_environment)
-			fail("cannot start " .. at .. (first and second and ""))
+			local environment_entries = list_environment(options and options.environment_changes)
+			local argument_array, argument_pointers = c_string_array(command)
+			local environment_array, environment_pointers = c_string_array(environment_entries)
+			ffi.C.execve(program_path, argument_array, environment_array)
+			fail("cannot start " .. program_path .. (argument_pointers and environment_pointers and ""))
 		end
-		function M.limit_memory(bytes)
-			local limit = c.new.rlimit(1)
-			limit:set_rlim_cur(0, bytes)
-			limit:set_rlim_max(0, bytes)
-			must(c.setrlimit(c.RLIMIT_AS, limit), "cannot limit the memory")
+		-- Limits the address space of this process and of all that it starts from then on. Only on Linux.
+		function script_host.limit_memory(bytes)
+			local memory_limit = c.new.rlimit(1)
+			memory_limit:set_rlim_cur(0, bytes)
+			memory_limit:set_rlim_max(0, bytes)
+			require_value(c.setrlimit(c.RLIMIT_AS, memory_limit), "cannot limit the memory")
 		end
-		function start(words, how)
-			local at = M.find(words[1])
-			if not at then
-				if how.said ~= "nothing" then io.stderr:write("there is no ", words[1], "\n") end
-				return function() return MISSING, "" end
+		function start_process(command, options)
+			local program_path = script_host.find_program(command[1])
+			if not program_path then
+				if options.stderr ~= "nothing" then io.stderr:write("there is no ", command[1], "\n") end
+				return function() return NOT_FOUND_EXIT_CODE, "" end
 			end
 			io.stdout:flush()
-			-- The files that it's given. As a shell does it, this process' own 0 to 2 lead to them while it's started: the binding hands no descriptor to a program twice, as
-			-- "output" needs it, nor this process' own. Each is a file that is made here, or one of these three.
-			local given, before, text, nowhere = {}, {}, nil, nil
-			local function lead(fd, number)
-				before[fd] = before[fd] or ffi.C.fcntl(fd, c.F_DUPFD_CLOEXEC, ffi.new("int", 3))
-				assert(ffi.C.dup2(number, fd) == fd, "cannot lead a descriptor elsewhere")
+			-- As in a shell, this process's descriptors 0 to 2 are redirected while the program is started: the binding can neither pass one
+			-- descriptor twice, which "output" needs, nor pass this process's own.
+			local child_files, saved_descriptors, captured_output, null_descriptor = {}, {}, nil, nil
+			local function redirect(target_descriptor, source_descriptor)
+				saved_descriptors[target_descriptor] = saved_descriptors[target_descriptor] or ffi.C.fcntl(target_descriptor, c.F_DUPFD_CLOEXEC, ffi.new("int", 3))
+				assert(ffi.C.dup2(source_descriptor, target_descriptor) == target_descriptor, "cannot lead a descriptor elsewhere")
 			end
-			-- The standard error may lead elsewhere by then.
-			local function lead_back()
-				for fd, number in pairs(before) do
-					ffi.C.dup2(number, fd)
-					ffi.C.close(number)
+			-- Does not report failures, as the standard error may still be redirected.
+			local function restore_descriptors()
+				for descriptor, saved_descriptor in pairs(saved_descriptors) do
+					ffi.C.dup2(saved_descriptor, descriptor)
+					ffi.C.close(saved_descriptor)
 				end
 			end
-			local function number_of(where)
-				if where == "error" then return c.STDERR_FILENO end
-				if where == "nothing" then
-					nowhere = nowhere or ffi.C.open("/dev/null", c.O_WRONLY + c.O_CLOEXEC)
-					return nowhere
+			local function open_output_target(output_target)
+				if output_target == "error" then return c.STDERR_FILENO end
+				if output_target == "nothing" then
+					null_descriptor = null_descriptor or ffi.C.open("/dev/null", c.O_WRONLY + c.O_CLOEXEC)
+					return null_descriptor
 				end
 				local file
-				if where == "text" then
-					file = must(files.in_memory("output", ""))
-					text = file
+				if output_target == "text" then
+					file = require_value(files.in_memory("output", ""))
+					captured_output = file
 				else
-					if files.find_file_type(where[1]) then must(files.remove(where[1])) end
-					file = must(files.create(where[1]))
-					must(files.set_rights(where[1], 420)) -- 0644
-					given[#given + 1] = file
+					if files.find_file_type(output_target[1]) then require_value(files.remove(output_target[1])) end
+					file = require_value(files.create(output_target[1]))
+					require_value(files.set_rights(output_target[1], 420)) -- 0644
+					child_files[#child_files + 1] = file
 				end
 				return file.fd:get_number()
 			end
-			if how.input then
-				given[1] = must(files.in_memory("input", how.input))
-				must(given[1]:seek(0))
+			if options.input then
+				child_files[1] = require_value(files.in_memory("input", options.input))
+				require_value(child_files[1]:seek(0))
 			end
-			local output = how.output and number_of(how.output) or c.STDOUT_FILENO
-			local said = how.said and (how.said == "output" and output or number_of(how.said))
-			local all = environment(how.set)
-			if how.input then lead(0, given[1].fd:get_number()) end
-			if how.output then lead(1, output) end
-			if said then lead(2, said) end
-			local _, actions = c.posix_spawn_file_actions_init()
-			if how.at then assert(c.posix_spawn_file_actions_addchdir_np(actions, how.at)) end
-			local id, why = ending.spawn(at, actions, nil, words, all)
-			lead_back()
-			c.posix_spawn_file_actions_destroy(actions)
-			for _, file in ipairs(given) do file:close() end
-			if nowhere then ffi.C.close(nowhere) end
-			if not id then
-				if why == c.EAGAIN then fail("asked to end") end
-				io.stderr:write("cannot start ", at, ": ", c.strerror(why), "\n")
-				return function() return MISSING, "" end
+			local stdout_descriptor = options.output and open_output_target(options.output) or c.STDOUT_FILENO
+			local stderr_descriptor = options.stderr and (options.stderr == "output" and stdout_descriptor or open_output_target(options.stderr))
+			local environment_entries = list_environment(options.environment_changes)
+			if options.input then redirect(0, child_files[1].fd:get_number()) end
+			if options.output then redirect(1, stdout_descriptor) end
+			if stderr_descriptor then redirect(2, stderr_descriptor) end
+			local _, file_actions = c.posix_spawn_file_actions_init()
+			if options.working_directory then assert(c.posix_spawn_file_actions_addchdir_np(file_actions, options.working_directory)) end
+			local process_id, errno = termination_signals.spawn(program_path, file_actions, nil, command, environment_entries)
+			restore_descriptors()
+			c.posix_spawn_file_actions_destroy(file_actions)
+			for _, file in ipairs(child_files) do file:close() end
+			if null_descriptor then ffi.C.close(null_descriptor) end
+			if not process_id then
+				if errno == c.EAGAIN then fail("asked to end") end
+				io.stderr:write("cannot start ", program_path, ": ", c.strerror(errno), "\n")
+				return function() return NOT_FOUND_EXIT_CODE, "" end
 			end
-			local until_ms, is_late = how.seconds and M.now_ms() + how.seconds * 1000, false
-			return function(may_wait)
+			local deadline_ms, is_timed_out = options.timeout_seconds and script_host.now_ms() + options.timeout_seconds * 1000, false
+			return function(is_blocking)
 				repeat
-					local gone, status = c.waitpid(id, (may_wait and not until_ms) and 0 or c.WNOHANG)
-					if gone and gone ~= 0 then
+					local exited_process_id, status = c.waitpid(process_id, (is_blocking and not deadline_ms) and 0 or c.WNOHANG)
+					if exited_process_id and exited_process_id ~= 0 then
 						-- WTERMSIG and WEXITSTATUS of sys/wait.h
-						local signal, all = status % 128, ""
-						if text then
-							must(text:seek(0))
-							all = must(text:read(must(text:size())))
-							text:close()
+						local signal, output_text = status % 128, ""
+						if captured_output then
+							require_value(captured_output:seek(0))
+							output_text = require_value(captured_output:read(require_value(captured_output:size())))
+							captured_output:close()
 						end
-						return is_late and TOO_LATE or signal > 0 and 128 + signal or math.floor(status / 256) % 256, all
+						return is_timed_out and TIMEOUT_EXIT_CODE or signal > 0 and 128 + signal or math.floor(status / 256) % 256, output_text
 					end
-					if until_ms and M.now_ms() >= until_ms then
-						is_late, until_ms = true, nil
-						c.kill(id, c.SIGTERM)
-					elseif may_wait and until_ms then pause(5) end
-				until not may_wait
+					if deadline_ms and script_host.now_ms() >= deadline_ms then
+						is_timed_out, deadline_ms = true, nil
+						c.kill(process_id, c.SIGTERM)
+					elseif is_blocking and deadline_ms then wait_ms(5) end
+				until not is_blocking
 			end
 		end
-		local time = c.new.timespec(1)
-		function M.now_ms()
-			c.clock_gettime(c.CLOCK_MONOTONIC, time)
-			return time:get_tv_sec(0) * 1000 + time:get_tv_nsec(0) / 1e6
+		local timespec = c.new.timespec(1)
+		function script_host.now_ms()
+			c.clock_gettime(c.CLOCK_MONOTONIC, timespec)
+			return timespec:get_tv_sec(0) * 1000 + timespec:get_tv_nsec(0) / 1e6
 		end
 	end
 
-	function M.run(words, how) return start(words, how or {})(true) end
-	function M.leave(words, how) start(words, how or {}) end
-	function M.must(words, how)
-		local code, text = M.run(words, how)
-		if code ~= 0 then fail(words[1] .. " ended with " .. code) end
-		return text
+	-- Runs a program and returns its exit code, and its output if options.output is "text". As in shells, the code is 128 plus the signal if a
+	-- signal ended it, and 127 if the program is missing.
+	function script_host.run(command, options) return start_process(command, options or {})(true) end
+	-- Starts a program without waiting for it.
+	function script_host.start_detached(command, options) start_process(command, options or {}) end
+	-- Like run, but fails unless the exit code is 0, and returns only the output.
+	function script_host.run_or_fail(command, options)
+		local exit_code, output_text = script_host.run(command, options)
+		if exit_code ~= 0 then fail(command[1] .. " ended with " .. exit_code) end
+		return output_text
 	end
-	function M.each(jobs, most, ended)
-		local running, next_one, all_good, goes_on = {}, 1, true, true
+	-- Runs jobs ({ command =, options = }) in their order, at most max_concurrent_jobs at a time. Returns whether all exit codes were 0.
+	-- Calls on_job_ended(job, exit_code, output_text) after each; once that returns false, starts no more.
+	function script_host.run_all(jobs, max_concurrent_jobs, on_job_ended)
+		local running_jobs, next_job_index, all_succeeded, is_starting_jobs = {}, 1, true, true
 		while true do
-			while goes_on and #running < most and jobs[next_one] do
-				local job = jobs[next_one]
-				local ok, look = pcall(start, job.words, job.how or {})
-				if not ok then
-					-- What it writes to may be removed after this.
-					for _, one in ipairs(running) do one.look(true) end
-					error(look, 0)
+			while is_starting_jobs and #running_jobs < max_concurrent_jobs and jobs[next_job_index] do
+				local job = jobs[next_job_index]
+				local is_ok, poll_process = pcall(start_process, job.command, job.options or {})
+				if not is_ok then
+					-- The caller may remove the files that the running jobs write to.
+					for _, running_job in ipairs(running_jobs) do running_job.poll_process(true) end
+					error(poll_process, 0)
 				end
-				running[#running + 1] = { job = job, look = look }
-				next_one = next_one + 1
+				running_jobs[#running_jobs + 1] = { job = job, poll_process = poll_process }
+				next_job_index = next_job_index + 1
 			end
-			if #running == 0 then return all_good end
+			if #running_jobs == 0 then return all_succeeded end
 			local has_ended = false
-			for index = #running, 1, -1 do
-				local one = running[index]
-				local code, text = one.look(false)
-				if code then
-					table.remove(running, index)
-					has_ended, all_good = true, all_good and code == 0
-					if ended and ended(one.job, code, text) == false then goes_on = false end
+			for index = #running_jobs, 1, -1 do
+				local running_job = running_jobs[index]
+				local exit_code, output_text = running_job.poll_process(false)
+				if exit_code then
+					table.remove(running_jobs, index)
+					has_ended, all_succeeded = true, all_succeeded and exit_code == 0
+					if on_job_ended and on_job_ended(running_job.job, exit_code, output_text) == false then is_starting_jobs = false end
 				end
 			end
-			if not has_ended then pause(5) end
+			if not has_ended then wait_ms(5) end
 		end
 	end
 
-	function M.processors()
+	-- Returns how many processors this process may use.
+	function script_host.count_processors()
 		if is_windows then return tonumber(os.getenv("NUMBER_OF_PROCESSORS")) or 1 end
 		local count = 0
-		for part in M.read("/proc/self/status"):match("\nCpus_allowed_list:%s*([^\n]*)"):gmatch("[^,]+") do
-			local first, last = part:match("^(%d+)%-(%d+)$")
-			count = count + (first and last - first + 1 or 1)
+		for processor_range in script_host.read("/proc/self/status"):match("\nCpus_allowed_list:%s*([^\n]*)"):gmatch("[^,]+") do
+			local first_processor, last_processor = processor_range:match("^(%d+)%-(%d+)$")
+			count = count + (first_processor and last_processor - first_processor + 1 or 1)
 		end
 		return count
 	end
 
-	function M.lock_of_user(name, count)
+	-- Waits until fewer than max_lock_count other processes of this user hold a lock of this name, then takes one. The lock is released when
+	-- this process and all that it starts from then on have ended. Does nothing on Windows.
+	function script_host.acquire_user_lock(name, max_lock_count)
 		if is_windows then return end
-		local all = {}
-		for index = 1, count do
-			local p = ("/tmp/%s-%d-%d"):format(name, c.getuid(), index)
-			local new = files.create(p)
-			if new then new:close() end
-			-- Without O_CLOEXEC: what is started has it, too, so it's locked as long as any of that runs.
-			all[index] = assert(c.open(p, c.O_RDONLY), "cannot open " .. p)
+		local lock_descriptors = {}
+		for index = 1, max_lock_count do
+			local lock_path = ("/tmp/%s-%d-%d"):format(name, c.getuid(), index)
+			local lock_file = files.create(lock_path)
+			if lock_file then lock_file:close() end
+			-- Without O_CLOEXEC: started programs inherit the lock and hold it as long as they run.
+			lock_descriptors[index] = assert(c.open(lock_path, c.O_RDONLY), "cannot open " .. lock_path)
 		end
-		for _, own in ipairs(all) do if c.flock(own, c.LOCK_EX + c.LOCK_NB) then return end end
-		c.flock(all[1], c.LOCK_EX)
+		for _, lock_descriptor in ipairs(lock_descriptors) do if c.flock(lock_descriptor, c.LOCK_EX + c.LOCK_NB) then return end end
+		c.flock(lock_descriptors[1], c.LOCK_EX)
 	end
 
-	-- The rest ---------------------------------------------------------------------------------------
-
-	function M.fresh(within)
-		within = within or must(files.path_from_native_path(is_windows and os.getenv("TEMP") or M.get("TMPDIR") or "/tmp"))
-		local folder = within .. "/pdog." .. hash.hex(own_files.random(8))
-		must(files.make_private(folder))
+	-- Creates a folder that only this user can access. parent_folder defaults to the folder for temporary files.
+	function script_host.create_temporary_folder(parent_folder)
+		parent_folder = parent_folder or require_value(files.path_from_native_path(is_windows and os.getenv("TEMP") or script_host.get_environment_variable("TMPDIR") or "/tmp"))
+		local folder = parent_folder .. "/pdog." .. hash.hex_from_bytes(system_files.random(8))
+		require_value(files.make_private(folder))
 		return folder
 	end
 	local depth = 0
-	function M.temporary(body, within)
-		local ending = not is_windows and modules.require("linux.termination_signals")(c)
-		if ending and depth == 0 then ending.hold(true) end
-		local folder = M.fresh(within)
+	-- Returns what body(folder) returns. Removes the folder afterwards, also if body fails or this process is asked to end: then it waits for
+	-- the running program and starts no more.
+	function script_host.with_temporary_folder(body, parent_folder)
+		local termination_signals = not is_windows and modules.require("linux.termination_signals")(c)
+		if termination_signals and depth == 0 then termination_signals.hold(true) end
+		local folder = script_host.create_temporary_folder(parent_folder)
 		depth = depth + 1
-		local result = { pcall(body, folder) }
-		local is_gone, why = pcall(M.remove_all, folder)
+		local pcall_results = { pcall(body, folder) }
+		local is_removed, error_message = pcall(script_host.remove_all, folder)
 		depth = depth - 1
-		-- Ends this process here if it was asked to.
-		if ending and depth == 0 then ending.hold(false) end
-		if not result[1] then error(result[2], 0) end
-		if not is_gone then error(why, 0) end
-		return unpack(result, 2, table.maxn(result))
+		-- Ends this process if it was asked to end meanwhile.
+		if termination_signals and depth == 0 then termination_signals.hold(false) end
+		if not pcall_results[1] then error(pcall_results[2], 0) end
+		if not is_removed then error(error_message, 0) end
+		return unpack(pcall_results, 2, table.maxn(pcall_results))
 	end
 
-	function M.main(name, body)
-		local ok, code = xpcall(body, function(trouble)
-			return getmetatable(trouble) == Failure and trouble or debug.traceback(tostring(trouble), 2)
+	-- Runs body and ends this process with the exit code that it returns, or 0. If body fails, prints "name: error" and ends with 1.
+	function script_host.main(name, body)
+		local is_ok, exit_code_or_error = xpcall(body, function(error_value)
+			return getmetatable(error_value) == ScriptError and error_value or debug.traceback(tostring(error_value), 2)
 		end)
-		if not ok then io.stderr:write(name, ": ", tostring(code), "\n") end
-		os.exit(ok and (code or 0) or 1)
+		if not is_ok then io.stderr:write(name, ": ", tostring(exit_code_or_error), "\n") end
+		os.exit(is_ok and (exit_code_or_error or 0) or 1)
 	end
-	return M
+	return script_host
 end

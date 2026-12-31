@@ -42,8 +42,8 @@ local M = {}
 --: }
 --: Started = {
 --:     program = commands.Program,
---:     directory = places.Place,
---:     readable_paths = List(places.Place),
+--:     directory = places.PathCapability,
+--:     readable_paths = List(places.PathCapability),
 --:     environment = List(String),
 --: }
 --: Limits = { seconds = Number, output_bytes = Number }
@@ -116,11 +116,11 @@ function M.helper(options)
 				into[#into + 1] = bytes
 			end
 			local why
-			run, why = started.program:run({ program = started.program.name, arguments = checker.words(new.name, new.content), path_capabilities = started.readable_paths }, { directory = started.directory, environment = started.environment, input = true, network = false }, {
-				output = function(bytes) take(output, bytes) end, on_stderr = function(bytes) take(said, bytes) end, on_exit = function(ending)
+			run, why = started.program:run({ program = started.program.name, arguments = checker.words(new.name, new.content), path_capabilities = started.readable_paths }, { process_working_directory = started.directory, environment = started.environment, accepts_input = true, allows_network = false }, {
+				on_output = function(bytes) take(output, bytes) end, on_stderr = function(bytes) take(said, bytes) end, on_exit = function(ending)
 					is_over = true
-					if ending.stopped and not is_given_up then return told({ discriminator = "stopped" }) end
-					local code = ending.code
+					if ending.was_stopped and not is_given_up then return told({ discriminator = "stopped" }) end
+					local code = ending.process_exit_code
 					if is_given_up or not code then return told(results.success({})) end
 					local found, trouble = checker.read({ output = table.concat(output), said = table.concat(said), code = code }, M.lines(new.content))
 					if not found then return told(results.failed(checker.name .. ": " .. (trouble or "its output isn't understood"))) end

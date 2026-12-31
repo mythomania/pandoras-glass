@@ -451,13 +451,13 @@ So that it is always a text, `error` only takes a `String`, and the message of `
 | `xpcall` | `pcall(f)` |
 | `rawget`, `rawset`, `rawequal` | `t[k]`, `t[k] = v`, `==` |
 | `select` | a list |
-| coroutines | `in_pieces(f)` |
+| coroutines | `create_step_function(f)` |
 | `1LL`, `2i` | `Number` |
 | weak tables through `__mode` | `weak_map()`, with weak keys |
 | generic classes | a function that returns a table of functions, annotated with a generic type |
 | `ffi` | not available in checked files |
 
-`in_pieces` and `weak_map` are defined in `lua/sandbox.lua`. It also replaces `table.sort` with a stable merge sort that raises an error if the list
+`create_step_function` and `weak_map` are defined in `lua/sandbox.lua`. It also replaces `table.sort` with a stable merge sort that raises an error if the list
 has a gap and tolerates an inconsistent comparison function.
 
 ## Known limitations
@@ -652,7 +652,7 @@ or a few fixed texts, are left to a person too, as either could be meant. What i
     bin/pdog start=annotated_lua.run format.lua --check lua/text/editor.lua   # only says which would change, and fails if one would
 
 `lua/annotated_lua/all.lua` does the first with all files before it checks them, and `lua/annotated_lua/all.lua --check` the second, once `formatting.is_on` in `lua/pdog/conventions.lua` is true. It is false
-until all files were formatted in a commit of their own. After that commit's formatting, `lua/web/carried_from_annotations/write_codecs.lua`, `lua/gpu/from_khronos/write_bindings.lua` and `lua/bind/from_headers/write_bindings.lua` have to
+until all files were formatted in a commit of their own. After that commit's formatting, `lua/web/codecs_from_annotations/write_codecs.lua`, `lua/gpu/from_khronos/write_bindings.lua` and `lua/bind/from_headers/write_bindings.lua` have to
 run, as what they write has hashes of sources. The generators format what they write by `lua/pdog/formatted_text.lua`, under the same setting.
 
 **Guarantee:** a file is only written if its tree, annotations, comments and LuaJIT's bytecode are those from before, if formatting it again changes nothing, and if nobody changed

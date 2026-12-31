@@ -11,7 +11,7 @@ local results = require("results")
 local running = require("repositories.command_queue")
 local secrets = require("secrets.secrets")
 
---: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, database = places.Place }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, database = places.PathCapability }
 
 local NOTES = { "UserName", "URL", "Notes" }
 local BIN = "Recycle Bin/"

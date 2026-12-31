@@ -9,7 +9,7 @@
 --   At most MOST windows are kept, for DAYS at most. The unsaved changes in them don't depend on that (pdog.edited_texts).
 --   recently_closed.since(entry, now) -> when it was closed, in words
 local json = require("web.json")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 
@@ -34,14 +34,14 @@ function M.new(o)
 		return o.unix_time() - one.closed_at > DAYS * 86400
 	end
 	pcall(function()
-		for _, one in ipairs(values.items(o.saved_state)) do
+		for _, one in ipairs(values.expect_items(o.saved_state)) do
 			pcall(function()
-				local fields = values.fields(one)
+				local fields = values.expect_fields(one)
 				local state, by = fields.state, fields.as
 				local as = nil --: is(as, Optional(String))
 				if type(by) == "string" then as = by end
 				if state == nil then return end
-				local entry = { address = values.text(fields.at), name = values.text(fields.name), requested_viewer_id = as, closed_at = values.number(fields.closed_at), state = state } --: is(entry, Entry)
+				local entry = { address = values.expect_text(fields.at), name = values.expect_text(fields.name), requested_viewer_id = as, closed_at = values.expect_number(fields.closed_at), state = state } --: is(entry, Entry)
 				if not is_old(entry) then entries[#entries + 1] = entry end
 			end)
 		end

@@ -20,7 +20,7 @@ local schema = require("net.schema")
 local sfdisk = require("commands.made.sfdisk")
 local words = require("commands.argument_list")
 
---: Options = { tools = results.EventLoop, sfdisk = commands.Program, blkid = commands.Program, makers = Map(String, commands.Program), directory = places.Place, image = places.Place, name = String, size_bytes = Number }
+--: Options = { tools = results.EventLoop, sfdisk = commands.Program, blkid = commands.Program, makers = Map(String, commands.Program), directory = places.PathCapability, image = places.PathCapability, name = String, size_bytes = Number }
 -- number: in the table, nil for a disk that isn't divided
 --: Found = { number = Optional(Number), identity = String, part = division.Part }
 --: Seen = { found = List(Found), is_divided = Boolean, sector_bytes = Number, is_gpt = Boolean }
@@ -49,7 +49,7 @@ return function(options)
 		--: is(next_, Function({ Map(String, String) }, {}))
 		--: returns()
 		local none = {} --: is(none, Map(String, String))
-		running.run_read_only(prober, steps, blkid.itself.call({ blkid.itself.probe(), blkid.itself.output("export"), blkid.itself.offset(words.number(offset)), blkid.itself.size(words.number(size)), blkid.itself.path(image) }), function(trouble)
+		running.run_read_only(prober, steps, blkid.itself.call({ blkid.itself.probe(), blkid.itself.output("export"), blkid.itself.offset(words.text_from_number(offset)), blkid.itself.size(words.text_from_number(size)), blkid.itself.path(image) }), function(trouble)
 			-- blkid(8), "EXIT STATUS": nothing was found.
 			if trouble.discriminator == "failed" and trouble.error_message == options.blkid.name .. " ended with 2" then return next_(none) end
 			fail(trouble)
@@ -84,7 +84,7 @@ return function(options)
 				next_({ found = found, is_divided = false, sector_bytes = 512, is_gpt = true })
 			end)
 		end, function(output)
-			local whole = schema.fields((json.read(output)))
+			local whole = schema.fields((json.parse(output)))
 			local own = schema.fields(whole and whole.partitiontable)
 			if not own then return fail(results.failed("sfdisk told something else than what is there")) end
 			local sector, left = schema.number(own.sectorsize) or 512, schema.items(own.partitions) or {}
@@ -137,7 +137,7 @@ return function(options)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
-		local format, label, blocks = piece.format, piece.label, words.number(math.floor(piece.size_bytes / 1024))
+		local format, label, blocks = piece.format, piece.label, words.text_from_number(math.floor(piece.size_bytes / 1024))
 		local maker = format and options.makers[format]
 		if not format or not maker then return next_() end
 		local call
@@ -150,7 +150,7 @@ return function(options)
 			call = own.call(list)
 		else
 			local own = mke2fs.itself
-			local list = { own.F(), own.q(), own.t(format), own.E("offset=" .. words.number(piece.offset_bytes)) }
+			local list = { own.F(), own.q(), own.t(format), own.E("offset=" .. words.text_from_number(piece.offset_bytes)) }
 			if label then list[#list + 1] = own.L(label) end
 			list[#list + 1] = own.path(image)
 			list[#list + 1] = own.text(blocks .. "k")
@@ -211,7 +211,7 @@ return function(options)
 			if plan.makes_table or #plan.goes == 0 then return add_all() end
 			local numbers = {} --: is(numbers, List(String))
 			for _, one in ipairs(now.found) do
-				for _, part in ipairs(plan.goes) do if part.offset_bytes == one.part.offset_bytes and one.number then numbers[#numbers + 1] = words.number(one.number) end end
+				for _, part in ipairs(plan.goes) do if part.offset_bytes == one.part.offset_bytes and one.number then numbers[#numbers + 1] = words.text_from_number(one.number) end end
 			end
 			local own = sfdisk.itself
 			local list = { own.quiet(), own.raw("--delete"), own.path(image) }
@@ -232,7 +232,7 @@ return function(options)
 			--: is(volumes, List(disks.Volume)); is(parts, List(division.Part))
 			for i, one in ipairs(seen.found) do volumes[i], parts[i] = one.part.volume, one.part end
 			local disk = { id = image.path, name = options.name, kind = "image", size_bytes = options.size_bytes, is_removable = false, volumes = volumes, take_out = nil, plan_division = function(wanted, tell)
-				--: is(tell, results.ResultCallback(plans.Plan))
+				--: is(tell, results.ResultCallback(plans.ChangePlan))
 				local own, why = division.calculate_division(options.size_bytes, parts, seen.is_divided, wanted)
 				if not own then return results.deliver_later(tools, tell, results.failed(why or "it can't be")) end
 				local plan = own
@@ -241,8 +241,8 @@ return function(options)
 					if problem then return results.deliver_later(tools, tell, results.failed(problem)) end
 				end
 				local changes, losses = division.plan_parts(plan, options.name)
-				local whole = { changes = changes, losses = losses, unknowns = {}, download_bytes = nil, carry_out = plans.once(tools, function(done) return carry_out(seen, plan, done) end) }
-				--: is(whole, plans.Plan)
+				local whole = { changes = changes, irreversible_losses = losses, unknown_effects = {}, download_size_bytes = nil, apply_changes = plans.create_single_use_apply(tools, function(done) return carry_out(seen, plan, done) end) }
+				--: is(whole, plans.ChangePlan)
 				return results.deliver_later(tools, tell, results.success(whole))
 			end }
 			--: is(disk, disks.Disk)

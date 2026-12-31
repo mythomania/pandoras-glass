@@ -92,12 +92,12 @@ function M.open_file(tools, original, told)
 					end
 					--: is(replaced, results.ResultCallback(files.File))
 					local function added_one(result)
-						--: is(result, results.Result(folders.PlacedFile))
+						--: is(result, results.Result(folders.FileEntry))
 						local go = go_on
 						if result.discriminator ~= "done" then return heard(result) end
 						if go then go() end
 					end
-					--: is(added_one, results.ResultCallback(folders.PlacedFile))
+					--: is(added_one, results.ResultCallback(folders.FileEntry))
 					for _, entry in ipairs(listed.value) do
 						if entry.name == name then
 							local replace = entry.discriminator == "file" and entry.file.replace or nil
@@ -116,7 +116,7 @@ function M.open_file(tools, original, told)
 				end))
 			end
 			go_on = function()
-				if writing.is_stopped() then return heard({ discriminator = "stopped" }) end
+				if writing.is_canceled() then return heard({ discriminator = "stopped" }) end
 				local path = table.remove(left)
 				if not path then return heard(results.success(holder.content)) end
 				local names = {}

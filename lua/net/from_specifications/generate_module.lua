@@ -19,7 +19,7 @@ end
 local function own(name) return slurp(root .. "data/net/" .. name) end
 local function document(path)
 	local text = slurp(path)
-	if text:find("^%s*{") then return assert(json.read(text, 400)) end
+	if text:find("^%s*{") then return assert(json.parse(text, 400)) end
 	return assert(R("net.yaml").read(text))
 end
 
@@ -41,7 +41,7 @@ local FILES = {
 	graphql = function(path)
 		local text = slurp(path)
 		local graphql = R("net.graphql")
-		return assert((text:find("^%s*{") and graphql.read(assert(json.read(text, 400))) or graphql.parse(text))).service_description
+		return assert((text:find("^%s*{") and graphql.read(assert(json.parse(text, 400))) or graphql.parse(text))).service_description
 	end,
 }
 

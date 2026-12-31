@@ -9,11 +9,11 @@ local palettes = require("ui.palette")
 local M = {}
 
 function M.create_choice_list(title, help, param, got)
-	--: is(title, String); is(help, String); is(param, invoking.Param); is(got, Function({ json.Json }, {}))
+	--: is(title, String); is(help, String); is(param, invoking.ActionParameter); is(got, Function({ json.Json }, {}))
 	--: returns(finders.SearchableList)
 	local choices, typed = param.choices or {}, param.list_choices_for_input
 	local function item(key, one)
-		--: is(key, String); is(one, invoking.Choice)
+		--: is(key, String); is(one, invoking.ParameterChoice)
 		--: returns(palettes.Item)
 		local value = one.value
 		local out = { key = key, label = one.label, secondary_text = one.secondary_text, run = function() got(value) end } --: is(out, palettes.Item)

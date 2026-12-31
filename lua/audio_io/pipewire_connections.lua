@@ -36,7 +36,7 @@ return function(options)
 		--: is(next_, Function({ connecting.Graph }, {}))
 		--: returns()
 		following.run_read_only(options.dump, steps, pw_dump.itself.call({ pw_dump.itself.no_colors() }), fail, function(output)
-			local read, why = json.read(output, DEEPEST)
+			local read, why = json.parse(output, DEEPEST)
 			if read == nil then return fail(results.failed("pw-dump told something else than what there is: " .. (why or ""))) end
 			local graph, names = { ports = {}, links = {} }, {}
 			--: is(graph, connecting.Graph)
@@ -81,7 +81,7 @@ return function(options)
 	-- It writes all there is at first, and then what changed.
 	local hear = following.changes(options.dump, pw_dump.itself.call({ pw_dump.itself.monitor(), pw_dump.itself.no_colors() }), function(output) return output:find("\n]", 1, true) ~= nil end, nil)
 	return connecting.connections(options.dump.event_loop, look, change, function(follower)
-		--: is(follower, results.Follower(connections.SomethingChanged))
-		return hear({ started = follower.started, interrupted = follower.interrupted, on_event = function() follower.on_event({}) end })
+		--: is(follower, results.EventListener(connections.SomethingChanged))
+		return hear({ on_started = follower.on_started, on_interrupted = follower.on_interrupted, on_event = function() follower.on_event({}) end })
 	end)
 end

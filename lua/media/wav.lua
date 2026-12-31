@@ -90,12 +90,12 @@ function M.saver(options)
 		local size, quality = total * channels * 4, how.quality
 		local most = quality.discriminator == "at most" and quality.bytes or math.huge
 		if size > 2 ^ 32 - 2 ^ 16 or size + 60 > most then return results.deliver_later(tools, told, results.failed("it would be larger than " .. (size + 60 > most and "wanted" or "a WAV file can be"))) end
-		local losses, steps = saving.losses_of_film(how), results.steps_with_progress()
+		local losses, steps = saving.losses_of_film(how), results.create_operation_sequence_with_progress()
 		for name in pairs(film.about) do if not INFO[name] then losses[#losses + 1] = { lost_item_description = name, reason = "it can't be written into WAV" } end end
 		local function finish(result)
 			--: is(result, results.Result(files.File))
 			if result.discriminator ~= "done" then return told(result) end
-			told(results.with_losses(result.value, losses))
+			told(results.success_with_data_losses(result.value, losses))
 		end
 		--: is(finish, results.ResultCallback(files.File))
 		local first = head(form_of(channels, rate), film.about, size)
@@ -116,7 +116,7 @@ function M.saver(options)
 		return { cancel = function()
 			writing.cancel()
 			steps.operation.cancel()
-		end, follow_progress = steps.operation.follow_progress }
+		end, subscribe_to_progress = steps.operation.subscribe_to_progress }
 	end }
 end
 
@@ -174,7 +174,7 @@ local function find(steps, file, fail, next_)
 	--: is(form, Optional(String))
 	local function go_on()
 		--: returns()
-		if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+		if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = 4096 }, function(part)
 			if part.discriminator ~= "done" then return fail(part) end
 			local name, size = part.value:sub(1, 4), read_number(part.value, 5, 4)
@@ -209,7 +209,7 @@ local function copy(form, ranges, to, told)
 	--: is(to, saving.NewFile)
 	--: is(told, results.ResultCallback(files.File))
 	--: returns(results.Operation)
-	local size, done, i, at, is_begun, steps = 0, 0, 1, 0, false, results.steps_with_progress()
+	local size, done, i, at, is_begun, steps = 0, 0, 1, 0, false, results.create_operation_sequence_with_progress()
 	for _, one in ipairs(ranges) do size = size + one.count end
 	if size > 2 ^ 32 - 2 ^ 16 then size = -1 end
 	local none = {} --: is(none, films.About)
@@ -239,7 +239,7 @@ local function copy(form, ranges, to, told)
 	return { cancel = function()
 		writing.cancel()
 		steps.operation.cancel()
-	end, follow_progress = steps.operation.follow_progress }
+	end, subscribe_to_progress = steps.operation.subscribe_to_progress }
 end
 
 function M.cutter(tools)
@@ -257,7 +257,7 @@ function M.cutter(tools)
 			steps.set_current_operation(copy(found.form, { { file = file, from = found.from + from * found.block, count = (to - from) * found.block } }, wanted.to, function(result)
 				if result.discriminator ~= "done" then return told(result) end
 				local cut = { file = result.value, from_seconds = from / found.rate, to_seconds = to / found.rate } --: is(cut, saving.Cut)
-				told(results.with_losses(cut, nothing))
+				told(results.success_with_data_losses(cut, nothing))
 			end))
 		end)
 		return steps.operation
@@ -279,7 +279,7 @@ function M.cutter(tools)
 			end
 			steps.set_current_operation(copy(known or "", ranges, wanted.to, function(result)
 				if result.discriminator ~= "done" then return told(result) end
-				told(results.with_losses(result.value, nothing))
+				told(results.success_with_data_losses(result.value, nothing))
 			end))
 		end
 		if #wanted.files == 0 then return results.deliver_later(tools, told, results.failed("there's nothing to join")) end

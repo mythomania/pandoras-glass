@@ -154,7 +154,7 @@ function M.new(o)
 						finish(own, process)
 						return try(true)
 					end
-					if trouble.discriminator == "again" or trouble.text:find("database is locked", 1, true) then return fail({ discriminator = "not now", error_message = trouble.text, again_in_ms = nil }) end
+					if trouble.discriminator == "again" or trouble.text:find("database is locked", 1, true) then return fail({ discriminator = "not now", error_message = trouble.text, retry_after_ms = nil }) end
 					return fail(results.failed(trouble.text))
 				end
 				local answers = {}

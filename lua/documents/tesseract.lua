@@ -14,7 +14,7 @@ local running = require("repositories.command_queue")
 
 local M = {}
 
---: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, languages = List(String) }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, languages = List(String) }
 
 local tesseract = made.itself
 -- In percent, as it says it itself.
@@ -54,7 +54,7 @@ function M.reader(options)
 				flush()
 				local document = { format = original.format, content = original.content, title = nil, author_names = {}, blocks = blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil, link_targets = nil }
 				--: is(document, documents.Document)
-				done(results.with_losses(document, losses))
+				done(results.success_with_data_losses(document, losses))
 			end)
 		end, told)
 	end }

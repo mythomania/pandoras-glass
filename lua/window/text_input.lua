@@ -1,8 +1,16 @@
--- The state of a text field for an input method, and the input method's updates: window.window's set_text_input and "ime" event.
+-- The state of a text field for an input method, and the updates from the input method. See FocusedTextField and WindowEvent in
+-- window.window.
 local input_methods = require("input.input_method")
 
--- rect: of the caret, in logical pixels from the window's top-left
---: State = { text = String, cursor = Number, anchor = Number, rect = input_methods.Rect, multiline = Optional(Boolean), purpose = Optional(String) }
---: Event = { discriminator = "ime", preedit = Optional(input_methods.Preedit), commit = Optional(String), delete = Optional(input_methods.Deletion) }
+-- As FocusedTextField in window.window, but rect is in logical pixels from the top left corner of the window.
+--: TextInputState = { text = String, cursor = Number, anchor = Number, rect = input_methods.Rect, multiline = Optional(Boolean), purpose = Optional(String) }
+-- An update from an input method. Apply it in this order:
+-- 1. Remove the current preedit text.
+-- 2. delete = { before, after }: Delete this many bytes before and after the selection.
+-- 3. commit: Replace the selection with this text.
+-- 4. preedit = { text, cursor_begin, cursor_end, segments }: Show this preedit text; nil: none. The cursor positions are byte offsets in
+--   text; nil: no caret. Each segment is { start, finish, style }, with the style "underline", or "highlight" for the part that is being
+--   converted.
+--: InputMethodEvent = { discriminator = "ime", preedit = Optional(input_methods.Preedit), commit = Optional(String), delete = Optional(input_methods.Deletion) }
 
 return {}

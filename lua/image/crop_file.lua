@@ -120,7 +120,7 @@ function M.new(o)
 	local function run(f, told)
 		--: is(f, Function({ Function({}, {}) }, {})); is(told, Function({ Optional(String) }, {}))
 		--: returns()
-		local go_on = in_pieces(f)
+		local go_on = create_step_function(f)
 		local function some()
 			local until_, is_over = o.now_ms() + SLICE, false
 			local ok, why = pcall(function()

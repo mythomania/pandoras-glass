@@ -10,7 +10,7 @@ local results = require("results")
 local running = require("repositories.command_queue")
 local settings = require("settings.setting")
 
---: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, environment = List(String), is_repository = Boolean }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, environment = List(String), is_repository = Boolean }
 --: Entry = { scope = String, name = String, content = String }
 --: Level = { scope = String, name = String, option = Function({}, { git.OfGitConfig }) }
 

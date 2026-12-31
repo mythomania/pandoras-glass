@@ -1,6 +1,6 @@
 -- Where everything stands in a text of JSON, to change some of it while all other bytes stay: also the order of fields, spaces, and what nobody here knows.
 --
---   json_places.read(text, pause) -> the Place of all of it, or nil and why. An empty text is an empty object, as some programs begin a file so. pause: nil, or called between values, as in_pieces has it
+--   json_places.read(text, pause) -> the Place of all of it, or nil and why. An empty text is an empty object, as some programs begin a file so. pause: nil, or called between values, as create_step_function has it
 --     Place: from_byte to to_byte: the first and the last, counted from 1. value: as web.json has it
 --       fields: the Place of the value of each field. items: of each item of a list. is_open: whether these two are known
 --   json_places.outline(text, each, pause) -> the same for a large text: only the places of the fields of the outermost object are there, and those of the items in the lists that `each` has by name. The others aren't open
@@ -57,7 +57,7 @@ local function placed(text, at, own, pause)
 			while text:sub(at, at) ~= "}" do
 				if text:sub(at, at) == "," then at = at + 1 space() end
 				local name_place = take("")
-				local name = json.read(text:sub(name_place.from_byte, name_place.to_byte))
+				local name = json.parse(text:sub(name_place.from_byte, name_place.to_byte))
 				space()
 				at = at + 1
 				if type(name) == "string" then
@@ -91,7 +91,7 @@ function M.read(text, pause)
 	--: is(text, String); is(pause, Optional(Function({}, {})))
 	--: returns(Optional(Place), Optional(String))
 	if not text:find("%S") then text = "{}" end
-	local value = json.read(text, DEEPEST, pause)
+	local value = json.parse(text, DEEPEST, pause)
 	if value == nil then return nil, INVALID end
 	return placed(text, 1, value, pause), nil
 end
@@ -100,7 +100,7 @@ function M.open(text, place)
 	--: is(text, String); is(place, Place)
 	--: returns(Place)
 	if place.is_open then return place end
-	local value = json.read_at(text, place.from_byte, DEEPEST)
+	local value = json.parse_at(text, place.from_byte, DEEPEST)
 	if value == nil then error("another text", 0) end
 	return placed(text, place.from_byte, value, nil)
 end
@@ -130,11 +130,11 @@ function M.outline(text, each, pause)
 		at = text:match("^[ \t\r\n]*()", at) or at
 		if pause then pause() end
 		local from_byte = at
-		local value, after = json.read_at(text, at, DEEPEST)
+		local value, after = json.parse_at(text, at, DEEPEST)
 		at = after
 		return value, from_byte
 	end
-	if not comes("{") then return nil, json.read(text, DEEPEST, pause) ~= nil and "it isn't an object" or INVALID end
+	if not comes("{") then return nil, json.parse(text, DEEPEST, pause) ~= nil and "it isn't an object" or INVALID end
 	local root = { from_byte = at - 1, to_byte = at, value = NOTHING, is_open = true, fields = {}, items = NO_PLACES, names = {}, name_places = {} } --: is(root, Place)
 	local is_over = comes("}")
 	while not is_over do
@@ -226,7 +226,7 @@ function M.object_with(text, place, set, gone)
 		local after = end_of(text, at)
 		local name = text:sub(at + 1, after - 2)
 		-- Few names have something in them that is written another way.
-		if name:find("\\", 1, true) then name = json.read(text:sub(at, after - 1)) end
+		if name:find("\\", 1, true) then name = json.parse(text:sub(at, after - 1)) end
 		if type(name) ~= "string" then return nil end
 		at = after
 		if not comes(":") then return nil end
@@ -250,7 +250,7 @@ function M.object_with(text, place, set, gone)
 		local value, from_byte, to_byte, before, after = set[name], starts[i] or 0, ends[i] or 0, ends[i - 1], starts[i + 1]
 		if value ~= nil then
 			has_before = true
-			put(values[i] or 0, to_byte, json.write(value))
+			put(values[i] or 0, to_byte, json.serialize(value))
 		elseif not gone[name] then has_before = true
 		-- It takes the comma before it along, or the one after it if nothing before it stays.
 		elseif has_before and before then put(before + 1, to_byte, "")
@@ -263,7 +263,7 @@ function M.object_with(text, place, set, gone)
 	local gap = first and (second and between((ends[1] or 0) + 1, second - 1) or between(place.from_byte + 1, first - 1)) or ""
 	for i, name in ipairs(new) do
 		local value = set[name]
-		if value ~= nil then put((last or place.from_byte) + 1, last or place.from_byte, ((has_before or i > 1) and "," .. gap or "") .. json.write(name) .. ":" .. (space or "") .. json.write(value)) end
+		if value ~= nil then put((last or place.from_byte) + 1, last or place.from_byte, ((has_before or i > 1) and "," .. gap or "") .. json.serialize(name) .. ":" .. (space or "") .. json.serialize(value)) end
 	end
 	out[#out + 1] = text:sub(copied, place.to_byte)
 	return table.concat(out)
@@ -332,20 +332,20 @@ function M.changes(text)
 			--: is(starts, List(Number)); is(ends, List(Number)); is(new, List(String))
 			if #place.items > 0 or #own.added > 0 then
 				for i, one in ipairs(place.items) do starts[i], ends[i] = one.from_byte, one.to_byte end
-				for i, one in ipairs(own.added) do new[i] = json.write(one) end
+				for i, one in ipairs(own.added) do new[i] = json.serialize(one) end
 				write(place, starts, ends, function(number) return own.removed[number] or false end, new)
 			else
 				for i, name in ipairs(place.names) do
 					local name_place, there, value = place.name_places[i], place.fields[name], own.values[name]
 					if name_place and there then starts[i], ends[i] = name_place.from_byte, there.to_byte end
-					if there and value ~= nil then put(there.from_byte, there.to_byte, json.write(value)) end
+					if there and value ~= nil then put(there.from_byte, there.to_byte, json.serialize(value)) end
 				end
 				local colon = place.name_places[1] and place.fields[place.names[1] or ""]
 				local after_name = place.name_places[1]
 				local space = colon and after_name and between(after_name.to_byte + 1, colon.from_byte - 1) or ""
 				for _, name in ipairs(own.new) do
 					local value = own.values[name]
-					if value ~= nil then new[#new + 1] = json.write(name) .. ":" .. space .. json.write(value) end
+					if value ~= nil then new[#new + 1] = json.serialize(name) .. ":" .. space .. json.serialize(value) end
 				end
 				write(place, starts, ends, function(number) return own.gone[place.names[number] or ""] or false end, new)
 			end

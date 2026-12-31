@@ -124,7 +124,7 @@ all code is gone through once. 2 waits for the rules of form ("Consistency").
      - `lua/linux.lua` and `lua/windows.lua` take `ffi`, files and the environment themselves; `lua/platform.lua` takes the collector and loads them with `dofile`.
      - `lua/bind/raw.lua`, `raw_linux.lua` and `raw_windows.lua` are handed `ffi`, so they don't take it, but have all of it. So do `lua/library_process/child_main.lua`, `sandbox.lua` and the
        library files beside them.
-     - `lua/gpu_process.lua` and `lua/gpu/gpu_process_start.lua` run with the C library of the machine and not with ours. What they take can't come from `linux.lua` as it is.
+     - `lua/vulkan_loader.lua` and `lua/gpu/gpu_process_start.lua` run with the C library of the machine and not with ours. What they take can't come from `linux.lua` as it is.
      - Processes that lock themselves in: `lua/sandboxed_process/child_start.lua` loads its libraries and opens its files, turns the compiler off and then locks itself; `lua/library_process/child_start.lua`
        holds one library, uses `ffi` for its first calls and hands it, `io` and the lock to `child_main.lua`. What starts them has to load, hand and forget in just that order.
      - The helpers with a start of their own, which only take `dofile`: `pdog/index_start.lua`, `files/disk_worker_start.lua`, `files/save_worker_start.lua`, `search/index_process_start.lua`,

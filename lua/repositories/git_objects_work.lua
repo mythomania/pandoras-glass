@@ -10,16 +10,16 @@
 --     3: the id, a line end, and the bytes that the file had. 4: the known id is right. 5: the file isn't in the last commit, or the repository can't be read; why
 local child = require("sandboxed_process.child")
 local git_objects = require("repositories.git_objects")
-local inflates = require("inflate")
+local create_inflate = require("inflate")
 local memories = require("bind.memory")
 
---: System = { film = Optional(child.Film), shared_memory = child.SharedMemoryWriter, memory = memories.Memory }
+--: System = { input_file = Optional(child.InputFile), shared_memory = child.SharedMemoryWriter, memory = memories.Memory }
 --: Said = { what = Number, text = String, from = Number, count = Number }
 
 return function(sys)
 	--: is(sys, System)
 	local memory = sys.memory
-	local unpacker = inflates(memory)
+	local unpacker = create_inflate(memory)
 	local function decoder()
 		local own = unpacker.decoder()
 		return function(data, emit) return own:push(data, emit) end
@@ -29,7 +29,7 @@ return function(sys)
 	local function read(size)
 		--: is(size, Number)
 		--: returns(String)
-		local film = sys.film
+		local film = sys.input_file
 		if size == 0 then return "" end
 		local room, got = memory.Bytes(size), 0
 		while film and got < size do
@@ -57,7 +57,7 @@ return function(sys)
 		local function begin(known, path, most)
 			--: is(known, String); is(path, String); is(most, Number)
 			--: returns()
-			go_on = in_pieces(function(pause)
+			go_on = create_step_function(function(pause)
 				local function need(what, name, from, count)
 					--: is(what, Number); is(name, String); is(from, Number); is(count, Number)
 					--: returns(Optional(String))

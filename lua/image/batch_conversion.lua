@@ -72,7 +72,7 @@ function M.new(o)
 		local next_, again, working, pixels, parts = 1, {}, {}, 0, 0 --: is(again, List(ConvertJob)); is(working, List(BusyConverter))
 		local closed, is_stopped, is_told = {}, false, false --: is(closed, Map(String, String))
 		local count_of_hands, most_pixels = o.converting_room()
-		local mark = hash.hex(o.random_text(8))
+		local mark = hash.hex_from_bytes(o.random_text(8))
 		local go_on
 		local function fail(found, why)
 			--: is(found, ImageToConvert); is(why, String)

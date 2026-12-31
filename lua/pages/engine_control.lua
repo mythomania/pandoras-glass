@@ -192,7 +192,7 @@ function M.script(what, value)
 	--: is(what, String)
 	--: is(value, json.Json)
 	--: returns(String)
-	return "(() => {\nconst ORIGIN = " .. json.text(M.ORIGIN) .. ", what = " .. json.text(what) .. ", value = " .. json.write(value) .. "\n" .. SCRIPT .. "})()"
+	return "(() => {\nconst ORIGIN = " .. json.serialize_text(M.ORIGIN) .. ", what = " .. json.serialize_text(what) .. ", value = " .. json.serialize(value) .. "\n" .. SCRIPT .. "})()"
 end
 
 -- Engines take what the pointer and the keys do on another way than what is asked of the page, so one can overtake the other. So whatever isn't the pointer or a
@@ -390,7 +390,7 @@ function M.view(options, told)
 			if is_ready then return end
 			is_ready = true
 			ask("ready", "", function(text)
-				local missing = text and json.read(text)
+				local missing = text and json.parse(text)
 				if type(missing) ~= "table" or missing.discriminator ~= "list" then return end
 				for _, one in ipairs(missing.items) do if type(one) == "string" then missed(one) end end
 			end)

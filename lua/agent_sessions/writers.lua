@@ -68,7 +68,7 @@ function M.find(sessions, path, lines, told)
 				return (a.entry.at_unix_seconds or 0) > (b.entry.at_unix_seconds or 0)
 			end)
 		end
-		told(results.with_losses(found, losses))
+		told(results.success_with_data_losses(found, losses))
 	end
 	local function next_one()
 		--: returns()
@@ -81,7 +81,7 @@ function M.find(sessions, path, lines, told)
 				losses[#losses + 1] = { lost_item_description = "a session of " .. own.about.program_name, content = own.about.title, reason = results.error_message_from_result(result) }
 				return next_one()
 			end
-			for _, loss in ipairs(result.value.losses) do losses[#losses + 1] = loss end
+			for _, loss in ipairs(result.value.data_losses) do losses[#losses + 1] = loss end
 			for _, entry in ipairs(result.value.items) do
 				local action = entry.discriminator == "action" and entry
 				local does = action and action.does

@@ -160,7 +160,7 @@ return function(options)
 		local problem = problem_of(how, found, rate)
 		if problem or not found then return results.deliver_later(tools, told, results.failed(problem or "")) end
 		local kind = found
-		local format, quality, losses, progress = kind.format, how.quality, saving.losses_of_film(how), results.steps_with_progress()
+		local format, quality, losses, progress = kind.format, how.quality, saving.losses_of_film(how), results.create_operation_sequence_with_progress()
 		local is_rounded = false
 		local is_exact = quality.discriminator == "exact" or quality.discriminator == "alike" and not format.can_be_smaller
 		local picture = kind.pictures and film.picture or nil
@@ -610,7 +610,7 @@ return function(options)
 		end, function(result)
 			--: is(result, results.Result(files.File))
 			if result.discriminator ~= "done" then return told(result) end
-			told(results.with_losses(result.value, losses))
+			told(results.success_with_data_losses(result.value, losses))
 		end))
 		return progress.operation
 	end

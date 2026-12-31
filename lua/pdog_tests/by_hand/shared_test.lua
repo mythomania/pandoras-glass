@@ -3,7 +3,7 @@
 local support = ...
 local new_program = require("pdog_tests.page.shared")
 -- What the module that lua/annotated_lua/page.lua writes asks for.
-local HANDED = { ["page.things"] = require("pdog_tests.page.things"), ["web.json"] = require("web.json"), ["web.page_connection"] = require("web.page_connection"), ["web.argument_validation"] = require("web.argument_validation") }
+local HANDED = { ["page.things"] = require("pdog_tests.page.things"), ["web.json"] = require("web.json"), ["web.shared_object_server"] = require("web.shared_object_server"), ["web.json_validation"] = require("web.json_validation") }
 
 local T = {}
 
@@ -28,9 +28,9 @@ local function check(kind)
 		local port, stamp, saved, devices, kept = 0, directory.read("stamp"):match("%x+"), nil, {}, nil
 		local function start(of)
 			kept = require("pdog_tests.noted").new(saved)
-			handing = assert(sys.web:hand_out({ name = "songs", port = port, get_shared_objects = function() return made({ songs = program.songs }) end, stamp = of or stamp, records = kept.records, devices = devices,
+			handing = assert(sys.web_server:host_site({ site_name = "songs", port = port, get_shared_objects = function() return made({ songs = program.songs }) end, page_build_id = of or stamp, page_state_store = kept.records, saved_devices = devices,
 				save_devices = function(list) devices = list end,
-				origins = function(at) return { "http://songs.localhost:" .. at } end, content = function(path)
+				get_base_urls = function(at) return { "http://songs.localhost:" .. at } end, get_content = function(path)
 					if path == "/" then return { media_type = "text/html; charset=utf-8", body = PAGE } end
 					local there, text = pcall(directory.read, "page" .. path)
 					return there and { media_type = "text/javascript; charset=utf-8", body = text } or nil
@@ -43,13 +43,13 @@ local function check(kind)
 			handing = nil
 		end
 		start()
-		directory.write("link", handing:invite())
-		directory.write("link2", handing:invite())
+		directory.write("link", handing:create_invitation_link())
+		directory.write("link2", handing:create_invitation_link())
 		local does = {
 			own = function() program.own("c", "by itself") end,
 			stop = stop, ["stop and lose"] = function() stop(true) end, start = start,
 			["other stamp"] = function() stop() start("another") end, ["same stamp"] = function() stop() start() end,
-			["end"] = function() for _, device in ipairs(handing.devices:list()) do handing:finish(device.id) end end,
+			["end"] = function() for _, device in ipairs(handing.device_registry:list_devices()) do handing:disconnect_device(device.id) end end,
 		}
 		support.run(LONGEST, "sh", "-c", 'timeout -k 5 "$0" "$@" > /dev/null 2> "$5/errors" &', tostring(LONGEST), bun, support.root .. "/data/tests/shared.js",
 			kind, browser, directory.path)

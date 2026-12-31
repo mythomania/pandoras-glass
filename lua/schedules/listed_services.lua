@@ -42,8 +42,8 @@ end
 
 local function text(name, value)
 	--: is(name, String); is(value, String)
-	--: returns(property.Text)
-	local own = { discriminator = "text", name = name, text = value } --: is(own, property.Text)
+	--: returns(property.TextProperty)
+	local own = { discriminator = "text", name = name, text = value } --: is(own, property.TextProperty)
 	return own
 end
 
@@ -95,7 +95,7 @@ return function(options)
 	local tools, all = options.event_loop, options.sources
 	local known = {} --: is(known, Map(String, Known))
 	local is_listed = false
-	local followers = {} --: is(followers, List(results.Follower(rows.Changes)))
+	local followers = {} --: is(followers, List(results.EventListener(rows.Changes)))
 	local stops = {} --: is(stops, List(Function({}, {})))
 
 	-- Every source's services, as rows; and of the sources that couldn't be listed, why.
@@ -141,13 +141,13 @@ return function(options)
 		for i, one in ipairs(all) do
 			local follow = one.source.follow
 			if follow then
-				stops[#stops + 1] = follow({ started = function(gap)
+				stops[#stops + 1] = follow({ on_started = function(gap)
 					if not gap.can_have_missed_events then return end
 					for _, follower in ipairs({ unpack(followers) }) do
-						follower.interrupted("the " .. one.scope .. " services changed as a whole")
-						follower.started({ can_have_missed_events = true })
+						follower.on_interrupted("the " .. one.scope .. " services changed as a whole")
+						follower.on_started({ can_have_missed_events = true })
 					end
-				end, interrupted = function() end, on_event = function(seens)
+				end, on_interrupted = function() end, on_event = function(seens)
 					local changes = { rows = {}, gone = {} } --: is(changes, rows.Changes)
 					for _, seen in ipairs(seens.seen) do
 						local row = row_of(one.scope, seen)
@@ -219,10 +219,10 @@ return function(options)
 			running.cancel()
 			told({ discriminator = "stopped" })
 		end }
-	end, follow_changes = function(follower)
-		--: is(follower, results.Follower(rows.Changes))
+	end, subscribe_to_changes = function(follower)
+		--: is(follower, results.EventListener(rows.Changes))
 		followers[#followers + 1] = follower
-		follower.started({ can_have_missed_events = false })
+		follower.on_started({ can_have_missed_events = false })
 		if #followers == 1 then begin() end
 		return { cancel = function()
 			for i, one in ipairs(followers) do

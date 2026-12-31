@@ -103,7 +103,7 @@ function M.create_connection_store(opts)
 	end
 	local function follow()
 		if following or is_closed or #all == 0 then return end
-		following = graph.follow({ started = look, on_event = look, interrupted = function() handled = {} end })
+		following = graph.follow({ on_started = look, on_event = look, on_interrupted = function() handled = {} end })
 	end
 	local function rest()
 		local running = following
@@ -114,10 +114,10 @@ function M.create_connection_store(opts)
 	end
 	follow()
 
-	local followers = {} --: is(followers, Set(results.Follower(Changed)))
+	local followers = {} --: is(followers, Set(results.EventListener(Changed)))
 	local function tell()
 		--: returns()
-		local all_now = {} --: is(all_now, List(results.Follower(Changed)))
+		local all_now = {} --: is(all_now, List(results.EventListener(Changed)))
 		for follower in pairs(followers) do all_now[#all_now + 1] = follower end
 		for _, follower in ipairs(all_now) do if followers[follower] then follower.on_event({}) end end
 	end
@@ -149,10 +149,10 @@ function M.create_connection_store(opts)
 			told(results.success(fitting({})))
 		end)
 	end, follow = function(follower)
-		--: is(follower, results.Follower(Changed))
+		--: is(follower, results.EventListener(Changed))
 		followers[follower] = true
-		opts.event_loop.schedule(function() if followers[follower] then follower.started({ can_have_missed_events = false }) end end, opts.event_loop.now_ms())
-		return { cancel = function() followers[follower] = nil end, follow_progress = nil }
+		opts.event_loop.schedule(function() if followers[follower] then follower.on_started({ can_have_missed_events = false }) end end, opts.event_loop.now_ms())
+		return { cancel = function() followers[follower] = nil end, subscribe_to_progress = nil }
 	end, remember = function(pair, told)
 		--: is(pair, sound_graph.Pair); is(told, results.ResultCallback(Remembering))
 		return graph.read_graph(function(looked)

@@ -80,7 +80,7 @@ function M.decode_header_value(text)
 			raw = ""
 		end
 		out[#out + 1] = M.to_utf8(between, "")
-		raw, raw_set = raw .. (how:lower() == "b" and hash.from_base64(value) or from_equals((value:gsub("_", " ")))), set
+		raw, raw_set = raw .. (how:lower() == "b" and hash.bytes_from_base64(value) or from_equals((value:gsub("_", " ")))), set
 		at = to + 1
 	end
 	out[#out + 1] = M.to_utf8(raw, raw_set or "")
@@ -161,7 +161,7 @@ local function decoded(body, how)
 	--: is(body, String)
 	--: is(how, String)
 	--: returns(String)
-	if how == "base64" then return hash.from_base64(body) end
+	if how == "base64" then return hash.bytes_from_base64(body) end
 	if how == "quoted-printable" then return from_equals((body:gsub("[ \t]*(\r?\n)", "%1"):gsub("=\r?\n", ""))) end
 	return body
 end
@@ -280,7 +280,7 @@ local function encoded(text)
 		local stop = math.min(at + 44, #text)
 		-- A word has whole characters only.
 		while stop < #text and stop > at and (text:byte(stop + 1) or 0) >= 128 and (text:byte(stop + 1) or 0) < 192 do stop = stop - 1 end
-		out[#out + 1] = "=?utf-8?B?" .. hash.base64(text:sub(at, stop)) .. "?="
+		out[#out + 1] = "=?utf-8?B?" .. hash.base64_from_bytes(text:sub(at, stop)) .. "?="
 		at = stop + 1
 	end
 	return table.concat(out, "\r\n ")
@@ -301,7 +301,7 @@ end
 local function base64_lines(content)
 	--: is(content, String)
 	--: returns(String)
-	return (hash.base64(content):gsub(("."):rep(76), "%0\r\n"))
+	return (hash.base64_from_bytes(content):gsub(("."):rep(76), "%0\r\n"))
 end
 local function parameter(text)
 	--: is(text, String)

@@ -246,7 +246,7 @@ local function changed(self, owner)
 	end
 	if owner == 0 then return tell(nil, nil) end
 	if owner == self.window then
-		return tell(ours and selections.from_here(ours, function(fn) self.o.schedule(fn, self.o.now_ms()) end) or nil, nil)
+		return tell(ours and selections.create_local_offer(ours, function(fn) self.o.schedule(fn, self.o.now_ms()) end) or nil, nil)
 	end
 	get(self, owner, WM_CLASS, false, function(class)
 		-- The name of the instance and that of the program, each with a zero after it.

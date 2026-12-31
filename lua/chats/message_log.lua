@@ -29,7 +29,7 @@ return function(tools, chat, most)
 		end
 		return nil
 	end
-	local running = chat.follow_messages({ started = function() end, interrupted = function() end, on_event = function(happening)
+	local running = chat.follow_messages({ on_started = function() end, on_interrupted = function() end, on_event = function(happening)
 		if happening.discriminator == "said" then
 			last = last + 1
 			all[last] = happening.message

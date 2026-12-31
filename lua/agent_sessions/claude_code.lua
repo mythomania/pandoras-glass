@@ -122,7 +122,7 @@ return function(options)
 	local function attach(program, told)
 		--: is(program, kept_programs.KeptProgram)
 		--: is(told, results.ResultCallback(kept.RunningSession))
-		local note = fields_of((json.read(program.program_note))) or NONE
+		local note = fields_of((json.parse(program.program_note))) or NONE
 		local id, before = text_of(note.session) or program.kept_id, kept.earlier_in(note)
 		local beginning = kept.beginning(tools, program, told)
 		local is_stopping, was_asked_to_end, was_begun, is_there, how_it_is = false, false, false, false, "runs" --: is(how_it_is, kept.HowItIs)
@@ -156,7 +156,7 @@ return function(options)
 			--: is(number, Number)
 			--: is(request, Fields)
 			--: returns(String)
-			return json.write(object({ type = "control_request", request_id = ("%d"):format(number), request = object(request) }))
+			return json.serialize(object({ type = "control_request", request_id = ("%d"):format(number), request = object(request) }))
 		end
 		local own = nil --: is(own, Optional(running.Live))
 		local function reply(request_id, response, hear)
@@ -166,7 +166,7 @@ return function(options)
 			--: returns()
 			say(function()
 				if not questions[request_id] then return nil, NOT_OPEN end
-				return json.write(object({ type = "control_response", response = object({ subtype = "success", request_id = request_id, response = object(response) }) })), nil
+				return json.serialize(object({ type = "control_response", response = object({ subtype = "success", request_id = request_id, response = object(response) }) })), nil
 			end, hear)
 		end
 
@@ -195,7 +195,7 @@ return function(options)
 			local is_wanted = true
 			say(function()
 				if not is_wanted then return nil, "it was stopped" end
-				return json.write(object({ type = "user", message = object({ role = "user", content = text }), parent_tool_use_id = { discriminator = "null" }, uuid = uuid })), nil
+				return json.serialize(object({ type = "user", message = object({ role = "user", content = text }), parent_tool_use_id = { discriminator = "null" }, uuid = uuid })), nil
 			end, function(result)
 				if result.discriminator == "done" or one.is_over then return end
 				one.is_over, sent[uuid] = true, nil
@@ -314,7 +314,7 @@ return function(options)
 			local what, name, input = text_of(request.subtype) or "", text_of(request.tool_name) or "", request.input or object({})
 			if what ~= "can_use_tool" then
 				refusals[#refusals + 1] = request_id
-				return main.add(known.notice({ session = id, id = "question " .. request_id }, "The program asked something that isn't known here, and it was refused: " .. json.write(object(request)), true))
+				return main.add(known.notice({ session = id, id = "question " .. request_id }, "The program asked something that isn't known here, and it was refused: " .. json.serialize(object(request)), true))
 			end
 			local tool_id = text_of(request.tool_use_id) or ""
 			if name == "AskUserQuestion" then
@@ -490,7 +490,7 @@ return function(options)
 		end
 
 		local own_talk_there = talking.new(tools, options.random_bytes, program, { on_kept_message = function(heard)
-			local message, number = fields_of((json.read(heard.message_text, 200))), heard.message_number
+			local message, number = fields_of((json.parse(heard.message_text, 200))), heard.message_number
 			local kind = message and text_of(message.type)
 			if message and heard.written_by == "us" then return hear_own(message, number) end
 			if not message or not kind then return main.add(known.unknown({ session = id, id = ("line %d"):format(number) }, "a broken line", heard.message_text)) end
@@ -503,7 +503,7 @@ return function(options)
 		end, next_due = function(number)
 			if not begins_with then return control(number, { subtype = "initialize" }) end
 			local refused = refusals[1]
-			return refused and json.write(object({ type = "control_response", response = object({ subtype = "error", request_id = refused, error = "This can't be answered here" }) })) or nil
+			return refused and json.serialize(object({ type = "control_response", response = object({ subtype = "error", request_id = refused, error = "This can't be answered here" }) })) or nil
 		end, on_history_replayed = function(lost, is_ended)
 			if lost > 0 then main.lose("the beginning of what was said since the session began to run", ("there was no more room for it (%d messages)"):format(lost)) end
 			if is_ended then return end
@@ -554,7 +554,7 @@ return function(options)
 		if before then kept.note_earlier(note, before) end
 		earlier_of[id] = from.before_it
 		-- By the id of the session, so that two that start the same one at once start it once.
-		return running_ones.start_session_program({ kept_id = KIND .. " " .. id, program_kind = KIND, program_note = json.write_any(object(note)), runs_in_directory = options.works_in, program_path = options.claude_path, program_words = claude.itself.call(given).arguments, program_variables = options.program_environment,
+		return running_ones.start_session_program({ kept_id = KIND .. " " .. id, program_kind = KIND, program_note = json.serialize_surrogateescape(object(note)), runs_in_directory = options.works_in, program_path = options.claude_path, program_words = claude.itself.call(given).arguments, program_variables = options.program_environment,
 			message_framing = "lines", lives_on = true }, told)
 	end
 

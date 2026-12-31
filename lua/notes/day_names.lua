@@ -20,7 +20,7 @@ function M.clock(unix_time, offset_seconds)
 		local day, hour, minute = days.date_and_time_from_clock(math.floor(unix_seconds + offset_seconds(unix_seconds)))
 		return day, hour, minute
 	end, unix_seconds_from_local_time = function(day, hour, minute)
-		local clock = days.clock(day, hour, minute, 0)
+		local clock = days.clock_from_date_and_time(day, hour, minute, 0)
 		-- What it's ahead there is asked at about that time, and then once more.
 		return clock - offset_seconds(clock - offset_seconds(clock))
 	end }
@@ -41,7 +41,7 @@ end
 local function weekday(day)
 	--: is(day, days.Day)
 	--: returns(String)
-	return WEEKDAYS[days.weekday(days.number(day))] or ""
+	return WEEKDAYS[days.weekday_from_day_number(days.day_number_from_day(day))] or ""
 end
 local function ordinal(day)
 	--: is(day, days.Day)
@@ -129,7 +129,7 @@ local function names(format, known, quote)
 			if one.sets == "year" then day.year = number elseif one.sets == "month" then day.month = number else day.day = number end
 		end
 		-- The day of the week has to be right, too.
-		return days.is_real(day) and write(day) == text and day or nil
+		return days.is_valid_day(day) and write(day) == text and day or nil
 	end }, nil
 end
 

@@ -25,7 +25,7 @@ return function(options)
 		local tools, name = options.tools, options.token_header
 		local steps, is_over = results.create_operation_sequence(), false
 		count = count + 1
-		local body = json.write({ discriminator = "object", fields = { jsonrpc = "2.0", id = ("%d"):format(count), method = method, params = params } })
+		local body = json.serialize({ discriminator = "object", fields = { jsonrpc = "2.0", id = ("%d"):format(count), method = method, params = params } })
 		local function finish(result)
 			--: is(result, results.Result(Json))
 			if is_over then return end
@@ -51,7 +51,7 @@ return function(options)
 					token = fresh
 					return go(true)
 				end
-				local worked, read = pcall(function() return json.read(table.concat(parts)) end)
+				local worked, read = pcall(function() return json.parse(table.concat(parts)) end)
 				if not worked then read = nil end
 				local answer = read ~= nil and schema.fields(read) or nil
 				if not answer then return finish(results.failed(("it answered %d without JSON"):format(status))) end

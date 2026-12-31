@@ -13,7 +13,7 @@ local function day_of(text)
 	local year, month, day = text:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)")
 	if not year or not month or not day then return nil end
 	local own = { year = tonumber(year) or 0, month = tonumber(month) or 0, day = tonumber(day) or 0 } --: is(own, days.Day)
-	if own.month < 1 or own.month > 12 or own.day < 1 or own.day > days.in_month(own.year, own.month) then return nil end
+	if own.month < 1 or own.month > 12 or own.day < 1 or own.day > days.get_days_in_month(own.year, own.month) then return nil end
 	return own
 end
 
@@ -25,14 +25,14 @@ local function when_of(from_text, to_text)
 	local first, last = day_of(from_text), day_of(to_text)
 	if not first or not last then return nil end
 	if not from_text:find("T") then
-		if days.number(last) < days.number(first) then last = first end
+		if days.day_number_from_day(last) < days.day_number_from_day(first) then last = first end
 		return { discriminator = "days", first_day = first, last_day = last }
 	end
 	local function clock_of(text, day)
 		--: is(text, String); is(day, days.Day)
 		--: returns(Number)
 		local hour, minute = text:match("T(%d%d):?(%d%d)")
-		return days.clock(day, tonumber(hour or "") or 0, tonumber(minute or "") or 0, 0)
+		return days.clock_from_date_and_time(day, tonumber(hour or "") or 0, tonumber(minute or "") or 0, 0)
 	end
 	-- With seconds and a colon, as RFC 3339 wants it.
 	local function seconds_of(text)

@@ -24,7 +24,7 @@ end
 function texts.SoundLineOptions(value)
 	--: is(value, sound_line.SoundLineOptions)
 	--: returns(String)
-	return call_observer.fields("SoundLineOptions", call_observer.field("channels", call_observer.number_text(value.channels)) .. call_observer.field("delay_ms", call_observer.number_text(value.delay_ms)))
+	return call_observer.format_record("SoundLineOptions", call_observer.format_field("channels", call_observer.text_from_number(value.channels)) .. call_observer.format_field("delay_ms", call_observer.text_from_number(value.delay_ms)))
 end
 
 function kinds.Room(_)
@@ -35,7 +35,7 @@ end
 function texts.Room(value)
 	--: is(value, sound_line.Room)
 	--: returns(String)
-	return call_observer.fields("Room", call_observer.field("samples", call_observer.number_text(value.samples)))
+	return call_observer.format_record("Room", call_observer.format_field("samples", call_observer.text_from_number(value.samples)))
 end
 
 function kinds.Missed(_)
@@ -46,7 +46,7 @@ end
 function texts.Missed(value)
 	--: is(value, sound_line.Missed)
 	--: returns(String)
-	return call_observer.fields("Missed", call_observer.field("lost_samples", call_observer.optional_text(call_observer.number_text)(value.lost_samples)))
+	return call_observer.format_record("Missed", call_observer.format_field("lost_samples", call_observer.create_optional_formatter(call_observer.text_from_number)(value.lost_samples)))
 end
 
 function kinds.Recorded(_)
@@ -57,7 +57,7 @@ end
 function texts.Recorded(value)
 	--: is(value, sound_line.Recorded)
 	--: returns(String)
-	return call_observer.fields("Recorded", call_observer.field("count", call_observer.number_text(value.count)))
+	return call_observer.format_record("Recorded", call_observer.format_field("count", call_observer.text_from_number(value.count)))
 end
 
 function kinds.SoundLineEvent(_)
@@ -93,7 +93,7 @@ function kinds.Line(watcher)
 			samples_per_second = value.samples_per_second,
 			channels = value.channels,
 			has_exclusive_access = value.has_exclusive_access,
-			follow = call_observer.followed_in_part(own_follow, kinds.SoundLineEvent(watcher), watcher.began, function(heard)
+			follow = call_observer.observe_subscription_selectively(own_follow, kinds.SoundLineEvent(watcher), watcher.began, function(heard)
 				local call = { does = "sound_line.Line.follow", on = on(), heard = heard } --: is(call, Line_follow)
 				return call
 			end, function(value) return value.discriminator ~= "room" and value.discriminator ~= "samples" end),
@@ -102,8 +102,8 @@ function kinds.Line(watcher)
 			find_delay_samples = value.find_delay_samples,
 			knows_delay = value.knows_delay,
 			choose_delay = own_choose_delay and function(given, told)
-			local given_noted = call_observer.number.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_choose_delay(call_observer.number.unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.number_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_choose_delay(call_observer.number_wrapper.unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "sound_line.Line.choose_delay", on = on(), given = given_noted, result = result } --: is(call, Line_choose_delay)
 				return call
 			end)(told)
@@ -123,7 +123,7 @@ end
 function texts.Line(value)
 	--: is(value, sound_line.Line)
 	--: returns(String)
-	return call_observer.fields("Line", call_observer.field("samples_per_second", call_observer.number_text(value.samples_per_second)) .. call_observer.field("channels", call_observer.number_text(value.channels)) .. call_observer.field("has_exclusive_access", call_observer.boolean_text(value.has_exclusive_access)))
+	return call_observer.format_record("Line", call_observer.format_field("samples_per_second", call_observer.text_from_number(value.samples_per_second)) .. call_observer.format_field("channels", call_observer.text_from_number(value.channels)) .. call_observer.format_field("has_exclusive_access", call_observer.text_from_boolean(value.has_exclusive_access)))
 end
 function walks.Line(value, visitor)
 	--: is(value, sound_line.Line)
@@ -166,7 +166,7 @@ end
 function texts.SoundLines(value)
 	--: is(value, sound_line.SoundLines)
 	--: returns(String)
-	return call_observer.fields("SoundLines", call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("SoundLines", call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 function walks.SoundLines(value, visitor)
 	--: is(value, sound_line.SoundLines)
@@ -210,13 +210,13 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "sound_line.Line.follow" then
-		return texts.Line(call.on) .. ": follow()" .. call_observer.heard_text(texts.SoundLineEvent)(call.heard)
+		return texts.Line(call.on) .. ": follow()" .. call_observer.create_subscription_event_formatter(texts.SoundLineEvent)(call.heard)
 	elseif call.does == "sound_line.Line.choose_delay" then
-		return texts.Line(call.on) .. ": choose_delay(" .. call_observer.number_text(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Line(call.on) .. ": choose_delay(" .. call_observer.text_from_number(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "sound_line.Line.close" then
 		return texts.Line(call.on) .. ": close" .. "()"
 	else
-		return texts.SoundLines(call.on) .. ": open(" .. texts.SoundLineOptions(call.given) .. ")" .. call_observer.result_text(texts.Line)(call.result)
+		return texts.SoundLines(call.on) .. ": open(" .. texts.SoundLineOptions(call.given) .. ")" .. call_observer.create_result_formatter(texts.Line)(call.result)
 	end
 end
 

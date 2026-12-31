@@ -87,7 +87,7 @@ return function(outside, options)
 	end
 	local function begin(job)
 		job.moment = texts.moment()
-		job.go_on = in_pieces(function(stand_still)
+		job.go_on = create_step_function(function(stand_still)
 			job.pause = function()
 				stand_still()
 			end
@@ -478,7 +478,7 @@ return function(outside, options)
 	-- For a place without origins: an empty list would say that there is no such place, which is only true if there is no name.
 	local function none_for(path, naming, one, still)
 		if not naming or still then
-			return { discriminator = "not now", error_message = path .. " can't be read as it is now, and nothing certain is known about this place", again_in_ms = nil }
+			return { discriminator = "not now", error_message = path .. " can't be read as it is now, and nothing certain is known about this place", retry_after_ms = nil }
 		end
 		return one and results.failed("nobody knows where '" .. one.name .. "' comes from") or results.success({})
 	end
@@ -680,7 +680,7 @@ return function(outside, options)
 			is_own = is_own and not (parts and parts.by_from[origin.from])
 		end
 		if still and wanted[path] and not is_own then
-			return { discriminator = "not now", error_message = path .. " can't be read as it is now, so nobody knows what others use of it", again_in_ms = nil }
+			return { discriminator = "not now", error_message = path .. " can't be read as it is now, so nobody knows what others use of it", retry_after_ms = nil }
 		end
 		local name = one.name
 		local function look_in(other)
@@ -717,7 +717,7 @@ return function(outside, options)
 		for _, other in ipairs(is_own and { path } or texts.paths()) do
 			local why = not is_foreign(other) and look_in(other) or nil
 			if why then
-				return { discriminator = "not now", error_message = why, again_in_ms = nil }
+				return { discriminator = "not now", error_message = why, retry_after_ms = nil }
 			end
 		end
 		table.sort(places, function(a, b)

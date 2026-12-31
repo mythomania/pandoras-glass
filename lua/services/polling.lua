@@ -13,9 +13,9 @@ function M.follow(tools, look, listen, key, follower)
 	--: is(look, Function({ results.ResultCallback(T) }, { results.Operation }))
 	--: is(listen, Function({ Function({}, {}) }, { Function({}, {}) }))
 	--: is(key, Function({ T }, { String }))
-	--: is(follower, results.Follower(T))
+	--: is(follower, results.EventListener(T))
 	--: returns(results.Operation)
-	local steady, is_first, is_stopped, is_looking, wants_more, last = results.steady(follower), true, false, false, false, nil
+	local steady, is_first, is_stopped, is_looking, wants_more, last = results.create_deduplicating_listener(follower), true, false, false, false, nil
 	--: is(last, Optional(String))
 	local own = { running = nil }
 	--: is(own, { running = Optional(results.Operation) })
@@ -32,11 +32,11 @@ function M.follow(tools, look, listen, key, follower)
 			is_looking = false
 			if is_stopped then return end
 			if result.discriminator ~= "done" then
-				steady.interrupted(results.error_message_from_result(result))
+				steady.on_interrupted(results.error_message_from_result(result))
 				last = nil
 				return tools.schedule(look_now, tools.now_ms() + AGAIN_MS)
 			end
-			steady.started({ can_have_missed_events = not is_first })
+			steady.on_started({ can_have_missed_events = not is_first })
 			is_first = false
 			local now = key(result.value)
 			if now ~= last then steady.on_event(result.value) end

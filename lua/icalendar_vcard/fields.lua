@@ -15,18 +15,18 @@
 --   fields.zone(zone) -> the component VTIMEZONE of a Zone, or nil if nobody knows its rule
 local days = require("times.days")
 local json = require("web.json")
-local repeats = require("times.repeats")
-local rules = require("times.rules")
+local repeats = require("times.recurrence")
+local rules = require("times.recurrence_rule_format")
 local schema = require("net.schema")
-local zones = require("times.zones")
+local zones = require("times.time_zones")
 
 local M = {}
 
 --: local Json = json.Json
 --: local Component = schema.Fields
 --: Property = { value = Json, parameters = schema.Fields }
---: DateOrDateTime = { clock = Number, is_day = Boolean, zone = Optional(zones.Zone) }
---: ZonesOf = Function({ String }, { Optional(zones.Zone) })
+--: DateOrDateTime = { clock = Number, is_day = Boolean, zone = Optional(zones.TimeZone) }
+--: ZonesOf = Function({ String }, { Optional(zones.TimeZone) })
 
 local NONE = {}
 --: is(NONE, schema.Fields)
@@ -60,7 +60,7 @@ local function plain(value)
 	--: is(value, Json)
 	--: returns(String)
 	if type(value) == "string" then return value end
-	if type(value) == "number" then return json.number(value) end
+	if type(value) == "number" then return json.serialize_number(value) end
 	local items, parts = schema.items(value), {}
 	--: is(parts, List(String))
 	for _, one in ipairs(items or {}) do parts[#parts + 1] = plain(one) end
@@ -195,11 +195,11 @@ local function clock_of(text)
 	local year, month, day, rest = text:match("^(%d%d%d%d)%-?(%d%d)%-?(%d%d)(.*)$")
 	if not year or not month or not day or not rest then return nil, false, false end
 	local own = { year = tonumber(year) or 0, month = tonumber(month) or 0, day = tonumber(day) or 0 } --: is(own, days.Day)
-	if not days.is_real(own) then return nil, false, false end
-	if rest == "" then return days.clock(own, 0, 0, 0), true, false end
+	if not days.is_valid_day(own) then return nil, false, false end
+	if rest == "" then return days.clock_from_date_and_time(own, 0, 0, 0), true, false end
 	local hour, minute, second, zone = rest:match("^T(%d%d):?(%d%d):?(%d%d)(Z?)$")
 	if not hour or not minute or not second then return nil, false, false end
-	return days.clock(own, tonumber(hour) or 0, tonumber(minute) or 0, math.min(tonumber(second) or 0, 59)), false, zone == "Z"
+	return days.clock_from_date_and_time(own, tonumber(hour) or 0, tonumber(minute) or 0, math.min(tonumber(second) or 0, 59)), false, zone == "Z"
 end
 M.clock_of = clock_of
 
@@ -224,9 +224,9 @@ end
 
 function M.unix_seconds(moment, here)
 	--: is(moment, DateOrDateTime)
-	--: is(here, zones.Zone)
+	--: is(here, zones.TimeZone)
 	--: returns(Number)
-	return zones.unix_seconds(moment.zone or here, moment.clock)
+	return zones.unix_seconds_from_clock(moment.zone or here, moment.clock)
 end
 
 local function offset_of(text)
@@ -252,7 +252,7 @@ end
 local function described(name, component)
 	--: is(name, String)
 	--: is(component, Component)
-	--: returns(Optional(zones.Zone))
+	--: returns(Optional(zones.TimeZone))
 	local parts, first_offset = {}, nil
 	--: is(parts, List(Component)); is(first_offset, Optional(Number))
 	for _, kind in ipairs({ "STANDARD", "DAYLIGHT" }) do for _, one in ipairs(M.list_components(component, kind)) do parts[#parts + 1] = one end end
@@ -271,11 +271,11 @@ local function described(name, component)
 			local start, from, to = clock_of(M.text(one, "DTSTART")), offset_of(M.text(one, "TZOFFSETFROM")), offset_of(M.text(one, "TZOFFSETTO"))
 			if start and from and to then
 				local rule = M.find_property(one, "RRULE")
-				local own = rule and rules.read(M.rule_parts_from_property(rule), function(text)
+				local own = rule and rules.parse(M.rule_parts_from_property(rule), function(text)
 					local clock, _, is_utc = clock_of(text)
 					return clock and is_utc and clock + from or clock
 				end)
-				local clocks = own and repeats.clocks(own, start, start, last) or { start }
+				local clocks = own and repeats.list_occurrence_clocks(own, start, start, last) or { start }
 				for _, extra in ipairs(M.texts(one, "RDATE")) do
 					local clock = clock_of(extra)
 					if clock then clocks[#clocks + 1] = clock end
@@ -291,7 +291,7 @@ local function described(name, component)
 			return a.at < b.at
 		end)
 	end
-	return zones.changing(name, first_offset, function(at)
+	return zones.create_changing_zone(name, first_offset, function(at)
 		--: is(at, Number)
 		if not until_ or at + 86400 >= until_ then fill(at + 5 * 366 * 86400) end
 		local found = nil
@@ -306,10 +306,10 @@ function M.moments(zones_of, calendar)
 	--: is(calendar, Component)
 	--: returns(Function({ Property }, { List(DateOrDateTime) }))
 	local known = {}
-	--: is(known, Map(String, zones.Zone))
+	--: is(known, Map(String, zones.TimeZone))
 	local function zone(name)
 		--: is(name, String)
-		--: returns(Optional(zones.Zone))
+		--: returns(Optional(zones.TimeZone))
 		local own = known[name]
 		-- Some put something before it: "/freeassociation.sourceforge.net/Europe/Berlin".
 		own = own or zones_of(name) or zones_of(name:match("^/.*/([^/]+/[^/]+)$") or "")
@@ -362,7 +362,7 @@ local function offset_text(seconds)
 	return ("%s%02d%02d"):format(seconds < 0 and "-" or "+", math.floor(size / 3600), math.floor(size / 60) % 60)
 end
 function M.zone(zone)
-	--: is(zone, zones.Zone)
+	--: is(zone, zones.TimeZone)
 	--: returns(Optional(Component))
 	local rule = zone.posix_tz_string and zones.parse_posix_tz(zone.posix_tz_string)
 	if not rule then return nil end
@@ -384,19 +384,19 @@ function M.zone(zone)
 		local clock = begins.clock_seconds
 		-- A rule can say 24:00 or later, or a time on the day before: that is another day, which can't be written as an nth weekday any more.
 		if clock < 0 or clock >= 86400 then clock = math.max(0, math.min(86399, clock)) end
-		local weekday = { weekday = begins.weekday, nth = begins.nth } --: is(weekday, repeats.RepeatedDay)
-		local simple = repeats.simple("year", 1)
+		local weekday = { weekday = begins.weekday, nth = begins.nth } --: is(weekday, repeats.RecurrenceWeekday)
+		local simple = repeats.create_rule("year", 1)
 		simple.months, simple.weekdays = { begins.month }, { weekday }
 		-- The first that fits, from 1970 on.
-		local first = repeats.clocks(simple, clock, 86400, 800 * 86400)[1] or clock
+		local first = repeats.list_occurrence_clocks(simple, clock, 86400, 800 * 86400)[1] or clock
 		M.set_property(part, "DTSTART", M.property(M.date_time_text_from_clock(first, false), nil))
 		local words = { FREQ = "YEARLY", BYMONTH = ("%d"):format(begins.month), BYDAY = begins.nth .. (WEEKDAYS[begins.weekday] or "SU") }
 		M.set_property(part, "RRULE", M.property_from_rule_parts(words))
 		return part
 	end
-	local summer = rule.summer
-	if summer then M.put_inner(own, "DAYLIGHT", { half(summer, rule.standard) }) end
-	M.put_inner(own, "STANDARD", { half(rule.standard, summer or rule.standard) })
+	local summer = rule.daylight_time
+	if summer then M.put_inner(own, "DAYLIGHT", { half(summer, rule.standard_time) }) end
+	M.put_inner(own, "STANDARD", { half(rule.standard_time, summer or rule.standard_time) })
 	return own
 end
 function M.property_from_rule_parts(words)

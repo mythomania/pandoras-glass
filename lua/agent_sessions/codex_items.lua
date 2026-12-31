@@ -139,7 +139,7 @@ function M.parse_tool_item(item, find_session)
 		if name ~= "id" and name ~= "type" and name ~= "status" and name ~= "result" and name ~= "error" and not name:find("[aA]t_?[mM]s$") then given[name] = value end
 	end
 	local server = text_of(item.server) or text_of(item.namespace)
-	return { discriminator = "other", name = tool ~= "" and (server and server .. "." or "") .. tool or text_of(item.type) or kind, given = json.write(item.arguments or { discriminator = "object", fields = given }) }
+	return { discriminator = "other", name = tool ~= "" and (server and server .. "." or "") .. tool or text_of(item.type) or kind, given = json.serialize(item.arguments or { discriminator = "object", fields = given }) }
 end
 
 local HOW = { inprogress = "running", completed = "done", failed = "failed", declined = "refused", interrupted = "stopped" }
@@ -164,15 +164,15 @@ function M.entry(known, id, item, find_session)
 	end
 	if kind == "contextcompaction" then return known.notice(id, "What was said before was summed up for the agent", false) end
 	local does = M.parse_tool_item(item, find_session)
-	if not does then return known.unknown(id, text_of(item.type) or "", json.write({ discriminator = "object", fields = item })) end
+	if not does then return known.unknown(id, text_of(item.type) or "", json.serialize({ discriminator = "object", fields = item })) end
 	local status = (text_of(item.status) or ""):lower():gsub("_", "")
 	local how = HOW[status] or (status == "" and "done" or "unknown")
 	local code = number_of(either(item, "exitCode", "exit_code"))
 	if code and code ~= 0 and how == "done" then how = "failed" end
 	local result = text_of(either(item, "aggregatedOutput", "aggregated_output")) or text_of(item.stdout)
 	local failure, answer = fields_of(item.error), item.result
-	if failure then result = text_of(failure.message) or json.write({ discriminator = "object", fields = failure })
-	elseif not result and (fields_of(answer) or items_of(answer)) then result = json.write(answer or "") end
+	if failure then result = text_of(failure.message) or json.serialize({ discriminator = "object", fields = failure })
+	elseif not result and (fields_of(answer) or items_of(answer)) then result = json.serialize(answer or "") end
 	return known.action(id, does, how, result)
 end
 
@@ -212,10 +212,10 @@ function M.of_call(name, arguments, directory)
 	--: is(directory, Optional(String))
 	--: returns(sessions.Doing)
 	if name == "apply_patch" then
-		local own = fields_of((json.read(arguments, 200)))
+		local own = fields_of((json.parse(arguments, 200)))
 		return { discriminator = "changes", files = M.files_of_patch(own and text_of(own.input) or arguments) }
 	end
-	local own = fields_of((json.read(arguments, 200))) or NONE
+	local own = fields_of((json.parse(arguments, 200))) or NONE
 	local command = own.command or own.cmd
 	if (name == "shell" or name == "shell_command" or name == "exec_command" or name == "container.exec") and command ~= nil then return { discriminator = "runs", command = in_words(command), directory = text_of(own.workdir) or directory } end
 	if name == "spawn_agent" then return { discriminator = "delegates", task = text_of(own.message) or "" } end

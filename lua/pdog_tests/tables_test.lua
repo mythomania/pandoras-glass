@@ -373,7 +373,7 @@ function CHECKS.beside_it_until_saved(world, own, eq)
 	local whole = said(now)
 	if own.anywhere then eq(now[row_with(now, "n0005") and #now].values[1], "n0020", "the new ones are where they were put") end
 	local saved = changed:serialize_state()
-	saved = require("web.json").read(require("web.json").write(saved))
+	saved = require("web.json").parse(require("web.json").serialize(saved))
 	eq(#changed.done, own.removes and 4 or 3, "steps")
 	while changed:can(false) do changed:undo_or_redo(false) end
 	eq(said(all()), before, "all taken back")

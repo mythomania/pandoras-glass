@@ -220,13 +220,13 @@ local function compared_all(pages, families)
 	local directory = support.directory()
 	directory.write("fonts.conf", configured(directory.path .. "/cache", families))
 	local quoted = {}
-	for i, one in ipairs(pages) do quoted[i] = '{"html":' .. json.text(one.html) .. ',"width":' .. one.width .. "}" end
+	for i, one in ipairs(pages) do quoted[i] = '{"html":' .. json.serialize_text(one.html) .. ',"width":' .. one.width .. "}" end
 	directory.write("pages.json", "[" .. table.concat(quoted, ",") .. "]")
 	local went_well, printed = support.run(300, "env", "FONTCONFIG_FILE=" .. directory.path .. "/fonts.conf", bun, support.root .. "/data/tests/pages/placed.mjs", browser, directory.path)
 	local said = went_well and directory.read("places.json") or "[]"
 	directory.remove()
 	assert(went_well, printed)
-	local theirs = plain(assert(json.read(said)))
+	local theirs = plain(assert(json.parse(said)))
 	support.eq(#theirs, #pages, "the pages that Chromium read")
 	local out = {}
 	for i, one in ipairs(pages) do

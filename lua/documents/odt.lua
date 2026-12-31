@@ -7,7 +7,7 @@
 local archives = require("documents.archive")
 local dates = require("documents.timestamps")
 local documents = require("documents.document")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local results = require("results")
 local source = require("documents.source_mapped_document")
 local tags = require("documents.source_mapped_xml")
@@ -492,7 +492,7 @@ local function place_of(ids)
 		--: is(part, Number); is(address, String)
 		local name = address:match("^#(.+)$")
 		if not name then return nil, nil end
-		name = percent.decoded(name)
+		name = percent.decode(name)
 		if not ids[name] then name = name:gsub("^[%d.]+%s*", "") end
 		return part, name
 	end
@@ -523,9 +523,9 @@ function M.reader(tools)
 				local got = read_or_why.reading
 				if not got then return told(results.failed("it isn't a readable OpenDocument text: " .. (read_or_why.why or ""))) end
 				local document = { format = M.FORMAT, content = original.content, title = got.title, author_names = got.author_names, blocks = got.blocks, change = nil, suggest = nil, read_picture = function(picture, heard)
-					return archive.read(percent.decoded(picture.address), heard)
+					return archive.read(percent.decode(picture.address), heard)
 				end, find_in_source = nil, link_targets = source.find_link_targets(got, place_of(got.ids[1] or {})) } --: is(document, documents.Document)
-				told(results.with_losses(document, none))
+				told(results.success_with_data_losses(document, none))
 			end
 			local wanted = { "META-INF/manifest.xml", "content.xml", "styles.xml", "meta.xml" } --: is(wanted, List(String))
 			local function read_next(number)

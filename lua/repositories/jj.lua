@@ -23,7 +23,7 @@ local times = require("services.times")
 local words = require("commands.argument_list")
 
 --: Author = { name = String, address = String }
---: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, folder = folders.Folder, author = Author, git_path = Optional(String), ssh = Optional(git_login.Ssh) }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, folder = folders.Folder, author = Author, git_path = Optional(String), ssh = Optional(git_login.Ssh) }
 --: local Steps = results.OperationSequence
 --: Bookmark = { name = String, source = Optional(String), id = Optional(String) }
 -- What was last done, which can be more than one operation of jj: the operation before it and the last of it, and what the current branch was.
@@ -49,7 +49,7 @@ local function read_lines(output)
 	--: is(all, List(schema.Fields))
 	for line in output:gmatch("[^\n]+") do
 		--: is(line, String)
-		local fields = schema.fields((json.read(line)))
+		local fields = schema.fields((json.parse(line)))
 		if not fields then return nil end
 		all[#all + 1] = fields
 	end
@@ -83,11 +83,11 @@ return function(options)
 	local function common(call)
 		--: is(call, words.Call)
 		--: returns(words.Call)
-		local all = { words.raw("--no-pager"), words.raw("--color=never") }
+		local all = { words.create_raw_argument("--no-pager"), words.create_raw_argument("--color=never") }
 		--: is(all, List(words.Argument))
 		local git_path = options.git_path
-		if git_path then all[#all + 1] = words.raw("--config=git.executable-path=" .. quoted(git_path)) end
-		local with = words.call(call.program, call.arguments, all)
+		if git_path then all[#all + 1] = words.create_raw_argument("--config=git.executable-path=" .. quoted(git_path)) end
+		local with = words.create_call(call.program, call.arguments, all)
 		for _, place in ipairs(call.path_capabilities) do with.path_capabilities[#with.path_capabilities + 1] = place end
 		return with
 	end
@@ -192,7 +192,7 @@ return function(options)
 			--: is(name, String); is(told, Function({ Optional(String) }, {}))
 			--: returns()
 			look(steps, jj.config_list.call({ jj.config_list.repo(), jj.config_list.template("value"), jj.config_list.text(name) }), fail, function(output)
-				local value = json.read(output)
+				local value = json.parse(output)
 				told(type(value) == "string" and value or nil)
 			end)
 		end
@@ -377,7 +377,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(call, words.Call)
 		--: is(source, repositories.NewSource)
-		--: is(login, Optional(results.Login))
+		--: is(login, Optional(results.Credentials))
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Optional(String) }, {}))
 		--: returns()
@@ -474,7 +474,7 @@ return function(options)
 				--: is(all, List(repositories.Line)); is(parts, List(String))
 				for part in output:gmatch("[^\n]+") do parts[#parts + 1] = part end
 				for i = 1, #parts - 2, 3 do
-					local author, description, content = schema.fields((json.read(parts[i] or ""))), schema.text((json.read(parts[i + 1] or ""))), json.read(parts[i + 2] or "")
+					local author, description, content = schema.fields((json.parse(parts[i] or ""))), schema.text((json.parse(parts[i + 1] or ""))), json.parse(parts[i + 2] or "")
 					if not author then return fail(results.failed("jj told something else than who wrote the lines")) end
 					local text = schema.text(content) or ""
 					-- It tells bytes, each as a number.

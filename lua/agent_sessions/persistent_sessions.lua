@@ -202,7 +202,7 @@ function M.new(tools, programs, kind, directory, attach)
 			steps.operation.cancel()
 			told(result)
 		end
-		steps.set_current_operation(programs.follow_programs({ started = function() end, interrupted = function(why) finish({ discriminator = "not now", error_message = why }) end, on_event = function(all)
+		steps.set_current_operation(programs.follow_programs({ on_started = function() end, on_interrupted = function(why) finish({ discriminator = "not now", error_message = why }) end, on_event = function(all)
 			local ours, there = {}, {}
 			--: is(ours, List(KeptProgram)); is(there, Set(String))
 			for _, one in ipairs(all) do

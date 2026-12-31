@@ -36,7 +36,7 @@ function M.ask(runner, steps, call, source, login, fail, next_)
 	--: is(steps, results.OperationSequence)
 	--: is(call, words.Call)
 	--: is(source, repositories.NewSource)
-	--: is(login, Optional(results.Login))
+	--: is(login, Optional(results.Credentials))
 	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ Optional(String) }, {}))
 	--: returns()
@@ -46,7 +46,7 @@ function M.ask(runner, steps, call, source, login, fail, next_)
 		local url = source.address
 		if not url:find("^https?://") then return fail(results.failed("there is no way to log in at " .. url)) end
 		-- Others can see the words of a command, but not its environment. The header would go along to wherever the server sends it.
-		environment = { "GIT_CONFIG_COUNT=2", "GIT_CONFIG_KEY_0=http." .. url .. ".extraHeader", "GIT_CONFIG_VALUE_0=Authorization: Basic " .. hash.base64(login.user_name .. ":" .. login.password),
+		environment = { "GIT_CONFIG_COUNT=2", "GIT_CONFIG_KEY_0=http." .. url .. ".extraHeader", "GIT_CONFIG_VALUE_0=Authorization: Basic " .. hash.base64_from_bytes(login.user_name .. ":" .. login.password),
 			"GIT_CONFIG_KEY_1=http.followRedirects", "GIT_CONFIG_VALUE_1=false" }
 	end
 	running.ask(runner, steps, call, { has_side_effects = true, environment = environment, network = true }, function(trouble)
@@ -54,7 +54,7 @@ function M.ask(runner, steps, call, source, login, fail, next_)
 		local for_what = why:match("could not read Username for '([^\n]-)'") or why:match("could not read Password for '([^\n]-)'") or why:match("Authentication failed for '([^\n]-)'")
 		if for_what then return next_(for_what) end
 		-- What git says when it reaches nobody, over HTTP and over SSH.
-		if why:find("Failed to connect to", 1, true) or why:find("ould not resolve host", 1, true) or why:find("ssh: connect to host", 1, true) then return fail({ discriminator = "not now", error_message = why, again_in_ms = nil }) end
+		if why:find("Failed to connect to", 1, true) or why:find("ould not resolve host", 1, true) or why:find("ssh: connect to host", 1, true) then return fail({ discriminator = "not now", error_message = why, retry_after_ms = nil }) end
 		if why:find("unexpected disconnect", 1, true) or why:find("hung up unexpectedly", 1, true) then return fail({ discriminator = "unclear", error_message = why }) end
 		fail(trouble)
 	end, function() next_(nil) end)

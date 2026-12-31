@@ -73,7 +73,7 @@ function M.new(o)
 			o.schedule(tell, o.now_ms() + GATHER_MS)
 		end
 		if is_new then
-			folder.running = o.resource_client.follow(path and at_path and at_path(path) or folder_at, "follow_changes", function(heard)
+			folder.running = o.resource_client.follow(path and at_path and at_path(path) or folder_at, "subscribe_to_changes", function(heard)
 				if heard.discriminator == "started" then
 					local waiting = folder.waiting
 					folder.is_begun, folder.waiting = true, {}
@@ -83,7 +83,7 @@ function M.new(o)
 					folder.is_begun = false
 					changed(ANY)
 				else
-					local one = json.read_any(heard.value)
+					local one = json.parse_surrogateescape(heard.value)
 					changed(type(one) == "string" and one or ANY)
 				end
 			end)

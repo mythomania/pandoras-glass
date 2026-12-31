@@ -1,4 +1,4 @@
--- A lens across all windows of this program, on desktops that tell where those are (window.desktop_window_positions) and let a program pin something to the screen (window.pinning). Elsewhere it stays inside of one window (lens.window_lens).
+-- A lens across all windows of this program, on desktops that tell where those are (window.desktop_window_positions) and let a program pin something to the screen (window.window_role). Elsewhere it stays inside of one window (lens.window_lens).
 --
 --   over_windows({ windows, stands, person, now_ms, wake, log, own }, kind) -> Tool: run(inside) opens it over that window, or closes it if it's open. own(): as lens.window_lens has it
 --
@@ -11,7 +11,7 @@ local elements = require("ui.elements")
 local in_window = require("lens.window_lens")
 local keeping = require("ui.persistent_state")
 local lenses = require("lens.lens")
-local places = require("window.pinning")
+local places = require("window.window_role")
 local popups = require("window.popup")
 local regions = require("draw.region")
 local shows = require("ui.window")
@@ -20,7 +20,7 @@ local windows = require("window.window")
 
 local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, math.min
 
---: local Screen = standings.Screen
+--: local Screen = standings.DesktopScreen
 --: local Stand = standings.DesktopWindow
 --: local Standing = standings.DesktopSnapshot
 --: Options = { windows = shows.Windows, get_desktop_window_service = Function({}, { Optional(standings.DesktopWindowService) }), person = elements.Person, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Number }, {}), log = Function({ String }, {}), get_lens_options = Function({}, { lenses.LensOptions }) }
@@ -107,7 +107,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 	-- The pointer. from_x, from_y: where the lens is held, from its center, while it's dragged. target: the window that has the pointer through the lens. held: how many buttons are down on that.
 	-- press: which gaps count while a button is held, where that is so. at_x, at_y: where it is. cursor: the lens's own, nil: the target's
 	local from_x, from_y, target, held, press, origin, at_x, at_y, cursor = nil, 0, nil, 0, nil, nil, 0, 0, "default"
-	--: is(from_x, Optional(Number)); is(from_y, Number); is(target, Optional(Target)); is(held, Number); is(press, Optional(windows.Origin)); is(origin, Optional(windows.Origin)); is(cursor, Optional(String))
+	--: is(from_x, Optional(Number)); is(from_y, Number); is(target, Optional(Target)); is(held, Number); is(press, Optional(windows.PinnedWindowOrigin)); is(origin, Optional(windows.PinnedWindowOrigin)); is(cursor, Optional(String))
 
 	local function stale(dirty)
 		--: is(dirty, Optional(Stand))
@@ -155,7 +155,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			local inside = mine_of(stand)
 			local boxes = {} --: is(boxes, List(Stand))
 			if inside then
-				for _, one in ipairs(desktop.popups_above and {} or inside.win:popups_shown()) do
+				for _, one in ipairs(desktop.has_popups_above_pinned_windows and {} or inside.win:list_visible_popups()) do
 					local box = { tag = nil, x = stand.x + one.box.x, y = stand.y + one.box.y, w = one.box.w, h = one.box.h } --: is(box, Stand)
 					if is_reached(box) then
 						local before = above[#over + 1]
@@ -255,12 +255,12 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			return { max(0, floor((x - r) * s) - 1), max(0, floor((y - r) * s) - 1), min(win.w, ceil((x + r) * s) + 1), min(win.h, ceil((y + r) * s) + 1) }
 		end
 		local overlay = { uses_pointer = false, on_unhandled_key = function(e)
-			--: is(e, windows.Key)
+			--: is(e, windows.KeyPressEvent)
 			if e.key ~= "escape" then return false end
 			close()
 			return true
 		end, cursor = function(wanted) return wanted end, event = function(e)
-			--: is(e, windows.Event)
+			--: is(e, windows.WindowEvent)
 			-- In a window that it isn't over, only when nothing there has a use for the key.
 			if not hole.is_in or e.discriminator ~= "key" or not lenses.is_closed_by(e, inside.win) then return e end
 			close()
@@ -341,7 +341,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 	local function begins(screen)
 		--: is(screen, Screen)
 		--: returns(Number, Number)
-		if desktop.animates_gaps then return screen.x, screen.y end
+		if desktop.animates_gap_changes then return screen.x, screen.y end
 		return corner()
 	end
 
@@ -403,7 +403,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			end
 		end
 		pane.count, pane.x, pane.y, pane.at_x, pane.at_y, pane.dirty, pane.is_stale = lens.count, x, y, at_x, at_y, {}, false
-		win:shift(x - screen.x, y - screen.y)
+		win:set_pinned_gaps(x - screen.x, y - screen.y)
 		local rects, text = taken(pane)
 		if text ~= pane.taken then
 			pane.taken = text
@@ -484,7 +484,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		moved()
 	end
 	local function button(e)
-		--: is(e, windows.PointerButton)
+		--: is(e, windows.PointerButtonEvent)
 		--: returns()
 		local part, to = lens:part_at(at_x, at_y), target
 		if from_x then
@@ -512,7 +512,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		if e.is_pressed then
 			if held == 0 then
 				if desktop.has_press_relative_pointer_positions then press = origin end
-				desktop.focus(to.tag, at_x, at_y)
+				desktop.focus_window(to.tag, at_x, at_y)
 			end
 			held = held + 1
 		elseif held == 0 then return end
@@ -527,8 +527,8 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		end
 	end
 	local function event(pane, win, e)
-		--: is(pane, Pane); is(win, windows.Window); is(e, windows.Event)
-		--: returns(Optional(windows.Event))
+		--: is(pane, Pane); is(win, windows.Window); is(e, windows.WindowEvent)
+		--: returns(Optional(windows.WindowEvent))
 		-- Its window gets what had already come before it closes.
 		if is_over then return e end
 		if e.discriminator == "pointer_move" then
@@ -602,14 +602,14 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		local gx, gy = begins(screen)
 		local at_x, at_y = corner()
 		local w, h = side, side
-		if desktop.animates_gaps then w, h = screen.w, screen.h end
+		if desktop.animates_gap_changes then w, h = screen.w, screen.h end
 		local new = { screen = screen, opened = nil, inside = nil, x = gx, y = gy, at_x = at_x, at_y = at_y, dirty = {}, count = -1, taken = "", is_stale = true } --: is(new, Pane)
 		local name = screen.name
 		panes[name] = new
 		local pane = panes[name]
 		local where = { discriminator = "pinned", level = "above all", edges = { top = true, right = false, bottom = false, left = true }, gaps = { top = gy - screen.y, right = 0, bottom = 0, left = gx - screen.x },
-			width = w, height = h, room = { discriminator = "ignores" }, screen = screen.name, keyboard = "never" }
-		--: is(where, places.Pinned)
+			width = w, height = h, reserved_space_mode = { discriminator = "ignores" }, screen = screen.name, keyboard_focus_mode = "never" }
+		--: is(where, places.PinnedWindow)
 		local opened, why = o.windows:open({ title = kind.label, person = o.person, ui_state = keeping.new(nil), bare = true, size = function() return w, h end, min_w = 1, min_h = 1, frame = function(root) return root end,
 			paused = function() end, log = o.log, root = empty, on_closed = function()
 				panes[screen.name] = nil
@@ -633,7 +633,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 
 	-- While it's dragged, whether the pointer is where the lens thinks it is.
 	local function look_at_pointer()
-		local ask = desktop.pointer
+		local ask = desktop.read_pointer_position
 		if not ask or not from_x then return end
 		local before_x, before_y = at_x, at_y
 		ask(function(x, y)
@@ -695,7 +695,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 	return close
 end
 
-local PINNED = { discriminator = "pinned", level = "above all", edges = { top = true, right = false, bottom = false, left = true }, room = { discriminator = "ignores" }, keyboard = "never" } --: is(PINNED, places.Pinned)
+local PINNED = { discriminator = "pinned", level = "above all", edges = { top = true, right = false, bottom = false, left = true }, reserved_space_mode = { discriminator = "ignores" }, keyboard_focus_mode = "never" } --: is(PINNED, places.PinnedWindow)
 
 return function(o, kind)
 	--: is(o, Options); is(kind, lenses.LensType)

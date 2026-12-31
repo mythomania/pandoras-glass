@@ -27,7 +27,7 @@ end
 function M.text(name, value)
 	--: is(name, String); is(value, String)
 	--: returns(Entry)
-	return { name = name, source = json.text(bytes.text(value)), entries = nil }
+	return { name = name, source = json.serialize_text(bytes.text(value)), entries = nil }
 end
 
 function M.group(name, entries)
@@ -73,7 +73,7 @@ function M.json_of(text)
 	--: is(text, String)
 	--: returns(Optional(String))
 	text = without_nan(bytes.text(text))
-	return json.read(text) ~= nil and text or nil
+	return json.parse(text) ~= nil and text or nil
 end
 
 function M.value(name, text)
@@ -87,7 +87,7 @@ function M.find_text(entries, name)
 	--: is(entries, List(Entry)); is(name, String)
 	--: returns(Optional(String))
 	for _, one in ipairs(entries) do
-		local own = one.name == name and one.source and json.read(one.source)
+		local own = one.name == name and one.source and json.parse(one.source)
 		if type(own) == "string" then return own end
 	end
 	return nil
@@ -112,7 +112,7 @@ local function write(entries, indent)
 			name = own_name .. " (" .. count .. ")"
 		end
 		taken[name] = true
-		out[i] = indent .. INDENT .. json.text(name) .. ": " .. (inside and write(inside, indent .. INDENT) or one.source or "null")
+		out[i] = indent .. INDENT .. json.serialize_text(name) .. ": " .. (inside and write(inside, indent .. INDENT) or one.source or "null")
 	end
 	return "{\n" .. table.concat(out, ",\n") .. "\n" .. indent .. "}"
 end

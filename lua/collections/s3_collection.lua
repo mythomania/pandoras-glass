@@ -70,7 +70,7 @@ return function(options)
 		local of_key = {} --: is(of_key, List(property.Condition))
 		for _, one in ipairs(conditions) do if name_of(one) == key_property then of_key[#of_key + 1] = one end end
 		return collections.filter(function(listed)
-			return list(function(key) return property.fits({ { discriminator = "text", name = key_property, text = key } }, of_key) == true end, nil, listed)
+			return list(function(key) return property.matches_conditions({ { discriminator = "text", name = key_property, text = key } }, of_key) == true end, nil, listed)
 		end, conditions, told)
 	end, add_file = function(file, told)
 		local wanted, why = placed(file.properties)
@@ -78,7 +78,7 @@ return function(options)
 		local steps, key = results.create_operation_sequence(), wanted.key
 		objects.write(steps, key, key, file.content, nil, wanted.about, making(key), told)
 		return steps.operation
-	end, add_file_in_pieces = function(properties, told)
+	end, add_file_in_chunks = function(properties, told)
 		local wanted, why = placed(properties)
 		if not wanted then return results.deliver_later(tools, told, results.failed(why or "")) end
 		return objects.beginning(wanted.key, wanted.key, nil, wanted.about, making(wanted.key))(told)

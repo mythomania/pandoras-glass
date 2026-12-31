@@ -26,7 +26,7 @@ end
 
 local function list(world, own)
 	local all = world.value(own.tasks.list_tasks)
-	eq(#all.losses, 0)
+	eq(#all.data_losses, 0)
 	return all.value
 end
 local function add(world, own, task) return world.value(function(told) return own.tasks.add_task(task, told) end) end
@@ -104,9 +104,9 @@ function CHECKS.all_that_a_task_can_have(world, own)
 end
 
 function CHECKS.following(world, own)
-	if not own.tasks.follow_changes then return end
+	if not own.tasks.subscribe_to_changes then return end
 	local heard, is_started = {}, false
-	local running = own.tasks.follow_changes({ started = function() is_started = true end, interrupted = function() end, on_event = function(happening) heard[#heard + 1] = happening.discriminator .. " " .. happening.task.title end })
+	local running = own.tasks.subscribe_to_changes({ on_started = function() is_started = true end, on_interrupted = function() end, on_event = function(happening) heard[#heard + 1] = happening.discriminator .. " " .. happening.task.title end })
 	world.run(function() return is_started end)
 	local task = add(world, own, tasks.new("A"))
 	world.run(function() return heard[1] end)
@@ -136,8 +136,8 @@ function tests.what_cannot_be_read_is_told()
 	for _, words in ipairs({ "whole", "nothing like it" }) do
 		local found = world.value(function(told) return findable.find_items(property.conditions_from_search_text(words), told) end)
 		eq(#found.items, words == "whole" and 1 or 0)
-		eq(#found.losses, 1)
-		assert(found.losses[1].lost_item_description:find("broken", 1, true), found.losses[1].lost_item_description)
+		eq(#found.data_losses, 1)
+		assert(found.data_losses[1].lost_item_description:find("broken", 1, true), found.data_losses[1].lost_item_description)
 	end
 	-- In one file it can't be known what is missing, and to write it anew would take that away for good.
 	own = IMPLS.in_a_file(world)

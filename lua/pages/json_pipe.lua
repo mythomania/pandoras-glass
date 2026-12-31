@@ -18,7 +18,7 @@ local M = {}
 --: local Json = json.Json
 --: Fields = Map(String, Json)
 --: Told = Function({ Optional(Json), Optional(String) }, {})
---: Options = { program = commands.Program, place = places.Place, environment = List(String) }
+--: Options = { program = commands.Program, place = places.PathCapability, environment = List(String) }
 --: Hearing = { heard = Function({ Json }, {}), ended = Function({ String }, {}) }
 --: Asked = { ask = Function({ String, Fields, Fields, Told }, {}), stop = Function({}, {}) }
 
@@ -77,12 +77,12 @@ function M.start(options, arguments, hearing)
 	local waiting, count, said, parts = {}, 0, "", {}
 	--: is(waiting, Map(Number, Told)); is(parts, List(String))
 	local list = {} --: is(list, List(words.Argument))
-	for _, one in ipairs(arguments) do list[#list + 1] = words.raw(one) end
+	for _, one in ipairs(arguments) do list[#list + 1] = words.create_raw_argument(one) end
 
 	local function hear(text)
 		--: is(text, String)
 		--: returns()
-		local message = json.read(text, DEEPEST)
+		local message = json.parse(text, DEEPEST)
 		if not message then return end
 		local id = M.number(message, "id")
 		local told = id and waiting[id]
@@ -91,8 +91,8 @@ function M.start(options, arguments, hearing)
 		local why = M.text(message, "error", "message")
 		if why then told(nil, why) else told(M.find_nested_value(message, "result") or M.object({})) end
 	end
-	local run, why = options.program:run(words.call(options.program.name, {}, list), { directory = options.place, environment = options.environment, input = true, on_pipes_of_its_own = true, network = nil, notes_files = nil }, {
-		output = function(bytes)
+	local run, why = options.program:run(words.create_call(options.program.name, {}, list), { process_working_directory = options.place, environment = options.environment, accepts_input = true, uses_separate_pipes = true, allows_network = nil, records_file_changes = nil }, {
+		on_output = function(bytes)
 			local from = 1
 			while true do
 				local stop = bytes:find("\0", from, true)
@@ -108,7 +108,7 @@ function M.start(options, arguments, hearing)
 		on_exit = function(ending)
 			waiting = {}
 			local last = said:match("([^\n]+)%s*$")
-			hearing.ended((ending.signal and "ended by signal " .. ending.signal or "ended with " .. (ending.code or 0)) .. (last and ": " .. last or ""))
+			hearing.ended((ending.termination_signal and "ended by signal " .. ending.termination_signal or "ended with " .. (ending.process_exit_code or 0)) .. (last and ": " .. last or ""))
 		end })
 	if not run then return nil, why end
 	local own = run
@@ -119,7 +119,7 @@ function M.start(options, arguments, hearing)
 		waiting[count] = told
 		local message = { id = count, method = method, params = M.object(params) } --: is(message, Fields)
 		for name, value in pairs(more) do message[name] = value end
-		own:write(json.write(M.object(message)) .. "\0")
+		own:write(json.serialize(M.object(message)) .. "\0")
 	end
 	return { ask = ask, stop = function() own:stop() end }
 end

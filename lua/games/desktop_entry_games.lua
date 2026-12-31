@@ -13,7 +13,7 @@ local game_launcher = require("games.game_launcher")
 -- default_working_directory: For entries without a Path key, and for those where find_path_capability returns nil.
 -- find_path_capability(path): Returns the capability for the directory in an entry's Path key, or nil.
 -- preferred_languages: For names and descriptions, in order of preference, as in the keys of .desktop files: "de" for "Name[de]".
---: DesktopEntryGamesOptions = { event_loop = results.EventLoop, launcher = game_launcher.GameLauncher, desktop_entry_folders = List(folders.Folder), find_program = Function({ String }, { Optional(String) }), default_working_directory = path_capabilities.Place, find_path_capability = Function({ String }, { Optional(path_capabilities.Place) }), preferred_languages = List(String) }
+--: DesktopEntryGamesOptions = { event_loop = results.EventLoop, launcher = game_launcher.GameLauncher, desktop_entry_folders = List(folders.Folder), find_program = Function({ String }, { Optional(String) }), default_working_directory = path_capabilities.PathCapability, find_path_capability = Function({ String }, { Optional(path_capabilities.PathCapability) }), preferred_languages = List(String) }
 
 local read_desktop_entry, parse_exec = desktop_entry.read, desktop_entry.parse_exec_without_field_codes
 
@@ -67,7 +67,7 @@ local function create_desktop_entry_library(options)
 			--: returns()
 			folder_index = folder_index + 1
 			local folder = options.desktop_entry_folders[folder_index]
-			if not folder then return callback(results.with_losses(library_entries, data_losses)) end
+			if not folder then return callback(results.success_with_data_losses(library_entries, data_losses)) end
 			operation_sequence.set_current_operation(results.list_all(folder.list, function(list_result)
 				--: is(list_result, results.Result(List(folders.Entry)))
 				if list_result.discriminator ~= "done" then
@@ -75,7 +75,7 @@ local function create_desktop_entry_library(options)
 					return read_next_folder()
 				end
 				local desktop_files = {}
-				--: is(desktop_files, List(folders.PlacedFile))
+				--: is(desktop_files, List(folders.FileEntry))
 				for _, folder_entry in ipairs(list_result.value) do if folder_entry.discriminator == "file" then if folder_entry.name:find("%.desktop$") and not seen_file_names[folder_entry.name] then desktop_files[#desktop_files + 1] = folder_entry end else continue end end
 				local function read_next_file()
 					--: returns()

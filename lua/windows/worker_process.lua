@@ -2,7 +2,7 @@
 --
 --   companions.new({ c, memory, turns, root, now_ms }) -> start; as windows.system has them
 --   companions.inside(c, memory, root) -> an Inside; root: as windows.system has it
-local companions = require("worker_process")
+local worker_processes = require("worker_process")
 local files_of = require("windows.files")
 local folders = require("folders.disk_folder")
 local memories = require("bind.memory")
@@ -78,7 +78,7 @@ function M.new(opts)
 		end)
 		return setmetatable({ program = program, is_open = true }, Other), nil
 	end
-	--: is(start, companions.StartWorkerProcess)
+	--: is(start, worker_processes.StartWorkerProcess)
 	return start
 end
 
@@ -116,11 +116,11 @@ function M.inside(c, memory, root)
 	local start = M.new({ c = c, memory = memory, turns = turns, root = root, now_ms = c.win_now_ms, log = function(_) end })
 	local context = { disk_folders = function(is_low)
 		--: is(is_low, Boolean)
-		local disk = folders({ is_low = is_low, start = start, schedule = turns.wake, now_ms = c.win_now_ms, watch = watching({ c = c, memory = memory, turns = turns }) })
+		local disk = folders({ is_low_priority = is_low, start = start, schedule = turns.wake, now_ms = c.win_now_ms, watch = watching({ c = c, memory = memory, turns = turns }) })
 		return { get_folder = disk.get_folder, close = disk.close }
 	end, lower_priority = function() end, memory = memory, files = files.on_disk, random = files.random, now_ms = c.win_now_ms, unix_time = c.win_unix_time, wait = turns.wait, schedule = turns.wake,
 		parent = setmetatable({ reads = reads, writes = writes }, Parent) }
-	--: is(context, companions.WorkerContext)
+	--: is(context, worker_processes.WorkerContext)
 	return context
 end
 

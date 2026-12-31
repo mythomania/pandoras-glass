@@ -134,7 +134,7 @@ function ListSettings.read(at, kind)
 		return declared.text({ discriminator = "text", choices = among }, function(text) return is_among[text] == true or text:find("^set_%S+$") ~= nil end, "one of " .. table.concat(among, ", ") .. ", or set_ and the name of a property")
 	end
 	local parts = list(part(ids)) --: is(parts, declared.ValueType(List(String)))
-	local sort, layout, wide, preview_wide = kind.sort, kind.layout, json.read(kind.layout.preview_wide or ""), 320
+	local sort, layout, wide, preview_wide = kind.sort, kind.layout, json.parse(kind.layout.preview_wide or ""), 320
 	if type(wide) == "number" then preview_wide = wide end
 	local folder_position = nil --: is(folder_position, Optional(declared.Setting(String)))
 	if kind.has_folders then folder_position = setting(at, "folder_position", FOLDER_POSITION, sort.folders or "mixed", "mixed: folders among files. first: folders before files.") end

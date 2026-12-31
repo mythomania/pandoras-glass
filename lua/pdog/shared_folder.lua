@@ -25,7 +25,7 @@ local M = {}
 --: local Running = results.Operation
 --: Thrown = { path = String, entity_tag = String }
 --: History = { written = Map(String, String), thrown = Map(String, Thrown), count = Number }
---: Copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)) }, { Optional(Running) })
+--: Copy = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)) }, { Optional(Running) })
 --: Change = { copy = Copy, only_saves = Boolean, trash = trashes.Trash, at = Function({ String }, { folders.Folder }), keep = Optional(Function({ String, String, Function({ Optional(String) }, {}) }, {})) }
 --: Options = { folder = folders.Folder, path = String, history = History, tools = results.EventLoop, change = Optional(Change) }
 --: Shared = { folder = folders.Folder, files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), originals = Optional(editing_pictures.Originals), path_of = Function({ files.File }, { Optional(String) }) }
@@ -53,7 +53,7 @@ function M.new(o)
 	local arranges = change ~= nil and not change.only_saves
 	-- What is behind the folders and files that were given out.
 	local places, own_files, placed = weak_map(), weak_map(), weak_map()
-	--: is(places, Map(folders.Folder, Place)); is(own_files, Map(files.File, files.File)); is(placed, Map(folders.PlacedFile, folders.PlacedFile))
+	--: is(places, Map(folders.Folder, Place)); is(own_files, Map(files.File, files.File)); is(placed, Map(folders.FileEntry, folders.FileEntry))
 	local paths = weak_map() --: is(paths, Map(files.File, String))
 	local own_folders = weak_map() --: is(own_folders, Map(folders.Subfolder, folders.Subfolder))
 
@@ -80,7 +80,7 @@ function M.new(o)
 					if before.discriminator ~= "done" then return told(results.failed("Not saved. Can't keep the previous version: " .. results.error_message_from_result(before))) end
 					keep(path, before.value, function(why)
 						if why then return told(results.failed("Not saved. Can't keep the previous version: " .. why)) end
-						if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+						if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 						steps.set_current_operation(replace(content, function(result) written(result, told) end))
 					end)
 				end))
@@ -93,7 +93,7 @@ function M.new(o)
 
 	local entry_of = nil --: is(entry_of, Optional(Function({ folders.Entry, String }, { folders.Entry })))
 	local placed_of, subfolder_of = nil, nil
-	--: is(placed_of, Optional(Function({ folders.PlacedFile, String }, { folders.PlacedFile }))); is(subfolder_of, Optional(Function({ folders.Subfolder, String }, { folders.Subfolder })))
+	--: is(placed_of, Optional(Function({ folders.FileEntry, String }, { folders.FileEntry }))); is(subfolder_of, Optional(Function({ folders.Subfolder, String }, { folders.Subfolder })))
 
 	-- The functions of a folder.
 	local function folder_of(folder, path)
@@ -106,7 +106,7 @@ function M.new(o)
 			local part, all = result.value, {} --: is(all, List(folders.Entry))
 			for i, one in ipairs(part.items) do all[i] = entry_of and entry_of(one, path) or one end
 			local list_more = part.list_more
-			told(results.list_page_result(all, list_more and function(next_told) return list_more(function(more) given_part(more, next_told) end) end or nil, part.losses))
+			told(results.list_page_result(all, list_more and function(next_told) return list_more(function(more) given_part(more, next_told) end) end or nil, part.data_losses))
 		end
 		local given = { list = function(told) return folder.list(function(result) given_part(result, told) end) end, find_one = function(name, told)
 			return folder.find_one(name, function(result)
@@ -114,10 +114,10 @@ function M.new(o)
 				local one = result.value
 				told(results.success(one and entry_of and entry_of(one, path) or nil))
 			end)
-		end, follow_changes = folder.follow_changes } --: is(given, folders.Folder)
-		local add_file, add_folder, add_in_pieces = folder.add_file, folder.add_folder, folder.add_file_in_pieces
+		end, subscribe_to_changes = folder.subscribe_to_changes } --: is(given, folders.Folder)
+		local add_file, add_folder, add_in_pieces = folder.add_file, folder.add_folder, folder.add_file_in_chunks
 		local function added(result, told)
-			--: is(result, results.Result(folders.PlacedFile)); is(told, results.ResultCallback(folders.PlacedFile))
+			--: is(result, results.Result(folders.FileEntry)); is(told, results.ResultCallback(folders.FileEntry))
 			--: returns()
 			if result.discriminator ~= "done" then return told(result) end
 			local one = result.value
@@ -134,11 +134,11 @@ function M.new(o)
 			end
 		end
 		if arranges and add_in_pieces then
-			given.add_file_in_pieces = function(new, told)
+			given.add_file_in_chunks = function(new, told)
 				return add_in_pieces(new, function(result)
 					if result.discriminator ~= "done" then return told(result) end
 					local writing = result.value
-					local own = { write = writing.write, cancel = writing.cancel, finish = function(finished) return writing.finish(function(one) added(one, finished) end) end } --: is(own, folders.NewFileWriting)
+					local own = { write = writing.write, cancel = writing.cancel, finish = function(finished) return writing.finish(function(one) added(one, finished) end) end } --: is(own, folders.NewFileWriter)
 					told(results.success(own))
 				end)
 			end
@@ -149,11 +149,11 @@ function M.new(o)
 
 	placed_of = function(one, path)
 		local rename, move_to = one.rename, one.move_to
-		local given = { discriminator = "file", is_hidden = one.is_hidden, entity_tag = one.entity_tag, name = one.name, file = file_of(one.file, below(path, one.name)), is_same_place = function(other) return one.is_same_place(placed[other] or other) end, count_places = one.count_places }
-		--: is(given, folders.PlacedFile)
+		local given = { discriminator = "file", is_hidden = one.is_hidden, entity_tag = one.entity_tag, name = one.name, file = file_of(one.file, below(path, one.name)), has_same_path = function(other) return one.has_same_path(placed[other] or other) end, known_hard_link_count = one.known_hard_link_count }
+		--: is(given, folders.FileEntry)
 		local function now_at(there, told)
-			--: is(there, String); is(told, results.ResultCallback(folders.PlacedFile))
-			--: returns(results.ResultCallback(folders.PlacedFile))
+			--: is(there, String); is(told, results.ResultCallback(folders.FileEntry))
+			--: returns(results.ResultCallback(folders.FileEntry))
 			return function(result)
 				if result.discriminator ~= "done" then return told(result) end
 				local new = result.value
@@ -183,8 +183,8 @@ function M.new(o)
 			end
 		end
 		local own_folder = folder_of(one, below(path, one.name))
-		local given = folders.subfolder(one.name, own_folder, { is_hidden = one.is_hidden, changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag,
-			is_same_as = function(other) return one.is_same_as(own_folders[other] or other) end, is_same_place = function(other) return one.is_same_place(own_folders[other] or other) end,
+		local given = folders.subfolder_from_folder(one.name, own_folder, { is_hidden = one.is_hidden, changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag,
+			is_same_as = function(other) return one.is_same_as(own_folders[other] or other) end, has_same_path = function(other) return one.has_same_path(own_folders[other] or other) end,
 			-- Only what is empty: that is how adding one is undone.
 			remove_if_empty = arranges and one.remove_if_empty or nil, rename = arranges and rename and function(name, told) return rename(name, now_at(path, told)) end or nil, move_to = arranges and move_to and function(to, told)
 				local place = places[to.folder]
@@ -204,7 +204,7 @@ function M.new(o)
 				local _, depth = inside:gsub("[^/]+", "")
 				leads_to = ("../"):rep(depth) .. leads_to:sub(#outer + 1)
 			end
-			return { discriminator = "link", is_hidden = one.is_hidden, entity_tag = one.entity_tag, name = one.name, link_target = folders.leads_out(inside, leads_to) and "" or leads_to }
+			return { discriminator = "link", is_hidden = one.is_hidden, entity_tag = one.entity_tag, name = one.name, link_target = folders.is_link_target_outside(inside, leads_to) and "" or leads_to }
 		end
 		return { discriminator = "other", is_hidden = one.is_hidden, entity_tag = one.entity_tag, name = one.name }
 	end
@@ -228,7 +228,7 @@ function M.new(o)
 			local function write(in_trash)
 				--: is(in_trash, Optional(String))
 				--: returns()
-				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+				if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 				steps.set_current_operation(replace(content, function(result)
 					if result.discriminator ~= "done" then return told(result) end
 					history.written[path] = result.value.version
@@ -274,7 +274,7 @@ function M.new(o)
 				--: returns(Running)
 				local target = places[to.folder]
 				if not target then return results.deliver_later(o.tools, hear, results.failed(NOT_HERE)) end
-				if folders.problem_of_name(to.name) then return results.deliver_later(o.tools, hear, results.failed("“" .. to.name .. "” isn't a valid name.")) end
+				if folders.find_name_error(to.name) then return results.deliver_later(o.tools, hear, results.failed("“" .. to.name .. "” isn't a valid name.")) end
 				change.trash.restore_from_trash(one.path, below(target.path, to.name), one.entity_tag, function(why)
 					if why then return hear(results.failed(why)) end
 					history.thrown[id] = nil
@@ -284,7 +284,7 @@ function M.new(o)
 				return { cancel = function() end }
 			end
 			if there.discriminator == "file" then
-				local given = { discriminator = "file", entity_tag = there.entity_tag, name = id, file = file_of(there.file, one.path), is_same_place = function(_) return false end } --: is(given, folders.PlacedFile)
+				local given = { discriminator = "file", entity_tag = there.entity_tag, name = id, file = file_of(there.file, one.path), has_same_path = function(_) return false end } --: is(given, folders.FileEntry)
 				given.file.replace = nil
 				given.move_to = function(to, hear)
 					return back(to, function(result)
@@ -299,7 +299,7 @@ function M.new(o)
 				return told(results.success(given))
 			elseif there.discriminator == "folder" then
 				local inside = { list = there.list, find_one = there.find_one } --: is(inside, folders.Folder)
-				local given = folders.subfolder(id, inside, { entity_tag = there.entity_tag, is_same_as = function(_) return false end, is_same_place = function(_) return false end, move_to = function(to, hear)
+				local given = folders.subfolder_from_folder(id, inside, { entity_tag = there.entity_tag, is_same_as = function(_) return false end, has_same_path = function(_) return false end, move_to = function(to, hear)
 					return back(to, function(result)
 						if result.discriminator ~= "done" then return hear(result) end
 						change.at(result.value.path).find_one(result.value.name, function(found)
@@ -319,16 +319,16 @@ function M.new(o)
 		--: returns(Running)
 		local from, to = places[what.folder], places[what.to]
 		if not from or not to then return results.deliver_later(o.tools, told, results.failed(NOT_HERE)) end
-		if folders.problem_of_name(what.to_name) then return results.deliver_later(o.tools, told, results.failed("“" .. what.to_name .. "” isn't a valid name.")) end
-		local steps = results.steps_with_progress()
-		steps.set_current_operation(folders.find_seen(from.folder, what.name, what.entity_tag ~= "" and what.entity_tag or nil, function(found)
+		if folders.find_name_error(what.to_name) then return results.deliver_later(o.tools, told, results.failed("“" .. what.to_name .. "” isn't a valid name.")) end
+		local steps = results.create_operation_sequence_with_progress()
+		steps.set_current_operation(folders.get_unchanged_entry(from.folder, what.name, what.entity_tag ~= "" and what.entity_tag or nil, function(found)
 			if found.discriminator ~= "done" then return told(found) end
 			local one, place = found.value, { folder = to.folder, name = what.to_name } --: is(place, folders.EntryDestination)
 			if one.discriminator ~= "folder" and one.discriminator ~= "file" then return told(results.failed("Only files and folders can be copied.")) end
 			if one.discriminator == "folder" and (to.path .. "/"):sub(1, #below(from.path, what.name) + 1) == below(from.path, what.name) .. "/" then return told(results.failed("A folder can't be copied into itself.")) end
 			local running = change.copy(one, place, function(result)
 				if result.discriminator ~= "done" then return told(result) end
-				local copied = { losses = result.value.losses } --: is(copied, remote_files.Copied)
+				local copied = { losses = result.value.data_losses } --: is(copied, remote_files.Copied)
 				if one.discriminator == "folder" then return told(results.success(copied)) end
 				-- Its content is from this device, so nothing has to be kept if that saves over it.
 				to.folder.find_one(what.to_name, function(there)
@@ -339,7 +339,7 @@ function M.new(o)
 				end)
 			end)
 			if not running then return told(results.failed("Can't be copied.")) end
-			local follow = running.follow_progress
+			local follow = running.subscribe_to_progress
 			if follow then follow(steps.report_progress) end
 			steps.set_current_operation(running)
 		end))
@@ -348,7 +348,7 @@ function M.new(o)
 	return { folder = folder, removed = { list = function(told) return results.deliver_later(o.tools, told, results.list_page_result({})) end, find_one = find_thrown }, files = { copy = copy, put_in_trash = function(what, told)
 		local place = places[what.folder]
 		if not place then return results.deliver_later(o.tools, told, results.failed(NOT_HERE)) end
-		if what.entity_tag == "" or folders.problem_of_name(what.name) then return results.deliver_later(o.tools, told, results.failed("It can't be moved to the trash.")) end
+		if what.entity_tag == "" or folders.find_name_error(what.name) then return results.deliver_later(o.tools, told, results.failed("It can't be moved to the trash.")) end
 		change.trash.move_path_to_trash(below(place.path, what.name), what.entity_tag, function(now, why)
 			if not now then return told(results.failed(why)) end
 			history.count = history.count + 1

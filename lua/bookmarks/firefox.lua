@@ -87,7 +87,7 @@ function M.read(ask, told)
 		end
 		for i, one in ipairs(all) do
 			local place = places[i]
-			for _, tag in ipairs(place and tags[place] or {}) do one.properties[#one.properties + 1] = property.tag(tag) end
+			for _, tag in ipairs(place and tags[place] or {}) do one.properties[#one.properties + 1] = property.create_tag_property(tag) end
 		end
 		told(results.success(all))
 	end)

@@ -41,7 +41,7 @@ return function(options)
 					if part.discriminator == "text" then
 						parts[i] = object({ type = "text", text = part.text })
 						texts[#texts + 1] = part.text
-					else parts[i] = object({ type = "image_url", image_url = object({ url = ("data:%s;base64,%s"):format(part.content_type, hash.base64(part.content)) }) }) end
+					else parts[i] = object({ type = "image_url", image_url = object({ url = ("data:%s;base64,%s"):format(part.content_type, hash.base64_from_bytes(part.content)) }) }) end
 				end
 				-- Not all of them know parts, so these are only for what needs them.
 				messages[#messages + 1] = object({ role = one.by == "person" and "user" or "assistant", content = #texts == #parts and table.concat(texts, "\n") or { discriminator = "list", items = parts } })

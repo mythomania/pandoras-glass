@@ -13,7 +13,7 @@ local c_colors = require("c.colors")
 local child = require("sandboxed_process.child")
 local memories = require("bind.memory")
 
---: System = { film = Optional(child.Film), shared_memory = child.SharedMemoryWriter, memory = memories.Memory, libraries = { colors = c_colors.Library } }
+--: System = { input_file = Optional(child.InputFile), shared_memory = child.SharedMemoryWriter, memory = memories.Memory, libraries = { colors = c_colors.Library } }
 --: Asked = { path = String, symbol = String, is_shipped = Boolean, first_wins = Number, names = String, colors = Number, inner = Number }
 
 -- The most stretches that are given at once.
@@ -25,7 +25,7 @@ return function(sys)
 	local colors, memory = sys.libraries.colors, sys.memory
 
 	local function read(file, at, size)
-		--: is(file, child.Film); is(at, Number); is(size, Number)
+		--: is(file, child.InputFile); is(at, Number); is(size, Number)
 		--: returns(memories.Bytes)
 		local room, got = memory.Bytes(size), 0
 		while got < size do
@@ -37,7 +37,7 @@ return function(sys)
 	end
 
 	return function()
-		local given = assert(sys.film, "there are no languages")
+		local given = assert(sys.input_file, "there are no languages")
 		local all = colors.colors_new()
 		if not all then error("there isn't enough memory", 0) end
 		local head, size = "", 0

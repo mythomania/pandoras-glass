@@ -94,7 +94,7 @@ function M.new(o, cropping, png_chunk)
 		local how, places = what.copy_format, {} --: is(places, Map(String, CopyPlace))
 		local ending = picture_formats.find_file_extension(false, how.format) or how.format
 		-- Folders are gone through in the order in which they're found, with what is in the current one.
-		local folders, next_folder, listed, next_listed = {}, 1, {}, 1 --: is(folders, List(FolderToLookIn)); is(listed, List(path.Entry))
+		local folders, next_folder, listed, next_listed = {}, 1, {}, 1 --: is(folders, List(FolderToLookIn)); is(listed, List(path.DirectoryEntry))
 		local current = nil --: is(current, Optional(FolderToLookIn))
 		local next_path, has_looked, others = 1, false, 0
 		local below_count, below_folders, has_below = 0, 0, false

@@ -10,7 +10,7 @@
 --     waiting() -> how many bytes aren't saved yet. They're in memory
 --     finish(): waits until everything is saved, and ends the process. For the end of the program, when no window is open any more
 -- If the process can't be started or keeps ending, the program does the work itself.
-local companions = require("worker_process")
+local worker_processes = require("worker_process")
 local memories = require("bind.memory")
 local on_disk = require("files.file_system")
 local streams = require("net.streams")
@@ -19,7 +19,7 @@ local works = require("files.save_worker_tasks")
 
 --: SaveCallback = Function({ Boolean, Optional(String) }, {})
 --: Writer = { append = Function({ String }, {}), call_when_written = Function({ Function({ Boolean }, {}) }, {}), close = Function({}, {}) }
---: Options = { start = companions.StartWorkerProcess, files = on_disk.Files, memory = memories.Memory, wait = Function({ Number }, { Boolean }), log = Function({ String }, {}), on_write_failure_changed = Optional(Function({ String, Boolean }, {})) }
+--: Options = { start = worker_processes.StartWorkerProcess, files = on_disk.Files, memory = memories.Memory, wait = Function({ Number }, { Boolean }), log = Function({ String }, {}), on_write_failure_changed = Optional(Function({ String, Boolean }, {})) }
 --: Saving = { replace = Function({ String, String, SaveCallback }, {}), create_file_writer = Function({ String, Function({ String }, {}) }, { Writer }), remove = Function({ String }, {}), read = Function({ String }, { Optional(String) }),
 --:   read_range = Function({ String, Number, Number }, { Optional(String) }), get_unsaved_byte_count = Function({}, { Number }), finish = Function({}, {}) }
 --: Order = { words = List(String), bytes = Number, done = Function({ String }, {}), after = List(Function({}, {})) }
@@ -66,7 +66,7 @@ return function(o)
 		--: is(order, Order)
 		--: returns()
 		local own = link
-		if own then own:send(telling.packed({ telling.packed(order.words) })) end
+		if own then own:send(telling.encode_texts({ telling.encode_texts(order.words) })) end
 	end
 	-- Whoever does the work next hasn't opened the files that were begun.
 	local function go_on_with_files()
@@ -90,11 +90,11 @@ return function(o)
 			o.log("Files are saved without a helper process: " .. (why or ""))
 			return
 		end
-		local read, mine = telling.reader(), nil --: is(mine, Optional(streams.Link))
+		local read, mine = telling.create_decoder(), nil --: is(mine, Optional(streams.Link))
 		mine = streams.link(stream, { on_data = function(data)
 			for _, message in ipairs(read(data)) do
 				lost = 0
-				answered(telling.unpacked(message)[1] or "")
+				answered(telling.decode_texts(message)[1] or "")
 			end
 		end, on_ended = function(why_ended)
 			if link ~= mine then return end

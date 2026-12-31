@@ -78,7 +78,7 @@ M.special = {
 		local at, names = {}, names_of(seen) --: is(at, List(Json))
 		for i, one in ipairs(seen) do at[i] = thing.strip_version(one) end
 		local title = #names == 1 and names[1] or #names .. " files: " .. table.concat(names, ", ")
-		return { bytes = json.write_any({ discriminator = "object", fields = { verb = "copy", at = { discriminator = "list", items = at } } }), title = formats.line(title or "", 200) or "Files", name = formats.file_name(title or "", ".txt") }
+		return { bytes = json.serialize_surrogateescape({ discriminator = "object", fields = { verb = "copy", at = { discriminator = "list", items = at } } }), title = formats.line(title or "", 200) or "Files", name = formats.file_name(title or "", ".txt") }
 	end,
 	[cells.OWN] = function(bytes, text)
 		local rows = cells.read(bytes)
@@ -127,7 +127,7 @@ function M.new(o)
 		end
 		for _, one in ipairs(copy.formats) do if one.media_type ~= formats.TEXT then types[#types + 1] = one.media_type end end
 		if own_cells and not by_type["text/html"] then types[#types + 1] = "text/html" end
-		local as_texts = text and selections.text(text) or nil
+		local as_texts = text and selections.create_text_source(text) or nil
 		for _, one in ipairs(as_texts and as_texts.types or {}) do types[#types + 1] = one end
 		local keeps = {} --: is(keeps, List(String))
 		for i, one in ipairs(copy.formats) do keeps[i] = one.media_type end
@@ -338,7 +338,7 @@ function M.new(o)
 							picked = { copy = one, offered = offered }
 							if now then now.copy(offered) end
 							-- Where text can be typed, it's pasted right away. Everywhere else the user decides where it goes.
-							if not inside or not inside.input:paste(selections.from_here(offered, later)) then o.say("Copied: " .. (formats.line(one.title, 60) or "")) end
+							if not inside or not inside.input:paste(selections.create_local_offer(offered, later)) then o.say("Copied: " .. (formats.line(one.title, 60) or "")) end
 						end }
 				end
 				for _, one in ipairs(all) do
@@ -408,7 +408,7 @@ function M.new(o)
 		end
 		local path = o.front()
 		local place = path and o.place_of(path) or nil
-		local given = selections.from_here(offered, later)
+		local given = selections.create_local_offer(offered, later)
 		history.record_copy({ types = offered.types, types_to_store = offered.types_to_store, origin = again and again.origin or rules.THIS, program = again and again.program, is_guess = again ~= nil and again.is_guess, is_encrypted = place ~= nil and place.is_encrypted == true, is_removable = place ~= nil and place.is_removable == true, read = function(type_, fn)
 			if type_ == formats.TEXT then selections.read_text(given, fn) else given.read(type_, fn) end
 		end })
@@ -490,7 +490,7 @@ function M.new(o)
 				if win:get_data_offer("clipboard") then return end
 				local copy = first_copy
 				if not copy or history.get_current_copy() or is_watching or not o.switch.is_on() then return end
-				win:offer("clipboard", offered_of(copy))
+				win:set_data_source("clipboard", offered_of(copy))
 				history.mark_as_current_copy(copy)
 			end)
 		end, o.now_ms() + EMPTY_MS)

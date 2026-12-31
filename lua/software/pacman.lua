@@ -90,7 +90,7 @@ return function(o)
 		--: is(told, results.ResultCallback(results.WithDataLosses(List(sources.Package))))
 		local all, losses, why = read()
 		if not all then return results.deliver_later(o.event_loop, told, results.failed(why or "")) end
-		return results.deliver_later(o.event_loop, told, results.with_losses(all, losses))
+		return results.deliver_later(o.event_loop, told, results.success_with_data_losses(all, losses))
 	end, find_owner = function(path)
 		--: is(path, String)
 		local known = owners

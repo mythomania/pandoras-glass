@@ -12,11 +12,11 @@ local files = require("files.file")
 local json = require("web.json")
 local results = require("results")
 local thing = require("pdog.resource")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 
---: Options = { reach = reaching.ResourceClient, types = described.Types, shows = String, at = Function({}, { String }) }
+--: Options = { reach = reaching.ResourceClient, types = described.TypeDescriptions, shows = String, at = Function({}, { String }) }
 --: Look = Function({ results.ResultCallback(files.File) }, { results.Operation })
 --: At = { look = Look, sign = Function({ results.ResultCallback(String) }, { results.Operation }) }
 
@@ -34,16 +34,16 @@ local function losses_of(value)
 	local out = {}
 	--: is(out, List(results.DataLoss))
 	pcall(function()
-		for i, one in ipairs(values.items(value)) do
-			local f = values.fields(one)
-			out[i] = { lost_item_description = values.text(f.what), content = nil, reason = values.text(f.why), since_unix_seconds = nil }
+		for i, one in ipairs(values.expect_items(value)) do
+			local f = values.expect_fields(one)
+			out[i] = { lost_item_description = values.expect_text(f.what), content = nil, reason = values.expect_text(f.why), since_unix_seconds = nil }
 		end
 	end)
 	return out
 end
 
 local function file_of(reach, types, part)
-	--: is(reach, reaching.ResourceClient); is(types, described.Types); is(part, thing.Resource)
+	--: is(reach, reaching.ResourceClient); is(types, described.TypeDescriptions); is(part, thing.Resource)
 	--: returns(files.File)
 	local at, value = part.versioned_address, part.value
 	local function bytes(name, given, told)
@@ -74,7 +74,7 @@ end
 M.file_from_resource = file_of
 
 function M.find_file_by_relative_path(reach, types, at, names, told)
-	--: is(reach, reaching.ResourceClient); is(types, described.Types); is(at, String); is(names, List(String)); is(told, results.ResultCallback(files.File))
+	--: is(reach, reaching.ResourceClient); is(types, described.TypeDescriptions); is(at, String); is(names, List(String)); is(told, results.ResultCallback(files.File))
 	--: returns()
 	local to = thing.split_entry_address(thing.strip_version(at))
 	if not to or #names == 0 then return told(results.failed(OTHER)) end

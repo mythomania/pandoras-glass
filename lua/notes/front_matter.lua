@@ -146,7 +146,7 @@ M.same = same
 local function scalar(one, is_in_brackets)
 	--: is(one, property.Property); is(is_in_brackets, Boolean)
 	--: returns(Optional(String), Optional(String))
-	if one.discriminator == "number" then return json.number(one.number), nil elseif one.discriminator == "yes or no" then return one.is_true and "true" or "false", nil
+	if one.discriminator == "number" then return json.serialize_number(one.number), nil elseif one.discriminator == "yes or no" then return one.is_true and "true" or "false", nil
 	elseif one.discriminator == "time" then return nil, "dates and times there are texts without a time zone" end
 	-- Obsidian takes it for a day only without quotes.
 	if reader.is_date(one.text) then return one.text, nil end

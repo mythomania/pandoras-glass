@@ -2,11 +2,11 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
---: OfSl = { is = "sl", words = List(String), places = List(Place) }
+--: OfSl = { is = "sl", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSl, words.Argument)
 do
 	local command = {}
@@ -14,19 +14,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSl)
-		return { is = "sl", words = list, places = places }
+		return { is = "sl", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSl))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", {  }, list)
+		return words.create_call("sl", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSl)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,12 +36,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSl)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.itself = command
 end
 
---: OfSlAbsorb = { is = "sl absorb", words = List(String), places = List(Place) }
+--: OfSlAbsorb = { is = "sl absorb", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlAbsorb, words.Argument)
 do
 	local command = {}
@@ -49,19 +49,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlAbsorb)
-		return { is = "sl absorb", words = list, places = places }
+		return { is = "sl absorb", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlAbsorb))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "absorb" }, list)
+		return words.create_call("sl", { "absorb" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlAbsorb)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -71,7 +71,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlAbsorb)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.apply_changes()
 		--: returns(OfSlAbsorb)
@@ -80,7 +80,7 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfSlAbsorb)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfSlAbsorb)
@@ -89,22 +89,22 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfSlAbsorb)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlAbsorb)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlAbsorb)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.absorb = command
 end
 
---: OfSlAdd = { is = "sl add", words = List(String), places = List(Place) }
+--: OfSlAdd = { is = "sl add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlAdd, words.Argument)
 do
 	local command = {}
@@ -112,19 +112,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlAdd)
-		return { is = "sl add", words = list, places = places }
+		return { is = "sl add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlAdd))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "add" }, list)
+		return words.create_call("sl", { "add" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlAdd)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -134,17 +134,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlAdd)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlAdd)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlAdd)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfSlAdd)
@@ -157,7 +157,7 @@ do
 	M.add = command
 end
 
---: OfSlAddremove = { is = "sl addremove", words = List(String), places = List(Place) }
+--: OfSlAddremove = { is = "sl addremove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlAddremove, words.Argument)
 do
 	local command = {}
@@ -165,19 +165,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlAddremove)
-		return { is = "sl addremove", words = list, places = places }
+		return { is = "sl addremove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlAddremove))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "addremove" }, list)
+		return words.create_call("sl", { "addremove" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlAddremove)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -187,22 +187,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlAddremove)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.similarity(value)
 		--: is(value, String)
 		--: returns(OfSlAddremove)
-		return made({ "--similarity", words.text(value) }, {  })
+		return made({ "--similarity", words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlAddremove)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlAddremove)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfSlAddremove)
@@ -211,7 +211,7 @@ do
 	M.addremove = command
 end
 
---: OfSlAmend = { is = "sl amend", words = List(String), places = List(Place) }
+--: OfSlAmend = { is = "sl amend", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlAmend, words.Argument)
 do
 	local command = {}
@@ -219,19 +219,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlAmend)
-		return { is = "sl amend", words = list, places = places }
+		return { is = "sl amend", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlAmend))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "amend" }, list)
+		return words.create_call("sl", { "amend" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlAmend)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -241,7 +241,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlAmend)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.addremove()
 		--: returns(OfSlAmend)
@@ -266,27 +266,27 @@ do
 	function command.to(value)
 		--: is(value, String)
 		--: returns(OfSlAmend)
-		return made({ "--to", words.text(value) }, {  })
+		return made({ "--to", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfSlAmend)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlAmend)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlAmend)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSlAmend)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile(value)
 		--: is(value, Place)
@@ -296,12 +296,12 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfSlAmend)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfSlAmend)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.stack()
 		--: returns(OfSlAmend)
@@ -310,7 +310,7 @@ do
 	M.amend = command
 end
 
---: OfSlAnnotate = { is = "sl annotate", words = List(String), places = List(Place) }
+--: OfSlAnnotate = { is = "sl annotate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlAnnotate, words.Argument)
 do
 	local command = {}
@@ -318,19 +318,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlAnnotate)
-		return { is = "sl annotate", words = list, places = places }
+		return { is = "sl annotate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlAnnotate))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "annotate" }, list)
+		return words.create_call("sl", { "annotate" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlAnnotate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -340,12 +340,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlAnnotate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlAnnotate)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.no_follow()
 		--: returns(OfSlAnnotate)
@@ -398,12 +398,12 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlAnnotate)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlAnnotate)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.phabdiff()
 		--: returns(OfSlAnnotate)
@@ -412,7 +412,7 @@ do
 	M.annotate = command
 end
 
---: OfSlArchive = { is = "sl archive", words = List(String), places = List(Place) }
+--: OfSlArchive = { is = "sl archive", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlArchive, words.Argument)
 do
 	local command = {}
@@ -420,19 +420,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlArchive)
-		return { is = "sl archive", words = list, places = places }
+		return { is = "sl archive", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlArchive))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "archive" }, list)
+		return words.create_call("sl", { "archive" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlArchive)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -442,37 +442,37 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlArchive)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.prefix(value)
 		--: is(value, String)
 		--: returns(OfSlArchive)
-		return made({ "--prefix", words.text(value) }, {  })
+		return made({ "--prefix", words.checked_text(value) }, {  })
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlArchive)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.type(value)
 		--: is(value, String)
 		--: returns(OfSlArchive)
-		return made({ "--type", words.text(value) }, {  })
+		return made({ "--type", words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlArchive)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlArchive)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.archive = command
 end
 
---: OfSlBackout = { is = "sl backout", words = List(String), places = List(Place) }
+--: OfSlBackout = { is = "sl backout", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlBackout, words.Argument)
 do
 	local command = {}
@@ -480,19 +480,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlBackout)
-		return { is = "sl backout", words = list, places = places }
+		return { is = "sl backout", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlBackout))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "backout" }, list)
+		return words.create_call("sl", { "backout" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlBackout)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -502,7 +502,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlBackout)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.merge()
 		--: returns(OfSlBackout)
@@ -515,7 +515,7 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlBackout)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.edit()
 		--: returns(OfSlBackout)
@@ -524,22 +524,22 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfSlBackout)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlBackout)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlBackout)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSlBackout)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile(value)
 		--: is(value, Place)
@@ -549,17 +549,17 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfSlBackout)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfSlBackout)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	M.backout = command
 end
 
---: OfSlBisect = { is = "sl bisect", words = List(String), places = List(Place) }
+--: OfSlBisect = { is = "sl bisect", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlBisect, words.Argument)
 do
 	local command = {}
@@ -567,19 +567,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlBisect)
-		return { is = "sl bisect", words = list, places = places }
+		return { is = "sl bisect", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlBisect))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "bisect" }, list)
+		return words.create_call("sl", { "bisect" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlBisect)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -589,7 +589,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlBisect)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.reset()
 		--: returns(OfSlBisect)
@@ -614,7 +614,7 @@ do
 	function command.command(value)
 		--: is(value, String)
 		--: returns(OfSlBisect)
-		return made({ "--command", words.text(value) }, {  })
+		return made({ "--command", words.checked_text(value) }, {  })
 	end
 	function command.noupdate()
 		--: returns(OfSlBisect)
@@ -627,7 +627,7 @@ do
 	M.bisect = command
 end
 
---: OfSlBlackbox = { is = "sl blackbox", words = List(String), places = List(Place) }
+--: OfSlBlackbox = { is = "sl blackbox", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlBlackbox, words.Argument)
 do
 	local command = {}
@@ -635,19 +635,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlBlackbox)
-		return { is = "sl blackbox", words = list, places = places }
+		return { is = "sl blackbox", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlBlackbox))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "blackbox" }, list)
+		return words.create_call("sl", { "blackbox" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlBlackbox)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -657,7 +657,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlBlackbox)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.start()
 		--: returns(OfSlBlackbox)
@@ -666,12 +666,12 @@ do
 	function command.end_(value)
 		--: is(value, String)
 		--: returns(OfSlBlackbox)
-		return made({ "--end", words.text(value) }, {  })
+		return made({ "--end", words.checked_text(value) }, {  })
 	end
 	M.blackbox = command
 end
 
---: OfSlBookmark = { is = "sl bookmark", words = List(String), places = List(Place) }
+--: OfSlBookmark = { is = "sl bookmark", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlBookmark, words.Argument)
 do
 	local command = {}
@@ -679,19 +679,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlBookmark)
-		return { is = "sl bookmark", words = list, places = places }
+		return { is = "sl bookmark", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlBookmark))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "bookmark" }, list)
+		return words.create_call("sl", { "bookmark" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlBookmark)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -701,7 +701,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlBookmark)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfSlBookmark)
@@ -710,7 +710,7 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlBookmark)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.delete()
 		--: returns(OfSlBookmark)
@@ -723,7 +723,7 @@ do
 	function command.rename(value)
 		--: is(value, String)
 		--: returns(OfSlBookmark)
-		return made({ "--rename", words.text(value) }, {  })
+		return made({ "--rename", words.checked_text(value) }, {  })
 	end
 	function command.inactive()
 		--: returns(OfSlBookmark)
@@ -732,7 +732,7 @@ do
 	function command.track(value)
 		--: is(value, String)
 		--: returns(OfSlBookmark)
-		return made({ "--track", words.text(value) }, {  })
+		return made({ "--track", words.checked_text(value) }, {  })
 	end
 	function command.untrack()
 		--: returns(OfSlBookmark)
@@ -749,7 +749,7 @@ do
 	function command.remote_path(value)
 		--: is(value, String)
 		--: returns(OfSlBookmark)
-		return made({ "--remote-path", words.text(value) }, {  })
+		return made({ "--remote-path", words.checked_text(value) }, {  })
 	end
 	function command.list_subscriptions()
 		--: returns(OfSlBookmark)
@@ -758,7 +758,7 @@ do
 	M.bookmark = command
 end
 
---: OfSlBranch = { is = "sl branch", words = List(String), places = List(Place) }
+--: OfSlBranch = { is = "sl branch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlBranch, words.Argument)
 do
 	local command = {}
@@ -766,19 +766,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlBranch)
-		return { is = "sl branch", words = list, places = places }
+		return { is = "sl branch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlBranch))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "branch" }, list)
+		return words.create_call("sl", { "branch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlBranch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -788,12 +788,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlBranch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.branch = command
 end
 
---: OfSlBundle = { is = "sl bundle", words = List(String), places = List(Place) }
+--: OfSlBundle = { is = "sl bundle", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlBundle, words.Argument)
 do
 	local command = {}
@@ -801,19 +801,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlBundle)
-		return { is = "sl bundle", words = list, places = places }
+		return { is = "sl bundle", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlBundle))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "bundle" }, list)
+		return words.create_call("sl", { "bundle" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlBundle)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -823,7 +823,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlBundle)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfSlBundle)
@@ -832,12 +832,12 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlBundle)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.base(value)
 		--: is(value, String)
 		--: returns(OfSlBundle)
-		return made({ "--base", words.text(value) }, {  })
+		return made({ "--base", words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfSlBundle)
@@ -846,12 +846,12 @@ do
 	function command.type(value)
 		--: is(value, String)
 		--: returns(OfSlBundle)
-		return made({ "--type", words.text(value) }, {  })
+		return made({ "--type", words.checked_text(value) }, {  })
 	end
 	M.bundle = command
 end
 
---: OfSlCat = { is = "sl cat", words = List(String), places = List(Place) }
+--: OfSlCat = { is = "sl cat", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlCat, words.Argument)
 do
 	local command = {}
@@ -859,19 +859,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlCat)
-		return { is = "sl cat", words = list, places = places }
+		return { is = "sl cat", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlCat))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "cat" }, list)
+		return words.create_call("sl", { "cat" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlCat)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -881,32 +881,32 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlCat)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.output(value)
 		--: is(value, String)
 		--: returns(OfSlCat)
-		return made({ "--output", words.text(value) }, {  })
+		return made({ "--output", words.checked_text(value) }, {  })
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlCat)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlCat)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlCat)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.cat = command
 end
 
---: OfSlCheckserverbookmark = { is = "sl checkserverbookmark", words = List(String), places = List(Place) }
+--: OfSlCheckserverbookmark = { is = "sl checkserverbookmark", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlCheckserverbookmark, words.Argument)
 do
 	local command = {}
@@ -914,19 +914,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlCheckserverbookmark)
-		return { is = "sl checkserverbookmark", words = list, places = places }
+		return { is = "sl checkserverbookmark", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlCheckserverbookmark))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "checkserverbookmark" }, list)
+		return words.create_call("sl", { "checkserverbookmark" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlCheckserverbookmark)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -936,7 +936,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlCheckserverbookmark)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.path_()
 		--: returns(OfSlCheckserverbookmark)
@@ -957,7 +957,7 @@ do
 	M.checkserverbookmark = command
 end
 
---: OfSlChistedit = { is = "sl chistedit", words = List(String), places = List(Place) }
+--: OfSlChistedit = { is = "sl chistedit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlChistedit, words.Argument)
 do
 	local command = {}
@@ -965,19 +965,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlChistedit)
-		return { is = "sl chistedit", words = list, places = places }
+		return { is = "sl chistedit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlChistedit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "chistedit" }, list)
+		return words.create_call("sl", { "chistedit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlChistedit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -987,7 +987,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlChistedit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.keep()
 		--: returns(OfSlChistedit)
@@ -996,12 +996,12 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlChistedit)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	M.chistedit = command
 end
 
---: OfSlClean = { is = "sl clean", words = List(String), places = List(Place) }
+--: OfSlClean = { is = "sl clean", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlClean, words.Argument)
 do
 	local command = {}
@@ -1009,19 +1009,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlClean)
-		return { is = "sl clean", words = list, places = places }
+		return { is = "sl clean", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlClean))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "clean" }, list)
+		return words.create_call("sl", { "clean" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlClean)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1031,7 +1031,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlClean)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.abort_on_err()
 		--: returns(OfSlClean)
@@ -1060,17 +1060,17 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlClean)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlClean)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.clean = command
 end
 
---: OfSlClone = { is = "sl clone", words = List(String), places = List(Place) }
+--: OfSlClone = { is = "sl clone", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlClone, words.Argument)
 do
 	local command = {}
@@ -1078,19 +1078,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlClone)
-		return { is = "sl clone", words = list, places = places }
+		return { is = "sl clone", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlClone))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "clone" }, list)
+		return words.create_call("sl", { "clone" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlClone)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1100,7 +1100,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlClone)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.noupdate()
 		--: returns(OfSlClone)
@@ -1109,17 +1109,17 @@ do
 	function command.updaterev(value)
 		--: is(value, String)
 		--: returns(OfSlClone)
-		return made({ "--updaterev", words.text(value) }, {  })
+		return made({ "--updaterev", words.checked_text(value) }, {  })
 	end
 	function command.enable_profile(value)
 		--: is(value, String)
 		--: returns(OfSlClone)
-		return made({ "--enable-profile", words.text(value) }, {  })
+		return made({ "--enable-profile", words.checked_text(value) }, {  })
 	end
 	M.clone = command
 end
 
---: OfSlCommit = { is = "sl commit", words = List(String), places = List(Place) }
+--: OfSlCommit = { is = "sl commit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlCommit, words.Argument)
 do
 	local command = {}
@@ -1127,19 +1127,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlCommit)
-		return { is = "sl commit", words = list, places = places }
+		return { is = "sl commit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlCommit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "commit" }, list)
+		return words.create_call("sl", { "commit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlCommit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1149,7 +1149,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlCommit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.addremove()
 		--: returns(OfSlCommit)
@@ -1166,7 +1166,7 @@ do
 	function command.reuse_message(value)
 		--: is(value, String)
 		--: returns(OfSlCommit)
-		return made({ "--reuse-message", words.text(value) }, {  })
+		return made({ "--reuse-message", words.checked_text(value) }, {  })
 	end
 	function command.no_move_detection()
 		--: returns(OfSlCommit)
@@ -1175,17 +1175,17 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlCommit)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlCommit)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSlCommit)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile(value)
 		--: is(value, Place)
@@ -1195,17 +1195,17 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfSlCommit)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfSlCommit)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	M.commit = command
 end
 
---: OfSlConfig = { is = "sl config", words = List(String), places = List(Place) }
+--: OfSlConfig = { is = "sl config", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlConfig, words.Argument)
 do
 	local command = {}
@@ -1213,19 +1213,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlConfig)
-		return { is = "sl config", words = list, places = places }
+		return { is = "sl config", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlConfig))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "config" }, list)
+		return words.create_call("sl", { "config" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlConfig)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1235,17 +1235,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlConfig)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.t(value)
 		--: is(value, String)
 		--: returns(OfSlConfig)
-		return made({ "-t" .. words.text(value) }, {  })
+		return made({ "-t" .. words.checked_text(value) }, {  })
 	end
 	M.config = command
 end
 
---: OfSlConfigfile = { is = "sl configfile", words = List(String), places = List(Place) }
+--: OfSlConfigfile = { is = "sl configfile", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlConfigfile, words.Argument)
 do
 	local command = {}
@@ -1253,19 +1253,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlConfigfile)
-		return { is = "sl configfile", words = list, places = places }
+		return { is = "sl configfile", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlConfigfile))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "configfile" }, list)
+		return words.create_call("sl", { "configfile" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlConfigfile)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1275,7 +1275,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlConfigfile)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.user()
 		--: returns(OfSlConfigfile)
@@ -1292,7 +1292,7 @@ do
 	M.configfile = command
 end
 
---: OfSlCopy = { is = "sl copy", words = List(String), places = List(Place) }
+--: OfSlCopy = { is = "sl copy", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlCopy, words.Argument)
 do
 	local command = {}
@@ -1300,19 +1300,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlCopy)
-		return { is = "sl copy", words = list, places = places }
+		return { is = "sl copy", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlCopy))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "copy" }, list)
+		return words.create_call("sl", { "copy" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlCopy)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1322,7 +1322,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlCopy)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.mark()
 		--: returns(OfSlCopy)
@@ -1339,12 +1339,12 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlCopy)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlCopy)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfSlCopy)
@@ -1353,7 +1353,7 @@ do
 	M.copy = command
 end
 
---: OfSlDiff = { is = "sl diff", words = List(String), places = List(Place) }
+--: OfSlDiff = { is = "sl diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlDiff, words.Argument)
 do
 	local command = {}
@@ -1361,19 +1361,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlDiff)
-		return { is = "sl diff", words = list, places = places }
+		return { is = "sl diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlDiff))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "diff" }, list)
+		return words.create_call("sl", { "diff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlDiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1383,17 +1383,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlDiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlDiff)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.change(value)
 		--: is(value, String)
 		--: returns(OfSlDiff)
-		return made({ "--change", words.text(value) }, {  })
+		return made({ "--change", words.checked_text(value) }, {  })
 	end
 	function command.text_()
 		--: returns(OfSlDiff)
@@ -1442,7 +1442,7 @@ do
 	function command.unified(value)
 		--: is(value, Number)
 		--: returns(OfSlDiff)
-		return made({ "--unified", words.number(value) }, {  })
+		return made({ "--unified", words.text_from_number(value) }, {  })
 	end
 	function command.stat()
 		--: returns(OfSlDiff)
@@ -1460,12 +1460,12 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlDiff)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlDiff)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.sparse()
 		--: returns(OfSlDiff)
@@ -1474,7 +1474,7 @@ do
 	M.diff = command
 end
 
---: OfSlExport = { is = "sl export", words = List(String), places = List(Place) }
+--: OfSlExport = { is = "sl export", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlExport, words.Argument)
 do
 	local command = {}
@@ -1482,19 +1482,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlExport)
-		return { is = "sl export", words = list, places = places }
+		return { is = "sl export", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlExport))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "export" }, list)
+		return words.create_call("sl", { "export" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlExport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1504,12 +1504,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlExport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.output(value)
 		--: is(value, String)
 		--: returns(OfSlExport)
-		return made({ "--output", words.text(value) }, {  })
+		return made({ "--output", words.checked_text(value) }, {  })
 	end
 	function command.switch_parent()
 		--: returns(OfSlExport)
@@ -1518,12 +1518,12 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlExport)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.pattern(value)
 		--: is(value, String)
 		--: returns(OfSlExport)
-		return made({ "--pattern", words.text(value) }, {  })
+		return made({ "--pattern", words.checked_text(value) }, {  })
 	end
 	function command.text_()
 		--: returns(OfSlExport)
@@ -1544,17 +1544,17 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlExport)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlExport)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.export = command
 end
 
---: OfSlFiles = { is = "sl files", words = List(String), places = List(Place) }
+--: OfSlFiles = { is = "sl files", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlFiles, words.Argument)
 do
 	local command = {}
@@ -1562,19 +1562,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlFiles)
-		return { is = "sl files", words = list, places = places }
+		return { is = "sl files", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlFiles))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "files" }, list)
+		return words.create_call("sl", { "files" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlFiles)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1584,12 +1584,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlFiles)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlFiles)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.print0()
 		--: returns(OfSlFiles)
@@ -1598,17 +1598,17 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlFiles)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlFiles)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.files = command
 end
 
---: OfSlFold = { is = "sl fold", words = List(String), places = List(Place) }
+--: OfSlFold = { is = "sl fold", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlFold, words.Argument)
 do
 	local command = {}
@@ -1616,19 +1616,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlFold)
-		return { is = "sl fold", words = list, places = places }
+		return { is = "sl fold", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlFold))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "fold" }, list)
+		return words.create_call("sl", { "fold" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlFold)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1638,12 +1638,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlFold)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlFold)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.exact()
 		--: returns(OfSlFold)
@@ -1660,12 +1660,12 @@ do
 	function command.reuse_message(value)
 		--: is(value, String)
 		--: returns(OfSlFold)
-		return made({ "--reuse-message", words.text(value) }, {  })
+		return made({ "--reuse-message", words.checked_text(value) }, {  })
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSlFold)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile(value)
 		--: is(value, Place)
@@ -1675,17 +1675,17 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfSlFold)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfSlFold)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	M.fold = command
 end
 
---: OfSlForget = { is = "sl forget", words = List(String), places = List(Place) }
+--: OfSlForget = { is = "sl forget", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlForget, words.Argument)
 do
 	local command = {}
@@ -1693,19 +1693,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlForget)
-		return { is = "sl forget", words = list, places = places }
+		return { is = "sl forget", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlForget))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "forget" }, list)
+		return words.create_call("sl", { "forget" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlForget)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1715,22 +1715,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlForget)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlForget)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlForget)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.forget = command
 end
 
---: OfSlGithelp = { is = "sl githelp", words = List(String), places = List(Place) }
+--: OfSlGithelp = { is = "sl githelp", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlGithelp, words.Argument)
 do
 	local command = {}
@@ -1738,19 +1738,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlGithelp)
-		return { is = "sl githelp", words = list, places = places }
+		return { is = "sl githelp", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlGithelp))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "githelp" }, list)
+		return words.create_call("sl", { "githelp" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlGithelp)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1760,12 +1760,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlGithelp)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.githelp = command
 end
 
---: OfSlGoto = { is = "sl goto", words = List(String), places = List(Place) }
+--: OfSlGoto = { is = "sl goto", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlGoto, words.Argument)
 do
 	local command = {}
@@ -1773,19 +1773,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlGoto)
-		return { is = "sl goto", words = list, places = places }
+		return { is = "sl goto", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlGoto))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "goto" }, list)
+		return words.create_call("sl", { "goto" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlGoto)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1795,7 +1795,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlGoto)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.check()
 		--: returns(OfSlGoto)
@@ -1824,7 +1824,7 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlGoto)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.inactive()
 		--: returns(OfSlGoto)
@@ -1837,12 +1837,12 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfSlGoto)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	M.goto_ = command
 end
 
---: OfSlGraft = { is = "sl graft", words = List(String), places = List(Place) }
+--: OfSlGraft = { is = "sl graft", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlGraft, words.Argument)
 do
 	local command = {}
@@ -1850,19 +1850,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlGraft)
-		return { is = "sl graft", words = list, places = places }
+		return { is = "sl graft", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlGraft))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "graft" }, list)
+		return words.create_call("sl", { "graft" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlGraft)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1872,12 +1872,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlGraft)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlGraft)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.continue()
 		--: returns(OfSlGraft)
@@ -1910,17 +1910,17 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfSlGraft)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfSlGraft)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfSlGraft)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfSlGraft)
@@ -1929,7 +1929,7 @@ do
 	M.graft = command
 end
 
---: OfSlGrep = { is = "sl grep", words = List(String), places = List(Place) }
+--: OfSlGrep = { is = "sl grep", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlGrep, words.Argument)
 do
 	local command = {}
@@ -1937,19 +1937,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlGrep)
-		return { is = "sl grep", words = list, places = places }
+		return { is = "sl grep", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlGrep))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "grep" }, list)
+		return words.create_call("sl", { "grep" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlGrep)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1959,22 +1959,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlGrep)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.after_context(value)
 		--: is(value, Number)
 		--: returns(OfSlGrep)
-		return made({ "--after-context", words.number(value) }, {  })
+		return made({ "--after-context", words.text_from_number(value) }, {  })
 	end
 	function command.before_context(value)
 		--: is(value, Number)
 		--: returns(OfSlGrep)
-		return made({ "--before-context", words.number(value) }, {  })
+		return made({ "--before-context", words.text_from_number(value) }, {  })
 	end
 	function command.context(value)
 		--: is(value, Number)
 		--: returns(OfSlGrep)
-		return made({ "--context", words.number(value) }, {  })
+		return made({ "--context", words.text_from_number(value) }, {  })
 	end
 	function command.ignore_case()
 		--: returns(OfSlGrep)
@@ -2011,17 +2011,17 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlGrep)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlGrep)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.grep = command
 end
 
---: OfSlHeads = { is = "sl heads", words = List(String), places = List(Place) }
+--: OfSlHeads = { is = "sl heads", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlHeads, words.Argument)
 do
 	local command = {}
@@ -2029,19 +2029,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlHeads)
-		return { is = "sl heads", words = list, places = places }
+		return { is = "sl heads", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlHeads))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "heads" }, list)
+		return words.create_call("sl", { "heads" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlHeads)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2051,22 +2051,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlHeads)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlHeads)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfSlHeads)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.heads = command
 end
 
---: OfSlHide = { is = "sl hide", words = List(String), places = List(Place) }
+--: OfSlHide = { is = "sl hide", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlHide, words.Argument)
 do
 	local command = {}
@@ -2074,19 +2074,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlHide)
-		return { is = "sl hide", words = list, places = places }
+		return { is = "sl hide", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlHide))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "hide" }, list)
+		return words.create_call("sl", { "hide" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlHide)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2096,12 +2096,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlHide)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlHide)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.cleanup()
 		--: returns(OfSlHide)
@@ -2110,12 +2110,12 @@ do
 	function command.bookmark(value)
 		--: is(value, String)
 		--: returns(OfSlHide)
-		return made({ "--bookmark", words.text(value) }, {  })
+		return made({ "--bookmark", words.checked_text(value) }, {  })
 	end
 	M.hide = command
 end
 
---: OfSlHint = { is = "sl hint", words = List(String), places = List(Place) }
+--: OfSlHint = { is = "sl hint", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlHint, words.Argument)
 do
 	local command = {}
@@ -2123,19 +2123,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlHint)
-		return { is = "sl hint", words = list, places = places }
+		return { is = "sl hint", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlHint))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "hint" }, list)
+		return words.create_call("sl", { "hint" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlHint)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2145,7 +2145,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlHint)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.ack()
 		--: returns(OfSlHint)
@@ -2154,7 +2154,7 @@ do
 	M.hint = command
 end
 
---: OfSlHistedit = { is = "sl histedit", words = List(String), places = List(Place) }
+--: OfSlHistedit = { is = "sl histedit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlHistedit, words.Argument)
 do
 	local command = {}
@@ -2162,19 +2162,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlHistedit)
-		return { is = "sl histedit", words = list, places = places }
+		return { is = "sl histedit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlHistedit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "histedit" }, list)
+		return words.create_call("sl", { "histedit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlHistedit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2184,7 +2184,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlHistedit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.commands(value)
 		--: is(value, Place)
@@ -2210,7 +2210,7 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlHistedit)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.retry()
 		--: returns(OfSlHistedit)
@@ -2223,7 +2223,7 @@ do
 	M.histedit = command
 end
 
---: OfSlHistgrep = { is = "sl histgrep", words = List(String), places = List(Place) }
+--: OfSlHistgrep = { is = "sl histgrep", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlHistgrep, words.Argument)
 do
 	local command = {}
@@ -2231,19 +2231,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlHistgrep)
-		return { is = "sl histgrep", words = list, places = places }
+		return { is = "sl histgrep", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlHistgrep))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "histgrep" }, list)
+		return words.create_call("sl", { "histgrep" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlHistgrep)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2253,7 +2253,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlHistgrep)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.print0()
 		--: returns(OfSlHistgrep)
@@ -2286,7 +2286,7 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlHistgrep)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.user()
 		--: returns(OfSlHistgrep)
@@ -2299,17 +2299,17 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlHistgrep)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlHistgrep)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.histgrep = command
 end
 
---: OfSlIdentify = { is = "sl identify", words = List(String), places = List(Place) }
+--: OfSlIdentify = { is = "sl identify", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlIdentify, words.Argument)
 do
 	local command = {}
@@ -2317,19 +2317,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlIdentify)
-		return { is = "sl identify", words = list, places = places }
+		return { is = "sl identify", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlIdentify))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "identify" }, list)
+		return words.create_call("sl", { "identify" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlIdentify)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2339,7 +2339,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlIdentify)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.b()
 		--: returns(OfSlIdentify)
@@ -2352,7 +2352,7 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlIdentify)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.num()
 		--: returns(OfSlIdentify)
@@ -2369,7 +2369,7 @@ do
 	M.identify = command
 end
 
---: OfSlImport = { is = "sl import", words = List(String), places = List(Place) }
+--: OfSlImport = { is = "sl import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlImport, words.Argument)
 do
 	local command = {}
@@ -2377,19 +2377,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlImport)
-		return { is = "sl import", words = list, places = places }
+		return { is = "sl import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlImport))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "import" }, list)
+		return words.create_call("sl", { "import" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlImport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2399,12 +2399,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlImport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.strip(value)
 		--: is(value, Number)
 		--: returns(OfSlImport)
-		return made({ "--strip", words.number(value) }, {  })
+		return made({ "--strip", words.text_from_number(value) }, {  })
 	end
 	function command.edit()
 		--: returns(OfSlImport)
@@ -2434,7 +2434,7 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSlImport)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile(value)
 		--: is(value, Place)
@@ -2444,22 +2444,22 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfSlImport)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfSlImport)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.similarity(value)
 		--: is(value, String)
 		--: returns(OfSlImport)
-		return made({ "--similarity", words.text(value) }, {  })
+		return made({ "--similarity", words.checked_text(value) }, {  })
 	end
 	M.import = command
 end
 
---: OfSlInit = { is = "sl init", words = List(String), places = List(Place) }
+--: OfSlInit = { is = "sl init", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlInit, words.Argument)
 do
 	local command = {}
@@ -2467,19 +2467,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlInit)
-		return { is = "sl init", words = list, places = places }
+		return { is = "sl init", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlInit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "init" }, list)
+		return words.create_call("sl", { "init" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlInit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2489,12 +2489,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlInit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.init = command
 end
 
---: OfSlJournal = { is = "sl journal", words = List(String), places = List(Place) }
+--: OfSlJournal = { is = "sl journal", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlJournal, words.Argument)
 do
 	local command = {}
@@ -2502,19 +2502,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlJournal)
-		return { is = "sl journal", words = list, places = places }
+		return { is = "sl journal", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlJournal))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "journal" }, list)
+		return words.create_call("sl", { "journal" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlJournal)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2524,7 +2524,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlJournal)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfSlJournal)
@@ -2545,7 +2545,7 @@ do
 	function command.limit(value)
 		--: is(value, Number)
 		--: returns(OfSlJournal)
-		return made({ "--limit", words.number(value) }, {  })
+		return made({ "--limit", words.text_from_number(value) }, {  })
 	end
 	function command.stat()
 		--: returns(OfSlJournal)
@@ -2554,12 +2554,12 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfSlJournal)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.journal = command
 end
 
---: OfSlLog = { is = "sl log", words = List(String), places = List(Place) }
+--: OfSlLog = { is = "sl log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlLog, words.Argument)
 do
 	local command = {}
@@ -2567,19 +2567,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlLog)
-		return { is = "sl log", words = list, places = places }
+		return { is = "sl log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlLog))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "log" }, list)
+		return words.create_call("sl", { "log" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlLog)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2589,7 +2589,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlLog)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.follow()
 		--: returns(OfSlLog)
@@ -2598,7 +2598,7 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfSlLog)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.copies()
 		--: returns(OfSlLog)
@@ -2607,12 +2607,12 @@ do
 	function command.keyword(value)
 		--: is(value, String)
 		--: returns(OfSlLog)
-		return made({ "--keyword", words.text(value) }, {  })
+		return made({ "--keyword", words.checked_text(value) }, {  })
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlLog)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.removed()
 		--: returns(OfSlLog)
@@ -2621,12 +2621,12 @@ do
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfSlLog)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.prune(value)
 		--: is(value, String)
 		--: returns(OfSlLog)
-		return made({ "--prune", words.text(value) }, {  })
+		return made({ "--prune", words.checked_text(value) }, {  })
 	end
 	function command.patch()
 		--: returns(OfSlLog)
@@ -2639,7 +2639,7 @@ do
 	function command.limit(value)
 		--: is(value, Number)
 		--: returns(OfSlLog)
-		return made({ "--limit", words.number(value) }, {  })
+		return made({ "--limit", words.text_from_number(value) }, {  })
 	end
 	function command.no_merges()
 		--: returns(OfSlLog)
@@ -2656,12 +2656,12 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfSlLog)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlLog)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude()
 		--: returns(OfSlLog)
@@ -2682,7 +2682,7 @@ do
 	M.log = command
 end
 
---: OfSlMerge = { is = "sl merge", words = List(String), places = List(Place) }
+--: OfSlMerge = { is = "sl merge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlMerge, words.Argument)
 do
 	local command = {}
@@ -2690,19 +2690,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlMerge)
-		return { is = "sl merge", words = list, places = places }
+		return { is = "sl merge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlMerge))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "merge" }, list)
+		return words.create_call("sl", { "merge" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlMerge)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2712,12 +2712,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlMerge)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlMerge)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.preview()
 		--: returns(OfSlMerge)
@@ -2726,12 +2726,12 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfSlMerge)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	M.merge = command
 end
 
---: OfSlMetaedit = { is = "sl metaedit", words = List(String), places = List(Place) }
+--: OfSlMetaedit = { is = "sl metaedit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlMetaedit, words.Argument)
 do
 	local command = {}
@@ -2739,19 +2739,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlMetaedit)
-		return { is = "sl metaedit", words = list, places = places }
+		return { is = "sl metaedit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlMetaedit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "metaedit" }, list)
+		return words.create_call("sl", { "metaedit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlMetaedit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2761,12 +2761,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlMetaedit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlMetaedit)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.fold()
 		--: returns(OfSlMetaedit)
@@ -2779,17 +2779,17 @@ do
 	function command.json_input_file(value)
 		--: is(value, String)
 		--: returns(OfSlMetaedit)
-		return made({ "--json-input-file", words.text(value) }, {  })
+		return made({ "--json-input-file", words.checked_text(value) }, {  })
 	end
 	function command.reuse_message(value)
 		--: is(value, String)
 		--: returns(OfSlMetaedit)
-		return made({ "--reuse-message", words.text(value) }, {  })
+		return made({ "--reuse-message", words.checked_text(value) }, {  })
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSlMetaedit)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile(value)
 		--: is(value, Place)
@@ -2799,17 +2799,17 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfSlMetaedit)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfSlMetaedit)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	M.metaedit = command
 end
 
---: OfSlNext = { is = "sl next", words = List(String), places = List(Place) }
+--: OfSlNext = { is = "sl next", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlNext, words.Argument)
 do
 	local command = {}
@@ -2817,19 +2817,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlNext)
-		return { is = "sl next", words = list, places = places }
+		return { is = "sl next", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlNext))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "next" }, list)
+		return words.create_call("sl", { "next" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlNext)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2839,7 +2839,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlNext)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.newest()
 		--: returns(OfSlNext)
@@ -2864,7 +2864,7 @@ do
 	function command.towards(value)
 		--: is(value, String)
 		--: returns(OfSlNext)
-		return made({ "--towards", words.text(value) }, {  })
+		return made({ "--towards", words.checked_text(value) }, {  })
 	end
 	function command.clean()
 		--: returns(OfSlNext)
@@ -2885,7 +2885,7 @@ do
 	M.next = command
 end
 
---: OfSlPaths = { is = "sl paths", words = List(String), places = List(Place) }
+--: OfSlPaths = { is = "sl paths", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlPaths, words.Argument)
 do
 	local command = {}
@@ -2893,19 +2893,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlPaths)
-		return { is = "sl paths", words = list, places = places }
+		return { is = "sl paths", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlPaths))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "paths" }, list)
+		return words.create_call("sl", { "paths" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlPaths)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2915,22 +2915,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlPaths)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.delete(value)
 		--: is(value, String)
 		--: returns(OfSlPaths)
-		return made({ "--delete", words.text(value) }, {  })
+		return made({ "--delete", words.checked_text(value) }, {  })
 	end
 	function command.add(value, value_2)
 		--: is(value, String); is(value_2, Place)
 		--: returns(OfSlPaths)
-		return made({ "--add", words.text(value), value_2.path }, { value_2 })
+		return made({ "--add", words.checked_text(value), value_2.path }, { value_2 })
 	end
 	M.paths = command
 end
 
---: OfSlPhase = { is = "sl phase", words = List(String), places = List(Place) }
+--: OfSlPhase = { is = "sl phase", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlPhase, words.Argument)
 do
 	local command = {}
@@ -2938,19 +2938,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlPhase)
-		return { is = "sl phase", words = list, places = places }
+		return { is = "sl phase", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlPhase))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "phase" }, list)
+		return words.create_call("sl", { "phase" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlPhase)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2960,7 +2960,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlPhase)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.public()
 		--: returns(OfSlPhase)
@@ -2981,12 +2981,12 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlPhase)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	M.phase = command
 end
 
---: OfSlPrefetch = { is = "sl prefetch", words = List(String), places = List(Place) }
+--: OfSlPrefetch = { is = "sl prefetch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlPrefetch, words.Argument)
 do
 	local command = {}
@@ -2994,19 +2994,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlPrefetch)
-		return { is = "sl prefetch", words = list, places = places }
+		return { is = "sl prefetch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlPrefetch))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "prefetch" }, list)
+		return words.create_call("sl", { "prefetch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlPrefetch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3016,32 +3016,32 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlPrefetch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlPrefetch)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.base(value)
 		--: is(value, String)
 		--: returns(OfSlPrefetch)
-		return made({ "--base", words.text(value) }, {  })
+		return made({ "--base", words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlPrefetch)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlPrefetch)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.prefetch = command
 end
 
---: OfSlPrevious = { is = "sl previous", words = List(String), places = List(Place) }
+--: OfSlPrevious = { is = "sl previous", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlPrevious, words.Argument)
 do
 	local command = {}
@@ -3049,19 +3049,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlPrevious)
-		return { is = "sl previous", words = list, places = places }
+		return { is = "sl previous", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlPrevious))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "previous" }, list)
+		return words.create_call("sl", { "previous" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlPrevious)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3071,7 +3071,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlPrevious)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.newest()
 		--: returns(OfSlPrevious)
@@ -3108,7 +3108,7 @@ do
 	M.previous = command
 end
 
---: OfSlPull = { is = "sl pull", words = List(String), places = List(Place) }
+--: OfSlPull = { is = "sl pull", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlPull, words.Argument)
 do
 	local command = {}
@@ -3116,19 +3116,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlPull)
-		return { is = "sl pull", words = list, places = places }
+		return { is = "sl pull", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlPull))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "pull" }, list)
+		return words.create_call("sl", { "pull" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlPull)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3138,7 +3138,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlPull)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.update()
 		--: returns(OfSlPull)
@@ -3151,7 +3151,7 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlPull)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.bookmark()
 		--: returns(OfSlPull)
@@ -3164,17 +3164,17 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfSlPull)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.dest(value)
 		--: is(value, String)
 		--: returns(OfSlPull)
-		return made({ "--dest", words.text(value) }, {  })
+		return made({ "--dest", words.checked_text(value) }, {  })
 	end
 	M.pull = command
 end
 
---: OfSlPurge = { is = "sl purge", words = List(String), places = List(Place) }
+--: OfSlPurge = { is = "sl purge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlPurge, words.Argument)
 do
 	local command = {}
@@ -3182,19 +3182,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlPurge)
-		return { is = "sl purge", words = list, places = places }
+		return { is = "sl purge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlPurge))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "purge" }, list)
+		return words.create_call("sl", { "purge" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlPurge)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3204,7 +3204,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlPurge)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.abort_on_err()
 		--: returns(OfSlPurge)
@@ -3233,17 +3233,17 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlPurge)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlPurge)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.purge = command
 end
 
---: OfSlPush = { is = "sl push", words = List(String), places = List(Place) }
+--: OfSlPush = { is = "sl push", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlPush, words.Argument)
 do
 	local command = {}
@@ -3251,19 +3251,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlPush)
-		return { is = "sl push", words = list, places = places }
+		return { is = "sl push", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlPush))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "push" }, list)
+		return words.create_call("sl", { "push" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlPush)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3273,12 +3273,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlPush)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.to(value)
 		--: is(value, String)
 		--: returns(OfSlPush)
-		return made({ "--to", words.text(value) }, {  })
+		return made({ "--to", words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfSlPush)
@@ -3287,17 +3287,17 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlPush)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.to_(value)
 		--: is(value, String)
 		--: returns(OfSlPush)
-		return made({ "--to", words.text(value) }, {  })
+		return made({ "--to", words.checked_text(value) }, {  })
 	end
 	function command.delete(value)
 		--: is(value, String)
 		--: returns(OfSlPush)
-		return made({ "--delete", words.text(value) }, {  })
+		return made({ "--delete", words.checked_text(value) }, {  })
 	end
 	function command.create()
 		--: returns(OfSlPush)
@@ -3306,7 +3306,7 @@ do
 	M.push = command
 end
 
---: OfSlRebase = { is = "sl rebase", words = List(String), places = List(Place) }
+--: OfSlRebase = { is = "sl rebase", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlRebase, words.Argument)
 do
 	local command = {}
@@ -3314,19 +3314,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlRebase)
-		return { is = "sl rebase", words = list, places = places }
+		return { is = "sl rebase", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlRebase))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "rebase" }, list)
+		return words.create_call("sl", { "rebase" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlRebase)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3336,22 +3336,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlRebase)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.source(value)
 		--: is(value, String)
 		--: returns(OfSlRebase)
-		return made({ "--source", words.text(value) }, {  })
+		return made({ "--source", words.checked_text(value) }, {  })
 	end
 	function command.base(value)
 		--: is(value, String)
 		--: returns(OfSlRebase)
-		return made({ "--base", words.text(value) }, {  })
+		return made({ "--base", words.checked_text(value) }, {  })
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlRebase)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.dest()
 		--: returns(OfSlRebase)
@@ -3364,7 +3364,7 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSlRebase)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.edit()
 		--: returns(OfSlRebase)
@@ -3382,7 +3382,7 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfSlRebase)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.continue()
 		--: returns(OfSlRebase)
@@ -3407,7 +3407,7 @@ do
 	M.rebase = command
 end
 
---: OfSlRecord = { is = "sl record", words = List(String), places = List(Place) }
+--: OfSlRecord = { is = "sl record", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlRecord, words.Argument)
 do
 	local command = {}
@@ -3415,19 +3415,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlRecord)
-		return { is = "sl record", words = list, places = places }
+		return { is = "sl record", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlRecord))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "record" }, list)
+		return words.create_call("sl", { "record" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlRecord)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3437,7 +3437,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlRecord)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.addremove()
 		--: returns(OfSlRecord)
@@ -3458,7 +3458,7 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSlRecord)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile(value)
 		--: is(value, Place)
@@ -3468,12 +3468,12 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfSlRecord)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfSlRecord)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.ignore_all_space()
 		--: returns(OfSlRecord)
@@ -3494,17 +3494,17 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlRecord)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlRecord)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.record = command
 end
 
---: OfSlRedo = { is = "sl redo", words = List(String), places = List(Place) }
+--: OfSlRedo = { is = "sl redo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlRedo, words.Argument)
 do
 	local command = {}
@@ -3512,19 +3512,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlRedo)
-		return { is = "sl redo", words = list, places = places }
+		return { is = "sl redo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlRedo))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "redo" }, list)
+		return words.create_call("sl", { "redo" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlRedo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3534,7 +3534,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlRedo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.preview()
 		--: returns(OfSlRedo)
@@ -3543,7 +3543,7 @@ do
 	M.redo = command
 end
 
---: OfSlRemove = { is = "sl remove", words = List(String), places = List(Place) }
+--: OfSlRemove = { is = "sl remove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlRemove, words.Argument)
 do
 	local command = {}
@@ -3551,19 +3551,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlRemove)
-		return { is = "sl remove", words = list, places = places }
+		return { is = "sl remove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlRemove))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "remove" }, list)
+		return words.create_call("sl", { "remove" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlRemove)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3573,7 +3573,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlRemove)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.mark()
 		--: returns(OfSlRemove)
@@ -3586,17 +3586,17 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlRemove)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlRemove)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.remove = command
 end
 
---: OfSlRename = { is = "sl rename", words = List(String), places = List(Place) }
+--: OfSlRename = { is = "sl rename", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlRename, words.Argument)
 do
 	local command = {}
@@ -3604,19 +3604,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlRename)
-		return { is = "sl rename", words = list, places = places }
+		return { is = "sl rename", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlRename))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "rename" }, list)
+		return words.create_call("sl", { "rename" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlRename)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3626,7 +3626,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlRename)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.mark()
 		--: returns(OfSlRename)
@@ -3643,12 +3643,12 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlRename)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlRename)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfSlRename)
@@ -3657,7 +3657,7 @@ do
 	M.rename = command
 end
 
---: OfSlResolve = { is = "sl resolve", words = List(String), places = List(Place) }
+--: OfSlResolve = { is = "sl resolve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlResolve, words.Argument)
 do
 	local command = {}
@@ -3665,19 +3665,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlResolve)
-		return { is = "sl resolve", words = list, places = places }
+		return { is = "sl resolve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlResolve))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "resolve" }, list)
+		return words.create_call("sl", { "resolve" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlResolve)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3687,7 +3687,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlResolve)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfSlResolve)
@@ -3716,12 +3716,12 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfSlResolve)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlResolve)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude()
 		--: returns(OfSlResolve)
@@ -3734,7 +3734,7 @@ do
 	M.resolve = command
 end
 
---: OfSlRevert = { is = "sl revert", words = List(String), places = List(Place) }
+--: OfSlRevert = { is = "sl revert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlRevert, words.Argument)
 do
 	local command = {}
@@ -3742,19 +3742,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlRevert)
-		return { is = "sl revert", words = list, places = places }
+		return { is = "sl revert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlRevert))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "revert" }, list)
+		return words.create_call("sl", { "revert" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlRevert)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3764,7 +3764,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlRevert)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfSlRevert)
@@ -3773,12 +3773,12 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfSlRevert)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlRevert)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.no_backup()
 		--: returns(OfSlRevert)
@@ -3791,12 +3791,12 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlRevert)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlRevert)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfSlRevert)
@@ -3805,7 +3805,7 @@ do
 	M.revert = command
 end
 
---: OfSlRevisions = { is = "sl revisions", words = List(String), places = List(Place) }
+--: OfSlRevisions = { is = "sl revisions", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlRevisions, words.Argument)
 do
 	local command = {}
@@ -3813,19 +3813,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlRevisions)
-		return { is = "sl revisions", words = list, places = places }
+		return { is = "sl revisions", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlRevisions))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "revisions" }, list)
+		return words.create_call("sl", { "revisions" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlRevisions)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3835,7 +3835,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlRevisions)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.f()
 		--: returns(OfSlRevisions)
@@ -3844,12 +3844,12 @@ do
 	function command.d(value)
 		--: is(value, String)
 		--: returns(OfSlRevisions)
-		return made({ "-d", words.text(value) }, {  })
+		return made({ "-d", words.checked_text(value) }, {  })
 	end
 	function command.k(value)
 		--: is(value, String)
 		--: returns(OfSlRevisions)
-		return made({ "-k", words.text(value) }, {  })
+		return made({ "-k", words.checked_text(value) }, {  })
 	end
 	function command.m()
 		--: returns(OfSlRevisions)
@@ -3858,27 +3858,27 @@ do
 	function command.u(value)
 		--: is(value, String)
 		--: returns(OfSlRevisions)
-		return made({ "-u", words.text(value) }, {  })
+		return made({ "-u", words.checked_text(value) }, {  })
 	end
 	function command.b(value)
 		--: is(value, String)
 		--: returns(OfSlRevisions)
-		return made({ "-b", words.text(value) }, {  })
+		return made({ "-b", words.checked_text(value) }, {  })
 	end
 	function command.P(value)
 		--: is(value, String)
 		--: returns(OfSlRevisions)
-		return made({ "-P", words.text(value) }, {  })
+		return made({ "-P", words.checked_text(value) }, {  })
 	end
 	function command.l(value)
 		--: is(value, String)
 		--: returns(OfSlRevisions)
-		return made({ "-l", words.text(value) }, {  })
+		return made({ "-l", words.checked_text(value) }, {  })
 	end
 	M.revisions = command
 end
 
---: OfSlRoot = { is = "sl root", words = List(String), places = List(Place) }
+--: OfSlRoot = { is = "sl root", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlRoot, words.Argument)
 do
 	local command = {}
@@ -3886,19 +3886,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlRoot)
-		return { is = "sl root", words = list, places = places }
+		return { is = "sl root", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlRoot))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "root" }, list)
+		return words.create_call("sl", { "root" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlRoot)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3908,7 +3908,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlRoot)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.shared()
 		--: returns(OfSlRoot)
@@ -3917,7 +3917,7 @@ do
 	M.root = command
 end
 
---: OfSlServe = { is = "sl serve", words = List(String), places = List(Place) }
+--: OfSlServe = { is = "sl serve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlServe, words.Argument)
 do
 	local command = {}
@@ -3925,19 +3925,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlServe)
-		return { is = "sl serve", words = list, places = places }
+		return { is = "sl serve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlServe))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "serve" }, list)
+		return words.create_call("sl", { "serve" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlServe)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3947,7 +3947,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlServe)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.accesslog(value)
 		--: is(value, Place)
@@ -3961,7 +3961,7 @@ do
 	function command.daemon_postexec(value)
 		--: is(value, String)
 		--: returns(OfSlServe)
-		return made({ "--daemon-postexec", words.text(value) }, {  })
+		return made({ "--daemon-postexec", words.checked_text(value) }, {  })
 	end
 	function command.errorlog(value)
 		--: is(value, Place)
@@ -3971,22 +3971,22 @@ do
 	function command.port(value)
 		--: is(value, String)
 		--: returns(OfSlServe)
-		return made({ "--port", words.text(value) }, {  })
+		return made({ "--port", words.checked_text(value) }, {  })
 	end
 	function command.address(value)
 		--: is(value, String)
 		--: returns(OfSlServe)
-		return made({ "--address", words.text(value) }, {  })
+		return made({ "--address", words.checked_text(value) }, {  })
 	end
 	function command.prefix(value)
 		--: is(value, String)
 		--: returns(OfSlServe)
-		return made({ "--prefix", words.text(value) }, {  })
+		return made({ "--prefix", words.checked_text(value) }, {  })
 	end
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfSlServe)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.pid_file(value)
 		--: is(value, Place)
@@ -4001,12 +4001,12 @@ do
 	function command.templates(value)
 		--: is(value, String)
 		--: returns(OfSlServe)
-		return made({ "--templates", words.text(value) }, {  })
+		return made({ "--templates", words.checked_text(value) }, {  })
 	end
 	function command.style(value)
 		--: is(value, String)
 		--: returns(OfSlServe)
-		return made({ "--style", words.text(value) }, {  })
+		return made({ "--style", words.checked_text(value) }, {  })
 	end
 	function command.ipv6()
 		--: returns(OfSlServe)
@@ -4020,7 +4020,7 @@ do
 	M.serve = command
 end
 
---: OfSlShelve = { is = "sl shelve", words = List(String), places = List(Place) }
+--: OfSlShelve = { is = "sl shelve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlShelve, words.Argument)
 do
 	local command = {}
@@ -4028,19 +4028,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlShelve)
-		return { is = "sl shelve", words = list, places = places }
+		return { is = "sl shelve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlShelve))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "shelve" }, list)
+		return words.create_call("sl", { "shelve" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlShelve)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4050,7 +4050,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlShelve)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.addremove()
 		--: returns(OfSlShelve)
@@ -4067,7 +4067,7 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfSlShelve)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.delete()
 		--: returns(OfSlShelve)
@@ -4084,12 +4084,12 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSlShelve)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfSlShelve)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.patch()
 		--: returns(OfSlShelve)
@@ -4106,17 +4106,17 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlShelve)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlShelve)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.shelve = command
 end
 
---: OfSlShow = { is = "sl show", words = List(String), places = List(Place) }
+--: OfSlShow = { is = "sl show", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlShow, words.Argument)
 do
 	local command = {}
@@ -4124,19 +4124,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlShow)
-		return { is = "sl show", words = list, places = places }
+		return { is = "sl show", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlShow))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "show" }, list)
+		return words.create_call("sl", { "show" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlShow)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4146,7 +4146,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlShow)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.nodates()
 		--: returns(OfSlShow)
@@ -4167,7 +4167,7 @@ do
 	function command.unified(value)
 		--: is(value, String)
 		--: returns(OfSlShow)
-		return made({ "--unified", words.text(value) }, {  })
+		return made({ "--unified", words.checked_text(value) }, {  })
 	end
 	function command.ignore_all_space()
 		--: returns(OfSlShow)
@@ -4188,22 +4188,22 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfSlShow)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlShow)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlShow)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.show = command
 end
 
---: OfSlSmartlog = { is = "sl smartlog", words = List(String), places = List(Place) }
+--: OfSlSmartlog = { is = "sl smartlog", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSmartlog, words.Argument)
 do
 	local command = {}
@@ -4211,19 +4211,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSmartlog)
-		return { is = "sl smartlog", words = list, places = places }
+		return { is = "sl smartlog", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSmartlog))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "smartlog" }, list)
+		return words.create_call("sl", { "smartlog" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSmartlog)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4233,17 +4233,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSmartlog)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.master(value)
 		--: is(value, String)
 		--: returns(OfSlSmartlog)
-		return made({ "--master", words.text(value) }, {  })
+		return made({ "--master", words.checked_text(value) }, {  })
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlSmartlog)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfSlSmartlog)
@@ -4276,12 +4276,12 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfSlSmartlog)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.smartlog = command
 end
 
---: OfSlSparse = { is = "sl sparse", words = List(String), places = List(Place) }
+--: OfSlSparse = { is = "sl sparse", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparse, words.Argument)
 do
 	local command = {}
@@ -4289,19 +4289,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparse)
-		return { is = "sl sparse", words = list, places = places }
+		return { is = "sl sparse", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparse))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "sparse" }, list)
+		return words.create_call("sl", { "sparse" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSparse)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4311,12 +4311,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSparse)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.sparse = command
 end
 
---: OfSlSparseClear = { is = "sl sparse clear", words = List(String), places = List(Place) }
+--: OfSlSparseClear = { is = "sl sparse clear", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseClear, words.Argument)
 do
 	local command = {}
@@ -4324,19 +4324,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseClear)
-		return { is = "sl sparse clear", words = list, places = places }
+		return { is = "sl sparse clear", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseClear))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "sparse", "clear" }, list)
+		return words.create_call("sl", { "sparse", "clear" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSparseClear)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4346,7 +4346,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSparseClear)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfSlSparseClear)
@@ -4355,7 +4355,7 @@ do
 	M.sparse_clear = command
 end
 
---: OfSlSparseDisable = { is = "sl sparse disable", words = List(String), places = List(Place) }
+--: OfSlSparseDisable = { is = "sl sparse disable", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseDisable, words.Argument)
 do
 	local command = {}
@@ -4363,19 +4363,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseDisable)
-		return { is = "sl sparse disable", words = list, places = places }
+		return { is = "sl sparse disable", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseDisable))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "sparse", "disable" }, list)
+		return words.create_call("sl", { "sparse", "disable" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSparseDisable)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4385,7 +4385,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSparseDisable)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfSlSparseDisable)
@@ -4394,7 +4394,7 @@ do
 	M.sparse_disable = command
 end
 
---: OfSlSparseEnable = { is = "sl sparse enable", words = List(String), places = List(Place) }
+--: OfSlSparseEnable = { is = "sl sparse enable", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseEnable, words.Argument)
 do
 	local command = {}
@@ -4402,19 +4402,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseEnable)
-		return { is = "sl sparse enable", words = list, places = places }
+		return { is = "sl sparse enable", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseEnable))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "sparse", "enable" }, list)
+		return words.create_call("sl", { "sparse", "enable" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSparseEnable)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4424,7 +4424,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSparseEnable)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfSlSparseEnable)
@@ -4433,7 +4433,7 @@ do
 	M.sparse_enable = command
 end
 
---: OfSlSparseExclude = { is = "sl sparse exclude", words = List(String), places = List(Place) }
+--: OfSlSparseExclude = { is = "sl sparse exclude", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseExclude, words.Argument)
 do
 	local command = {}
@@ -4441,19 +4441,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseExclude)
-		return { is = "sl sparse exclude", words = list, places = places }
+		return { is = "sl sparse exclude", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseExclude))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "sparse", "exclude" }, list)
+		return words.create_call("sl", { "sparse", "exclude" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSparseExclude)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4463,7 +4463,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSparseExclude)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfSlSparseExclude)
@@ -4472,7 +4472,7 @@ do
 	M.sparse_exclude = command
 end
 
---: OfSlSparseExplain = { is = "sl sparse explain", words = List(String), places = List(Place) }
+--: OfSlSparseExplain = { is = "sl sparse explain", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseExplain, words.Argument)
 do
 	local command = {}
@@ -4480,19 +4480,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseExplain)
-		return { is = "sl sparse explain", words = list, places = places }
+		return { is = "sl sparse explain", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseExplain))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "sparse", "explain" }, list)
+		return words.create_call("sl", { "sparse", "explain" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSparseExplain)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4502,22 +4502,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSparseExplain)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlSparseExplain)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfSlSparseExplain)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.sparse_explain = command
 end
 
---: OfSlSparseFiles = { is = "sl sparse files", words = List(String), places = List(Place) }
+--: OfSlSparseFiles = { is = "sl sparse files", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseFiles, words.Argument)
 do
 	local command = {}
@@ -4525,19 +4525,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseFiles)
-		return { is = "sl sparse files", words = list, places = places }
+		return { is = "sl sparse files", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseFiles))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "sparse", "files" }, list)
+		return words.create_call("sl", { "sparse", "files" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSparseFiles)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4547,22 +4547,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSparseFiles)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlSparseFiles)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfSlSparseFiles)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.sparse_files = command
 end
 
---: OfSlSparseImportrules = { is = "sl sparse importrules", words = List(String), places = List(Place) }
+--: OfSlSparseImportrules = { is = "sl sparse importrules", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseImportrules, words.Argument)
 do
 	local command = {}
@@ -4570,19 +4570,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseImportrules)
-		return { is = "sl sparse importrules", words = list, places = places }
+		return { is = "sl sparse importrules", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseImportrules))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "sparse", "importrules" }, list)
+		return words.create_call("sl", { "sparse", "importrules" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSparseImportrules)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4592,7 +4592,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSparseImportrules)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfSlSparseImportrules)
@@ -4601,7 +4601,7 @@ do
 	M.sparse_importrules = command
 end
 
---: OfSlSparseInclude = { is = "sl sparse include", words = List(String), places = List(Place) }
+--: OfSlSparseInclude = { is = "sl sparse include", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseInclude, words.Argument)
 do
 	local command = {}
@@ -4609,19 +4609,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseInclude)
-		return { is = "sl sparse include", words = list, places = places }
+		return { is = "sl sparse include", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseInclude))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "sparse", "include" }, list)
+		return words.create_call("sl", { "sparse", "include" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSparseInclude)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4631,7 +4631,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSparseInclude)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfSlSparseInclude)
@@ -4640,7 +4640,7 @@ do
 	M.sparse_include = command
 end
 
---: OfSlSparseList = { is = "sl sparse list", words = List(String), places = List(Place) }
+--: OfSlSparseList = { is = "sl sparse list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseList, words.Argument)
 do
 	local command = {}
@@ -4648,19 +4648,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseList)
-		return { is = "sl sparse list", words = list, places = places }
+		return { is = "sl sparse list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseList))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "sparse", "list" }, list)
+		return words.create_call("sl", { "sparse", "list" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSparseList)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4670,17 +4670,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSparseList)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlSparseList)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.with_field(value)
 		--: is(value, String)
 		--: returns(OfSlSparseList)
-		return made({ "--with-field", words.text(value) }, {  })
+		return made({ "--with-field", words.checked_text(value) }, {  })
 	end
 	function command.without_field()
 		--: returns(OfSlSparseList)
@@ -4689,7 +4689,7 @@ do
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfSlSparseList)
-		return made({ "--filter", words.text(value) }, {  })
+		return made({ "--filter", words.checked_text(value) }, {  })
 	end
 	function command.contains_file(value)
 		--: is(value, Place)
@@ -4699,12 +4699,12 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfSlSparseList)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.sparse_list = command
 end
 
---: OfSlSparseMake = { is = "sl sparse make", words = List(String), places = List(Place) }
+--: OfSlSparseMake = { is = "sl sparse make", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseMake, words.Argument)
 do
 	local command = {}
@@ -4712,19 +4712,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseMake)
-		return { is = "sl sparse make", words = list, places = places }
+		return { is = "sl sparse make", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseMake))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "sparse", "make" }, list)
+		return words.create_call("sl", { "sparse", "make" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSparseMake)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4734,12 +4734,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSparseMake)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.sparse_make = command
 end
 
---: OfSlSparseRefresh = { is = "sl sparse refresh", words = List(String), places = List(Place) }
+--: OfSlSparseRefresh = { is = "sl sparse refresh", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseRefresh, words.Argument)
 do
 	local command = {}
@@ -4747,19 +4747,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseRefresh)
-		return { is = "sl sparse refresh", words = list, places = places }
+		return { is = "sl sparse refresh", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseRefresh))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "sparse", "refresh" }, list)
+		return words.create_call("sl", { "sparse", "refresh" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSparseRefresh)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4769,7 +4769,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSparseRefresh)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfSlSparseRefresh)
@@ -4778,7 +4778,7 @@ do
 	M.sparse_refresh = command
 end
 
---: OfSlSparseReset = { is = "sl sparse reset", words = List(String), places = List(Place) }
+--: OfSlSparseReset = { is = "sl sparse reset", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseReset, words.Argument)
 do
 	local command = {}
@@ -4786,19 +4786,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseReset)
-		return { is = "sl sparse reset", words = list, places = places }
+		return { is = "sl sparse reset", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseReset))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "sparse", "reset" }, list)
+		return words.create_call("sl", { "sparse", "reset" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSparseReset)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4808,7 +4808,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSparseReset)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfSlSparseReset)
@@ -4817,12 +4817,12 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfSlSparseReset)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.sparse_reset = command
 end
 
---: OfSlSparseShow = { is = "sl sparse show", words = List(String), places = List(Place) }
+--: OfSlSparseShow = { is = "sl sparse show", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseShow, words.Argument)
 do
 	local command = {}
@@ -4830,19 +4830,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseShow)
-		return { is = "sl sparse show", words = list, places = places }
+		return { is = "sl sparse show", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseShow))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "sparse", "show" }, list)
+		return words.create_call("sl", { "sparse", "show" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSparseShow)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4852,17 +4852,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSparseShow)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfSlSparseShow)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	M.sparse_show = command
 end
 
---: OfSlSparseSwitch = { is = "sl sparse switch", words = List(String), places = List(Place) }
+--: OfSlSparseSwitch = { is = "sl sparse switch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseSwitch, words.Argument)
 do
 	local command = {}
@@ -4870,19 +4870,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseSwitch)
-		return { is = "sl sparse switch", words = list, places = places }
+		return { is = "sl sparse switch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseSwitch))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "sparse", "switch" }, list)
+		return words.create_call("sl", { "sparse", "switch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSparseSwitch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4892,7 +4892,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSparseSwitch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfSlSparseSwitch)
@@ -4901,7 +4901,7 @@ do
 	M.sparse_switch = command
 end
 
---: OfSlSparseUnexclude = { is = "sl sparse unexclude", words = List(String), places = List(Place) }
+--: OfSlSparseUnexclude = { is = "sl sparse unexclude", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseUnexclude, words.Argument)
 do
 	local command = {}
@@ -4909,19 +4909,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseUnexclude)
-		return { is = "sl sparse unexclude", words = list, places = places }
+		return { is = "sl sparse unexclude", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseUnexclude))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "sparse", "unexclude" }, list)
+		return words.create_call("sl", { "sparse", "unexclude" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSparseUnexclude)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4931,7 +4931,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSparseUnexclude)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfSlSparseUnexclude)
@@ -4940,7 +4940,7 @@ do
 	M.sparse_unexclude = command
 end
 
---: OfSlSparseUninclude = { is = "sl sparse uninclude", words = List(String), places = List(Place) }
+--: OfSlSparseUninclude = { is = "sl sparse uninclude", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSparseUninclude, words.Argument)
 do
 	local command = {}
@@ -4948,19 +4948,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSparseUninclude)
-		return { is = "sl sparse uninclude", words = list, places = places }
+		return { is = "sl sparse uninclude", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSparseUninclude))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "sparse", "uninclude" }, list)
+		return words.create_call("sl", { "sparse", "uninclude" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSparseUninclude)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4970,7 +4970,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSparseUninclude)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfSlSparseUninclude)
@@ -4979,7 +4979,7 @@ do
 	M.sparse_uninclude = command
 end
 
---: OfSlSplit = { is = "sl split", words = List(String), places = List(Place) }
+--: OfSlSplit = { is = "sl split", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSplit, words.Argument)
 do
 	local command = {}
@@ -4987,19 +4987,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSplit)
-		return { is = "sl split", words = list, places = places }
+		return { is = "sl split", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSplit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "split" }, list)
+		return words.create_call("sl", { "split" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSplit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5009,12 +5009,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSplit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value, value_2, value_3, value_4)
 		--: is(value, String); is(value_2, String); is(value_3, String); is(value_4, String)
 		--: returns(OfSlSplit)
-		return made({ "--rev", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4) }, {  })
+		return made({ "--rev", words.checked_text(value), words.checked_text(value_2), words.checked_text(value_3), words.checked_text(value_4) }, {  })
 	end
 	function command.no_rebase()
 		--: returns(OfSlSplit)
@@ -5023,7 +5023,7 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSlSplit)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile(value)
 		--: is(value, Place)
@@ -5033,17 +5033,17 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfSlSplit)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfSlSplit)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	M.split = command
 end
 
---: OfSlStatus = { is = "sl status", words = List(String), places = List(Place) }
+--: OfSlStatus = { is = "sl status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlStatus, words.Argument)
 do
 	local command = {}
@@ -5051,19 +5051,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlStatus)
-		return { is = "sl status", words = list, places = places }
+		return { is = "sl status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlStatus))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "status" }, list)
+		return words.create_call("sl", { "status" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlStatus)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5073,7 +5073,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlStatus)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfSlStatus)
@@ -5122,12 +5122,12 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlStatus)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.change(value)
 		--: is(value, String)
 		--: returns(OfSlStatus)
-		return made({ "--change", words.text(value) }, {  })
+		return made({ "--change", words.checked_text(value) }, {  })
 	end
 	function command.root_relative()
 		--: returns(OfSlStatus)
@@ -5136,17 +5136,17 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlStatus)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlStatus)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.status = command
 end
 
---: OfSlSubtree = { is = "sl subtree", words = List(String), places = List(Place) }
+--: OfSlSubtree = { is = "sl subtree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSubtree, words.Argument)
 do
 	local command = {}
@@ -5154,19 +5154,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSubtree)
-		return { is = "sl subtree", words = list, places = places }
+		return { is = "sl subtree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSubtree))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "subtree" }, list)
+		return words.create_call("sl", { "subtree" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSubtree)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5176,12 +5176,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSubtree)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.subtree = command
 end
 
---: OfSlSubtreeDiff = { is = "sl subtree diff", words = List(String), places = List(Place) }
+--: OfSlSubtreeDiff = { is = "sl subtree diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSubtreeDiff, words.Argument)
 do
 	local command = {}
@@ -5189,19 +5189,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSubtreeDiff)
-		return { is = "sl subtree diff", words = list, places = places }
+		return { is = "sl subtree diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSubtreeDiff))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "subtree", "diff" }, list)
+		return words.create_call("sl", { "subtree", "diff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeDiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5211,12 +5211,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeDiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeDiff)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.text_()
 		--: returns(OfSlSubtreeDiff)
@@ -5265,7 +5265,7 @@ do
 	function command.unified(value)
 		--: is(value, Number)
 		--: returns(OfSlSubtreeDiff)
-		return made({ "--unified", words.number(value) }, {  })
+		return made({ "--unified", words.text_from_number(value) }, {  })
 	end
 	function command.stat()
 		--: returns(OfSlSubtreeDiff)
@@ -5283,7 +5283,7 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeDiff)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude()
 		--: returns(OfSlSubtreeDiff)
@@ -5302,7 +5302,7 @@ do
 	M.subtree_diff = command
 end
 
---: OfSlSubtreeGraft = { is = "sl subtree graft", words = List(String), places = List(Place) }
+--: OfSlSubtreeGraft = { is = "sl subtree graft", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSubtreeGraft, words.Argument)
 do
 	local command = {}
@@ -5310,19 +5310,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSubtreeGraft)
-		return { is = "sl subtree graft", words = list, places = places }
+		return { is = "sl subtree graft", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSubtreeGraft))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "subtree", "graft" }, list)
+		return words.create_call("sl", { "subtree", "graft" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeGraft)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5332,12 +5332,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeGraft)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeGraft)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.continue()
 		--: returns(OfSlSubtreeGraft)
@@ -5370,7 +5370,7 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeGraft)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile(value)
 		--: is(value, Place)
@@ -5380,17 +5380,17 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeGraft)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeGraft)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeGraft)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfSlSubtreeGraft)
@@ -5409,7 +5409,7 @@ do
 	M.subtree_graft = command
 end
 
---: OfSlSubtreeImport = { is = "sl subtree import", words = List(String), places = List(Place) }
+--: OfSlSubtreeImport = { is = "sl subtree import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSubtreeImport, words.Argument)
 do
 	local command = {}
@@ -5417,19 +5417,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSubtreeImport)
-		return { is = "sl subtree import", words = list, places = places }
+		return { is = "sl subtree import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSubtreeImport))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "subtree", "import" }, list)
+		return words.create_call("sl", { "subtree", "import" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeImport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5439,17 +5439,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeImport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.url(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeImport)
-		return made({ "--url", words.text(value) }, {  })
+		return made({ "--url", words.checked_text(value) }, {  })
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeImport)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfSlSubtreeImport)
@@ -5468,7 +5468,7 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeImport)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.logfile(value)
 		--: is(value, Place)
@@ -5478,17 +5478,17 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeImport)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeImport)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	M.subtree_import = command
 end
 
---: OfSlSubtreeInspect = { is = "sl subtree inspect", words = List(String), places = List(Place) }
+--: OfSlSubtreeInspect = { is = "sl subtree inspect", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSubtreeInspect, words.Argument)
 do
 	local command = {}
@@ -5496,19 +5496,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSubtreeInspect)
-		return { is = "sl subtree inspect", words = list, places = places }
+		return { is = "sl subtree inspect", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSubtreeInspect))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "subtree", "inspect" }, list)
+		return words.create_call("sl", { "subtree", "inspect" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeInspect)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5518,17 +5518,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeInspect)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeInspect)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	M.subtree_inspect = command
 end
 
---: OfSlSubtreeMerge = { is = "sl subtree merge", words = List(String), places = List(Place) }
+--: OfSlSubtreeMerge = { is = "sl subtree merge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSubtreeMerge, words.Argument)
 do
 	local command = {}
@@ -5536,19 +5536,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSubtreeMerge)
-		return { is = "sl subtree merge", words = list, places = places }
+		return { is = "sl subtree merge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSubtreeMerge))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "subtree", "merge" }, list)
+		return words.create_call("sl", { "subtree", "merge" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeMerge)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5558,17 +5558,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeMerge)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeMerge)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreeMerge)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.from_path(value)
 		--: is(value, Place)
@@ -5583,7 +5583,7 @@ do
 	M.subtree_merge = command
 end
 
---: OfSlSubtreePrefetch = { is = "sl subtree prefetch", words = List(String), places = List(Place) }
+--: OfSlSubtreePrefetch = { is = "sl subtree prefetch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSubtreePrefetch, words.Argument)
 do
 	local command = {}
@@ -5591,19 +5591,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSubtreePrefetch)
-		return { is = "sl subtree prefetch", words = list, places = places }
+		return { is = "sl subtree prefetch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSubtreePrefetch))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "subtree", "prefetch" }, list)
+		return words.create_call("sl", { "subtree", "prefetch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreePrefetch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5613,17 +5613,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreePrefetch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.url(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreePrefetch)
-		return made({ "--url", words.text(value) }, {  })
+		return made({ "--url", words.checked_text(value) }, {  })
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlSubtreePrefetch)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfSlSubtreePrefetch)
@@ -5632,7 +5632,7 @@ do
 	M.subtree_prefetch = command
 end
 
---: OfSlSummary = { is = "sl summary", words = List(String), places = List(Place) }
+--: OfSlSummary = { is = "sl summary", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlSummary, words.Argument)
 do
 	local command = {}
@@ -5640,19 +5640,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlSummary)
-		return { is = "sl summary", words = list, places = places }
+		return { is = "sl summary", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlSummary))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "summary" }, list)
+		return words.create_call("sl", { "summary" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlSummary)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5662,7 +5662,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlSummary)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.remote()
 		--: returns(OfSlSummary)
@@ -5671,7 +5671,7 @@ do
 	M.summary = command
 end
 
---: OfSlTag = { is = "sl tag", words = List(String), places = List(Place) }
+--: OfSlTag = { is = "sl tag", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlTag, words.Argument)
 do
 	local command = {}
@@ -5679,19 +5679,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlTag)
-		return { is = "sl tag", words = list, places = places }
+		return { is = "sl tag", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlTag))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "tag" }, list)
+		return words.create_call("sl", { "tag" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlTag)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5701,7 +5701,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlTag)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfSlTag)
@@ -5714,7 +5714,7 @@ do
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlTag)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	function command.remove()
 		--: returns(OfSlTag)
@@ -5727,22 +5727,22 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSlTag)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfSlTag)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfSlTag)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	M.tag = command
 end
 
---: OfSlUnbundle = { is = "sl unbundle", words = List(String), places = List(Place) }
+--: OfSlUnbundle = { is = "sl unbundle", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlUnbundle, words.Argument)
 do
 	local command = {}
@@ -5750,19 +5750,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlUnbundle)
-		return { is = "sl unbundle", words = list, places = places }
+		return { is = "sl unbundle", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlUnbundle))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "unbundle" }, list)
+		return words.create_call("sl", { "unbundle" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlUnbundle)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5772,7 +5772,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlUnbundle)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.update()
 		--: returns(OfSlUnbundle)
@@ -5781,7 +5781,7 @@ do
 	M.unbundle = command
 end
 
---: OfSlUncommit = { is = "sl uncommit", words = List(String), places = List(Place) }
+--: OfSlUncommit = { is = "sl uncommit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlUncommit, words.Argument)
 do
 	local command = {}
@@ -5789,19 +5789,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlUncommit)
-		return { is = "sl uncommit", words = list, places = places }
+		return { is = "sl uncommit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlUncommit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "uncommit" }, list)
+		return words.create_call("sl", { "uncommit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlUncommit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5811,7 +5811,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlUncommit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.keep()
 		--: returns(OfSlUncommit)
@@ -5820,17 +5820,17 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlUncommit)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlUncommit)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.uncommit = command
 end
 
---: OfSlUncopy = { is = "sl uncopy", words = List(String), places = List(Place) }
+--: OfSlUncopy = { is = "sl uncopy", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlUncopy, words.Argument)
 do
 	local command = {}
@@ -5838,19 +5838,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlUncopy)
-		return { is = "sl uncopy", words = list, places = places }
+		return { is = "sl uncopy", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlUncopy))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "uncopy" }, list)
+		return words.create_call("sl", { "uncopy" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlUncopy)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5860,17 +5860,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlUncopy)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfSlUncopy)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfSlUncopy)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfSlUncopy)
@@ -5879,7 +5879,7 @@ do
 	M.uncopy = command
 end
 
---: OfSlUndo = { is = "sl undo", words = List(String), places = List(Place) }
+--: OfSlUndo = { is = "sl undo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlUndo, words.Argument)
 do
 	local command = {}
@@ -5887,19 +5887,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlUndo)
-		return { is = "sl undo", words = list, places = places }
+		return { is = "sl undo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlUndo))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "undo" }, list)
+		return words.create_call("sl", { "undo" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlUndo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5909,7 +5909,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlUndo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.absolute()
 		--: returns(OfSlUndo)
@@ -5926,7 +5926,7 @@ do
 	function command.step(value)
 		--: is(value, String)
 		--: returns(OfSlUndo)
-		return made({ "--step", words.text(value) }, {  })
+		return made({ "--step", words.checked_text(value) }, {  })
 	end
 	function command.preview()
 		--: returns(OfSlUndo)
@@ -5935,7 +5935,7 @@ do
 	M.undo = command
 end
 
---: OfSlUnhide = { is = "sl unhide", words = List(String), places = List(Place) }
+--: OfSlUnhide = { is = "sl unhide", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlUnhide, words.Argument)
 do
 	local command = {}
@@ -5943,19 +5943,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlUnhide)
-		return { is = "sl unhide", words = list, places = places }
+		return { is = "sl unhide", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlUnhide))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "unhide" }, list)
+		return words.create_call("sl", { "unhide" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlUnhide)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5965,17 +5965,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlUnhide)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rev(value)
 		--: is(value, String)
 		--: returns(OfSlUnhide)
-		return made({ "--rev", words.text(value) }, {  })
+		return made({ "--rev", words.checked_text(value) }, {  })
 	end
 	M.unhide = command
 end
 
---: OfSlUnshelve = { is = "sl unshelve", words = List(String), places = List(Place) }
+--: OfSlUnshelve = { is = "sl unshelve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlUnshelve, words.Argument)
 do
 	local command = {}
@@ -5983,19 +5983,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlUnshelve)
-		return { is = "sl unshelve", words = list, places = places }
+		return { is = "sl unshelve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlUnshelve))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "unshelve" }, list)
+		return words.create_call("sl", { "unshelve" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlUnshelve)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6005,7 +6005,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlUnshelve)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.abort()
 		--: returns(OfSlUnshelve)
@@ -6022,17 +6022,17 @@ do
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfSlUnshelve)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfSlUnshelve)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	M.unshelve = command
 end
 
---: OfSlVerify = { is = "sl verify", words = List(String), places = List(Place) }
+--: OfSlVerify = { is = "sl verify", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlVerify, words.Argument)
 do
 	local command = {}
@@ -6040,19 +6040,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlVerify)
-		return { is = "sl verify", words = list, places = places }
+		return { is = "sl verify", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlVerify))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "verify" }, list)
+		return words.create_call("sl", { "verify" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlVerify)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6062,7 +6062,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlVerify)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dag()
 		--: returns(OfSlVerify)
@@ -6071,7 +6071,7 @@ do
 	M.verify = command
 end
 
---: OfSlVerifyremotefilelog = { is = "sl verifyremotefilelog", words = List(String), places = List(Place) }
+--: OfSlVerifyremotefilelog = { is = "sl verifyremotefilelog", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlVerifyremotefilelog, words.Argument)
 do
 	local command = {}
@@ -6079,19 +6079,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlVerifyremotefilelog)
-		return { is = "sl verifyremotefilelog", words = list, places = places }
+		return { is = "sl verifyremotefilelog", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlVerifyremotefilelog))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "verifyremotefilelog" }, list)
+		return words.create_call("sl", { "verifyremotefilelog" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlVerifyremotefilelog)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6101,7 +6101,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlVerifyremotefilelog)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.decompress()
 		--: returns(OfSlVerifyremotefilelog)
@@ -6110,7 +6110,7 @@ do
 	M.verifyremotefilelog = command
 end
 
---: OfSlWeb = { is = "sl web", words = List(String), places = List(Place) }
+--: OfSlWeb = { is = "sl web", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSlWeb, words.Argument)
 do
 	local command = {}
@@ -6118,19 +6118,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSlWeb)
-		return { is = "sl web", words = list, places = places }
+		return { is = "sl web", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSlWeb))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sl", { "web" }, list)
+		return words.create_call("sl", { "web" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSlWeb)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6140,7 +6140,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSlWeb)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.app()
 		--: returns(OfSlWeb)

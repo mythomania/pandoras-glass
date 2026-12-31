@@ -25,7 +25,7 @@ local sound_outputs = require("audio_io.sound_output")
 local thing = require("pdog.resource")
 local things = require("ui.page_description")
 local typed_sounds = require("key_sounds.typed_sounds")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 local zip_beginning = require("key_sounds.zip_beginning")
 
@@ -93,10 +93,10 @@ local function find_pack_folder(context, archive_address, first_bytes, callback)
 	read_file_in_folder(context, archive_address, { folder_name, CONFIG_NAME }, mechvibes_pack.MAX_CONFIG_BYTES, function(result)
 		if result.discriminator ~= "done" or not mechvibes_pack.may_be_pack(result.value) then return callback(nil) end
 		context.resource_client.call(archive_address, "list", nil, function(list_result)
-			local listing_fields = list_result.discriminator == "done" and values.fields(list_result.value.value) or nil
+			local listing_fields = list_result.discriminator == "done" and values.expect_fields(list_result.value.value) or nil
 			if not listing_fields or listing_fields.more then return callback(nil) end
-			for _, json_value in ipairs(values.items(listing_fields.items)) do
-				local entry_fields = values.fields(json_value)
+			for _, json_value in ipairs(values.expect_items(listing_fields.items)) do
+				local entry_fields = values.expect_fields(json_value)
 				if entry_fields.discriminator == "folder" and entry_fields.name ~= folder_name and entry_fields.name ~= "__MACOSX" then return callback(nil) end
 			end
 			callback(thing.in_folder(context.resource_client, archive_address, folder_name))

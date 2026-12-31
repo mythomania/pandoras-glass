@@ -18,8 +18,8 @@ local function busy(world, before)
 	local program = assert(world.commands.open(world.need("bash", "BASH_PROGRAM")))
 	local said, is_ended = "", false
 	local function hear(bytes) said = said .. bytes end
-	local run = assert(program:run(words.call(program.name, {}, { words.raw("-c"), words.raw(before .. "(while kill -0 $$; do :; done) > /dev/null 2>&1 & while :; do :; done") }),
-		{ directory = world.commands.create_path_capability(world.home, "write"), environment = {} }, { output = hear, on_stderr = hear, on_exit = function() is_ended = true end }))
+	local run = assert(program:run(words.create_call(program.name, {}, { words.create_raw_argument("-c"), words.create_raw_argument(before .. "(while kill -0 $$; do :; done) > /dev/null 2>&1 & while :; do :; done") }),
+		{ process_working_directory = world.commands.create_path_capability(world.home, "write"), environment = {} }, { on_output = hear, on_stderr = hear, on_exit = function() is_ended = true end }))
 	world.also_close(function()
 		if is_ended then return end
 		run:stop()

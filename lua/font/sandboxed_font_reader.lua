@@ -33,7 +33,7 @@ local tables_of = require("font.tables")
 local woff = require("font.woff")
 local woff2 = require("font.woff2")
 
---: System = { film = Optional(child.Film), readable = List(child.Readable), shared_memory = child.SharedMemoryWriter, memory = memories.Memory, now_ms = Function({}, { Number }), libraries = { harfbuzz = c_harfbuzz.Library } }
+--: System = { input_file = Optional(child.InputFile), readable_files = List(child.ReadableFile), shared_memory = child.SharedMemoryWriter, memory = memories.Memory, now_ms = Function({}, { Number }), libraries = { harfbuzz = c_harfbuzz.Library } }
 -- list: of the face with these axes and features, made when it's needed. tables: of the file. ranges: its characters, count: how many. given: the glyphs whose outlines were written
 --: Own = { index = Number, tables = font_file.Tables, face = fonts.Face, list = Optional(fonts.FontList), ranges = List(Number), count = Number, given = Set(Number) }
 --: local Json = json.Json
@@ -87,14 +87,14 @@ function Film:size() return self.count, nil end
 function Film:close() end
 --: extends(Film, font_file.File)
 local function of_film(memory, film, size)
-	--: is(memory, memories.Memory); is(film, child.Film); is(size, Number)
+	--: is(memory, memories.Memory); is(film, child.InputFile); is(size, Number)
 	--: returns(font_file.File)
 	return setmetatable({ memory = memory, film = film, count = size }, Film)
 end
 
 local function work(sys)
 	--: is(sys, System)
-	--: returns(child.Prepare)
+	--: returns(child.PrepareRequestHandler)
 	local memory, shared_memory = sys.memory, sys.shared_memory
 	local hb, inflater = harfbuzz(sys.libraries.harfbuzz, memory), inflate(memory)
 	local outlines = outline(memory)
@@ -216,7 +216,7 @@ local function work(sys)
 		end
 		out.ranges, out.axes, out.styles, out.features = { discriminator = "list", items = ranges }, { discriminator = "list", items = all_axes }, { discriminator = "list", items = styles }, { discriminator = "list", items = all_features }
 		out.sample, out.letters = samples.get_sample_text(one.ranges, languages), samples.letters(one.ranges, languages)
-		return json.write({ discriminator = "object", fields = out })
+		return json.serialize({ discriminator = "object", fields = out })
 	end
 
 	local function bytes_of(hex)
@@ -231,7 +231,7 @@ local function work(sys)
 	-- Brotli's, from the first readable file.
 	local function dictionary()
 		--: returns(Optional(String))
-		local packed = sys.readable[1]
+		local packed = sys.readable_files[1]
 		if not packed then return nil end
 		local room = memory.Bytes(packed.size)
 		return packed.read(0, room) == packed.size and (inflater.decompress(room:text(0, packed.size))) or nil
@@ -240,7 +240,7 @@ local function work(sys)
 	local function load(size)
 		--: is(size, Number)
 		--: returns(Number)
-		local film = sys.film
+		local film = sys.input_file
 		if not film then return NO_FONT end
 		local whole = of_film(memory, film, size)
 		local head = whole:bytes(0, 4)
@@ -291,7 +291,7 @@ local function work(sys)
 			out[i] = json.is_utf8(name) and name or ""
 			if sys.now_ms() >= ends then break end
 		end
-		local text = json.write({ discriminator = "list", items = out })
+		local text = json.serialize({ discriminator = "list", items = out })
 		local room = memory.Bytes(#text)
 		room:write_string(0, text)
 		if not shared_memory.write(0, room) then error("the shared memory can't be written", 0) end
@@ -397,7 +397,7 @@ local function work(sys)
 			return answer(numbers, rest or ""), ""
 		end
 	end
-	--: is(prepare, child.Prepare)
+	--: is(prepare, child.PrepareRequestHandler)
 	return prepare
 end
 return work

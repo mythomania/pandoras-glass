@@ -16,13 +16,13 @@ local people = require("people.people")
 local results = require("results")
 local services = require("net.service")
 local tasks = require("tasks.task")
-local zones = require("times.zones")
+local zones = require("times.time_zones")
 
 local M = {}
 
 --: local Running = results.Operation
 --: extends(kept_calendars.CalendarDependencies, kept_tasks.TaskListDependencies)
---: Options = { tools = kept_calendars.CalendarDependencies, connection = services.Connection, path = String, format = content_lines.Format, zones_of = fields.ZonesOf, here = zones.Zone, poll_ms = Number, my_addresses = List(String) }
+--: Options = { tools = kept_calendars.CalendarDependencies, connection = services.Connection, path = String, format = content_lines.Format, zones_of = fields.ZonesOf, here = zones.TimeZone, poll_ms = Number, my_addresses = List(String) }
 --: BookOptions = { tools = kept_books.AddressBookDependencies, connection = services.Connection, path = String, format = content_lines.Format, poll_ms = Number }
 
 local function list(place, component, told)
@@ -57,7 +57,7 @@ local function add(place, random, component, name, told)
 	local steps = results.create_operation_sequence()
 	steps.set_current_operation(dav_cards.find_home_set_path(place, function(home)
 		if home.discriminator ~= "done" then return told(home) end
-		steps.set_current_operation(dav_cards.add_collection({ connection = place.connection, path = home.value, kind = place.kind, component = component, name = name, folder_name = hash.hex(random(8)) }, told))
+		steps.set_current_operation(dav_cards.add_collection({ connection = place.connection, path = home.value, kind = place.kind, component = component, name = name, folder_name = hash.hex_from_bytes(random(8)) }, told))
 	end))
 	return steps.operation
 end

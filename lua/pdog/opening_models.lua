@@ -50,7 +50,7 @@ end
 return function(o)
 	--: is(o, Options)
 	local function file_of(reach, types, at, part)
-		--: is(reach, reaching.ResourceClient); is(types, described.Types); is(at, String); is(part, thing.Resource)
+		--: is(reach, reaching.ResourceClient); is(types, described.TypeDescriptions); is(at, String); is(part, thing.Resource)
 		--: returns(model_opening.File)
 		local path = o.path_of(at)
 		if path then return o.files.on_disk(path) end

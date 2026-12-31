@@ -32,7 +32,7 @@ local M = {}
 --: local Newest = { source = pictures.PictureSource, running = results.Operation }
 --: local Most = { seconds = Number, bytes = Number }
 --: local Options = { tools = results.EventLoop, memory = memories.Memory }
---: local Keeping = { stop = Function({}, {}), follow_progress = Optional(Function({ Function({ results.Progress }, {}) }, {})), finish = Function({}, {}) }
+--: local Keeping = { stop = Function({}, {}), subscribe_to_progress = Optional(Function({ Function({ results.Progress }, {}) }, {})), finish = Function({}, {}) }
 --: local Seen = { at = Number, image = images.Image }
 --: local Heard = { first = Number, samples = sounds.Samples }
 
@@ -93,7 +93,7 @@ function M.record_to_memory(options, live, most, told)
 	--: is(heard, List(Heard))
 	--: is(losses, List(results.DataLoss))
 	--: is(missed, Map(String, Number))
-	local steps, is_over = results.steps_with_progress(), false
+	local steps, is_over = results.create_operation_sequence_with_progress(), false
 	local shown, sounding = live.pictures, live.sound
 
 	local function finish()
@@ -130,7 +130,7 @@ function M.record_to_memory(options, live, most, told)
 			end } } --: is(sound, sounds.Sound)
 			film.sounds[1] = { sound = sound, language = nil, title = nil }
 		end
-		told(results.with_losses(film, losses))
+		told(results.success_with_data_losses(film, losses))
 	end
 
 	local function took(size, until_seconds)
@@ -173,7 +173,7 @@ function M.record_to_memory(options, live, most, told)
 		losses[#losses + 1] = { lost_item_description = ("what came after %.2f s"):format(ends_at), reason = results.error_message_from_result(result) }
 		finish()
 	end))
-	return { stop = steps.operation.cancel, follow_progress = steps.operation.follow_progress, finish = function() tools.schedule(finish, tools.now_ms()) end }
+	return { stop = steps.operation.cancel, subscribe_to_progress = steps.operation.subscribe_to_progress, finish = function() tools.schedule(finish, tools.now_ms()) end }
 end
 
 return M

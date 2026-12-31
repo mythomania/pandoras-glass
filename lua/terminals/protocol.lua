@@ -499,7 +499,7 @@ function M.put_trouble(out, trouble)
 	out:text(trouble.discriminator)
 	if trouble.discriminator == "not now" then
 		out:text(trouble.error_message)
-		out:maybe(trouble.again_in_ms)
+		out:maybe(trouble.retry_after_ms)
 	elseif trouble.discriminator == "stopped" then return
 	else out:text(trouble.error_message) end
 end
@@ -513,7 +513,7 @@ function M.take_trouble(from)
 	if is == "unclear" then return { discriminator = "unclear", error_message = from:text() } end
 	if is == "stopped" then return { discriminator = "stopped" } end
 	local why, again = from:text(), from:maybe()
-	return { discriminator = "not now", error_message = why, again_in_ms = again }
+	return { discriminator = "not now", error_message = why, retry_after_ms = again }
 end
 
 return M

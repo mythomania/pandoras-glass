@@ -28,7 +28,7 @@ local function add(known, one)
 		end
 	end
 	local on, last = balance and balance.on, before and before.on
-	if balance and (not before or on and (not last or days.number(on) >= days.number(last))) then known.balance = balance end
+	if balance and (not before or on and (not last or days.day_number_from_day(on) >= days.day_number_from_day(last))) then known.balance = balance end
 end
 
 return function(options)
@@ -46,9 +46,9 @@ return function(options)
 			table.sort(left, function(a, b) return a.name > b.name end)
 			local function go_on()
 				--: returns()
-				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+				if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 				local entry = table.remove(left)
-				if not entry then return told(results.with_losses(all, losses)) end
+				if not entry then return told(results.success_with_data_losses(all, losses)) end
 				if entry.discriminator ~= "file" then return go_on() end
 				local name = entry.name
 				steps.set_current_operation(entry.file.read(function(content)
@@ -78,7 +78,7 @@ return function(options)
 			for i, known in ipairs(result.value.value) do
 				all[i] = accounts.account(tools, known.name, known.bookings, function(told_it) return results.deliver_later(tools, told_it, results.success({ known.balance })) end)
 			end
-			told(results.with_losses(all, result.value.losses))
+			told(results.success_with_data_losses(all, result.value.data_losses))
 		end)
 	end }
 end

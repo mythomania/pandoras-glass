@@ -57,13 +57,13 @@ function M.sign(keys, unix_time)
 		--: is(request, http.Request)
 		--: is(wanted, List(List(String)))
 		local date, moment = M.time(unix_time())
-		local digest = hash.hex(hash.sha256(request.body))
+		local digest = hash.hex_from_bytes(hash.sha256(request.body))
 		local added = { { "X-Amz-Date", moment }, { "X-Amz-Content-Sha256", digest } }
 		--: is(added, List(http.Header))
 		if keys.token then added[#added + 1] = { "X-Amz-Security-Token", keys.token or "" } end
 		for _, each in ipairs(wanted) do
 			for _, one in ipairs(each) do
-				if one == "checksum" then added[#added + 1] = { "x-amz-checksum-sha256", hash.base64(hash.sha256(request.body)) } end
+				if one == "checksum" then added[#added + 1] = { "x-amz-checksum-sha256", hash.base64_from_bytes(hash.sha256(request.body)) } end
 			end
 		end
 		for _, header in ipairs(added) do request.headers[#request.headers + 1] = header end
@@ -94,13 +94,13 @@ function M.sign(keys, unix_time)
 		local signed = table.concat(names, ";")
 		local canonical = table.concat({ request.method, path, table.concat(parts, "&"), table.concat(lines), signed, digest }, "\n")
 		local scope = date .. "/" .. keys.region .. "/" .. keys.service .. "/aws4_request"
-		local text = "AWS4-HMAC-SHA256\n" .. moment .. "\n" .. scope .. "\n" .. hash.hex(hash.sha256(canonical))
+		local text = "AWS4-HMAC-SHA256\n" .. moment .. "\n" .. scope .. "\n" .. hash.hex_from_bytes(hash.sha256(canonical))
 		local key = "AWS4" .. keys.secret
 		for part in (date .. "/" .. keys.region .. "/" .. keys.service .. "/aws4_request"):gmatch("[^/]+") do
 			--: is(part, String)
 			key = M.hmac(key, part)
 		end
-		local authorization = { "Authorization", "AWS4-HMAC-SHA256 Credential=" .. keys.id .. "/" .. scope .. ", SignedHeaders=" .. signed .. ", Signature=" .. hash.hex(M.hmac(key, text)) }
+		local authorization = { "Authorization", "AWS4-HMAC-SHA256 Credential=" .. keys.id .. "/" .. scope .. ", SignedHeaders=" .. signed .. ", Signature=" .. hash.hex_from_bytes(M.hmac(key, text)) }
 		--: is(authorization, http.Header)
 		request.headers[#request.headers + 1] = authorization
 		return request, nil

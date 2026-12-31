@@ -12,7 +12,7 @@ The formats were already read by `lua/files/container_formats.lua` and its Forma
 |---|---|
 | The inside of a file as a thing with an address | `Opener.open_inside({ path, within })` in `pdog/resource_opener.lua`, `pdog/local_opener.lua` |
 | An archive shown as a folder | the Way `pdog/viewers/archive.lua`, which hands the inside to the Way for folders |
-| Copying out | `pdog/local_file_operations.lua`: a source that isn't on the disk is copied with `folders.copy_folder` and `folders.add_copy`, which work for any Folder |
+| Copying out | `pdog/local_file_operations.lua`: a source that isn't on the disk is copied with `folders.copy_folder` and `folders.copy_file`, which work for any Folder |
 | Unpack | `doing.unpack`, the action `unpack` |
 | Pack | `files/archive_writer.lua`, `files_here.pack`, `doing.pack`, the action `compress` |
 | Files for other programs | `pdog/item_transfer.lua`: `text/uri-list` for things that have no path, unpacked when a program asks for it |
@@ -27,9 +27,9 @@ The formats were already read by `lua/files/container_formats.lua` and its Forma
 
 - **A drag out of an archive copies,** as a drag from another volume does on Windows and macOS. It goes through the same code as every drag (`thing_window`'s `carry`, `handed.offer`, `pasting.put`), so modifier keys apply to it as to any other.
 - **Unpack** (the action "Extract Here", on files that are archives by their name, and in a window that shows one) puts the result beside the archive. An archive with one top entry gives that entry; one with several gives a folder named after the archive ("photos.tar.gz" gives "photos"). A taken name gets a number. Nothing is overwritten: both come from `doing`'s existing rules for copies.
-- **A partly written result never looks finished.** A file only appears under its name when it's complete (`add_file_in_pieces`). A folder is written as `NAME.part` and renamed at the end, as copies between disks are. When unpacking fails or is stopped, `NAME.part` is removed: what a damaged archive still has can be copied out of its window entry by entry, and a leftover folder would have to be looked through and deleted by hand.
+- **A partly written result never looks finished.** A file only appears under its name when it's complete (`add_file_in_chunks`). A folder is written as `NAME.part` and renamed at the end, as copies between disks are. When unpacking fails or is stopped, `NAME.part` is removed: what a damaged archive still has can be copied out of its window entry by entry, and a leftover folder would have to be looked through and deleted by hand.
 - **Stopping, progress and undo** are those of copying: the window says that it's extracting and that Escape stops it, and undo moves what was unpacked to the trash as one step.
-- **Times:** a file keeps the time of its last change from the archive (`File.set_changed_at`, which `folders.add_copy` calls for every copy between storages). ZIP has it in the "UT" and NTFS fields; a ZIP with only the old DOS time, which is in the unknown time zone of whoever packed it, gets the time of unpacking. Folders get the time of unpacking.
+- **Times:** a file keeps the time of its last change from the archive (`File.set_changed_at`, which `folders.copy_file` calls for every copy between storages). ZIP has it in the "UT" and NTFS fields; a ZIP with only the old DOS time, which is in the unknown time zone of whoever packed it, gets the time of unpacking. Folders get the time of unpacking.
 
 ## Safety
 
@@ -81,7 +81,7 @@ A thing inside an archive has no path, and other programs take files by path (`t
 
 - **The writer** (`files/archive_writer.lua`) takes the items and writes once, from the first byte to the last, a piece of a file at a time, so nothing holds a whole file or archive. Folders are written with everything in them, in the order of their names; links as links; anything else is left out and said afterwards.
 - **Formats** are those the app could already write: ZIP ("deflate", sizes behind the content, ZIP64 for files above 2 GB) and tar inside gzip with code of our own, and tar inside Zstandard through the system's libarchive, offered only once the library has packed a trial piece, as `files/formats/libarchive_single_file.lua` already packed with it. 7z isn't offered, because nothing here writes it. What the two kinds of writers share is in `files/formats/zip_parts.lua`, `tar_heads.lua` and `gzip_packer.lua`.
-- **Nothing of it is there until all of it is**: the archive is written under a hidden `.NAME.part-…` name (`folder.add_file_in_pieces`) and removed when it fails or is stopped.
+- **Nothing of it is there until all of it is**: the archive is written under a hidden `.NAME.part-…` name (`folder.add_file_in_chunks`) and removed when it fails or is stopped.
 - Only for what is on a disk of this computer; not in a web page, and not for what is inside an archive.
 
 ## Not built

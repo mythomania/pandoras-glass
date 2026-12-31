@@ -8,7 +8,7 @@ local json = require("web.json")
 local keeping = require("ui.persistent_state")
 local places = require("ui.scroll_position")
 local planes = require("ui.zoomable_plane")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 
@@ -47,7 +47,7 @@ local function read_texts(value)
 	--: is(value, Optional(Json))
 	--: returns(List(String))
 	local out = {} --: is(out, List(String))
-	for i, one in ipairs(values.items(value)) do out[i] = values.text(one) end
+	for i, one in ipairs(values.expect_items(value)) do out[i] = values.expect_text(one) end
 	return out
 end
 
@@ -107,8 +107,8 @@ M.write_edits = write_edits
 local function read_selections(value)
 	--: is(value, Optional(Json))
 	--: returns(List(edits.Selection))
-	local v, out = values.items(value), {} --: is(out, List(edits.Selection))
-	for i = 1, #v, 2 do out[#out + 1] = { anchor = values.number(v[i]), caret = values.number(v[i + 1]) } end
+	local v, out = values.expect_items(value), {} --: is(out, List(edits.Selection))
+	for i = 1, #v, 2 do out[#out + 1] = { anchor = values.expect_number(v[i]), caret = values.expect_number(v[i + 1]) } end
 	if #out == 0 then error("an edit without a selection", 0) end
 	return out
 end
@@ -121,23 +121,23 @@ local function read_edits(value, take)
 		--: is(one, Optional(Json))
 		--: returns(String, Optional(edits.TextSource))
 		if type(one) == "number" and take then return "", take(one) end
-		return values.text(one), nil
+		return values.expect_text(one), nil
 	end
-	for _, one in ipairs(values.items(value)) do
-		local v = values.items(one)
+	for _, one in ipairs(values.expect_items(value)) do
+		local v = values.expect_items(one)
 		if type(v[3]) == "string" then
 			-- The format until December 2026, when an edit had a single change.
-			out[#out + 1] = { edit_category = values.text(v[1]), replacements = { { pos = values.number(v[2]), removed = values.text(v[3]), inserted = values.text(v[4]) } },
-				selections_before = { { anchor = values.number(v[5]), caret = values.number(v[6]) } }, selections_after = { { anchor = values.number(v[7]), caret = values.number(v[8]) } }, edited_at_ms = values.number(v[9]) }
+			out[#out + 1] = { edit_category = values.expect_text(v[1]), replacements = { { pos = values.expect_number(v[2]), removed = values.expect_text(v[3]), inserted = values.expect_text(v[4]) } },
+				selections_before = { { anchor = values.expect_number(v[5]), caret = values.expect_number(v[6]) } }, selections_after = { { anchor = values.expect_number(v[7]), caret = values.expect_number(v[8]) } }, edited_at_ms = values.expect_number(v[9]) }
 		else
-			local p, parts = values.items(v[3]), {} --: is(parts, List(edits.TextReplacement))
+			local p, parts = values.expect_items(v[3]), {} --: is(parts, List(edits.TextReplacement))
 			for j = 1, #p, 3 do
 				local removed, removed_held = read(p[j + 1])
 				local inserted, inserted_held = read(p[j + 2])
-				parts[#parts + 1] = { pos = values.number(p[j]), removed = removed, inserted = inserted, removed_held = removed_held, inserted_held = inserted_held }
+				parts[#parts + 1] = { pos = values.expect_number(p[j]), removed = removed, inserted = inserted, removed_held = removed_held, inserted_held = inserted_held }
 			end
 			if #parts == 0 then error("an edit without a place", 0) end
-			out[#out + 1] = { edit_category = values.text(v[1]), replacements = parts, selections_before = read_selections(v[4]), selections_after = read_selections(v[5]), edited_at_ms = values.number(v[2]) }
+			out[#out + 1] = { edit_category = values.expect_text(v[1]), replacements = parts, selections_before = read_selections(v[4]), selections_after = read_selections(v[5]), edited_at_ms = values.expect_number(v[2]) }
 		end
 	end
 	return out
@@ -183,8 +183,8 @@ local function each(value, name, read)
 	--: returns(Map(String, T))
 	local out = {} --: is(out, Map(String, T))
 	pcall(function()
-		for key, one in pairs(values.fields(values.fields(value)[name])) do
-			local worked, own = pcall(function() return read(values.fields(one)) end)
+		for key, one in pairs(values.expect_fields(values.expect_fields(value)[name])) do
+			local worked, own = pcall(function() return read(values.expect_fields(one)) end)
 			if not worked then own = nil end
 			if own ~= nil then out[key] = own end
 		end
@@ -199,28 +199,28 @@ function M.read(value)
 		choices = each(value, "choices", function(own)
 			local many, some = nil, nil --: is(many, Optional(choices.Many)); is(some, Optional(List(String)))
 			if own.many ~= nil then
-				local f = values.fields(own.many)
-				many = { name = values.text(f.name), count = values.number(f.count) }
+				local f = values.expect_fields(own.many)
+				many = { name = values.expect_text(f.name), count = values.expect_number(f.count) }
 			end
 			if own.but ~= nil then some = read_texts(own.but) end
 			local one = { keys = read_texts(own.keys), many = many, but = some, active = text_or_nil(own.active), from = text_or_nil(own.from) } --: is(one, choices.Saved)
 			return one
 		end),
 		scroll_positions = each(value, "places", function(own)
-			local one = { key = text_or_nil(own.key), index = values.number(own.index), offset = values.number(own.offset), x = number_or_nil(own.x) } --: is(one, places.ScrollAnchor)
+			local one = { key = text_or_nil(own.key), index = values.expect_number(own.index), offset = values.expect_number(own.offset), x = number_or_nil(own.x) } --: is(one, places.ScrollAnchor)
 			return one
 		end),
 		fields = each(value, "fields", function(own)
-			local one = { content = fields.version(values.text(own.text)), anchor = values.number(own.anchor), caret = values.number(own.caret), affinity = values.text(own.affinity), undo_stack = read_edits(own.done), redo_stack = read_edits(own.undone) }
+			local one = { content = fields.version(values.expect_text(own.text)), anchor = values.expect_number(own.anchor), caret = values.expect_number(own.caret), affinity = values.expect_text(own.affinity), undo_stack = read_edits(own.done), redo_stack = read_edits(own.undone) }
 			--: is(one, fields.SavedFieldState)
 			return one
 		end),
 		focus = each(value, "focus", function(own)
-			local one = { path = values.text(own.path), is_focused_by_keyboard = values.boolean(own.by_key) } --: is(one, keeping.Focus)
+			local one = { path = values.expect_text(own.path), is_focused_by_keyboard = values.expect_boolean(own.by_key) } --: is(one, keeping.Focus)
 			return one
 		end),
 		planes = each(value, "planes", function(own)
-			local one = { fits = text_or_nil(own.fits), scale = values.number(own.scale) } --: is(one, planes.Saved)
+			local one = { fits = text_or_nil(own.fits), scale = values.expect_number(own.scale) } --: is(one, planes.Saved)
 			return one
 		end),
 	}

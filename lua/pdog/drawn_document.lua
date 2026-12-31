@@ -145,7 +145,7 @@ return function(o)
 				steps.set_current_operation(read_inside(inside, function(found)
 					if found.discriminator ~= "done" then return told(found) end
 					o.picture_of(found.value, { width = wide, height = wide * 4 }, function(made, why)
-						if steps.is_stopped() then return end
+						if steps.is_canceled() then return end
 						if made then told(results.success(made)) else told(results.failed(why or "It can't be read.")) end
 					end)
 				end))
@@ -153,7 +153,7 @@ return function(o)
 			end
 			if not path then return results.deliver_later(o.tools, told, results.failed("It isn't a file.")) end
 			o.read_picture(path, { width = wide, height = wide * 4 }, function(found, why)
-				if steps.is_stopped() then return end
+				if steps.is_canceled() then return end
 				if found then told(results.success(found)) else told(results.failed(why or "It can't be read.")) end
 			end)
 			return steps.operation

@@ -24,9 +24,9 @@ local results = require("results")
 --: SoundLineOptions = { channels = Number, delay_ms = Number }
 --: Room = { discriminator = "room", samples = Number }
 --: Missed = { discriminator = "missed", lost_samples = Optional(Number) }
---: Recorded = { discriminator = "samples", samples = results.Unwatched(Floats), count = Number }
---: SoundLineEvent = OneOf(results.Unwatched(Room), Missed, results.Unwatched(Recorded))
---: Line = { samples_per_second = Number, channels = Number, has_exclusive_access = Boolean, follow = Function({ results.Follower(SoundLineEvent) }, { Running }), write = Optional(results.Unwatched(Function({ Floats, Number }, { Number }))), mark_samples_complete = Optional(results.Unwatched(Function({}, {}))), find_delay_samples = results.Unwatched(Function({}, { Number })), knows_delay = results.Unwatched(Function({}, { Boolean })), choose_delay = Optional(results.Idempotent(Function({ Number, results.ResultCallback(results.NoValue) }, { Running }))), close = Function({}, {}) }
+--: Recorded = { discriminator = "samples", samples = results.Unobserved(Floats), count = Number }
+--: SoundLineEvent = OneOf(results.Unobserved(Room), Missed, results.Unobserved(Recorded))
+--: Line = { samples_per_second = Number, channels = Number, has_exclusive_access = Boolean, follow = Function({ results.EventListener(SoundLineEvent) }, { Running }), write = Optional(results.Unobserved(Function({ Floats, Number }, { Number }))), mark_samples_complete = Optional(results.Unobserved(Function({}, {}))), find_delay_samples = results.Unobserved(Function({}, { Number })), knows_delay = results.Unobserved(Function({}, { Boolean })), choose_delay = Optional(results.Idempotent(Function({ Number, results.ResultCallback(results.NoValue) }, { Running }))), close = Function({}, {}) }
 --: SoundLines = { name = String, open = Function({ SoundLineOptions, results.ResultCallback(Line) }, { Running }) }
 
 return {}

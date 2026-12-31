@@ -13,7 +13,7 @@ local running = require("repositories.command_queue")
 
 local M = {}
 
---: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, dictionary = places.Place, words = List(String) }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, dictionary = places.PathCapability, words = List(String) }
 
 local hunspell = made.itself
 

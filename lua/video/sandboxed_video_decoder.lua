@@ -406,7 +406,7 @@ return function(sys)
 			local problems = track and track.problems or 0
 			local at = track and track.problem_at or -1
 			-- What no message can say.
-			if math.abs(at) > message.MOST then at = -1 end
+			if math.abs(at) > message.MAX_INTEGER then at = -1 end
 			answer[7], answer[8] = problems, at
 			return answer, track and problems > before and track.problem or ""
 		end

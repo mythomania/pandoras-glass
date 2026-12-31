@@ -1,7 +1,7 @@
 -- Watching all that is done with an interface. That the wrappers are what they wrap, the tests of the interfaces check.
 local neighbors = require("pdog_tests.neighbors")
 local results = require("results")
-local watching = require("call_observer")
+local call_observer = require("call_observer")
 local support = ...
 local eq = support.eq
 local M = {}
@@ -10,7 +10,7 @@ local folder_observer, chat_observer = require("folders.folder_observer"), requi
 -- Each entry as a line, without its times.
 local function lines(log, to_text)
 	local all = {}
-	for i, one in ipairs(log) do all[i] = one.number .. " " .. to_text(one.call):gsub("changed_at_unix_seconds = [%d.]+", "changed_at_unix_seconds = then") end
+	for i, one in ipairs(log) do all[i] = one.call_number .. " " .. to_text(one.call):gsub("changed_at_unix_seconds = [%d.]+", "changed_at_unix_seconds = then") end
 	return table.concat(all, "\n")
 end
 local function with_all(world) return { began = world.watcher.began, keeps_content = function() return true end } end
@@ -62,9 +62,9 @@ function M.all_that_was_done_with_one_file()
 	for _, one in ipairs(world.log) do if not one.call.does:find("^chat") and one.call.result then calls[#calls + 1] = one.call end end
 	-- Whatever it was called by then.
 	for _, file in ipairs({ moved.file, calls[2].result.value.file }) do
-		local is_about, found = require("folders.file_log").about(file), {}
+		local is_about, found = require("folders.file_call_filter").create_file_filter(file), {}
 		for _, call in ipairs(calls) do if is_about(call) then found[#found + 1] = call.does end end
-		eq(table.concat(found, ", "), "folder.Folder.add_file, folder.Folder.find_one, file.File.read, folder.Folder.find_one, folder.PlacedFile.move_to, file.File.replace")
+		eq(table.concat(found, ", "), "folder.Folder.add_file, folder.Folder.find_one, file.File.read, folder.Folder.find_one, folder.FileEntry.move_to, file.File.replace")
 	end
 	world.close()
 end
@@ -79,10 +79,10 @@ function M.followers_and_parts()
 	local chat = chat_observer.Chat({ can_have_lines = false, send_text = no, list_people = no, follow_messages = function(own) follower = own return { cancel = function() heard[#heard + 1] = "stop" end } end,
 		list_messages = function(told) return results.deliver_later(world.tools, told, results.list_page_result({ message, message }, rest)) end }, with_all(world))
 	eq(chat.send_file, nil)
-	local running = chat.follow_messages({ started = function() heard[#heard + 1] = "started" end, on_event = function(own) heard[#heard + 1] = own.discriminator .. " " .. own.message.text end, interrupted = function(why) heard[#heard + 1] = why end })
-	follower.started({ can_have_missed_events = true })
+	local running = chat.follow_messages({ on_started = function() heard[#heard + 1] = "started" end, on_event = function(own) heard[#heard + 1] = own.discriminator .. " " .. own.message.text end, on_interrupted = function(why) heard[#heard + 1] = why end })
+	follower.on_started({ can_have_missed_events = true })
 	follower.on_event({ discriminator = "said", message = message })
-	follower.interrupted("gone")
+	follower.on_interrupted("gone")
 	running.cancel()
 	running.cancel()
 	eq(table.concat(heard, ", "), "started, said hi, gone, stop, stop")
@@ -111,7 +111,7 @@ function M.content_is_only_there_if_somebody_wants_that()
 	local chat = { can_have_lines = false, send_text = function(_, told) return results.deliver_later(world.tools, told, results.success(message)) end, list_people = function() end, follow_messages = function() end }
 	local function all(watcher)
 		world.log = {}
-		watcher = { began = require("call_observer").entries(world.tools, function(entry) world.log[#world.log + 1] = entry end), keeps_content = watcher }
+		watcher = { began = require("call_observer").create_call_log_callback(world.tools, function(entry) world.log[#world.log + 1] = entry end), keeps_content = watcher }
 		local folder = folder_observer.Folder(plain, watcher)
 		local file = world.value(function(told) return folder.add_file({ name = "a", content = "private" }, told) end)
 		eq(world.value(file.file.read), "private")
@@ -133,7 +133,7 @@ function M.content_is_only_there_if_somebody_wants_that()
 	eq(log[1].call.given.content.discriminator, "left out")
 	eq(log[4].call.result.value.text, "private")
 	eq(log[8].call.result.value.text.discriminator, "left out")
-	eq(watching.login.create_observed_value({ user_name = "ann", password = "made up" }).password, nil)
+	eq(call_observer.credentials_wrapper.create_observed_value({ user_name = "ann", password = "made up" }).password, nil)
 	world.close()
 end
 

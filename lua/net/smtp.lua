@@ -182,7 +182,7 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 			end
 			if not keys then return transfer() end
 			if not mechanisms:find(" PLAIN ", 1, true) then return finish({ discriminator = "refused", code = "AUTH", error_message = "the server doesn't take a password (AUTH PLAIN)", value = { discriminator = "null" } }) end
-			say("AUTH PLAIN " .. hash.base64("\0" .. keys.user .. "\0" .. keys.password) .. "\r\n", function(answer)
+			say("AUTH PLAIN " .. hash.base64_from_bytes("\0" .. keys.user .. "\0" .. keys.password) .. "\r\n", function(answer)
 				if is_good(answer) then transfer() else refuse(answer) end
 			end)
 		end)

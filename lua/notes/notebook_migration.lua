@@ -95,7 +95,7 @@ end
 function M.plan(from, to, told)
 	--: is(from, Notebook); is(to, Notebook); is(told, results.ResultCallback(Plan))
 	--: returns(results.Operation)
-	local steps = results.steps_with_progress()
+	local steps = results.create_operation_sequence_with_progress()
 	local all, losses, showing, files = {}, {}, {}, {}
 	--: is(all, List(Moving)); is(losses, List(LossOfNote)); is(showing, List(Showing)); is(files, List(notebooks.AttachedFile))
 	local function lose(title, what, why, content)
@@ -115,7 +115,7 @@ function M.plan(from, to, told)
 		local own = {}
 		--: is(own, List(notebooks.Edit))
 		for i, one in ipairs(edits) do own[i] = one end
-		if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+		if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 		steps.set_current_operation(to.foresee(own, function(result)
 			if result.discriminator == "done" then next_(result.value) elseif result.discriminator == "failed" then no(result.error_message) else pass(result) end
 		end))
@@ -163,7 +163,7 @@ function M.plan(from, to, told)
 		for _, loss in ipairs(foreseen.losses) do if not loss.content or not known[loss.content] then losses[#losses + 1] = { title = "", loss = loss } end end
 		local plan = { count_notes = #notes, count_files = #files, losses = losses, move = function(told_)
 			--: is(told_, results.ResultCallback(notebooks.Changed))
-			local own, added = results.steps_with_progress(), {}
+			local own, added = results.create_operation_sequence_with_progress(), {}
 			--: is(added, List(notebooks.AttachedFile))
 			local function write()
 				--: returns()
@@ -185,7 +185,7 @@ function M.plan(from, to, told)
 			local function go_on()
 				--: returns()
 				local file, add = files[#added + 1], to.add_file
-				if own.is_stopped() then return told_({ discriminator = "stopped" }) end
+				if own.is_canceled() then return told_({ discriminator = "stopped" }) end
 				if not file or not add then return write() end
 				own.report_progress({ completed_count = #added, total = #files, unit = "files" })
 				own.set_current_operation(file.read(function(content)
@@ -364,7 +364,7 @@ function M.plan(from, to, told)
 			if not link then return next_() end
 			local target = link.to
 			if target.discriminator ~= "note" then return go_on() end
-			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			steps.set_current_operation(target.open(function(spot)
 				if spot.discriminator == "done" then link.spot = spot.value elseif spot.discriminator == "failed" then link.spot = nil else return pass(spot) end
 				go_on()
@@ -382,7 +382,7 @@ function M.plan(from, to, told)
 			at = at + 1
 			local note = listed.value[at]
 			if not note then return fit_all(1) end
-			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			steps.report_progress({ completed_count = at - 1, total = #listed.value, unit = "pages" })
 			steps.set_current_operation(note.read(function(page)
 				if page.discriminator == "done" then take(page.value, go_on)

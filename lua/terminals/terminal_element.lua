@@ -830,11 +830,11 @@ function M.new(terminal, options)
 	--: is(self.finding, Optional(String)); is(self.found_before, Optional(String)); is(self.hits, List(Hit)); is(self.at, Optional(Number)); is(self.origin, Optional(Number)); is(self.began, Optional(Number)); is(self.searched, Optional(searching.Searched))
 	self.searched = searched_of(self)
 	self.following = terminal.follow({
-		started = function()
+		on_started = function()
 			self.trouble = nil
 			self.changes:record_change("state")
 		end,
-		interrupted = function(why)
+		on_interrupted = function(why)
 			self.trouble = why
 			self.changes:record_change("state")
 		end,

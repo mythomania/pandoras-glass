@@ -28,7 +28,7 @@ local json = require("web.json")
 local on_disk = require("files.file_system")
 local paths = require("path")
 local sorted_texts = require("search.sorted_texts")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 
@@ -42,7 +42,7 @@ local M = {}
 --: Options = {
 --:   status = Function({ String }, { Optional(on_disk.Status), Optional(String) }),
 --:   volume = Optional(Function({ String }, { Optional(String) })),
---:   list = Function({ String }, { Optional(List(paths.Entry)), Optional(String) }),
+--:   list = Function({ String }, { Optional(List(paths.DirectoryEntry)), Optional(String) }),
 --:   read = Function({}, { Optional(String) }),
 --:   write = Function({ String }, {}),
 --:   random = Function({ Number }, { String }),
@@ -113,7 +113,7 @@ function M.new(o)
 			items[#items + 1] = { discriminator = "object", fields = { id = one.id, path = one.path, token = one.token, state = one.state, used = one.used, was = { discriminator = "list", items = was } } }
 		end
 		local all = { discriminator = "object", fields = { version = 1, maker = maker, records = { discriminator = "list", items = items } } } --: is(all, Json)
-		o.write(json.write_any(all))
+		o.write(json.serialize_surrogateescape(all))
 	end
 	local function changed()
 		if is_due then return end
@@ -366,15 +366,15 @@ function M.new(o)
 	end
 
 	local text = o.read()
-	local read = text and json.read_any(text)
+	local read = text and json.parse_surrogateescape(text)
 	if text and not pcall(function()
-		maker = values.text(values.fields(read).maker)
-		for _, item in ipairs(values.items(values.fields(read).records)) do
-			local f = values.fields(item)
-			local id, state = values.text(f.id), values.text(f.state)
+		maker = values.expect_text(values.expect_fields(read).maker)
+		for _, item in ipairs(values.expect_items(values.expect_fields(read).records)) do
+			local f = values.expect_fields(item)
+			local id, state = values.expect_text(f.id), values.expect_text(f.state)
 			local was = {} --: is(was, List(String))
-			for i, path in ipairs(f.was ~= nil and values.items(f.was) or {}) do was[i] = values.text(path) end
-			if not by_id[id] and (state == "there" or state == "gone" or state == "lost") then add(id, values.text(f.path), values.text(f.token), state, values.number(f.used), was) end
+			for i, path in ipairs(f.was ~= nil and values.expect_items(f.was) or {}) do was[i] = values.expect_text(path) end
+			if not by_id[id] and (state == "there" or state == "gone" or state == "lost") then add(id, values.expect_text(f.path), values.expect_text(f.token), state, values.expect_number(f.used), was) end
 		end
 	end) then o.log("What is kept of files can't be read; they're known by their paths from here on.") end
 	local function hex(bytes)

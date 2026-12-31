@@ -118,7 +118,7 @@ end
 function texts.Choice(value)
 	--: is(value, playing.Choice)
 	--: returns(String)
-	return call_observer.fields("Choice", call_observer.field("language", call_observer.optional_text(call_observer.quoted)(value.language)) .. call_observer.field("title", call_observer.optional_text(call_observer.quoted)(value.title)))
+	return call_observer.format_record("Choice", call_observer.format_field("language", call_observer.create_optional_formatter(call_observer.quote_text)(value.language)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.quote_text)(value.title)))
 end
 
 function kinds.Seen(watcher)
@@ -127,7 +127,7 @@ function kinds.Seen(watcher)
 	local function create_observed_value(value)
 		--: is(value, playing.Seen)
 		--: returns(Seen)
-		local own = { image = call_observer.optional(kind_pixel_buffer_Image(watcher)).create_observed_value(value.image), lines = call_observer.list(kind_videos_Line(watcher)).create_observed_value(value.lines), at_seconds = value.at_seconds, is_playing = value.is_playing, is_over = value.is_over, problem = value.problem } --: is(own, Seen)
+		local own = { image = call_observer.create_optional_wrapper(kind_pixel_buffer_Image(watcher)).create_observed_value(value.image), lines = call_observer.create_list_wrapper(kind_videos_Line(watcher)).create_observed_value(value.lines), at_seconds = value.at_seconds, is_playing = value.is_playing, is_over = value.is_over, problem = value.problem } --: is(own, Seen)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -135,7 +135,7 @@ end
 function texts.Seen(value)
 	--: is(value, Seen)
 	--: returns(String)
-	return call_observer.fields("Seen", call_observer.field("image", call_observer.optional_text(pixel_buffer_observer.texts.Image)(value.image)) .. call_observer.field("lines", call_observer.list_text(videos_observer.texts.Line)(value.lines)) .. call_observer.field("at_seconds", call_observer.number_text(value.at_seconds)) .. call_observer.field("is_playing", call_observer.boolean_text(value.is_playing)) .. call_observer.field("is_over", call_observer.boolean_text(value.is_over)) .. call_observer.field("problem", call_observer.optional_text(call_observer.quoted)(value.problem)))
+	return call_observer.format_record("Seen", call_observer.format_field("image", call_observer.create_optional_formatter(pixel_buffer_observer.texts.Image)(value.image)) .. call_observer.format_field("lines", call_observer.create_list_formatter(videos_observer.texts.Line)(value.lines)) .. call_observer.format_field("at_seconds", call_observer.text_from_number(value.at_seconds)) .. call_observer.format_field("is_playing", call_observer.text_from_boolean(value.is_playing)) .. call_observer.format_field("is_over", call_observer.text_from_boolean(value.is_over)) .. call_observer.format_field("problem", call_observer.create_optional_formatter(call_observer.quote_text)(value.problem)))
 end
 
 function kinds.Player(watcher)
@@ -184,46 +184,46 @@ function kinds.Player(watcher)
 			own_pause()
 		end,
 			go_to = function(given)
-			local given_noted = call_observer.number.create_observed_value(given)
+			local given_noted = call_observer.number_wrapper.create_observed_value(given)
 			local call = { does = "playing.Player.go_to", on = on(), given = given_noted } --: is(call, Player_go_to)
 			watcher.began(call)
-			own_go_to(call_observer.number.unwrap(given))
+			own_go_to(call_observer.number_wrapper.unwrap(given))
 		end,
 			drag_to = function(given)
-			local given_noted = call_observer.number.create_observed_value(given)
+			local given_noted = call_observer.number_wrapper.create_observed_value(given)
 			local call = { does = "playing.Player.drag_to", on = on(), given = given_noted } --: is(call, Player_drag_to)
 			watcher.began(call)
-			own_drag_to(call_observer.number.unwrap(given))
+			own_drag_to(call_observer.number_wrapper.unwrap(given))
 		end,
 			step = own_step and function(given)
-			local given_noted = call_observer.number.create_observed_value(given)
+			local given_noted = call_observer.number_wrapper.create_observed_value(given)
 			local call = { does = "playing.Player.step", on = on(), given = given_noted } --: is(call, Player_step)
 			watcher.began(call)
-			own_step(call_observer.number.unwrap(given))
+			own_step(call_observer.number_wrapper.unwrap(given))
 		end or nil,
 			set_speed = function(given)
-			local given_noted = call_observer.number.create_observed_value(given)
+			local given_noted = call_observer.number_wrapper.create_observed_value(given)
 			local call = { does = "playing.Player.set_speed", on = on(), given = given_noted } --: is(call, Player_set_speed)
 			watcher.began(call)
-			own_set_speed(call_observer.number.unwrap(given))
+			own_set_speed(call_observer.number_wrapper.unwrap(given))
 		end,
 			set_volume = function(given)
-			local given_noted = call_observer.number.create_observed_value(given)
+			local given_noted = call_observer.number_wrapper.create_observed_value(given)
 			local call = { does = "playing.Player.set_volume", on = on(), given = given_noted } --: is(call, Player_set_volume)
 			watcher.began(call)
-			own_set_volume(call_observer.number.unwrap(given))
+			own_set_volume(call_observer.number_wrapper.unwrap(given))
 		end,
 			choose_sound = function(given)
-			local given_noted = call_observer.optional(call_observer.number).create_observed_value(given)
+			local given_noted = call_observer.create_optional_wrapper(call_observer.number_wrapper).create_observed_value(given)
 			local call = { does = "playing.Player.choose_sound", on = on(), given = given_noted } --: is(call, Player_choose_sound)
 			watcher.began(call)
-			own_choose_sound(call_observer.optional(call_observer.number).unwrap(given))
+			own_choose_sound(call_observer.create_optional_wrapper(call_observer.number_wrapper).unwrap(given))
 		end,
 			choose_subtitles = function(given)
-			local given_noted = call_observer.optional(call_observer.number).create_observed_value(given)
+			local given_noted = call_observer.create_optional_wrapper(call_observer.number_wrapper).create_observed_value(given)
 			local call = { does = "playing.Player.choose_subtitles", on = on(), given = given_noted } --: is(call, Player_choose_subtitles)
 			watcher.began(call)
-			own_choose_subtitles(call_observer.optional(call_observer.number).unwrap(given))
+			own_choose_subtitles(call_observer.create_optional_wrapper(call_observer.number_wrapper).unwrap(given))
 		end,
 			close = function()
 			local call = { does = "playing.Player.close", on = on() } --: is(call, Player_close)
@@ -240,7 +240,7 @@ end
 function texts.Player(value)
 	--: is(value, playing.Player)
 	--: returns(String)
-	return call_observer.fields("Player", call_observer.field("seconds", call_observer.number_text(value.seconds)) .. call_observer.field("sounds", call_observer.list_text(texts.Choice)(value.sounds)) .. call_observer.field("subtitles", call_observer.list_text(texts.Choice)(value.subtitles)) .. call_observer.field("chapters", call_observer.list_text(videos_observer.texts.Chapter)(value.chapters)))
+	return call_observer.format_record("Player", call_observer.format_field("seconds", call_observer.text_from_number(value.seconds)) .. call_observer.format_field("sounds", call_observer.create_list_formatter(texts.Choice)(value.sounds)) .. call_observer.format_field("subtitles", call_observer.create_list_formatter(texts.Choice)(value.subtitles)) .. call_observer.format_field("chapters", call_observer.create_list_formatter(videos_observer.texts.Chapter)(value.chapters)))
 end
 function walks.Player(value, visitor)
 	--: is(value, playing.Player)
@@ -302,25 +302,25 @@ function M.to_text(call)
 	elseif call.does == "videos.GivenTexts.read" then
 		return videos_observer.to_text(call)
 	elseif call.does == "playing.Player.look" then
-		return texts.Player(call.on) .. ": look" .. "()" .. call_observer.answer_text(texts.Seen)(call.answer)
+		return texts.Player(call.on) .. ": look" .. "()" .. call_observer.create_return_value_formatter(texts.Seen)(call.answer)
 	elseif call.does == "playing.Player.play" then
 		return texts.Player(call.on) .. ": play" .. "()"
 	elseif call.does == "playing.Player.pause" then
 		return texts.Player(call.on) .. ": pause" .. "()"
 	elseif call.does == "playing.Player.go_to" then
-		return texts.Player(call.on) .. ": go_to" .. "(" .. call_observer.number_text(call.given) .. ")"
+		return texts.Player(call.on) .. ": go_to" .. "(" .. call_observer.text_from_number(call.given) .. ")"
 	elseif call.does == "playing.Player.drag_to" then
-		return texts.Player(call.on) .. ": drag_to" .. "(" .. call_observer.number_text(call.given) .. ")"
+		return texts.Player(call.on) .. ": drag_to" .. "(" .. call_observer.text_from_number(call.given) .. ")"
 	elseif call.does == "playing.Player.step" then
-		return texts.Player(call.on) .. ": step" .. "(" .. call_observer.number_text(call.given) .. ")"
+		return texts.Player(call.on) .. ": step" .. "(" .. call_observer.text_from_number(call.given) .. ")"
 	elseif call.does == "playing.Player.set_speed" then
-		return texts.Player(call.on) .. ": set_speed" .. "(" .. call_observer.number_text(call.given) .. ")"
+		return texts.Player(call.on) .. ": set_speed" .. "(" .. call_observer.text_from_number(call.given) .. ")"
 	elseif call.does == "playing.Player.set_volume" then
-		return texts.Player(call.on) .. ": set_volume" .. "(" .. call_observer.number_text(call.given) .. ")"
+		return texts.Player(call.on) .. ": set_volume" .. "(" .. call_observer.text_from_number(call.given) .. ")"
 	elseif call.does == "playing.Player.choose_sound" then
-		return texts.Player(call.on) .. ": choose_sound" .. "(" .. call_observer.optional_text(call_observer.number_text)(call.given) .. ")"
+		return texts.Player(call.on) .. ": choose_sound" .. "(" .. call_observer.create_optional_formatter(call_observer.text_from_number)(call.given) .. ")"
 	elseif call.does == "playing.Player.choose_subtitles" then
-		return texts.Player(call.on) .. ": choose_subtitles" .. "(" .. call_observer.optional_text(call_observer.number_text)(call.given) .. ")"
+		return texts.Player(call.on) .. ": choose_subtitles" .. "(" .. call_observer.create_optional_formatter(call_observer.text_from_number)(call.given) .. ")"
 	else
 		return texts.Player(call.on) .. ": close" .. "()"
 	end

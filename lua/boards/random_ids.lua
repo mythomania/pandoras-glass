@@ -3,5 +3,5 @@ local hash = require("web.hash")
 
 return function(random)
 	--: is(random, Function({ Number }, { String }))
-	return hash.hex(random(10))
+	return hash.hex_from_bytes(random(10))
 end

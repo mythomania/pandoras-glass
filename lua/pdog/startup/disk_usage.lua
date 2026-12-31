@@ -8,7 +8,7 @@ local space_use = require("disks.disk_usage")
 
 return function(disk)
 	--: is(disk, on_disk.DiskFolders)
-	local measure = disk.measure
+	local measure = disk.measure_disk_usage
 	return function(folder_at)
 		local path = disks.path_from_address(folder_at)
 		if not path then return nil end

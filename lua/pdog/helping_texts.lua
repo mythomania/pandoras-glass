@@ -44,7 +44,7 @@ return function(helper_of, tools)
 		--: is(name, String); is(content, String); is(told, results.ResultCallback(T)); is(ask, Function({ helpers.OpenText, results.ResultCallback(T) }, { results.Operation }))
 		--: returns(results.Operation)
 		if #content > LONGEST then return results.deliver_later(tools, told, results.failed("The file is too large.")) end
-		if count >= MOST_AT_ONCE then return results.deliver_later(tools, told, { discriminator = "not now", error_message = "Too many files are being checked.", again_in_ms = AGAIN_MS }) end
+		if count >= MOST_AT_ONCE then return results.deliver_later(tools, told, { discriminator = "not now", error_message = "Too many files are being checked.", retry_after_ms = AGAIN_MS }) end
 		local helper = helper_of(name)
 		if not helper then return results.deliver_later(tools, told, results.failed("No language support for this file type.")) end
 		count = count + 1

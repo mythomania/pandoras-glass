@@ -15,7 +15,7 @@ local sv = require("commands.made.sv")
 
 --: EventLoopWithUnixTime = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
 --: extends(EventLoopWithUnixTime, results.EventLoop)
---: Options = { event_loop = EventLoopWithUnixTime, program = commands.Program, service_folder_location = places.Place, folder = folders.Folder }
+--: Options = { event_loop = EventLoopWithUnixTime, program = commands.Program, service_folder_location = places.PathCapability, folder = folders.Folder }
 
 local DOWN = "down"
 local SUPERVISE = "supervise"
@@ -43,13 +43,13 @@ local function new(options)
 		local said = {} --: is(said, List(String))
 		local function hear(bytes) said[#said + 1] = bytes end
 		local own, why = options.program:run(sv.itself.call({ sv.itself.w(tostring(PATIENCE_SECONDS)), sv.itself.text(what), sv.itself.text(name) }),
-			{ directory = options.service_folder_location, environment = { "SVDIR=" .. options.service_folder_location.path }, input = nil, network = nil, notes_files = nil }, { output = hear, on_stderr = hear, on_exit = function(ending)
+			{ process_working_directory = options.service_folder_location, environment = { "SVDIR=" .. options.service_folder_location.path }, accepts_input = nil, allows_network = nil, records_file_changes = nil }, { on_output = hear, on_stderr = hear, on_exit = function(ending)
 				local text = table.concat(said):gsub("%s+$", "")
-				if ending.code == 0 then return next_(text) end
-				if is_change and (not ending.code or text:find("^timeout:")) then return fail({ discriminator = "unclear", error_message = "it was told to, but hasn't yet" }) end
-				if ending.stopped then return fail({ discriminator = "stopped" }) end
+				if ending.process_exit_code == 0 then return next_(text) end
+				if is_change and (not ending.process_exit_code or text:find("^timeout:")) then return fail({ discriminator = "unclear", error_message = "it was told to, but hasn't yet" }) end
+				if ending.was_stopped then return fail({ discriminator = "stopped" }) end
 				-- What nobody looks after now can be looked after later.
-				if text:find("runsv not running", 1, true) or text:find("unable to open supervise", 1, true) then return fail({ discriminator = "not now", error_message = "runsv doesn't look after it", again_in_ms = nil }) end
+				if text:find("runsv not running", 1, true) or text:find("unable to open supervise", 1, true) then return fail({ discriminator = "not now", error_message = "runsv doesn't look after it", retry_after_ms = nil }) end
 				fail(results.failed(text ~= "" and text or "sv returned no message"))
 			end })
 		if not own then return fail(results.failed(why or "sv can't be started")) end
@@ -153,8 +153,8 @@ local function new(options)
 			end)
 			return steps.operation
 		end }, follow = function(follower)
-			--: is(follower, results.Follower(schedules.ServiceState))
-			local steady, steps = results.steady(follower), results.create_operation_sequence()
+			--: is(follower, results.EventListener(schedules.ServiceState))
+			local steady, steps = results.create_deduplicating_listener(follower), results.create_operation_sequence()
 			local is_stopped, is_looking, is_wanted = false, false, false
 			local last = nil --: is(last, Optional(schedules.Phase))
 			local ask = function() end
@@ -169,7 +169,7 @@ local function new(options)
 				look(steps, name, function(trouble)
 					is_looking, last = false, nil
 					if is_stopped then return end
-					steady.interrupted(results.error_message_from_result(trouble))
+					steady.on_interrupted(results.error_message_from_result(trouble))
 					if is_wanted then
 						is_wanted = false
 						ask()
@@ -177,7 +177,7 @@ local function new(options)
 				end, function(state)
 					is_looking = false
 					if is_stopped then return end
-					steady.started({ can_have_missed_events = false })
+					steady.on_started({ can_have_missed_events = false })
 					if state.is_now ~= last then
 						last = state.is_now
 						steady.on_event(state)
@@ -192,9 +192,9 @@ local function new(options)
 			steps.set_current_operation(own_folder.find_one(SUPERVISE, function(found)
 				if is_stopped then return end
 				local entry = found.discriminator == "done" and found.value or nil
-				local follow_changes = entry and entry.discriminator == "folder" and entry.follow_changes or nil
-				if not follow_changes then return steady.interrupted("runsv doesn't look after it") end
-				following = follow_changes({ started = function() ask() end, interrupted = function(why) steady.interrupted(why) end, on_event = function(changed)
+				local subscribe_to_changes = entry and entry.discriminator == "folder" and entry.subscribe_to_changes or nil
+				if not subscribe_to_changes then return steady.on_interrupted("runsv doesn't look after it") end
+				following = subscribe_to_changes({ on_started = function() ask() end, on_interrupted = function(why) steady.on_interrupted(why) end, on_event = function(changed)
 					-- Asking opens files there too, which must not make it ask again.
 					if changed == STATUS then ask() end
 				end })

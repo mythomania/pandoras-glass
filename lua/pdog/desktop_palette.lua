@@ -36,7 +36,7 @@ local function desktop_palette(tools)
 			create_extension = function(inside)
 				commands["put beside"] = { run = function()
 					local given = inside.win:get_data_offer("clipboard")
-					if not given or selections.text_type(given.types) or not o.takes(given) then return false end
+					if not given or selections.find_text_type(given.types) or not o.takes(given) then return false end
 					o.take(given)
 					return true
 				end }

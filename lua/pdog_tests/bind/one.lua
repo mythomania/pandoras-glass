@@ -15,7 +15,7 @@ local architecture = programs.arch == "arm64" and "aarch64" or "x86_64"
 -- What a program that failed printed is all that is said.
 local function run(words, how)
 	how = how or {}
-	how.output, how.said = "text", "output"
+	how.output, how.stderr = "text", "output"
 	local code, text = programs.run(words, how)
 	return code == 0, text
 end
@@ -52,11 +52,11 @@ local KNOWN = { lio_listio = true, makecontext = true, __GNUC__ = true }
 -- They need the kernel's headers.
 local WITHOUT = { ["sys/kd.h"] = true, ["sys/soundcard.h"] = true, ["sys/vt.h"] = true }
 function TESTS.layouts(library)
-	programs.temporary(function(folder)
+	programs.with_temporary_folder(function(folder)
 		local file, headers = folder .. "/headers.c", {}
 		if library == "libc" then
 			for _, within in ipairs({ "", "sys/", "net/", "netinet/", "arpa/" }) do
-				for _, name in ipairs(programs.names(root .. "/data/c/libc/" .. within, "%.h$")) do headers[#headers + 1] = not WITHOUT[within .. name] and within .. name or nil end
+				for _, name in ipairs(programs.list_names(root .. "/data/c/libc/" .. within, "%.h$")) do headers[#headers + 1] = not WITHOUT[within .. name] and within .. name or nil end
 			end
 		end
 		print(last_line(must(building.bind({ "layouts", library, architecture, file, unpack(headers) }))))
@@ -67,7 +67,7 @@ function TESTS.layouts(library)
 			words[#words + 1], words[#words + 2] = "-isystem", root .. "/data/c" .. within
 		end
 		words[#words + 1], words[#words + 2], words[#words + 3] = "-E", "-P", file
-		local text = programs.must(words, { output = "text" })
+		local text = programs.run_or_fail(words, { output = "text" })
 		programs.write(folder .. "/plain.c", (text:gsub("long long", "long"):gsub("__attribute__%(%(const%)%)", "")))
 		local _, said = run({ building.compiler, "-std=gnu11", "-w", "-fno-builtin", "-fpreprocessed", "-fsyntax-only", "-fmax-errors=0", folder .. "/plain.c" })
 		local wrong = {}
@@ -80,10 +80,10 @@ end
 
 function TESTS.any(library, first, last)
 	-- Some calls write files, by names from here.
-	programs.temporary(function(folder)
+	programs.with_temporary_folder(function(folder)
 		for seed = first, last do
 			local log = folder .. "/log"
-			local ok, text = run(building.bind({ "any", library, ("%d"):format(seed), "3000", log }), { at = folder })
+			local ok, text = run(building.bind({ "any", library, ("%d"):format(seed), "3000", log }), { working_directory = folder })
 			-- Known: with some numbers that are allowed one by one, a step or a mass gets too large for a float.
 			if not ok and not text:find("ASSERTION: b[23]IsValidVec[23]%( [vw]A? %),") and not text:find("ASSERTION: det >= 0.0f,", 1, true) then
 				programs.fail(("seed %d, the last call was\n%s\n%s"):format(seed, last_line(programs.read(log)), text))
@@ -98,13 +98,13 @@ local function random_one(folder, seed, other)
 		must({ building.compiler, "-w", "-g", "-O1", "-fPIC", "-shared", "-fsanitize=address", folder .. "/" .. name .. ".c", "-o", folder .. "/" .. name .. ".so" })
 	end
 	local words, set = building.asan_luajit({ other .. "/lua/pdog_tests/bind/run.lua", "random", "run", seed, folder })
-	local code, text = programs.run(words, { set = set, seconds = 60, output = "text", said = "output" })
+	local code, text = programs.run(words, { environment_changes = set, timeout_seconds = 60, output = "text", stderr = "output" })
 	return code, table.concat(all) .. text
 end
 function TESTS.random(first, last, other)
 	local sums, libraries, is_good = { 0, 0, 0, 0, 0 }, 0, true
 	for seed = first, last do
-		programs.temporary(function(folder)
+		programs.with_temporary_folder(function(folder)
 			local code, text = random_one(folder, ("%d"):format(seed), other or root)
 			if code ~= 0 then
 				local why = text:match("[^\n]*ERROR: AddressSanitizer[^\n]*") or text:match("[^\n]*PANIC[^\n]*") or text:match("[^\n]*luajit: [^\n]*") or last_line(text)

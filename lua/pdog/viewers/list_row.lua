@@ -11,10 +11,10 @@
 -- a listing may measure only while it's followed, and the changes carry the whole row, so nothing is asked again. A row that is gone shows nothing and says so.
 local arranging = require("pdog.list_sorting")
 local json = require("web.json")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local results = require("results")
 local thing = require("pdog.resource")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 local words = require("pdog.display_text")
 
@@ -43,7 +43,7 @@ local function text_of(row, name)
 	--: is(row, Json); is(name, String)
 	--: returns(Optional(String))
 	if type(row) ~= "table" or row.discriminator ~= "object" then return nil end
-	for _, one in ipairs(values.is_list(row.fields.properties) and values.items(row.fields.properties) or {}) do
+	for _, one in ipairs(values.is_list(row.fields.properties) and values.expect_items(row.fields.properties) or {}) do
 		local own = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 		local text = own and own.name == name and own.text
 		if type(text) == "string" then return text end
@@ -57,7 +57,7 @@ local function write(kind, written, row, left_out, last)
 	--: returns(Optional(String))
 	if type(row) ~= "table" or row.discriminator ~= "object" then return nil end
 	local named, names, is_time = {}, {}, {} --: is(named, Map(String, OneOf(String, Number))); is(names, List(String)); is(is_time, Set(String))
-	for _, one in ipairs(values.is_list(row.fields.properties) and values.items(row.fields.properties) or {}) do
+	for _, one in ipairs(values.is_list(row.fields.properties) and values.expect_items(row.fields.properties) or {}) do
 		local own = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 		local called = own and own.name
 		if not own or type(called) ~= "string" or left_out[called] then continue end
@@ -76,7 +76,7 @@ local function write(kind, written, row, left_out, last)
 		--: returns()
 		if has[label] then label = name end
 		has[label] = true
-		lines[#lines + 1] = "\t" .. json.text(label) .. ": " .. json.text(written and written(name, value) or tostring(value))
+		lines[#lines + 1] = "\t" .. json.serialize_text(label) .. ": " .. json.serialize_text(written and written(name, value) or tostring(value))
 	end
 	for _, part in ipairs(kind.parts) do
 		local value = named[part.id]
@@ -89,7 +89,7 @@ local function write(kind, written, row, left_out, last)
 		if value ~= nil then add(words.label(name), is_time[name] and name:sub(-#TIME) ~= TIME and name .. TIME or name, value) end
 	end
 	local label, text = last and last[1], last and last[2]
-	if label and text then lines[#lines + 1] = "\t" .. json.text(label) .. ": " .. json.text(text) end
+	if label and text then lines[#lines + 1] = "\t" .. json.serialize_text(label) .. ": " .. json.serialize_text(text) end
 	if #lines == 0 then return EMPTY end
 	return "{\n" .. table.concat(lines, ",\n") .. "\n}\n"
 end
@@ -125,7 +125,7 @@ return function(of)
 			parent_key, parent_thing = named, nil
 			if not named or named == "" then return end
 			-- Without a hash, as the list's rows are (pdog.viewers.list): the row as it is when it's opened.
-			local parent_at = list_at .. "/list/" .. percent.key(named)
+			local parent_at = list_at .. "/list/" .. percent.encode_key(named)
 			reach.find_resource(parent_at, function(found)
 				if is_closed or parent_key ~= named or found.discriminator ~= "done" then return end
 				local one = thing.read(around.types, of.shows, found.value.value)
@@ -145,7 +145,7 @@ return function(of)
 			now = row
 			if not new or type(row) ~= "table" or row.discriminator ~= "object" then return false end
 			local can = {} --: is(can, Set(String))
-			for _, one in ipairs(values.is_list(row.fields.can) and values.items(row.fields.can) or {}) do if type(one) == "string" then can[one] = true end end
+			for _, one in ipairs(values.is_list(row.fields.can) and values.expect_items(row.fields.can) or {}) do if type(one) == "string" then can[one] = true end end
 			text, is_gone, around.resource.can = new, false, can
 			return true
 		end
@@ -165,20 +165,20 @@ return function(of)
 				done()
 			end)
 		end
-		local following = reach.follow(list_at, "follow_changes", function(event)
+		local following = reach.follow(list_at, "subscribe_to_changes", function(event)
 			if is_closed then return end
 			if event.discriminator == "started" then
 				if event.can_have_missed_events and shown then look(show) end
 				return
 			end
 			if event.discriminator ~= "heard" then return end
-			local changes = json.read_any(event.value)
+			local changes = json.parse_surrogateescape(event.value)
 			if type(changes) ~= "table" or changes.discriminator ~= "object" then return end
-			for _, row in ipairs(values.is_list(changes.fields.rows) and values.items(changes.fields.rows) or {}) do
+			for _, row in ipairs(values.is_list(changes.fields.rows) and values.expect_items(changes.fields.rows) or {}) do
 				local fields = type(row) == "table" and row.discriminator == "object" and row.fields or nil
 				if fields and fields.key == key then take(row) end
 			end
-			for _, one in ipairs(values.is_list(changes.fields.deleted_keys) and values.items(changes.fields.deleted_keys) or {}) do
+			for _, one in ipairs(values.is_list(changes.fields.deleted_keys) and values.expect_items(changes.fields.deleted_keys) or {}) do
 				if one == key then miss() end
 			end
 			show()

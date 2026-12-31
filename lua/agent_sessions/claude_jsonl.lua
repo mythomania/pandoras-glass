@@ -79,7 +79,7 @@ function M.parse_tool_call(tool_name, input, directory, session)
 	if tool_name == "MultiEdit" and path then return with_edits(path, items_of(own.edits) or {}) end
 	-- It has had both names.
 	if (tool_name == "Agent" or tool_name == "Task") and task then return { discriminator = "delegates", task = task, session = session } end
-	return { discriminator = "other", name = tool_name, given = json.write(input) }
+	return { discriminator = "other", name = tool_name, given = json.serialize(input) }
 end
 
 function M.finished(known, entry, ends)
@@ -149,8 +149,8 @@ function M.new(known, session_id)
 		if kind == "system" then
 			local what = text_of(line.subtype) or "system"
 			if what == "compact_boundary" then tell(known.notice(id(1), "What was said before was summed up for the agent", false))
-			elseif what == "api_error" then tell(known.notice(id(1), "The service failed: " .. json.write(line.error or ""), true))
-			elseif not QUIET[what] then tell(known.unknown(id(1), what, json.write({ discriminator = "object", fields = line }))) end
+			elseif what == "api_error" then tell(known.notice(id(1), "The service failed: " .. json.serialize(line.error or ""), true))
+			elseif not QUIET[what] then tell(known.unknown(id(1), what, json.serialize({ discriminator = "object", fields = line }))) end
 			return all
 		end
 		local content = message.content
@@ -173,7 +173,7 @@ function M.new(known, session_id)
 				elseif what == "tool_use" then
 					local tool_id, name = text_of(own.id) or "", text_of(own.name) or ""
 					all[#all + 1] = { discriminator = "begins", tool_id = tool_id, entry = known.action(id(i), M.parse_tool_call(name, own.input or "", text_of(line.cwd), find_session(tool_id)), "running", nil) }
-				else tell(known.unknown(id(i), what, json.write(block))) end
+				else tell(known.unknown(id(i), what, json.serialize(block))) end
 			elseif what == "text" and text then
 				local is_added = line.isMeta == true or line.isSynthetic == true or line.isCompactSummary == true
 				for _, pattern in ipairs(ADDED) do if text:find(pattern) then is_added = true end end
@@ -189,7 +189,7 @@ function M.new(known, session_id)
 					elseif was_refused(line) then how = "refused" end
 				end
 				all[#all + 1] = { discriminator = "ends", tool_id = text_of(own.tool_use_id) or "", how = how, result = said, files = files_in(result) }
-			else tell(known.unknown(id(i), what, json.write(block))) end
+			else tell(known.unknown(id(i), what, json.serialize(block))) end
 		end
 		return all
 	end

@@ -135,7 +135,7 @@ end
 
 programs.main("from_libx11.lua", function()
 	programs.make_dirs(assert(programs.files.path_from_native_path(out)))
-	programs.temporary(function(work)
+	programs.with_temporary_folder(function(work)
 		source = sources.fetch("libx11", work) .. "/nls/"
 		write_all()
 	end)

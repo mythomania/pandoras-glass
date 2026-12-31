@@ -5,7 +5,7 @@
 --
 -- Beside the packed ones is checksums.txt, as sha256sum writes it, with the SHA-256 of each when it's unpacked. It's compared before the first use each time that the program runs, also of what was already there.
 -- The names have a part of it, so that after an update the new ones are used, and what isn't in that list any more is removed.
-local companions = require("worker_process")
+local worker_processes = require("worker_process")
 local on_disk = require("files.file_system")
 local path = require("path")
 local streams = require("net.streams")
@@ -14,7 +14,7 @@ local telling = require("search.index_protocol")
 -- Characters of the checksum in a name.
 local SHORT = 16
 
---: Options = { start = companions.StartWorkerProcess, files = on_disk.Files, folder = Function({}, { Optional(String), Optional(String) }), log = Function({ String }, {}) }
+--: Options = { start = worker_processes.StartWorkerProcess, files = on_disk.Files, folder = Function({}, { Optional(String), Optional(String) }), log = Function({ String }, {}) }
 --: Places = Function({ List(String), Function({ Map(String, String) }, {}) }, {})
 --: Question = { words = List(String), told = Function({ String }, {}) }
 
@@ -47,15 +47,15 @@ return function(o)
 		if not own then
 			local stream, why = o.start("writing/unpacking_start.lua", {})
 			if not stream then return answered(why or "no process can be started") end
-			local read = telling.reader()
-			own = streams.link(stream, { on_data = function(data) for _, message in ipairs(read(data)) do answered(telling.unpacked(message)[1] or "") end end,
+			local read = telling.create_decoder()
+			own = streams.link(stream, { on_data = function(data) for _, message in ipairs(read(data)) do answered(telling.decode_texts(message)[1] or "") end end,
 				on_ended = function(why_ended)
 					link = nil
 					answered("the process that unpacks has ended: " .. why_ended)
 				end })
 			link = own
 		end
-		own:send(telling.packed({ telling.packed(question.words) }))
+		own:send(telling.encode_texts({ telling.encode_texts(question.words) }))
 	end
 
 	local function ask(words, told)

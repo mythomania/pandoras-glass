@@ -125,7 +125,7 @@ function M.offer(list, verb, tools, needs_versions, offer)
 	local id = ("application/x-pdog-many-%.0f-%d"):format(tools.unix_time() * 1000, offers)
 	types[#types + 1] = id
 	last[place] = { id = id, list = list, verb = verb }
-	return { can_move = base.can_move, types = types, types_to_store = base.types_to_store, write = function(mime, give)
+	return { allows_move = base.allows_move, types = types, types_to_store = base.types_to_store, write = function(mime, give)
 		if mime ~= own and not needs_versions then
 			local now = plain
 			if not now then

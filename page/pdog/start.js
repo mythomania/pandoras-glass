@@ -1,8 +1,8 @@
 // Starts the program in a browser (lua/browser_client/program.lua) with `window`, and with what is written in JavaScript here.
 import start from "../browser_client/program.js";
 import { native } from "../native.js";
-import { bytes_of, text_of } from "../web/bytes.js";
-import { is_old_wanted } from "../web/stale_while_revalidate.js";
+import { bytes_from_text, text_from_bytes } from "../web/bytes.js";
+import { is_cached_only_requested } from "../web/stale_while_revalidate.js";
 import drawing_documents from "./drawing_documents.js";
 import font_specimen from "./font_specimen.js";
 import framed_pdf from "./framed_pdf.js";
@@ -30,7 +30,7 @@ const bridge = {
 
 /** @type {any} Where what is here has other fields than what Lua has under that name: pictures have an address instead of pixels, and a text field has its text as a string. */
 const parts = {
-	bytes: { bytes_of, text_of }, is_old_wanted, bridge, picture_of,
+	bytes: { bytes_of: bytes_from_text, text_of: text_from_bytes }, is_old_wanted: is_cached_only_requested, bridge, picture_of,
 	// Texts are as large as the fonts of the settings make them; the browser has the rest.
 	person_of: (/** @type {() => import("./theme.js").Theme} */ seen) => ({ rtl: false, has_weights: true, style: (/** @type {number} */ size) => ({ size: size * (seen().font?.size ?? 1) }) }),
 	colorer: (/** @type {import("../browser_client/program.js").Color} */ color) => ({ open: (/** @type {string} */ language, /** @type {unknown} */ _, /** @type {string | undefined} */ around) => ({ ask: (/** @type {string} */ text, /** @type {any} */ told) => color({ language, host_language: around, text }, told) }) }),

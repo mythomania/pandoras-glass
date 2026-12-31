@@ -43,7 +43,7 @@ local UNANSWERED_MS = 300
 --: is(BUTTONS, List(String))
 
 --: AttachedPopupPlacement = { rect = popups.Rect, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), constraint_adjustments = Optional(List(String)), is_pointer_transparent = Optional(Boolean) }
---: Pointer = Function({ String, Number, Number, windows.Event }, { Boolean })
+--: Pointer = Function({ String, Number, Number, windows.WindowEvent }, { Boolean })
 --: Options = { backdrop = Function({}, { List(kinds.Effect) }), copy_text = Function({ String, String }, {}), win = windows.Window, person = elements.Person, now_ms = Function({}, { Number }), ui_state = keeping.Kept, root = Function({ String }, { elements.Element }), placement = AttachedPopupPlacement, cursor = Function({ String }, {}), pointer = Optional(Pointer) }
 
 -- How far one step of a wheel scrolls (logical pixels), as in ui.window.
@@ -68,7 +68,7 @@ end
 local function whole_place(place, w, h, after)
 	--: is(place, AttachedPopupPlacement); is(w, Number); is(h, Number); is(after, Number)
 	--: returns(popups.PopupPlacement)
-	return { room_after = ceil(after), rect = place.rect, w = max(1, ceil(w)) + ceil(after), h = max(1, ceil(h)), anchor = place.anchor, gravity = place.gravity, dx = place.dx, dy = place.dy, constraint_adjustments = sliding(place.constraint_adjustments), is_pointer_transparent = place.is_pointer_transparent, grab = false, translucent = true }
+	return { reserved_right_px = ceil(after), rect = place.rect, w = max(1, ceil(w)) + ceil(after), h = max(1, ceil(h)), anchor = place.anchor, gravity = place.gravity, dx = place.dx, dy = place.dy, constraint_adjustments = sliding(place.constraint_adjustments), is_pointer_transparent = place.is_pointer_transparent, grab = false, is_translucent = true }
 end
 
 function M.open(o)
@@ -94,7 +94,7 @@ function M.open(o)
 		local child = children.get_child(1)
 		local narrow, wide = child:measure_intrinsic_widths()
 		-- Logical pixels of the window, which are the popup's.
-		local most_w, most_h = win:room()
+		local most_w, most_h = win:get_available_size()
 		if most_w then wide = max(narrow, min(wide, most_w)) end
 		local w, h = child:measure(wide, nil)
 		child:set_position(0, 0)
@@ -111,7 +111,7 @@ function M.open(o)
 		ui:close()
 		return nil, why
 	end
-	local input = inputs.new(ui, o.now_ms, { set = o.copy_text, get = function(which, fn) win:get_clipboard(which, fn) end })
+	local input = inputs.new(ui, o.now_ms, { set = o.copy_text, get = function(which, fn) win:read_clipboard_text(which, fn) end })
 	ui:resize(max(1, ceil(wants.w)), max(1, ceil(wants.h)), win.scale)
 	return setmetatable({ ui = ui, input = input, popup = popup, win = win, o = o, wants = wants, w = wants.w, h = wants.h, place = o.placement, after = 0, put_ms = o.now_ms(), is_closed = false, is_inside = false, held = held }, Near)
 end
@@ -123,7 +123,7 @@ local function show_cursor(self)
 end
 
 function Near:event(e)
-	--: is(e, windows.Event)
+	--: is(e, windows.WindowEvent)
 	--: returns(Boolean)
 	local popup, input, tell = self.popup, self.input, self.o.pointer
 	if self.is_closed or e.discriminator == "key" or e.discriminator == "key_up" or e.discriminator == "modifier" or e.discriminator == "ime" or e.discriminator == "close" or e.discriminator == "focus" or e.discriminator == "decoration" then return false end
@@ -180,7 +180,7 @@ end
 function Near:box()
 	--: returns(Optional(popups.Rect))
 	local popup = self.popup
-	if self.is_closed or not popup:ready() then return nil end
+	if self.is_closed or not popup:can_draw_frame() then return nil end
 	local x, y = popup:get_position()
 	return { x = x, y = y, w = ceil(self.w * self.win.scale), h = popup.h }
 end
@@ -189,7 +189,7 @@ function Near:backs(out)
 	--: is(out, List(behinds.BackdropArea))
 	--: returns()
 	local popup, wanted = self.popup, self.o.backdrop()
-	if self.is_closed or #wanted == 0 or not popup:ready() then return end
+	if self.is_closed or #wanted == 0 or not popup:can_draw_frame() then return end
 	local left, top, scale = 0, 0, self.win.scale
 	left, top = popup:get_position()
 	for _, one in ipairs(self.ui:grounds()) do
@@ -201,14 +201,14 @@ function Near:set_placement(place)
 	--: is(place, AttachedPopupPlacement)
 	--: returns()
 	self.place, self.put_ms = place, self.o.now_ms()
-	local after, most = self.after, self.win:room()
+	local after, most = self.after, self.win:get_available_size()
 	if most then after = max(0, min(after, most - self.w)) end
 	self.popup:move(whole_place(place, self.w * self.win.scale, self.h * self.win.scale, after * self.win.scale))
 end
 
 function Near:is_placed()
 	--: returns(Boolean)
-	if self.is_closed or not self.popup:ready() then return false end
+	if self.is_closed or not self.popup:can_draw_frame() then return false end
 	return self.popup:is_placed() or self.o.now_ms() - self.put_ms >= UNANSWERED_MS
 end
 
@@ -228,7 +228,7 @@ end
 
 function Near:draw_if_changed()
 	local popup, ui = self.popup, self.ui
-	if self.is_closed or not popup:ready() then return end
+	if self.is_closed or not popup:can_draw_frame() then return end
 	ui:update()
 	local w = self.held.w or self.wants.w
 	if w ~= self.w or self.wants.h ~= self.h then
@@ -239,7 +239,7 @@ function Near:draw_if_changed()
 	if effects.asks_blur(self.o.backdrop()) then
 		for i, one in ipairs(ui:grounds()) do parts[i] = { x = one.x, y = one.y, w = one.w, h = one.h, corner_radius_px = one.round } end
 	end
-	if popup:blur(parts) then ui.hub.stale = true end
+	if popup:set_background_blur(parts) then ui.hub.stale = true end
 	local list, changed = ui:frame()
 	if not list then return end
 	popup:present_frame(list, changed)
@@ -248,7 +248,7 @@ function Near:draw_if_changed()
 	if self.is_inside then show_cursor(self) end
 end
 
-function Near:is_drawn() return self.is_closed or not (self.ui.hub.stale and self.popup:ready()) end
+function Near:is_drawn() return self.is_closed or not (self.ui.hub.stale and self.popup:can_draw_frame()) end
 
 function Near:next_ms() return self.ui:run_timers(self.o.now_ms()) end
 

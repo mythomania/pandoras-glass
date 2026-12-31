@@ -609,7 +609,7 @@ so that it is behind whatever the window is behind. The popup is the same object
 ### Pinned to the screen
 
 What can be shown in a window can lie at an edge of the screen instead, above or behind the windows. **Where it is belongs to the spot**: it is data
-(`lua/window/pinning.lua`), handed to `windows:open(options, where)` and `opened.put(where)`, and what is drawn is never told. So there are no kinds of windows for bars, widgets or
+(`lua/window/window_role.lua`), handed to `windows:open(options, where)` and `opened.put(where)`, and what is drawn is never told. So there are no kinds of windows for bars, widgets or
 launchers. A place is either ordinary or pinned, and pinned is six things that don't depend on each other: how high it lies, at which edges, how far from them, how large, whether it keeps room
 free, and whether it gets the keyboard; and, if somebody wants a certain one, the screen. A bar lies at `left`, `top` and `right` and keeps free as much as it's thick; a launcher lies at
 no edge, above all, with all of the keyboard; a wallpaper lies at all four, behind all.
@@ -926,11 +926,11 @@ at all.
 | 592 | the bindings: types, lengths, values, two cards mixed up, something ended while the card still uses it |
 | 310 | the calls that open a card. They're the same each time, and Khronos' validation layers look at them |
 | 171 | calls that `lua/gpu/vulkan_device.lua` makes in one way in one place, whatever is drawn |
-| 81 | numbers that `gpu_process.lua` compares before the call |
+| 81 | numbers that `vulkan_loader.lua` compares before the call |
 | 17 | worked out from what is read and written: what waits for what, and how a picture lies in memory meanwhile |
 | 2 | read off the compiled shader: every run of it has to end. `lua/gpu/shader_termination.lua` only takes loops that count up to a number written into them, and refuses the shader otherwise |
 
-`lua/gpu/vulkan_device.lua` is the only file that calls Vulkan. Above it, one can only say what is drawn from what into what, so the 17 can't be broken from there. They could be by a mistake in `gpu_process.lua` itself: that waiting is complete has no
+`lua/gpu/vulkan_device.lua` is the only file that calls Vulkan. Above it, one can only say what is drawn from what into what, so the 17 can't be broken from there. They could be by a mistake in `vulkan_loader.lua` itself: that waiting is complete has no
 single id, and only the layers see it. They run along during development, with synchronization, and once with the checks that run on the card. On the first try they found one such mistake.
 
 What no rule is about: how long drawing takes, and mistakes in the driver.
@@ -1105,7 +1105,7 @@ Agreed with the agent for `on-windows`, who knows it from documentation and hasn
 | **6. Older GPUs without Vulkan 1.3?** | most of them are used now, as section 7 needs only 1.1 | for the rest the processor draws |
 | **7. libinput, or our own code for input devices?** | libinput | your rule is to need little from C. This is 61,109 lines of knowledge about devices |
 | **8. Which comes after the first step?** | Firefox inside | it's the riskiest that is left, and the web engine depends on it |
-| **9. May rules of Vulkan stay on trust?** | no longer a question: none is left (section 7, "Calling Vulkan") | what remains are mistakes in `gpu_process.lua` and in the driver. They reach what the card shows and the kernel's driver, but not our memory |
+| **9. May rules of Vulkan stay on trust?** | no longer a question: none is left (section 7, "Calling Vulkan") | what remains are mistakes in `vulkan_loader.lua` and in the driver. They reach what the card shows and the kernel's driver, but not our memory |
 | **10. May our own few shaders be written in GLSL?** | yes, for these fixed ones | the type checker doesn't read it. The other way is the small language of section 1, which would have to be built first; then drawing on the card waits for it |
 
 ## 9. What I couldn't find out

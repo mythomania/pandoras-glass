@@ -84,11 +84,11 @@ end
 local function content_of(note, tags, folders)
 	--: is(note, service.Note); is(tags, List(String)); is(folders, Folders)
 	--: returns(String)
-	local all, due, done = { property.title(note.title or "") }, note.todo_due, note.todo_completed
+	local all, due, done = { property.create_title_property(note.title or "") }, note.todo_due, note.todo_completed
 	--: is(all, List(property.Property))
 	local folder = path_of(folders, note.parent_id or "")
 	if folder ~= "" then all[#all + 1] = { discriminator = "text", name = FOLDER, text = folder } end
-	for _, tag in ipairs(tags) do all[#all + 1] = property.tag(tag) end
+	for _, tag in ipairs(tags) do all[#all + 1] = property.create_tag_property(tag) end
 	for name, value in pairs({ author = note.author or "", source_url = note.source_url or "" }) do if value ~= "" then all[#all + 1] = { discriminator = "text", name = name, text = value } end end
 	if yes(note.is_todo) then all[#all + 1] = { discriminator = "yes or no", name = by_id.names.is_to_do, is_true = true } end
 	if due and due ~= 0 then all[#all + 1] = { discriminator = "time", name = by_id.names.due, unix_seconds = due / 1000 } end
@@ -111,7 +111,7 @@ function M.open(options, told)
 		local function go_on()
 			--: returns()
 			page = page + 1
-			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 			steps.set_current_operation(fetch(page, function(items, has_more)
 				for _, one in ipairs(items) do all[#all + 1] = one end
 				if has_more and #items > 0 then go_on() else next_(all) end
@@ -291,7 +291,7 @@ function M.open(options, told)
 			elseif one.name == by_id.names.done_at and one.discriminator == "time" then fields.todo_completed = math.floor(one.unix_seconds * 1000 + 0.5)
 			else continue end
 		end
-		for _, one in ipairs(property.texts((header.read(was or "")), TAG)) do had[one] = true end
+		for _, one in ipairs(property.list_texts((header.read(was or "")), TAG)) do had[one] = true end
 		local function unclear(trouble)
 			--: is(trouble, results.ErrorResult)
 			--: returns()
@@ -372,15 +372,15 @@ function M.open(options, told)
 
 	local keeping = { list = list, write = write, write_all = nil, add_file = function(file, heard)
 		--: is(file, notebooks.NewFile); is(heard, results.ResultCallback(String))
-		local props = { discriminator = "object", fields = { title = file.name, filename = file.name } } --: is(props, json.Table)
-		return service.add_resource(connection, { body = { data = file.content, props = json.write(props) } }, outcomes.expect(true, heard, function(resource) heard(results.success(resource.id or "")) end))
+		local props = { discriminator = "object", fields = { title = file.name, filename = file.name } } --: is(props, json.JsonTableValue)
+		return service.add_resource(connection, { body = { data = file.content, props = json.serialize(props) } }, outcomes.expect(true, heard, function(resource) heard(results.success(resource.id or "")) end))
 	end, is_heard_late = true, follow = function(tell, fail)
 		--: is(tell, Function({ Optional(String) }, {})); is(fail, Function({ results.ErrorResult }, {}))
 		local steps, last = results.create_operation_sequence(), nil
 		--: is(last, Optional(String))
 		local function look()
 			--: returns()
-			if steps.is_stopped() then return end
+			if steps.is_canceled() then return end
 			steps.set_current_operation(service.list_events(connection, { cursor = last }, outcomes.expect(false, function(trouble)
 				if trouble.discriminator ~= "not now" then return fail(trouble) end
 				tools.schedule(look, tools.now_ms() + options.poll_ms)

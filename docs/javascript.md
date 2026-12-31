@@ -102,7 +102,7 @@ Where both have a function, it names as many parameters, also the constructor of
 
 ## The line
 
-The line connects the page to the program's data over a WebSocket. It was built for the song example and only carries records of functions. Its replacement for the real interfaces is `web.codec` and `lua/browser_client/resource_requests.lua`, described in interfaces.md, "From elsewhere". `lua/web/page_connection.lua` and `page/line.js` are the two sides.
+The line connects the page to the program's data over a WebSocket. It was built for the song example and only carries records of functions. Its replacement for the real interfaces is `web.codec` and `lua/browser_client/resource_requests.lua`, described in interfaces.md, "From elsewhere". `lua/web/shared_object_server.lua` and `page/line.js` are the two sides.
 
 In a window, the UI calls the data objects directly. In a page, it calls proxies of the same type, which `bin/pdog start=annotated_lua.run page.lua … handed=FILE:TYPE` generates, together with the checked Lua module for the other side. The type determines the kind of each function:
 

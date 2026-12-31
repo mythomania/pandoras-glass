@@ -95,7 +95,7 @@ return function(options)
 		--: is(outcome, Optional(Outcome))
 		--: returns(sessions.Entry)
 		local name = text_of(payload.name) or text_of(payload.type) or ""
-		local arguments = text_of(payload.arguments) or text_of(payload.input) or json.write(payload.action or "")
+		local arguments = text_of(payload.arguments) or text_of(payload.input) or json.serialize(payload.action or "")
 		local does = payload.type == "local_shell_call" and items.of_call("shell", arguments, directory) or items.of_call(name, arguments, directory)
 		local files = outcome and outcome.files
 		local changed = { discriminator = "changes", files = files or {} } --: is(changed, sessions.Doing)
@@ -124,7 +124,7 @@ return function(options)
 			--: is(state, State)
 			--: is(line, lines.Line)
 			--: returns(Optional(sessions.Entry))
-			local own = fields_of((json.read(line.text, 200)))
+			local own = fields_of((json.parse(line.text, 200)))
 			local place = { session = id, id = "byte " .. ("%d"):format(line.from_byte) } --: is(place, known_ones.Id)
 			if not own then return known.unknown(place, "a broken line", line.text) end
 			local kind, payload = text_of(own.type) or "", fields_of(own.payload) or NONE
@@ -269,7 +269,7 @@ return function(options)
 				if not one then return told(results.success(usage)) end
 				local is_found = false
 				steps.set_current_operation(lines.for_each_line_reversed(one, function(text)
-					local payload = fields_of((fields_of((json.read(text, 200))) or NONE).payload) or NONE
+					local payload = fields_of((fields_of((json.parse(text, 200))) or NONE).payload) or NONE
 					local total = payload.type == "token_count" and fields_of((fields_of(payload.info) or NONE).total_token_usage)
 					-- Each has all until then, and the last comes first.
 					if total and not is_found then
@@ -289,17 +289,17 @@ return function(options)
 			return steps.operation
 		end
 
-		local folder_changes = source.folder.follow_changes
+		local folder_changes = source.folder.subscribe_to_changes
 		local function follow(changes, follower)
-			--: is(changes, Function({ results.Follower(String) }, { Running }))
-			--: is(follower, results.Follower(sessions.Happening))
+			--: is(changes, Function({ results.EventListener(String) }, { Running }))
+			--: is(follower, results.EventListener(sessions.Happening))
 			--: returns(Running)
 			-- What becomes of a call comes after it here, so it's told as a change.
 			local state, calls, last = new_state(), {}, nil
 			--: is(calls, Map(String, { place = known_ones.Id, payload = Fields })); is(last, Optional(sessions.Entry))
-			return lines.follow(changes, source, { started = follower.started, interrupted = follower.interrupted, on_event = function(line)
+			return lines.follow(changes, source, { on_started = follower.on_started, on_interrupted = follower.on_interrupted, on_event = function(line)
 				--: is(line, lines.Line)
-				local own = fields_of((json.read(line.text, 200)))
+				local own = fields_of((json.parse(line.text, 200)))
 				local payload = fields_of((own or NONE).payload) or NONE
 				local what, call = text_of(payload.type) or "", text_of(payload.call_id)
 				local item = what == "item_completed" and fields_of(payload.item)
@@ -356,7 +356,7 @@ return function(options)
 			local id, is_delegated, first = nil, false, nil
 			--: is(id, Optional(String)); is(first, Optional(String))
 			for _, line in ipairs(beginning.value) do
-				local own = fields_of((json.read(line.text, 200))) or NONE
+				local own = fields_of((json.parse(line.text, 200))) or NONE
 				local payload = fields_of(own.payload) or NONE
 				local item = payload.type == "item_completed" and fields_of(payload.item)
 				if own.type == "session_meta" and not id then
@@ -384,7 +384,7 @@ return function(options)
 		-- The name begins with a time that the key doesn't say. So all are listed, but only this one is read.
 		steps.set_current_operation(listing.newest_first(folder, "^rollout%-.*" .. key:gsub("%-", "%%-") .. "%.jsonl$", 3, function(result)
 			if result.discriminator ~= "done" then return told(result) end
-			local one, loss = result.value.value[1], result.value.losses[1]
+			local one, loss = result.value.value[1], result.value.data_losses[1]
 			if not one then return told(loss and results.failed("it isn't in what could be read: " .. loss.reason) or results.success(nil)) end
 			steps.set_current_operation(find_about(one, function(made) if made.discriminator == "done" then told(results.success(made.value.item)) else told(made) end end))
 		end))
@@ -398,7 +398,7 @@ return function(options)
 				local id = found.source.name:match("(%x+%-%x+%-%x+%-%x+%-%x+)%.jsonl$")
 				if id then sources[id] = found end
 			end
-			steps.set_current_operation(listing.load_pages(result.value.value, AT_ONCE, result.value.losses, find_about, told))
+			steps.set_current_operation(listing.load_pages(result.value.value, AT_ONCE, result.value.data_losses, find_about, told))
 		end))
 		return steps.operation
 	end }

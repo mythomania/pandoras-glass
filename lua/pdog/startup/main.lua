@@ -77,7 +77,7 @@ return function(outside, start)
 		--: is(which, own_places.OwnFolder)
 		--: returns(own_places.AppFolder)
 		local own = sys.app_folders
-		return own and own.resolve_app_folder(which) or own_places.app_folder_from_path(sys.files, assert((sys.own_path(which))))
+		return own and own.resolve_app_folder(which) or own_places.app_folder_from_path(sys.files, assert((sys.find_app_folder_path(which))))
 	end
 	local function place_named(path)
 		--: is(path, String)
@@ -219,7 +219,7 @@ return function(outside, start)
 		end
 	end
 	if state_place.why_stood_in then log("The state is kept in memory: " .. state_place.why_stood_in) end
-	local answering = sys.answering
+	local answering = sys.serve_requests
 	if answering then
 		prepare(state .. "/asked")
 		asks.forget_results(sys.files, state .. "/asked", sys.unix_time())
@@ -236,7 +236,7 @@ return function(outside, start)
 	end
 
 	local described = require("web.type_descriptions")
-	local days, on_disk, zones = require("times.days"), require("pdog.disk"), require("times.zones")
+	local days, on_disk, zones = require("times.days"), require("pdog.disk"), require("times.time_zones")
 	-- How large pictures in lists are (device pixels: 8 lines of text on a screen of 200 %), and of how large files (bytes).
 	local SMALL, MOST_FOR_SMALL = 320, 64 * 2 ^ 20
 	-- What the program saves for itself. So much may wait in memory before long texts wait instead (bytes).
@@ -249,7 +249,7 @@ return function(outside, start)
 		losing:read("losing")
 		return not is_kept_for_good or next(unwritten) ~= nil
 	end
-	local saving, MOST_WAITING = sys.saving(function(path, is_failing)
+	local saving, MOST_WAITING = sys.create_save_queue(function(path, is_failing)
 		if path:sub(1, #state + 1) ~= state .. "/" then return end
 		unwritten[path] = is_failing or nil
 		losing:record_change("losing")
@@ -274,16 +274,16 @@ return function(outside, start)
 	-- Each thing that is there from the start is a line in `begins`: what it's called in addresses, and what writes it. Only `open` is: nothing is there that nobody has opened.
 	-- What a folder's listing shows, for finding again what another program moved (pdog.persistent_references), once that is there.
 	local met = nil
-	local disk = sys.disk_folders(nil, function(path, status) if met then met(path, status.device, status.number, status.born) end end)
-	local trash = sys.trash(disk.get_folder)
+	local disk = sys.create_disk_folders(nil, function(path, status) if met then met(path, status.device, status.number, status.born) end end)
+	local trash = sys.create_trash(disk.get_folder)
 	-- Folders on other machines: made once there are settings, which have the saved ones.
 	local remote_early = nil --: is(remote_early, Optional(starting_remote.Remote))
 	local opener = require("pdog.local_opener")({ place = function(address, told) return assert(remote_early, "no server can be reached yet").place(address, told) end, at = disk.get_folder, kind = function(path) return sys.files.find_file_type(path) end, home = home, tools = { now_ms = sys.now_ms, schedule = sys.schedule }, formats = require("pdog.startup.archive_readers")(sys) })
 	local notations = require("colors.notation")
 	local tools_ = { now_ms = sys.now_ms, schedule = sys.schedule } --: is(tools_, results.EventLoop)
 	local json = require("web.json")
-	local clock = sys.zone()
-	local zone = clock and zones.read("here", clock) or zones.utc
+	local clock = sys.read_time_zone_file()
+	local zone = clock and zones.parse_tzif("here", clock) or zones.utc
 	-- Beside a window, once there is one.
 	local function say(text) if program then app().say(text) end end
 	local clipboard = require("pdog.startup.clipboard")({ sys = sys, log = log, state = state, zone = zone, say = say, file_name = require("pdog.settings").NAME })
@@ -307,23 +307,23 @@ return function(outside, start)
 		if not ok then return nil, "Can't create " .. path .. ": " .. tostring(trouble) end
 		return path
 	end
-	local function own() return made(assert((sys.own_path("data"))) .. "/things") end
+	local function own() return made(assert((sys.find_app_folder_path("data"))) .. "/things") end
 
 	local function clock_now()
 		local now = sys.unix_time()
-		local _, hour, minute, second = days.date_and_time_from_clock(zones.clock(zone, now))
+		local _, hour, minute, second = days.date_and_time_from_clock(zones.clock_from_unix_seconds(zone, now))
 		local clock = { now_unix_seconds = now, midnight = now - (hour * 3600 + minute * 60 + second) } --: is(clock, arranging.Clock)
 		return clock
 	end
 	local function date_text()
-		local day, hour, minute, second = days.date_and_time_from_clock(zones.clock(zone, sys.unix_time()))
+		local day, hour, minute, second = days.date_and_time_from_clock(zones.clock_from_unix_seconds(zone, sys.unix_time()))
 		return ("%04d-%02d-%02dT%02d:%02d:%02d"):format(day.year, day.month, day.day, hour, minute, second)
 	end
 
 	-- What it's shown with ---------------------------------------------------------------------------------
 
 	local count, session = 0, tostring(sys.unix_time())
-	local reached = require("web.resource_server").new({ root_writers = begins, log = log, change_key = function()
+	local reached = require("web.resource_server").new({ root_writers = begins, log = log, create_change_key = function()
 		count = count + 1
 		return session .. "-" .. count
 	end })
@@ -342,9 +342,9 @@ return function(outside, start)
 	local look_early = nil --: is(look_early, Optional(looks.Looks))
 	local function look_now() return assert(look_early, "the look isn't there yet") end
 	local person = person_of(function() return look_now().get_theme(nil, nil) end)
-	local bus = sys.accessibility_bus()
+	local bus = sys.connect_accessibility_bus()
 	local copies_early = nil --: is(copies_early, Optional(copying.Copies))
-	local shows = { now_ms = sys.now_ms, open_window = sys.open_window, problem_with_window = sys.problem_with_window, create_idle_garbage_collector = sys.create_idle_garbage_collector, collect_garbage_for_ms = sys.collect_garbage_for_ms } --: is(shows, ui_windows.System)
+	local shows = { now_ms = sys.now_ms, open_window = sys.open_window, find_window_role_error = sys.find_window_role_error, create_idle_garbage_collector = sys.create_idle_garbage_collector, collect_garbage_for_ms = sys.collect_garbage_for_ms } --: is(shows, ui_windows.System)
 	local windows = ui_windows.new(shows, bus and require("ui.atspi").new(bus, "Pandora's Glass"), function(offered) return copies_early and copies_early.heard(offered) or offered end)
 	windows_early = windows
 
@@ -352,7 +352,7 @@ return function(outside, start)
 	--
 	-- One file for the person to read and change (docs/settings.md). It's made when they first change something, or open it. Only this part opens it.
 	local own_settings, declared_settings = require("pdog.settings"), require("pdog.settings_schema")
-	local settings_at = assert((sys.own_path("settings")))
+	local settings_at = assert((sys.find_app_folder_path("settings")))
 	local settings_path = settings_at .. "/" .. own_settings.NAME
 	-- early: what was wrong with the file before there were windows to say it in.
 	local early = nil --: is(early, Optional(String))
@@ -376,7 +376,7 @@ return function(outside, start)
 		--: returns()
 		all[#all + 1] = { name = name }
 	end
-	for _, card in ipairs(sys.graphics and sys.graphics.list() or {}) do if card.id ~= "" then add_known(known_cards, card.id) end end
+	for _, card in ipairs(sys.gpu_selector and sys.gpu_selector.list() or {}) do if card.id ~= "" then add_known(known_cards, card.id) end end
 	for _, name in ipairs({ "folder", "picture", "film", "model", "data", "text", "unknown" }) do add_known(known_types, name) end
 	do
 		local seen = {}
@@ -437,21 +437,21 @@ return function(outside, start)
 	remote_early = remote_places
 	-- For other editors, which know settings.toml from this file (docs/settings.md). After the start, as nobody waits for it.
 	sys.schedule(function()
-		local folder = sys.own_path("cache")
+		local folder = sys.find_app_folder_path("cache")
 		if not folder or not sys.files.make_private(folder) then return end
 		local path, type_ = folder .. "/settings.schema.json", require("data.declared").data_type_from_declaration(declared_settings.read, known_names)
-		local text = require("web.json").write_any(require("data.schema_of")(type_, "Pandora's Glass settings"))
+		local text = require("web.json").serialize_surrogateescape(require("data.schema_of")(type_, "Pandora's Glass settings"))
 		if saving.read(path) ~= text then saving.replace(path, text, function(_, trouble) if trouble then log("Can't save " .. path .. ": " .. trouble) end end) end
 	end, sys.now_ms() + 3000)
 	local backgrounds = require("pdog.startup.checking_names")({ sys = sys, log = log, look = look, settings = settings, home = home, shipped_face = fonts.shipped_face, say = say })
-	local graphics = sys.graphics
+	local graphics = sys.gpu_selector
 	if graphics then
 		-- Why the usual card can't be used. It's only said once somebody chooses it.
 		local unsaid = nil --: is(unsaid, Optional(String))
 		local function card_changed()
 			local wanted, before = settings.now().graphics_card, unsaid
 			unsaid = nil
-			graphics.choose(wanted.value, function(why, was_counted_on)
+			graphics.select_gpu(wanted.value, function(why, was_counted_on)
 				log(why)
 				if wanted.explicit_value == nil and not was_counted_on then unsaid = why elseif program then app().say(why) end
 			end)
@@ -478,14 +478,14 @@ return function(outside, start)
 	local since = nil --: is(since, Optional(colorers.Since))
 	do
 		-- Those of other version control systems would come after it in this list.
-		local earlier = require("files.previous_versions").first_available_source({ sys.last_commit(disk.get_folder) })
+		local earlier = require("files.previous_versions").first_available_source({ sys.create_last_commit_source(disk.get_folder) })
 		since = { of = function(at, told)
 			local path = on_disk.path_from_address(at)
 			if not path then return nil end
 			return earlier.follow(path, told)
 		end, later = function(f) sys.schedule(f, 0) end }
 	end
-	local coloring = { since = since, languages = sys.languages, colorer = sys.colorer(function() return sys.languages end), language = sys.locale, outliner = sys.colorer(outlined), outlined = outlined } --: is(coloring, colorers.Coloring)
+	local coloring = { since = since, languages = sys.languages, colorer = sys.create_syntax_highlighter(function() return sys.languages end), language = sys.locale, outliner = sys.create_syntax_highlighter(outlined), outlined = outlined } --: is(coloring, colorers.Coloring)
 	local schemas = require("pdog.startup.schemas")({ sys = sys, root = root, log = log, state = state, look = look, settings = settings, saving = saving, home = home, path_of = on_disk.path_from_address })
 	local function target_of(at)
 		local path = on_disk.path_from_address(at)
@@ -528,13 +528,13 @@ return function(outside, start)
 			kept.on_disk.sweep()
 		end)
 		kept_title = function(at, told)
-			places.get_editable_properties(at).list(function(listed) told(listed.discriminator == "done" and require("search.property").texts(listed.value, require("search.property").names.title)[1] or nil) end)
+			places.get_editable_properties(at).list(function(listed) told(listed.discriminator == "done" and require("search.property").list_texts(listed.value, require("search.property").names.title)[1] or nil) end)
 		end
 		-- With the actions that import bookmarks into the same store (docs/bookmarks.md).
-		local own_properties = require("pdog.startup.bookmarks")({ files = sys.files, random = sys.random, open_database = sys.open_database, cache = sys.own_path("cache"), home = home, config = sys.getenv("XDG_CONFIG_HOME"), tools = tools_,
+		local own_properties = require("pdog.startup.bookmarks")({ files = sys.files, random = sys.random, open_database = sys.open_database, cache = sys.find_app_folder_path("cache"), home = home, config = sys.getenv("XDG_CONFIG_HOME"), tools = tools_,
 			kept = places, store = keeper.person, path_of = on_disk.path_from_address,
 			properties = set_properties_of.new({ kept = places, path_of = on_disk.path_from_address, at_of = function(path) return on_disk.entry_address_from_path(reach, path) end, folder = disk.get_folder,
-				kinds = require("search.stored_property_types")({ store = keeper.person }), find = things.find, where = where_is, today = function() return (days.date_and_time_from_clock(zones.clock(zone, sys.unix_time()))) end }) })
+				kinds = require("search.stored_property_types")({ store = keeper.person }), find = things.find, where = where_is, today = function() return (days.date_and_time_from_clock(zones.clock_from_unix_seconds(zone, sys.unix_time()))) end }) })
 		properties_made = own_properties
 		own_properties.follow(function(keys) if searches_early then searches_early.changed(keys) end end)
 	end
@@ -588,8 +588,8 @@ return function(outside, start)
 	local copies = copying.new({ mark = "application/x-pdog-copy-" .. sys.random(8):gsub(".", function(c) return ("%02x"):format(c:byte() or 0) end), others = clipboard.others, switch = clipboard.switch, history = history, reach = reach, path_of = on_disk.path_from_address, shown = sys.files.native_path_from_path, read_file = sys.files.read_file, file_with = given.address_with, open_list = function(list) return app().open_list(list) end, open = function(at, name) app().open(at, name) end, confirm = function(asked) app().confirm(asked) end, settings = open_settings,
 		say = function(text) app().say(text) end, front = function() return app().front() end, place_of = function(path) return sys.get_storage_properties(path, state) end, clear_clipboard = function() windows:clear_clipboard() end, small = function(at) return app().small(at) end,
 		time_text = function(time)
-			local day, hour, minute = days.date_and_time_from_clock(zones.clock(zone, time))
-			local today = days.date_and_time_from_clock(zones.clock(zone, sys.unix_time()))
+			local day, hour, minute = days.date_and_time_from_clock(zones.clock_from_unix_seconds(zone, time))
+			local today = days.date_and_time_from_clock(zones.clock_from_unix_seconds(zone, sys.unix_time()))
 			local text = ("%d:%02d"):format(hour, minute)
 			if day.year == today.year and day.month == today.month and day.day == today.day then return text end
 			local MONTHS = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" }
@@ -622,7 +622,7 @@ return function(outside, start)
 	local servers, remote, saved_servers = shipped.sources.servers, remote_places.remote, remote_places.saved
 	local remote_search = remote and saved_servers and servers and require("pdog.remote_source")({ id = "servers", label = servers.label, scope = servers.scope, saved = saved_servers, open = function(address, name)
 		-- Only what the person asks for here logs in.
-		remote.connect(address)
+		remote.allow_login(address)
 		app().open(on_disk.place_at(reach, address), name)
 	end }) or nil
 	local words = require("pdog.display_text").new({ zone = zone, unix_time = sys.unix_time })
@@ -644,7 +644,7 @@ return function(outside, start)
 	end
 	local show_font = require("pdog.font_inspector")({ confirm = function(asked) app().confirm(asked) end, say = function(text) app().say(text) end, name_of = sys.fonts.name, shown = sys.files.native_path_from_path })
 	tools[#tools + 1] = { id = show_font.id, run = function(inside, at) show_font.run(inside, at) end }
-	local pick = require("pdog.eyedropper").new({ windows = windows, person = person, stands = sys.get_desktop_window_service, take_screens = sys.take_screens, pick_elsewhere = sys.pick_color, picture_of = picture_of, style = ways.letters,
+	local pick = require("pdog.eyedropper").new({ windows = windows, person = person, stands = sys.get_desktop_window_service, take_screens = sys.capture_all_screens, pick_elsewhere = sys.pick_color, picture_of = picture_of, style = ways.letters,
 		colors = function() return look.get_theme(nil, nil).panel end, write = function(color) return notations.by_id(settings.now().color_notation.value).write(color) end,
 		now_ms = sys.now_ms, wake = sys.schedule, log = log, say = function(text) app().say(text) end })
 	-- inside: the window that it was called from, or nil
@@ -659,21 +659,21 @@ return function(outside, start)
 	end
 	tools[#tools + 1] = { id = "pick_color", run = copy_color }
 	tools[#tools + 1] = { id = "waiting", run = function() app().show_waiting() end }
-	if sys.capturing then tools[#tools + 1] = { id = "capture_screen", run = function() app().capture_screen() end } end
+	if sys.create_screen_capturer then tools[#tools + 1] = { id = "capture_screen", run = function() app().capture_screen() end } end
 	copies.restore(function(fn) windows:when_used(fn) end)
 	clipboard.watch(copies)
 
 	local endings = shipped.supported_file_extensions
 	for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = endings .. " " .. table.concat(one.endings, " ") end end
 
-	local open_address, applications, bus_of = sys.open_address, sys.applications, sys.bus
-	local open_with_system = sys.open_with and sys.open_with(endings)
+	local open_address, applications, bus_of = sys.open_url_with_default_app, sys.create_application_list, sys.connect_dbus
+	local open_with_system = sys.find_file_association and sys.find_file_association(endings)
 	local open_with = nil --: is(open_with, Optional(thing_windows.OpenWith))
-	if open_with_system then open_with = { is_on = open_with_system.is_registered, set = open_with_system.set } end
+	if open_with_system then open_with = { is_on = open_with_system.is_registered, set = open_with_system.set_registered } end
 	local switched = {} --: is(switched, List(switches.ActionSwitch))
 	local entry = outside.is_linux and require("pdog.startup.desktop_entry")(sys.files, sys.getenv, home, source, tools_, log, function() app().follow_keys() end) or nil
 	if entry then switched[1] = entry end
-	local desktop_tray = sys.desktop_tray
+	local desktop_tray = sys.create_desktop_tray
 	if desktop_tray then
 		-- Nobody waits for what the menu starts: what went wrong is said beside a window.
 		local nobody = { input = function() return nil end, who = function() return nil end, known = function() end, gone = function() end, finish = function(_, why) if why ~= "" then app().say(why) end end } --: is(nobody, asking.Asker)
@@ -791,18 +791,18 @@ return function(outside, start)
 			return nil
 		end, shown = sys.files.native_path_from_path, file_with = given.file_with, own = own, home = home, clock = clock_now, written = function(name, value) return words.of(name, value) end, date_text = date_text, kind = sys.files.find_file_type, read_file = sys.files.read_file, is_file = function(path) return sys.files.find_file_type(path) == "file" end,
 		open_place = function(address, told) return remote_places.place(address, told) end,
-		open_inside = opener.open_inside, packing = require("pdog.startup.archive_writers")(sys), given_place = given.place, room = sys.room,
+		open_inside = opener.open_inside, packing = require("pdog.startup.archive_writers")(sys), given_place = given.place, room = sys.find_free_disk_bytes,
 		folder = disk.get_folder, copy = function(placed, place, told) return disk.copy(placed, place, told) end, find = function(roots) return looking.new({ tools = tools_, reach = reach, types = types, roots = roots, read_properties = ways.metadata.properties, folder_at = function(path) return disk.get_folder(path) end, index = index_of, names = indexes.names, kind_of = kind_of }) end })
 
 	program = made_program
-	local page = nil --: is(page, Optional(servers_of.Handing))
+	local page = nil --: is(page, Optional(servers_of.HostedSite))
 	if on_web then
 		local path = assert(sys.files.path_from_native_path(on_web), "no folder can be called that")
 		assert(sys.files.find_file_type(path), path .. " doesn't exist")
 		shares.prepare(function(why)
 			if not why then page, why = shares.serve({ is_on = true, listen = { require("pdog.sharing").HERE }, port = 0, addresses = {}, changes_without_encryption = false, keeps_versions = true }, {}, {}, function() end) end
 			if not page then return log(tostring(why)) end
-			outside.write(page:invite(require("pdog.sharing").serialize_share_grant(path, start.can_change)) .. "\n")
+			outside.write(page:create_invitation_link(require("pdog.sharing").serialize_share_grant(path, start.can_change)) .. "\n")
 		end)
 	end
 
@@ -829,8 +829,8 @@ return function(outside, start)
 				-- Others can go on looking at what is shared.
 				-- Nor does it end without a window if the person wants it to stay, to be called up again.
 				-- Nor while something that was copied in a window is still on the clipboard: it would be gone with the program (docs/capture.md).
-				elseif (sharing.handing() or sharing.is_preparing() or made_program.stays() or (sys.is_lending ~= nil and sys.is_lending())) and not made_program.is_ending() and not windows:has_open_windows() then sys.wait(-1) end
-			until not windows:has_open_windows() and not made_program.is_opening() and (made_program.is_ending() or not (sharing.handing() or sharing.is_preparing() or made_program.stays() or (sys.is_lending ~= nil and sys.is_lending())))
+				elseif (sharing.handing() or sharing.is_preparing() or made_program.stays() or (sys.is_serving_clipboard ~= nil and sys.is_serving_clipboard())) and not made_program.is_ending() and not windows:has_open_windows() then sys.wait(-1) end
+			until not windows:has_open_windows() and not made_program.is_opening() and (made_program.is_ending() or not (sharing.handing() or sharing.is_preparing() or made_program.stays() or (sys.is_serving_clipboard ~= nil and sys.is_serving_clipboard())))
 		end)
 		local is_over = not trouble or trouble:sub(1, #INTERRUPTED) == INTERRUPTED
 		if trouble and not is_over then

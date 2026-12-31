@@ -214,7 +214,7 @@ return function(tools, memory)
 		--: is(told, results.ResultCallback(List(finding.SceneChange)))
 		--: returns(results.Operation)
 		local source = wanted.source
-		local seconds, found, steps, number, before, difference = source.seconds, {}, results.steps_with_progress(), 0, nil, nil
+		local seconds, found, steps, number, before, difference = source.seconds, {}, results.create_operation_sequence_with_progress(), 0, nil, nil
 		--: is(found, List(finding.SceneChange))
 		--: is(before, Optional(memories.Floats))
 		--: is(difference, Optional(Number))
@@ -222,7 +222,7 @@ return function(tools, memory)
 		local total, count = math.ceil(seconds * wanted.pictures_per_second - 1e-6), source.width_px * source.height_px
 		local function go_on()
 			--: returns()
-			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			if number >= total then return told(results.success(found)) end
 			local at = number / wanted.pictures_per_second
 			steps.set_current_operation(source.read(at, function(result)

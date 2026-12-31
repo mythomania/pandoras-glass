@@ -1,90 +1,88 @@
--- What isn't searched in a folder unless somebody asks for it: hidden entries, and those that a .gitignore leaves out.
---
---   left_out.above(folder_at, path, told) -> a Running: told(levels): what the .gitignore of the folders further out say about this one, up to the one that Git has its own files in.
---     folder_at(path): the folder there. Without a repository around it, there are none
---   left_out.inside(folder, from, levels, told) -> a Running: told(levels): with those of the folder itself. from: where it is relative to `path`: "" or "a/b/"
---   left_out.is_hidden(entry). left_out.is_ignored(levels, name, is_folder): name: relative to `path`. It doesn't look at the folders that it's in, which are left out themselves
---
---   left_out.noted({ tools, folder_at, path, private }) -> Noted, for an index, which has to know what is left out but nothing about its content
---     private: ignoring's Rules: names of files that usually have passwords or keys
---     folder: the folder at `path`, in which folders that are left out are empty
---     about(entry) -> "", or why it's left out: any of "hidden", "ignored", "private", after each other. Of an entry that came from `folder`
---     forget(): a .gitignore may be another now
---     rules(from) -> the text of the rules that the folder at `from` has itself, once it was listed; for "" with those of the folders around it. nil: it has none, or wasn't listed
---   left_out.without(tools, folder_at, path) -> the folder at `path` without anything that is hidden or ignored, at any depth; and its Noted's `rules`
+-- Finds out which entries of a folder a search should skip: hidden ones, and those that .gitignore files exclude.
 local folders = require("folders.folder")
-local ignoring = require("files.gitignore")
+local gitignore = require("files.gitignore")
 local results = require("results")
 
 local M = {}
 
--- The rules of one .gitignore. from: the folder that it's in, relative to the outermost: "" or "a/b/". above: what comes before the path of an entry there, if it's in a folder further out
---: Level = { rules = ignoring.Rules, relative_folder_path = String, outer_path_prefix = String, text = String }
+-- The rules of one .gitignore file.
+-- relative_folder_path: The folder that contains the file, relative to the root folder of the search: "" or "a/b/".
+-- outer_path_prefix: If the file is in a parent of the root folder, the path from there to the root folder: "a/b/". Otherwise "".
+--: IgnoreRuleLevel = { rules = gitignore.Rules, relative_folder_path = String, outer_path_prefix = String, text = String }
 --: GetFolder = Function({ String }, { folders.Folder })
---: Levels = Function({ List(Level) }, {})
---: Rules = Function({ String }, { Optional(String) })
---: Noted = { rules = Rules, folder = folders.Folder, about = Function({ folders.Entry }, { String }), forget = Function({}, {}) }
---: ToNote = { tools = results.EventLoop, folder_at = GetFolder, path = String, private = ignoring.Rules }
+--: LevelsCallback = Function({ List(IgnoreRuleLevel) }, {})
+--: GetIgnoreRulesText = Function({ String }, { Optional(String) })
+-- get_rules_text(relative_folder_path): Returns the texts of the rule files in this folder, and for "" also of those in the parent folders.
+--   Returns nil if the folder wasn't listed yet, or if a subfolder has none.
+-- folder: The root folder, in which skipped folders are empty.
+-- get_entry_skip_reasons(entry): Returns a concatenation of "hidden", "ignored" and "private", or "". The entry must be from `folder`.
+-- invalidate_rules: Must be called when a .gitignore file may have changed.
+--: FilteredFolder = { get_rules_text = GetIgnoreRulesText, folder = folders.Folder, get_entry_skip_reasons = Function({ folders.Entry }, { String }), invalidate_rules = Function({}, {}) }
+-- private_file_rules: The names of files that usually contain passwords or keys.
+--: FilteredFolderOptions = { event_loop = results.EventLoop, get_folder = GetFolder, root_folder_path = String, private_file_rules = gitignore.Rules }
 
--- A longer .gitignore isn't one.
-local MOST_RULES = 2 ^ 20
+-- Larger files are ignored.
+local MAX_GITIGNORE_BYTES = 2 ^ 20
 
-local function rules_in(steps, folder, name, told)
-	--: is(steps, results.OperationSequence); is(folder, folders.Folder); is(name, String); is(told, Function({ Optional(ignoring.Rules), String }, {}))
+local function read_rules_file(operation_sequence, folder, name, callback)
+	--: is(operation_sequence, results.OperationSequence); is(folder, folders.Folder); is(name, String); is(callback, Function({ Optional(gitignore.Rules), String }, {}))
 	--: returns()
-	steps.set_current_operation(folder.find_one(name, function(found)
-		local entry = found.discriminator == "done" and found.value or nil
-		if not entry or entry.discriminator ~= "file" or (entry.file.size_bytes or 0) > MOST_RULES then return told(nil, "") end
-		steps.set_current_operation(entry.file.read(function(read)
-			if read.discriminator ~= "done" then return told(nil, "") end
-			told(ignoring.parse(read.value), read.value)
+	operation_sequence.set_current_operation(folder.find_one(name, function(entry_result)
+		local entry = entry_result.discriminator == "done" and entry_result.value or nil
+		if not entry or entry.discriminator ~= "file" or (entry.file.size_bytes or 0) > MAX_GITIGNORE_BYTES then return callback(nil, "") end
+		operation_sequence.set_current_operation(entry.file.read(function(content_result)
+			if content_result.discriminator ~= "done" then return callback(nil, "") end
+			callback(gitignore.parse(content_result.value), content_result.value)
 		end))
 	end))
 end
 
-function M.read_parent_rules(folder_at, path, told)
-	--: is(folder_at, GetFolder); is(path, String); is(told, Levels)
+-- read_parent_rules(get_folder, folder_path, callback): Calls back with the rules that the parents of this folder have for it, up to the
+--   root of the Git repository, with .git/info/exclude. Without a repository there are none.
+function M.read_parent_rules(get_folder, folder_path, callback)
+	--: is(get_folder, GetFolder); is(folder_path, String); is(callback, LevelsCallback)
 	--: returns(results.Operation)
-	local steps, levels = results.create_operation_sequence(), {} --: is(levels, List(Level))
-	local function look(at, above)
-		--: is(at, String); is(above, String)
+	local operation_sequence, levels = results.create_operation_sequence(), {} --: is(levels, List(IgnoreRuleLevel))
+	local function read_rules_at(current_path, outer_path_prefix)
+		--: is(current_path, String); is(outer_path_prefix, String)
 		--: returns()
-		local folder = folder_at(at == "" and "/" or at)
-		steps.set_current_operation(folder.find_one(".git", function(found)
-			local is_top = found.discriminator == "done" and found.value ~= nil
-			local function up()
-				if is_top then
-					return rules_in(steps, folder_at(at .. "/.git/info"), "exclude", function(rules, text)
-						if rules then table.insert(levels, 1, { rules = rules, relative_folder_path = "", outer_path_prefix = above, text = text }) end
-						told(levels)
+		local folder = get_folder(current_path == "" and "/" or current_path)
+		operation_sequence.set_current_operation(folder.find_one(".git", function(git_entry_result)
+			local is_repository_root = git_entry_result.discriminator == "done" and git_entry_result.value ~= nil
+			local function continue_with_parent()
+				if is_repository_root then
+					return read_rules_file(operation_sequence, get_folder(current_path .. "/.git/info"), "exclude", function(rules, text)
+						if rules then table.insert(levels, 1, { rules = rules, relative_folder_path = "", outer_path_prefix = outer_path_prefix, text = text }) end
+						callback(levels)
 					end)
 				end
-				if at == "" then return told({}) end
-				look(at:match("^(.*)/[^/]*$") or "", (at:match("[^/]*$") or "") .. "/" .. above)
+				if current_path == "" then return callback({}) end
+				read_rules_at(current_path:match("^(.*)/[^/]*$") or "", (current_path:match("[^/]*$") or "") .. "/" .. outer_path_prefix)
 			end
-			if above == "" then return up() end
-			rules_in(steps, folder, ".gitignore", function(rules, text)
-				if rules then table.insert(levels, 1, { rules = rules, relative_folder_path = "", outer_path_prefix = above, text = text }) end
-				up()
+			if outer_path_prefix == "" then return continue_with_parent() end
+			read_rules_file(operation_sequence, folder, ".gitignore", function(rules, text)
+				if rules then table.insert(levels, 1, { rules = rules, relative_folder_path = "", outer_path_prefix = outer_path_prefix, text = text }) end
+				continue_with_parent()
 			end)
 		end))
 	end
-	look(path == "/" and "" or path, "")
-	return steps.operation
+	read_rules_at(folder_path == "/" and "" or folder_path, "")
+	return operation_sequence.operation
 end
 
-function M.add_folder_rules(folder, from, levels, told)
-	--: is(folder, folders.Folder); is(from, String); is(levels, List(Level)); is(told, Levels)
+-- add_folder_rules(folder, relative_folder_path, levels, callback): Calls back with these levels and the rules of the folder itself.
+function M.add_folder_rules(folder, relative_folder_path, levels, callback)
+	--: is(folder, folders.Folder); is(relative_folder_path, String); is(levels, List(IgnoreRuleLevel)); is(callback, LevelsCallback)
 	--: returns(results.Operation)
-	local steps = results.create_operation_sequence()
-	rules_in(steps, folder, ".gitignore", function(rules, text)
-		if not rules then return told(levels) end
-		local now = {} --: is(now, List(Level))
-		for i, one in ipairs(levels) do now[i] = one end
-		now[#now + 1] = { rules = rules, relative_folder_path = from, outer_path_prefix = "", text = text }
-		told(now)
+	local operation_sequence = results.create_operation_sequence()
+	read_rules_file(operation_sequence, folder, ".gitignore", function(rules, text)
+		if not rules then return callback(levels) end
+		local levels_with_folder = {} --: is(levels_with_folder, List(IgnoreRuleLevel))
+		for i, level in ipairs(levels) do levels_with_folder[i] = level end
+		levels_with_folder[#levels_with_folder + 1] = { rules = rules, relative_folder_path = relative_folder_path, outer_path_prefix = "", text = text }
+		callback(levels_with_folder)
 	end)
-	return steps.operation
+	return operation_sequence.operation
 end
 
 function M.is_hidden(entry)
@@ -93,117 +91,123 @@ function M.is_hidden(entry)
 	return entry.name:sub(1, 1) == "." or entry.is_hidden == true
 end
 
+-- is_ignored(levels, name, is_folder): Returns whether the rules exclude an entry. Doesn't check the folders that contain it.
+-- name: The path relative to the root folder.
 function M.is_ignored(levels, name, is_folder)
-	--: is(levels, List(Level)); is(name, String); is(is_folder, Boolean)
+	--: is(levels, List(IgnoreRuleLevel)); is(name, String); is(is_folder, Boolean)
 	--: returns(Boolean)
 	for i = #levels, 1, -1 do
 		local level = levels[i]
-		local says = level and ignoring.match_path(level.rules, level.outer_path_prefix .. name:sub(#level.relative_folder_path + 1), is_folder)
-		if says ~= nil then return says end
+		local is_match = level and gitignore.match_path(level.rules, level.outer_path_prefix .. name:sub(#level.relative_folder_path + 1), is_folder)
+		if is_match ~= nil then return is_match end
 	end
 	return false
 end
 
---: local Told = results.ResultCallback(results.ListPage(folders.Entry))
+--: local EntriesCallback = results.ResultCallback(results.ListPage(folders.Entry))
 
-function M.noted(o)
-	--: is(o, ToNote)
-	--: returns(Noted)
-	local reasons = weak_map() --: is(reasons, Map(folders.Entry, String))
-	-- By folder, as `from`. Asking for the entry at a path goes through all folders on it.
-	local known = {} --: is(known, Map(String, List(Level)))
-	local none = { list = function(told) return results.deliver_later(o.tools, told, results.list_page_result({}, nil, {})) end, find_one = function(_, told) return results.deliver_later(o.tools, told, results.success(nil)) end } --: is(none, folders.Folder)
-	local wrapped = nil --: is(wrapped, Optional(Function({ folders.Folder, String, List(Level) }, { folders.Folder })))
+-- create_annotated_folder(options): Returns a folder that still contains the skipped entries, but not the content of skipped folders, for
+--   an index that has to know what it skips.
+function M.create_annotated_folder(options)
+	--: is(options, FilteredFolderOptions)
+	--: returns(FilteredFolder)
+	local skip_reasons = weak_map() --: is(skip_reasons, Map(folders.Entry, String))
+	-- By relative_folder_path. Cached, because looking up an entry by path checks all folders on the path.
+	local levels_by_folder_path = {} --: is(levels_by_folder_path, Map(String, List(IgnoreRuleLevel)))
+	local empty_folder = { list = function(callback) return results.deliver_later(options.event_loop, callback, results.list_page_result({}, nil, {})) end, find_one = function(_, callback) return results.deliver_later(options.event_loop, callback, results.success(nil)) end } --: is(empty_folder, folders.Folder)
+	local filter_folder = nil --: is(filter_folder, Optional(Function({ folders.Folder, String, List(IgnoreRuleLevel) }, { folders.Folder })))
 
-	local function entry_of(one, from, levels)
-		--: is(one, folders.Entry); is(from, String); is(levels, List(Level))
+	local function filter_entry(entry, relative_folder_path, levels)
+		--: is(entry, folders.Entry); is(relative_folder_path, String); is(levels, List(IgnoreRuleLevel))
 		--: returns(folders.Entry)
-		local name, is_folder, reason, again = from .. one.name, one.discriminator == "folder", "", wrapped
-		if M.is_hidden(one) then reason = "hidden" end
-		if M.is_ignored(levels, name, is_folder) then reason = reason .. "ignored" end
-		if reason == "" and not is_folder and ignoring.match_path(o.private, name, false) then reason = "private" end
-		local out = one
-		if one.discriminator == "folder" and again then
-			out = folders.subfolder(one.name, reason ~= "" and none or again(one, name .. "/", levels), { is_hidden = one.is_hidden, changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
-		else out = one end
-		if reason ~= "" then reasons[out] = reason end
-		return out
+		local relative_path, is_folder, reason, filter_subfolder = relative_folder_path .. entry.name, entry.discriminator == "folder", "", filter_folder
+		if M.is_hidden(entry) then reason = "hidden" end
+		if M.is_ignored(levels, relative_path, is_folder) then reason = reason .. "ignored" end
+		if reason == "" and not is_folder and gitignore.match_path(options.private_file_rules, relative_path, false) then reason = "private" end
+		local filtered_entry = entry
+		if entry.discriminator == "folder" and filter_subfolder then
+			filtered_entry = folders.subfolder_from_folder(entry.name, reason ~= "" and empty_folder or filter_subfolder(entry, relative_path .. "/", levels), { is_hidden = entry.is_hidden, changed_at_unix_seconds = entry.changed_at_unix_seconds, entity_tag = entry.entity_tag, is_same_as = entry.is_same_as, has_same_path = entry.has_same_path })
+		else filtered_entry = entry end
+		if reason ~= "" then skip_reasons[filtered_entry] = reason end
+		return filtered_entry
 	end
-	wrapped = function(folder, from, levels)
-		local function with_levels(steps, next_)
-			--: is(steps, results.OperationSequence); is(next_, Levels)
+	filter_folder = function(folder, relative_folder_path, levels)
+		local function read_levels(operation_sequence, continuation)
+			--: is(operation_sequence, results.OperationSequence); is(continuation, LevelsCallback)
 			--: returns()
-			local now = known[from]
-			if now then return next_(now) end
-			local function inside(outer)
-				--: is(outer, List(Level))
-				steps.set_current_operation(M.add_folder_rules(folder, from, outer, function(all)
-					known[from] = all
-					next_(all)
+			local cached_levels = levels_by_folder_path[relative_folder_path]
+			if cached_levels then return continuation(cached_levels) end
+			local function add_own_rules(outer_levels)
+				--: is(outer_levels, List(IgnoreRuleLevel))
+				operation_sequence.set_current_operation(M.add_folder_rules(folder, relative_folder_path, outer_levels, function(all_levels)
+					levels_by_folder_path[relative_folder_path] = all_levels
+					continuation(all_levels)
 				end))
 			end
-			--: is(inside, Levels)
-			if from == "" then steps.set_current_operation(M.read_parent_rules(o.folder_at, o.path, inside)) else inside(levels) end
+			--: is(add_own_rules, LevelsCallback)
+			if relative_folder_path == "" then operation_sequence.set_current_operation(M.read_parent_rules(options.get_folder, options.root_folder_path, add_own_rules)) else add_own_rules(levels) end
 		end
-		local function hear(told, now)
-			--: is(told, Told); is(now, List(Level))
-			--: returns(Told)
-			return function(listed)
-				--: is(listed, results.Result(results.ListPage(folders.Entry)))
-				if listed.discriminator ~= "done" then return told(listed) end
-				local out, more = {}, listed.value.list_more --: is(out, List(folders.Entry))
-				for i, one in ipairs(listed.value.items) do out[i] = entry_of(one, from, now) end
-				local list_more = nil --: is(list_more, Optional(Function({ Told }, { results.Operation })))
-				if more then list_more = function(told_more) return more(hear(told_more, now)) end end
-				told(results.list_page_result(out, list_more, listed.value.losses))
+		local function filter_page(callback, page_levels)
+			--: is(callback, EntriesCallback); is(page_levels, List(IgnoreRuleLevel))
+			--: returns(EntriesCallback)
+			return function(result)
+				--: is(result, results.Result(results.ListPage(folders.Entry)))
+				if result.discriminator ~= "done" then return callback(result) end
+				local entries, list_more_unfiltered = {}, result.value.list_more --: is(entries, List(folders.Entry))
+				for i, item in ipairs(result.value.items) do entries[i] = filter_entry(item, relative_folder_path, page_levels) end
+				local list_more = nil --: is(list_more, Optional(Function({ EntriesCallback }, { results.Operation })))
+				if list_more_unfiltered then list_more = function(more_callback) return list_more_unfiltered(filter_page(more_callback, page_levels)) end end
+				callback(results.list_page_result(entries, list_more, result.value.data_losses))
 			end
 		end
-		return { follow_changes = folder.follow_changes, list = function(told)
-			local steps = results.create_operation_sequence()
-			with_levels(steps, function(now) steps.set_current_operation(folder.list(hear(told, now))) end)
-			return steps.operation
-		end, find_one = function(name, told)
-			local steps = results.create_operation_sequence()
-			with_levels(steps, function(now)
-				steps.set_current_operation(folder.find_one(name, function(found)
-					if found.discriminator ~= "done" then return told(found) end
-					local one = found.value
-					told(results.success(one and entry_of(one, from, now)))
+		return { subscribe_to_changes = folder.subscribe_to_changes, list = function(callback)
+			local operation_sequence = results.create_operation_sequence()
+			read_levels(operation_sequence, function(folder_levels) operation_sequence.set_current_operation(folder.list(filter_page(callback, folder_levels))) end)
+			return operation_sequence.operation
+		end, find_one = function(name, callback)
+			local operation_sequence = results.create_operation_sequence()
+			read_levels(operation_sequence, function(folder_levels)
+				operation_sequence.set_current_operation(folder.find_one(name, function(entry_result)
+					if entry_result.discriminator ~= "done" then return callback(entry_result) end
+					local entry = entry_result.value
+					callback(results.success(entry and filter_entry(entry, relative_folder_path, folder_levels)))
 				end))
 			end)
-			return steps.operation
+			return operation_sequence.operation
 		end }
 	end
-	return { folder = wrapped(o.folder_at(o.path), "", {}), about = function(entry) return reasons[entry] or "" end, forget = function() known = {} end, rules = function(from)
-		--: is(from, String)
-		local own = {} --: is(own, List(String))
-		for _, level in ipairs(known[from] or {}) do if from == "" or level.relative_folder_path == from and level.outer_path_prefix == "" then own[#own + 1] = level.text end end
-		if not known[from] or from ~= "" and #own == 0 then return nil end
-		return table.concat(own, "\0")
+	return { folder = filter_folder(options.get_folder(options.root_folder_path), "", {}), get_entry_skip_reasons = function(entry) return skip_reasons[entry] or "" end, invalidate_rules = function() levels_by_folder_path = {} end, get_rules_text = function(relative_folder_path)
+		--: is(relative_folder_path, String)
+		local rule_texts = {} --: is(rule_texts, List(String))
+		for _, level in ipairs(levels_by_folder_path[relative_folder_path] or {}) do if relative_folder_path == "" or level.relative_folder_path == relative_folder_path and level.outer_path_prefix == "" then rule_texts[#rule_texts + 1] = level.text end end
+		if not levels_by_folder_path[relative_folder_path] or relative_folder_path ~= "" and #rule_texts == 0 then return nil end
+		return table.concat(rule_texts, "\0")
 	end }
 end
 
-function M.create_filtered_folder(tools, folder_at, path)
-	--: is(tools, results.EventLoop); is(folder_at, GetFolder); is(path, String)
-	--: returns(folders.Folder, Rules)
-	local own = M.noted({ tools = tools, folder_at = folder_at, path = path, private = {} })
-	local wrapped = nil --: is(wrapped, Optional(Function({ folders.Folder }, { folders.Folder })))
-	local function hear(told)
-		--: is(told, Told)
-		--: returns(Told)
-		return function(listed)
-			--: is(listed, results.Result(results.ListPage(folders.Entry)))
-			if listed.discriminator ~= "done" then return told(listed) end
-			local out, more, again = {}, listed.value.list_more, wrapped --: is(out, List(folders.Entry))
-			for _, one in ipairs(listed.value.items) do
-				if own.about(one) ~= "" then continue end
-				if one.discriminator == "folder" and again then out[#out + 1] = folders.subfolder(one.name, again(one), { changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag, is_same_as = one.is_same_as, is_same_place = one.is_same_place }) else out[#out + 1] = one end
+-- create_filtered_folder(event_loop, get_folder, folder_path): Returns a folder whose `list` omits skipped entries at any depth, and its
+--   get_rules_text. find_one still finds skipped entries.
+function M.create_filtered_folder(event_loop, get_folder, folder_path)
+	--: is(event_loop, results.EventLoop); is(get_folder, GetFolder); is(folder_path, String)
+	--: returns(folders.Folder, GetIgnoreRulesText)
+	local annotated_folder = M.create_annotated_folder({ event_loop = event_loop, get_folder = get_folder, root_folder_path = folder_path, private_file_rules = {} })
+	local filter_folder = nil --: is(filter_folder, Optional(Function({ folders.Folder }, { folders.Folder })))
+	local function filter_page(callback)
+		--: is(callback, EntriesCallback)
+		--: returns(EntriesCallback)
+		return function(result)
+			--: is(result, results.Result(results.ListPage(folders.Entry)))
+			if result.discriminator ~= "done" then return callback(result) end
+			local entries, list_more, filter_subfolder = {}, result.value.list_more, filter_folder --: is(entries, List(folders.Entry))
+			for _, item in ipairs(result.value.items) do
+				if annotated_folder.get_entry_skip_reasons(item) ~= "" then continue end
+				if item.discriminator == "folder" and filter_subfolder then entries[#entries + 1] = folders.subfolder_from_folder(item.name, filter_subfolder(item), { changed_at_unix_seconds = item.changed_at_unix_seconds, entity_tag = item.entity_tag, is_same_as = item.is_same_as, has_same_path = item.has_same_path }) else entries[#entries + 1] = item end
 			end
-			told(results.list_page_result(out, more and function(told_more) return more(hear(told_more)) end or nil, listed.value.losses))
+			callback(results.list_page_result(entries, list_more and function(more_callback) return list_more(filter_page(more_callback)) end or nil, result.value.data_losses))
 		end
 	end
-	wrapped = function(folder) return { list = function(told) return folder.list(hear(told)) end, find_one = folder.find_one } end
-	return wrapped(own.folder), own.rules
+	filter_folder = function(folder) return { list = function(callback) return folder.list(filter_page(callback)) end, find_one = folder.find_one } end
+	return filter_folder(annotated_folder.folder), annotated_folder.get_rules_text
 end
 
 return M

@@ -89,14 +89,14 @@ return function(options)
 		if name == "write" and path and content then return { discriminator = "changes", files = { { discriminator = "written", path = path, content = content } } } end
 		if name == "edit" and path and old and new then return { discriminator = "changes", files = { { discriminator = "edited", path = path, parts = { { old_text = old, new_text = new } } } } } end
 		if (name == "subagent" or name == "task") and prompt then return { discriminator = "delegates", task = prompt, session = find_session(either(metadata, "sessionID", "sessionId")) } end
-		return { discriminator = "other", name = name, given = json.write(state.input or "") }
+		return { discriminator = "other", name = name, given = json.serialize(state.input or "") }
 	end
 
 	local function result_of(state)
 		--: is(state, Fields)
 		--: returns(Optional(String))
 		local failure = fields_of(state.error)
-		if failure then return text_of(failure.message) or json.write(state.error or "") end
+		if failure then return text_of(failure.message) or json.serialize(state.error or "") end
 		local all = {}
 		--: is(all, List(String))
 		for _, one in ipairs(items_of(state.content) or {}) do
@@ -115,7 +115,7 @@ return function(options)
 		--: returns(List(sessions.Entry))
 		local all = {}
 		--: is(all, List(sessions.Entry))
-		local read_data = fields_of((json.read(message.data, 200)))
+		local read_data = fields_of((json.parse(message.data, 200)))
 		local data = read_data or NONE
 		local created = number_of((fields_of(data.time) or NONE).created)
 		local function place(part)
@@ -150,10 +150,10 @@ return function(options)
 				local code = number_of((fields_of(state.metadata) or NONE).exit)
 				if how == "done" and code and code ~= 0 then how = "failed" end
 				all[#all + 1] = known.action(at, doing(own, state), how, result_of(state))
-			else all[#all + 1] = known.unknown(at, kind ~= "" and kind or "a part without a type", json.write(one)) end
+			else all[#all + 1] = known.unknown(at, kind ~= "" and kind or "a part without a type", json.serialize(one)) end
 		end
 		local failure = fields_of(data.error)
-		if failure then all[#all + 1] = known.notice(place("error"), text_of(failure.message) or json.write(data.error or ""), true) end
+		if failure then all[#all + 1] = known.notice(place("error"), text_of(failure.message) or json.serialize(data.error or ""), true) end
 		return all
 	end
 
@@ -217,10 +217,10 @@ return function(options)
 			end))
 		end
 
-		local folder_changes = options.folder.follow_changes
+		local folder_changes = options.folder.subscribe_to_changes
 		local function follow(changes, follower)
-			--: is(changes, Function({ results.Follower(String) }, { Running }))
-			--: is(follower, results.Follower(sessions.Happening))
+			--: is(changes, Function({ results.EventListener(String) }, { Running }))
+			--: is(follower, results.EventListener(sessions.Happening))
 			--: returns(Running)
 			local is_over, from_ms, last_seq, is_waiting = false, 0, -1, false
 			-- The data of each message as it was told, and its entries as text.
@@ -238,7 +238,7 @@ return function(options)
 				if found.discriminator ~= "done" then
 					is_over = true
 					steps.operation.cancel()
-					return follower.interrupted(found.discriminator == "failed" and found.error_message or "it can't be read now")
+					return follower.on_interrupted(found.discriminator == "failed" and found.error_message or "it can't be read now")
 				end
 				for _, message in ipairs(found.value) do
 					last_seq, from_ms = math.max(last_seq, message.seq), math.max(from_ms, message.updated_ms)
@@ -253,9 +253,9 @@ return function(options)
 					end
 				end
 			end
-			steps.set_current_operation(changes({ started = function(gap)
+			steps.set_current_operation(changes({ on_started = function(gap)
 				look(last_seq < 0)
-				if not is_over then follower.started(gap) end
+				if not is_over then follower.on_started(gap) end
 			end, on_event = function(name)
 				if is_waiting or name:sub(1, #options.name) ~= options.name then return end
 				is_waiting = true
@@ -264,10 +264,10 @@ return function(options)
 					is_waiting = false
 					if not is_over then look(false) end
 				end, tools.now_ms() + 50)
-			end, interrupted = function(outcome)
+			end, on_interrupted = function(outcome)
 				if is_over then return end
 				is_over = true
-				follower.interrupted(outcome)
+				follower.on_interrupted(outcome)
 			end }))
 			return steps.operation
 		end

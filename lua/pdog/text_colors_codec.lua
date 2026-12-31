@@ -1,106 +1,106 @@
--- From lua/pdog/text_colors.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
-local carried = require("web.codec")
+-- From lua/pdog/text_colors.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
+local codec = require("web.codec")
 local text_colors = require("pdog.text_colors")
 local json = require("web.json")
-local values = require("web.argument_validation")
-local weak = require("web.weak_map")
+local json_validation = require("web.json_validation")
+local weak_maps = require("web.weak_map")
 
--- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "c7a85b05"
+-- Changes when the types change, so that cached responses of other types aren't decoded.
+local TYPES_HASH = "c7a85b05"
 local M = {}
--- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local TextColors_of = weak.create() --: is(TextColors_of, weak.WeakTable(carried.Entry, text_colors.TextColors))
-local TextColors_at = weak.create() --: is(TextColors_at, weak.WeakTable(text_colors.TextColors, String))
+-- On the computer, the object of each registered object. In the page, the address of each object.
+local TextColors_by_registered_object = weak_maps.create() --: is(TextColors_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, text_colors.TextColors))
+local TextColors_addresses = weak_maps.create() --: is(TextColors_addresses, weak_maps.WeakTable(text_colors.TextColors, String))
 
 function M.TextAnalysisRequest(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(text_colors.TextAnalysisRequest))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(text_colors.TextAnalysisRequest))
+	local function write(value, path)
 		--: is(value, text_colors.TextAnalysisRequest)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("language", carried.text.write(value.language, way .. "/language")), carried.field("host_language", carried.optional(carried.text).write(value.host_language, way .. "/host_language")), carried.field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("language", codec.text.write(value.language, path .. "/language")), codec.serialize_field("host_language", codec.optional(codec.text).write(value.host_language, path .. "/host_language")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(text_colors.TextAnalysisRequest)
-		local f = values.fields(value)
-		return { language = carried.text.read(f.language), host_language = carried.optional(carried.text).read(f.host_language), text = carried.content.read(f.text) }
+		local fields = json_validation.expect_fields(value)
+		return { language = codec.text.read(fields.language), host_language = codec.optional(codec.text).read(fields.host_language), text = codec.content.read(fields.text) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Colors(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(text_colors.Colors))
-	local function write(value, way)
+function M.Colors(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(text_colors.Colors))
+	local function write(value, path)
 		--: is(value, text_colors.Colors)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("names", carried.list(carried.text, side).write(value.names, way .. "/names")), carried.field("token_ranges", carried.list(carried.number, side).write(value.token_ranges, way .. "/token_ranges")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("names", codec.list(codec.text, endpoint).write(value.names, path .. "/names")), codec.serialize_field("token_ranges", codec.list(codec.number, endpoint).write(value.token_ranges, path .. "/token_ranges")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(text_colors.Colors)
-		local f = values.fields(value)
-		return { names = carried.list(carried.text, side).read(f.names), token_ranges = carried.list(carried.number, side).read(f.token_ranges) }
+		local fields = json_validation.expect_fields(value)
+		return { names = codec.list(codec.text, endpoint).read(fields.names), token_ranges = codec.list(codec.number, endpoint).read(fields.token_ranges) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.TextColors(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(text_colors.TextColors))
-	local function write(value, way)
+function M.TextColors(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(text_colors.TextColors))
+	local function write(value, path)
 		--: is(value, text_colors.TextColors)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = TextColors_at.get(value)
-		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_read = value.read
-		calls["read"] = { side_effects = "reads", call = function(given, own_way, hear)
-			local own_given = M.TextAnalysisRequest(side).read(given)
-			return carried.give(function(told) return own_read(own_given, told) end, M.Colors(side), own_way, hear)
+		local address = TextColors_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local read_function = value.read
+		remote_methods["read"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+			local argument = M.TextAnalysisRequest(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return read_function(argument, on_result) end, M.Colors(endpoint), result_path, callback)
 		end }
-		local own_outline = value.outline
-		calls["outline"] = { side_effects = "reads", call = function(given, own_way, hear)
-			local own_given = M.TextAnalysisRequest(side).read(given)
-			return carried.give(function(told) return own_outline(own_given, told) end, M.Colors(side), own_way, hear)
+		local outline_function = value.outline
+		remote_methods["outline"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+			local argument = M.TextAnalysisRequest(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return outline_function(argument, on_result) end, M.Colors(endpoint), result_path, callback)
 		end }
-		local entry = side.register_object(way, "pdog.text_colors.TextColors", carried.join({  }), calls)
-		TextColors_of.set(entry, value)
-		return entry.text
+		local registered_object = endpoint.register_object(path, "pdog.text_colors.TextColors", codec.join_fields({  }), remote_methods)
+		TextColors_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(text_colors.TextColors)
-		local f = values.fields(value)
-		local at = values.text(f.at)
-		if values.is_nil(f.can) then
-			local entry = side.find_object(at)
-			return entry and TextColors_of.get(entry) or values.wrong("TextColors")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and TextColors_by_registered_object.get(registered_object) or json_validation.reject("TextColors")
 		end
-		local own = {
-			read = function(given, told) return carried.ask(side, at, "read", "reads", M.TextAnalysisRequest(side).write(given, ""), M.Colors(side), told) end,
-			outline = function(given, told) return carried.ask(side, at, "outline", "reads", M.TextAnalysisRequest(side).write(given, ""), M.Colors(side), told) end,
-		} --: is(own, text_colors.TextColors)
-		TextColors_at.set(own, at)
-		return own
+		local remote_object = {
+			read = function(argument, callback) return codec.call_remote_method(endpoint, address, "read", "reads", M.TextAnalysisRequest(endpoint).write(argument, ""), M.Colors(endpoint), callback) end,
+			outline = function(argument, callback) return codec.call_remote_method(endpoint, address, "outline", "reads", M.TextAnalysisRequest(endpoint).write(argument, ""), M.Colors(endpoint), callback) end,
+		} --: is(remote_object, text_colors.TextColors)
+		TextColors_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 return M

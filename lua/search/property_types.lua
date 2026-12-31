@@ -1,23 +1,23 @@
--- From lua/search/property.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
-local described = require("web.type_descriptions")
+-- From lua/search/property.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
+local type_descriptions = require("web.type_descriptions")
 
-local own = {
-	["search.property.Text"] = { discriminator = "record",
+local own_types = {
+	["search.property.TextProperty"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "text" } },
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 			{ name = "text", data_type = { discriminator = "text", sensitivity = "content" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["search.property.UnreadText"] = { discriminator = "record",
 		fields = {
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {
-			{ name = "read", side_effects = "reads", destroys = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "content" } }, is_optional = false },
+			{ name = "read", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "content" } }, is_optional = false },
 		},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["search.property.NumberProperty"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "number" } },
@@ -25,31 +25,31 @@ local own = {
 			{ name = "number", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
-	["search.property.Time"] = { discriminator = "record",
+		key = nil, extended_type_names = {  } },
+	["search.property.TimeProperty"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "time" } },
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 			{ name = "unix_seconds", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
-	["search.property.YesOrNo"] = { discriminator = "record",
+		key = nil, extended_type_names = {  } },
+	["search.property.BooleanProperty"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "yes or no" } },
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 			{ name = "is_true", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
-	["search.property.Property"] = { discriminator = "cases", field = "discriminator", case_names = { "search.property.Text", "search.property.NumberProperty", "search.property.Time", "search.property.YesOrNo" } },
-	["search.property.Has"] = { discriminator = "record",
+		key = nil, extended_type_names = {  } },
+	["search.property.Property"] = { discriminator = "cases", discriminator_field = "discriminator", case_names = { "search.property.TextProperty", "search.property.NumberProperty", "search.property.TimeProperty", "search.property.BooleanProperty" } },
+	["search.property.PropertyExists"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "has" } },
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["search.property.TextContains"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "text has" } },
@@ -57,7 +57,7 @@ local own = {
 			{ name = "text", data_type = { discriminator = "text", sensitivity = "content" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["search.property.TextEquals"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "text is" } },
@@ -65,8 +65,8 @@ local own = {
 			{ name = "text", data_type = { discriminator = "text", sensitivity = "content" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
-	["search.property.NumberFromTo"] = { discriminator = "record",
+		key = nil, extended_type_names = {  } },
+	["search.property.NumberInRange"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "number from to" } },
 			{ name = "name", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
@@ -74,8 +74,8 @@ local own = {
 			{ name = "max_number", data_type = { discriminator = "optional", value_type = { discriminator = "number" } } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
-	["search.property.TimeFromBefore"] = { discriminator = "record",
+		key = nil, extended_type_names = {  } },
+	["search.property.TimeInRange"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "time from before" } },
 			{ name = "name", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
@@ -83,30 +83,30 @@ local own = {
 			{ name = "before_unix_seconds", data_type = { discriminator = "optional", value_type = { discriminator = "number" } } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
-	["search.property.IsSo"] = { discriminator = "record",
+		key = nil, extended_type_names = {  } },
+	["search.property.BooleanEquals"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "is so" } },
 			{ name = "name", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
 			{ name = "is_true", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["search.property.Not"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "not" } },
 			{ name = "condition", data_type = { discriminator = "type", name = "search.property.Condition" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["search.property.AnyOf"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "any of" } },
 			{ name = "conditions", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "search.property.Condition" } } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
-	["search.property.Condition"] = { discriminator = "cases", field = "discriminator", case_names = { "search.property.Has", "search.property.TextContains", "search.property.TextEquals", "search.property.NumberFromTo", "search.property.TimeFromBefore", "search.property.IsSo", "search.property.Not", "search.property.AnyOf" } },
-} --: is(own, described.Types)
+		key = nil, extended_type_names = {  } },
+	["search.property.Condition"] = { discriminator = "cases", discriminator_field = "discriminator", case_names = { "search.property.PropertyExists", "search.property.TextContains", "search.property.TextEquals", "search.property.NumberInRange", "search.property.TimeInRange", "search.property.BooleanEquals", "search.property.Not", "search.property.AnyOf" } },
+} --: is(own_types, type_descriptions.TypeDescriptions)
 
-return described.merge(own, {  })
+return type_descriptions.merge(own_types, {  })

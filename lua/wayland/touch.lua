@@ -18,8 +18,8 @@ local read_u32, read_i32, read_fixed = wire.read_u32, wire.read_i32, wire.read_f
 --: local Popup = popups.Popup
 --: local Down = windows.TouchDownEvent
 --: local Up = windows.TouchUpEvent
---: local Move = windows.Move
---: local Cancel = windows.Cancel
+--: local Move = windows.TouchMoveEvent
+--: local Cancel = windows.TouchCancelEvent
 --: Event = OneOf(Down, Up, Move, Cancel)
 -- x, y: logical pixels in its surface; told: whether its touch_down was emitted;
 -- up: whether it has been lifted, which may not have been emitted yet.
@@ -39,7 +39,7 @@ end
 local function gone(finger)
 	--: is(finger, Finger)
 	--: returns(Boolean)
-	return finger.popup ~= nil and finger.popup.closed
+	return finger.popup ~= nil and finger.popup.is_popup_closed
 end
 
 function Touch:wait(finger, event)

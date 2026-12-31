@@ -1,398 +1,398 @@
--- From lua/search/property.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
-local carried = require("web.codec")
+-- From lua/search/property.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
+local codec = require("web.codec")
 local property = require("search.property")
 local json = require("web.json")
-local values = require("web.argument_validation")
-local weak = require("web.weak_map")
+local json_validation = require("web.json_validation")
+local weak_maps = require("web.weak_map")
 
--- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "76bfd570"
+-- Changes when the types change, so that cached responses of other types aren't decoded.
+local TYPES_HASH = "21d8682d"
 local M = {}
--- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local UnreadText_of = weak.create() --: is(UnreadText_of, weak.WeakTable(carried.Entry, property.UnreadText))
-local UnreadText_at = weak.create() --: is(UnreadText_at, weak.WeakTable(property.UnreadText, String))
+-- On the computer, the object of each registered object. In the page, the address of each object.
+local UnreadText_by_registered_object = weak_maps.create() --: is(UnreadText_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, property.UnreadText))
+local UnreadText_addresses = weak_maps.create() --: is(UnreadText_addresses, weak_maps.WeakTable(property.UnreadText, String))
 
-function M.Text(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(property.Text))
-	local function write(value, way)
-		--: is(value, property.Text)
-		--: is(way, String)
+function M.TextProperty(_)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(property.TextProperty))
+	local function write(value, path)
+		--: is(value, property.TextProperty)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"text\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"text\""), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(property.Text)
-		local f = values.fields(value)
-		return { discriminator = "text", name = carried.text.read(f.name), text = carried.content.read(f.text) }
+		--: returns(property.TextProperty)
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "text", name = codec.text.read(fields.name), text = codec.content.read(fields.text) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.UnreadText(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(property.UnreadText))
-	local function write(value, way)
+function M.UnreadText(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(property.UnreadText))
+	local function write(value, path)
 		--: is(value, property.UnreadText)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = UnreadText_at.get(value)
-		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_read = value.read
-		calls["read"] = { side_effects = "reads", call = function(_, own_way, hear)
-			return carried.give(own_read, carried.optional(carried.content), own_way, hear)
+		local address = UnreadText_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local read_function = value.read
+		remote_methods["read"] = { side_effects = "reads", call = function(_, result_path, callback)
+			return codec.serve_call(read_function, codec.optional(codec.content), result_path, callback)
 		end }
-		local entry = side.register_object(way, "search.property.UnreadText", carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
-		UnreadText_of.set(entry, value)
-		return entry.text
+		local registered_object = endpoint.register_object(path, "search.property.UnreadText", codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")) }), remote_methods)
+		UnreadText_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.UnreadText)
-		local f = values.fields(value)
-		local at = values.text(f.at)
-		if values.is_nil(f.can) then
-			local entry = side.find_object(at)
-			return entry and UnreadText_of.get(entry) or values.wrong("UnreadText")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and UnreadText_by_registered_object.get(registered_object) or json_validation.reject("UnreadText")
 		end
-		local own = {
-			name = carried.text.read(f.name),
-			read = function(told) return carried.ask(side, at, "read", "reads", nil, carried.optional(carried.content), told) end,
-		} --: is(own, property.UnreadText)
-		UnreadText_at.set(own, at)
-		return own
+		local remote_object = {
+			name = codec.text.read(fields.name),
+			read = function(callback) return codec.call_remote_method(endpoint, address, "read", "reads", nil, codec.optional(codec.content), callback) end,
+		} --: is(remote_object, property.UnreadText)
+		UnreadText_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.NumberProperty(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(property.NumberProperty))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(property.NumberProperty))
+	local function write(value, path)
 		--: is(value, property.NumberProperty)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"number\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("number", carried.number.write(value.number, way .. "/number")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"number\""), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("number", codec.number.write(value.number, path .. "/number")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.NumberProperty)
-		local f = values.fields(value)
-		return { discriminator = "number", name = carried.text.read(f.name), number = carried.number.read(f.number) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "number", name = codec.text.read(fields.name), number = codec.number.read(fields.number) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Time(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(property.Time))
-	local function write(value, way)
-		--: is(value, property.Time)
-		--: is(way, String)
+function M.TimeProperty(_)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(property.TimeProperty))
+	local function write(value, path)
+		--: is(value, property.TimeProperty)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"time\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("unix_seconds", carried.number.write(value.unix_seconds, way .. "/unix_seconds")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"time\""), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("unix_seconds", codec.number.write(value.unix_seconds, path .. "/unix_seconds")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(property.Time)
-		local f = values.fields(value)
-		return { discriminator = "time", name = carried.text.read(f.name), unix_seconds = carried.number.read(f.unix_seconds) }
+		--: returns(property.TimeProperty)
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "time", name = codec.text.read(fields.name), unix_seconds = codec.number.read(fields.unix_seconds) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.YesOrNo(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(property.YesOrNo))
-	local function write(value, way)
-		--: is(value, property.YesOrNo)
-		--: is(way, String)
+function M.BooleanProperty(_)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(property.BooleanProperty))
+	local function write(value, path)
+		--: is(value, property.BooleanProperty)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"yes or no\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("is_true", carried.boolean.write(value.is_true, way .. "/is_true")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"yes or no\""), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("is_true", codec.boolean.write(value.is_true, path .. "/is_true")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(property.YesOrNo)
-		local f = values.fields(value)
-		return { discriminator = "yes or no", name = carried.text.read(f.name), is_true = carried.boolean.read(f.is_true) }
+		--: returns(property.BooleanProperty)
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "yes or no", name = codec.text.read(fields.name), is_true = codec.boolean.read(fields.is_true) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Property(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(property.Property))
-	local function write(value, way)
+function M.Property(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(property.Property))
+	local function write(value, path)
 		--: is(value, property.Property)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		if value.discriminator == "text" then return M.Text(side).write(value, way) end
-		if value.discriminator == "number" then return M.NumberProperty(side).write(value, way) end
-		if value.discriminator == "time" then return M.Time(side).write(value, way) end
-		return M.YesOrNo(side).write(value, way)
+		if value.discriminator == "text" then return M.TextProperty(endpoint).write(value, path) end
+		if value.discriminator == "number" then return M.NumberProperty(endpoint).write(value, path) end
+		if value.discriminator == "time" then return M.TimeProperty(endpoint).write(value, path) end
+		return M.BooleanProperty(endpoint).write(value, path)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.Property)
-		local which = values.text(values.fields(value).discriminator)
-		if which == "text" then return M.Text(side).read(value) end
-		if which == "number" then return M.NumberProperty(side).read(value) end
-		if which == "time" then return M.Time(side).read(value) end
-		if which == "yes or no" then return M.YesOrNo(side).read(value) end
-		return values.wrong("Property")
+		local discriminator = json_validation.expect_text(json_validation.expect_fields(value).discriminator)
+		if discriminator == "text" then return M.TextProperty(endpoint).read(value) end
+		if discriminator == "number" then return M.NumberProperty(endpoint).read(value) end
+		if discriminator == "time" then return M.TimeProperty(endpoint).read(value) end
+		if discriminator == "yes or no" then return M.BooleanProperty(endpoint).read(value) end
+		return json_validation.reject("Property")
 	end
-	local function key(value)
+	local function key_from_value(value)
 		--: is(value, property.Property)
 		--: returns(Optional(String))
-		if value.discriminator == "text" then return M.Text(side).key(value) end
-		if value.discriminator == "number" then return M.NumberProperty(side).key(value) end
-		if value.discriminator == "time" then return M.Time(side).key(value) end
-		return M.YesOrNo(side).key(value)
+		if value.discriminator == "text" then return M.TextProperty(endpoint).key_from_value(value) end
+		if value.discriminator == "number" then return M.NumberProperty(endpoint).key_from_value(value) end
+		if value.discriminator == "time" then return M.TimeProperty(endpoint).key_from_value(value) end
+		return M.BooleanProperty(endpoint).key_from_value(value)
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Has(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(property.Has))
-	local function write(value, way)
-		--: is(value, property.Has)
-		--: is(way, String)
+function M.PropertyExists(_)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(property.PropertyExists))
+	local function write(value, path)
+		--: is(value, property.PropertyExists)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"has\""), carried.field("name", carried.text.write(value.name, way .. "/name")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"has\""), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(property.Has)
-		local f = values.fields(value)
-		return { discriminator = "has", name = carried.text.read(f.name) }
+		--: returns(property.PropertyExists)
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "has", name = codec.text.read(fields.name) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.TextContains(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(property.TextContains))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(property.TextContains))
+	local function write(value, path)
 		--: is(value, property.TextContains)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"text has\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"text has\""), codec.serialize_field("name", codec.optional(codec.text).write(value.name, path .. "/name")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.TextContains)
-		local f = values.fields(value)
-		return { discriminator = "text has", name = carried.optional(carried.text).read(f.name), text = carried.content.read(f.text) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "text has", name = codec.optional(codec.text).read(fields.name), text = codec.content.read(fields.text) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.TextEquals(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(property.TextEquals))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(property.TextEquals))
+	local function write(value, path)
 		--: is(value, property.TextEquals)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"text is\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"text is\""), codec.serialize_field("name", codec.optional(codec.text).write(value.name, path .. "/name")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.TextEquals)
-		local f = values.fields(value)
-		return { discriminator = "text is", name = carried.optional(carried.text).read(f.name), text = carried.content.read(f.text) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "text is", name = codec.optional(codec.text).read(fields.name), text = codec.content.read(fields.text) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.NumberFromTo(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(property.NumberFromTo))
-	local function write(value, way)
-		--: is(value, property.NumberFromTo)
-		--: is(way, String)
+function M.NumberInRange(_)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(property.NumberInRange))
+	local function write(value, path)
+		--: is(value, property.NumberInRange)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"number from to\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("min_number", carried.optional(carried.number).write(value.min_number, way .. "/min_number")), carried.field("max_number", carried.optional(carried.number).write(value.max_number, way .. "/max_number")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"number from to\""), codec.serialize_field("name", codec.optional(codec.text).write(value.name, path .. "/name")), codec.serialize_field("min_number", codec.optional(codec.number).write(value.min_number, path .. "/min_number")), codec.serialize_field("max_number", codec.optional(codec.number).write(value.max_number, path .. "/max_number")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(property.NumberFromTo)
-		local f = values.fields(value)
-		return { discriminator = "number from to", name = carried.optional(carried.text).read(f.name), min_number = carried.optional(carried.number).read(f.min_number), max_number = carried.optional(carried.number).read(f.max_number) }
+		--: returns(property.NumberInRange)
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "number from to", name = codec.optional(codec.text).read(fields.name), min_number = codec.optional(codec.number).read(fields.min_number), max_number = codec.optional(codec.number).read(fields.max_number) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.TimeFromBefore(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(property.TimeFromBefore))
-	local function write(value, way)
-		--: is(value, property.TimeFromBefore)
-		--: is(way, String)
+function M.TimeInRange(_)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(property.TimeInRange))
+	local function write(value, path)
+		--: is(value, property.TimeInRange)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"time from before\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("from_unix_seconds", carried.optional(carried.number).write(value.from_unix_seconds, way .. "/from_unix_seconds")), carried.field("before_unix_seconds", carried.optional(carried.number).write(value.before_unix_seconds, way .. "/before_unix_seconds")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"time from before\""), codec.serialize_field("name", codec.optional(codec.text).write(value.name, path .. "/name")), codec.serialize_field("from_unix_seconds", codec.optional(codec.number).write(value.from_unix_seconds, path .. "/from_unix_seconds")), codec.serialize_field("before_unix_seconds", codec.optional(codec.number).write(value.before_unix_seconds, path .. "/before_unix_seconds")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(property.TimeFromBefore)
-		local f = values.fields(value)
-		return { discriminator = "time from before", name = carried.optional(carried.text).read(f.name), from_unix_seconds = carried.optional(carried.number).read(f.from_unix_seconds), before_unix_seconds = carried.optional(carried.number).read(f.before_unix_seconds) }
+		--: returns(property.TimeInRange)
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "time from before", name = codec.optional(codec.text).read(fields.name), from_unix_seconds = codec.optional(codec.number).read(fields.from_unix_seconds), before_unix_seconds = codec.optional(codec.number).read(fields.before_unix_seconds) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.IsSo(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(property.IsSo))
-	local function write(value, way)
-		--: is(value, property.IsSo)
-		--: is(way, String)
+function M.BooleanEquals(_)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(property.BooleanEquals))
+	local function write(value, path)
+		--: is(value, property.BooleanEquals)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"is so\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("is_true", carried.boolean.write(value.is_true, way .. "/is_true")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"is so\""), codec.serialize_field("name", codec.optional(codec.text).write(value.name, path .. "/name")), codec.serialize_field("is_true", codec.boolean.write(value.is_true, path .. "/is_true")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(property.IsSo)
-		local f = values.fields(value)
-		return { discriminator = "is so", name = carried.optional(carried.text).read(f.name), is_true = carried.boolean.read(f.is_true) }
+		--: returns(property.BooleanEquals)
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "is so", name = codec.optional(codec.text).read(fields.name), is_true = codec.boolean.read(fields.is_true) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Not(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(property.Not))
-	local function write(value, way)
+function M.Not(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(property.Not))
+	local function write(value, path)
 		--: is(value, property.Not)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"not\""), carried.field("condition", M.Condition(side).write(value.condition, way .. "/condition")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"not\""), codec.serialize_field("condition", M.Condition(endpoint).write(value.condition, path .. "/condition")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.Not)
-		local f = values.fields(value)
-		return { discriminator = "not", condition = M.Condition(side).read(f.condition) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "not", condition = M.Condition(endpoint).read(fields.condition) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.AnyOf(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(property.AnyOf))
-	local function write(value, way)
+function M.AnyOf(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(property.AnyOf))
+	local function write(value, path)
 		--: is(value, property.AnyOf)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"any of\""), carried.field("conditions", carried.list(M.Condition(side), side).write(value.conditions, way .. "/conditions")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"any of\""), codec.serialize_field("conditions", codec.list(M.Condition(endpoint), endpoint).write(value.conditions, path .. "/conditions")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.AnyOf)
-		local f = values.fields(value)
-		return { discriminator = "any of", conditions = carried.list(M.Condition(side), side).read(f.conditions) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "any of", conditions = codec.list(M.Condition(endpoint), endpoint).read(fields.conditions) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Condition(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(property.Condition))
-	local function write(value, way)
+function M.Condition(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(property.Condition))
+	local function write(value, path)
 		--: is(value, property.Condition)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		if value.discriminator == "has" then return M.Has(side).write(value, way) end
-		if value.discriminator == "text has" then return M.TextContains(side).write(value, way) end
-		if value.discriminator == "text is" then return M.TextEquals(side).write(value, way) end
-		if value.discriminator == "number from to" then return M.NumberFromTo(side).write(value, way) end
-		if value.discriminator == "time from before" then return M.TimeFromBefore(side).write(value, way) end
-		if value.discriminator == "is so" then return M.IsSo(side).write(value, way) end
-		if value.discriminator == "not" then return M.Not(side).write(value, way) end
-		return M.AnyOf(side).write(value, way)
+		if value.discriminator == "has" then return M.PropertyExists(endpoint).write(value, path) end
+		if value.discriminator == "text has" then return M.TextContains(endpoint).write(value, path) end
+		if value.discriminator == "text is" then return M.TextEquals(endpoint).write(value, path) end
+		if value.discriminator == "number from to" then return M.NumberInRange(endpoint).write(value, path) end
+		if value.discriminator == "time from before" then return M.TimeInRange(endpoint).write(value, path) end
+		if value.discriminator == "is so" then return M.BooleanEquals(endpoint).write(value, path) end
+		if value.discriminator == "not" then return M.Not(endpoint).write(value, path) end
+		return M.AnyOf(endpoint).write(value, path)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.Condition)
-		local which = values.text(values.fields(value).discriminator)
-		if which == "has" then return M.Has(side).read(value) end
-		if which == "text has" then return M.TextContains(side).read(value) end
-		if which == "text is" then return M.TextEquals(side).read(value) end
-		if which == "number from to" then return M.NumberFromTo(side).read(value) end
-		if which == "time from before" then return M.TimeFromBefore(side).read(value) end
-		if which == "is so" then return M.IsSo(side).read(value) end
-		if which == "not" then return M.Not(side).read(value) end
-		if which == "any of" then return M.AnyOf(side).read(value) end
-		return values.wrong("Condition")
+		local discriminator = json_validation.expect_text(json_validation.expect_fields(value).discriminator)
+		if discriminator == "has" then return M.PropertyExists(endpoint).read(value) end
+		if discriminator == "text has" then return M.TextContains(endpoint).read(value) end
+		if discriminator == "text is" then return M.TextEquals(endpoint).read(value) end
+		if discriminator == "number from to" then return M.NumberInRange(endpoint).read(value) end
+		if discriminator == "time from before" then return M.TimeInRange(endpoint).read(value) end
+		if discriminator == "is so" then return M.BooleanEquals(endpoint).read(value) end
+		if discriminator == "not" then return M.Not(endpoint).read(value) end
+		if discriminator == "any of" then return M.AnyOf(endpoint).read(value) end
+		return json_validation.reject("Condition")
 	end
-	local function key(value)
+	local function key_from_value(value)
 		--: is(value, property.Condition)
 		--: returns(Optional(String))
-		if value.discriminator == "has" then return M.Has(side).key(value) end
-		if value.discriminator == "text has" then return M.TextContains(side).key(value) end
-		if value.discriminator == "text is" then return M.TextEquals(side).key(value) end
-		if value.discriminator == "number from to" then return M.NumberFromTo(side).key(value) end
-		if value.discriminator == "time from before" then return M.TimeFromBefore(side).key(value) end
-		if value.discriminator == "is so" then return M.IsSo(side).key(value) end
-		if value.discriminator == "not" then return M.Not(side).key(value) end
-		return M.AnyOf(side).key(value)
+		if value.discriminator == "has" then return M.PropertyExists(endpoint).key_from_value(value) end
+		if value.discriminator == "text has" then return M.TextContains(endpoint).key_from_value(value) end
+		if value.discriminator == "text is" then return M.TextEquals(endpoint).key_from_value(value) end
+		if value.discriminator == "number from to" then return M.NumberInRange(endpoint).key_from_value(value) end
+		if value.discriminator == "time from before" then return M.TimeInRange(endpoint).key_from_value(value) end
+		if value.discriminator == "is so" then return M.BooleanEquals(endpoint).key_from_value(value) end
+		if value.discriminator == "not" then return M.Not(endpoint).key_from_value(value) end
+		return M.AnyOf(endpoint).key_from_value(value)
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 return M

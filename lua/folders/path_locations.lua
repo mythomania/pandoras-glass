@@ -1,61 +1,62 @@
--- Identity of places and files, for folders whose server or archive only has paths.
---
---   places.new() -> Places. path: without "/" at the end; a folder contains everything whose path begins with its own and "/"
---     file(path, file), placed(path, placed), folder(path, folder), subfolder(path, subfolder): return the object with is_same_as and is_same_place set. The functions passed in these
---       fields are never called
---     path_of(folder), path_of_file(file): nil if they aren't from this Places
---     renamed(from, to), removed(path), joined(path, other): must be called after each change (files.path_identities)
+-- Implements is_same_as and has_same_path for the files and folders of storages that only identify them by path, such as servers and
+-- archives. Paths have no "/" at the end; a folder contains everything whose path begins with its own path and "/".
 local files = require("files.file")
 local folders = require("folders.folder")
 local identities = require("files.path_identities")
 
 local M = {}
 
---: Place = { path = String, identity = String }
---: Places = { file = Function({ String, files.File }, { files.File }), register_placed_file = Function({ String, folders.PlacedFile }, { folders.PlacedFile }), folder = Function({ String, folders.Folder }, { folders.Folder }), subfolder = Function({ String, folders.Subfolder }, { folders.Subfolder }), find_folder_path = Function({ folders.Folder }, { Optional(String) }), path_of_file = Function({ files.File }, { Optional(String) }), renamed = Function({ String, String }, {}), removed = Function({ String }, {}), record_hard_link = Function({ String, String }, {}) }
+--: PathLocation = { path = String, identity = String }
+-- register_file, register_file_entry, register_folder, register_subfolder: Set is_same_as and has_same_path, as far as the object has them,
+--   and return the object. never_same can be passed in these fields before.
+-- find_folder_path, find_file_path: Return nil for objects that weren't registered here.
+-- record_rename(from, to), record_removal(path), record_hard_link(path, other_path): Must be called after each such change
+--   (files.path_identities). record_hard_link: path is a new hard link to the file at other_path.
+--: PathLocations = { register_file = Function({ String, files.File }, { files.File }), register_file_entry = Function({ String, folders.FileEntry }, { folders.FileEntry }), register_folder = Function({ String, folders.Folder }, { folders.Folder }), register_subfolder = Function({ String, folders.Subfolder }, { folders.Subfolder }), find_folder_path = Function({ folders.Folder }, { Optional(String) }), find_file_path = Function({ files.File }, { Optional(String) }), record_rename = Function({ String, String }, {}), record_removal = Function({ String }, {}), record_hard_link = Function({ String, String }, {}) }
 
-function M.never() return false end
+-- A placeholder for is_same_as and has_same_path until the object is registered.
+function M.never_same() return false end
 
 function M.new()
-	--: returns(Places)
-	local of = identities.new()
-	local known_files = weak_map() --: is(known_files, Map(files.File, Place))
-	local known_placed = weak_map() --: is(known_placed, Map(folders.PlacedFile, String))
-	local known_folders = weak_map() --: is(known_folders, Map(folders.Folder, Place))
-	return { file = function(path, file)
-		local place = { path = path, identity = of.get_identity(path) } --: is(place, Place)
-		file.is_same_as = function(other)
-			local known = known_files[other]
-			return known ~= nil and known.identity == place.identity
+	--: returns(PathLocations)
+	local path_identities = identities.new()
+	local locations_by_file = weak_map() --: is(locations_by_file, Map(files.File, PathLocation))
+	local paths_by_file_entry = weak_map() --: is(paths_by_file_entry, Map(folders.FileEntry, String))
+	local locations_by_folder = weak_map() --: is(locations_by_folder, Map(folders.Folder, PathLocation))
+	return { register_file = function(path, file)
+		local location = { path = path, identity = path_identities.get_identity(path) } --: is(location, PathLocation)
+		file.is_same_as = function(other_file)
+			local other_location = locations_by_file[other_file]
+			return other_location ~= nil and other_location.identity == location.identity
 		end
-		known_files[file] = place
+		locations_by_file[file] = location
 		return file
-	end, register_placed_file = function(path, placed)
-		placed.is_same_place = function(other) return known_placed[other] == path end
-		known_placed[placed] = path
-		return placed
-	end, folder = function(path, folder)
-		known_folders[folder] = { path = path, identity = of.get_identity(path) }
+	end, register_file_entry = function(path, file_entry)
+		file_entry.has_same_path = function(other_file_entry) return paths_by_file_entry[other_file_entry] == path end
+		paths_by_file_entry[file_entry] = path
+		return file_entry
+	end, register_folder = function(path, folder)
+		locations_by_folder[folder] = { path = path, identity = path_identities.get_identity(path) }
 		return folder
-	end, subfolder = function(path, subfolder)
-		local place = { path = path, identity = of.get_identity(path) } --: is(place, Place)
-		subfolder.is_same_as = function(other)
-			local known = known_folders[other]
-			return known ~= nil and known.identity == place.identity
+	end, register_subfolder = function(path, subfolder)
+		local location = { path = path, identity = path_identities.get_identity(path) } --: is(location, PathLocation)
+		subfolder.is_same_as = function(other_subfolder)
+			local other_location = locations_by_folder[other_subfolder]
+			return other_location ~= nil and other_location.identity == location.identity
 		end
-		subfolder.is_same_place = function(other)
-			local known = known_folders[other]
-			return known ~= nil and known.path == path
+		subfolder.has_same_path = function(other_subfolder)
+			local other_location = locations_by_folder[other_subfolder]
+			return other_location ~= nil and other_location.path == path
 		end
-		known_folders[subfolder] = place
+		locations_by_folder[subfolder] = location
 		return subfolder
 	end, find_folder_path = function(folder)
-		local known = known_folders[folder]
-		return known and known.path
-	end, path_of_file = function(file)
-		local known = known_files[file]
-		return known and known.path
-	end, renamed = of.renamed, removed = of.removed, record_hard_link = of.record_hard_link }
+		local location = locations_by_folder[folder]
+		return location and location.path
+	end, find_file_path = function(file)
+		local location = locations_by_file[file]
+		return location and location.path
+	end, record_rename = path_identities.renamed, record_removal = path_identities.removed, record_hard_link = path_identities.record_hard_link }
 end
 
 return M

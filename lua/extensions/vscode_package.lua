@@ -105,7 +105,7 @@ function M.read(folder, told)
 
 	steps.set_current_operation(results.list_all(folder.list, function(listed)
 		if listed.discriminator ~= "done" then return told(listed) end
-		local manifest_file, translations, readme = nil, nil, nil --: is(manifest_file, Optional(folders.PlacedFile)); is(translations, Optional(folders.PlacedFile)); is(readme, Optional(folders.PlacedFile))
+		local manifest_file, translations, readme = nil, nil, nil --: is(manifest_file, Optional(folders.FileEntry)); is(translations, Optional(folders.FileEntry)); is(readme, Optional(folders.FileEntry))
 		for _, entry in ipairs(listed.value) do
 			if entry.discriminator ~= "file" then continue end
 			local name = texts.fold(entry.name)

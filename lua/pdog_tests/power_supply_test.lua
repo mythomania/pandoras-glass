@@ -23,7 +23,7 @@ function M.a_laptop_that_is_made_up()
 	local battery = state.batteries[1]
 	eq(("%s %s %s %s %d"):format(battery.name, battery.charge, battery.charging_state, battery.health, battery.seconds_left), "Made up 0.5 discharging 0.5 9000")
 	local heard = {}
-	local running = supply.follow({ started = function() end, interrupted = function(why) error(why) end, on_event = function(now) heard[#heard + 1] = now end })
+	local running = supply.follow({ on_started = function() end, on_interrupted = function(why) error(why) end, on_event = function(now) heard[#heard + 1] = now end })
 	world.run(function() return heard[1] end)
 	-- Nothing that anybody could see.
 	changed()

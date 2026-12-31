@@ -72,8 +72,8 @@ local function key_of(text)
 end
 local function text(name, value)
 	--: is(name, String); is(value, String)
-	--: returns(property.Text)
-	local own = { discriminator = "text", name = name, text = value } --: is(own, property.Text)
+	--: returns(property.TextProperty)
+	local own = { discriminator = "text", name = name, text = value } --: is(own, property.TextProperty)
 	return own
 end
 
@@ -314,7 +314,7 @@ function M.listing(o)
 				local members = {} --: is(members, List(Member))
 				if listed.discriminator == "done" then
 					for i, package in ipairs(listed.value.value) do members[i] = { source = source, package = package } end
-					for _, loss in ipairs(listed.value.losses) do losses[#losses + 1] = loss end
+					for _, loss in ipairs(listed.value.data_losses) do losses[#losses + 1] = loss end
 				else losses[#losses + 1] = { lost_item_description = source.name, content = nil, reason = results.error_message_from_result(listed), since_unix_seconds = nil } end
 				lists[#lists + 1] = members
 				next_source()
@@ -370,9 +370,9 @@ function M.listing(o)
 		end
 		if known then return results.deliver_later(tools, told, answer()) end
 		return after_reading(told, answer)
-	end, follow_changes = function(follower)
-		--: is(follower, results.Follower(rows.Changes))
-		follower.started({ can_have_missed_events = false })
+	end, subscribe_to_changes = function(follower)
+		--: is(follower, results.EventListener(rows.Changes))
+		follower.on_started({ can_have_missed_events = false })
 		return { cancel = function() end }
 	end } --: is(listing, rows.Listing)
 	local own = { listing = listing, list_known = function(told)

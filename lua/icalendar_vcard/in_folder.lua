@@ -13,7 +13,7 @@ local results = require("results")
 
 local function make(tools, placed, file, text)
 	--: is(tools, results.EventLoop)
-	--: is(placed, folders.PlacedFile)
+	--: is(placed, folders.FileEntry)
 	--: is(file, files.File)
 	--: is(text, String)
 	--: returns(card.Card)
@@ -44,16 +44,16 @@ local function in_folder(options)
 	local function list_changes(known, told)
 		--: is(known, changes.PreviousState); is(told, results.ResultCallback(changes.ChangeSet(card.Card)))
 		--: returns(results.Operation)
-		local steps, new = results.create_operation_sequence(), changes.none(true)
+		local steps, new = results.create_operation_sequence(), changes.create_empty_change_set(true)
 		--: is(new, changes.ChangeSet(card.Card))
 		steps.set_current_operation(results.list_all(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.discriminator ~= "done" then return told(listed) end
 			local all, there, left, at = {}, {}, {}, 0
-			--: is(all, Map(String, folders.PlacedFile)); is(there, List(changes.StampedKey)); is(left, List(changes.StampedKey))
+			--: is(all, Map(String, folders.FileEntry)); is(there, List(changes.StampedKey)); is(left, List(changes.StampedKey))
 			for _, one in ipairs(listed.value) do if one.discriminator == "file" then if is_card(one.name) then
 				all[one.name] = one
-				there[#there + 1] = { key = one.name, stamp = changes.stamp(one.file, tools.unix_time()) }
+				there[#there + 1] = { key = one.name, stamp = changes.stamp_from_file(one.file, tools.unix_time()) }
 			end else continue end end
 			local function go_on()
 				--: returns()
@@ -61,14 +61,14 @@ local function in_folder(options)
 				local one = left[at]
 				local placed = one and all[one.key]
 				if not placed or not one then return told(results.success(new)) end
-				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+				if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 				steps.set_current_operation(placed.file.read(function(read)
 					if read.discriminator ~= "done" then return told(read) end
 					new.changed_items[#new.changed_items + 1] = { key = placed.name, stamp = one.stamp, item = make(tools, placed, placed.file, read.value) }
 					go_on()
 				end))
 			end
-			steps.set_current_operation(changes.compare(known, there, told, function(same, others)
+			steps.set_current_operation(changes.compare_stamps(known, there, told, function(same, others)
 				new.unchanged_keys, left = same, others
 				go_on()
 			end))

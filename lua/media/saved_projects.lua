@@ -243,7 +243,7 @@ function M.write(film, names)
 	if cover then fields.cover = written_picture(cover, names, fail) end
 	if film.pictures_per_second then fields.pictures_per_second = film.pictures_per_second end
 	if problem then return nil, problem end
-	return json.write(object("film", fields)), nil
+	return json.serialize(object("film", fields)), nil
 end
 
 -- Reading ---------------------------------------------------------------------
@@ -559,7 +559,7 @@ function M.read(content, things)
 	--: is(things, Things)
 	--: returns(Optional(films.Film), Optional(String))
 	if not json.is_utf8(content) then return nil, "this isn't text" end
-	local value, why = json.read(content, DEEPEST)
+	local value, why = json.parse(content, DEEPEST)
 	if value == nil then return nil, why end
 	local problem = nil
 	--: is(problem, Optional(String))

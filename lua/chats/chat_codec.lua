@@ -1,494 +1,494 @@
--- From lua/chats/chat.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
-local carried = require("web.codec")
+-- From lua/chats/chat.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
+local codec = require("web.codec")
 local chat = require("chats.chat")
 local json = require("web.json")
-local values = require("web.argument_validation")
-local weak = require("web.weak_map")
+local json_validation = require("web.json_validation")
+local weak_maps = require("web.weak_map")
 
--- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "58df6ea3"
+-- Changes when the types change, so that cached responses of other types aren't decoded.
+local TYPES_HASH = "5b348b2a"
 local M = {}
--- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local SentFile_of = weak.create() --: is(SentFile_of, weak.WeakTable(carried.Entry, chat.SentFile))
-local SentFile_at = weak.create() --: is(SentFile_at, weak.WeakTable(chat.SentFile, String))
-local Reaction_of = weak.create() --: is(Reaction_of, weak.WeakTable(carried.Entry, chat.Reaction))
-local Reaction_at = weak.create() --: is(Reaction_at, weak.WeakTable(chat.Reaction, String))
-local Message_of = weak.create() --: is(Message_of, weak.WeakTable(carried.Entry, chat.Message))
-local Message_at = weak.create() --: is(Message_at, weak.WeakTable(chat.Message, String))
-local Chat_of = weak.create() --: is(Chat_of, weak.WeakTable(carried.Entry, chat.Chat))
-local Chat_at = weak.create() --: is(Chat_at, weak.WeakTable(chat.Chat, String))
+-- On the computer, the object of each registered object. In the page, the address of each object.
+local SentFile_by_registered_object = weak_maps.create() --: is(SentFile_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, chat.SentFile))
+local SentFile_addresses = weak_maps.create() --: is(SentFile_addresses, weak_maps.WeakTable(chat.SentFile, String))
+local Reaction_by_registered_object = weak_maps.create() --: is(Reaction_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, chat.Reaction))
+local Reaction_addresses = weak_maps.create() --: is(Reaction_addresses, weak_maps.WeakTable(chat.Reaction, String))
+local Message_by_registered_object = weak_maps.create() --: is(Message_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, chat.Message))
+local Message_addresses = weak_maps.create() --: is(Message_addresses, weak_maps.WeakTable(chat.Message, String))
+local Chat_by_registered_object = weak_maps.create() --: is(Chat_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, chat.Chat))
+local Chat_addresses = weak_maps.create() --: is(Chat_addresses, weak_maps.WeakTable(chat.Chat, String))
 
 function M.Quoted(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(chat.Quoted))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(chat.Quoted))
+	local function write(value, path)
 		--: is(value, chat.Quoted)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("sender_name", carried.optional(carried.text).write(value.sender_name, way .. "/sender_name")), carried.field("text", carried.optional(carried.content).write(value.text, way .. "/text")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("sender_name", codec.optional(codec.text).write(value.sender_name, path .. "/sender_name")), codec.serialize_field("text", codec.optional(codec.content).write(value.text, path .. "/text")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.Quoted)
-		local f = values.fields(value)
-		return { sender_name = carried.optional(carried.text).read(f.sender_name), text = carried.optional(carried.content).read(f.text) }
+		local fields = json_validation.expect_fields(value)
+		return { sender_name = codec.optional(codec.text).read(fields.sender_name), text = codec.optional(codec.content).read(fields.text) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.SentFile(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(chat.SentFile))
-	local function write(value, way)
+function M.SentFile(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(chat.SentFile))
+	local function write(value, path)
 		--: is(value, chat.SentFile)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = SentFile_at.get(value)
-		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_read = value.read
-		calls["read"] = { side_effects = "reads", call = function(_, own_way, hear)
-			return carried.give(own_read, carried.content, own_way, hear)
+		local address = SentFile_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local read_function = value.read
+		remote_methods["read"] = { side_effects = "reads", call = function(_, result_path, callback)
+			return codec.serve_call(read_function, codec.content, result_path, callback)
 		end }
-		local entry = side.register_object(way, "chats.chat.SentFile", carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("content_type", carried.text.write(value.content_type, way .. "/content_type")), carried.field("size_bytes", carried.optional(carried.number).write(value.size_bytes, way .. "/size_bytes")) }), calls)
-		SentFile_of.set(entry, value)
-		return entry.text
+		local registered_object = endpoint.register_object(path, "chats.chat.SentFile", codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("content_type", codec.text.write(value.content_type, path .. "/content_type")), codec.serialize_field("size_bytes", codec.optional(codec.number).write(value.size_bytes, path .. "/size_bytes")) }), remote_methods)
+		SentFile_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.SentFile)
-		local f = values.fields(value)
-		local at = values.text(f.at)
-		if values.is_nil(f.can) then
-			local entry = side.find_object(at)
-			return entry and SentFile_of.get(entry) or values.wrong("SentFile")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and SentFile_by_registered_object.get(registered_object) or json_validation.reject("SentFile")
 		end
-		local own = {
-			name = carried.text.read(f.name),
-			content_type = carried.text.read(f.content_type),
-			size_bytes = carried.optional(carried.number).read(f.size_bytes),
-			read = function(told) return carried.ask(side, at, "read", "reads", nil, carried.content, told) end,
-		} --: is(own, chat.SentFile)
-		SentFile_at.set(own, at)
-		return own
+		local remote_object = {
+			name = codec.text.read(fields.name),
+			content_type = codec.text.read(fields.content_type),
+			size_bytes = codec.optional(codec.number).read(fields.size_bytes),
+			read = function(callback) return codec.call_remote_method(endpoint, address, "read", "reads", nil, codec.content, callback) end,
+		} --: is(remote_object, chat.SentFile)
+		SentFile_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.NewFile(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(chat.NewFile))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(chat.NewFile))
+	local function write(value, path)
 		--: is(value, chat.NewFile)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("content_type", carried.text.write(value.content_type, way .. "/content_type")), carried.field("content", carried.content.write(value.content, way .. "/content")), carried.field("text", carried.optional(carried.content).write(value.text, way .. "/text")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("content_type", codec.text.write(value.content_type, path .. "/content_type")), codec.serialize_field("content", codec.content.write(value.content, path .. "/content")), codec.serialize_field("text", codec.optional(codec.content).write(value.text, path .. "/text")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.NewFile)
-		local f = values.fields(value)
-		return { name = carried.text.read(f.name), content_type = carried.text.read(f.content_type), content = carried.content.read(f.content), text = carried.optional(carried.content).read(f.text) }
+		local fields = json_validation.expect_fields(value)
+		return { name = codec.text.read(fields.name), content_type = codec.text.read(fields.content_type), content = codec.content.read(fields.content), text = codec.optional(codec.content).read(fields.text) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Reaction(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(chat.Reaction))
-	local function write(value, way)
+function M.Reaction(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(chat.Reaction))
+	local function write(value, path)
 		--: is(value, chat.Reaction)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = Reaction_at.get(value)
-		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_take_back = value.take_back
-		if own_take_back then
-			calls["take_back"] = { side_effects = "can repeat", call = function(_, own_way, hear)
-				return carried.give(own_take_back, carried.no_value, own_way, hear)
+		local address = Reaction_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local take_back_function = value.take_back
+		if take_back_function then
+			remote_methods["take_back"] = { side_effects = "can repeat", call = function(_, result_path, callback)
+				return codec.serve_call(take_back_function, codec.no_value, result_path, callback)
 			end }
 		end
-		local entry = side.register_object(way, "chats.chat.Reaction", carried.join({ carried.field("text", carried.text.write(value.text, way .. "/text")), carried.field("by_name", carried.text.write(value.by_name, way .. "/by_name")), carried.field("is_mine", carried.boolean.write(value.is_mine, way .. "/is_mine")) }), calls)
-		Reaction_of.set(entry, value)
-		return entry.text
+		local registered_object = endpoint.register_object(path, "chats.chat.Reaction", codec.join_fields({ codec.serialize_field("text", codec.text.write(value.text, path .. "/text")), codec.serialize_field("by_name", codec.text.write(value.by_name, path .. "/by_name")), codec.serialize_field("is_mine", codec.boolean.write(value.is_mine, path .. "/is_mine")) }), remote_methods)
+		Reaction_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.Reaction)
-		local f = values.fields(value)
-		local at = values.text(f.at)
-		if values.is_nil(f.can) then
-			local entry = side.find_object(at)
-			return entry and Reaction_of.get(entry) or values.wrong("Reaction")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and Reaction_by_registered_object.get(registered_object) or json_validation.reject("Reaction")
 		end
-		local can = carried.names(f.can)
-		local own = {
-			text = carried.text.read(f.text),
-			by_name = carried.text.read(f.by_name),
-			is_mine = carried.boolean.read(f.is_mine),
-			take_back = can["take_back"] and function(told) return carried.ask(side, at, "take_back", "can repeat", nil, carried.no_value, told) end or nil,
-		} --: is(own, chat.Reaction)
-		Reaction_at.set(own, at)
-		return own
+		local method_names = codec.read_method_names(fields.can)
+		local remote_object = {
+			text = codec.text.read(fields.text),
+			by_name = codec.text.read(fields.by_name),
+			is_mine = codec.boolean.read(fields.is_mine),
+			take_back = method_names["take_back"] and function(callback) return codec.call_remote_method(endpoint, address, "take_back", "can repeat", nil, codec.no_value, callback) end or nil,
+		} --: is(remote_object, chat.Reaction)
+		Reaction_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Message(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(chat.Message))
-	local function write(value, way)
+function M.Message(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(chat.Message))
+	local function write(value, path)
 		--: is(value, chat.Message)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = Message_at.get(value)
-		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_reply = value.reply
-		if own_reply then
-			calls["reply"] = { side_effects = "changes", call = function(given, own_way, hear)
-				local own_given = carried.content.read(given)
-				return carried.give(function(told) return own_reply(own_given, told) end, M.Message(side), own_way, hear)
+		local address = Message_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local reply_function = value.reply
+		if reply_function then
+			remote_methods["reply"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+				local argument = codec.content.read(json_value)
+				return codec.serve_call(function(on_result) return reply_function(argument, on_result) end, M.Message(endpoint), result_path, callback)
 			end }
 		end
-		local own_edit = value.edit
-		if own_edit then
-			calls["edit"] = { side_effects = "can repeat", call = function(given, own_way, hear)
-				local own_given = carried.content.read(given)
-				return carried.give(function(told) return own_edit(own_given, told) end, M.Message(side), own_way, hear)
+		local edit_function = value.edit
+		if edit_function then
+			remote_methods["edit"] = { side_effects = "can repeat", call = function(json_value, result_path, callback)
+				local argument = codec.content.read(json_value)
+				return codec.serve_call(function(on_result) return edit_function(argument, on_result) end, M.Message(endpoint), result_path, callback)
 			end }
 		end
-		local own_remove = value.remove
-		if own_remove then
-			calls["remove"] = { side_effects = "can repeat", destroys = true, call = function(_, own_way, hear)
-				return carried.give(own_remove, carried.no_value, own_way, hear)
+		local remove_function = value.remove
+		if remove_function then
+			remote_methods["remove"] = { side_effects = "can repeat", can_destroy_data = true, call = function(_, result_path, callback)
+				return codec.serve_call(remove_function, codec.no_value, result_path, callback)
 			end }
 		end
-		local own_react = value.react
-		if own_react then
-			calls["react"] = { side_effects = "changes", call = function(given, own_way, hear)
-				local own_given = carried.text.read(given)
-				return carried.give(function(told) return own_react(own_given, told) end, M.Reaction(side), own_way, hear)
+		local react_function = value.react
+		if react_function then
+			remote_methods["react"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+				local argument = codec.text.read(json_value)
+				return codec.serve_call(function(on_result) return react_function(argument, on_result) end, M.Reaction(endpoint), result_path, callback)
 			end }
 		end
-		local entry = side.register_object(way, "chats.chat.Message", carried.join({ carried.field("key", carried.optional(carried.text).write(value.key, way .. "/key")), carried.field("sender_name", carried.text.write(value.sender_name, way .. "/sender_name")), carried.field("text", carried.content.write(value.text, way .. "/text")), carried.field("said_at_unix_seconds", carried.number.write(value.said_at_unix_seconds, way .. "/said_at_unix_seconds")), carried.field("is_mine", carried.boolean.write(value.is_mine, way .. "/is_mine")), carried.field("answers", carried.optional(M.Quoted(side)).write(value.answers, way .. "/answers")), carried.field("file", carried.optional(M.SentFile(side)).write(value.file, way .. "/file")) }), calls)
-		Message_of.set(entry, value)
-		return entry.text
+		local registered_object = endpoint.register_object(path, "chats.chat.Message", codec.join_fields({ codec.serialize_field("key", codec.optional(codec.text).write(value.key, path .. "/key")), codec.serialize_field("sender_name", codec.text.write(value.sender_name, path .. "/sender_name")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")), codec.serialize_field("said_at_unix_seconds", codec.number.write(value.said_at_unix_seconds, path .. "/said_at_unix_seconds")), codec.serialize_field("is_mine", codec.boolean.write(value.is_mine, path .. "/is_mine")), codec.serialize_field("answers", codec.optional(M.Quoted(endpoint)).write(value.answers, path .. "/answers")), codec.serialize_field("file", codec.optional(M.SentFile(endpoint)).write(value.file, path .. "/file")) }), remote_methods)
+		Message_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.Message)
-		local f = values.fields(value)
-		local at = values.text(f.at)
-		if values.is_nil(f.can) then
-			local entry = side.find_object(at)
-			return entry and Message_of.get(entry) or values.wrong("Message")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and Message_by_registered_object.get(registered_object) or json_validation.reject("Message")
 		end
-		local can = carried.names(f.can)
-		local own = {
-			key = carried.optional(carried.text).read(f.key),
-			sender_name = carried.text.read(f.sender_name),
-			text = carried.content.read(f.text),
-			said_at_unix_seconds = carried.number.read(f.said_at_unix_seconds),
-			is_mine = carried.boolean.read(f.is_mine),
-			answers = carried.optional(M.Quoted(side)).read(f.answers),
-			file = carried.optional(M.SentFile(side)).read(f.file),
-			is_same_as = function(other) return carried.is_same(at, Message_at.get(other)) end,
-			reply = can["reply"] and function(given, told) return carried.ask(side, at, "reply", "changes", carried.content.write(given, ""), M.Message(side), told) end or nil,
-			edit = can["edit"] and function(given, told) return carried.ask(side, at, "edit", "can repeat", carried.content.write(given, ""), M.Message(side), told) end or nil,
-			remove = can["remove"] and function(told) return carried.ask(side, at, "remove", "can repeat", nil, carried.no_value, told) end or nil,
-			react = can["react"] and function(given, told) return carried.ask(side, at, "react", "changes", carried.text.write(given, ""), M.Reaction(side), told) end or nil,
-		} --: is(own, chat.Message)
-		Message_at.set(own, at)
-		return own
+		local method_names = codec.read_method_names(fields.can)
+		local remote_object = {
+			key = codec.optional(codec.text).read(fields.key),
+			sender_name = codec.text.read(fields.sender_name),
+			text = codec.content.read(fields.text),
+			said_at_unix_seconds = codec.number.read(fields.said_at_unix_seconds),
+			is_mine = codec.boolean.read(fields.is_mine),
+			answers = codec.optional(M.Quoted(endpoint)).read(fields.answers),
+			file = codec.optional(M.SentFile(endpoint)).read(fields.file),
+			is_same_as = function(other) return codec.is_same_address(address, Message_addresses.get(other)) end,
+			reply = method_names["reply"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "reply", "changes", codec.content.write(argument, ""), M.Message(endpoint), callback) end or nil,
+			edit = method_names["edit"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "edit", "can repeat", codec.content.write(argument, ""), M.Message(endpoint), callback) end or nil,
+			remove = method_names["remove"] and function(callback) return codec.call_remote_method(endpoint, address, "remove", "can repeat", nil, codec.no_value, callback) end or nil,
+			react = method_names["react"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "react", "changes", codec.text.write(argument, ""), M.Reaction(endpoint), callback) end or nil,
+		} --: is(remote_object, chat.Message)
+		Message_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key(value)
+	local function key_from_value(value)
 		--: is(value, chat.Message)
 		--: returns(Optional(String))
 		return value.key
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Said(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(chat.Said))
-	local function write(value, way)
+function M.Said(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(chat.Said))
+	local function write(value, path)
 		--: is(value, chat.Said)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"said\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"said\""), codec.serialize_field("message", M.Message(endpoint).write(value.message, path .. "/message")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.Said)
-		local f = values.fields(value)
-		return { discriminator = "said", message = M.Message(side).read(f.message) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "said", message = M.Message(endpoint).read(fields.message) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Edited(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(chat.Edited))
-	local function write(value, way)
+function M.Edited(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(chat.Edited))
+	local function write(value, path)
 		--: is(value, chat.Edited)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"edited\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"edited\""), codec.serialize_field("message", M.Message(endpoint).write(value.message, path .. "/message")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.Edited)
-		local f = values.fields(value)
-		return { discriminator = "edited", message = M.Message(side).read(f.message) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "edited", message = M.Message(endpoint).read(fields.message) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Removed(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(chat.Removed))
-	local function write(value, way)
+function M.Removed(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(chat.Removed))
+	local function write(value, path)
 		--: is(value, chat.Removed)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"removed\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"removed\""), codec.serialize_field("message", M.Message(endpoint).write(value.message, path .. "/message")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.Removed)
-		local f = values.fields(value)
-		return { discriminator = "removed", message = M.Message(side).read(f.message) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "removed", message = M.Message(endpoint).read(fields.message) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Reacted(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(chat.Reacted))
-	local function write(value, way)
+function M.Reacted(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(chat.Reacted))
+	local function write(value, path)
 		--: is(value, chat.Reacted)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"reacted\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")), carried.field("reaction", M.Reaction(side).write(value.reaction, way .. "/reaction")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"reacted\""), codec.serialize_field("message", M.Message(endpoint).write(value.message, path .. "/message")), codec.serialize_field("reaction", M.Reaction(endpoint).write(value.reaction, path .. "/reaction")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.Reacted)
-		local f = values.fields(value)
-		return { discriminator = "reacted", message = M.Message(side).read(f.message), reaction = M.Reaction(side).read(f.reaction) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "reacted", message = M.Message(endpoint).read(fields.message), reaction = M.Reaction(endpoint).read(fields.reaction) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.TakenBack(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(chat.TakenBack))
-	local function write(value, way)
+function M.TakenBack(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(chat.TakenBack))
+	local function write(value, path)
 		--: is(value, chat.TakenBack)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("discriminator", "\"reaction taken back\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")), carried.field("reaction", M.Reaction(side).write(value.reaction, way .. "/reaction")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"reaction taken back\""), codec.serialize_field("message", M.Message(endpoint).write(value.message, path .. "/message")), codec.serialize_field("reaction", M.Reaction(endpoint).write(value.reaction, path .. "/reaction")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.TakenBack)
-		local f = values.fields(value)
-		return { discriminator = "reaction taken back", message = M.Message(side).read(f.message), reaction = M.Reaction(side).read(f.reaction) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "reaction taken back", message = M.Message(endpoint).read(fields.message), reaction = M.Reaction(endpoint).read(fields.reaction) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Happening(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(chat.Happening))
-	local function write(value, way)
+function M.Happening(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(chat.Happening))
+	local function write(value, path)
 		--: is(value, chat.Happening)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		if value.discriminator == "said" then return M.Said(side).write(value, way) end
-		if value.discriminator == "edited" then return M.Edited(side).write(value, way) end
-		if value.discriminator == "removed" then return M.Removed(side).write(value, way) end
-		if value.discriminator == "reacted" then return M.Reacted(side).write(value, way) end
-		return M.TakenBack(side).write(value, way)
+		if value.discriminator == "said" then return M.Said(endpoint).write(value, path) end
+		if value.discriminator == "edited" then return M.Edited(endpoint).write(value, path) end
+		if value.discriminator == "removed" then return M.Removed(endpoint).write(value, path) end
+		if value.discriminator == "reacted" then return M.Reacted(endpoint).write(value, path) end
+		return M.TakenBack(endpoint).write(value, path)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.Happening)
-		local which = values.text(values.fields(value).discriminator)
-		if which == "said" then return M.Said(side).read(value) end
-		if which == "edited" then return M.Edited(side).read(value) end
-		if which == "removed" then return M.Removed(side).read(value) end
-		if which == "reacted" then return M.Reacted(side).read(value) end
-		if which == "reaction taken back" then return M.TakenBack(side).read(value) end
-		return values.wrong("Happening")
+		local discriminator = json_validation.expect_text(json_validation.expect_fields(value).discriminator)
+		if discriminator == "said" then return M.Said(endpoint).read(value) end
+		if discriminator == "edited" then return M.Edited(endpoint).read(value) end
+		if discriminator == "removed" then return M.Removed(endpoint).read(value) end
+		if discriminator == "reacted" then return M.Reacted(endpoint).read(value) end
+		if discriminator == "reaction taken back" then return M.TakenBack(endpoint).read(value) end
+		return json_validation.reject("Happening")
 	end
-	local function key(value)
+	local function key_from_value(value)
 		--: is(value, chat.Happening)
 		--: returns(Optional(String))
-		if value.discriminator == "said" then return M.Said(side).key(value) end
-		if value.discriminator == "edited" then return M.Edited(side).key(value) end
-		if value.discriminator == "removed" then return M.Removed(side).key(value) end
-		if value.discriminator == "reacted" then return M.Reacted(side).key(value) end
-		return M.TakenBack(side).key(value)
+		if value.discriminator == "said" then return M.Said(endpoint).key_from_value(value) end
+		if value.discriminator == "edited" then return M.Edited(endpoint).key_from_value(value) end
+		if value.discriminator == "removed" then return M.Removed(endpoint).key_from_value(value) end
+		if value.discriminator == "reacted" then return M.Reacted(endpoint).key_from_value(value) end
+		return M.TakenBack(endpoint).key_from_value(value)
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Person(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(chat.Person))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(chat.Person))
+	local function write(value, path)
 		--: is(value, chat.Person)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("shown_name", carried.optional(carried.text).write(value.shown_name, way .. "/shown_name")), carried.field("is_me", carried.boolean.write(value.is_me, way .. "/is_me")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("shown_name", codec.optional(codec.text).write(value.shown_name, path .. "/shown_name")), codec.serialize_field("is_me", codec.boolean.write(value.is_me, path .. "/is_me")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.Person)
-		local f = values.fields(value)
-		return { name = carried.text.read(f.name), shown_name = carried.optional(carried.text).read(f.shown_name), is_me = carried.boolean.read(f.is_me) }
+		local fields = json_validation.expect_fields(value)
+		return { name = codec.text.read(fields.name), shown_name = codec.optional(codec.text).read(fields.shown_name), is_me = codec.boolean.read(fields.is_me) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Chat(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(chat.Chat))
-	local function write(value, way)
+function M.Chat(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(chat.Chat))
+	local function write(value, path)
 		--: is(value, chat.Chat)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = Chat_at.get(value)
-		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_send_text = value.send_text
-		calls["send_text"] = { side_effects = "changes", call = function(given, own_way, hear)
-			local own_given = carried.content.read(given)
-			return carried.give(function(told) return own_send_text(own_given, told) end, M.Message(side), own_way, hear)
+		local address = Chat_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local send_text_function = value.send_text
+		remote_methods["send_text"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+			local argument = codec.content.read(json_value)
+			return codec.serve_call(function(on_result) return send_text_function(argument, on_result) end, M.Message(endpoint), result_path, callback)
 		end }
-		local own_send_file = value.send_file
-		if own_send_file then
-			calls["send_file"] = { side_effects = "changes", call = function(given, own_way, hear)
-				local own_given = M.NewFile(side).read(given)
-				return carried.give(function(told) return own_send_file(own_given, told) end, M.Message(side), own_way, hear)
+		local send_file_function = value.send_file
+		if send_file_function then
+			remote_methods["send_file"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+				local argument = M.NewFile(endpoint).read(json_value)
+				return codec.serve_call(function(on_result) return send_file_function(argument, on_result) end, M.Message(endpoint), result_path, callback)
 			end }
 		end
-		local own_list_people = value.list_people
-		calls["list_people"] = { side_effects = "reads", call = function(_, own_way, hear)
-			return carried.give(own_list_people, carried.list(M.Person(side), side), own_way, hear)
+		local list_people_function = value.list_people
+		remote_methods["list_people"] = { side_effects = "reads", call = function(_, result_path, callback)
+			return codec.serve_call(list_people_function, codec.list(M.Person(endpoint), endpoint), result_path, callback)
 		end }
-		local own_follow_messages = value.follow_messages
-		calls["follow_messages"] = { side_effects = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow_messages, M.Happening(side), own_way, hear) end }
-		local own_list_messages = value.list_messages
-		if own_list_messages then
-			calls["list_messages"] = { side_effects = "reads", item_method_name = "find_one", call = function(_, own_way, hear)
-				return carried.give(own_list_messages, carried.list_page(M.Message(side), side), own_way, hear)
+		local follow_messages_function = value.follow_messages
+		remote_methods["follow_messages"] = { side_effects = "reads", call = codec.reject_subscription_only_call, subscribe_to_events = function(result_path, callback) return codec.serve_subscription(follow_messages_function, M.Happening(endpoint), result_path, callback) end }
+		local list_messages_function = value.list_messages
+		if list_messages_function then
+			remote_methods["list_messages"] = { side_effects = "reads", item_method_name = "find_one", call = function(_, result_path, callback)
+				return codec.serve_call(list_messages_function, codec.list_page(M.Message(endpoint), endpoint), result_path, callback)
 			end }
 		end
-		local own_find_one = value.find_one
-		if own_find_one then
-			calls["find_one"] = { side_effects = "reads", call = function(given, own_way, hear)
-				local own_given = carried.text.read(given)
-				return carried.give(function(told) return own_find_one(own_given, told) end, carried.optional(M.Message(side)), own_way, hear)
+		local find_one_function = value.find_one
+		if find_one_function then
+			remote_methods["find_one"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+				local argument = codec.text.read(json_value)
+				return codec.serve_call(function(on_result) return find_one_function(argument, on_result) end, codec.optional(M.Message(endpoint)), result_path, callback)
 			end }
 		end
-		local entry = side.register_object(way, "chats.chat.Chat", carried.join({ carried.field("can_have_lines", carried.boolean.write(value.can_have_lines, way .. "/can_have_lines")) }), calls)
-		Chat_of.set(entry, value)
-		return entry.text
+		local registered_object = endpoint.register_object(path, "chats.chat.Chat", codec.join_fields({ codec.serialize_field("can_have_lines", codec.boolean.write(value.can_have_lines, path .. "/can_have_lines")) }), remote_methods)
+		Chat_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.Chat)
-		local f = values.fields(value)
-		local at = values.text(f.at)
-		if values.is_nil(f.can) then
-			local entry = side.find_object(at)
-			return entry and Chat_of.get(entry) or values.wrong("Chat")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and Chat_by_registered_object.get(registered_object) or json_validation.reject("Chat")
 		end
-		local can = carried.names(f.can)
-		local own = {
-			can_have_lines = carried.boolean.read(f.can_have_lines),
-			send_text = function(given, told) return carried.ask(side, at, "send_text", "changes", carried.content.write(given, ""), M.Message(side), told) end,
-			send_file = can["send_file"] and function(given, told) return carried.ask(side, at, "send_file", "changes", M.NewFile(side).write(given, ""), M.Message(side), told) end or nil,
-			list_people = function(told) return carried.ask(side, at, "list_people", "reads", nil, carried.list(M.Person(side), side), told) end,
-			follow_messages = function(follower) return carried.follow(side, at, "follow_messages", M.Happening(side), follower) end,
-			list_messages = can["list_messages"] and function(told) return carried.ask(side, at, "list_messages", "reads", nil, carried.list_page(M.Message(side), side), told) end or nil,
-			find_one = can["find_one"] and function(given, told) return carried.ask(side, at, "find_one", "reads", carried.text.write(given, ""), carried.optional(M.Message(side)), told) end or nil,
-		} --: is(own, chat.Chat)
-		Chat_at.set(own, at)
-		return own
+		local method_names = codec.read_method_names(fields.can)
+		local remote_object = {
+			can_have_lines = codec.boolean.read(fields.can_have_lines),
+			send_text = function(argument, callback) return codec.call_remote_method(endpoint, address, "send_text", "changes", codec.content.write(argument, ""), M.Message(endpoint), callback) end,
+			send_file = method_names["send_file"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "send_file", "changes", M.NewFile(endpoint).write(argument, ""), M.Message(endpoint), callback) end or nil,
+			list_people = function(callback) return codec.call_remote_method(endpoint, address, "list_people", "reads", nil, codec.list(M.Person(endpoint), endpoint), callback) end,
+			follow_messages = function(listener) return codec.subscribe_to_remote_events(endpoint, address, "follow_messages", M.Happening(endpoint), listener) end,
+			list_messages = method_names["list_messages"] and function(callback) return codec.call_remote_method(endpoint, address, "list_messages", "reads", nil, codec.list_page(M.Message(endpoint), endpoint), callback) end or nil,
+			find_one = method_names["find_one"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "find_one", "reads", codec.text.write(argument, ""), codec.optional(M.Message(endpoint)), callback) end or nil,
+		} --: is(remote_object, chat.Chat)
+		Chat_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Several(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(chat.Several))
-	local function write(value, way)
+function M.Several(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(chat.Several))
+	local function write(value, path)
 		--: is(value, chat.Several)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("sent", carried.list(M.Message(side), side).write(value.sent, way .. "/sent")), carried.field("unclear", carried.optional(carried.text).write(value.unclear, way .. "/unclear")), carried.field("not_sent", carried.list(carried.text, side).write(value.not_sent, way .. "/not_sent")), carried.field("why", carried.optional(carried.text).write(value.why, way .. "/why")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("sent", codec.list(M.Message(endpoint), endpoint).write(value.sent, path .. "/sent")), codec.serialize_field("unclear", codec.optional(codec.text).write(value.unclear, path .. "/unclear")), codec.serialize_field("not_sent", codec.list(codec.text, endpoint).write(value.not_sent, path .. "/not_sent")), codec.serialize_field("why", codec.optional(codec.text).write(value.why, path .. "/why")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.Several)
-		local f = values.fields(value)
-		return { sent = carried.list(M.Message(side), side).read(f.sent), unclear = carried.optional(carried.text).read(f.unclear), not_sent = carried.list(carried.text, side).read(f.not_sent), why = carried.optional(carried.text).read(f.why) }
+		local fields = json_validation.expect_fields(value)
+		return { sent = codec.list(M.Message(endpoint), endpoint).read(fields.sent), unclear = codec.optional(codec.text).read(fields.unclear), not_sent = codec.list(codec.text, endpoint).read(fields.not_sent), why = codec.optional(codec.text).read(fields.why) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 return M

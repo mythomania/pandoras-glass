@@ -62,7 +62,7 @@ function M.fits(rule, properties)
 	--: returns(Boolean)
 	local conditions = {} --: is(conditions, List(property.Condition))
 	for name, text in pairs(rule) do conditions[#conditions + 1] = { discriminator = "text is", name = name, text = text } end
-	return property.fits(properties, conditions, nil) == true
+	return property.matches_conditions(properties, conditions, nil) == true
 end
 
 local function any(rules, properties)
@@ -88,7 +88,7 @@ function M.new(o)
 	--: returns(Access)
 	local entries, noted = {}, changes.new() --: is(entries, List(Entry))
 	local text = o.saving.read(o.path)
-	local value = text and json.read_any(text)
+	local value = text and json.parse_surrogateescape(text)
 	if type(value) == "table" and value.discriminator == "list" then
 		for _, one in ipairs(value.items) do
 			if type(one) ~= "table" or one.discriminator ~= "object" then continue end
@@ -111,7 +111,7 @@ function M.new(o)
 			items[i] = { discriminator = "object", fields = { is_folder = one.is_folder, path = one.path, device = one.device, number = one.number, born = one.born, allow = rules.rules_json(one.allow), block = one.written_block or rules.rules_json(one.block) } }
 		end
 		local all = { discriminator = "list", items = items } --: is(all, Json)
-		o.saving.replace(o.path, json.write_any(all), function(ok, why) done(not ok and (why or "it can't be written") or nil) end)
+		o.saving.replace(o.path, json.serialize_surrogateescape(all), function(ok, why) done(not ok and (why or "it can't be written") or nil) end)
 	end
 	local function log_failure(why) if why then o.log("can't save what may be loaded from the web: " .. why) end end
 	--: is(log_failure, Done)

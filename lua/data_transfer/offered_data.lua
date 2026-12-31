@@ -5,12 +5,12 @@
 --   handing.file({ name, type, path, more }) -> offered: as a file, and as its bytes. path(done): gives a path that other programs may have, or nil and why;
 --     it's asked once. more: what else it can be, by type: { type, bytes(done) }
 -- Taken for granted: that whoever is handed a path only reads it, and soon.
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local selections = require("window.data_exchange")
 
 local M = {}
 
-M.text = selections.text
+M.text = selections.create_text_source
 
 --: Other = { type = String, bytes = Function({ Function({ Optional(String), Optional(String) }, {}) }, {}) }
 -- type: of the file. read: the bytes of a file. log: told why something can't be handed out.
@@ -55,9 +55,9 @@ function M.file(o)
 	end
 	return { types = types, write = function(mime, give)
 		if mime == "text/uri-list" then
-			return path(function(one) give(one and percent.file(one) .. "\r\n") end)
+			return path(function(one) give(one and percent.file_url_from_path(one) .. "\r\n") end)
 		elseif mime == "x-special/gnome-copied-files" then
-			return path(function(one) give(one and "copy\n" .. percent.file(one)) end)
+			return path(function(one) give(one and "copy\n" .. percent.file_url_from_path(one)) end)
 		end
 		local bytes = by_type[mime]
 		if not bytes then return give(nil) end

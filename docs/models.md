@@ -134,7 +134,7 @@ settings:
 
 - Only relative addresses. After percent-decoding, an address with a scheme other than `data:`, one that starts with `/` or a drive, and one with a
   `..`, `.` or empty part, a backslash or a NUL is refused. **Nothing is ever fetched from a network.**
-- They're read through `reach`, starting from the folder the file is in, one name at a time, and not by path. `folders.problem_of_name` refuses `..`
+- They're read through `reach`, starting from the folder the file is in, one name at a time, and not by path. `folders.find_name_error` refuses `..`
   and `/` in a name, and a symlink isn't a File there [R]. So both the reader and the capability it's given keep it inside the folder.
 - A file that is refused or missing is named in the window ("2 textures aren't shown: they're outside of this file's folder"). A missing buffer
   leaves out the primitives that need it.
@@ -205,13 +205,13 @@ Agreed in outline with the agent for drawing on the card (`a6a0a0f7087cf110f`): 
 them before a merge.
 
 1. **A picture of the kind "solid":** a color picture that has a depth picture of its own (32-bit float; a card without it draws everything but models). Nobody
-   outside `gpu_process.lua` sees or names the depth; `gpu_process.lua` derives its layout and waits as for the others.
+   outside `vulkan_loader.lua` sees or names the depth; `vulkan_loader.lua` derives its layout and waits as for the others.
 2. **A step "solid":** `{ discriminator = "solid", into, clear, draws = { { records, count, picture, blends, constants } } }`. One render pass with
    color and depth; triangles; depth compared and written, or only compared for see-through materials. Color and depth are emptied by one triangle
    over everything, and the back of a face is left out by the fragment shader, so neither clear values nor a cull mode had to be added to what can be said.
 3. **Vertices are pulled from the records,** by `gl_VertexIndex`: the vertex shader reads the index and the attributes from the storage buffer that
    holds the file's bytes. So there's no vertex input state and no vertex or index buffer, and of Vulkan's calls only `vkCmdDraw` changes, from a
-   fixed count of 4 to one that `gpu_process.lua` compares with the records' size. Push constants stay within 128 bytes: one word that says where the
+   fixed count of 4 to one that `vulkan_loader.lua` compares with the records' size. Push constants stay within 128 bytes: one word that says where the
    draw's table is.
 4. **A second pair of shaders,** `data/shaders/solid.vert` and `solid.frag`, described by `lua/gpu/triangle_pipeline.lua` beside `gpu/interface.lua` and compiled
    and compared by `lua/gpu/from_khronos/shaders.lua`. They have no loops in step 1. Skinning has one that counts to 4, which `gpu/shader_termination.lua` accepts.
@@ -549,7 +549,7 @@ in plain colors with a message. Draco, meshopt and KTX2 aren't read for now, and
 **For other agents:**
 
 - `a6a0a0f7087cf110f` reads the changes to `lua/gpu/vulkan_device.lua`, `lua/gpu/command_protocol.lua`, `lua/gpu/spirv.lua`, `lua/gpu/from_khronos/` and `data/vulkan/held` before a merge. In
-  `held`, 22 rules that were "constant" now rest on `gpu_process.lua` or on the calls at the start. They were found by searching the constant rules for depth,
+  `held`, 22 rules that were "constant" now rest on `vulkan_loader.lua` or on the calls at the start. They were found by searching the constant rules for depth,
   aspect and layout words, not by reading all 1,800 again, and `rules.lua` wasn't run with the layers' source. The same agent is changing how an order's
   bytes travel and which card is used, on `fonts`; this branch leaves both alone.
 - `a73b444c073794419` owns windows and controls, and is changing `default_configuration.lua` and `start.lua`'s list. The Way adds entries to both and an id to the look's
@@ -558,6 +558,6 @@ in plain colors with a message. Draco, meshopt and KTX2 aren't read for now, and
 **Not known:**
 
 - A real card other than the built-in graphics of one Ryzen 9900X, and any card of another maker.
-- A window drawn with `DRAWS_ON=software` since `gpu_process.lua` changed. Its passes and pipelines say the same as before, through fields that were constants.
+- A window drawn with `DRAWS_ON=software` since `vulkan_loader.lua` changed. Its passes and pipelines say the same as before, through fields that were constants.
 - How fast `web/json.lua` is without LuaJIT's compiler, for a `.gltf` that has its buffers as base64 in the JSON.
 - Focus of a `document` element that takes keys.

@@ -4,10 +4,10 @@ local exchanged = require("pdog_tests.exchanged")
 local kept = require("calendars.icalendar_calendar")
 local neighbors = require("pdog_tests.neighbors")
 local property = require("search.property")
-local repeats = require("times.repeats")
+local repeats = require("times.recurrence")
 local results = require("results")
-local rules = require("times.rules")
-local zones = require("times.zones")
+local rules = require("times.recurrence_rule_format")
+local zones = require("times.time_zones")
 local support = ...
 local eq = support.eq
 
@@ -33,14 +33,14 @@ local MONDAY = 1772442000
 local function at(from, hours) return { discriminator = "times", from_unix_seconds = from, to_unix_seconds = from + (hours or 1) * 3600, zone_name = "Europe/Berlin" } end
 local function days_from(day, last) return { discriminator = "days", first_day = { year = 2026, month = 3, day = day }, last_day = { year = 2026, month = 3, day = last or day } } end
 local function weekly(times)
-	local rule = repeats.simple("week", 1)
+	local rule = repeats.create_rule("week", 1)
 	rule.occurrence_count = times
 	return rule
 end
 local MARCH = { from_unix_seconds = MONDAY - 2 * DAY, before_unix_seconds = MONDAY + 60 * DAY }
 local function list(world, own, period)
 	local all = world.value(function(told) return own.calendar.list_events(period or MARCH, told) end)
-	eq(#all.losses, 0)
+	eq(#all.data_losses, 0)
 	return all.value
 end
 local function add(world, own, event) return world.value(function(told) return own.calendar.add_event(event, told) end) end
@@ -140,7 +140,7 @@ function CHECKS.what_repeats(world, own)
 	eq(shown(list(world, own)), ("Class %g, Late class 15, Other class %g, Other class %g, Other class %g"):format(1 + hour, 22 + hour, 29, 36))
 	world.value(list(world, own)[4].series.remove_from_here)
 	eq(shown(list(world, own)), ("Class %g, Late class 15, Other class %g"):format(1 + hour, 22 + hour))
-	local rule = repeats.simple("day", 2)
+	local rule = repeats.create_rule("day", 2)
 	rule.occurrence_count = 3
 	world.value(function(told) return list(world, own)[3].series.repeat_differently(rule, told) end)
 	eq(shown(list(world, own)), ("Class %g, Late class 15, Other class %g, Other class %g, Other class %g"):format(1 + hour, 22 + hour, 24 + hour, 26 + hour))
@@ -152,7 +152,7 @@ end
 
 function CHECKS.on_certain_days(world, own)
 	local new = calendars.new("Pay", days_from(31))
-	new.repeats = repeats.simple("month", 1)
+	new.repeats = repeats.create_rule("month", 1)
 	new.repeats.days_of_month = { -1 }
 	add(world, own, new)
 	local all = list(world, own, { from_unix_seconds = MONDAY, before_unix_seconds = MONDAY + 125 * DAY })
@@ -161,7 +161,7 @@ function CHECKS.on_certain_days(world, own)
 	eq(table.concat(shown_days, " "), "3-31 4-30 5-31 6-30")
 	-- Which days it would be then, nobody can say.
 	eq(world.ask(function(told) return all[1].series.change_all({ when = days_from(30) }, told) end).discriminator, "failed")
-	new.repeats = repeats.simple("month", 1)
+	new.repeats = repeats.create_rule("month", 1)
 	new.repeats.months = { 13 }
 	eq(world.ask(function(told) return own.calendar.add_event(new, told) end).discriminator, "failed")
 end
@@ -197,7 +197,7 @@ end
 
 function CHECKS.following(world, own)
 	local heard, is_started = {}, false
-	local running = own.calendar.follow_changes({ started = function() is_started = true end, interrupted = function(why) heard[#heard + 1] = "interrupted" end,
+	local running = own.calendar.subscribe_to_changes({ on_started = function() is_started = true end, on_interrupted = function(why) heard[#heard + 1] = "interrupted" end,
 		on_event = function(happening) heard[#heard + 1] = happening.discriminator .. " " .. happening.event.title end })
 	world.run(function() return is_started end)
 	local event = add(world, own, calendars.new("A", at(MONDAY)))
@@ -239,8 +239,8 @@ function tests.what_cannot_be_read_is_told()
 	for _, words in ipairs({ "whole", "nothing like it" }) do
 		local found = world.value(function(told) return findable.find_items(property.conditions_from_search_text(words), told) end)
 		eq(#found.items, words == "whole" and 1 or 0)
-		eq(#found.losses, 1)
-		assert(found.losses[1].lost_item_description:find("broken", 1, true), found.losses[1].lost_item_description)
+		eq(#found.data_losses, 1)
+		assert(found.data_losses[1].lost_item_description:find("broken", 1, true), found.data_losses[1].lost_item_description)
 	end
 	-- In one file it can't be known what is missing, and to write it anew would take that away for good.
 	own = IMPLS.in_a_file(world)
@@ -339,8 +339,8 @@ local function inviting_by_mail(watch)
 	eq(table.concat(states, " "), "false true false")
 	local nothing = world.value(function(told) return bob.invitations.read({ attachments = { { name = "a.ics", content_type = "text/calendar", read = function(told) return results.deliver_later(world.tools, told, results.success("nothing")) end }, { name = "b", content_type = "text/plain", read = function() error("nobody has to read this") end } } }, told) end)
 	eq(#nothing.value, 0)
-	eq(#nothing.losses, 1)
-	eq(nothing.losses[1].lost_item_description, "a.ics")
+	eq(#nothing.data_losses, 1)
+	eq(nothing.data_losses[1].lost_item_description, "a.ics")
 	world.close()
 end
 function tests.inviting_by_mail() inviting_by_mail(function(invitations) return invitations end) end
@@ -353,20 +353,20 @@ function tests.repeats_as_others_understand_them()
 		local start, rule, from, before, all = line:match("^(.-)|(.-)|(.-)|(.-)|(.*)$")
 		local words = {}
 		for name, value in rule:gmatch("(%w+)=([^;]+)") do words[name] = value end
-		local read = assert(rules.read(words, function() end))
-		eq(table.concat(repeats.clocks(read, tonumber(start), tonumber(from), tonumber(before)), " "), all, rule)
-		local again = assert(rules.read(rules.write(read, function() return "" end), function() end))
-		eq(table.concat(repeats.clocks(again, tonumber(start), tonumber(from), tonumber(before)), " "), all, rule)
+		local read = assert(rules.parse(words, function() end))
+		eq(table.concat(repeats.list_occurrence_clocks(read, tonumber(start), tonumber(from), tonumber(before)), " "), all, rule)
+		local again = assert(rules.parse(rules.serialize(read, function() return "" end), function() end))
+		eq(table.concat(repeats.list_occurrence_clocks(again, tonumber(start), tonumber(from), tonumber(before)), " "), all, rule)
 		count = count + 1
 	end
 	eq(count, 400)
-	eq(rules.read({ FREQ = "DAILY", BYMONTH = "13" }, function() end), nil)
-	eq(rules.read({ FREQ = "DAILY", BYDAY = "XX" }, function() end), nil)
-	eq(rules.read({}, function() end), nil)
+	eq(rules.parse({ FREQ = "DAILY", BYMONTH = "13" }, function() end), nil)
+	eq(rules.parse({ FREQ = "DAILY", BYDAY = "XX" }, function() end), nil)
+	eq(rules.parse({}, function() end), nil)
 	-- What never comes up again ends.
-	local never = repeats.simple("year", 1)
+	local never = repeats.create_rule("year", 1)
 	never.months, never.days_of_month = { 2 }, { 30 }
-	local found, has_given_up = repeats.clocks(never, 0, 1, 1e15)
+	local found, has_given_up = repeats.list_occurrence_clocks(never, 0, 1, 1e15)
 	eq(#found, 0)
 	eq(has_given_up, true)
 end
@@ -377,8 +377,8 @@ function tests.zones_as_others_understand_them()
 	for line in support.read(support.root .. "/data/tests/times/zones.txt"):gmatch("[^\n]+") do
 		local name, unix, offset, clock, back = line:match("(%S+) (%S+) (%S+) (%S+) (%S+)")
 		local zone = assert(zones_of(name), name)
-		eq(zone.offset_seconds(tonumber(unix)), tonumber(offset), line)
-		eq(zones.unix_seconds(zone, tonumber(clock)), tonumber(back), line)
+		eq(zone.get_offset_seconds(tonumber(unix)), tonumber(offset), line)
+		eq(zones.unix_seconds_from_clock(zone, tonumber(clock)), tonumber(back), line)
 	end
 	eq(zones_of("../../etc/passwd"), nil)
 	eq(zones_of("Nowhere/There"), nil)
@@ -391,7 +391,7 @@ function tests.zones_as_others_understand_them()
 		for day = 0, 700, 5 do
 			local clock = MONDAY + day * DAY
 			local moment = read(fields.property(fields.date_time_text_from_clock(clock, false), { TZID = name }))[1]
-			eq(zones.unix_seconds(moment.zone, clock), zones.unix_seconds(zone, clock), name .. " " .. day)
+			eq(zones.unix_seconds_from_clock(moment.zone, clock), zones.unix_seconds_from_clock(zone, clock), name .. " " .. day)
 		end
 	end
 end

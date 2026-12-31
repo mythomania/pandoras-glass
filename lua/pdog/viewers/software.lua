@@ -10,10 +10,10 @@
 local arranging = require("pdog.list_sorting")
 local json = require("web.json")
 local paints = require("draw.gradients_and_images")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local results = require("results")
 local thing = require("pdog.resource")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
 --: local Json = json.Json
@@ -42,7 +42,7 @@ local function named_of(row)
 	--: returns(Map(String, OneOf(String, Number)), Set(String))
 	local named, times = {}, {} --: is(named, Map(String, OneOf(String, Number))); is(times, Set(String))
 	if type(row) ~= "table" or row.discriminator ~= "object" then return named, times end
-	for _, one in ipairs(values.is_list(row.fields.properties) and values.items(row.fields.properties) or {}) do
+	for _, one in ipairs(values.is_list(row.fields.properties) and values.expect_items(row.fields.properties) or {}) do
 		local own = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 		local called = own and own.name
 		if not own or type(called) ~= "string" then continue end
@@ -113,7 +113,7 @@ local function write(of, written, name, row, list_at)
 		local lines = {} --: is(lines, List(String))
 		for line in (type(said) == "string" and said or ""):gmatch("[^\n]+") do
 			local key, called = line:match("^([^\t]*)\t(.*)$")
-			if key and called then lines[#lines + 1] = "- " .. link(called, ROW, at .. "/list/" .. percent.key(key)) end
+			if key and called then lines[#lines + 1] = "- " .. link(called, ROW, at .. "/list/" .. percent.encode_key(key)) end
 		end
 		return lines
 	end
@@ -164,10 +164,10 @@ return function(of)
 			--: returns()
 			local path, row = address:match("^%?path=(.*)$"), address:match("^%?row=(.*)$")
 			if path then
-				local decoded = percent.decoded(path)
+				local decoded = percent.decode(path)
 				of.open(of.at_of_path(decoded), decoded:match("[^/]+$") or decoded)
 			elseif row then
-				local row_at = percent.decoded(row)
+				local row_at = percent.decode(row)
 				reach.find_resource(row_at, function(found)
 					if is_closed then return end
 					local value = found.discriminator == "done" and found.value.value or nil
@@ -219,7 +219,7 @@ return function(of)
 		--: returns()
 		local icon = nil --: is(icon, Optional(String))
 		local properties = of_thing.viewed_part.value.properties
-		for _, one in ipairs(properties ~= nil and values.is_list(properties) and values.items(properties) or {}) do
+		for _, one in ipairs(properties ~= nil and values.is_list(properties) and values.expect_items(properties) or {}) do
 			local own = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 			local text = own and own.name == "icon" and own.text
 			if type(text) == "string" then icon = text end

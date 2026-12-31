@@ -21,7 +21,7 @@ local x11 = require("x11.clipboard")
 
 --: extends(connections.Connection, selections.Connection); extends(streams.Connection, x11.Stream)
 --: Options = { app_id = String, desktop = Optional(placing.Desktop), connect = Function({}, { Optional(connections.Connection), Optional(String) }), c = libc.Library, memory = memories.Memory, socket = sockets.M, connect_to = Function({ String }, { Optional(sockets.Socket), Optional(String) }), getenv = Function({ String }, { Optional(String) }),
---:   read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }), log = Function({ String }, {}), pipes = descriptors.M, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
+--:   read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }), log = Function({ String }, {}), pipes = descriptors.M, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
 
 return function(o)
 	--: is(o, Options)

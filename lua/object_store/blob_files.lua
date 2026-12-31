@@ -51,7 +51,7 @@ end
 function Contents:path(named)
 	--: is(named, String)
 	--: returns(String)
-	return in_directory(self, hash.hex(named))
+	return in_directory(self, hash.hex_from_bytes(named))
 end
 
 function Contents:is_there(named)
@@ -60,7 +60,7 @@ function Contents:is_there(named)
 	return self.files.stat(self:path(named)) ~= nil
 end
 
-function Contents:new_name() return "new-" .. hash.hex(self.random(16)) end
+function Contents:new_name() return "new-" .. hash.hex_from_bytes(self.random(16)) end
 
 function Contents:begin()
 	--: returns(Optional(Incoming), Optional(String))

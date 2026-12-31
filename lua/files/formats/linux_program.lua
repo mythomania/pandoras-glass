@@ -11,7 +11,7 @@ local MAGIC, NOTHING_IN_FILE, MOST_BYTES = "\127ELF", 8, 2 ^ 24
 
 local function text_property(name, text)
 	--: is(name, String); is(text, String)
-	--: returns(property.Text)
+	--: returns(property.TextProperty)
 	return { discriminator = "text", name = name, text = text }
 end
 

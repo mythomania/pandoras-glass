@@ -1,5 +1,5 @@
 // Pins windows to the screen in GNOME, which has no way for programs to ask for that. A window says where it wants to be in its tag (xdg-toplevel-tag), as "pinned " and JSON:
-// window.pinning' Pinned (lua/window/pinning.lua) with a width and height, as lua/wayland/toplevel_tag_pinning.lua writes it.
+// window.window_role' Pinned (lua/window/window_role.lua) with a width and height, as lua/wayland/toplevel_tag_pinning.lua writes it.
 //
 // It also tells programs where their ordinary windows are, and puts them somewhere else when they ask: lua/linux/gnome_desktop.lua, for having them back after a new start. The questions and answers are those of
 // lua/wayland/desktop_script_positions.lua. Whoever asks is only told titles of windows of its own process, and moves only those.

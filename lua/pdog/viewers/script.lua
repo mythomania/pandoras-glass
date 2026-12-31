@@ -24,7 +24,7 @@ local M = {}
 --: Options = {
 --:     tools = results.EventLoop,
 --:     terminals = terminals.Terminals,
---:     installed = installs.Installed,
+--:     installed = installs.InstalledPrograms,
 --:     path_of = Function({ String }, { Optional(String) }),
 --:     read_start = Function({ String }, { Optional(String) }),
 --:     version_of = Function({ String }, { Optional(String) }),
@@ -61,7 +61,7 @@ local function command_of(o, path)
 	if not start then return nil, "the file can't be read" end
 	local line = shebang.read(start)
 	if not line then
-		if o.installed.find_state(path) == "runs" then return { path }, nil end
+		if o.installed.get_program_state(path) == "runs" then return { path }, nil end
 		return nil, "no #! line, and the file isn't executable"
 	end
 	local program, before = shebang.find_interpreter(line, o.installed)
@@ -74,9 +74,9 @@ end
 
 -- Whether a file could be run at all, for menus: its first bytes, if somebody has them, or else only whether it can be executed.
 function M.fits(installed, path, start)
-	--: is(installed, installs.Installed); is(path, String); is(start, Optional(String))
+	--: is(installed, installs.InstalledPrograms); is(path, String); is(start, Optional(String))
 	--: returns(Boolean)
-	return start ~= nil and shebang.read(start) ~= nil or installed.find_state(path) == "runs"
+	return start ~= nil and shebang.read(start) ~= nil or installed.get_program_state(path) == "runs"
 end
 
 local function said_of(ending)

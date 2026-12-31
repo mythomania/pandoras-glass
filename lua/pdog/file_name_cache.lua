@@ -32,7 +32,7 @@ local M = {}
 --: Hit = { name = String, is_folder = Boolean, folder_names = List(String), title = Optional(String) }
 --: Known = { whole = Function({ Function({ Boolean }, {}) }, { results.Operation }), is_whole = Function({}, { Boolean }), find = Function({ List(String), Optional(Boolean) }, { List(Hit) }) }
 --: Titled = { of = Function({ String }, { Optional(String) }), reads = Function({ String }, { Boolean }), read = Function({ String, String }, { Optional(String) }) }
---: local Rules = left_out.Rules
+--: local Rules = left_out.GetIgnoreRulesText
 --: KnownNames = { of = Function({ String, folders.Folder, Optional(Rules) }, { Optional(Known) }), is_titled = Function({ String }, { Boolean }) }
 -- One folder. names: of what is in it. is_folder: which of them are folders. folded: those names folded, a line each, behind a first line end. starts: where each line begins in it.
 -- listed_at, changed_at: when it was listed, and when it says it was changed, in unix seconds; nil: unknown. has_folders: whether a folder is in it. rules: what its own .gitignore said then
@@ -94,7 +94,7 @@ function M.new(o)
 					local entry = entries[i]
 					if not entry then break end
 					if i % 256 == 0 and tools.now_ms() >= until_ms then
-						return tools.schedule(function() if steps.is_stopped() then next_(false) else fold(i) end end, tools.now_ms())
+						return tools.schedule(function() if steps.is_canceled() then next_(false) else fold(i) end end, tools.now_ms())
 					end
 					local folded = texts.fold(entry.name)
 					names[i], lines[i + 1], starts[i], at = entry.name, folded, at, at + #folded + 1
@@ -173,9 +173,9 @@ function M.new(o)
 			if listing and looking == 0 then listing(false) end
 			local waiting = root.waiting
 			root.waiting = {}
-			if ok and not steps.is_stopped() then root.by_path, root.count, root.is_whole = new, counted.count, true end
-			for _, told in ipairs(waiting) do told(root.is_whole and not steps.is_stopped()) end
-			if steps.is_stopped() then return end
+			if ok and not steps.is_canceled() then root.by_path, root.count, root.is_whole = new, counted.count, true end
+			for _, told in ipairs(waiting) do told(root.is_whole and not steps.is_canceled()) end
+			if steps.is_canceled() then return end
 			if not ok and counted.count > MOST_THINGS then
 				too_large[path], roots[path] = true, nil
 			end

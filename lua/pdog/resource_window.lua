@@ -70,8 +70,8 @@ local packings = require("files.archive_writer")
 local pressing = require("ui.control")
 local timers = require("ui.timer")
 local toolbars = require("ui.toolbar")
-local usages = require("actions.usage")
-local values = require("web.argument_validation")
+local usages = require("actions.usage_tracker")
+local values = require("web.json_validation")
 local visits = require("pdog.navigation_history")
 local way = require("pdog.viewer")
 local window_history = require("pdog.window_history")
@@ -293,7 +293,7 @@ M.LOSES = "Your changes will be lost when you restart."
 --:   link_to = Optional(Function({ Thing }, { String })),
 --:   find_live_config_file = Function({ String }, { Optional(way.Applied) }),
 --:   resource_client = reaching.ResourceClient,
---:   types = described.Types,
+--:   types = described.TypeDescriptions,
 --:   viewers = List(way.Viewer),
 --:   people = Map(String, shipped.Person),
 --:   bindings = bindings.Bound,
@@ -317,8 +317,8 @@ M.LOSES = "Your changes will be lost when you restart."
 --:   undoable_actions = doing.UndoableActions,
 --:   find_thumbnail = Function({ Thing }, { Optional(way.Thumbnail) }),
 --:   refresh_thumbnails = Function({ List(Thing) }, {}),
---:   usage = usages.Usage,
---:   slots = slots.Slots,
+--:   usage = usages.UsageTracker,
+--:   slots = slots.SlotAssigner,
 --:   windows = presentations.Presentation,
 --:   person_of = Function({ Function({}, { seens.Theme }) }, { elements.Person }),
 --:   now_ms = Function({}, { Number }),
@@ -379,7 +379,7 @@ local NO_TEXT = { image = true, video = true, audio = true, archive = true, mode
 local TEXT_AFTER_ALL = { svg = true, gltf = true, obj = true, ply = true, step = true, stp = true, usda = true, dae = true } --: is(TEXT_AFTER_ALL, Set(String))
 -- By the name, as nobody wants each file read for a menu.
 local function may_be_text(types, one)
-	--: is(types, described.Types); is(one, Thing)
+	--: is(types, described.TypeDescriptions); is(one, Thing)
 	--: returns(Boolean)
 	return thing.find_part_of_type(types, one, "files.file.File") ~= nil and (not NO_TEXT[kinds.category_id_from_file_name(one.name)] or TEXT_AFTER_ALL[kinds.file_extension_from_name(one.name)] == true)
 end
@@ -657,7 +657,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 
 	-- Asking for what an action still needs -------------------------------------------------------------------
 
-	local work = pendings.new()
+	local work = pendings.create_operations()
 	local typed, is_offering = nil, false --: is(typed, Optional(Typed))
 	-- A background color that is shown but not chosen yet.
 	local trying = nil --: is(trying, Optional(Number))
@@ -676,7 +676,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		now.got(nil)
 	end
 	local function ask_text(param, asking, got)
-		--: is(param, invoking.Param)
+		--: is(param, invoking.ActionParameter)
 		--: is(asking, invoking.ArgumentRequest)
 		--: is(got, Function({ Optional(Json) }, {}))
 		if param.value_type ~= "text" and param.value_type ~= "password" then return false end
@@ -704,7 +704,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end
 		local new = { is_offered = is_offering, at = at, is_wide = false, label = label, field = field, got = got } --: is(new, Typed)
 		typed = new
-		asking.work.when_stopped(function()
+		asking.cancelable_operation.set_cancel_callback(function()
 			typed = nil
 			noted:record_change("typed")
 		end)
@@ -752,23 +752,23 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	end
 	-- The next folder that is pressed, wherever it's seen: for whoever has the pointer in hand.
 	local function ask_press(param, asking, got)
-		--: is(param, invoking.Param)
+		--: is(param, invoking.ActionParameter)
 		--: is(asking, invoking.ArgumentRequest)
 		--: is(got, Function({ Optional(Json) }, {}))
 		local from = own
-		if param.value_type ~= KIND or asking.trigger.via ~= "menu" or not from or program.folders(from) == 0 then return false end
+		if param.value_type ~= KIND or asking.trigger.input_surface ~= "menu" or not from or program.folders(from) == 0 then return false end
 		local new = { from = from, got = function(value)
 			program.pending_folder_pick = nil
 			got(value)
 		end } --: is(new, Asked)
 		program.pending_folder_pick = new
-		asking.work.when_stopped(function() if program.pending_folder_pick == new then program.pending_folder_pick = nil end end)
+		asking.cancelable_operation.set_cancel_callback(function() if program.pending_folder_pick == new then program.pending_folder_pick = nil end end)
 		say("Click the destination folder")
 		return true
 	end
 	--: is(ask_press, invoking.ArgumentRequestHandler)
 	local function ask_palette(param, _, got)
-		--: is(param, invoking.Param)
+		--: is(param, invoking.ActionParameter)
 		--: is(got, Function({ Optional(Json) }, {}))
 		if param.value_type ~= KIND or not own then return false end
 		program.pick_folder(own, got)
@@ -776,10 +776,10 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	end
 	--: is(ask_palette, invoking.ArgumentRequestHandler)
 	local function ask_choice(param, asking, got)
-		--: is(param, invoking.Param)
+		--: is(param, invoking.ActionParameter)
 		--: is(asking, invoking.ArgumentRequest)
 		--: is(got, Function({ Optional(Json) }, {}))
-		local person, for_given = people[asking.action.id], param.for_given
+		local person, for_given = people[asking.action.id], param.resolve_with_arguments
 		param = for_given and for_given(asking.arguments) or param
 		if not param.choices or not own then return false end
 		program.choose(own, choosing.create_choice_list(person and person.label or "", param.label or person and person.asks or "", param, function(value) got(value) end))
@@ -792,11 +792,11 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	end
 	--: is(ask_view, invoking.ArgumentRequestHandler)
 	local function ask_place(param, asking, got)
-		--: is(param, invoking.Param)
+		--: is(param, invoking.ActionParameter)
 		--: is(asking, invoking.ArgumentRequest)
 		--: is(got, Function({ Optional(Json) }, {}))
 		local all = program.save_location_prompt
-		if param.value_type ~= placed.WANTS then return false end
+		if param.value_type ~= placed.VALUE_TYPE then return false end
 		local person, begins = people[asking.action.id], param.get_initial_text
 		if not all then
 			-- Without folder windows that could ask, only the name is asked, and the folder is the thing's own.
@@ -804,7 +804,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if not folder then return false end
 			ask_text_at(param.label or "", begins and begins(asking.arguments) or mine.name, nil, function(text)
 				is_answered = true
-				got(placed.value(folder, text))
+				got(placed.json_from_location(folder, text))
 			end, function(text) if text == nil and not is_answered then got(nil) end end)
 			return true
 		end
@@ -823,7 +823,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if value == nil and mine_now then mine_now.bring_to_front() end
 			got(value)
 		end
-		asking.work.when_stopped(function() over() end)
+		asking.cancelable_operation.set_cancel_callback(function() over() end)
 		all.now = new
 		all.changed()
 		all.show(mine.address)
@@ -837,7 +837,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local go, by = program.save_as, own
 		if go and by then go(by, name, content, folder_at, taken, finished) else finished() end
 	end
-	local invoke = invoking.new({ ask = invoking.combine_argument_request_handlers({ ask_view, ask_choice, ask_text, ask_place, ask_press, ask_palette }), start = work.start })
+	local invoke = invoking.create_invoker({ request_argument = invoking.combine_argument_request_handlers({ ask_view, ask_choice, ask_text, ask_place, ask_press, ask_palette }), start_operation = work.start })
 	-- The field for the name of what is given a place, and whose it is.
 	local place_field, place_of = nil, nil --: is(place_field, Optional(fields.Field)); is(place_of, Optional(Placing))
 
@@ -875,7 +875,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		return given and program.find_accepted_media_type(given) and given or nil
 	end
 	local function after(context)
-		--: is(context, invoking.Context)
+		--: is(context, invoking.ActionContext)
 		--: returns(doing.Done)
 		return function(change, why)
 			--: is(change, Optional(Change))
@@ -970,7 +970,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		return all
 	end
 	local function look_actions(add)
-		--: is(add, Function({ String, Function({ invoking.Context }, {}) }, {}))
+		--: is(add, Function({ String, Function({ invoking.ActionContext }, {}) }, {}))
 		--: returns()
 		local now_view, by = view, view_way
 		if not now_view or not by then return end
@@ -1061,7 +1061,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if filling.is_nine(now_mode) then add("nine_patch_edges", function(context)
 				ask_line(people.nine_patch_edges and people.nine_patch_edges.asks or "", table.concat(seen_now().insets or {}, " "), function(text)
 					local all = {} --: is(all, List(Number))
-					local worked, given = pcall(function() return json.read_any("[" .. (text:match("^%s*(.-)%s*$") or ""):gsub("[%s,]+", ",") .. "]") end)
+					local worked, given = pcall(function() return json.parse_surrogateescape("[" .. (text:match("^%s*(.-)%s*$") or ""):gsub("[%s,]+", ",") .. "]") end)
 					if not worked then given = nil end --: is(given, Optional(Json))
 					local items = type(given) == "table" and given.discriminator == "list" and given.items or nil
 					for _, size in ipairs(items or {}) do if type(size) == "number" and size >= 0 and size <= declared_settings.MOST_EDGE and size % 1 == 0 then all[#all + 1] = size end end
@@ -1090,7 +1090,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end)
 		add("marking_opacity", function(context)
 			ask_line(people.marking_opacity and people.marking_opacity.asks or "", tostring(math.floor(seen_now().marking_opacity * 1000 + 0.5) / 10), function(text)
-				local part = json.read_any((text:gsub("[%s%%]+$", "")))
+				local part = json.parse_surrogateescape((text:gsub("[%s%%]+$", "")))
 				if type(part) == "number" and part >= 0 and part <= 100 then
 					local step, why = changes.change_all(function(layer) return { layer.opacity.marking_menu.create_change(part / 100) } end)
 					did(step and look_change("“" .. (people.marking_opacity and people.marking_opacity.label or ""):gsub("…$", "") .. "”", step) or nil, why)
@@ -1177,13 +1177,13 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		--: is(out, List(invoking.Action)); is(needs_all, Set(String))
 		local function add(id, run)
 			--: is(id, String)
-			--: is(run, Function({ invoking.Context }, {}))
+			--: is(run, Function({ invoking.ActionContext }, {}))
 			--: returns()
 			out[#out + 1] = { id = id, required_parameters = {}, run = function(_, context) run(context) end }
 		end
 		local function now(run)
 			--: is(run, Function({}, {}))
-			--: returns(Function({ invoking.Context }, {}))
+			--: returns(Function({ invoking.ActionContext }, {}))
 			return function(context)
 				run()
 				context.finish()
@@ -1192,7 +1192,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		-- needs_all: of many things that only a few stand for, all are made first.
 		local function add_for_all(id, run)
 			--: is(id, String)
-			--: is(run, Function({ invoking.Context }, {}))
+			--: is(run, Function({ invoking.ActionContext }, {}))
 			--: returns()
 			add(id, run)
 			needs_all[id] = true
@@ -1259,7 +1259,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				views_of(one, function(ids, why, defaults)
 					context.finish()
 					local from, person = own, people.open_as
-					if context.work.is_stopped() or not from or not person then return end
+					if context.cancelable_operation.is_operation_canceled() or not from or not person then return end
 					if #ids < 2 then return say(why ~= "" and why or "“" .. one.name .. "” has only one view.") end
 					-- kind: what the views with a setting call the file's kind; "": they differ, as for a card in a JSON file.
 					local kind = nil --: is(kind, Optional(String))
@@ -1348,7 +1348,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			-- As the keys do: what is selected in the text comes before the file.
 			local field = is_self and own and own.text()
 			local text = field and field:lift(verb == "take")
-			if text then return now_open.copy(selections.text(text)) end
+			if text then return now_open.copy(selections.create_text_source(text)) end
 			local offered = offered_of(what, verb)
 			if verb == "take" then
 				local ended = program.cut_state.begin(what)
@@ -1375,9 +1375,9 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 					local path = many and program.display_path_from_address(many.at(i))
 					if path then all[#all + 1] = path end
 				end
-				if now_open then now_open.copy(selections.text(table.concat(many and all or paths, "\n"))) end
+				if now_open then now_open.copy(selections.create_text_source(table.concat(many and all or paths, "\n"))) end
 				-- The control says so itself, and what is said would hide the name next to it.
-				if context.trigger.via == "control" then show_copied() else say("Copied: " .. (#paths == 1 and end_of(first_path) or count_of(what) .. " paths")) end
+				if context.trigger.input_surface == "control" then show_copied() else say("Copied: " .. (#paths == 1 and end_of(first_path) or count_of(what) .. " paths")) end
 				context.finish()
 			end)
 			local share = program.share
@@ -1391,7 +1391,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				local address, by, open_link, download_from = origin.address, own, program.open_link, program.download_from
 				if open_link and origin.is_link then add("open_link", now(function() open_link(address, say) end)) end
 				add("copy_link", now(function()
-					if opened then opened.copy(selections.text(address)) end
+					if opened then opened.copy(selections.create_text_source(address)) end
 					say("Copied: " .. address)
 				end))
 				local folder_at = thing.split_entry_address(only_one.address)
@@ -1435,7 +1435,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local pack, first_one = program.pack, what[1]
 		local beside_at = first_one and thing.split_entry_address(first_one.address)
 		if pack and first_one and beside_at and #paths == #what then
-			local choices, endings = {}, {} --: is(choices, List(invoking.Choice)); is(endings, Map(String, String))
+			local choices, endings = {}, {} --: is(choices, List(invoking.ParameterChoice)); is(endings, Map(String, String))
 			local formats = program.pack_formats
 			for i, one in ipairs(formats and formats() or {}) do choices[i], endings[one.id] = { value = one.id, label = one.label, secondary_text = one.archive_extension }, one.archive_extension end
 			-- One is called as it is, without what says its kind, and several as the folder that they're in.
@@ -1534,7 +1534,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if in_hand and #all_tools > 1 then
 				local function step(by)
 					--: is(by, Number)
-					--: returns(Function({ invoking.Context }, {}))
+					--: returns(Function({ invoking.ActionContext }, {}))
 					return now(function()
 						local at = 1
 						for i, tool in ipairs(all_tools) do if tool == in_hand then at = i end end
@@ -1620,7 +1620,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 					local counted = counts and counts.property
 					for _, one_of in ipairs(counts and what or {}) do
 						local properties = one_of.value.properties
-						for _, own in ipairs(counts and properties ~= nil and values.is_list(properties) and values.items(properties) or {}) do
+						for _, own in ipairs(counts and properties ~= nil and values.is_list(properties) and values.expect_items(properties) or {}) do
 							local fields = type(own) == "table" and own.discriminator == "object" and own.fields or nil
 							local number = fields and fields.name == counted and fields.number
 							if type(number) == "number" then more = more + number end
@@ -1709,8 +1709,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	function run(id, what, trigger, more)
 		--: is(id, String)
 		--: is(what, List(Thing))
-		--: is(trigger, invoking.Trigger)
-		--: is(more, Optional(invoking.Args))
+		--: is(trigger, invoking.ActionTrigger)
+		--: is(more, Optional(invoking.ActionArguments))
 		--: returns(Boolean)
 		local actions, needs_all = actions_now(what)
 		local action, many = actions[id], program.large_selections
@@ -1734,7 +1734,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end
 		if not is_offering and not (people[id] and people[id].is_excluded_from_quick_access) then program.usage.record_use((contexts_of(what)), id, nil) end
 		local all, given = {}, {}
-		--: is(all, List(Json)); is(given, invoking.Args)
+		--: is(all, List(Json)); is(given, invoking.ActionArguments)
 		for i, one in ipairs(what) do all[i] = one.address end
 		for name, value in pairs(more or {}) do given[name] = value end
 		given.what = { discriminator = "list", items = all }
@@ -1762,7 +1762,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			-- It's drawn first, and can still be scrolled into view.
 			if box and before and box.x == before.x and box.y == before.y then
 				is_offering = true
-				run("rename", { one }, { via = "key", position_px = nil }, nil)
+				run("rename", { one }, { input_surface = "key", position_px = nil }, nil)
 				is_offering = false
 			elseif tries < OFFER_TRIES then
 				last = box
@@ -1808,7 +1808,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local contexts, id = contexts_of(what)
 		local initial = {} --: is(initial, Map(Number, String))
 		for slot, one in ipairs(program.first_slots[id] or program.first_slots[""] or {}) do initial[slot] = one end
-		return program.slots.arrange(contexts, order, initial)
+		return program.slots.assign_slots(contexts, order, initial)
 	end
 	local function is_here(id)
 		--: is(id, String)
@@ -1880,7 +1880,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local x, y = event.x or w / 2, event.y or h / 2
 		window.open_menu(x, y, event.is_button_pressed, items, others, function(how, chosen_id, slot)
 			if how == "place" then return program.slots.place_action(contexts[1] or "", chosen_id, slot) end
-			run(chosen_id, what, { via = "menu", position_px = { x = x, y = y } }, nil)
+			run(chosen_id, what, { input_surface = "menu", position_px = { x = x, y = y } }, nil)
 		end)
 		return true
 	end
@@ -1897,7 +1897,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	end, run = function(id)
 		local own_things = view and view.things
 		local what = own_things and own_things.list_selected_resources() or {}
-		if #what > 0 then run(id, what, { via = "control", position_px = nil }, nil) end
+		if #what > 0 then run(id, what, { input_surface = "control", position_px = nil }, nil) end
 	end } --: is(for_chosen, { actions = Function({}, { List(presentations.Offer) }), run = Function({ String }, {}) })
 
 	-- Whatever can be bound: the actions, and what only a window has.
@@ -1907,7 +1907,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		for id in pairs(people) do
 			out[id] = { run = function(event)
 				local what = meant(event, id)
-				return #what > 0 and run(id, what, { via = event.control_id and "control" or "key", position_px = nil }, nil)
+				return #what > 0 and run(id, what, { input_surface = event.control_id and "control" or "key", position_px = nil }, nil)
 			end }
 		end
 		-- An action that the settings bind with its arguments runs with them, on what the action alone would run on.
@@ -1917,7 +1917,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				if not id or not args or out[one.id] or not people[id] then continue end
 				out[one.id] = { run = function(event)
 					local what = meant(event, id)
-					return #what > 0 and run(id, what, { via = event.control_id and "control" or "key", position_px = nil }, args)
+					return #what > 0 and run(id, what, { input_surface = event.control_id and "control" or "key", position_px = nil }, args)
 				end }
 			end
 		end
@@ -1960,7 +1960,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			return true
 		end }
 		out.cancel = { run = function(event)
-			if work.cancel() then return true end
+			if work.cancel_latest() then return true end
 			if preparing then
 				preparing()
 				preparing = nil
@@ -2006,7 +2006,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		-- What isn't a text, pasted while one is being typed: that is nothing for the text.
 		out["put beside"] = { run = function()
 			local given, to = clipboard(), own
-			if not given or not to or selections.text_type(given.types) then return false end
+			if not given or not to or selections.find_text_type(given.types) then return false end
 			program.handle_drop_or_paste(given, nil, to, nil)
 			return true
 		end }
@@ -2020,13 +2020,13 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end }
 		out["next view"] = { run = function()
 			local id = next_view()
-			return id ~= nil and run(id, { mine }, { via = "key", position_px = nil }, nil)
+			return id ~= nil and run(id, { mine }, { input_surface = "key", position_px = nil }, nil)
 		end }
 		for id, action in pairs({ ["previous item by arrow"] = "previous_item", ["next item by arrow"] = "next_item" }) do
 			out[id] = { run = function()
 				local here = own
 				if not here or here.text() then return false end
-				return run(action, { mine }, { via = "key", position_px = nil }, nil)
+				return run(action, { mine }, { input_surface = "key", position_px = nil }, nil)
 			end }
 		end
 		out["say nothing to save"] = { run = function()
@@ -2094,7 +2094,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local function press_one(id)
 			--: is(id, String)
 			--: returns()
-			run(id, is_here(id) and { mine } or picked(), { via = "control", position_px = nil }, nil)
+			run(id, is_here(id) and { mine } or picked(), { input_surface = "control", position_px = nil }, nil)
 		end
 		local function add(id, label, is_kept, list, is_cut)
 			--: is(id, String); is(label, String); is(is_kept, Boolean); is(list, Function({}, { List(rows.Button) })); is(is_cut, Optional(Boolean))
@@ -2183,7 +2183,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 					say("A name can't be empty or contain “/”.")
 					return noted:record_change("typed")
 				end
-				placing.got(placed.value(into, name))
+				placing.got(placed.json_from_location(into, name))
 			end }
 		elseif now then
 			if now.is_offered and said ~= "" then out[#out + 1] = { id = "said", label = said, lines = {}, is_kept = true } end
@@ -2218,7 +2218,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				local yes, no = ask.is_new and "send_ask" or "accept_ask", ask.is_new and "not_send_ask" or "give_up_ask"
 				if ask.can_answer then all[1], all[2] = { id = yes, label = label_of(yes), hint = key_of(yes) }, { id = no, label = label_of(no), hint = key_of(no) } end
 				return all
-			end, run = function(id) run(id, { mine }, { via = "control", position_px = nil }, nil) end }
+			end, run = function(id) run(id, { mine }, { input_surface = "control", position_px = nil }, nil) end }
 		end
 		if not as and not inside and program.loses and program.loses() then out[#out + 1] = { id = "loses", label = M.LOSES, lines = {}, is_kept = true } end
 		if path then
@@ -2237,7 +2237,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			out[#out + 1] = { id = one.id, label = one.label, sign = sign_of(one.id), lines = {}, is_kept = one.is_kept(), chooser = one }
 		end
 		for _, one in ipairs(view and view.toolbars and view.toolbars() or {}) do
-			out[#out + 1] = { id = one.id, label = one.label, lines = {}, is_kept = false, toolbar = one, run = function(id) run(id, { mine }, { via = "control", position_px = nil }, nil) end }
+			out[#out + 1] = { id = one.id, label = one.label, lines = {}, is_kept = false, toolbar = one, run = function(id) run(id, { mine }, { input_surface = "control", position_px = nil }, nil) end }
 		end
 		local travel = not inside and program.travel
 		local shown_by = own
@@ -2258,7 +2258,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				if stop then items_end, stops[#stops + 1] = stop, stop end
 			end
 		end
-		if items_bar then out[#out + 1] = { id = items_bar.id, label = items_bar.label, lines = {}, is_kept = false, toolbar = items_bar, run = function(id) run(id, { mine }, { via = "control", position_px = nil }, nil) end } end
+		if items_bar then out[#out + 1] = { id = items_bar.id, label = items_bar.label, lines = {}, is_kept = false, toolbar = items_bar, run = function(id) run(id, { mine }, { input_surface = "control", position_px = nil }, nil) end } end
 		out[#out + 1] = { id = "handle", label = mine.name, lines = {}, is_kept = false }
 		local tabbing = not inside and program.tabs
 		local tabs = tabbing and own and tabbing.list(own)
@@ -2306,13 +2306,13 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		--: returns(List(palettes.Item))
 		local all, scores, out = offered_now(), {}, {} --: is(scores, Map(String, Number)); is(out, List(palettes.Item))
 		-- What is done often comes first, and else the order stays.
-		for i, one in ipairs(all) do scores[one.id] = program.usage.score((contexts_of(one.what)), one.id) - i * 1e-6 end
+		for i, one in ipairs(all) do scores[one.id] = program.usage.estimate_usage_share((contexts_of(one.what)), one.id) - i * 1e-6 end
 		table.sort(all, function(a, b) return (scores[a.id] or 0) > (scores[b.id] or 0) end)
 		for _, each in ipairs(all) do
 			local id, what = each.id, each.what
 			if id == "find" then continue end
 			local one = what[1]
-			out[#out + 1] = { key = "do " .. id, is_destructive = is_destructive(id), is_last = people[id] and people[id].is_last, label = label_of(id), search_terms = people[id] and people[id].words, secondary_text = people[id] and people[id].about or one and (#what > 1 and count_of(what) .. " items" or one.name) or "", hint = key_of(id), run = function() run(id, what, { via = "palette", position_px = nil }, nil) end }
+			out[#out + 1] = { key = "do " .. id, is_destructive = is_destructive(id), is_last = people[id] and people[id].is_last, label = label_of(id), search_terms = people[id] and people[id].words, secondary_text = people[id] and people[id].about or one and (#what > 1 and count_of(what) .. " items" or one.name) or "", hint = key_of(id), run = function() run(id, what, { input_surface = "palette", position_px = nil }, nil) end }
 		end
 		local places = view and view.places
 		for _, one in ipairs(places and places() or {}) do out[#out + 1] = { key = "go " .. one.key, label = one.label, search_terms = one.words, secondary_text = one.note, run = one.go } end
@@ -2356,13 +2356,13 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local function text_of(one)
 			--: is(one, Json)
 			--: returns(String)
-			return values.text(values.fields(one).text)
+			return values.expect_text(values.expect_fields(one).text)
 		end
 		local function again(name, list)
 			--: is(name, String); is(list, List(Change))
 			--: returns()
 			pcall(function()
-				for _, one in ipairs(values.items(own_fields[name])) do
+				for _, one in ipairs(values.expect_items(own_fields[name])) do
 					local step = program.appearance.changes.again_from(one)
 				local change = step and look_change(text_of(one), step) or program.undoable_actions.again(one) or new.again and new.again(one)
 					if not change then return false end
@@ -2402,7 +2402,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if as then return nil end
 			local now, shows = new.text and new.text() or nil, new.go_to_text
 			return now or shows and shows() or nil
-		end, is_shared = function() return new.is_shared == true end, is_unsaved = function() return new.unsaved ~= nil and new.unsaved() end, save = function() run("save", { mine }, { via = "key", position_px = nil }, nil) end, way = function() return view_way and view_way.id end, id = count, resource = mine, update_address = function(at, name)
+		end, is_shared = function() return new.is_shared == true end, is_unsaved = function() return new.unsaved ~= nil and new.unsaved() end, save = function() run("save", { mine }, { input_surface = "key", position_px = nil }, nil) end, way = function() return view_way and view_way.id end, id = count, resource = mine, update_address = function(at, name)
 			mine = { address = at, versioned_address = at, type_name = mine.type_name, name = name, value = mine.value, can = mine.can }
 			if own then own.resource = mine end
 			see_again()
@@ -2443,7 +2443,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			local tabbing = program.tabs
 			if tabbing and own then tabbing.closes(own) end
 			if opened then opened.close() end
-		end, placing = function() noted:record_change("typed") end, ask_changed = function() noted:record_change("ask") end, begin_typing = function() run("edit", { mine }, { via = "key", position_px = nil }, nil) end, write_out = function(told)
+		end, placing = function() noted:record_change("typed") end, ask_changed = function() noted:record_change("ask") end, begin_typing = function() run("edit", { mine }, { input_surface = "key", position_px = nil }, nil) end, write_out = function(told)
 			-- A draft has no file that `save` could write: what the view would give to another program is its content.
 			local given = program.is_draft(mine.address) and new.given and new.given() or nil
 			if given then
@@ -2461,7 +2461,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			end
 			local save = actions_for({ mine }).save
 			if not save or #save.required_parameters > 0 then return told("save or discard the changes first", false) end
-			run("save", { mine }, { via = "key", position_px = nil }, nil)
+			run("save", { mine }, { input_surface = "key", position_px = nil }, nil)
 			told(nil, false)
 		end, show_message = say, say_until = function(text)
 			say(text)
@@ -2487,7 +2487,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end, is_shown_tab = function()
 			local is_front = opened and opened.is_active_tab
 			return not is_front or is_front()
-		end, select = function(name) if new.things then new.things.came({ name }, nil) end end, is_navigation_container = function() return new.is_place == true end, show_as = function(id) run(id, { mine }, { via = "key", position_px = nil }, nil) end, folder = function() return thing.find_part_of_type(types, mine, KIND) end } --: is(now_own, ResourceWindow)
+		end, select = function(name) if new.things then new.things.came({ name }, nil) end end, is_navigation_container = function() return new.is_place == true end, show_as = function(id) run(id, { mine }, { input_surface = "key", position_px = nil }, nil) end, folder = function() return thing.find_part_of_type(types, mine, KIND) end } --: is(now_own, ResourceWindow)
 		own = now_own
 		local over_paths, over_x, over_y = {}, 0, 0 --: is(over_paths, List(String)); is(over_x, Number); is(over_y, Number)
 		-- Where the pointer was when what it holds was given a place here. That moves other things, and one that comes to lie under the pointer isn't meant.
@@ -2694,7 +2694,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end
 		local started, is_shown = work.start(), false
 		shown_as = id
-		action.run({}, { trigger = { via = "key", position_px = nil }, work = started, finish = function()
+		action.run({}, { trigger = { input_surface = "key", position_px = nil }, cancelable_operation = started, finish = function()
 			started.mark_finished()
 			if is_shown then return end
 			is_shown = true
@@ -2963,7 +2963,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			end, label = word_action, get_address = function() return mine.address end, follow = function(folder_at, name, hear) stops[#stops + 1] = program.follow(folder_at, name, function() hear() end) end, add = function(name, bytes, said) program.create_file(name, bytes, (thing.split_entry_address(mine.address)), own, said) end,
 			add_to = program.save_location_prompt and function(name, bytes, folder_at, opens, told) if program.save_location_prompt then program.save_location_prompt.add(name, bytes, folder_at, own, opens, told) end end or nil, save_as = program.save_as and own_save_as or nil,
 			put_in_trash = function(bytes, hear) program.undoable_actions.put_in_trash(mine.address, bytes, function(why) hear(why) end) end,
-			small = program.find_thumbnail, small_again = program.refresh_thumbnails, run = function(id, what) run(id, what, { via = "key", position_px = nil }, nil) end, begins = function(hear)
+			small = program.find_thumbnail, small_again = program.refresh_thumbnails, run = function(id, what) run(id, what, { input_surface = "key", position_px = nil }, nil) end, begins = function(hear)
 				reach.call(part.address, "read_part", { discriminator = "object", fields = { from_byte = 0, count_bytes = way.BEGINS } }, function(got)
 					if got.discriminator ~= "done" then return hear(got) end
 					local value = got.value.value

@@ -12,11 +12,11 @@ local own_settings = require("pdog.settings")
 
 return function(o)
 	--: is(o, Options)
-	local popups = o.sys.popups
+	local popups = o.sys.popup_mode_selector
 	if not popups then return end
 	o.settings.follow(function(now)
 		--: is(now, declared_settings.Settings)
-		popups.choose(now.desktop.controls_beside_windows.value)
+		popups.select_popup_mode(now.desktop.controls_beside_windows.value)
 		return {}
 	end)
 end

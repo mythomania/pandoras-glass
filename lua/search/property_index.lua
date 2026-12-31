@@ -1,50 +1,48 @@
--- The index of properties, for finding matching things without checking all of them. Things are identified by numbers: those of a source (search.index_file) and those of our own store (object_store.store_database), each with
--- tables in its own database. docs/finding.md explains the design and how it scales.
+-- An index of properties in SQLite tables, for finding matching items without checking all of them. Items are identified by numbers. Used
+-- for the items of a source (search.index_file) and for those of the object store (object_store.store_database), each with these tables in
+-- its own database. See docs/finding.md for the design and how it scales.
 --
---   by_value.TABLES: the SQL statements that create its tables
---   by_value.new({ query, name, names, now_ms }) -> values
---     query(sql) -> a rows.Query of the current connection. name(name, is_new) -> the number of a property name; if it has none, one is created if is_new, or else nil is returned. names() -> the numbers of all names
---     values:put(n, properties): replaces the properties of this thing. nil: removes it. Only within a transaction
---     values:count(name) -> how many things have this yes or no with yes
---     values:record(n) -> its indexed properties, with folded texts, or nil
---     values:written(n, wanted) -> its properties whose names are in `wanted`, texts as they were put; {} if there is none. A text over WRITTEN bytes and a content (property.names.text) come folded
---     values:leads(condition) -> Leads: each returns all things that match this condition, and possibly others. The condition's texts have to be folded. Empty if the index can't be used for it
---     values:search(conditions, unread_of, within) -> a Search: go_on(count, ms) -> numbers, and whether that was all. The order is arbitrary. unread_of(n): its texts that haven't been read yet
---       within: only things that are among these. nil: all
---
--- Texts are split into units: words, which end at spaces and punctuation; single punctuation marks; and pairs of characters for scripts without spaces, and for words that are too long to be
--- natural language. The postings store where units occur: an SQLite index (fts5) of texts such as "12 12n3": unit 12, which occurs in the property with name 3.
+-- Texts are split into units: words, which end at spaces and punctuation; single punctuation marks; and pairs of characters for scripts
+-- without spaces, and for words that are too long to be natural language. The table `postings` stores where units occur: an fts5 index of
+-- texts such as "12 12n3", which means that unit 12 occurs, in the property with name 3.
 local fold = require("unicode.folding")
 local property = require("search.property")
-local rows = require("object_store.sqlite_database")
-local telling = require("search.index_protocol")
+local sqlite_database = require("object_store.sqlite_database")
+local index_protocol = require("search.index_protocol")
 
 local M = {}
 
---: Options = { query = Function({ String }, { rows.Query }), name = Function({ String, Boolean }, { Optional(Number) }), names = Function({}, { List(Number) }), now_ms = Function({}, { Number }) }
---: Search = { go_on = Function({ Number, Number }, { List(Number), Boolean }) }
--- next(count) -> at most this many numbers of things, possibly with repetitions; whether that was all; and whether all of these are certain to match
--- lead: returns all of them, in any order. has(n): whether it's one
---: Within = { lead = Lead, has = Function({ Number }, { Boolean }) }
---: Lead = { next = Function({ Number }, { List(Number), Boolean, Boolean }) }
--- A row of `has`, `texts` or `amounts`, without the thing
---: Row = { table = String, name = Number, value = String, kind = Number, amount = Number }
---: Units = { list = List(String), names = Map(String, List(Number)) }
+-- query_from_sql(sql): Returns a query of the current connection. get_name_id(name, is_new): Returns the ID of a property name. If there is
+--   none, creates one if is_new is true, otherwise returns nil. list_name_ids(): Returns the IDs of all property names.
+--: PropertyIndexOptions = { query_from_sql = Function({ String }, { sqlite_database.Query }), get_name_id = Function({ String, Boolean }, { Optional(Number) }), list_name_ids = Function({}, { List(Number) }), now_ms = Function({}, { Number }) }
+-- find_next_item_ids(max_count, max_ms): Returns the next matches in no particular order, and whether these were the last. Returns fewer
+--   than max_count after max_ms.
+--: PropertySearch = { find_next_item_ids = Function({ Number, Number }, { List(Number), Boolean }) }
+-- Limits a search to some of the items. scope_cursor: Returns all of them, in any order.
+--: SearchScope = { scope_cursor = CandidateCursor, contains_item = Function({ Number }, { Boolean }) }
+-- read_next_candidates(max_count): Returns the IDs of items that may match, possibly with repetitions; whether these were the last; and
+--   whether all of them are certain to match.
+--: CandidateCursor = { read_next_candidates = Function({ Number }, { List(Number), Boolean, Boolean }) }
+-- A row of the table `has`, `texts` or `amounts`, without the item.
+--: IndexRow = { index_table_name = String, name_id = Number, text_prefix = String, amount_type = Number, amount = Number }
+--: IndexedUnits = { unit_texts = List(String), name_ids_by_unit = Map(String, List(Number)) }
 
--- Longer words (in bytes) are indexed as pairs.
-local MOST = 24
--- The length of the prefix that is indexed for "text is" (bytes). The rest is compared with the record.
-local VALUE = 60
--- A text up to this length (bytes) is also kept as it was put, if folding changed it: a name or a title. A thing's content (property.names.text) never is.
-local WRITTEN = 200
--- How many words are combined in one query, and how many things are requested at first.
-local WORDS, FIRST = 48, 64
--- After this many things from a list, it's worth checking whether there are fewer in total.
-local MANY = 2000
-local PAIR = "\1"
-local NUMBER, TIME, YES = 1, 2, 3
+-- Longer words are indexed as character pairs.
+local MAX_WORD_BYTES = 24
+-- The length of the prefix that is indexed for "text is". The rest is compared with the record.
+local TEXT_PREFIX_BYTES = 60
+-- If case folding changes a text up to this length, such as a name or title, the original is stored as well. Never applies to the content
+-- of an item (property.names.text).
+local MAX_ORIGINAL_TEXT_BYTES = 200
+-- The number of words that are combined in one query, and the number of candidates that are requested at first.
+local WORDS_PER_QUERY, INITIAL_BATCH_SIZE = 48, 64
+-- After this many candidates from one cursor, it's worth checking whether there are fewer items in total.
+local MIN_COUNT_BEFORE_COMPARISON = 2000
+local PAIR_PREFIX = "\1"
+local NUMBER_TYPE, TIME_TYPE, BOOLEAN_TYPE = 1, 2, 3
 
-M.TABLES = [[
+-- Creates the tables.
+M.TABLES_SQL = [[
 create table records (n integer primary key, record blob not null);
 create table has (name, thing, primary key (name, thing)) without rowid;
 create table texts (value blob, name, thing, primary key (value, name, thing)) without rowid;
@@ -56,104 +54,104 @@ insert into postings (postings, rank) values ('secure-delete', 1);
 ]]
 
 local SQL = {
-	record = "select record from records where n = ?",
-	put_record = "insert or replace into records values (?, ?)",
-	remove_record = "delete from records where n = ?",
-	put_has = "insert or ignore into has values (?, ?)",
-	remove_has = "delete from has where name = ? and thing = ?",
-	put_texts = "insert or ignore into texts values (?, ?, ?)",
-	remove_texts = "delete from texts where value = ? and name = ? and thing = ?",
-	put_amounts = "insert or ignore into amounts values (?, ?, ?, ?)",
-	remove_amounts = "delete from amounts where name = ? and kind = ? and amount = ? and thing = ?",
-	word = "select n from words where word = ?",
-	add_word = "insert into words (word, count) values (?, 0) returning n",
-	count_word = "update words set count = count + ? where n = ?",
-	remove_word = "delete from words where n = ? and count <= 0 returning n",
-	put_ending = "insert or ignore into endings values (?, ?)",
-	remove_ending = "delete from endings where ending = ? and word = ?",
-	put_postings = "insert into postings (rowid, text) values (?, ?)",
-	remove_postings = "insert into postings (postings, rowid, text) values ('delete', ?, ?)",
-	find_all = "select n from records where n > ? order by n limit ?",
-	count_all = "select count(*) from records",
-	find_has = "select thing from has where name = ? and thing > ? order by thing limit ?",
-	find_text = "select thing from texts where value = ? and name = ? and thing > ? order by thing limit ?",
-	find_any_text = "select name, thing from texts where value = ? and (name, thing) > (?, ?) order by name, thing limit ?",
-	find_amounts = "select amount, thing from amounts where name = ? and kind = ? and amount <= ? and (amount, thing) > (?, ?) order by amount, thing limit ?",
-	count_so = "select count(*) from amounts where name = ? and kind = 3 and amount = 1",
+	read_record = "select record from records where n = ?",
+	insert_record = "insert or replace into records values (?, ?)",
+	delete_record = "delete from records where n = ?",
+	insert_into_has = "insert or ignore into has values (?, ?)",
+	delete_from_has = "delete from has where name = ? and thing = ?",
+	insert_into_texts = "insert or ignore into texts values (?, ?, ?)",
+	delete_from_texts = "delete from texts where value = ? and name = ? and thing = ?",
+	insert_into_amounts = "insert or ignore into amounts values (?, ?, ?, ?)",
+	delete_from_amounts = "delete from amounts where name = ? and kind = ? and amount = ? and thing = ?",
+	find_word_id = "select n from words where word = ?",
+	insert_word = "insert into words (word, count) values (?, 0) returning n",
+	change_word_count = "update words set count = count + ? where n = ?",
+	delete_unused_word = "delete from words where n = ? and count <= 0 returning n",
+	insert_suffix = "insert or ignore into endings values (?, ?)",
+	delete_suffix = "delete from endings where ending = ? and word = ?",
+	insert_postings = "insert into postings (rowid, text) values (?, ?)",
+	delete_postings = "insert into postings (postings, rowid, text) values ('delete', ?, ?)",
+	list_items = "select n from records where n > ? order by n limit ?",
+	count_items = "select count(*) from records",
+	find_by_name = "select thing from has where name = ? and thing > ? order by thing limit ?",
+	find_by_text_and_name = "select thing from texts where value = ? and name = ? and thing > ? order by thing limit ?",
+	find_by_text = "select name, thing from texts where value = ? and (name, thing) > (?, ?) order by name, thing limit ?",
+	find_by_amount = "select amount, thing from amounts where name = ? and kind = ? and amount <= ? and (amount, thing) > (?, ?) order by amount, thing limit ?",
+	count_true_values = "select count(*) from amounts where name = ? and kind = 3 and amount = 1",
 	find_postings = "select rowid from postings where postings match ? and rowid > ? order by rowid limit ?",
-	words_containing = "select ending, word from endings where ending >= ? and ending < ? and (ending, word) > (?, ?) order by ending, word limit ?",
-	words_ending = "select ending, word from endings where ending = ? and word > ? order by word limit ?",
-	words_beginning = "select word, n from words where word >= ? and word < ? and word > ? order by word limit ?",
+	find_words_containing = "select ending, word from endings where ending >= ? and ending < ? and (ending, word) > (?, ?) order by ending, word limit ?",
+	find_words_ending_with = "select ending, word from endings where ending = ? and word > ? order by word limit ?",
+	find_words_starting_with = "select word, n from words where word >= ? and word < ? and word > ? order by word limit ?",
 }
 --: is(SQL, Map(String, String))
 
--- The upper bound for a range of all texts with this prefix.
-local function behind(start)
-	--: is(start, String)
+-- Returns the exclusive upper bound for the range of all texts with this prefix.
+local function prefix_upper_bound(prefix)
+	--: is(prefix, String)
 	--: returns(String)
-	return start:sub(1, -2) .. string.char(math.min(255, (start:byte(-1) or 0) + 1))
+	return prefix:sub(1, -2) .. string.char(math.min(255, (prefix:byte(-1) or 0) + 1))
 end
 
--- Whether the character belongs to a script without spaces between words: Thai, Lao, Burmese, Khmer, Chinese and Japanese.
-local function is_paired(character)
+-- Returns whether the character belongs to a script without spaces between words: Thai, Lao, Burmese, Khmer, Chinese or Japanese.
+local function is_in_script_without_spaces(character)
 	--: is(character, String)
 	--: returns(Boolean)
-	local a, b = character:byte(1, 2)
-	if not a or not b or a < 0xE0 then return false end
-	if a == 0xE0 then return b >= 0xB8 and b <= 0xBB end
-	if a == 0xE1 then return b == 0x80 or b == 0x81 or b == 0x9E or b == 0x9F end
-	if a == 0xE2 then return b >= 0xBA end
-	if a >= 0xE3 and a <= 0xE9 then return true end
-	return a == 0xEF and b >= 0xA4 and b <= 0xAB or a == 0xF0 and b >= 0xA0
+	local first_byte, second_byte = character:byte(1, 2)
+	if not first_byte or not second_byte or first_byte < 0xE0 then return false end
+	if first_byte == 0xE0 then return second_byte >= 0xB8 and second_byte <= 0xBB end
+	if first_byte == 0xE1 then return second_byte == 0x80 or second_byte == 0x81 or second_byte == 0x9E or second_byte == 0x9F end
+	if first_byte == 0xE2 then return second_byte >= 0xBA end
+	if first_byte >= 0xE3 and first_byte <= 0xE9 then return true end
+	return first_byte == 0xEF and second_byte >= 0xA4 and second_byte <= 0xAB or first_byte == 0xF0 and second_byte >= 0xA0
 end
 
 local CHARACTER = "[%z\1-\127\194-\244][\128-\191]*"
 
--- Calls f() for each row.
-local function through(query, values, f)
-	--: is(query, rows.Query); is(values, List(rows.Value)); is(f, Function({}, {}))
+local function for_each_row(query, values, callback)
+	--: is(query, sqlite_database.Query); is(values, List(sqlite_database.Value)); is(callback, Function({}, {}))
 	--: returns()
 	query:for_each_row(values, function()
-		f()
+		callback()
 		return nil
 	end)
 end
 
--- Calls cut(kind, text, from, to) for each part of a folded text: "word", "mark", or "pairs": characters that are indexed as pairs.
-local function pieces(text, cut)
-	--: is(text, String); is(cut, Function({ String, String, Number, Number }, {}))
+-- Calls callback(piece_type, text, start_position, end_position) for each piece of a case-folded text. piece_type: "word", "punctuation",
+-- or "character pairs" for a run of characters that are indexed as pairs.
+local function split_into_pieces(text, callback)
+	--: is(text, String); is(callback, Function({ String, String, Number, Number }, {}))
 	--: returns()
-	for from, token in text:gmatch("()([^ ]+)") do
-		local start = tonumber(from) or 0
-		if not token:find("[^%w]") then cut("word", token, start, start + #token - 1)
+	for captured_position, token in text:gmatch("()([^ ]+)") do
+		local token_start = tonumber(captured_position) or 0
+		if not token:find("[^%w]") then callback("word", token, token_start, token_start + #token - 1)
 		else
-			local at = 1
-			while at <= #token do
-				local run = token:match("^[%w\128-\255]+", at)
+			local position = 1
+			while position <= #token do
+				local run = token:match("^[%w\128-\255]+", position)
 				if not run then
-					cut("mark", token:sub(at, at), start + at - 1, start + at - 1)
-					at = at + 1
+					callback("punctuation", token:sub(position, position), token_start + position - 1, token_start + position - 1)
+					position = position + 1
 				else
-					local begun = start + at - 1
-					at = at + #run
-					if not run:find("[\224-\244]") then cut("word", run, begun, begun + #run - 1)
+					local run_start = token_start + position - 1
+					position = position + #run
+					if not run:find("[\224-\244]") then callback("word", run, run_start, run_start + #run - 1)
 					else
-						local first, was, place = 1, nil, 1
-						--: is(was, Optional(Boolean))
-						local function end_here()
-							if was ~= nil and place > first then cut(was and "pairs" or "word", run:sub(first, place - 1), begun + first - 1, begun + place - 2) end
-							first = place
+						local part_start, was_paired, character_position = 1, nil, 1
+						--: is(was_paired, Optional(Boolean))
+						local function finish_part()
+							if was_paired ~= nil and character_position > part_start then callback(was_paired and "character pairs" or "word", run:sub(part_start, character_position - 1), run_start + part_start - 1, run_start + character_position - 2) end
+							part_start = character_position
 						end
-						for one in run:gmatch(CHARACTER) do
-							local character = tostring(one)
-							local is = is_paired(character)
-							if is ~= was then
-								end_here()
-								was = is
+						for captured_character in run:gmatch(CHARACTER) do
+							local character = tostring(captured_character)
+							local is_unspaced = is_in_script_without_spaces(character)
+							if is_unspaced ~= was_paired then
+								finish_part()
+								was_paired = is_unspaced
 							end
-							place = place + #character
+							character_position = character_position + #character
 						end
-						end_here()
+						finish_part()
 					end
 				end
 			end
@@ -161,500 +159,515 @@ local function pieces(text, cut)
 	end
 end
 
--- The last character is also added alone, so that a prefix search for a character finds every occurrence. is_open: the text may continue, so the last one isn't added.
-local function pairs_of(text, is_open, put)
-	--: is(text, String); is(is_open, Boolean); is(put, Function({ String }, {}))
+-- Also calls back with the last character alone, so that a prefix search for a character finds every occurrence. If may_continue is true,
+-- the text may be the start of a longer one, so the last character is omitted.
+local function for_each_pair(text, may_continue, callback)
+	--: is(text, String); is(may_continue, Boolean); is(callback, Function({ String }, {}))
 	--: returns()
-	local last = nil
-	--: is(last, Optional(String))
-	for one in text:gmatch(CHARACTER) do
-		local character = tostring(one)
-		if last then put(PAIR .. last .. character) end
-		last = character
+	local previous_character = nil
+	--: is(previous_character, Optional(String))
+	for captured_character in text:gmatch(CHARACTER) do
+		local character = tostring(captured_character)
+		if previous_character then callback(PAIR_PREFIX .. previous_character .. character) end
+		previous_character = character
 	end
-	if last and not is_open then put(PAIR .. last) end
+	if previous_character and not may_continue then callback(PAIR_PREFIX .. previous_character) end
 end
 
--- All suffixes of a word that start at a character boundary.
-local function endings_of(word, f)
-	--: is(word, String); is(f, Function({ String }, {}))
+-- Calls back with all suffixes of a word that start at a character boundary.
+local function for_each_suffix(word, callback)
+	--: is(word, String); is(callback, Function({ String }, {}))
 	--: returns()
-	if word:sub(1, 1) == PAIR then return end
+	if word:sub(1, 1) == PAIR_PREFIX then return end
 	for i = 1, #word do
-		local first = word:byte(i) or 0
-		if first < 128 or first >= 192 then f(word:sub(i)) end
+		local first_byte = word:byte(i) or 0
+		if first_byte < 128 or first_byte >= 192 then callback(word:sub(i)) end
 	end
 end
 
-local Values = {}
-Values.__index = Values
+local PropertyIndex = {}
+PropertyIndex.__index = PropertyIndex
 
 function M.new(options)
-	--: is(options, Options)
-	--: returns(Values)
-	return setmetatable({ query_of = options.query, name = options.name, names = options.names, now_ms = options.now_ms }, Values)
+	--: is(options, PropertyIndexOptions)
+	--: returns(PropertyIndex)
+	return setmetatable({ query_from_sql = options.query_from_sql, get_name_id = options.get_name_id, list_name_ids = options.list_name_ids, now_ms = options.now_ms }, PropertyIndex)
 end
 
-function Values:query(name)
+function PropertyIndex:get_query(name)
 	--: is(name, String)
-	--: returns(rows.Query)
-	return self.query_of(SQL[name] or error("no such query: " .. name))
+	--: returns(sqlite_database.Query)
+	return self.query_from_sql(SQL[name] or error("no such query: " .. name))
 end
 
-function Values:record(n)
-	--: is(n, Number)
+-- Returns the indexed properties of the item with case-folded texts, or nil if there are none.
+function PropertyIndex:read_record(item_id)
+	--: is(item_id, Number)
 	--: returns(Optional(List(property.Property)))
-	local own = self:query("record")
-	if not own:read_first_row({ n }) then return nil end
-	return telling.taker(telling.unpacked(own:text(1) or ""), 1).properties()
+	local query = self:get_query("read_record")
+	if not query:read_first_row({ item_id }) then return nil end
+	return index_protocol.create_reader(index_protocol.decode_texts(query:text(1) or ""), 1).read_next_properties()
 end
 
--- A record is its folded properties, then those short texts that folding changed, as they were put: a second list that `record` doesn't read. Records from before this have none.
-function Values:written(n, wanted)
-	--: is(n, Number); is(wanted, Set(String))
+-- Returns the item's properties whose names are keys of requested_names. Texts are as they were put, except that texts over
+-- MAX_ORIGINAL_TEXT_BYTES and the content (property.names.text) are case-folded.
+-- A record has the case-folded properties, then a second list with the original short texts that case folding changed. Older records don't
+-- have the second list.
+function PropertyIndex:read_original_properties(item_id, requested_names)
+	--: is(item_id, Number); is(requested_names, Set(String))
 	--: returns(List(property.Property))
-	local out, own = {}, self:query("record") --: is(out, List(property.Property))
-	if not own:read_first_row({ n }) then return out end
-	local list = telling.unpacked(own:text(1) or "")
-	local folded, after = telling.taker(list, 1).properties(), 2 + 3 * (tonumber(list[1]) or 0)
-	local as_put = #list >= after and telling.taker(list, after).properties() or {}
-	-- Each is used once, so that two texts with the same folded form both come back.
-	local used = {} --: is(used, Set(Number))
-	for _, one in ipairs(folded) do
-		if not wanted[one.name] then continue end
-		local now, text = one, property.texts({ one }, one.name)[1]
-		for i, other in ipairs(text and as_put or {}) do
-			if not used[i] and other.name == one.name and fold(property.texts({ other }, other.name)[1] or "") == text then
-				used[i], now = true, other
+	local properties, query = {}, self:get_query("read_record") --: is(properties, List(property.Property))
+	if not query:read_first_row({ item_id }) then return properties end
+	local record_texts = index_protocol.decode_texts(query:text(1) or "")
+	local folded_properties, originals_start = index_protocol.create_reader(record_texts, 1).read_next_properties(), 2 + 3 * (tonumber(record_texts[1]) or 0)
+	local original_properties = #record_texts >= originals_start and index_protocol.create_reader(record_texts, originals_start).read_next_properties() or {}
+	-- Each original is used once, so that two texts with the same case-folded form are both returned.
+	local used_indexes = {} --: is(used_indexes, Set(Number))
+	for _, folded_property in ipairs(folded_properties) do
+		if not requested_names[folded_property.name] then continue end
+		local restored_property, text = folded_property, property.list_texts({ folded_property }, folded_property.name)[1]
+		for i, original_property in ipairs(text and original_properties or {}) do
+			if not used_indexes[i] and original_property.name == folded_property.name and fold(property.list_texts({ original_property }, original_property.name)[1] or "") == text then
+				used_indexes[i], restored_property = true, original_property
 				break
 			end
 		end
-		out[#out + 1] = now
+		properties[#properties + 1] = restored_property
 	end
-	return out
+	return properties
 end
 
--- The index rows for these properties, without duplicates, and their units.
-function Values:rows_of(properties)
+-- Returns the index rows for these properties, without duplicates, and their units.
+function PropertyIndex:create_rows_and_units(properties)
 	--: is(properties, List(property.Property))
-	--: returns(Map(String, Row), Units)
-	local all, units, taken = {}, { list = {}, names = {} }, {}
-	--: is(all, Map(String, Row)); is(units, Units); is(taken, Set(String))
-	local function put(kind_of_table, name, value, kind, amount)
-		--: is(kind_of_table, String); is(name, Number); is(value, String); is(kind, Number); is(amount, Number)
+	--: returns(Map(String, IndexRow), IndexedUnits)
+	local rows_by_id, units, seen_units = {}, { unit_texts = {}, name_ids_by_unit = {} }, {}
+	--: is(rows_by_id, Map(String, IndexRow)); is(units, IndexedUnits); is(seen_units, Set(String))
+	local function add_row(table_name, name_id, value, amount_type, amount)
+		--: is(table_name, String); is(name_id, Number); is(value, String); is(amount_type, Number); is(amount, Number)
 		--: returns()
-		all[("%s %d %d %.17g "):format(kind_of_table, name, kind, amount) .. value] = { table = kind_of_table, name = name, value = value, kind = kind, amount = amount }
+		rows_by_id[("%s %d %d %.17g "):format(table_name, name_id, amount_type, amount) .. value] = { index_table_name = table_name, name_id = name_id, text_prefix = value, amount_type = amount_type, amount = amount }
 	end
-	for _, one in ipairs(properties) do
-		local name = self.name(one.name, true) or 0
-		put("has", name, "", 0, 0)
-		if one.discriminator == "text" then
-			put("texts", name, one.text:sub(1, VALUE), 0, 0)
-			local function unit(own)
-				--: is(own, String)
+	for _, indexed_property in ipairs(properties) do
+		local name_id = self.get_name_id(indexed_property.name, true) or 0
+		add_row("has", name_id, "", 0, 0)
+		if indexed_property.discriminator == "text" then
+			add_row("texts", name_id, indexed_property.text:sub(1, TEXT_PREFIX_BYTES), 0, 0)
+			local function add_unit(unit_text)
+				--: is(unit_text, String)
 				--: returns()
-				local mark = own .. "\0" .. name
-				if taken[mark] then return end
-				taken[mark] = true
-				local names = units.names[own]
-				if names then names[#names + 1] = name
-				else units.list[#units.list + 1], units.names[own] = own, { name } end
+				local unit_key = unit_text .. "\0" .. name_id
+				if seen_units[unit_key] then return end
+				seen_units[unit_key] = true
+				local name_ids = units.name_ids_by_unit[unit_text]
+				if name_ids then name_ids[#name_ids + 1] = name_id
+				else units.unit_texts[#units.unit_texts + 1], units.name_ids_by_unit[unit_text] = unit_text, { name_id } end
 			end
-			pieces(one.text, function(kind, text) if kind == "pairs" or kind == "word" and #text > MOST then pairs_of(text, false, unit) else unit(text) end end)
-		elseif one.discriminator == "number" then if one.number == one.number then put("amounts", name, "", NUMBER, one.number) end
-		elseif one.discriminator == "time" then if one.unix_seconds == one.unix_seconds then put("amounts", name, "", TIME, one.unix_seconds) end
-		else put("amounts", name, "", YES, one.is_true and 1 or 0) end
+			split_into_pieces(indexed_property.text, function(piece_type, piece) if piece_type == "character pairs" or piece_type == "word" and #piece > MAX_WORD_BYTES then for_each_pair(piece, false, add_unit) else add_unit(piece) end end)
+		elseif indexed_property.discriminator == "number" then if indexed_property.number == indexed_property.number then add_row("amounts", name_id, "", NUMBER_TYPE, indexed_property.number) end
+		elseif indexed_property.discriminator == "time" then if indexed_property.unix_seconds == indexed_property.unix_seconds then add_row("amounts", name_id, "", TIME_TYPE, indexed_property.unix_seconds) end
+		else add_row("amounts", name_id, "", BOOLEAN_TYPE, indexed_property.is_true and 1 or 0) end
 	end
-	return all, units
+	return rows_by_id, units
 end
 
-function Values:word(word)
+function PropertyIndex:find_word_id(word)
 	--: is(word, String)
 	--: returns(Optional(Number))
-	local known = self:query("word")
-	return known:read_first_row({ rows.bytes(word) }) and known:number(1) or nil
+	local query = self:get_query("find_word_id")
+	return query:read_first_row({ sqlite_database.bytes(word) }) and query:number(1) or nil
 end
 
--- The text for a thing in the postings. numbers: is filled with the number of each unit.
-function Values:postings(units, numbers)
-	--: is(units, Units); is(numbers, Map(String, Number))
+-- Returns the text for an item in the table `postings`. Adds the ID of each unit to word_ids.
+function PropertyIndex:create_postings_text(units, word_ids)
+	--: is(units, IndexedUnits); is(word_ids, Map(String, Number))
 	--: returns(String)
-	local out = {}
-	--: is(out, List(String))
-	for _, unit in ipairs(units.list) do
-		local n = numbers[unit] or self:word(unit)
-		if n then
-			numbers[unit] = n
-			out[#out + 1] = ("%d"):format(n)
-			for _, name in ipairs(units.names[unit] or {}) do out[#out + 1] = ("%dn%d"):format(n, name) end
-		end
-	end
-	return table.concat(out, " ")
-end
-
-local NONE = {} --: is(NONE, List(property.Property))
-
-function Values:set_properties(n, properties)
-	--: is(n, Number); is(properties, Optional(List(property.Property)))
-	--: returns()
-	local before, after = self:record(n) or NONE, property.folded(properties or NONE)
-	if properties then
-		local out = {}
-		--: is(out, List(String))
-		telling.put_properties(out, after)
-		local as_put = {} --: is(as_put, List(property.Property))
-		for i, one in ipairs(properties) do
-			local text = property.texts({ one }, one.name)[1]
-			if text and one.name ~= property.names.text and #text <= WRITTEN and text ~= property.texts({ after[i] }, one.name)[1] then as_put[#as_put + 1] = one end
-		end
-		if #as_put > 0 then telling.put_properties(out, as_put) end
-		self:query("put_record"):run({ n, rows.bytes(telling.packed(out)) })
-	else self:query("remove_record"):run({ n }) end
-	local old_rows, old_units = self:rows_of(before)
-	local new_rows, new_units = self:rows_of(after)
-	local function row(one, how)
-		--: is(one, Row); is(how, String)
-		--: returns()
-		local query = self:query(how .. one.table)
-		if one.table == "has" then query:run({ one.name, n })
-		elseif one.table == "texts" then query:run({ rows.bytes(one.value), one.name, n })
-		else query:run({ one.name, one.kind, one.amount, n }) end
-	end
-	for id, one in pairs(old_rows) do if not new_rows[id] then row(one, "remove_") end end
-	for id, one in pairs(new_rows) do if not old_rows[id] then row(one, "put_") end end
-	local numbers = {}
-	--: is(numbers, Map(String, Number))
-	if #old_units.list > 0 then self:query("remove_postings"):run({ n, self:postings(old_units, numbers) }) end
-	local count = self:query("count_word")
-	for _, unit in ipairs(new_units.list) do
-		if old_units.names[unit] then continue end
-		local own = self:word(unit)
-		if not own then
-			local added = self:query("add_word")
-			added:read_first_row({ rows.bytes(unit) })
-			local number = added:number(1) or 0
-			own = number
-			endings_of(unit, function(ending) self:query("put_ending"):run({ rows.bytes(ending), number }) end)
-		end
-		numbers[unit] = own
-		count:run({ 1, own })
-	end
-	for _, unit in ipairs(old_units.list) do
-		local own = numbers[unit]
-		if new_units.names[unit] or not own then continue end
-		count:run({ -1, own })
-		if self:query("remove_word"):read_first_row({ own }) then
-			endings_of(unit, function(ending) self:query("remove_ending"):run({ rows.bytes(ending), own }) end)
-		end
-	end
-	if #new_units.list > 0 then self:query("put_postings"):run({ n, self:postings(new_units, numbers) }) end
-end
-
--- A Lead from a query that continues after the last thing it returned. ask() gets the query on each call, because the connection may have changed.
-local function lead_of(is_sure, ask)
-	--: is(is_sure, Boolean); is(ask, Function({ Number, Function({ Number }, {}) }, {}))
-	--: returns(Lead)
-	return { next = function(count)
-		local some = {}
-		--: is(some, List(Number))
-		ask(count, function(n) some[#some + 1] = n end)
-		return some, #some < count, is_sure
-	end }
-end
-
--- Concatenates leads. another() -> the next lead, or nil after the last.
-local function one_by_one(another)
-	--: is(another, Function({}, { Optional(Lead) }))
-	--: returns(Lead)
-	local current = another()
-	--: is(current, Optional(Lead))
-	return { next = function(count)
-		if not current then return {}, true, true end
-		local some, is_end, is_sure = current.next(count)
-		if is_end then current = another() end
-		return some, current == nil, is_sure
-	end }
-end
-
-local function all_of(leads)
-	--: is(leads, List(Lead))
-	--: returns(Lead)
-	local at = 0
-	return one_by_one(function()
-		at = at + 1
-		return leads[at]
-	end)
-end
-
-local function unsure(lead)
-	--: is(lead, Lead)
-	--: returns(Lead)
-	return { next = function(count)
-		local some, is_end = lead.next(count)
-		return some, is_end, false
-	end }
-end
-
-function Values:postings_lead(is_sure, wanted)
-	--: is(is_sure, Boolean); is(wanted, String)
-	--: returns(Lead)
-	local after = 0
-	return lead_of(is_sure, function(count, put)
-		local own = self:query("find_postings")
-		through(own, { wanted, after, count }, function()
-			after = own:number(1) or after
-			put(after)
-		end)
-	end)
-end
-
--- The fts5 term for a unit in the property with this name, or in any.
-local function posting(n, name)
-	--: is(n, Number); is(name, Optional(Number))
-	--: returns(String)
-	return name and ('"%dn%d"'):format(n, name) or ('"%d"'):format(n)
-end
-
--- A lead of all things that contain any of the units. some(count) -> the next numbers of units, at most this many; empty after the last.
-function Values:words_lead(name, some)
-	--: is(name, Optional(Number)); is(some, Function({ Number }, { List(Number) }))
-	--: returns(Lead)
-	return one_by_one(function()
-		local words, wanted, taken = some(WORDS), {}, {}
-		--: is(wanted, List(String)); is(taken, Set(Number))
-		if #words == 0 then return nil end
-		for _, n in ipairs(words) do
-			if not taken[n] then
-				taken[n] = true
-				wanted[#wanted + 1] = posting(n, name)
-			end
-		end
-		return self:postings_lead(true, table.concat(wanted, " OR "))
-	end)
-end
-
-function Values:beginning(start)
-	--: is(start, String)
-	--: returns(Function({ Number }, { List(Number) }))
-	local after = ""
-	return function(count)
-		local some, own = {}, self:query("words_beginning")
-		--: is(some, List(Number))
-		through(own, { rows.bytes(start), rows.bytes(behind(start)), rows.bytes(after), count }, function()
-			after = own:text(1) or after
-			some[#some + 1] = own:number(2)
-		end)
-		return some
-	end
-end
-
--- For text that is indexed as character pairs: things that contain all of its pairs.
-function Values:pairs_lead(name, text)
-	--: is(name, Optional(Number)); is(text, String)
-	--: returns(Lead)
-	local wanted, is_missing, count = {}, false, 0
-	--: is(wanted, List(String)); is(is_missing, Boolean)
-	pairs_of(text, true, function(pair)
-		local n = self:word(pair)
-		count = count + 1
-		if n then wanted[#wanted + 1] = posting(n, name) else is_missing = true end
-	end)
-	if count == 0 then return self:words_lead(name, self:beginning(PAIR .. text)) end
-	if is_missing then return all_of({}) end
-	return self:postings_lead(count == 1, table.concat(wanted, " AND "))
-end
-
--- For one part of the search text. goes_left, goes_right: whether the word may continue on that side, which is the case at the start and the end of the search text.
-function Values:piece_lead(name, kind, text, goes_left, goes_right)
-	--: is(name, Optional(Number)); is(kind, String); is(text, String); is(goes_left, Boolean); is(goes_right, Boolean)
-	--: returns(Lead)
-	if kind == "pairs" then return self:pairs_lead(name, text) end
-	local function exact()
-		local is_told = false
-		return function()
-			local n = not is_told and self:word(text) or nil
-			is_told = true
-			return { n }
-		end
-	end
-	if kind == "mark" then return self:words_lead(name, exact()) end
-	local some
-	if goes_left then
-		local ending, word = "", 0
-		some = function(count)
-			local all, own = {}, self:query(goes_right and "words_containing" or "words_ending")
-			--: is(all, List(Number))
-			through(own, goes_right and { rows.bytes(text), rows.bytes(behind(text)), rows.bytes(ending), word, count } or { rows.bytes(text), word, count }, function()
-				ending, word = own:text(1) or "", own:number(2) or 0
-				all[#all + 1] = word
-			end)
-			return all
-		end
-	elseif goes_right then some = self:beginning(text)
-	else some = exact() end
-	return all_of({ self:words_lead(name, some), self:pairs_lead(name, text) })
-end
-
--- The leads for a condition with folded texts. Each contains all things that match. Empty if the index can't be used for it.
-function Values:leads(one)
-	--: is(one, property.Condition)
-	--: returns(List(Lead))
-	if one.discriminator == "not" then return {} end
-	if one.discriminator == "any of" then
-		local parts = {}
-		--: is(parts, List(Lead))
-		for _, inner in ipairs(one.conditions) do
-			local own = self:leads(inner)
-			local lead = own[1]
-			if not lead then return {} end
-			parts[#parts + 1] = #own == 1 and lead or unsure(lead)
-		end
-		return { all_of(parts) }
-	end
-	local name = nil
-	--: is(name, Optional(Number))
-	if one.name then
-		name = self.name(one.name, false)
-		if not name then return { all_of({}) } end
-	end
-	if one.discriminator == "text has" then
-		local text, found = one.text, {}
-		--: is(found, List({ lead = Lead, size = Number }))
-		pieces(text, function(kind, piece, from, to)
-			local lead = self:piece_lead(name, kind, piece, from == 1, to == #text)
-			-- The index doesn't tell whether the parts are adjacent, so matches are unsure if there are several.
-			found[#found + 1] = { lead = #piece == #text and lead or unsure(lead), size = kind == "mark" and 0 or #piece }
-		end)
-		-- The longest first, because it's usually the rarest, and "any of" only uses the first.
-		table.sort(found, function(a, b) return a.size > b.size end)
-		local all = {}
-		--: is(all, List(Lead))
-		for i, own in ipairs(found) do all[i] = own.lead end
-		return all
-	end
-	if one.discriminator == "text is" then
-		local value = rows.bytes(one.text:sub(1, VALUE))
-		local after_name, after = -1, 0
-		return { lead_of(#one.text < VALUE, function(count, put)
-			local named, any = self:query("find_text"), self:query("find_any_text")
-			if name then
-				through(named, { value, name, after, count }, function()
-					after = named:number(1) or after
-					put(after)
-				end)
-			else
-				through(any, { value, after_name, after, count }, function()
-					after_name, after = any:number(1) or after_name, any:number(2) or after
-					put(after)
-				end)
-			end
-		end) }
-	end
-	if one.discriminator == "has" then
-		local after = 0
-		return { lead_of(true, function(count, put)
-			local own = self:query("find_has")
-			through(own, { name or 0, after, count }, function()
-				after = own:number(1) or after
-				put(after)
-			end)
-		end) }
-	end
-	local kind, low, high = YES, 0, 0
-	if one.discriminator == "number from to" then kind, low, high = NUMBER, one.min_number or -math.huge, one.max_number or math.huge
-	elseif one.discriminator == "time from before" then kind, low, high = TIME, one.from_unix_seconds or -math.huge, one.before_unix_seconds or math.huge
-	else
-		low = one.is_true and 1 or 0
-		high = low
-	end
 	local parts = {}
-	--: is(parts, List(Lead))
-	for _, own_name in ipairs(name and { name } or self.names()) do
-		local amount, after = low, -1
-		-- The query includes the end of the period, which the condition excludes, so matches are unsure.
-		parts[#parts + 1] = lead_of(one.discriminator ~= "time from before", function(count, put)
-			local own = self:query("find_amounts")
-			through(own, { own_name, kind, high, amount, after, count }, function()
-				amount, after = own:number(1) or amount, own:number(2) or after
-				put(after)
-			end)
-		end)
+	--: is(parts, List(String))
+	for _, unit in ipairs(units.unit_texts) do
+		local word_id = word_ids[unit] or self:find_word_id(unit)
+		if word_id then
+			word_ids[unit] = word_id
+			parts[#parts + 1] = ("%d"):format(word_id)
+			for _, name_id in ipairs(units.name_ids_by_unit[unit] or {}) do parts[#parts + 1] = ("%dn%d"):format(word_id, name_id) end
+		end
 	end
-	return { all_of(parts) }
+	return table.concat(parts, " ")
 end
 
-function Values:search(conditions, unread_of, within)
-	--: is(conditions, List(property.Condition)); is(unread_of, Function({ Number }, { List(property.UnreadText) })); is(within, Optional(Within))
-	--: returns(Search)
-	local leads, wanted = {}, property.folded_conditions(conditions)
-	--: is(leads, List(Lead))
-	for _, one in ipairs(wanted) do for _, lead in ipairs(self:leads(one)) do leads[#leads + 1] = lead end end
-	if within then leads[#leads + 1] = within.lead end
-	local function everything()
-		--: returns(Lead)
-		local after = 0
-		return lead_of(true, function(count, put)
-			local own = self:query("find_all")
-			through(own, { after, count }, function()
-				after = own:number(1) or after
-				put(after)
+local NO_PROPERTIES = {} --: is(NO_PROPERTIES, List(property.Property))
+
+-- Replaces the properties of the item. nil removes the item. Has to be called within a transaction.
+function PropertyIndex:set_properties(item_id, properties)
+	--: is(item_id, Number); is(properties, Optional(List(property.Property)))
+	--: returns()
+	local old_properties, new_properties = self:read_record(item_id) or NO_PROPERTIES, property.case_fold_properties(properties or NO_PROPERTIES)
+	if properties then
+		local record_texts = {}
+		--: is(record_texts, List(String))
+		index_protocol.append_properties(record_texts, new_properties)
+		local original_properties = {} --: is(original_properties, List(property.Property))
+		for i, new_property in ipairs(properties) do
+			local text = property.list_texts({ new_property }, new_property.name)[1]
+			if text and new_property.name ~= property.names.text and #text <= MAX_ORIGINAL_TEXT_BYTES and text ~= property.list_texts({ new_properties[i] }, new_property.name)[1] then original_properties[#original_properties + 1] = new_property end
+		end
+		if #original_properties > 0 then index_protocol.append_properties(record_texts, original_properties) end
+		self:get_query("insert_record"):run({ item_id, sqlite_database.bytes(index_protocol.encode_texts(record_texts)) })
+	else self:get_query("delete_record"):run({ item_id }) end
+	local old_rows, old_units = self:create_rows_and_units(old_properties)
+	local new_rows, new_units = self:create_rows_and_units(new_properties)
+	local function change_row(index_row, query_prefix)
+		--: is(index_row, IndexRow); is(query_prefix, String)
+		--: returns()
+		local query = self:get_query(query_prefix .. index_row.index_table_name)
+		if index_row.index_table_name == "has" then query:run({ index_row.name_id, item_id })
+		elseif index_row.index_table_name == "texts" then query:run({ sqlite_database.bytes(index_row.text_prefix), index_row.name_id, item_id })
+		else query:run({ index_row.name_id, index_row.amount_type, index_row.amount, item_id }) end
+	end
+	for row_id, old_row in pairs(old_rows) do if not new_rows[row_id] then change_row(old_row, "delete_from_") end end
+	for row_id, new_row in pairs(new_rows) do if not old_rows[row_id] then change_row(new_row, "insert_into_") end end
+	local word_ids = {}
+	--: is(word_ids, Map(String, Number))
+	if #old_units.unit_texts > 0 then self:get_query("delete_postings"):run({ item_id, self:create_postings_text(old_units, word_ids) }) end
+	local count_query = self:get_query("change_word_count")
+	for _, unit in ipairs(new_units.unit_texts) do
+		if old_units.name_ids_by_unit[unit] then continue end
+		local word_id = self:find_word_id(unit)
+		if not word_id then
+			local insert_query = self:get_query("insert_word")
+			insert_query:read_first_row({ sqlite_database.bytes(unit) })
+			local new_word_id = insert_query:number(1) or 0
+			word_id = new_word_id
+			for_each_suffix(unit, function(suffix) self:get_query("insert_suffix"):run({ sqlite_database.bytes(suffix), new_word_id }) end)
+		end
+		word_ids[unit] = word_id
+		count_query:run({ 1, word_id })
+	end
+	for _, unit in ipairs(old_units.unit_texts) do
+		local word_id = word_ids[unit]
+		if new_units.name_ids_by_unit[unit] or not word_id then continue end
+		count_query:run({ -1, word_id })
+		if self:get_query("delete_unused_word"):read_first_row({ word_id }) then
+			for_each_suffix(unit, function(suffix) self:get_query("delete_suffix"):run({ sqlite_database.bytes(suffix), word_id }) end)
+		end
+	end
+	if #new_units.unit_texts > 0 then self:get_query("insert_postings"):run({ item_id, self:create_postings_text(new_units, word_ids) }) end
+end
+
+-- Creates a cursor from a query that continues after the last item it returned. query_next(max_count, callback) has to get the query again
+-- on each call, because the connection may have changed.
+local function create_cursor(is_certain, query_next)
+	--: is(is_certain, Boolean); is(query_next, Function({ Number, Function({ Number }, {}) }, {}))
+	--: returns(CandidateCursor)
+	return { read_next_candidates = function(max_count)
+		local item_ids = {}
+		--: is(item_ids, List(Number))
+		query_next(max_count, function(item_id) item_ids[#item_ids + 1] = item_id end)
+		return item_ids, #item_ids < max_count, is_certain
+	end }
+end
+
+-- get_next_cursor(): Returns the next cursor, or nil after the last.
+local function concatenate_cursors(get_next_cursor)
+	--: is(get_next_cursor, Function({}, { Optional(CandidateCursor) }))
+	--: returns(CandidateCursor)
+	local current_cursor = get_next_cursor()
+	--: is(current_cursor, Optional(CandidateCursor))
+	return { read_next_candidates = function(max_count)
+		if not current_cursor then return {}, true, true end
+		local item_ids, is_end, is_certain = current_cursor.read_next_candidates(max_count)
+		if is_end then current_cursor = get_next_cursor() end
+		return item_ids, current_cursor == nil, is_certain
+	end }
+end
+
+local function join_cursors(cursors)
+	--: is(cursors, List(CandidateCursor))
+	--: returns(CandidateCursor)
+	local index = 0
+	return concatenate_cursors(function()
+		index = index + 1
+		return cursors[index]
+	end)
+end
+
+local function mark_uncertain(cursor)
+	--: is(cursor, CandidateCursor)
+	--: returns(CandidateCursor)
+	return { read_next_candidates = function(max_count)
+		local item_ids, is_end = cursor.read_next_candidates(max_count)
+		return item_ids, is_end, false
+	end }
+end
+
+function PropertyIndex:create_postings_cursor(is_certain, match_expression)
+	--: is(is_certain, Boolean); is(match_expression, String)
+	--: returns(CandidateCursor)
+	local last_item_id = 0
+	return create_cursor(is_certain, function(max_count, callback)
+		local query = self:get_query("find_postings")
+		for_each_row(query, { match_expression, last_item_id, max_count }, function()
+			last_item_id = query:number(1) or last_item_id
+			callback(last_item_id)
+		end)
+	end)
+end
+
+-- Returns the fts5 term for a unit in the property with this name, or in any property if name_id is nil.
+local function fts_term(word_id, name_id)
+	--: is(word_id, Number); is(name_id, Optional(Number))
+	--: returns(String)
+	return name_id and ('"%dn%d"'):format(word_id, name_id) or ('"%d"'):format(word_id)
+end
+
+-- Returns a cursor for all items that have any of the units. read_word_ids(max_count): Returns the next IDs of units, or an empty list
+--   after the last.
+function PropertyIndex:create_words_cursor(name_id, read_word_ids)
+	--: is(name_id, Optional(Number)); is(read_word_ids, Function({ Number }, { List(Number) }))
+	--: returns(CandidateCursor)
+	return concatenate_cursors(function()
+		local word_ids, terms, seen = read_word_ids(WORDS_PER_QUERY), {}, {}
+		--: is(terms, List(String)); is(seen, Set(Number))
+		if #word_ids == 0 then return nil end
+		for _, word_id in ipairs(word_ids) do
+			if not seen[word_id] then
+				seen[word_id] = true
+				terms[#terms + 1] = fts_term(word_id, name_id)
+			end
+		end
+		return self:create_postings_cursor(true, table.concat(terms, " OR "))
+	end)
+end
+
+function PropertyIndex:create_prefix_word_reader(prefix)
+	--: is(prefix, String)
+	--: returns(Function({ Number }, { List(Number) }))
+	local last_word = ""
+	return function(max_count)
+		local word_ids, query = {}, self:get_query("find_words_starting_with")
+		--: is(word_ids, List(Number))
+		for_each_row(query, { sqlite_database.bytes(prefix), sqlite_database.bytes(prefix_upper_bound(prefix)), sqlite_database.bytes(last_word), max_count }, function()
+			last_word = query:text(1) or last_word
+			word_ids[#word_ids + 1] = query:number(2)
+		end)
+		return word_ids
+	end
+end
+
+-- For text that is indexed as character pairs: returns a cursor for the items that have all of its pairs.
+function PropertyIndex:create_pairs_cursor(name_id, text)
+	--: is(name_id, Optional(Number)); is(text, String)
+	--: returns(CandidateCursor)
+	local terms, is_missing, pair_count = {}, false, 0
+	--: is(terms, List(String)); is(is_missing, Boolean)
+	for_each_pair(text, true, function(pair)
+		local word_id = self:find_word_id(pair)
+		pair_count = pair_count + 1
+		if word_id then terms[#terms + 1] = fts_term(word_id, name_id) else is_missing = true end
+	end)
+	if pair_count == 0 then return self:create_words_cursor(name_id, self:create_prefix_word_reader(PAIR_PREFIX .. text)) end
+	if is_missing then return join_cursors({}) end
+	return self:create_postings_cursor(pair_count == 1, table.concat(terms, " AND "))
+end
+
+-- Returns a cursor for one piece of the search text. may_continue_left, may_continue_right: Whether the word may be longer on that side,
+--   which is the case at the start and the end of the search text.
+function PropertyIndex:create_piece_cursor(name_id, piece_type, text, may_continue_left, may_continue_right)
+	--: is(name_id, Optional(Number)); is(piece_type, String); is(text, String); is(may_continue_left, Boolean); is(may_continue_right, Boolean)
+	--: returns(CandidateCursor)
+	if piece_type == "character pairs" then return self:create_pairs_cursor(name_id, text) end
+	local function create_exact_word_reader()
+		local is_read = false
+		return function()
+			local word_id = not is_read and self:find_word_id(text) or nil
+			is_read = true
+			return { word_id }
+		end
+	end
+	if piece_type == "punctuation" then return self:create_words_cursor(name_id, create_exact_word_reader()) end
+	local read_word_ids
+	if may_continue_left then
+		local last_suffix, last_word_id = "", 0
+		read_word_ids = function(max_count)
+			local word_ids, query = {}, self:get_query(may_continue_right and "find_words_containing" or "find_words_ending_with")
+			--: is(word_ids, List(Number))
+			for_each_row(query, may_continue_right and { sqlite_database.bytes(text), sqlite_database.bytes(prefix_upper_bound(text)), sqlite_database.bytes(last_suffix), last_word_id, max_count } or { sqlite_database.bytes(text), last_word_id, max_count }, function()
+				last_suffix, last_word_id = query:text(1) or "", query:number(2) or 0
+				word_ids[#word_ids + 1] = last_word_id
+			end)
+			return word_ids
+		end
+	elseif may_continue_right then read_word_ids = self:create_prefix_word_reader(text)
+	else read_word_ids = create_exact_word_reader() end
+	return join_cursors({ self:create_words_cursor(name_id, read_word_ids), self:create_pairs_cursor(name_id, text) })
+end
+
+-- Returns cursors for a condition with case-folded texts, each of which returns all items that match. The list is empty if the index can't
+-- be used for this condition.
+function PropertyIndex:create_condition_cursors(condition)
+	--: is(condition, property.Condition)
+	--: returns(List(CandidateCursor))
+	if condition.discriminator == "not" then return {} end
+	if condition.discriminator == "any of" then
+		local cursors = {}
+		--: is(cursors, List(CandidateCursor))
+		for _, inner_condition in ipairs(condition.conditions) do
+			local inner_cursors = self:create_condition_cursors(inner_condition)
+			local cursor = inner_cursors[1]
+			if not cursor then return {} end
+			cursors[#cursors + 1] = #inner_cursors == 1 and cursor or mark_uncertain(cursor)
+		end
+		return { join_cursors(cursors) }
+	end
+	local name_id = nil
+	--: is(name_id, Optional(Number))
+	if condition.name then
+		name_id = self.get_name_id(condition.name, false)
+		if not name_id then return { join_cursors({}) } end
+	end
+	if condition.discriminator == "text has" then
+		local text, piece_cursors = condition.text, {}
+		--: is(piece_cursors, List({ piece_cursor = CandidateCursor, sort_length = Number }))
+		split_into_pieces(text, function(piece_type, piece, start_position, end_position)
+			local cursor = self:create_piece_cursor(name_id, piece_type, piece, start_position == 1, end_position == #text)
+			-- The index doesn't have the positions of units, so matches are uncertain if there are several pieces.
+			piece_cursors[#piece_cursors + 1] = { piece_cursor = #piece == #text and cursor or mark_uncertain(cursor), sort_length = piece_type == "punctuation" and 0 or #piece }
+		end)
+		-- The longest piece comes first, because it's usually the rarest, and "any of" only uses the first cursor.
+		table.sort(piece_cursors, function(first, second) return first.sort_length > second.sort_length end)
+		local cursors = {}
+		--: is(cursors, List(CandidateCursor))
+		for i, piece_cursor in ipairs(piece_cursors) do cursors[i] = piece_cursor.piece_cursor end
+		return cursors
+	end
+	if condition.discriminator == "text is" then
+		local text_prefix = sqlite_database.bytes(condition.text:sub(1, TEXT_PREFIX_BYTES))
+		local last_name_id, last_item_id = -1, 0
+		return { create_cursor(#condition.text < TEXT_PREFIX_BYTES, function(max_count, callback)
+			local named_query, any_name_query = self:get_query("find_by_text_and_name"), self:get_query("find_by_text")
+			if name_id then
+				for_each_row(named_query, { text_prefix, name_id, last_item_id, max_count }, function()
+					last_item_id = named_query:number(1) or last_item_id
+					callback(last_item_id)
+				end)
+			else
+				for_each_row(any_name_query, { text_prefix, last_name_id, last_item_id, max_count }, function()
+					last_name_id, last_item_id = any_name_query:number(1) or last_name_id, any_name_query:number(2) or last_item_id
+					callback(last_item_id)
+				end)
+			end
+		end) }
+	end
+	if condition.discriminator == "has" then
+		local last_item_id = 0
+		return { create_cursor(true, function(max_count, callback)
+			local query = self:get_query("find_by_name")
+			for_each_row(query, { name_id or 0, last_item_id, max_count }, function()
+				last_item_id = query:number(1) or last_item_id
+				callback(last_item_id)
+			end)
+		end) }
+	end
+	local amount_type, min_amount, max_amount = BOOLEAN_TYPE, 0, 0
+	if condition.discriminator == "number from to" then amount_type, min_amount, max_amount = NUMBER_TYPE, condition.min_number or -math.huge, condition.max_number or math.huge
+	elseif condition.discriminator == "time from before" then amount_type, min_amount, max_amount = TIME_TYPE, condition.from_unix_seconds or -math.huge, condition.before_unix_seconds or math.huge
+	else
+		min_amount = condition.is_true and 1 or 0
+		max_amount = min_amount
+	end
+	local cursors = {}
+	--: is(cursors, List(CandidateCursor))
+	for _, searched_name_id in ipairs(name_id and { name_id } or self.list_name_ids()) do
+		local last_amount, last_item_id = min_amount, -1
+		-- The query includes the end of the time range, which the condition excludes, so matches are uncertain.
+		cursors[#cursors + 1] = create_cursor(condition.discriminator ~= "time from before", function(max_count, callback)
+			local query = self:get_query("find_by_amount")
+			for_each_row(query, { searched_name_id, amount_type, max_amount, last_amount, last_item_id, max_count }, function()
+				last_amount, last_item_id = query:number(1) or last_amount, query:number(2) or last_item_id
+				callback(last_item_id)
 			end)
 		end)
 	end
-	if #leads == 0 then leads[1] = everything() end
-	-- Reads all leads in turn until one of them ends: that is the shortest, and it contains all matches. If there's only one, its results are checked as they arrive.
-	local given, turn, size, leader = {}, 0, FIRST, #leads == 1 and leads[1] or nil
-	--: is(given, List(List(Number))); is(leader, Optional(Lead))
-	for i = 1, #leads do given[i] = {} end
-	local waiting, at, is_end, taken, count_led, is_all = {}, 0, false, {}, 0, false
-	--: is(waiting, List(Number)); is(is_end, Boolean); is(taken, Set(Number)); is(is_all, Boolean)
-	return { go_on = function(count, ms)
-		local found, until_ms = {}, self.now_ms() + ms
-		--: is(found, List(Number))
+	return { join_cursors(cursors) }
+end
+
+-- list_unread_texts(item_id): Returns the texts of the item that haven't been read yet. Conditions that depend on them don't match. scope:
+--   nil for all items.
+function PropertyIndex:search(conditions, list_unread_texts, scope)
+	--: is(conditions, List(property.Condition)); is(list_unread_texts, Function({ Number }, { List(property.UnreadText) })); is(scope, Optional(SearchScope))
+	--: returns(PropertySearch)
+	local cursors, folded_conditions = {}, property.case_fold_conditions(conditions)
+	--: is(cursors, List(CandidateCursor))
+	for _, condition in ipairs(folded_conditions) do for _, cursor in ipairs(self:create_condition_cursors(condition)) do cursors[#cursors + 1] = cursor end end
+	if scope then cursors[#cursors + 1] = scope.scope_cursor end
+	local function create_all_items_cursor()
+		--: returns(CandidateCursor)
+		local last_item_id = 0
+		return create_cursor(true, function(max_count, callback)
+			local query = self:get_query("list_items")
+			for_each_row(query, { last_item_id, max_count }, function()
+				last_item_id = query:number(1) or last_item_id
+				callback(last_item_id)
+			end)
+		end)
+	end
+	if #cursors == 0 then cursors[1] = create_all_items_cursor() end
+	-- Reads all cursors in turn until one of them ends: it's the shortest, and it has all matches. If there's only one, its results are
+	-- checked as they arrive.
+	local item_ids_by_cursor, cursor_index, batch_size, chosen_cursor = {}, 0, INITIAL_BATCH_SIZE, #cursors == 1 and cursors[1] or nil
+	--: is(item_ids_by_cursor, List(List(Number))); is(chosen_cursor, Optional(CandidateCursor))
+	for i = 1, #cursors do item_ids_by_cursor[i] = {} end
+	local candidates, candidate_index, is_end, checked_item_ids, read_count, covers_all_items = {}, 0, false, {}, 0, false
+	--: is(candidates, List(Number)); is(is_end, Boolean); is(checked_item_ids, Set(Number)); is(covers_all_items, Boolean)
+	return { find_next_item_ids = function(max_count, max_ms)
+		local matched_item_ids, until_ms = {}, self.now_ms() + max_ms
+		--: is(matched_item_ids, List(Number))
 		repeat
-			at = at + 1
-			local n = waiting[at]
-			if n then
-				if not taken[n] then
-					taken[n] = true
-					if within and not within.has(n) then continue end
+			candidate_index = candidate_index + 1
+			local item_id = candidates[candidate_index]
+			if item_id then
+				if not checked_item_ids[item_id] then
+					checked_item_ids[item_id] = true
+					if scope and not scope.contains_item(item_id) then continue end
 					-- Conditions that depend on an unread text don't match, not even "not". The caller reports how many texts are unread.
-					local known = self:record(n)
-					if known and property.fits_folded(known, wanted, unread_of(n)) then found[#found + 1] = n end
+					local folded_properties = self:read_record(item_id)
+					if folded_properties and property.matches_case_folded_conditions(folded_properties, folded_conditions, list_unread_texts(item_id)) then matched_item_ids[#matched_item_ids + 1] = item_id end
 				end
-			elseif is_end then return found, true
+			elseif is_end then return matched_item_ids, true
 			else
-				waiting, at = {}, 0
-				if leader then
-					waiting, is_end = leader.next(FIRST)
-					count_led = count_led + #waiting
-					-- The lists for a single letter can be longer in total than the list of all things. `taken` prevents duplicates after switching.
-					if not is_all and count_led > MANY and not is_end then
-						local all = self:query("count_all")
-						if all:read_first_row({}) and count_led > (all:number(1) or 0) then leader, is_all = everything(), true end
-						count_led = 0
+				candidates, candidate_index = {}, 0
+				if chosen_cursor then
+					candidates, is_end = chosen_cursor.read_next_candidates(INITIAL_BATCH_SIZE)
+					read_count = read_count + #candidates
+					-- The candidates for a single letter can be more in total than all items, because of repetitions. checked_item_ids
+					-- prevents duplicates after switching.
+					if not covers_all_items and read_count > MIN_COUNT_BEFORE_COMPARISON and not is_end then
+						local count_query = self:get_query("count_items")
+						if count_query:read_first_row({}) and read_count > (count_query:number(1) or 0) then chosen_cursor, covers_all_items = create_all_items_cursor(), true end
+						read_count = 0
 					end
 				else
-					turn = turn + 1
-					if turn > #leads then turn, size = 1, size * 2 end
-					local lead, own = leads[turn], given[turn]
-					if lead and own then
-						local some, was_last = lead.next(size)
-						for _, one in ipairs(some) do own[#own + 1] = one end
-						if was_last then waiting, is_end, given = own, true, {} end
+					cursor_index = cursor_index + 1
+					if cursor_index > #cursors then cursor_index, batch_size = 1, batch_size * 2 end
+					local cursor, cursor_item_ids = cursors[cursor_index], item_ids_by_cursor[cursor_index]
+					if cursor and cursor_item_ids then
+						local item_ids, is_cursor_end = cursor.read_next_candidates(batch_size)
+						for _, candidate_id in ipairs(item_ids) do cursor_item_ids[#cursor_item_ids + 1] = candidate_id end
+						if is_cursor_end then candidates, is_end, item_ids_by_cursor = cursor_item_ids, true, {} end
 					end
 				end
 			end
-		until #found >= count or self.now_ms() > until_ms
-		return found, false
+		until #matched_item_ids >= max_count or self.now_ms() > until_ms
+		return matched_item_ids, false
 	end }
 end
 
-function Values:count(name)
-	--: is(name, Number)
+-- Returns the number of items that have a true boolean property with this name.
+function PropertyIndex:count_true_values(name_id)
+	--: is(name_id, Number)
 	--: returns(Number)
-	local own = self:query("count_so")
-	return own:read_first_row({ name }) and own:number(1) or 0
+	local query = self:get_query("count_true_values")
+	return query:read_first_row({ name_id }) and query:number(1) or 0
 end
 
 

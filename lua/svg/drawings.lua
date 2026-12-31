@@ -12,7 +12,7 @@ local texts = require("svg.text_layout")
 --: Options = { fonts = letters.FontProvider, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
 
 -- What the process may have: addresses, shared memory, and the time for one question (ms). Nothing that is meant to be seen needs as much.
-local LIMITS, STEP_MS = { memory = 2 ^ 31, file = 2 ^ 27, compiles = true }, 20000 --: is(LIMITS, processes.Limits)
+local LIMITS, STEP_MS = { max_memory_bytes = 2 ^ 31, max_shared_memory_bytes = 2 ^ 27, allows_jit = true }, 20000 --: is(LIMITS, processes.SandboxLimits)
 -- For how long texts are shaped until the program can do something else (ms).
 local SLICE = 4
 -- Pictures in one are read no larger than this, and all of them have so many bytes at most.

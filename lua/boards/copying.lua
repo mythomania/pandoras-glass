@@ -26,18 +26,18 @@ M.TYPE = "application/x-pdog-board"
 -- In units of the board: what a card is larger than the text in it.
 local CARD_EDGE = 32
 
-local kind = board_codec.Board(carried.DATA)
+local kind = board_codec.Board(carried.DATA_ONLY_ENDPOINT)
 
 function M.write(board)
 	--: is(board, Board)
 	--: returns(String)
-	return saved_board.write_text(json.read_any(kind.write(board, "")) or error("what was just written can be read", 0))
+	return saved_board.write_text(json.parse_surrogateescape(kind.write(board, "")) or error("what was just written can be read", 0))
 end
 
 function M.read(text)
 	--: is(text, String)
 	--: returns(Optional(Board))
-	local worked, board = pcall(function() return kind.read(saved_board.from_saved(json.read(text) or error("no JSON", 0))) end)
+	local worked, board = pcall(function() return kind.read(saved_board.from_saved(json.parse(text) or error("no JSON", 0))) end)
 	if not worked then board = nil end
 	return board
 end

@@ -43,7 +43,7 @@ end
 function M.action_of(id)
 	--: is(id, String)
 	--: returns(String)
-	local own, has = given.read(id)
+	local own, has = given.parse(id)
 	return own and has and own.id or id
 end
 
@@ -53,7 +53,7 @@ function M.named(keys, pointer)
 	local out = {} --: is(out, Keys)
 	for id, own in pairs(keys) do out[id] = own end
 	for id in pairs(pointer) do
-		local _, has = given.read(id)
+		local _, has = given.parse(id)
 		if has and not out[id] then out[id] = {} end
 	end
 	return out
@@ -69,8 +69,8 @@ function M.with_own(defaults, own, is_action)
 	for _, id in ipairs(ids) do
 		local is_free = true
 		for _, key in ipairs(own[id] or {}) do is_free = is_free and is_free_in_text(key) end
-		local with, has = given.read(id)
-		out[#out + 1] = { id = id, scope = SCOPE, keys = {}, in_text = is_free, command_id = with and has and with.id or nil, args = with and has and with.args or nil }
+		local with, has = given.parse(id)
+		out[#out + 1] = { id = id, scope = SCOPE, keys = {}, in_text = is_free, command_id = with and has and with.id or nil, args = with and has and with.preset_arguments or nil }
 	end
 	return out
 end

@@ -2,7 +2,7 @@
 --
 --   media(shared, architecture, folder, fonts, unix_time) -> { open_picture, read_picture, write_pictures, start_converter, open_film, problem_with_films }, as in computer.platform_interface. problem_with_films() -> why there can't be any, for people, or nil; sound alone can always be played
 --     shared: video.video's options without `libraries`; folder: where libraries that were fetched are, or nil; fonts: of the system, as text.fonts has them, for texts in drawings; unix_time: as linux.system has it
-local companions = require("worker_process")
+local worker_processes = require("worker_process")
 local converting_companion = require("image.conversion_worker")
 local films = require("video.video")
 local flattened_reading = require("image.flattened_reading")
@@ -32,7 +32,7 @@ return function(shared, architecture, folder, fonts, unix_time)
 		library = picture_libraries.create_library_finder({ files = shared.files, root = shared.root, architecture = architecture, folder = folder }) })
 	-- names: of the variables that go into `how`, separated by spaces.
 	local function start_converter(start, quality, how, names, getenv)
-		--: is(start, companions.StartWorkerProcess); is(quality, Optional(Number)); is(how, converting_companion.CompanionPlaces); is(names, String); is(getenv, Function({ String }, { Optional(String) }))
+		--: is(start, worker_processes.StartWorkerProcess); is(quality, Optional(Number)); is(how, converting_companion.CompanionPlaces); is(names, String); is(getenv, Function({ String }, { Optional(String) }))
 		--: returns(Optional(streams.Stream), Optional(String))
 		for name in names:gmatch("%S+") do how.font_variables[name] = getenv(name) end
 		return start("image/conversion_process_start.lua", converting_companion.create_worker_arguments(quality, how))

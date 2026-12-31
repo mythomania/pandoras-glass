@@ -33,7 +33,7 @@
 --   source.place_here: a place_of for links that begin with "#", to the same part
 --   source.where(place, at_byte) -> the part, a place in the source and the Piece that a text that is put there belongs to, or nil
 local documents = require("documents.document")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local results = require("results")
 
 local M = {}
@@ -545,7 +545,7 @@ function M.document(tools, format, language, held)
 		end
 		return held.pack(new_parts, changed, function(packed)
 			if packed.discriminator ~= "done" then return told(packed) end
-			told(results.with_losses(M.document(tools, format, language, { content = packed.value, part_texts = new_parts, parsed_document = again, pack = held.pack, finish = held.finish, is_text = held.is_text }), losses))
+			told(results.success_with_data_losses(M.document(tools, format, language, { content = packed.value, part_texts = new_parts, parsed_document = again, pack = held.pack, finish = held.finish, is_text = held.is_text }), losses))
 		end)
 	end
 
@@ -624,7 +624,7 @@ function M.place_here(part, address)
 	--: returns(Optional(Number), Optional(String))
 	local name = address:match("^#(.+)$")
 	if not name then return nil, nil end
-	return part, percent.decoded(name)
+	return part, percent.decode(name)
 end
 function M.pack_text(tools)
 	--: is(tools, results.EventLoop)

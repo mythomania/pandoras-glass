@@ -26,7 +26,7 @@ local results = require("results")
 local tasks = require("schedules.task")
 local words = require("commands.argument_list")
 
---: Options = { tools = results.EventLoop, folder = folders.Folder, name = String, user_name = String, has_users = Boolean, zone = local_times.Zone, zone_named = Optional(Function({ String }, { Optional(local_times.Zone) })), shell = commands.Program, place = places.Place, log = Optional(logs.Log) }
+--: Options = { tools = results.EventLoop, folder = folders.Folder, name = String, user_name = String, has_users = Boolean, zone = local_times.Zone, zone_named = Optional(Function({ String }, { Optional(local_times.Zone) })), shell = commands.Program, place = places.PathCapability, log = Optional(logs.Log) }
 -- index: which of the lines that are alike
 --: Line = { text = String, index = Number }
 
@@ -167,18 +167,18 @@ return function(options)
 		local wanted_shell = (environment.SHELL or "/bin/sh"):match("[^/]*$") or ""
 		local noting = can_write and log ~= nil and is_logged and (SHELLS[wanted_shell] or reports) and { is_noted = reports, plan_change = function(whether, told)
 			--: is(whether, Boolean)
-			--: is(told, results.ResultCallback(plans.Plan))
-			local plan = { changes = {}, losses = {}, unknowns = {}, download_bytes = nil, carry_out = plans.once(tools, function(hear) return results.deliver_later(tools, hear, results.success_without_value) end), discard = nil } --: is(plan, plans.Plan)
+			--: is(told, results.ResultCallback(plans.ChangePlan))
+			local plan = { changes = {}, irreversible_losses = {}, unknown_effects = {}, download_size_bytes = nil, apply_changes = plans.create_single_use_apply(tools, function(hear) return results.deliver_later(tools, hear, results.success_without_value) end), discard = nil } --: is(plan, plans.ChangePlan)
 			if whether ~= reports then
 				local to = (is_held and HELD or "") .. plain:sub(1, #plain - #command) .. (whether and REPORT .. command or command:sub(#REPORT + 1))
-				plan.changes[1] = { discriminator = "changes", label = "a line in the crontab " .. options.name, previous_value = line.text, new_value = to, waits_for_restart = false }
+				plan.changes[1] = { discriminator = "changes", label = "a line in the crontab " .. options.name, previous_value = line.text, new_value = to, requires_restart = false }
 				if whether then
-					plan.unknowns[1] = "whether cron finds the program `logger`: without it nothing is noted"
+					plan.unknown_effects[1] = "whether cron finds the program `logger`: without it nothing is noted"
 					if name_of_it:find("%f[%w_]exec%f[^%w_]") or name_of_it:find("%f[%w_]trap%f[^%w_]") then
-						plan.unknowns[2] = "whether the end is noted: the command has `exec` or `trap` in it, which can keep the shell from doing it"
+						plan.unknown_effects[2] = "whether the end is noted: the command has `exec` or `trap` in it, which can keep the shell from doing it"
 					end
 				end
-				plan.carry_out = plans.once(tools, changing(to, line.text))
+				plan.apply_changes = plans.create_single_use_apply(tools, changing(to, line.text))
 			end
 			return results.deliver_later(tools, told, results.success(plan))
 		end } or nil
@@ -223,14 +223,14 @@ return function(options)
 			if wanted ~= shell.name then return results.deliver_later(tools, told, results.failed("it needs the shell " .. wanted)) end
 			local list = {} --: is(list, List(String))
 			for name, value in pairs(environment) do list[#list + 1] = name .. "=" .. value end
-			local own, why, refusal = shell:run(words.call(shell.name, {}, { words.raw("-c"), words.raw(name_of_it) }), { directory = options.place, environment = list, input = input ~= nil, network = nil, notes_files = nil }, { output = nil, on_stderr = nil, on_exit = function() end })
+			local own, why, refusal = shell:run(words.create_call(shell.name, {}, { words.create_raw_argument("-c"), words.create_raw_argument(name_of_it) }), { process_working_directory = options.place, environment = list, accepts_input = input ~= nil, allows_network = nil, records_file_changes = nil }, { on_output = nil, on_stderr = nil, on_exit = function() end })
 			if own and input then
 				own:write(input .. "\n")
 				own:finish_input()
 			end
 			local reason = why or "it can't be started"
 			if own then return results.deliver_later(tools, told, results.success_without_value) end
-			if refusal == "not_now" then return results.deliver_later(tools, told, { discriminator = "not now", error_message = reason, again_in_ms = nil }) end
+			if refusal == "not_now" then return results.deliver_later(tools, told, { discriminator = "not now", error_message = reason, retry_after_ms = nil }) end
 			return results.deliver_later(tools, told, results.failed(reason))
 		end, holding = can_write and { is_held = is_held, hold = changing(HELD .. plain, nil), let_go = changing(plain, nil) } or nil, noting_ends = noting }
 		--: is(task, tasks.Task)

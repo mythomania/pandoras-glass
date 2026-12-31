@@ -134,7 +134,7 @@ function M.command(speech, name, arguments)
 			for _, word in ipairs(words) do
 				if word:find("[%z\r\n]") then error(one.name .. ": a line can't go on", 0) end
 				-- Only the last one can have spaces, or be nothing (section 2.3.1).
-				if (word:find(" ", 1, true) or word == "" or word:sub(1, 1) == ":" or one.mark == "," and word:find(",", 1, true)) and (i < last or one.mark ~= "") then error(one.name .. ": can't be " .. json.write(word), 0) end
+				if (word:find(" ", 1, true) or word == "" or word:sub(1, 1) == ":" or one.mark == "," and word:find(",", 1, true)) and (i < last or one.mark ~= "") then error(one.name .. ": can't be " .. json.serialize(word), 0) end
 			end
 			local text = table.concat(words, one.mark)
 			parts[#parts + 1] = (text == "" or text:find(" ", 1, true) and one.mark ~= " " or text:sub(1, 1) == ":") and ":" .. text or text

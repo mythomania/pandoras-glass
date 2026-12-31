@@ -5,13 +5,13 @@ local call_observer = require("call_observer")
 local property = require("search.property")
 local property_observer = require("search.property_observer")
 
---: Place = OneOf("Attachment.read", "Mail.subject", "MailContent.html", "MailContent.text", "NewAttachment.content", "NewMail.html", "NewMail.subject", "NewMail.text", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read")
---: NewAttachment = { name = String, content_type = String, content = call_observer.Content }
---: MailContent = { text = Optional(call_observer.Content), html = Optional(call_observer.Content), attachments = List(mail.Attachment) }
---: Mail = { key = String, sender = Optional(mail.Person), recipients = List(mail.Person), copy_recipients = List(mail.Person), hidden_recipients = List(mail.Person), subject = call_observer.Content, reference = Optional(mail.Reference), arrived_at_unix_seconds = Number, is_read = Boolean, is_flagged = Optional(Boolean), labels = List(String), read = Function({ results.ResultCallback(mail.MailContent) }, { results.Operation }), mark_as_read = Function({ results.ResultCallback(mail.Mail) }, { results.Operation }), mark_as_unread = Function({ results.ResultCallback(mail.Mail) }, { results.Operation }), mark_as_flagged = Optional(Function({ results.ResultCallback(mail.Mail) }, { results.Operation })), mark_as_unflagged = Optional(Function({ results.ResultCallback(mail.Mail) }, { results.Operation })), set_labels = Optional(Function({ List(String), results.ResultCallback(mail.Mail) }, { results.Operation })), move_to = Optional(Function({ mail.Mailbox, results.ResultCallback(results.NoValue) }, { results.Operation })), move_to_trash = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), remove_for_good = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), draft = Optional(mail.Draft) }
---: NewMail = { recipients = List(mail.Person), copy_recipients = List(mail.Person), hidden_recipients = List(mail.Person), subject = call_observer.Content, text = call_observer.Content, html = Optional(call_observer.Content), attachments = List(NewAttachment), replies_to = Optional(mail.Reference) }
+--: Place = OneOf("Attachment.read", "Mail.subject", "MailContent.html", "MailContent.text", "NewAttachment.content", "NewMail.html", "NewMail.subject", "NewMail.text", "TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read")
+--: NewAttachment = { name = String, content_type = String, content = call_observer.ObservedContent }
+--: MailContent = { text = Optional(call_observer.ObservedContent), html = Optional(call_observer.ObservedContent), attachments = List(mail.Attachment) }
+--: Mail = { key = String, sender = Optional(mail.Person), recipients = List(mail.Person), copy_recipients = List(mail.Person), hidden_recipients = List(mail.Person), subject = call_observer.ObservedContent, reference = Optional(mail.Reference), arrived_at_unix_seconds = Number, is_read = Boolean, is_flagged = Optional(Boolean), labels = List(String), read = Function({ results.ResultCallback(mail.MailContent) }, { results.Operation }), mark_as_read = Function({ results.ResultCallback(mail.Mail) }, { results.Operation }), mark_as_unread = Function({ results.ResultCallback(mail.Mail) }, { results.Operation }), mark_as_flagged = Optional(Function({ results.ResultCallback(mail.Mail) }, { results.Operation })), mark_as_unflagged = Optional(Function({ results.ResultCallback(mail.Mail) }, { results.Operation })), set_labels = Optional(Function({ List(String), results.ResultCallback(mail.Mail) }, { results.Operation })), move_to = Optional(Function({ mail.Mailbox, results.ResultCallback(results.NoValue) }, { results.Operation })), move_to_trash = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), remove_for_good = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), draft = Optional(mail.Draft) }
+--: NewMail = { recipients = List(mail.Person), copy_recipients = List(mail.Person), hidden_recipients = List(mail.Person), subject = call_observer.ObservedContent, text = call_observer.ObservedContent, html = Optional(call_observer.ObservedContent), attachments = List(NewAttachment), replies_to = Optional(mail.Reference) }
 --: SentCopy = { mail = NewMail, sent = mail.SentMail }
---: Attachment_read = { does = "mail.Attachment.read", on = mail.Attachment, result = Optional(results.Result(call_observer.Content)) }
+--: Attachment_read = { does = "mail.Attachment.read", on = mail.Attachment, result = Optional(results.Result(call_observer.ObservedContent)) }
 --: Mail_read = { does = "mail.Mail.read", on = Mail, result = Optional(results.Result(MailContent)) }
 --: Mail_mark_as_read = { does = "mail.Mail.mark_as_read", on = Mail, result = Optional(results.Result(Mail)) }
 --: Mail_mark_as_unread = { does = "mail.Mail.mark_as_unread", on = Mail, result = Optional(results.Result(Mail)) }
@@ -81,7 +81,7 @@ end
 function texts.Person(value)
 	--: is(value, mail.Person)
 	--: returns(String)
-	return call_observer.fields("Person", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("address", call_observer.quoted(value.address)))
+	return call_observer.format_record("Person", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("address", call_observer.quote_text(value.address)))
 end
 
 function kinds.Attachment(watcher)
@@ -103,7 +103,7 @@ function kinds.Attachment(watcher)
 			name = value.name,
 			content_type = value.content_type,
 			size_bytes = value.size_bytes,
-			read = call_observer.wrap_async_function(own_read, call_observer.content(keeps(watcher, "Attachment.read")), watcher.began, function(result)
+			read = call_observer.wrap_async_function(own_read, call_observer.create_content_wrapper(keeps(watcher, "Attachment.read")), watcher.began, function(result)
 				local call = { does = "mail.Attachment.read", on = on(), result = result } --: is(call, Attachment_read)
 				return call
 			end),
@@ -117,7 +117,7 @@ end
 function texts.Attachment(value)
 	--: is(value, mail.Attachment)
 	--: returns(String)
-	return call_observer.fields("Attachment", call_observer.field("key", call_observer.quoted(value.key)) .. call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("content_type", call_observer.quoted(value.content_type)) .. call_observer.field("size_bytes", call_observer.number_text(value.size_bytes)))
+	return call_observer.format_record("Attachment", call_observer.format_field("key", call_observer.quote_text(value.key)) .. call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("content_type", call_observer.quote_text(value.content_type)) .. call_observer.format_field("size_bytes", call_observer.text_from_number(value.size_bytes)))
 end
 function walks.Attachment(value, visitor)
 	--: is(value, mail.Attachment)
@@ -133,7 +133,7 @@ function kinds.NewAttachment(watcher)
 	local function create_observed_value(value)
 		--: is(value, mail.NewAttachment)
 		--: returns(NewAttachment)
-		local own = { name = value.name, content_type = value.content_type, content = call_observer.content(keeps(watcher, "NewAttachment.content")).create_observed_value(value.content) } --: is(own, NewAttachment)
+		local own = { name = value.name, content_type = value.content_type, content = call_observer.create_content_wrapper(keeps(watcher, "NewAttachment.content")).create_observed_value(value.content) } --: is(own, NewAttachment)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -141,7 +141,7 @@ end
 function texts.NewAttachment(value)
 	--: is(value, NewAttachment)
 	--: returns(String)
-	return call_observer.fields("NewAttachment", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("content_type", call_observer.quoted(value.content_type)) .. call_observer.field("content", call_observer.content_text(value.content)))
+	return call_observer.format_record("NewAttachment", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("content_type", call_observer.quote_text(value.content_type)) .. call_observer.format_field("content", call_observer.text_from_content(value.content)))
 end
 
 function kinds.MailContent(watcher)
@@ -150,13 +150,13 @@ function kinds.MailContent(watcher)
 	local function create_observed_value(value)
 		--: is(value, mail.MailContent)
 		--: returns(MailContent)
-		local own = { text = call_observer.optional(call_observer.content(keeps(watcher, "MailContent.text"))).create_observed_value(value.text), html = call_observer.optional(call_observer.content(keeps(watcher, "MailContent.html"))).create_observed_value(value.html), attachments = value.attachments } --: is(own, MailContent)
+		local own = { text = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "MailContent.text"))).create_observed_value(value.text), html = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "MailContent.html"))).create_observed_value(value.html), attachments = value.attachments } --: is(own, MailContent)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, mail.MailContent)
 		--: returns(mail.MailContent)
-		return { text = value.text, html = value.html, attachments = call_observer.list(kinds.Attachment(watcher)).unwrap(value.attachments) }
+		return { text = value.text, html = value.html, attachments = call_observer.create_list_wrapper(kinds.Attachment(watcher)).unwrap(value.attachments) }
 	end
 	local function wrap(value)
 		--: is(value, mail.MailContent)
@@ -164,7 +164,7 @@ function kinds.MailContent(watcher)
 		return {
 			text = value.text,
 			html = value.html,
-			attachments = call_observer.list(kinds.Attachment(watcher)).wrap(value.attachments),
+			attachments = call_observer.create_list_wrapper(kinds.Attachment(watcher)).wrap(value.attachments),
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -172,7 +172,7 @@ end
 function texts.MailContent(value)
 	--: is(value, MailContent)
 	--: returns(String)
-	return call_observer.fields("MailContent", call_observer.field("text", call_observer.optional_text(call_observer.content_text)(value.text)) .. call_observer.field("html", call_observer.optional_text(call_observer.content_text)(value.html)) .. call_observer.field("attachments", call_observer.list_text(texts.Attachment)(value.attachments)))
+	return call_observer.format_record("MailContent", call_observer.format_field("text", call_observer.create_optional_formatter(call_observer.text_from_content)(value.text)) .. call_observer.format_field("html", call_observer.create_optional_formatter(call_observer.text_from_content)(value.html)) .. call_observer.format_field("attachments", call_observer.create_list_formatter(texts.Attachment)(value.attachments)))
 end
 function walks.MailContent(value, visitor)
 	--: is(value, MailContent)
@@ -189,7 +189,7 @@ end
 function texts.Reference(value)
 	--: is(value, mail.Reference)
 	--: returns(String)
-	return call_observer.fields("Reference", call_observer.field("message_id", call_observer.quoted(value.message_id)) .. call_observer.field("earlier_message_ids", call_observer.list_text(call_observer.quoted)(value.earlier_message_ids)))
+	return call_observer.format_record("Reference", call_observer.format_field("message_id", call_observer.quote_text(value.message_id)) .. call_observer.format_field("earlier_message_ids", call_observer.create_list_formatter(call_observer.quote_text)(value.earlier_message_ids)))
 end
 
 function kinds.Mail(watcher)
@@ -198,7 +198,7 @@ function kinds.Mail(watcher)
 	local function create_observed_value(value)
 		--: is(value, mail.Mail)
 		--: returns(Mail)
-		local own = { key = value.key, sender = value.sender, recipients = value.recipients, copy_recipients = value.copy_recipients, hidden_recipients = value.hidden_recipients, subject = call_observer.content(keeps(watcher, "Mail.subject")).create_observed_value(value.subject), reference = value.reference, arrived_at_unix_seconds = value.arrived_at_unix_seconds, is_read = value.is_read, is_flagged = value.is_flagged, labels = value.labels, read = value.read, mark_as_read = value.mark_as_read, mark_as_unread = value.mark_as_unread, mark_as_flagged = value.mark_as_flagged, mark_as_unflagged = value.mark_as_unflagged, set_labels = value.set_labels, move_to = value.move_to, move_to_trash = value.move_to_trash, remove_for_good = value.remove_for_good, draft = value.draft } --: is(own, Mail)
+		local own = { key = value.key, sender = value.sender, recipients = value.recipients, copy_recipients = value.copy_recipients, hidden_recipients = value.hidden_recipients, subject = call_observer.create_content_wrapper(keeps(watcher, "Mail.subject")).create_observed_value(value.subject), reference = value.reference, arrived_at_unix_seconds = value.arrived_at_unix_seconds, is_read = value.is_read, is_flagged = value.is_flagged, labels = value.labels, read = value.read, mark_as_read = value.mark_as_read, mark_as_unread = value.mark_as_unread, mark_as_flagged = value.mark_as_flagged, mark_as_unflagged = value.mark_as_unflagged, set_labels = value.set_labels, move_to = value.move_to, move_to_trash = value.move_to_trash, remove_for_good = value.remove_for_good, draft = value.draft } --: is(own, Mail)
 		if keeps(watcher, "Mail.subject") then Mail_whole[own] = value end
 		return own
 	end
@@ -254,28 +254,28 @@ function kinds.Mail(watcher)
 				return call
 			end) or nil,
 			set_labels = own_set_labels and function(given, told)
-			local given_noted = call_observer.list(call_observer.text).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_set_labels(call_observer.list(call_observer.text).unwrap(given), own_told) end, kinds.Mail(watcher), watcher.began, function(result)
+			local given_noted = call_observer.create_list_wrapper(call_observer.text_wrapper).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_set_labels(call_observer.create_list_wrapper(call_observer.text_wrapper).unwrap(given), own_told) end, kinds.Mail(watcher), watcher.began, function(result)
 				local call = { does = "mail.Mail.set_labels", on = on(), given = given_noted, result = result } --: is(call, Mail_set_labels)
 				return call
 			end)(told)
 		end or nil,
 			move_to = own_move_to and function(given, told)
 			local given_noted = kinds.Mailbox(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_move_to(kinds.Mailbox(watcher).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_move_to(kinds.Mailbox(watcher).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "mail.Mail.move_to", on = on(), given = given_noted, result = result } --: is(call, Mail_move_to)
 				return call
 			end)(told)
 		end or nil,
-			move_to_trash = own_move_to_trash and call_observer.wrap_async_function(own_move_to_trash, call_observer.no_value, watcher.began, function(result)
+			move_to_trash = own_move_to_trash and call_observer.wrap_async_function(own_move_to_trash, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "mail.Mail.move_to_trash", on = on(), result = result } --: is(call, Mail_move_to_trash)
 				return call
 			end) or nil,
-			remove_for_good = own_remove_for_good and call_observer.wrap_async_function(own_remove_for_good, call_observer.no_value, watcher.began, function(result)
+			remove_for_good = own_remove_for_good and call_observer.wrap_async_function(own_remove_for_good, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "mail.Mail.remove_for_good", on = on(), result = result } --: is(call, Mail_remove_for_good)
 				return call
 			end) or nil,
-			draft = call_observer.optional(kinds.Draft(watcher)).wrap(value.draft),
+			draft = call_observer.create_optional_wrapper(kinds.Draft(watcher)).wrap(value.draft),
 		} --: is(wrapped, mail.Mail)
 		kept[1] = wrapped
 		Mail_originals[wrapped] = value
@@ -286,7 +286,7 @@ end
 function texts.Mail(value)
 	--: is(value, Mail)
 	--: returns(String)
-	return call_observer.fields("Mail", call_observer.field("key", call_observer.quoted(value.key)) .. call_observer.field("sender", call_observer.optional_text(texts.Person)(value.sender)) .. call_observer.field("recipients", call_observer.list_text(texts.Person)(value.recipients)) .. call_observer.field("copy_recipients", call_observer.list_text(texts.Person)(value.copy_recipients)) .. call_observer.field("hidden_recipients", call_observer.list_text(texts.Person)(value.hidden_recipients)) .. call_observer.field("subject", call_observer.content_text(value.subject)) .. call_observer.field("reference", call_observer.optional_text(texts.Reference)(value.reference)) .. call_observer.field("arrived_at_unix_seconds", call_observer.number_text(value.arrived_at_unix_seconds)) .. call_observer.field("is_read", call_observer.boolean_text(value.is_read)) .. call_observer.field("is_flagged", call_observer.optional_text(call_observer.boolean_text)(value.is_flagged)) .. call_observer.field("labels", call_observer.list_text(call_observer.quoted)(value.labels)) .. call_observer.field("draft", call_observer.optional_text(texts.Draft)(value.draft)))
+	return call_observer.format_record("Mail", call_observer.format_field("key", call_observer.quote_text(value.key)) .. call_observer.format_field("sender", call_observer.create_optional_formatter(texts.Person)(value.sender)) .. call_observer.format_field("recipients", call_observer.create_list_formatter(texts.Person)(value.recipients)) .. call_observer.format_field("copy_recipients", call_observer.create_list_formatter(texts.Person)(value.copy_recipients)) .. call_observer.format_field("hidden_recipients", call_observer.create_list_formatter(texts.Person)(value.hidden_recipients)) .. call_observer.format_field("subject", call_observer.text_from_content(value.subject)) .. call_observer.format_field("reference", call_observer.create_optional_formatter(texts.Reference)(value.reference)) .. call_observer.format_field("arrived_at_unix_seconds", call_observer.text_from_number(value.arrived_at_unix_seconds)) .. call_observer.format_field("is_read", call_observer.text_from_boolean(value.is_read)) .. call_observer.format_field("is_flagged", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_flagged)) .. call_observer.format_field("labels", call_observer.create_list_formatter(call_observer.quote_text)(value.labels)) .. call_observer.format_field("draft", call_observer.create_optional_formatter(texts.Draft)(value.draft)))
 end
 function walks.Mail(value, visitor)
 	--: is(value, Mail)
@@ -313,13 +313,13 @@ function kinds.Draft(watcher)
 		local kept = {} --: is(kept, List(mail.Draft))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			read = call_observer.wrap_async_function(own_read, call_observer.with_losses(kinds.NewMail(watcher)), watcher.began, function(result)
+			read = call_observer.wrap_async_function(own_read, call_observer.create_data_losses_wrapper(kinds.NewMail(watcher)), watcher.began, function(result)
 				local call = { does = "mail.Draft.read", on = on(), result = result } --: is(call, Draft_read)
 				return call
 			end),
 			replace = own_replace and function(given, told)
 			local given_noted = kinds.NewMail(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_replace(kinds.NewMail(watcher).unwrap(given), own_told) end, call_observer.with_losses(kinds.Mail(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_replace(kinds.NewMail(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(kinds.Mail(watcher)), watcher.began, function(result)
 				local call = { does = "mail.Draft.replace", on = on(), given = given_noted, result = result } --: is(call, Draft_replace)
 				return call
 			end)(told)
@@ -350,7 +350,7 @@ function kinds.NewMail(watcher)
 	local function create_observed_value(value)
 		--: is(value, mail.NewMail)
 		--: returns(NewMail)
-		local own = { recipients = value.recipients, copy_recipients = value.copy_recipients, hidden_recipients = value.hidden_recipients, subject = call_observer.content(keeps(watcher, "NewMail.subject")).create_observed_value(value.subject), text = call_observer.content(keeps(watcher, "NewMail.text")).create_observed_value(value.text), html = call_observer.optional(call_observer.content(keeps(watcher, "NewMail.html"))).create_observed_value(value.html), attachments = call_observer.list(kinds.NewAttachment(watcher)).create_observed_value(value.attachments), replies_to = value.replies_to } --: is(own, NewMail)
+		local own = { recipients = value.recipients, copy_recipients = value.copy_recipients, hidden_recipients = value.hidden_recipients, subject = call_observer.create_content_wrapper(keeps(watcher, "NewMail.subject")).create_observed_value(value.subject), text = call_observer.create_content_wrapper(keeps(watcher, "NewMail.text")).create_observed_value(value.text), html = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "NewMail.html"))).create_observed_value(value.html), attachments = call_observer.create_list_wrapper(kinds.NewAttachment(watcher)).create_observed_value(value.attachments), replies_to = value.replies_to } --: is(own, NewMail)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -358,7 +358,7 @@ end
 function texts.NewMail(value)
 	--: is(value, NewMail)
 	--: returns(String)
-	return call_observer.fields("NewMail", call_observer.field("recipients", call_observer.list_text(texts.Person)(value.recipients)) .. call_observer.field("copy_recipients", call_observer.list_text(texts.Person)(value.copy_recipients)) .. call_observer.field("hidden_recipients", call_observer.list_text(texts.Person)(value.hidden_recipients)) .. call_observer.field("subject", call_observer.content_text(value.subject)) .. call_observer.field("text", call_observer.content_text(value.text)) .. call_observer.field("html", call_observer.optional_text(call_observer.content_text)(value.html)) .. call_observer.field("attachments", call_observer.list_text(texts.NewAttachment)(value.attachments)) .. call_observer.field("replies_to", call_observer.optional_text(texts.Reference)(value.replies_to)))
+	return call_observer.format_record("NewMail", call_observer.format_field("recipients", call_observer.create_list_formatter(texts.Person)(value.recipients)) .. call_observer.format_field("copy_recipients", call_observer.create_list_formatter(texts.Person)(value.copy_recipients)) .. call_observer.format_field("hidden_recipients", call_observer.create_list_formatter(texts.Person)(value.hidden_recipients)) .. call_observer.format_field("subject", call_observer.text_from_content(value.subject)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("html", call_observer.create_optional_formatter(call_observer.text_from_content)(value.html)) .. call_observer.format_field("attachments", call_observer.create_list_formatter(texts.NewAttachment)(value.attachments)) .. call_observer.format_field("replies_to", call_observer.create_optional_formatter(texts.Reference)(value.replies_to)))
 end
 
 function kinds.MailboxUse(_)
@@ -369,7 +369,7 @@ end
 function texts.MailboxUse(value)
 	--: is(value, mail.MailboxUse)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Mailbox(watcher)
@@ -402,15 +402,15 @@ function kinds.Mailbox(watcher)
 				return call
 			end, 1),
 			find_one = function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text.unwrap(given), own_told) end, call_observer.optional(kinds.Mail(watcher)), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text_wrapper.unwrap(given), own_told) end, call_observer.create_optional_wrapper(kinds.Mail(watcher)), watcher.began, function(result)
 				local call = { does = "mail.Mailbox.find_one", on = on(), given = given_noted, result = result } --: is(call, Mailbox_find_one)
 				return call
 			end)(told)
 		end,
 			find_one_by_message_id = function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_one_by_message_id(call_observer.text.unwrap(given), own_told) end, call_observer.optional(kinds.Mail(watcher)), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_find_one_by_message_id(call_observer.text_wrapper.unwrap(given), own_told) end, call_observer.create_optional_wrapper(kinds.Mail(watcher)), watcher.began, function(result)
 				local call = { does = "mail.Mailbox.find_one_by_message_id", on = on(), given = given_noted, result = result } --: is(call, Mailbox_find_one_by_message_id)
 				return call
 			end)(told)
@@ -420,8 +420,8 @@ function kinds.Mailbox(watcher)
 				return call
 			end),
 			find_items = function(given, told)
-			local given_noted = call_observer.list(kind_property_Condition(watcher)).create_observed_value(given)
-			return call_observer.wrap_list_function(function(own_told) return own_find_items(call_observer.list(kind_property_Condition(watcher)).unwrap(given), own_told) end, kinds.Mail(watcher), watcher.began, function(part, result)
+			local given_noted = call_observer.create_list_wrapper(kind_property_Condition(watcher)).create_observed_value(given)
+			return call_observer.wrap_list_function(function(own_told) return own_find_items(call_observer.create_list_wrapper(kind_property_Condition(watcher)).unwrap(given), own_told) end, kinds.Mail(watcher), watcher.began, function(part, result)
 				local call = { does = "mail.Mailbox.find_items", on = on(), given = given_noted, part = part, result = result } --: is(call, Mailbox_find_items)
 				return call
 			end, 1)(told)
@@ -441,13 +441,13 @@ function kinds.Mailbox(watcher)
 			end)(told)
 		end or nil,
 			rename = own_rename and function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_rename(call_observer.text.unwrap(given), own_told) end, kinds.Mailbox(watcher), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_rename(call_observer.text_wrapper.unwrap(given), own_told) end, kinds.Mailbox(watcher), watcher.began, function(result)
 				local call = { does = "mail.Mailbox.rename", on = on(), given = given_noted, result = result } --: is(call, Mailbox_rename)
 				return call
 			end)(told)
 		end or nil,
-			remove_with_all_mails = own_remove_with_all_mails and call_observer.wrap_async_function(own_remove_with_all_mails, call_observer.no_value, watcher.began, function(result)
+			remove_with_all_mails = own_remove_with_all_mails and call_observer.wrap_async_function(own_remove_with_all_mails, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "mail.Mailbox.remove_with_all_mails", on = on(), result = result } --: is(call, Mailbox_remove_with_all_mails)
 				return call
 			end) or nil,
@@ -461,7 +461,7 @@ end
 function texts.Mailbox(value)
 	--: is(value, mail.Mailbox)
 	--: returns(String)
-	return call_observer.fields("Mailbox", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("is_for", texts.MailboxUse(value.is_for)))
+	return call_observer.format_record("Mailbox", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("is_for", texts.MailboxUse(value.is_for)))
 end
 function walks.Mailbox(value, visitor)
 	--: is(value, mail.Mailbox)
@@ -487,13 +487,13 @@ function kinds.MailAccount(watcher)
 		local kept = {} --: is(kept, List(mail.MailAccount))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list_mailboxes = call_observer.wrap_async_function(own_list_mailboxes, call_observer.list(kinds.Mailbox(watcher)), watcher.began, function(result)
+			list_mailboxes = call_observer.wrap_async_function(own_list_mailboxes, call_observer.create_list_wrapper(kinds.Mailbox(watcher)), watcher.began, function(result)
 				local call = { does = "mail.MailAccount.list_mailboxes", on = on(), result = result } --: is(call, MailAccount_list_mailboxes)
 				return call
 			end),
 			add_mailbox = own_add_mailbox and function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_add_mailbox(call_observer.text.unwrap(given), own_told) end, kinds.Mailbox(watcher), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_add_mailbox(call_observer.text_wrapper.unwrap(given), own_told) end, kinds.Mailbox(watcher), watcher.began, function(result)
 				local call = { does = "mail.MailAccount.add_mailbox", on = on(), given = given_noted, result = result } --: is(call, MailAccount_add_mailbox)
 				return call
 			end)(told)
@@ -526,7 +526,7 @@ end
 function texts.FailedRecipient(value)
 	--: is(value, mail.FailedRecipient)
 	--: returns(String)
-	return call_observer.fields("FailedRecipient", call_observer.field("person", texts.Person(value.person)) .. call_observer.field("error_message", call_observer.quoted(value.error_message)))
+	return call_observer.format_record("FailedRecipient", call_observer.format_field("person", texts.Person(value.person)) .. call_observer.format_field("error_message", call_observer.quote_text(value.error_message)))
 end
 
 function kinds.SentMail(_)
@@ -537,7 +537,7 @@ end
 function texts.SentMail(value)
 	--: is(value, mail.SentMail)
 	--: returns(String)
-	return call_observer.fields("SentMail", call_observer.field("not_sent_to", call_observer.list_text(texts.FailedRecipient)(value.not_sent_to)) .. call_observer.field("reference", call_observer.optional_text(texts.Reference)(value.reference)) .. call_observer.field("sent_at_unix_seconds", call_observer.number_text(value.sent_at_unix_seconds)))
+	return call_observer.format_record("SentMail", call_observer.format_field("not_sent_to", call_observer.create_list_formatter(texts.FailedRecipient)(value.not_sent_to)) .. call_observer.format_field("reference", call_observer.create_optional_formatter(texts.Reference)(value.reference)) .. call_observer.format_field("sent_at_unix_seconds", call_observer.text_from_number(value.sent_at_unix_seconds)))
 end
 
 function kinds.SentCopy(watcher)
@@ -554,7 +554,7 @@ end
 function texts.SentCopy(value)
 	--: is(value, SentCopy)
 	--: returns(String)
-	return call_observer.fields("SentCopy", call_observer.field("mail", texts.NewMail(value.mail)) .. call_observer.field("sent", texts.SentMail(value.sent)))
+	return call_observer.format_record("SentCopy", call_observer.format_field("mail", texts.NewMail(value.mail)) .. call_observer.format_field("sent", texts.SentMail(value.sent)))
 end
 
 function kinds.MailSender(watcher)
@@ -684,10 +684,10 @@ function M.visit(call, visitor)
 		walks.Draft(call.on, visitor)
 	elseif call.does == "mail.Draft.replace" then
 		walks.Draft(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_losses(walks.Mail))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_with_data_losses(walks.Mail))(call.result, visitor)
 	elseif call.does == "mail.Mailbox.list_mails" then
 		walks.Mailbox(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_some(walks.Mail))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_list_page(walks.Mail))(call.result, visitor)
 	elseif call.does == "mail.Mailbox.find_one" then
 		walks.Mailbox(call.on, visitor)
 		call_observer.walk_result(call_observer.walk_optional(walks.Mail))(call.result, visitor)
@@ -696,10 +696,10 @@ function M.visit(call, visitor)
 		call_observer.walk_result(call_observer.walk_optional(walks.Mail))(call.result, visitor)
 	elseif call.does == "mail.Mailbox.follow_new_mails" then
 		walks.Mailbox(call.on, visitor)
-		call_observer.walk_heard(walks.Mail)(call.heard, visitor)
+		call_observer.walk_subscription_event(walks.Mail)(call.heard, visitor)
 	elseif call.does == "mail.Mailbox.find_items" then
 		walks.Mailbox(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_some(walks.Mail))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_list_page(walks.Mail))(call.result, visitor)
 	elseif call.does == "mail.Mailbox.add_draft" then
 		walks.Mailbox(call.on, visitor)
 		call_observer.walk_result(walks.Mail)(call.result, visitor)
@@ -728,53 +728,53 @@ function M.to_text(call)
 	if call.does == "property.UnreadText.read" then
 		return property_observer.to_text(call)
 	elseif call.does == "mail.Attachment.read" then
-		return texts.Attachment(call.on) .. ": read()" .. call_observer.result_text(call_observer.content_text)(call.result)
+		return texts.Attachment(call.on) .. ": read()" .. call_observer.create_result_formatter(call_observer.text_from_content)(call.result)
 	elseif call.does == "mail.Mail.read" then
-		return texts.Mail(call.on) .. ": read()" .. call_observer.result_text(texts.MailContent)(call.result)
+		return texts.Mail(call.on) .. ": read()" .. call_observer.create_result_formatter(texts.MailContent)(call.result)
 	elseif call.does == "mail.Mail.mark_as_read" then
-		return texts.Mail(call.on) .. ": mark_as_read()" .. call_observer.result_text(texts.Mail)(call.result)
+		return texts.Mail(call.on) .. ": mark_as_read()" .. call_observer.create_result_formatter(texts.Mail)(call.result)
 	elseif call.does == "mail.Mail.mark_as_unread" then
-		return texts.Mail(call.on) .. ": mark_as_unread()" .. call_observer.result_text(texts.Mail)(call.result)
+		return texts.Mail(call.on) .. ": mark_as_unread()" .. call_observer.create_result_formatter(texts.Mail)(call.result)
 	elseif call.does == "mail.Mail.mark_as_flagged" then
-		return texts.Mail(call.on) .. ": mark_as_flagged()" .. call_observer.result_text(texts.Mail)(call.result)
+		return texts.Mail(call.on) .. ": mark_as_flagged()" .. call_observer.create_result_formatter(texts.Mail)(call.result)
 	elseif call.does == "mail.Mail.mark_as_unflagged" then
-		return texts.Mail(call.on) .. ": mark_as_unflagged()" .. call_observer.result_text(texts.Mail)(call.result)
+		return texts.Mail(call.on) .. ": mark_as_unflagged()" .. call_observer.create_result_formatter(texts.Mail)(call.result)
 	elseif call.does == "mail.Mail.set_labels" then
-		return texts.Mail(call.on) .. ": set_labels(" .. call_observer.list_text(call_observer.quoted)(call.given) .. ")" .. call_observer.result_text(texts.Mail)(call.result)
+		return texts.Mail(call.on) .. ": set_labels(" .. call_observer.create_list_formatter(call_observer.quote_text)(call.given) .. ")" .. call_observer.create_result_formatter(texts.Mail)(call.result)
 	elseif call.does == "mail.Mail.move_to" then
-		return texts.Mail(call.on) .. ": move_to(" .. texts.Mailbox(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Mail(call.on) .. ": move_to(" .. texts.Mailbox(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "mail.Mail.move_to_trash" then
-		return texts.Mail(call.on) .. ": move_to_trash()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Mail(call.on) .. ": move_to_trash()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "mail.Mail.remove_for_good" then
-		return texts.Mail(call.on) .. ": remove_for_good()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Mail(call.on) .. ": remove_for_good()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "mail.Draft.read" then
-		return texts.Draft(call.on) .. ": read()" .. call_observer.result_text(call_observer.losses_text(texts.NewMail))(call.result)
+		return texts.Draft(call.on) .. ": read()" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(texts.NewMail))(call.result)
 	elseif call.does == "mail.Draft.replace" then
-		return texts.Draft(call.on) .. ": replace(" .. texts.NewMail(call.given) .. ")" .. call_observer.result_text(call_observer.losses_text(texts.Mail))(call.result)
+		return texts.Draft(call.on) .. ": replace(" .. texts.NewMail(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(texts.Mail))(call.result)
 	elseif call.does == "mail.Mailbox.list_mails" then
-		return texts.Mailbox(call.on) .. ": list_mails(part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Mail))(call.result)
+		return texts.Mailbox(call.on) .. ": list_mails(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Mail))(call.result)
 	elseif call.does == "mail.Mailbox.find_one" then
-		return texts.Mailbox(call.on) .. ": find_one(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(call_observer.optional_text(texts.Mail))(call.result)
+		return texts.Mailbox(call.on) .. ": find_one(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Mail))(call.result)
 	elseif call.does == "mail.Mailbox.find_one_by_message_id" then
-		return texts.Mailbox(call.on) .. ": find_one_by_message_id(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(call_observer.optional_text(texts.Mail))(call.result)
+		return texts.Mailbox(call.on) .. ": find_one_by_message_id(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Mail))(call.result)
 	elseif call.does == "mail.Mailbox.follow_new_mails" then
-		return texts.Mailbox(call.on) .. ": follow_new_mails()" .. call_observer.heard_text(texts.Mail)(call.heard)
+		return texts.Mailbox(call.on) .. ": follow_new_mails()" .. call_observer.create_subscription_event_formatter(texts.Mail)(call.heard)
 	elseif call.does == "mail.Mailbox.find_items" then
-		return texts.Mailbox(call.on) .. ": find_items(" .. call_observer.list_text(property_observer.texts.Condition)(call.given) .. ", part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Mail))(call.result)
+		return texts.Mailbox(call.on) .. ": find_items(" .. call_observer.create_list_formatter(property_observer.texts.Condition)(call.given) .. ", part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Mail))(call.result)
 	elseif call.does == "mail.Mailbox.add_draft" then
-		return texts.Mailbox(call.on) .. ": add_draft(" .. texts.NewMail(call.given) .. ")" .. call_observer.result_text(texts.Mail)(call.result)
+		return texts.Mailbox(call.on) .. ": add_draft(" .. texts.NewMail(call.given) .. ")" .. call_observer.create_result_formatter(texts.Mail)(call.result)
 	elseif call.does == "mail.Mailbox.add_sent_mail" then
-		return texts.Mailbox(call.on) .. ": add_sent_mail(" .. texts.SentCopy(call.given) .. ")" .. call_observer.result_text(texts.Mail)(call.result)
+		return texts.Mailbox(call.on) .. ": add_sent_mail(" .. texts.SentCopy(call.given) .. ")" .. call_observer.create_result_formatter(texts.Mail)(call.result)
 	elseif call.does == "mail.Mailbox.rename" then
-		return texts.Mailbox(call.on) .. ": rename(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(texts.Mailbox)(call.result)
+		return texts.Mailbox(call.on) .. ": rename(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(texts.Mailbox)(call.result)
 	elseif call.does == "mail.Mailbox.remove_with_all_mails" then
-		return texts.Mailbox(call.on) .. ": remove_with_all_mails()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Mailbox(call.on) .. ": remove_with_all_mails()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "mail.MailAccount.list_mailboxes" then
-		return texts.MailAccount(call.on) .. ": list_mailboxes()" .. call_observer.result_text(call_observer.list_text(texts.Mailbox))(call.result)
+		return texts.MailAccount(call.on) .. ": list_mailboxes()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Mailbox))(call.result)
 	elseif call.does == "mail.MailAccount.add_mailbox" then
-		return texts.MailAccount(call.on) .. ": add_mailbox(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(texts.Mailbox)(call.result)
+		return texts.MailAccount(call.on) .. ": add_mailbox(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(texts.Mailbox)(call.result)
 	else
-		return texts.MailSender(call.on) .. ": send_mail(" .. texts.NewMail(call.given) .. ")" .. call_observer.result_text(texts.SentMail)(call.result)
+		return texts.MailSender(call.on) .. ": send_mail(" .. texts.NewMail(call.given) .. ")" .. call_observer.create_result_formatter(texts.SentMail)(call.result)
 	end
 end
 

@@ -97,7 +97,7 @@ function M.notify(options)
 
 	local permissions, follow = options.permissions, session.follow
 	if permissions then
-		running[#running + 1] = permissions.follow_requests({ started = function() end, interrupted = options.hear_trouble, on_event = function(happening)
+		running[#running + 1] = permissions.follow_requests({ on_started = function() end, on_interrupted = options.hear_trouble, on_event = function(happening)
 			--: is(happening, sessions.Asking)
 			if is_over then return end
 			if happening.discriminator == "asked" then
@@ -163,7 +163,7 @@ function M.notify(options)
 		for _, one in pairs(before) do one.take_away() end
 	end
 	if follow then
-		running[#running + 1] = follow({ started = function() end, interrupted = options.hear_trouble, on_event = function(happening)
+		running[#running + 1] = follow({ on_started = function() end, on_interrupted = options.hear_trouble, on_event = function(happening)
 			--: is(happening, sessions.Happening)
 			local change = happening.discriminator == "state" and happening
 			if change and not is_over then hear_state(change.state) end

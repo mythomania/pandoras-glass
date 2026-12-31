@@ -8,11 +8,11 @@
 --   disk.inside_of(at) -> where a thing in such a folder is: path, within, and names: those that lead to it from the top of the innermost archive; none for the folder itself. nil: it isn't in one
 --   disk.place_at(reach, address) -> the address of a folder on another machine (pdog.resource_opener, open_place). address: as folders.remote_address writes it
 --   disk.place_of(at) -> where a thing on another machine is: address: of the folder that was opened, and names: those that lead to the thing from there. nil: it isn't on one
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local json = require("web.json")
 local reaching = require("pdog.resource_client")
 local thing = require("pdog.resource")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 
@@ -40,15 +40,15 @@ local function path_of(at)
 	--: returns(Optional(String))
 	local opened, rest = at:match("^open/open_folder=([^/#]*)([^#]*)")
 	if not opened or not rest then return nil end
-	local given = json.read_any(percent.decoded(opened))
-	local worked, path = pcall(function() return values.text(values.fields(given).path) end)
+	local given = json.parse_surrogateescape(percent.decode(opened))
+	local worked, path = pcall(function() return values.expect_text(values.expect_fields(given).path) end)
 	if not worked then path = nil end
 	if not path then return nil end
 	if path == "/" then path = "" end
 	while rest ~= "" do
 		local name, more = rest:match("^/list/([^/]+)(.*)$")
 		if not name or not more then return nil end
-		path, rest = path .. "/" .. percent.decoded(name), more
+		path, rest = path .. "/" .. percent.decode(name), more
 	end
 	return path == "" and "/" or path
 end
@@ -65,19 +65,19 @@ function M.inside_of(at)
 	--: returns(Optional(Inside))
 	local opened, rest = at:match("^open/open_inside=([^/#]*)([^#]*)")
 	if not opened or not rest then return nil end
-	local given = json.read_any(percent.decoded(opened))
+	local given = json.parse_surrogateescape(percent.decode(opened))
 	local within, names = {}, {} --: is(within, List(String)); is(names, List(String))
 	local worked, path = pcall(function()
-		local f = values.fields(given)
-		for i, one in ipairs(values.items(f.within)) do within[i] = values.text(one) end
-		return values.text(f.path)
+		local f = values.expect_fields(given)
+		for i, one in ipairs(values.expect_items(f.within)) do within[i] = values.expect_text(one) end
+		return values.expect_text(f.path)
 	end)
 	if not worked then path = nil end
 	if not path then return nil end
 	while rest ~= "" do
 		local name, more = rest:match("^/list/([^/]+)(.*)$")
 		if not name or not more then return nil end
-		names[#names + 1], rest = percent.decoded(name), more
+		names[#names + 1], rest = percent.decode(name), more
 	end
 	return { path = path, within = within, names = names }
 end
@@ -93,15 +93,15 @@ function M.remote_location_from_address(at)
 	--: returns(Optional(Place))
 	local opened, rest = at:match("^open/open_place=([^/#]*)([^#]*)")
 	if not opened or not rest then return nil end
-	local given = json.read_any(percent.decoded(opened))
+	local given = json.parse_surrogateescape(percent.decode(opened))
 	local names = {} --: is(names, List(String))
-	local worked, address = pcall(function() return values.text(values.fields(given).address) end)
+	local worked, address = pcall(function() return values.expect_text(values.expect_fields(given).address) end)
 	if not worked then address = nil end
 	if not address then return nil end
 	while rest ~= "" do
 		local name, more = rest:match("^/list/([^/]+)(.*)$")
 		if not name or not more then return nil end
-		names[#names + 1], rest = percent.decoded(name), more
+		names[#names + 1], rest = percent.decode(name), more
 	end
 	return { address = address, names = names }
 end

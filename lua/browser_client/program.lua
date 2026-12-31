@@ -57,9 +57,9 @@ local tolds = require("browser_client.event_stream_client")
 local transfer = require("browser_client.data_transfer")
 local unsaved_texts = require("browser_client.unsaved_changes")
 local uploading = require("browser_client.upload")
-local usages = require("actions.usage")
+local usages = require("actions.usage_tracker")
 local views = require("browser_client.viewers")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
 --: local Json = json.Json
@@ -113,7 +113,7 @@ local function first_of(browser)
 	--: is(browser, browsers.Window)
 	--: returns(First)
 	local node = browser.document.querySelector('head > script[type="application/json"]')
-	local said = json.read(node and node.textContent or "{}")
+	local said = json.parse(node and node.textContent or "{}")
 	return { look = text_in(said, "look"), begins = text_in(said, "begins") or SHARED, name = text_in(said, "name") or "", can_change = field_of(said, "can_change") == true, can_arrange = field_of(said, "can_arrange") == true,
 		has_models = field_of(said, "has_models") == true }
 end
@@ -208,7 +208,7 @@ return function(browser, parts)
 	local no_effects = {} --: is(no_effects, List(json.Json))
 	local look = looking.new(declared.apply_changes(shipped.default_appearance, { { names = { "default", "backdrop_effects", "default" }, value = { discriminator = "list", items = no_effects } } }))
 	local own_look = first.look
-	local worked, read = pcall(function() return own_look and values.fields(json.read(own_look)) or {} end)
+	local worked, read = pcall(function() return own_look and values.expect_fields(json.parse(own_look)) or {} end)
 	if not worked then log("Can't read the settings, so the usual appearance is shown. " .. read) end
 	local computer = worked and read or {} --: is(computer, declared.Fields)
 	local settings = declared.read(declared_settings.read, { computer }, {}, nil, nil) --: is(settings, declared_settings.Settings)
@@ -283,7 +283,7 @@ return function(browser, parts)
 	local kept, order = {}, {} --: is(kept, Map(String, Json)); is(order, List(String))
 	-- Each connection has a path of its own, and all of them share the storage.
 	local stored = "windows " .. location.pathname
-	local before = json.read(storage.getItem(stored) or "null")
+	local before = json.parse(storage.getItem(stored) or "null")
 	local were_open, kept_before = texts_in(before, "open"), field_of(before, "kept")
 	for _, at in ipairs(texts_in(before, "order")) do
 		local one = field_of(kept_before, at)
@@ -337,7 +337,7 @@ return function(browser, parts)
 		end
 		for _, at in ipairs(order) do all[#all + 1] = at end
 		local value = { discriminator = "object", fields = { open = { discriminator = "list", items = open_now }, order = { discriminator = "list", items = all }, kept = { discriminator = "object", fields = kept }, closed = closed.list.serialize_state() } } --: is(value, Json)
-		storage.setItem(stored, json.write(value))
+		storage.setItem(stored, json.serialize(value))
 	end
 	browser.listen.pagehide(save)
 	-- A window has closed. -> whether what it showed is let go
@@ -434,7 +434,7 @@ return function(browser, parts)
 	end, tabs_above = function() return settings.tabs.strip_position.value == "above_controls" end })
 
 	local ways = {} --: is(ways, List(way.Viewer))
-	local usage = usages.new({}, function() end)
+	local usage = usages.create_usage_tracker({}, function() end)
 	local smalls = smalls_of({ disk_cache = nil, resource_client = reach, types = types, viewers = ways, get_max_size_px = function() return SMALL end, most_bytes = 0,
 		-- Where a link leads isn't known here, so it has no thumbnail of that.
 		target_of = function(at) return at end,
@@ -697,13 +697,13 @@ return function(browser, parts)
 			for name, content in pairs(one and one.texts or {}) do out[name] = { content = fields.version(content), anchor = 0, caret = 0, affinity = "down", undo_stack = {}, redo_stack = {} } end
 			return out
 		end, adopt = function() end, open_look = function() end, open_licenses = nil, history = nil --[[ a page's windows are not in the record of steps ]], open_history = nil, open_as = function(one, as) if open_at then open_at(one.address, as, nil, 0) end end, buttons = { max_button_count = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = groups, keeps_more = true }, first_slots = shipped.slots, layout = arounds.identity_layout,
-		undoable_actions = work, find_thumbnail = smalls.find_thumbnail, refresh_thumbnails = smalls.refresh_thumbnails, usage = usage, slots = slots.new({ is_manual_placement_only = function(id)
+		undoable_actions = work, find_thumbnail = smalls.find_thumbnail, refresh_thumbnails = smalls.refresh_thumbnails, usage = usage, slots = slots.create_slot_assigner({ is_manual_placement_only = function(id)
 			local one = people[id]
 			return one ~= nil and one.is_excluded_from_quick_access == true
-		end, group = function(id)
+		end, find_group = function(id)
 			local one = people[id]
 			return one and one.slot_group
-		end, count = 8, usage = usage, state = {}, on_slots_changed = function() end }), windows = shown.own,
+		end, slot_count = 8, usage_tracker = usage, slots_by_context = {}, on_slots_changed = function() end }), windows = shown.own,
 		person_of = parts.person_of, now_ms = now_ms, log = log, save = save, open = function(one) go(one.address) end, open_command_palette = function(from) find(from, nil, nil, nil) end, go_to_symbol = function(from)
 			local field = from.text()
 			local list = field and symbols.create_symbol_list(field, function(place) field:show_place(place) end)
@@ -717,7 +717,7 @@ return function(browser, parts)
 			return offering.offer(things, verb, contents.dragged(browser, types, things))
 		end, find_accepted_media_type = function(given)
 			if not first.can_arrange then return nil end
-			return given.types[handed.OWN] and handed.OWN or given.types[transfer.FILES] and transfer.FILES or selections.text_type(given.types)
+			return given.types[handed.OWN] and handed.OWN or given.types[transfer.FILES] and transfer.FILES or selections.find_text_type(given.types)
 		end, on_window_closed = ended, quit = function() end, on_window_finished_writing = function() end, on_workspace_restored = function() end, on_window_focused = function() end } --: is_whole(program, thing_windows.Program)
 	for_inside = program
 
@@ -847,7 +847,7 @@ return function(browser, parts)
 
 	-- What the computer does for the views -------------------------------------------------------------------------------
 
-	carried.ask(side, "search", "", "reads", nil, search_codec.Search(side), function(found) if found.discriminator == "done" then searching.set_there(found.value) else log(results.error_message_from_result(found)) end end)
+	carried.call_remote_method(side, "search", "", "reads", nil, search_codec.Search(side), function(found) if found.discriminator == "done" then searching.set_there(found.value) else log(results.error_message_from_result(found)) end end)
 	views.new({ browser = browser, parts = parts, side = side, buffers = asker.buffers, reach = reach, file_of = file_of, seen = seen, blank = blank, can_change = first.can_change, has_models = first.has_models, linked = linked, sound = { first_volume = function() return settings.sound.default_volume_percent.value / 100 end, after = function() return settings.sound.after_playing.value end,
 		master = function() return settings.sound.master_volume_percent.value / 100 end, display = function()
 			local now = settings.sound

@@ -69,10 +69,10 @@ function M.set(steps, at, path, content, fail, next_)
 	local first, rest = path:match("^([^/]+)/(.+)$")
 	local name = first or path
 	local function heard(result)
-		--: is(result, results.Result(folders.PlacedFile))
+		--: is(result, results.Result(folders.FileEntry))
 		if result.discriminator == "done" then next_() else fail(result) end
 	end
-	--: is(heard, results.ResultCallback(folders.PlacedFile))
+	--: is(heard, results.ResultCallback(folders.FileEntry))
 	local function replaced(result)
 		--: is(result, results.Result(contents.File))
 		if result.discriminator == "done" then next_() else fail(result) end
@@ -120,7 +120,7 @@ function M.set(steps, at, path, content, fail, next_)
 			if remove then return steps.set_current_operation(remove(gone)) else return cant() end
 		end
 		if entry.discriminator ~= "file" then return end
-		local replace, separate = entry.file.replace, entry.make_separate
+		local replace, separate = entry.file.replace, entry.break_hard_link
 		if replace then return steps.set_current_operation(replace(content, replaced)) end
 		if not separate then return cant() end
 		-- At its other places it stays as it is, as when a program of a repository writes it.

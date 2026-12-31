@@ -54,11 +54,11 @@ M.SCRIPTS = { Jpan = 128, Kore = 129, Hans = 134, Hant = 136 } --: is(M.SCRIPTS,
 --:     outline = Function({ Function({ Optional(List(Entry)), Optional(String) }, {}) }, {}), target = Function({ Target, Function({ Optional(Number), Optional(Number) }, {}) }, {}), close = Function({}, {}) }
 --: Opened = Function({ Optional(Document), Optional(String), Optional(Boolean) }, {})
 --: Reader = { open = Function({ String, Optional(String), List(Font), Opened }, {}) }
---: Options = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.Process), Optional(String) }), files = files.Files, memory = memories.Memory, root = String,
+--: Options = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), files = files.Files, memory = memories.Memory, root = String,
 --:     wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), library = Function({}, { Optional(String) }) }
 -- turn: which of the processes, one after the other, it was asked for. answered: with the numbers, or nil and why
 --: Question = { numbers = List(Number), text = String, most_ms = Number, page = Optional(Number), turn = Optional(Number), answered = Function({ Optional(List(Number)), Optional(String) }, {}) }
---: Started = { process = processes.Process, file = files.File }
+--: Started = { process = processes.SandboxedProcess, file = files.File }
 
 local WRONG = "the reader process sent invalid data"
 
@@ -91,7 +91,7 @@ function M.reader(o)
 			end
 			if charset then asks[#asks + 1] = { charset, number, font.face } end
 		end
-		local work = { directory = o.root .. "/lua/", module = "pdf/sandboxed_pdf_reader", libraries = { library, "harfbuzz" }, film = own, readable = paths, limits = { memory = MOST_MEMORY, file = MOST_FILE }, start_ms = START_MS }
+		local work = { module_folder_path = o.root .. "/lua/", module_name = "pdf/sandboxed_pdf_reader", libraries = { library, "harfbuzz" }, input_file = own, readable_file_paths = paths, limits = { max_memory_bytes = MOST_MEMORY, max_shared_memory_bytes = MOST_FILE }, max_start_cpu_ms = START_MS }
 		--: is(work, processes.SandboxedProcessOptions)
 		local process, cause = o.start(work)
 		if not process then
@@ -100,9 +100,9 @@ function M.reader(o)
 		end
 		local running = process
 		-- If this fails, the process has ended, which the next question tells.
-		for _, numbers in ipairs(asks) do running:ask(numbers, "font", OPEN_MS, function() end) end
+		for _, numbers in ipairs(asks) do running:send_request(numbers, "font", OPEN_MS, function() end) end
 		local hex = (password or ""):gsub(".", function(letter) return ("%02x"):format(letter:byte() or 0) end)
-		running:ask({ size }, "open " .. hex, OPEN_MS, function(answer, stops)
+		running:send_request({ size }, "open " .. hex, OPEN_MS, function(answer, stops)
 			--: is(answer, Optional(message.Message)); is(stops, Optional(String))
 			local numbers = answer and answer.numbers
 			local count = numbers and numbers[2] or 0
@@ -126,7 +126,7 @@ function M.reader(o)
 		local function fetch(at, into)
 			--: is(at, Number); is(into, memories.Bytes)
 			--: returns()
-			if not running.process:read(at, into) then error("it has less than it says", 0) end
+			if not running.process:read_from_shared_memory(at, into) then error("it has less than it says", 0) end
 		end
 		local function numbers_of(size)
 			--: is(size, Number)
@@ -157,11 +157,11 @@ function M.reader(o)
 				return next_one()
 			end
 			is_busy = true
-			running.process:ask(question.numbers, question.text, question.most_ms, function(answer, trouble)
+			running.process:send_request(question.numbers, question.text, question.most_ms, function(answer, trouble)
 				--: is(answer, Optional(message.Message)); is(trouble, Optional(String))
 				if is_closed then return end
 				is_busy = false
-				local ended = running.process:problem()
+				local ended = running.process:get_error_message()
 				if ended then
 					-- What it showed until then stays, and the next question gets another process.
 					if page then bad[page] = ended end
@@ -271,7 +271,7 @@ function M.reader(o)
 			on_page(page, "tile", { w, h, x, y, tile_w, tile_h }, function(why) told(nil, why) end, function(answer)
 				if answer[1] ~= tile_w or answer[2] ~= tile_h then return told(nil, WRONG) end
 				local px = memory.UInt32s(tile_w * tile_h)
-				if not running.process:read(0, px:bytes()) then return told(nil, WRONG) end
+				if not running.process:read_from_shared_memory(0, px:bytes()) then return told(nil, WRONG) end
 				-- Whether every pixel is opaque is what the draw code takes from it, so it's made certain.
 				for i = 0, tile_w * tile_h - 1 do px:set(i, px:get(i) % 0x1000000 + 0xFF000000) end
 				told({ px = px, w = tile_w, h = tile_h }, nil)

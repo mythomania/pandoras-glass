@@ -96,8 +96,8 @@ local function number(name, value)
 end
 local function text(name, value)
 	--: is(name, String); is(value, String)
-	--: returns(property.Text)
-	local own = { discriminator = "text", name = name, text = value } --: is(own, property.Text)
+	--: returns(property.TextProperty)
+	local own = { discriminator = "text", name = name, text = value } --: is(own, property.TextProperty)
 	return own
 end
 
@@ -107,7 +107,7 @@ return function(options)
 	local known, count = {}, 0 --: is(known, Map(Number, Known)); is(count, Number)
 	local by_key = {} --: is(by_key, Map(String, Known))
 	local began_at = nil --: is(began_at, Optional(Number))
-	local followers = {} --: is(followers, List(results.Follower(rows.Changes)))
+	local followers = {} --: is(followers, List(results.EventListener(rows.Changes)))
 	local waiting = {} --: is(waiting, List(Function({}, {})))
 	local is_looking, passes, last_ms = false, 0, nil --: is(passes, Number); is(last_ms, Optional(Number))
 	local users = {} --: is(users, Map(Number, String))
@@ -147,7 +147,7 @@ return function(options)
 		if own.command then all[#all + 1] = text("command", own.command) end
 		if own.parent > 0 then
 			local parent = known[own.parent]
-			if parent then all[#all + 1] = text(listing.PARENT, parent.key) end
+			if parent then all[#all + 1] = text(listing.PARENT_KEY_PROPERTY_NAME, parent.key) end
 		end
 		if own.user then all[#all + 1] = text("user_name", own.user) end
 		if began_at then all[#all + 1] = { discriminator = "time", name = "started_at", unix_seconds = began_at + own.began / TICKS } end
@@ -384,10 +384,10 @@ return function(options)
 			is_over = true
 			told({ discriminator = "stopped" })
 		end }
-	end, follow_changes = function(follower)
-		--: is(follower, results.Follower(rows.Changes))
+	end, subscribe_to_changes = function(follower)
+		--: is(follower, results.EventListener(rows.Changes))
 		followers[#followers + 1] = follower
-		follower.started({ can_have_missed_events = false })
+		follower.on_started({ can_have_missed_events = false })
 		if #followers == 1 and not is_looking then again() end
 		return { cancel = function()
 			for i, one in ipairs(followers) do

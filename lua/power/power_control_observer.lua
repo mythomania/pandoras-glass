@@ -34,7 +34,7 @@ function kinds.Hold(watcher)
 		local kept = {} --: is(kept, List(power_control.Hold))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			let_go = call_observer.wrap_async_function(own_let_go, call_observer.no_value, watcher.began, function(result)
+			let_go = call_observer.wrap_async_function(own_let_go, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "power_control.Hold.let_go", on = on(), result = result } --: is(call, Hold_let_go)
 				return call
 			end),
@@ -66,7 +66,7 @@ end
 function texts.Happening(value)
 	--: is(value, power_control.Happening)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Computer(watcher)
@@ -89,25 +89,25 @@ function kinds.Computer(watcher)
 		local kept = {} --: is(kept, List(power_control.Computer))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			turn_off = call_observer.wrap_async_function(own_turn_off, call_observer.no_value, watcher.began, function(result)
+			turn_off = call_observer.wrap_async_function(own_turn_off, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "power_control.Computer.turn_off", on = on(), result = result } --: is(call, Computer_turn_off)
 				return call
 			end),
-			restart = call_observer.wrap_async_function(own_restart, call_observer.no_value, watcher.began, function(result)
+			restart = call_observer.wrap_async_function(own_restart, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "power_control.Computer.restart", on = on(), result = result } --: is(call, Computer_restart)
 				return call
 			end),
-			sleep = own_sleep and call_observer.wrap_async_function(own_sleep, call_observer.no_value, watcher.began, function(result)
+			sleep = own_sleep and call_observer.wrap_async_function(own_sleep, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "power_control.Computer.sleep", on = on(), result = result } --: is(call, Computer_sleep)
 				return call
 			end) or nil,
-			hibernate = own_hibernate and call_observer.wrap_async_function(own_hibernate, call_observer.no_value, watcher.began, function(result)
+			hibernate = own_hibernate and call_observer.wrap_async_function(own_hibernate, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "power_control.Computer.hibernate", on = on(), result = result } --: is(call, Computer_hibernate)
 				return call
 			end) or nil,
 			keep_awake = own_keep_awake and function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_keep_awake(call_observer.text.unwrap(given), own_told) end, kinds.Hold(watcher), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_keep_awake(call_observer.text_wrapper.unwrap(given), own_told) end, kinds.Hold(watcher), watcher.began, function(result)
 				local call = { does = "power_control.Computer.keep_awake", on = on(), given = given_noted, result = result } --: is(call, Computer_keep_awake)
 				return call
 			end)(told)
@@ -176,19 +176,19 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "power_control.Hold.let_go" then
-		return texts.Hold(call.on) .. ": let_go()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Hold(call.on) .. ": let_go()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "power_control.Computer.turn_off" then
-		return texts.Computer(call.on) .. ": turn_off()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Computer(call.on) .. ": turn_off()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "power_control.Computer.restart" then
-		return texts.Computer(call.on) .. ": restart()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Computer(call.on) .. ": restart()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "power_control.Computer.sleep" then
-		return texts.Computer(call.on) .. ": sleep()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Computer(call.on) .. ": sleep()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "power_control.Computer.hibernate" then
-		return texts.Computer(call.on) .. ": hibernate()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Computer(call.on) .. ": hibernate()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "power_control.Computer.keep_awake" then
-		return texts.Computer(call.on) .. ": keep_awake(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(texts.Hold)(call.result)
+		return texts.Computer(call.on) .. ": keep_awake(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(texts.Hold)(call.result)
 	else
-		return texts.Computer(call.on) .. ": follow()" .. call_observer.heard_text(texts.Happening)(call.heard)
+		return texts.Computer(call.on) .. ": follow()" .. call_observer.create_subscription_event_formatter(texts.Happening)(call.heard)
 	end
 end
 

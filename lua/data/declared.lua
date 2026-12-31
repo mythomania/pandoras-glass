@@ -208,7 +208,7 @@ local function text_of(value)
 	--: is(value, Json)
 	--: returns(String)
 	if type(value) == "string" then return value elseif type(value) == "number" then return "" .. value end
-	return json.write(value)
+	return json.serialize(value)
 end
 
 -- The value that is set, from the highest layer that has one.
@@ -477,7 +477,7 @@ local function between(before, after, names, out)
 		own[#own + 1] = name
 		local from, to = fields_of(one), fields_of(other)
 		if from and to and next(from) ~= nil and next(to) ~= nil then between(from, to, own, out)
-		elseif one ~= other and (one == nil or other == nil or json.write_any(one) ~= json.write_any(other)) then out[#out + 1] = { names = own, value = other } end
+		elseif one ~= other and (one == nil or other == nil or json.serialize_surrogateescape(one) ~= json.serialize_surrogateescape(other)) then out[#out + 1] = { names = own, value = other } end
 	end
 end
 function M.differences(before, after)

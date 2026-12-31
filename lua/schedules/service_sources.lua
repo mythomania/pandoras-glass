@@ -29,7 +29,7 @@ local M = {}
 --: }
 --: Source = {
 --:   list = results.ReadOnly(Function({ results.ResultCallback(List(Seen)) }, { Running })),
---:   follow = Optional(results.ReadOnly(Function({ results.Follower(Seens) }, { Running }))),
+--:   follow = Optional(results.ReadOnly(Function({ results.EventListener(Seens) }, { Running }))),
 --: }
 -- stop: ends following it; nil: it isn't followed
 --: Known = {
@@ -44,7 +44,7 @@ function M.of_services(services)
 	--: is(services, schedules.Services)
 	--: returns(Source)
 	local known = {} --: is(known, Map(String, Known))
-	local followers = {} --: is(followers, List(results.Follower(Seens)))
+	local followers = {} --: is(followers, List(results.EventListener(Seens)))
 
 	local function tell(seen)
 		--: is(seen, Seen)
@@ -120,7 +120,7 @@ function M.of_services(services)
 		--: returns()
 		local follow = own.seen.service.follow
 		if own.stop or not follow then return end
-		local running = follow({ started = function() end, interrupted = function() end, on_event = function(state)
+		local running = follow({ on_started = function() end, on_interrupted = function() end, on_event = function(state)
 			local before = own.seen
 			if before.phase == state.is_now then return end
 			own.seen = { service = before.service, phase = state.is_now, since_unix_seconds = state.since_unix_seconds, starts = before.starts }
@@ -186,9 +186,9 @@ function M.of_services(services)
 			told({ discriminator = "stopped" })
 		end }
 	end, follow = function(follower)
-		--: is(follower, results.Follower(Seens))
+		--: is(follower, results.EventListener(Seens))
 		followers[#followers + 1] = follower
-		follower.started({ can_have_missed_events = false })
+		follower.on_started({ can_have_missed_events = false })
 		if #followers == 1 then for _, one in pairs(known) do hear(one) end end
 		return { cancel = function()
 			for i, one in ipairs(followers) do

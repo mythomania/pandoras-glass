@@ -22,7 +22,7 @@ function M.error_result_from_problem(problem, is_change)
 	if not problem then return results.failed("nothing came back") end
 	local why = problem.text ~= "" and problem.text or problem.name or problem.discriminator
 	if is_change and problem.execution_status == "unknown" and problem.discriminator ~= "failed" then return { discriminator = "unclear", error_message = why } end
-	if problem.discriminator == "not_now" or problem.discriminator == "absent" or problem.discriminator == "late" or problem.discriminator == "gone" or problem.discriminator == "lost" then return { discriminator = "not now", error_message = why, again_in_ms = nil } end
+	if problem.discriminator == "not_now" or problem.discriminator == "absent" or problem.discriminator == "late" or problem.discriminator == "gone" or problem.discriminator == "lost" then return { discriminator = "not now", error_message = why, retry_after_ms = nil } end
 	return results.failed(why)
 end
 

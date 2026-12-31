@@ -361,7 +361,7 @@ function M.read(document)
 			if not is_ec2 then reply.inside = name .. "Result" end
 		else
 			route.headers = { { "X-Amz-Target", short(service_id) .. "." .. name } }
-			route.body = { media = "application/x-amz-json-" .. (protocol:gsub("^awsJson", ""):gsub("_", ".")), type = { discriminator = "record", fields = takes, additional_fields_type = nil }, write = json.write }
+			route.body = { media = "application/x-amz-json-" .. (protocol:gsub("^awsJson", ""):gsub("_", ".")), type = { discriminator = "record", fields = takes, additional_fields_type = nil }, write = json.serialize }
 		end
 		-- The payload is the answer's body, but what the operation gives is the whole record.
 		route.answers = { reply }
@@ -404,7 +404,7 @@ function M.read(document)
 				if text then why = xml.text(text) end
 			end
 		else
-			local read = json.read(body, 64)
+			local read = json.parse(body, 64)
 			local fields = fields_of(read)
 			if fields and read ~= nil then
 				value = read

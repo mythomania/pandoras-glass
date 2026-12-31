@@ -22,7 +22,7 @@ function M.error_result_from_outcome(outcome, is_change)
 	--: is(is_change, Boolean)
 	--: returns(results.ErrorResult)
 	if outcome.discriminator == "refused" then return { discriminator = "failed", error_message = outcome.error_message ~= "" and outcome.error_message or outcome.code } end
-	if outcome.discriminator == "not now" then return { discriminator = "not now", error_message = outcome.error_message, again_in_ms = outcome.after_ms } end
+	if outcome.discriminator == "not now" then return { discriminator = "not now", error_message = outcome.error_message, retry_after_ms = outcome.after_ms } end
 	if outcome.discriminator == "wrong" then return { discriminator = "failed", error_message = table.concat(outcome.problems, "; ") } end
 	if outcome.discriminator == "stopped" then
 		if is_change and outcome.was_sent then return { discriminator = "unclear", error_message = "it was stopped on the way" } end
@@ -30,7 +30,7 @@ function M.error_result_from_outcome(outcome, is_change)
 	end
 	if outcome.discriminator == "unclear" then
 		if is_change then return { discriminator = "unclear", error_message = outcome.error_message } end
-		return { discriminator = "not now", error_message = outcome.error_message, again_in_ms = nil }
+		return { discriminator = "not now", error_message = outcome.error_message, retry_after_ms = nil }
 	end
 	if outcome.discriminator == "broken" then
 		if is_change then return { discriminator = "unclear", error_message = outcome.error_message } end

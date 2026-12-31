@@ -12,7 +12,7 @@ An interface describes something that people do on a computer. Code that uses a 
 
 ### Results (`lua/results.lua`)
 
-No function blocks. An asynchronous function returns a `Running` at once, which can be stopped, and calls `told` exactly once, later, with a result:
+No function blocks. An asynchronous function returns an `Operation` at once, which can be canceled, and calls its `ResultCallback` exactly once, later, with a result:
 
 | Result | Did it happen? | Retry? |
 |---|---|---|
@@ -20,19 +20,19 @@ No function blocks. An asynchronous function returns a `Running` at once, which 
 | `failed`, with a reason | no, or only partly where the interface says so | not without a change |
 | `not now`, with a reason | no | later |
 | `unclear`, with a reason | unknown | it might happen twice |
-| `stopped` | no, the caller stopped it in time | |
+| `stopped` | no, the caller canceled it in time | |
 
 A stop that comes too late to know the outcome results in `unclear`. Never report `failed` if the operation may have happened.
 
-- **Long lists** return a `Part`: `{ items, losses, list_more }`. `list_more` fetches the next part and is nil at the end.
-- **Losses.** A function that can succeed while losing something returns `WithLosses(T)`: `{ value, losses }`. A `Part` has `losses` too, for items that exist but can't be read; otherwise "can't be read" would look like "doesn't exist". User-written text goes only into a loss's `content`, so that logs can omit it.
-- **Followers** receive events: `started` when listening begins, `heard` for each event, and `interrupted` when nothing can be received for now. It resumes by itself with another `started`, which says whether events may have been missed.
-- **Progress:** `Running.follow_progress` reports `{ done, total, unit }`. It's nil if progress is unknown, and `total` is nil if the total is.
+- **Long lists** return a `ListPage`: `{ items, data_losses, list_more }`. `list_more` fetches the next part and is nil at the end.
+- **Data losses.** A function that can succeed while losing something returns `WithDataLosses(T)`: `{ value, data_losses }`. A `ListPage` has `data_losses` too, for items that exist but can't be read; otherwise "can't be read" would look like "doesn't exist". User-written text goes only into a data loss's `content`, so that logs can omit it.
+- **Event listeners** (`EventListener(T)`) receive events: `on_started` when listening begins, `on_event` for each event, and `on_interrupted` when nothing can be received for now. Listening resumes by itself with another `on_started`, which says whether events may have been missed.
+- **Progress:** `Operation.subscribe_to_progress` reports `{ completed_count, total, unit }`. It's nil if progress is unknown, and `total` is nil if the total is.
 - **Questions** are results. If a function needs an answer, its value describes the question and has a function to continue: a merge returns `conflicted` with the conflicts and `finish`, and sending versions returns `needs login` with `go_on(login, told)`. The type shows that this can happen, and nothing hangs if nobody answers.
 
 ### Optional features
 
-- **A function that some implementations lack is `Optional`,** on the individual object: `placed.rename` is nil in S3, which can't rename. The type checker requires a nil check, and a UI can use the same check to hide a button. Functions that only exist together form one table, such as `repository.branches`. Don't reduce an interface to what the weakest implementation supports.
+- **A function that some implementations lack is `Optional`,** on the individual object: `file_entry.rename` is nil in S3, which can't rename. The type checker requires a nil check, and a UI can use the same check to hide a button. Functions that only exist together form one table, such as `repository.branches`. Don't reduce an interface to what the weakest implementation supports.
 - **Differing values are listed as choices,** such as a printer's paper sizes. An unlisted choice fails without doing anything.
 - **Differing behavior is a field,** such as `repository.is_seen_by_others`.
 - **Emulations have names of their own.** `folder.move_by_copying` can stop halfway, so it isn't offered as `move_to`.
@@ -51,7 +51,7 @@ These types from `lua/results.lua` don't change anything for the type checker, b
 | `ImmutableResult(F)` | ReadOnly, and the answer never changes |
 | `Idempotent(F)` | repeating it has the same effect as doing it once, also after a failure |
 | `Destructive(F)` | destroys something that the interface can't bring back |
-| `Unwatched(T)` | too frequent or too private for watchers |
+| `Unobserved(T)` | too frequent or too private for watchers |
 
 An unmarked function counts as unknown: it's called with POST, never cached and never repeated automatically. Never infer these from a function's name. Functions that make a `Plan` stay unmarked, because a repeated call could return a plan that the user didn't agree to.
 
@@ -59,7 +59,7 @@ An unmarked function counts as unknown: it's called with POST, never cached and 
 
 1. Write the interface with its contract in the file header. Mark content, passwords, keys and what each function does.
 2. `bin/luajit lua/watching_from_annotations/write_wrappers.lua folders.folder` generates the watcher (`folder_observer.lua`). Without arguments it regenerates all. A test fails if one is outdated.
-3. If pages need it, `bin/luajit lua/web/carried_from_annotations/write_codecs.lua folders.folder` generates `folder_codec.lua` and `folder_types.lua`. No test detects outdated ones, so run it after every change to the interface.
+3. If pages need it, `bin/luajit lua/web/codecs_from_annotations/write_codecs.lua folders.folder` generates `folder_codec.lua` and `folder_types.lua`. No test detects outdated ones, so run it after every change to the interface.
 4. State an implementation's limits at the top of its file.
 
 ### Watching (`lua/call_observer.lua`)
@@ -70,7 +70,7 @@ A watcher receives typed data, not text: the function (`does`), the object (`on`
 
 - **Entries contain live objects.** Whoever can read an entry can use its File, so whoever creates the log must decide what it contains and who gets it.
 - **Content is replaced by its size** unless the watcher's `keeps_content(where)` returns true for that place. Passwords are never included. Names, addresses and error reasons aren't content.
-- To find all operations on a file, use `visit(call, { File = function(file) … end })` and `file.is_same_as(other)`, as `lua/folders/file_log.lua` does.
+- To find all operations on a file, use `visit(call, { File = function(file) … end })` and `file.is_same_as(other)`, as `lua/folders/file_call_filter.lua` does.
 
 ## Files
 
@@ -85,9 +85,9 @@ Files are held by
 
 **Operations apply to exactly what was listed.** They fail if another item has taken the name since. Every implementation must check this, also for folders and links, and has no way to skip it. `entity_tag` identifies the item for code that only has its values, such as a page. It's `""` if the server doesn't provide anything to distinguish two folders, as with SFTP and most WebDAV servers. Because checking and acting are usually separate steps, items on disk are first renamed to an unguessable name and checked again before they are removed. Remaining race conditions are documented at the top of each implementation (`lua/linux/disk_work.lua` for disks).
 
-**Changing a file, then its place.** Changes made through `placed.file` don't count as foreign, so `placed.rename`, `move_to` and `remove` still work afterwards, including after changes inside an archive. A PlacedFile from another listing doesn't know of them and fails.
+**Changing a file, then its place.** Changes made through `file_entry.file` don't count as foreign, so `file_entry.rename`, `move_to` and `remove` still work afterwards, including after changes inside an archive. A FileEntry from another listing doesn't know of them and fails.
 
-**Hard links.** `is_same_as` compares files, and `is_same_place` compares places. `folder.add_same_file` adds another place. A file with several places can't be replaced atomically, so `replace` is nil, and `placed.make_separate` gives one place its own copy.
+**Hard links.** `is_same_as` compares files, and `has_same_path` compares paths. `folder.add_hard_link` adds another hard link. A file with several hard links can't be replaced atomically, so `replace` is nil, and `file_entry.break_hard_link` gives one entry its own copy.
 
 **Symbolic links** are a separate kind of entry, `Link`, and are never followed.
 
@@ -138,7 +138,7 @@ Archives are untrusted. What a Folder can't represent is listed in `problems`:
 
 **Page** is text, links, forms and metadata of a web page. A web service should be implemented as the interface that fits it, such as Mailbox or Store. Page is the fallback.
 
-**Downloads** outlive the program, so they are a list and not a `Running`. For content that is only needed now, use `downloads.saving`.
+**Downloads** outlive the program, so they are a list and not an `Operation`. For content that is only needed now, use `downloads.saving`.
 
 **Feed** covers blogs, podcasts and video channels.
 
@@ -172,18 +172,18 @@ Pages call interfaces over HTTP, using code that is generated from the annotatio
 | followers, and progress after 5 s | the page's one WebSocket |
 | `stop` | a GET is aborted. Otherwise `POST calls/{key}/stop`, because a lost connection doesn't mean "stop" |
 
-Interface functions can't take callbacks other than `Told` and `Follower`; the generator rejects them.
+Interface functions can't take callbacks other than `ResultCallback` and `EventListener`; the generator rejects them.
 
 | File | Role |
 |---|---|
 | `lua/web/codec.lua` | the library that the generated modules use |
 | `lua/web/type_descriptions.lua` | the format of `folder_types.lua`: types as data, for generic UIs |
 | `lua/web/resource_server.lua` | resolves addresses on the computer |
-| `lua/web/calls.lua` | running and finished calls of one device |
+| `lua/web/call_registry.lua` | running and finished calls of one device |
 | `lua/web/server.lua` | HTTP and `ETag`; `reached` returns the objects that a device starts from |
 | `lua/web/event_stream.lua`, `lua/browser_client/event_stream_client.lua` | the WebSocket |
 | `lua/browser_client/resource_requests.lua` | calls from the page |
-| `lua/web/stale_while_revalidate.lua`, `page/web/stale_while_revalidate.js` | `both`: the cached answer first, then the current one. In a window, only the current one |
+| `lua/web/stale_while_revalidate.lua`, `page/web/stale_while_revalidate.js` | `request_cached_then_current`: the cached answer first, then the current one. In a window, only the current one |
 | `lua/image/tiles.lua`, `lua/browser_client/remote_images.lua` | pictures as small files or tiles (media.md) |
 
 ### Addresses
@@ -231,5 +231,5 @@ A folder of 200 photos takes 4.9 KB compressed and 0.2 KB when unchanged. Reques
 
 ### Known problems
 
-- `is_same_as` and `is_same_place` answer synchronously, which isn't possible remotely. Compare keys instead.
-- A `Running` may lack `follow_progress`, which a page can't know in advance.
+- `is_same_as` and `has_same_path` answer synchronously, which isn't possible remotely. Compare keys instead.
+- An `Operation` may lack `subscribe_to_progress`, which a page can't know in advance.

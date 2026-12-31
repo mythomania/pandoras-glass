@@ -10,7 +10,7 @@ local irc = require("net.irc")
 local imap = require("net.imap")
 local feeds = require("net.feeds")
 
-local PETS = assert(openapi.read(assert(json.read([[{ "openapi": "3.1.0", "info": { "title": "Pets", "version": "1" }, "paths": {
+local PETS = assert(openapi.read(assert(json.parse([[{ "openapi": "3.1.0", "info": { "title": "Pets", "version": "1" }, "paths": {
 	"/pets/{id}": { "get": { "operationId": "pet", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
 		"responses": { "200": { "description": "", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Pet" } } } } } } },
 	"/pets": { "post": { "operationId": "add", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Pet" } } } },
@@ -49,7 +49,7 @@ return {
 		end)
 		local got = ask(world, connection, "pet", { id = 7 })
 		assert(got.discriminator == "answer", got.why)
-		eq(json.write(got.value), '{"age":3,"name":"Ann"}')
+		eq(json.serialize(got.value), '{"age":3,"name":"Ann"}')
 		eq(ask(world, connection, "add", { body = object({ name = "Ann", age = 3 }) }).discriminator, "answer")
 	end,
 
@@ -63,7 +63,7 @@ return {
 
 	a_file_stays_what_it_is = function()
 		local world = server.new()
-		local read = assert(openapi.read(assert(json.read([[{ "openapi": "3.0.0", "info": { "title": "F", "version": "1" }, "paths": { "/f": { "get": { "operationId": "f",
+		local read = assert(openapi.read(assert(json.parse([[{ "openapi": "3.0.0", "info": { "title": "F", "version": "1" }, "paths": { "/f": { "get": { "operationId": "f",
 			"responses": { "200": { "description": "", "content": { "*/*": { "schema": { "type": "string", "format": "binary" } } } } } } } } }]]))))
 		local connection = routes.connect(world.tools, world.reach(server.http(function() return server.answer("200 OK", "application/json", '{ "a" : 1 }') end)), read.service_description, read.routes, { base = "", headers = {} })
 		eq(ask(world, connection, "f", {}).value, '{ "a" : 1 }')
@@ -100,7 +100,7 @@ return {
 		local connection
 		mcp.connect(world.tools, mcp.over_stream(world.reach(function(received, send, leave, times)
 			for line in received:gmatch("([^\n]*)\n") do
-				local message = assert(json.read(line)).fields
+				local message = assert(json.parse(line)).fields
 				local method, result = message.method, nil
 				if method == "initialize" then result = '{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"stand-in","version":"1"}}'
 				elseif method == "tools/list" then result = '{"tools":[{"name":"add","inputSchema":{"type":"object","properties":{"a":{"type":"number"}},"required":["a"]}}]}'
@@ -108,7 +108,7 @@ return {
 					if leaves then leaves = false leave() return "" end
 					result = '{"content":[{"type":"text","text":"opening ' .. times .. '"}]}'
 				end
-				if result then send('{"jsonrpc":"2.0","id":' .. json.write(message.id) .. ',"result":' .. result .. "}\n") end
+				if result then send('{"jsonrpc":"2.0","id":' .. json.serialize(message.id) .. ',"result":' .. result .. "}\n") end
 			end
 			return received:match("[^\n]*$")
 		end)), function(one, why) connection = assert(one, why) end)

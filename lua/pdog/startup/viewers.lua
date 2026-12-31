@@ -133,7 +133,7 @@ return function(o)
 	local function open_picture(from, told)
 		--: is(from, sources.MediaSource); is(told, pictures.ImageOpenedCallback)
 		--: returns(pictures.Request)
-		return sys.open_picture(from, told, nil)
+		return sys.open_image_source(from, told, nil)
 	end
 	local metadata = require("image.metadata.image_metadata").new({ memory = sys.memory, open = open_picture, chunk = require("draw.png_chunk")(sys.memory),
 		flattened = require("image.flattened_reading").new({ now_ms = sys.now_ms, schedule = sys.schedule, unix_time = sys.unix_time, memory = sys.memory }) })
@@ -142,7 +142,7 @@ return function(o)
 	-- What the columns of folders say of what is inside files, of folders on the disk: from the folder's index where it has read the file, else read a few files at a time and saved
 	-- beside the indexes, which only this user can read, as it has names of files.
 	local read_names = require("pdog.list_sorting").read_names(require("pdog.list_sorting").FOLDER)
-	local cache = sys.own_path("cache")
+	local cache = sys.find_app_folder_path("cache")
 	local values_at = cache and sys.files.make_private(cache .. "/columns") and cache .. "/columns/values" or nil
 	local disk_work, changes = require("files.disk_worker_tasks"), require("search.change_detection")
 	-- The stamp that an index has of the file with this mark of a listing, if it's as it is now; "": the mark isn't a file's status on a disk, or the file is too new for a stamp.
@@ -152,7 +152,7 @@ return function(o)
 		local worked, status = pcall(function() return (disk_work.from_text(mark)) end)
 		if not worked then status = nil end
 		if not status or status.file_type ~= "file" then return "" end
-		return changes.stamp_of(status.mtime + status.mtime_ns / 1e9, status.size, disk_work.version_of(status), unix_seconds)
+		return changes.stamp_from_metadata(status.mtime + status.mtime_ns / 1e9, status.size, disk_work.version_of(status), unix_seconds)
 	end
 	local values = require("files.read_values").new({ event_loop = { now_ms = sys.now_ms, schedule = sys.schedule }, reader = properties, names = read_names, max_concurrent_reads = 4, most_kept = 100000, most_saved = 20000, find_file = function(at, name, give)
 		local path = on_disk.path_of(at)
@@ -198,14 +198,14 @@ return function(o)
 		set_master = function(volume) settings.change({ sound_now().master_volume_percent.create_change(math.floor(volume * 100 + 0.5)) }) end,
 		set_first = function(volume) settings.change({ sound_now().default_volume_percent.create_change(math.floor(volume * 100 + 0.5)) }) end }
 	--: is(volumes, film_ways.Volumes)
-	if sys.sound then
+	if sys.sound_output_device then
 		settings.follow(function(now)
-			sys.sound:set_master(now.sound.master_volume_percent.value / 100)
+			sys.sound_output_device:set_master(now.sound.master_volume_percent.value / 100)
 			return {}
 		end)
 	end
 	local stage = require("pdog.exclusive_playback").new()
-	local bus = sys.bus
+	local bus = sys.connect_dbus
 	require("pdog.startup.media_controls")({ stage = stage, path_of = on_disk.path_of, bus = bus and function() return bus("session") end or nil, wake = sys.schedule, now_ms = sys.now_ms, unix_time = sys.unix_time })
 	-- What moves with the sound that plays (pdog.audio_level_animation).
 	local function sound_display()
@@ -218,8 +218,8 @@ return function(o)
 		local now = sound_now()
 		settings.change(shape and { now.visualization.create_change(visualization), now.spectrum_shape.create_change(shape) } or { now.visualization.create_change(visualization) })
 	end
-	local sound_peaks = require("pdog.sound_peaks").new({ open = sys.open_film, files = sys.files, memory = sys.memory, place_of = sys.get_storage_properties, cache = cache, most_bytes = function() return sound_now().max_waveform_cache_mebibytes.value * 1048576 end, unix_time = sys.unix_time, log = o.log })
-	local sound_voices = require("pdog.sound_voices")({ peaks = sound_peaks.wave, open = sys.open_film, play = sys.play_film, path_of = on_disk.path_of, facts = film_facts, first_volume = volumes.first, after = function() return sound_now().after_playing.value end, display = sound_display, show = show_sound })
+	local sound_peaks = require("pdog.sound_peaks").new({ open = sys.open_video, files = sys.files, memory = sys.memory, place_of = sys.get_storage_properties, cache = cache, most_bytes = function() return sound_now().max_waveform_cache_mebibytes.value * 1048576 end, unix_time = sys.unix_time, log = o.log })
+	local sound_voices = require("pdog.sound_voices")({ peaks = sound_peaks.wave, open = sys.open_video, play = sys.play_video, path_of = on_disk.path_of, facts = film_facts, first_volume = volumes.first, after = function() return sound_now().after_playing.value end, display = sound_display, show = show_sound })
 	-- How files of this format open; nil: by size.
 	local function view_of(format)
 		--: is(format, String)
@@ -238,7 +238,7 @@ return function(o)
 		spectrograms.restyle()
 		return {}
 	end)
-	local cropping = require("image.crop_file").new({ memory = sys.memory, metadata_reader = metadata, now_ms = sys.now_ms, schedule = sys.schedule, quality = function() return settings.now().edited_jpeg_quality.value end, write = sys.write_pictures })
+	local cropping = require("image.crop_file").new({ memory = sys.memory, metadata_reader = metadata, now_ms = sys.now_ms, schedule = sys.schedule, quality = function() return settings.now().edited_jpeg_quality.value end, write = sys.image_encoder })
 	-- Without the size of the interface: a picture has its own.
 	local function letters(size)
 		--: is(size, Number)
@@ -256,8 +256,8 @@ return function(o)
 			-- Never a device or a pipe, which a document from somebody else could name.
 			local about = sys.files.status(path)
 			if not about or about.file_type ~= "file" then return done(nil, "No file at this path.") end
-			sys.read_picture({ path = path }, { fit = fit }, function(image, why) done(image, why) end)
-		end, picture_of = function(bytes, fit, done) sys.read_picture({ bytes = bytes }, { fit = fit }, function(image, why) done(image, why) end) end })
+			sys.read_image({ path = path }, { fit = fit }, function(image, why) done(image, why) end)
+		end, picture_of = function(bytes, fit, done) sys.read_image({ bytes = bytes }, { fit = fit }, function(image, why) done(image, why) end) end })
 	local data_way = require("pdog.viewers.data")({ now_ms = sys.now_ms, schedule = sys.schedule }, coloring, view_of, data_schemas, font_families, document_drawing)
 	local text_way = require("pdog.viewers.text")(coloring, o.text_help, require("pdog.caret_description"))
 	local document_way = require("pdog.viewers.document").new({ text = text_way, find_default_view = view_of, web = loading and loading.way or nil, drawing = document_drawing })
@@ -266,14 +266,14 @@ return function(o)
 	local weights_ways = require("pdog.viewers.file_header")({ id = "weights", data = data_way, reading = { is_named = weights.is_named, matches = weights.matches, show = weights.read_json_view } })
 	-- The largest icon of a Windows program, decoded where images are.
 	local executable_ways = require("pdog.viewers.file_header")({ id = "executable", data = data_way, reading = { is_named = executables.is_named, matches = executables.matches, show = executables.read_json_view, icon = executables.icon }, picture_of = function(bytes, side, told)
-		sys.read_picture({ bytes = bytes }, { fit = { width = side, height = side } }, function(image) told(image) end)
+		sys.read_image({ bytes = bytes }, { fit = { width = side, height = side } }, function(image) told(image) end)
 	end })
 	-- A VRM avatar: what it says about itself, and the thumbnail that it carries, decoded where images are.
 	local avatars = { is_named = vrm.is_named, matches = vrm.matches, show = vrm.read_metadata_json, icon = vrm.icon } --: is(avatars, facts.Reading)
 	-- A .glb can be an avatar too. Only the file of a window is looked at for that, once, as it's read while the window waits; one that isn't on a disk isn't.
 	local is_avatar, avatars_known = {}, 0 --: is(is_avatar, Map(String, Boolean))
 	local avatar_ways = require("pdog.viewers.file_header")({ id = "avatar", data = data_way, reading = avatars, picture_of = function(bytes, side, told)
-		sys.read_picture({ bytes = bytes }, { fit = { width = side, height = side } }, function(image) told(image) end)
+		sys.read_image({ bytes = bytes }, { fit = { width = side, height = side } }, function(image) told(image) end)
 	end, also_fits = function(name, at)
 		if not name:lower():find("%.glb$") then return false end
 		local known = is_avatar[at]
@@ -317,21 +317,21 @@ return function(o)
 		--: returns(Optional(also.Kind))
 		return require("files.file_categories").file_extension_from_name(around.resource.name) == "svg" and SVG or nil
 	end
-	local font_folder = sys.font_folder
-	local sound_packs = require("pdog.viewers.sound_pack").new({ sound_output = sys.sound, pack_sound_decoder = { open_sound_file = sys.open_film, allocate_floats = sys.memory.Floats }, generate_random_bytes = sys.random, default_folder_viewer = folder_way, decode_pack_icon = function(bytes, side, told)
-		sys.read_picture({ bytes = bytes }, { fit = { width = side, height = side } }, function(image) told(image) end)
+	local font_folder = sys.user_font_folder_path
+	local sound_packs = require("pdog.viewers.sound_pack").new({ sound_output = sys.sound_output_device, pack_sound_decoder = { open_sound_file = sys.open_video, allocate_floats = sys.memory.Floats }, generate_random_bytes = sys.random, default_folder_viewer = folder_way, decode_pack_icon = function(bytes, side, told)
+		sys.read_image({ bytes = bytes }, { fit = { width = side, height = side } }, function(image) told(image) end)
 	end })
 	local extension_views = extension_ways.new(o.shown_extensions, document_way, require("pdog.startup.extensions").AT)
 	local ways = {
 		-- A folder that is a sound pack is still a folder as well.
 		also.new(sound_packs.pack_folder_viewer, { alternative_views = { sound_packs.alternative_folder_view }, return_action_id = "as_sound_pack" }),
 		folder_way,
-		also.new(require("pdog.viewers.image")({ checkers = checkers_of, opener = require("pdog.opening_images")({ open = open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.random_ids")(sys.random) end } }), { alternative_views = { also.text(text_way, svg_of, function(around) return svg_of(around) ~= nil and view_of("svg") == "text" end), card, contents }, return_action_id = "as_picture" }),
-		require("pdog.viewers.pdf").new(require("pdog.opening_pdf")({ pdf = sys.pdf, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, schedule = sys.schedule, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
+		also.new(require("pdog.viewers.image")({ checkers = checkers_of, opener = require("pdog.opening_images")({ open = open_picture, read = sys.read_image, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.random_ids")(sys.random) end } }), { alternative_views = { also.text(text_way, svg_of, function(around) return svg_of(around) ~= nil and view_of("svg") == "text" end), card, contents }, return_action_id = "as_picture" }),
+		require("pdog.viewers.pdf").new(require("pdog.opening_pdf")({ pdf = sys.pdf_support, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, schedule = sys.schedule, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
 			fonts = function() return pdf_fonts(person.style(16).fonts) end })),
-		require("pdog.viewers.font").new(require("pdog.opening_fonts")({ reader = sys.read_fonts, path_of = on_disk.path_of, names = o.character_names }), font_folder and require("pdog.installing_fonts").new({ files = sys.files, home = home, folder = font_folder, files_of = sys.fonts.files_of, path_of = on_disk.path_of }) or nil),
-		also.new(require("pdog.viewers.video")({ shared = spectrograms.plays, peaks = sound_peaks.wave, peaks_of = sound_peaks.of, wave_color = o.wave_color, stage = stage, display = sound_display, show = show_sound, open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.is_gpu_rendering, path_of = on_disk.path_of, facts = film_facts, volumes = volumes, beside = subtitles_beside, small = function(from, side, told)
-			sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
+		require("pdog.viewers.font").new(require("pdog.opening_fonts")({ reader = sys.font_reader, path_of = on_disk.path_of, names = o.character_names }), font_folder and require("pdog.installing_fonts").new({ files = sys.files, home = home, folder = font_folder, files_of = sys.fonts.files_of, path_of = on_disk.path_of }) or nil),
+		also.new(require("pdog.viewers.video")({ shared = spectrograms.plays, peaks = sound_peaks.wave, peaks_of = sound_peaks.of, wave_color = o.wave_color, stage = stage, display = sound_display, show = show_sound, open = sys.open_video, play = sys.play_video, memory = sys.memory, takes_planes = sys.gpu_selector and sys.gpu_selector.is_gpu_rendering, path_of = on_disk.path_of, facts = film_facts, volumes = volumes, beside = subtitles_beside, small = function(from, side, told)
+			sys.read_image(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 		end }), { alternative_views = { spectrograms.other }, return_action_id = "as_player" }),
 		require("pdog.viewers.table")({ tools = { now_ms = sys.now_ms, schedule = sys.schedule, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
 		-- Before the Way for data: a safetensors file begins with JSON, though it isn't named as one.
@@ -339,7 +339,7 @@ return function(o)
 		-- Only reached where models can't be drawn, or this one can't.
 		avatar_ways.shown,
 		also.new(data_way, { alternative_views = { card, chat }, return_action_id = "as_structure" }),
-		require("pdog.viewers.metadata")({ reading = metadata, read_font = require("font.font_metadata").new({ reader = sys.read_fonts, path_from_address = on_disk.path_of, names = o.character_names }), data = data_way, set = properties_set and properties_set.of }),
+		require("pdog.viewers.metadata")({ reading = metadata, read_font = require("font.font_metadata").new({ reader = sys.font_reader, path_from_address = on_disk.path_of, names = o.character_names }), data = data_way, set = properties_set and properties_set.of }),
 		weights_ways.asked,
 		avatar_ways.asked,
 		executable_ways.asked,
@@ -370,7 +370,7 @@ return function(o)
 		require("pdog.viewers.list_row")({ id = "history_step", shows = "pdog.history_rows.Row", kind = require("pdog.list_types").history, gone = "no longer in the history", data = data_way, leaves_out = { "title", "order" }, parent = nil }),
 		require("pdog.viewers.list")({ blank = blank, search = nil, draw_table = nil }, { id = "software", shows = "software.software_rows.Listing", row = "software.software_rows.Row", kind = require("pdog.list_types").software, labels = shipped.list_labels.software or {} }),
 		require("pdog.viewers.software")({ id = "software_row", shows = "software.software_rows.Row", kind = require("pdog.list_types").software, document = document_way, running_at = "programs", open = o.open, at_of_path = o.at_of_path,
-			read_icon = function(path, side, told) sys.read_picture({ path = path }, { fit = { width = side, height = side } }, function(image) told(image) end) end }),
+			read_icon = function(path, side, told) sys.read_image({ path = path }, { fit = { width = side, height = side } }, function(image) told(image) end) end }),
 		require("pdog.viewers.list")({ blank = blank, search = nil, draw_table = nil }, { id = "drives", shows = "disks.drive_rows.Listing", row = "disks.drive_rows.Row", kind = require("pdog.list_types").drives, labels = shipped.list_labels.drives or {}, is_place = true }),
 		-- A row of that list is opened as its folder (pdog.program's lead); this shows what is known of it where it's opened as itself, such as a window from the last run.
 		require("pdog.viewers.list_row")({ id = "drive", shows = "disks.drive_rows.Row", kind = require("pdog.list_types").drives, gone = "no longer connected", data = data_way, leaves_out = { "title" }, parent = nil }),
@@ -392,7 +392,7 @@ return function(o)
 		random = sys.random, palette = shipped.palette,
 		readers = opening_boards.readers({ now_ms = sys.now_ms, schedule = sys.schedule, unix_time = sys.unix_time, random = sys.random }),
 		font = letters, kind = function(path) return sys.files.find_file_type(path) end, read_file = function(path) return (sys.files.read_file(path)) end,
-		read_picture = function(bytes, side, done) sys.read_picture({ bytes = bytes }, { fit = { width = side, height = side } }, function(image, why) done(image, why) end) end,
+		read_picture = function(bytes, side, done) sys.read_image({ bytes = bytes }, { fit = { width = side, height = side } }, function(image, why) done(image, why) end) end,
 		picture_of = o.picture_of, things = o.things,
 	}) }))
 	-- Before the Way for tables and data, which would show a .gltf as JSON.

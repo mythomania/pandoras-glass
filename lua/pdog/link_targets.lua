@@ -10,7 +10,7 @@
 --   links.loaded(address) -> the whole address of a picture on the web, or nil
 --   links.offer(address) -> what stands instead of a picture on the web that isn't loaded, as pages.from_document takes it. links.offered(to) -> the address that such a link is for, or nil
 --   links.failure(address, why) -> what stands instead of one that couldn't be loaded. links.again(to) -> the address that such a link is for, or nil
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local texts = require("unicode.text_operations")
 
 local M = {}
@@ -89,7 +89,7 @@ function M.names(address)
 	local path, out = address:match("^[^?#]*") or "", {} --: is(out, List(String))
 	if path == "" or address:find("^%a[%w+.-]*:") or texts.starts(address, "//") then return nil, false end
 	for one in path:gmatch("[^/]+") do
-		local name = percent.decoded(one)
+		local name = percent.decode(one)
 		-- A name with "/" in it would lead elsewhere than it says.
 		if name:find("[/%z]") then return nil, false end
 		if name ~= "." then out[#out + 1] = name end

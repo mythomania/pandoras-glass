@@ -9,7 +9,7 @@ local listed = require("annotated_lua.listed")
 local steps, is_whole = {}, false
 do
 	local step, lines
-	for line in programs.must(programs.checking({ "tests/kept_test.lua", "trees" }), { output = "text" }):gmatch("([^\n]*)\n") do
+	for line in programs.run_or_fail(programs.annotated_lua_command({ "tests/kept_test.lua", "trees" }), { output = "text" }):gmatch("([^\n]*)\n") do
 		local label, path = line:match("^==== (.*)$"), line:match("^=== (.*)$")
 		if label then
 			step, lines = { label = label, files = {}, gone = {} }, nil
@@ -22,15 +22,15 @@ do
 	end
 end
 
-return programs.temporary(function(work)
+return programs.with_temporary_folder(function(work)
 	local tree, failures, label, alone = work .. "/tree", 0, nil, nil
 	programs.make_dirs(tree)
 	-- What check.lua prints of the tree, without the time it took. cache: a folder's name, or nil for none
 	local function check(cache, ...)
 		local words = { "check.lua", ... }
 		words[#words + 1] = "--all"
-		local code, text = programs.run(programs.checking(words), { at = tree, input = listed(programs.files, tree, function(path) return path:find("%.lua$") end),
-			output = "text", said = { work .. "/said" }, seconds = 60, set = cache and { XDG_CACHE_HOME = work .. "/" .. cache } or { XDG_CACHE_HOME = false, HOME = false } })
+		local code, text = programs.run(programs.annotated_lua_command(words), { working_directory = tree, input = listed(programs.files, tree, function(path) return path:find("%.lua$") end),
+			output = "text", stderr = { work .. "/said" }, timeout_seconds = 60, environment_changes = cache and { XDG_CACHE_HOME = work .. "/" .. cache } or { XDG_CACHE_HOME = false, HOME = false } })
 		return (programs.read(work .. "/said") .. text):gsub(" errors, [%d.]* s;", " errors;") .. "ends with " .. code
 	end
 	-- Compares it with what the check without a cache printed

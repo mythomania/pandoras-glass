@@ -202,7 +202,7 @@ function M.parse(source)
 				if stop > #source then error("a text without an end", 0) end
 				stop = stop + (source:sub(stop, stop) == "\\" and 2 or 1)
 			end
-			local value = json.read(source:sub(at, stop))
+			local value = json.parse(source:sub(at, stop))
 			token, kind, at = type(value) == "string" and value or "", "text", stop + 1
 			return
 		end
@@ -255,7 +255,7 @@ function M.parse(source)
 	-- A value as it is written, for defaults and directives.
 	local function value()
 		local from = at - #token
-		if kind == "text" then local own = json.text(token) advance() return own end
+		if kind == "text" then local own = json.serialize_text(token) advance() return own end
 		local depth = 0
 		repeat
 			if kind == "end" then error("a value without an end", 0) end

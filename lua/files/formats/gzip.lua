@@ -4,10 +4,10 @@
 --
 -- How much comes out isn't known, as the size at the end is only of the last part, and only up to 4 GB. The name and the time in it are properties of the content:
 -- "name", "comment", and changed_at_unix_seconds. They stay when the content is replaced, with the new time.
-local deflates = require("deflate")
+local create_deflate = require("deflate")
 local gzip_packer = require("files.formats.gzip_packer")
 local files = require("files.file")
-local inflates = require("inflate")
+local create_inflate = require("inflate")
 local memories = require("bind.memory")
 local property = require("search.property")
 local property = require("search.property")
@@ -48,7 +48,7 @@ end
 
 return function(tools)
 	--: is(tools, GzipFormatDependencies)
-	local deflate, inflate = deflates(tools.memory), inflates(tools.memory)
+	local deflate, inflate = create_deflate(tools.memory), create_inflate(tools.memory)
 
 	local function look(steps, file, fail, next_)
 		--: is(steps, results.OperationSequence)
@@ -65,7 +65,7 @@ return function(tools)
 			local name, comment = head.name, head.comment
 			if name then properties[#properties + 1] = { discriminator = "text", name = "name", text = name } end
 			if comment then properties[#properties + 1] = { discriminator = "text", name = "comment", text = comment } end
-			next_({ size_bytes = nil, changed_at_unix_seconds = head.seconds > 0 and head.seconds or nil, properties = properties, start = function() return unpacked.inflating(tools, file, 0, nil, "", "") end, pack = function() return gzip_packer(tools, deflate.pack, inflate.crc32, name, comment) end })
+			next_({ size_bytes = nil, changed_at_unix_seconds = head.seconds > 0 and head.seconds or nil, properties = properties, start = function() return unpacked.inflating(tools, file, 0, nil, "", "") end, pack = function() return gzip_packer(tools, deflate.compress_chunk, inflate.crc32, name, comment) end })
 		end))
 	end
 

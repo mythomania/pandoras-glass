@@ -102,7 +102,7 @@ function M.parse_tool_call(tool)
 	end
 	local given = {} --: is(given, Fields)
 	for _, name in ipairs({ "title", "rawInput", "locations", "content" }) do given[name] = tool[name] end
-	return { discriminator = "other", name = text_of(tool.name) or text_of(tool.kind) or "something that the agent doesn't name", given = json.write({ discriminator = "object", fields = given }) }
+	return { discriminator = "other", name = text_of(tool.name) or text_of(tool.kind) or "something that the agent doesn't name", given = json.serialize({ discriminator = "object", fields = given }) }
 end
 
 function M.explained(tool)
@@ -123,7 +123,7 @@ function M.output_text_from_tool_call(tool)
 	if text ~= "" then return text end
 	local raw = tool.rawOutput
 	if raw == nil or type(raw) == "table" and raw.discriminator == "null" then return nil end
-	return text_of(raw) or json.write(raw)
+	return text_of(raw) or json.serialize(raw)
 end
 
 return M

@@ -20,11 +20,11 @@ local windows = require("window.window")
 local M = {}
 
 --: local Place = placed.WindowPlacement
---: local Screen = placed.Screen
---: local Box = placed.Box
+--: local Screen = placed.MonitorGeometry
+--: local Box = placed.WindowBox
 -- A window. id: the desktop's. tag: from xdg-toplevel-tag-v1. is_own: it belongs to this program. is_visible: its workspace is visible, and it isn't in an inactive tab. at: the name of its screen; nil: unknown. is_full: it's fullscreen, so its box isn't its normal one.
 --: Shown = { id = String, title = String, tag = Optional(String), is_own = Boolean, is_visible = Boolean, x = Number, y = Number, w = Number, h = Number, at = Optional(String), workspace = Optional(String), floats = Boolean, is_sticky = Boolean, is_full = Boolean }
---: extends(Shown, placed.Box)
+--: extends(Shown, placed.WindowBox)
 -- on: the name of the screen for each existing workspace; nil: workspaces span all screens. visible: the visible workspaces. windows: of all programs; the visible ones are ordered from back to front.
 --: Seen = { screens = List(Screen), on = Optional(Map(String, String)), visible = Set(String), windows = List(Shown) }
 -- box: nil: the desktop decides. workspace: nil: unchanged. is_new: it doesn't exist yet, and should be on screen `on`. floats, is_sticky: nil: unchanged
@@ -87,7 +87,7 @@ function M.create_desktop_window_service(desktop)
 	--: returns(stands.DesktopWindowService)
 	-- The program's windows at the last look, by tag.
 	local ids = {} --: is(ids, Map(String, String))
-	return { pointer = nil, set_hidden = desktop.set_hidden, has_press_relative_pointer_positions = desktop.keeps_press, popups_above = desktop.popups_above, animates_gaps = false, read_desktop_snapshot = function(told)
+	return { read_pointer_position = nil, set_hidden = desktop.set_hidden, has_press_relative_pointer_positions = desktop.keeps_press, has_popups_above_pinned_windows = desktop.popups_above, animates_gap_changes = false, read_desktop_snapshot = function(told)
 		desktop.look(function(seen)
 			--: is(seen, Optional(Seen))
 			if not seen then return told(nil) end
@@ -101,7 +101,7 @@ function M.create_desktop_window_service(desktop)
 			end
 			told(standing)
 		end)
-	end, focus = function(tag)
+	end, focus_window = function(tag)
 		local id = ids[tag]
 		if id then desktop.focus(id) end
 	end }
@@ -138,17 +138,17 @@ function M.window(desktop, mark, found)
 		look(function(own, seen)
 			--: is(own, Optional(Shown)); is(seen, Optional(Seen))
 			if not own or not seen then return done() end
-			local to = placed.sized(goal, own.w, own.h)
+			local to = placed.with_size(goal, own.w, own.h)
 			local workspace, on, active, is_there = to.workspace, nil, nil, seen.on == nil
 			--: is(on, Optional(Screen)); is(active, Optional(Screen))
 			for _, s in ipairs(seen.screens) do
 				if workspace and seen.on and seen.on[workspace] == s.name then on, is_there = s, true end
 				if s.is_active then active = s end
 			end
-			local screen = on or placed.screen_of(to, seen.screens) or active or seen.screens[1]
+			local screen = on or placed.find_screen(to, seen.screens) or active or seen.screens[1]
 			if not screen then return done() end
-			local new = { box = to.floats and rounded(placed.target(to, seen.screens, screen)) or nil, workspace = workspace ~= own.workspace and workspace or nil, is_new = not is_there, on = screen,
-				floats = to.floats, is_sticky = to.is_sticky } --: is(new, To)
+			local new = { box = to.is_floating and rounded(placed.compute_target_box(to, seen.screens, screen)) or nil, workspace = workspace ~= own.workspace and workspace or nil, is_new = not is_there, on = screen,
+				floats = to.is_floating, is_sticky = to.is_sticky } --: is(new, To)
 			desktop.put(own, new, function()
 				done()
 				told(workspace and not seen.visible[workspace] and workspace or nil)
@@ -161,17 +161,17 @@ function M.window(desktop, mark, found)
 			--: is(own, Optional(Shown)); is(seen, Optional(Seen))
 			if not own or not seen or own.is_full then return told(nil) end
 			for _, s in ipairs(seen.screens) do
-				if is_on(own, s) then return told(placed.placement_from_box(own, seen.screens, s, { desktop = desktop.name, workspace = own.workspace, floats = own.floats, is_sticky = own.is_sticky })) end
+				if is_on(own, s) then return told(placed.placement_from_box(own, seen.screens, s, { desktop_name = desktop.name, workspace = own.workspace, is_floating = own.floats, is_sticky = own.is_sticky })) end
 			end
 			told(nil)
 		end)
-	end, prepare = function(to) wanted = placed.on_desktop(to, desktop.name) end, put = put, reshape = function(within, cannot)
+	end, prepare = function(to) wanted = placed.for_desktop(to, desktop.name) end, put = put, reshape = function(within, cannot)
 		look(function(own, seen)
 			--: is(own, Optional(Shown)); is(seen, Optional(Seen))
 			if not own or not seen or not own.floats or own.is_full then return cannot() end
 			for _, s in ipairs(seen.screens) do
 				if is_on(own, s) then
-					local work = s.work
+					local work = s.work_area
 					local box = within({ x = work.x - own.x, y = work.y - own.y, w = work.w, h = work.h })
 					if not box then return end
 					local new = { box = rounded({ x = own.x + box.x, y = own.y + box.y, w = box.w, h = box.h }), workspace = nil, is_new = false, on = nil, floats = nil, is_sticky = nil } --: is(new, To)
@@ -190,7 +190,7 @@ function M.window(desktop, mark, found)
 			--: is(own, Optional(Shown)); is(seen, Optional(Seen))
 			if not own or not seen or not own.floats or own.is_full then return told(nil) end
 			for _, s in ipairs(seen.screens) do
-				local work = s.work
+				local work = s.work_area
 				if is_on(own, s) then return told({ x = work.x - own.x, y = work.y - own.y, w = work.w, h = work.h }) end
 			end
 			told(nil)

@@ -16,6 +16,6 @@ local results = require("results")
 --: TakenBack = { discriminator = "taken back", notice = Notice }
 --: SeenElsewhere = { discriminator = "seen elsewhere", notice = Notice }
 --: Happening = OneOf(Came, ChangedNotice, TakenBack, SeenElsewhere)
---: Notices = { follow = results.ReadOnly(Function({ results.Follower(Happening) }, { Running })) }
+--: Notices = { follow = results.ReadOnly(Function({ results.EventListener(Happening) }, { Running })) }
 
 return {}

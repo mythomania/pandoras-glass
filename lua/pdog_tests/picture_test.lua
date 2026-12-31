@@ -481,7 +481,7 @@ function T.many_at_once()
 	wait_until(function()
 		local running = 0
 		for _, process in ipairs(started) do
-			if not process:problem() then running = running + 1 end
+			if not process:get_error_message() then running = running + 1 end
 		end
 		most = math.max(most, running)
 		return count == 13

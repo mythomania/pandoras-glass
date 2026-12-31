@@ -8,18 +8,18 @@ local content_lines = require("net.content_lines")
 local days = require("times.days")
 local fields = require("icalendar_vcard.fields")
 local hash = require("web.hash")
-local repeats = require("times.repeats")
+local repeats = require("times.recurrence")
 local results = require("results")
-local rules = require("times.rules")
+local rules = require("times.recurrence_rule_format")
 local schema = require("net.schema")
 local tasks = require("tasks.task")
-local zones = require("times.zones")
+local zones = require("times.time_zones")
 
 local M = {}
 
 --: TaskListDependencies = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
 --: extends(TaskListDependencies, results.EventLoop)
---: Options = { dependencies = TaskListDependencies, cards = card.Cards, format = content_lines.Format, zones_of = fields.ZonesOf, local_time_zone = zones.Zone, name = String, poll_ms = Number }
+--: Options = { dependencies = TaskListDependencies, cards = card.Cards, format = content_lines.Format, zones_of = fields.ZonesOf, local_time_zone = zones.TimeZone, name = String, poll_ms = Number }
 --: local Component = schema.Fields
 --: local Running = results.Operation
 --: local Task = tasks.Task
@@ -61,13 +61,13 @@ function M.task_list(options)
 		--: returns(Optional(String))
 		local moment
 		if due.discriminator == "day" then
-			if not days.is_real(due.day) then return "there is no such day" end
-			moment = { clock = days.number(due.day) * 86400, is_day = true, zone = nil } --: is(moment, fields.DateOrDateTime)
+			if not days.is_valid_day(due.day) then return "there is no such day" end
+			moment = { clock = days.day_number_from_day(due.day) * 86400, is_day = true, zone = nil } --: is(moment, fields.DateOrDateTime)
 		else
 			local name = due.zone_name
 			local zone = name and options.zones_of(name) or not name and zones.utc or nil
 			if not zone then return "unknown time zone: " .. (name or "") end
-			moment = { clock = zones.clock(zone, math.floor(due.unix_seconds)), is_day = false, zone = zone }
+			moment = { clock = zones.clock_from_unix_seconds(zone, math.floor(due.unix_seconds)), is_day = false, zone = zone }
 			local all, described = fields.list_components(whole, "VTIMEZONE"), zone.name ~= "UTC" and fields.zone(zone) or nil
 			for _, one in ipairs(all) do if fields.text(one, "TZID") == zone.name then described = nil end end
 			if described then
@@ -117,14 +117,14 @@ function M.task_list(options)
 		local base = start or due
 		local first = base and found.moments(base)[1]
 		if not rule_property or not first then return false end
-		local rule = rules.read(fields.rule_parts_from_property(rule_property), function(text)
+		local rule = rules.parse(fields.rule_parts_from_property(rule_property), function(text)
 			local clock, _, is_utc = fields.clock_of(text)
-			return clock and is_utc and not first.is_day and zones.clock(first.zone or here, clock) or clock
+			return clock and is_utc and not first.is_day and zones.clock_from_unix_seconds(first.zone or here, clock) or clock
 		end)
 		local times = rule and rule.occurrence_count
 		if not rule or times and times <= 1 then return false end
 		rule.occurrence_count = nil
-		local at = repeats.clocks(rule, first.clock, first.clock + 1, first.clock + FAR)[1]
+		local at = repeats.list_occurrence_clocks(rule, first.clock, first.clock + 1, first.clock + FAR)[1]
 		if not at then return false end
 		for _, name in ipairs({ "DUE", "DTSTART" }) do
 			local property = fields.find_property(own, name)
@@ -186,8 +186,8 @@ function M.task_list(options)
 		local moment = said and found.moments(said)[1]
 		if moment then
 			local zone = moment.zone
-			if moment.is_day then due = { discriminator = "day", day = days.from_number(moment.clock / 86400) }
-			else due = { discriminator = "time", unix_seconds = zones.unix_seconds(zone or here, moment.clock), zone_name = zone and zone.name } end
+			if moment.is_day then due = { discriminator = "day", day = days.day_from_day_number(moment.clock / 86400) }
+			else due = { discriminator = "time", unix_seconds = zones.unix_seconds_from_clock(zone or here, moment.clock), zone_name = zone and zone.name } end
 		end
 		local priority, done_at = tonumber(fields.text(own, "PRIORITY")) or 0, fields.find_property(own, "COMPLETED")
 		local done_moment = done_at and found.moments(done_at)[1]
@@ -227,7 +227,7 @@ function M.task_list(options)
 		--: is(told, results.ResultCallback(Task))
 		--: returns(Running)
 		if not cards_add then return no(told, "it's read-only") end
-		local own, whole, uid, comes_back = {}, {}, hash.hex(tools.random(16)), task.comes_back_after
+		local own, whole, uid, comes_back = {}, {}, hash.hex_from_bytes(tools.random(16)), task.comes_back_after
 		--: is(own, Component); is(whole, Component)
 		fields.set_property(whole, "VERSION", fields.property("2.0", nil))
 		fields.set_property(whole, "PRODID", fields.property("-//pdog//tasks//EN", nil))
@@ -241,7 +241,7 @@ function M.task_list(options)
 			local due = fields.find_property(own, "DUE")
 			if not due then return no(told, "it repeats, so it needs a time") end
 			if comes_back.every < 1 or comes_back.every % 1 ~= 0 then return no(told, "it can't repeat after " .. comes_back.every) end
-			fields.set_property(own, "RRULE", fields.property_from_rule_parts(rules.write(repeats.simple(comes_back.unit, comes_back.every), function() return "" end)))
+			fields.set_property(own, "RRULE", fields.property_from_rule_parts(rules.serialize(repeats.create_rule(comes_back.unit, comes_back.every), function() return "" end)))
 			-- What repeats needs it (RFC 5545, section 3.8.2.4).
 			fields.set_property(own, "DTSTART", due)
 			fields.set_property(own, "DUE", due)
@@ -333,10 +333,10 @@ function M.task_list(options)
 			for _, one in ipairs(all) do there[one.uid] = true end
 			put_parts(parts, all)
 			for _, one in ipairs(all) do if not there[one.part_of] or one.part_of == one.uid then outer[#outer + 1] = make(one, parts, 0) end end
-			told(results.with_losses(outer, losses))
+			told(results.success_with_data_losses(outer, losses))
 		end)
-	end, add_task = cards_add and function(task, told) return add(task, "", told) end or nil, follow_changes = function(follower)
-		return card.subscribe_by_polling(tools, options.poll_ms, cards, { started = follower.started, interrupted = follower.interrupted, on_event = function(changed)
+	end, add_task = cards_add and function(task, told) return add(task, "", told) end or nil, subscribe_to_changes = function(follower)
+		return card.subscribe_by_polling(tools, options.poll_ms, cards, { on_started = follower.on_started, on_interrupted = follower.on_interrupted, on_event = function(changed)
 			local found = read(changed.card)
 			local task = found and make(found, {}, 0)
 			if not task then return end
@@ -347,7 +347,7 @@ function M.task_list(options)
 	tasks.sources[list] = card.source({ event_loop = tools, poll_ms = options.poll_ms, card_store = cards, item_from_card = function(own)
 		local found = read(own)
 		return found and make(found, {}, 0)
-	end, find_one = find_one, properties_of = function(task) return tasks.properties_of(task, function(clock) return zones.unix_seconds(options.local_time_zone, clock) end) end })
+	end, find_one = find_one, properties_of = function(task) return tasks.properties_of(task, function(clock) return zones.unix_seconds_from_clock(options.local_time_zone, clock) end) end })
 	return list
 end
 

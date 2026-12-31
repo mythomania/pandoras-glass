@@ -41,7 +41,7 @@ M.MOST_DUE = 1000
 --: History = { runs = List(Run), known_since_unix_seconds = Optional(Number) }
 --: Span = { from_unix_seconds = Number, to_unix_seconds = Number }
 --: Holding = { is_held = Boolean, hold = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), let_go = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
---: NotingEnds = { is_noted = Boolean, plan_change = Function({ Boolean, results.ResultCallback(plans.Plan) }, { Running }) }
+--: NotingEnds = { is_noted = Boolean, plan_change = Function({ Boolean, results.ResultCallback(plans.ChangePlan) }, { Running }) }
 --: Task = { name = String, about = Optional(String), times = String, makes_up_for_missed = Boolean, list_due = results.ReadOnly(Function({ Span, results.ResultCallback(List(Number)) }, { Running })), list_runs = Optional(results.ReadOnly(Function({ results.ResultCallback(History) }, { Running }))), run_now = Function({ results.ResultCallback(Nothing) }, { Running }), holding = Optional(Holding), noting_ends = Optional(NotingEnds) }
 --: Tasks = { list = results.ReadOnly(Function({ results.ResultCallback(List(Task)) }, { Running })) }
 --: WentWell = { discriminator = "went well", last = Run }

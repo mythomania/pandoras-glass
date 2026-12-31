@@ -15,7 +15,7 @@ function M.in_folder(place)
 	--: is(place, folders.EntryDestination)
 	--: returns(saving.NewFile)
 	return { begin_writing = function(coming, told)
-		local in_pieces, add_file = place.folder.add_file_in_pieces, place.folder.add_file
+		local in_pieces, add_file = place.folder.add_file_in_chunks, place.folder.add_file
 		local steps = results.create_operation_sequence()
 		if in_pieces then
 			steps.set_current_operation(in_pieces({ name = place.name, size_bytes = coming.size_bytes }, function(begun)
@@ -77,7 +77,7 @@ function M.write(new_file, coming, more, told)
 		end
 		local function go_on()
 			--: returns()
-			if steps.is_stopped() then return give_up({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return give_up({ discriminator = "stopped" }) end
 			more(function(bytes, trouble)
 				if trouble then return give_up(trouble) end
 				if not bytes then

@@ -2,11 +2,11 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
---: OfSvn = { is = "svn", words = List(String), places = List(Place) }
+--: OfSvn = { is = "svn", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvn, words.Argument)
 do
 	local command = {}
@@ -14,19 +14,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvn)
-		return { is = "svn", words = list, places = places }
+		return { is = "svn", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvn))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", {  }, list)
+		return words.create_call("svn", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvn)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,12 +36,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvn)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.itself = command
 end
 
---: OfSvnAdd = { is = "svn add", words = List(String), places = List(Place) }
+--: OfSvnAdd = { is = "svn add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnAdd, words.Argument)
 do
 	local command = {}
@@ -49,19 +49,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnAdd)
-		return { is = "svn add", words = list, places = places }
+		return { is = "svn add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnAdd))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "add" }, list)
+		return words.create_call("svn", { "add" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnAdd)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -71,12 +71,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnAdd)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.targets(value)
 		--: is(value, String)
 		--: returns(OfSvnAdd)
-		return made({ "--targets", words.text(value) }, {  })
+		return made({ "--targets", words.checked_text(value) }, {  })
 	end
 	function command.non_recursive()
 		--: returns(OfSvnAdd)
@@ -85,7 +85,7 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnAdd)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfSvnAdd)
@@ -114,12 +114,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnAdd)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnAdd)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnAdd)
@@ -144,22 +144,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnAdd)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnAdd)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnAdd)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.add = command
 end
 
---: OfSvnAuth = { is = "svn auth", words = List(String), places = List(Place) }
+--: OfSvnAuth = { is = "svn auth", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnAuth, words.Argument)
 do
 	local command = {}
@@ -167,19 +167,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnAuth)
-		return { is = "svn auth", words = list, places = places }
+		return { is = "svn auth", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnAuth))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "auth" }, list)
+		return words.create_call("svn", { "auth" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnAuth)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -189,7 +189,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnAuth)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.remove()
 		--: returns(OfSvnAuth)
@@ -202,12 +202,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnAuth)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnAuth)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnAuth)
@@ -232,22 +232,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnAuth)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnAuth)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnAuth)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.auth = command
 end
 
---: OfSvnBlame = { is = "svn blame", words = List(String), places = List(Place) }
+--: OfSvnBlame = { is = "svn blame", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnBlame, words.Argument)
 do
 	local command = {}
@@ -255,19 +255,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnBlame)
-		return { is = "svn blame", words = list, places = places }
+		return { is = "svn blame", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnBlame))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "blame" }, list)
+		return words.create_call("svn", { "blame" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnBlame)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -277,7 +277,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnBlame)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.rM_N()
 		--: returns(OfSvnBlame)
@@ -286,7 +286,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnBlame)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfSvnBlame)
@@ -307,7 +307,7 @@ do
 	function command.extensions(value)
 		--: is(value, String)
 		--: returns(OfSvnBlame)
-		return made({ "--extensions", words.text(value) }, {  })
+		return made({ "--extensions", words.checked_text(value) }, {  })
 	end
 	function command.unified()
 		--: returns(OfSvnBlame)
@@ -316,7 +316,7 @@ do
 	function command.ignore_space_change(value, value_2, value_3)
 		--: is(value, String); is(value_2, String); is(value_3, String)
 		--: returns(OfSvnBlame)
-		return made({ "--ignore-space-change", words.text(value), words.text(value_2), words.text(value_3) }, {  })
+		return made({ "--ignore-space-change", words.checked_text(value), words.checked_text(value_2), words.checked_text(value_3) }, {  })
 	end
 	function command.ignore_all_space()
 		--: returns(OfSvnBlame)
@@ -329,12 +329,12 @@ do
 	function command.context(value)
 		--: is(value, String)
 		--: returns(OfSvnBlame)
-		return made({ "--context", words.text(value) }, {  })
+		return made({ "--context", words.checked_text(value) }, {  })
 	end
 	function command.show_c_function(value, value_2, value_3, value_4)
 		--: is(value, String); is(value_2, String); is(value_3, String); is(value_4, String)
 		--: returns(OfSvnBlame)
-		return made({ "--show-c-function", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4) }, {  })
+		return made({ "--show-c-function", words.checked_text(value), words.checked_text(value_2), words.checked_text(value_3), words.checked_text(value_4) }, {  })
 	end
 	function command.force()
 		--: returns(OfSvnBlame)
@@ -343,12 +343,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnBlame)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnBlame)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnBlame)
@@ -373,22 +373,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnBlame)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnBlame)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnBlame)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.blame = command
 end
 
---: OfSvnCat = { is = "svn cat", words = List(String), places = List(Place) }
+--: OfSvnCat = { is = "svn cat", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnCat, words.Argument)
 do
 	local command = {}
@@ -396,19 +396,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnCat)
-		return { is = "svn cat", words = list, places = places }
+		return { is = "svn cat", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnCat))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "cat" }, list)
+		return words.create_call("svn", { "cat" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnCat)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -418,12 +418,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnCat)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnCat)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.ignore_keywords()
 		--: returns(OfSvnCat)
@@ -432,12 +432,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnCat)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnCat)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnCat)
@@ -462,22 +462,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnCat)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnCat)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnCat)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.cat = command
 end
 
---: OfSvnChangelist = { is = "svn changelist", words = List(String), places = List(Place) }
+--: OfSvnChangelist = { is = "svn changelist", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnChangelist, words.Argument)
 do
 	local command = {}
@@ -485,19 +485,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnChangelist)
-		return { is = "svn changelist", words = list, places = places }
+		return { is = "svn changelist", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnChangelist))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "changelist" }, list)
+		return words.create_call("svn", { "changelist" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnChangelist)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -507,7 +507,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnChangelist)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfSvnChangelist)
@@ -520,7 +520,7 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnChangelist)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.remove()
 		--: returns(OfSvnChangelist)
@@ -529,22 +529,22 @@ do
 	function command.targets(value)
 		--: is(value, String)
 		--: returns(OfSvnChangelist)
-		return made({ "--targets", words.text(value) }, {  })
+		return made({ "--targets", words.checked_text(value) }, {  })
 	end
 	function command.changelist(values)
 		--: is(values, List(String))
 		--: returns(OfSvnChangelist)
-		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnChangelist)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnChangelist)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnChangelist)
@@ -569,22 +569,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnChangelist)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnChangelist)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnChangelist)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.changelist = command
 end
 
---: OfSvnCheckout = { is = "svn checkout", words = List(String), places = List(Place) }
+--: OfSvnCheckout = { is = "svn checkout", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnCheckout, words.Argument)
 do
 	local command = {}
@@ -592,19 +592,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnCheckout)
-		return { is = "svn checkout", words = list, places = places }
+		return { is = "svn checkout", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnCheckout))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "checkout" }, list)
+		return words.create_call("svn", { "checkout" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnCheckout)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -614,12 +614,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnCheckout)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnCheckout)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfSvnCheckout)
@@ -632,7 +632,7 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnCheckout)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfSvnCheckout)
@@ -645,12 +645,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnCheckout)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnCheckout)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnCheckout)
@@ -675,22 +675,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnCheckout)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnCheckout)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnCheckout)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.checkout = command
 end
 
---: OfSvnCleanup = { is = "svn cleanup", words = List(String), places = List(Place) }
+--: OfSvnCleanup = { is = "svn cleanup", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnCleanup, words.Argument)
 do
 	local command = {}
@@ -698,19 +698,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnCleanup)
-		return { is = "svn cleanup", words = list, places = places }
+		return { is = "svn cleanup", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnCleanup))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "cleanup" }, list)
+		return words.create_call("svn", { "cleanup" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnCleanup)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -720,7 +720,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnCleanup)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.vacuum_pristines()
 		--: returns(OfSvnCleanup)
@@ -749,17 +749,17 @@ do
 	function command.diff3_cmd(value)
 		--: is(value, String)
 		--: returns(OfSvnCleanup)
-		return made({ "--diff3-cmd", words.text(value) }, {  })
+		return made({ "--diff3-cmd", words.checked_text(value) }, {  })
 	end
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnCleanup)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnCleanup)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnCleanup)
@@ -784,22 +784,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnCleanup)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnCleanup)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnCleanup)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.cleanup = command
 end
 
---: OfSvnCommit = { is = "svn commit", words = List(String), places = List(Place) }
+--: OfSvnCommit = { is = "svn commit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnCommit, words.Argument)
 do
 	local command = {}
@@ -807,19 +807,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnCommit)
-		return { is = "svn commit", words = list, places = places }
+		return { is = "svn commit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnCommit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "commit" }, list)
+		return words.create_call("svn", { "commit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnCommit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -829,7 +829,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnCommit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfSvnCommit)
@@ -842,12 +842,12 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnCommit)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.targets(value)
 		--: is(value, String)
 		--: returns(OfSvnCommit)
-		return made({ "--targets", words.text(value) }, {  })
+		return made({ "--targets", words.checked_text(value) }, {  })
 	end
 	function command.no_unlock()
 		--: returns(OfSvnCommit)
@@ -856,12 +856,12 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSvnCommit)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, String)
 		--: returns(OfSvnCommit)
-		return made({ "--file", words.text(value) }, {  })
+		return made({ "--file", words.checked_text(value) }, {  })
 	end
 	function command.force_log()
 		--: returns(OfSvnCommit)
@@ -870,22 +870,22 @@ do
 	function command.editor_cmd(value)
 		--: is(value, String)
 		--: returns(OfSvnCommit)
-		return made({ "--editor-cmd", words.text(value) }, {  })
+		return made({ "--editor-cmd", words.checked_text(value) }, {  })
 	end
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfSvnCommit)
-		return made({ "--encoding", words.text(value) }, {  })
+		return made({ "--encoding", words.checked_text(value) }, {  })
 	end
 	function command.with_revprop(value)
 		--: is(value, String)
 		--: returns(OfSvnCommit)
-		return made({ "--with-revprop", words.text(value) }, {  })
+		return made({ "--with-revprop", words.checked_text(value) }, {  })
 	end
 	function command.changelist(values)
 		--: is(values, List(String))
 		--: returns(OfSvnCommit)
-		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.keep_changelists()
 		--: returns(OfSvnCommit)
@@ -898,12 +898,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnCommit)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnCommit)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnCommit)
@@ -928,22 +928,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnCommit)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnCommit)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnCommit)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.commit = command
 end
 
---: OfSvnCopy = { is = "svn copy", words = List(String), places = List(Place) }
+--: OfSvnCopy = { is = "svn copy", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnCopy, words.Argument)
 do
 	local command = {}
@@ -951,19 +951,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnCopy)
-		return { is = "svn copy", words = list, places = places }
+		return { is = "svn copy", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnCopy))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "copy" }, list)
+		return words.create_call("svn", { "copy" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnCopy)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -973,12 +973,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnCopy)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnCopy)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfSvnCopy)
@@ -995,12 +995,12 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSvnCopy)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, String)
 		--: returns(OfSvnCopy)
-		return made({ "--file", words.text(value) }, {  })
+		return made({ "--file", words.checked_text(value) }, {  })
 	end
 	function command.force_log()
 		--: returns(OfSvnCopy)
@@ -1009,17 +1009,17 @@ do
 	function command.editor_cmd(value)
 		--: is(value, String)
 		--: returns(OfSvnCopy)
-		return made({ "--editor-cmd", words.text(value) }, {  })
+		return made({ "--editor-cmd", words.checked_text(value) }, {  })
 	end
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfSvnCopy)
-		return made({ "--encoding", words.text(value) }, {  })
+		return made({ "--encoding", words.checked_text(value) }, {  })
 	end
 	function command.with_revprop(value)
 		--: is(value, String)
 		--: returns(OfSvnCopy)
-		return made({ "--with-revprop", words.text(value) }, {  })
+		return made({ "--with-revprop", words.checked_text(value) }, {  })
 	end
 	function command.pin_externals()
 		--: returns(OfSvnCopy)
@@ -1028,12 +1028,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnCopy)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnCopy)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnCopy)
@@ -1058,22 +1058,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnCopy)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnCopy)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnCopy)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.copy = command
 end
 
---: OfSvnDelete = { is = "svn delete", words = List(String), places = List(Place) }
+--: OfSvnDelete = { is = "svn delete", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnDelete, words.Argument)
 do
 	local command = {}
@@ -1081,19 +1081,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnDelete)
-		return { is = "svn delete", words = list, places = places }
+		return { is = "svn delete", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnDelete))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "delete" }, list)
+		return words.create_call("svn", { "delete" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnDelete)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1103,7 +1103,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnDelete)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfSvnDelete)
@@ -1116,17 +1116,17 @@ do
 	function command.targets(value)
 		--: is(value, String)
 		--: returns(OfSvnDelete)
-		return made({ "--targets", words.text(value) }, {  })
+		return made({ "--targets", words.checked_text(value) }, {  })
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSvnDelete)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, String)
 		--: returns(OfSvnDelete)
-		return made({ "--file", words.text(value) }, {  })
+		return made({ "--file", words.checked_text(value) }, {  })
 	end
 	function command.force_log()
 		--: returns(OfSvnDelete)
@@ -1135,17 +1135,17 @@ do
 	function command.editor_cmd(value)
 		--: is(value, String)
 		--: returns(OfSvnDelete)
-		return made({ "--editor-cmd", words.text(value) }, {  })
+		return made({ "--editor-cmd", words.checked_text(value) }, {  })
 	end
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfSvnDelete)
-		return made({ "--encoding", words.text(value) }, {  })
+		return made({ "--encoding", words.checked_text(value) }, {  })
 	end
 	function command.with_revprop(value)
 		--: is(value, String)
 		--: returns(OfSvnDelete)
-		return made({ "--with-revprop", words.text(value) }, {  })
+		return made({ "--with-revprop", words.checked_text(value) }, {  })
 	end
 	function command.keep_local()
 		--: returns(OfSvnDelete)
@@ -1154,12 +1154,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnDelete)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnDelete)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnDelete)
@@ -1184,22 +1184,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnDelete)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnDelete)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnDelete)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.delete = command
 end
 
---: OfSvnDiff = { is = "svn diff", words = List(String), places = List(Place) }
+--: OfSvnDiff = { is = "svn diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnDiff, words.Argument)
 do
 	local command = {}
@@ -1207,19 +1207,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnDiff)
-		return { is = "svn diff", words = list, places = places }
+		return { is = "svn diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnDiff))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "diff" }, list)
+		return words.create_call("svn", { "diff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnDiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1229,27 +1229,27 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnDiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnDiff)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.change(value)
 		--: is(value, String)
 		--: returns(OfSvnDiff)
-		return made({ "--change", words.text(value) }, {  })
+		return made({ "--change", words.checked_text(value) }, {  })
 	end
 	function command.old(value)
 		--: is(value, String)
 		--: returns(OfSvnDiff)
-		return made({ "--old", words.text(value) }, {  })
+		return made({ "--old", words.checked_text(value) }, {  })
 	end
 	function command.new(value)
 		--: is(value, String)
 		--: returns(OfSvnDiff)
-		return made({ "--new", words.text(value) }, {  })
+		return made({ "--new", words.checked_text(value) }, {  })
 	end
 	function command.non_recursive()
 		--: returns(OfSvnDiff)
@@ -1258,12 +1258,12 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnDiff)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.diff_cmd(value)
 		--: is(value, String)
 		--: returns(OfSvnDiff)
-		return made({ "--diff-cmd", words.text(value) }, {  })
+		return made({ "--diff-cmd", words.checked_text(value) }, {  })
 	end
 	function command.internal_diff()
 		--: returns(OfSvnDiff)
@@ -1272,7 +1272,7 @@ do
 	function command.extensions(value)
 		--: is(value, String)
 		--: returns(OfSvnDiff)
-		return made({ "--extensions", words.text(value) }, {  })
+		return made({ "--extensions", words.checked_text(value) }, {  })
 	end
 	function command.unified()
 		--: returns(OfSvnDiff)
@@ -1281,7 +1281,7 @@ do
 	function command.ignore_space_change(value, value_2, value_3)
 		--: is(value, String); is(value_2, String); is(value_3, String)
 		--: returns(OfSvnDiff)
-		return made({ "--ignore-space-change", words.text(value), words.text(value_2), words.text(value_3) }, {  })
+		return made({ "--ignore-space-change", words.checked_text(value), words.checked_text(value_2), words.checked_text(value_3) }, {  })
 	end
 	function command.ignore_all_space()
 		--: returns(OfSvnDiff)
@@ -1294,12 +1294,12 @@ do
 	function command.context(value)
 		--: is(value, String)
 		--: returns(OfSvnDiff)
-		return made({ "--context", words.text(value) }, {  })
+		return made({ "--context", words.checked_text(value) }, {  })
 	end
 	function command.show_c_function(value, value_2, value_3, value_4)
 		--: is(value, String); is(value_2, String); is(value_3, String); is(value_4, String)
 		--: returns(OfSvnDiff)
-		return made({ "--show-c-function", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4) }, {  })
+		return made({ "--show-c-function", words.checked_text(value), words.checked_text(value_2), words.checked_text(value_3), words.checked_text(value_4) }, {  })
 	end
 	function command.no_diff_added()
 		--: returns(OfSvnDiff)
@@ -1332,7 +1332,7 @@ do
 	function command.changelist(values)
 		--: is(values, List(String))
 		--: returns(OfSvnDiff)
-		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.force()
 		--: returns(OfSvnDiff)
@@ -1361,12 +1361,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnDiff)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnDiff)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnDiff)
@@ -1391,22 +1391,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnDiff)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnDiff)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnDiff)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.diff = command
 end
 
---: OfSvnExport = { is = "svn export", words = List(String), places = List(Place) }
+--: OfSvnExport = { is = "svn export", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnExport, words.Argument)
 do
 	local command = {}
@@ -1414,19 +1414,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnExport)
-		return { is = "svn export", words = list, places = places }
+		return { is = "svn export", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnExport))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "export" }, list)
+		return words.create_call("svn", { "export" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnExport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1436,12 +1436,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnExport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnExport)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfSvnExport)
@@ -1454,7 +1454,7 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnExport)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfSvnExport)
@@ -1463,7 +1463,7 @@ do
 	function command.native_eol(value)
 		--: is(value, String)
 		--: returns(OfSvnExport)
-		return made({ "--native-eol", words.text(value) }, {  })
+		return made({ "--native-eol", words.checked_text(value) }, {  })
 	end
 	function command.ignore_externals()
 		--: returns(OfSvnExport)
@@ -1476,12 +1476,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnExport)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnExport)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnExport)
@@ -1506,22 +1506,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnExport)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnExport)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnExport)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.export = command
 end
 
---: OfSvnHelp = { is = "svn help", words = List(String), places = List(Place) }
+--: OfSvnHelp = { is = "svn help", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnHelp, words.Argument)
 do
 	local command = {}
@@ -1529,19 +1529,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnHelp)
-		return { is = "svn help", words = list, places = places }
+		return { is = "svn help", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnHelp))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "help" }, list)
+		return words.create_call("svn", { "help" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnHelp)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1551,7 +1551,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnHelp)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.verbose()
 		--: returns(OfSvnHelp)
@@ -1560,12 +1560,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnHelp)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnHelp)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnHelp)
@@ -1590,22 +1590,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnHelp)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnHelp)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnHelp)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.help = command
 end
 
---: OfSvnImport = { is = "svn import", words = List(String), places = List(Place) }
+--: OfSvnImport = { is = "svn import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnImport, words.Argument)
 do
 	local command = {}
@@ -1613,19 +1613,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnImport)
-		return { is = "svn import", words = list, places = places }
+		return { is = "svn import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnImport))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "import" }, list)
+		return words.create_call("svn", { "import" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnImport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1635,7 +1635,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnImport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfSvnImport)
@@ -1648,7 +1648,7 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnImport)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.auto_props()
 		--: returns(OfSvnImport)
@@ -1665,12 +1665,12 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSvnImport)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, String)
 		--: returns(OfSvnImport)
-		return made({ "--file", words.text(value) }, {  })
+		return made({ "--file", words.checked_text(value) }, {  })
 	end
 	function command.force_log()
 		--: returns(OfSvnImport)
@@ -1679,17 +1679,17 @@ do
 	function command.editor_cmd(value)
 		--: is(value, String)
 		--: returns(OfSvnImport)
-		return made({ "--editor-cmd", words.text(value) }, {  })
+		return made({ "--editor-cmd", words.checked_text(value) }, {  })
 	end
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfSvnImport)
-		return made({ "--encoding", words.text(value) }, {  })
+		return made({ "--encoding", words.checked_text(value) }, {  })
 	end
 	function command.with_revprop(value)
 		--: is(value, String)
 		--: returns(OfSvnImport)
-		return made({ "--with-revprop", words.text(value) }, {  })
+		return made({ "--with-revprop", words.checked_text(value) }, {  })
 	end
 	function command.no_ignore()
 		--: returns(OfSvnImport)
@@ -1698,12 +1698,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnImport)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnImport)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnImport)
@@ -1728,22 +1728,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnImport)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnImport)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnImport)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.import = command
 end
 
---: OfSvnInfo = { is = "svn info", words = List(String), places = List(Place) }
+--: OfSvnInfo = { is = "svn info", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnInfo, words.Argument)
 do
 	local command = {}
@@ -1751,19 +1751,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnInfo)
-		return { is = "svn info", words = list, places = places }
+		return { is = "svn info", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnInfo))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "info" }, list)
+		return words.create_call("svn", { "info" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnInfo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1773,12 +1773,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnInfo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnInfo)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.recursive()
 		--: returns(OfSvnInfo)
@@ -1791,12 +1791,12 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnInfo)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.targets(value)
 		--: is(value, String)
 		--: returns(OfSvnInfo)
-		return made({ "--targets", words.text(value) }, {  })
+		return made({ "--targets", words.checked_text(value) }, {  })
 	end
 	function command.incremental()
 		--: returns(OfSvnInfo)
@@ -1809,7 +1809,7 @@ do
 	function command.changelist(values)
 		--: is(values, List(String))
 		--: returns(OfSvnInfo)
-		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.include_externals()
 		--: returns(OfSvnInfo)
@@ -1818,7 +1818,7 @@ do
 	function command.show_item(value)
 		--: is(value, String)
 		--: returns(OfSvnInfo)
-		return made({ "--show-item", words.text(value) }, {  })
+		return made({ "--show-item", words.checked_text(value) }, {  })
 	end
 	function command.no_newline()
 		--: returns(OfSvnInfo)
@@ -1827,17 +1827,17 @@ do
 	function command.x_viewspec(value)
 		--: is(value, String)
 		--: returns(OfSvnInfo)
-		return made({ "--x-viewspec", words.text(value) }, {  })
+		return made({ "--x-viewspec", words.checked_text(value) }, {  })
 	end
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnInfo)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnInfo)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnInfo)
@@ -1862,22 +1862,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnInfo)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnInfo)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnInfo)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.info = command
 end
 
---: OfSvnList = { is = "svn list", words = List(String), places = List(Place) }
+--: OfSvnList = { is = "svn list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnList, words.Argument)
 do
 	local command = {}
@@ -1885,19 +1885,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnList)
-		return { is = "svn list", words = list, places = places }
+		return { is = "svn list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnList))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "list" }, list)
+		return words.create_call("svn", { "list" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnList)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1907,12 +1907,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnList)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnList)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfSvnList)
@@ -1929,7 +1929,7 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnList)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.incremental()
 		--: returns(OfSvnList)
@@ -1946,17 +1946,17 @@ do
 	function command.search(value)
 		--: is(value, String)
 		--: returns(OfSvnList)
-		return made({ "--search", words.text(value) }, {  })
+		return made({ "--search", words.checked_text(value) }, {  })
 	end
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnList)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnList)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnList)
@@ -1981,22 +1981,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnList)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnList)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnList)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.list = command
 end
 
---: OfSvnLock = { is = "svn lock", words = List(String), places = List(Place) }
+--: OfSvnLock = { is = "svn lock", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnLock, words.Argument)
 do
 	local command = {}
@@ -2004,19 +2004,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnLock)
-		return { is = "svn lock", words = list, places = places }
+		return { is = "svn lock", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnLock))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "lock" }, list)
+		return words.create_call("svn", { "lock" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnLock)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2026,22 +2026,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnLock)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.targets(value)
 		--: is(value, String)
 		--: returns(OfSvnLock)
-		return made({ "--targets", words.text(value) }, {  })
+		return made({ "--targets", words.checked_text(value) }, {  })
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSvnLock)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, String)
 		--: returns(OfSvnLock)
-		return made({ "--file", words.text(value) }, {  })
+		return made({ "--file", words.checked_text(value) }, {  })
 	end
 	function command.force_log()
 		--: returns(OfSvnLock)
@@ -2050,7 +2050,7 @@ do
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfSvnLock)
-		return made({ "--encoding", words.text(value) }, {  })
+		return made({ "--encoding", words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfSvnLock)
@@ -2063,12 +2063,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnLock)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnLock)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnLock)
@@ -2093,22 +2093,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnLock)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnLock)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnLock)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.lock = command
 end
 
---: OfSvnLog = { is = "svn log", words = List(String), places = List(Place) }
+--: OfSvnLog = { is = "svn log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnLog, words.Argument)
 do
 	local command = {}
@@ -2116,19 +2116,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnLog)
-		return { is = "svn log", words = list, places = places }
+		return { is = "svn log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnLog))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "log" }, list)
+		return words.create_call("svn", { "log" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnLog)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2138,17 +2138,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnLog)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnLog)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.change(value)
 		--: is(value, String)
 		--: returns(OfSvnLog)
-		return made({ "--change", words.text(value) }, {  })
+		return made({ "--change", words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfSvnLog)
@@ -2165,7 +2165,7 @@ do
 	function command.targets(value)
 		--: is(value, String)
 		--: returns(OfSvnLog)
-		return made({ "--targets", words.text(value) }, {  })
+		return made({ "--targets", words.checked_text(value) }, {  })
 	end
 	function command.stop_on_copy()
 		--: returns(OfSvnLog)
@@ -2182,7 +2182,7 @@ do
 	function command.limit(value)
 		--: is(value, String)
 		--: returns(OfSvnLog)
-		return made({ "--limit", words.text(value) }, {  })
+		return made({ "--limit", words.checked_text(value) }, {  })
 	end
 	function command.with_all_revprops()
 		--: returns(OfSvnLog)
@@ -2195,12 +2195,12 @@ do
 	function command.with_revprop(value)
 		--: is(value, String)
 		--: returns(OfSvnLog)
-		return made({ "--with-revprop", words.text(value) }, {  })
+		return made({ "--with-revprop", words.checked_text(value) }, {  })
 	end
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnLog)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.diff()
 		--: returns(OfSvnLog)
@@ -2209,7 +2209,7 @@ do
 	function command.diff_cmd(value)
 		--: is(value, String)
 		--: returns(OfSvnLog)
-		return made({ "--diff-cmd", words.text(value) }, {  })
+		return made({ "--diff-cmd", words.checked_text(value) }, {  })
 	end
 	function command.internal_diff()
 		--: returns(OfSvnLog)
@@ -2218,7 +2218,7 @@ do
 	function command.extensions(value)
 		--: is(value, String)
 		--: returns(OfSvnLog)
-		return made({ "--extensions", words.text(value) }, {  })
+		return made({ "--extensions", words.checked_text(value) }, {  })
 	end
 	function command.unified()
 		--: returns(OfSvnLog)
@@ -2227,7 +2227,7 @@ do
 	function command.ignore_space_change(value, value_2, value_3)
 		--: is(value, String); is(value_2, String); is(value_3, String)
 		--: returns(OfSvnLog)
-		return made({ "--ignore-space-change", words.text(value), words.text(value_2), words.text(value_3) }, {  })
+		return made({ "--ignore-space-change", words.checked_text(value), words.checked_text(value_2), words.checked_text(value_3) }, {  })
 	end
 	function command.ignore_all_space()
 		--: returns(OfSvnLog)
@@ -2240,32 +2240,32 @@ do
 	function command.context(value)
 		--: is(value, String)
 		--: returns(OfSvnLog)
-		return made({ "--context", words.text(value) }, {  })
+		return made({ "--context", words.checked_text(value) }, {  })
 	end
 	function command.show_c_function(value, value_2, value_3, value_4)
 		--: is(value, String); is(value_2, String); is(value_3, String); is(value_4, String)
 		--: returns(OfSvnLog)
-		return made({ "--show-c-function", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4) }, {  })
+		return made({ "--show-c-function", words.checked_text(value), words.checked_text(value_2), words.checked_text(value_3), words.checked_text(value_4) }, {  })
 	end
 	function command.search(value)
 		--: is(value, String)
 		--: returns(OfSvnLog)
-		return made({ "--search", words.text(value) }, {  })
+		return made({ "--search", words.checked_text(value) }, {  })
 	end
 	function command.search_and(value)
 		--: is(value, String)
 		--: returns(OfSvnLog)
-		return made({ "--search-and", words.text(value) }, {  })
+		return made({ "--search-and", words.checked_text(value) }, {  })
 	end
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnLog)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnLog)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnLog)
@@ -2290,22 +2290,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnLog)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnLog)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnLog)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.log = command
 end
 
---: OfSvnMerge = { is = "svn merge", words = List(String), places = List(Place) }
+--: OfSvnMerge = { is = "svn merge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnMerge, words.Argument)
 do
 	local command = {}
@@ -2313,19 +2313,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnMerge)
-		return { is = "svn merge", words = list, places = places }
+		return { is = "svn merge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnMerge))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "merge" }, list)
+		return words.create_call("svn", { "merge" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnMerge)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2335,17 +2335,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnMerge)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnMerge)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.change(value)
 		--: is(value, String)
 		--: returns(OfSvnMerge)
-		return made({ "--change", words.text(value) }, {  })
+		return made({ "--change", words.checked_text(value) }, {  })
 	end
 	function command.non_recursive()
 		--: returns(OfSvnMerge)
@@ -2354,7 +2354,7 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnMerge)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfSvnMerge)
@@ -2371,7 +2371,7 @@ do
 	function command.diff3_cmd(value)
 		--: is(value, String)
 		--: returns(OfSvnMerge)
-		return made({ "--diff3-cmd", words.text(value) }, {  })
+		return made({ "--diff3-cmd", words.checked_text(value) }, {  })
 	end
 	function command.record_only()
 		--: returns(OfSvnMerge)
@@ -2380,7 +2380,7 @@ do
 	function command.extensions(value)
 		--: is(value, String)
 		--: returns(OfSvnMerge)
-		return made({ "--extensions", words.text(value) }, {  })
+		return made({ "--extensions", words.checked_text(value) }, {  })
 	end
 	function command.unified()
 		--: returns(OfSvnMerge)
@@ -2389,7 +2389,7 @@ do
 	function command.ignore_space_change(value, value_2, value_3)
 		--: is(value, String); is(value_2, String); is(value_3, String)
 		--: returns(OfSvnMerge)
-		return made({ "--ignore-space-change", words.text(value), words.text(value_2), words.text(value_3) }, {  })
+		return made({ "--ignore-space-change", words.checked_text(value), words.checked_text(value_2), words.checked_text(value_3) }, {  })
 	end
 	function command.ignore_all_space()
 		--: returns(OfSvnMerge)
@@ -2402,12 +2402,12 @@ do
 	function command.context(value)
 		--: is(value, String)
 		--: returns(OfSvnMerge)
-		return made({ "--context", words.text(value) }, {  })
+		return made({ "--context", words.checked_text(value) }, {  })
 	end
 	function command.show_c_function(value, value_2, value_3, value_4)
 		--: is(value, String); is(value_2, String); is(value_3, String); is(value_4, String)
 		--: returns(OfSvnMerge)
-		return made({ "--show-c-function", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4) }, {  })
+		return made({ "--show-c-function", words.checked_text(value), words.checked_text(value_2), words.checked_text(value_3), words.checked_text(value_4) }, {  })
 	end
 	function command.ignore_ancestry()
 		--: returns(OfSvnMerge)
@@ -2416,7 +2416,7 @@ do
 	function command.accept(value)
 		--: is(value, String)
 		--: returns(OfSvnMerge)
-		return made({ "--accept", words.text(value) }, {  })
+		return made({ "--accept", words.checked_text(value) }, {  })
 	end
 	function command.reintegrate()
 		--: returns(OfSvnMerge)
@@ -2433,12 +2433,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnMerge)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnMerge)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnMerge)
@@ -2463,22 +2463,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnMerge)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnMerge)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnMerge)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.merge = command
 end
 
---: OfSvnMergeinfo = { is = "svn mergeinfo", words = List(String), places = List(Place) }
+--: OfSvnMergeinfo = { is = "svn mergeinfo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnMergeinfo, words.Argument)
 do
 	local command = {}
@@ -2486,19 +2486,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnMergeinfo)
-		return { is = "svn mergeinfo", words = list, places = places }
+		return { is = "svn mergeinfo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnMergeinfo))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "mergeinfo" }, list)
+		return words.create_call("svn", { "mergeinfo" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnMergeinfo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2508,12 +2508,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnMergeinfo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnMergeinfo)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.recursive()
 		--: returns(OfSvnMergeinfo)
@@ -2530,12 +2530,12 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnMergeinfo)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.show_revs(value)
 		--: is(value, String)
 		--: returns(OfSvnMergeinfo)
-		return made({ "--show-revs", words.text(value) }, {  })
+		return made({ "--show-revs", words.checked_text(value) }, {  })
 	end
 	function command.log()
 		--: returns(OfSvnMergeinfo)
@@ -2548,12 +2548,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnMergeinfo)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnMergeinfo)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnMergeinfo)
@@ -2578,22 +2578,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnMergeinfo)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnMergeinfo)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnMergeinfo)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.mergeinfo = command
 end
 
---: OfSvnMkdir = { is = "svn mkdir", words = List(String), places = List(Place) }
+--: OfSvnMkdir = { is = "svn mkdir", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnMkdir, words.Argument)
 do
 	local command = {}
@@ -2601,19 +2601,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnMkdir)
-		return { is = "svn mkdir", words = list, places = places }
+		return { is = "svn mkdir", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnMkdir))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "mkdir" }, list)
+		return words.create_call("svn", { "mkdir" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnMkdir)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2623,7 +2623,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnMkdir)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfSvnMkdir)
@@ -2636,12 +2636,12 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSvnMkdir)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, String)
 		--: returns(OfSvnMkdir)
-		return made({ "--file", words.text(value) }, {  })
+		return made({ "--file", words.checked_text(value) }, {  })
 	end
 	function command.force_log()
 		--: returns(OfSvnMkdir)
@@ -2650,27 +2650,27 @@ do
 	function command.editor_cmd(value)
 		--: is(value, String)
 		--: returns(OfSvnMkdir)
-		return made({ "--editor-cmd", words.text(value) }, {  })
+		return made({ "--editor-cmd", words.checked_text(value) }, {  })
 	end
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfSvnMkdir)
-		return made({ "--encoding", words.text(value) }, {  })
+		return made({ "--encoding", words.checked_text(value) }, {  })
 	end
 	function command.with_revprop(value)
 		--: is(value, String)
 		--: returns(OfSvnMkdir)
-		return made({ "--with-revprop", words.text(value) }, {  })
+		return made({ "--with-revprop", words.checked_text(value) }, {  })
 	end
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnMkdir)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnMkdir)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnMkdir)
@@ -2695,22 +2695,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnMkdir)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnMkdir)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnMkdir)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.mkdir = command
 end
 
---: OfSvnMove = { is = "svn move", words = List(String), places = List(Place) }
+--: OfSvnMove = { is = "svn move", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnMove, words.Argument)
 do
 	local command = {}
@@ -2718,19 +2718,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnMove)
-		return { is = "svn move", words = list, places = places }
+		return { is = "svn move", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnMove))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "move" }, list)
+		return words.create_call("svn", { "move" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnMove)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2740,7 +2740,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnMove)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfSvnMove)
@@ -2761,12 +2761,12 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSvnMove)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, String)
 		--: returns(OfSvnMove)
-		return made({ "--file", words.text(value) }, {  })
+		return made({ "--file", words.checked_text(value) }, {  })
 	end
 	function command.force_log()
 		--: returns(OfSvnMove)
@@ -2775,32 +2775,32 @@ do
 	function command.editor_cmd(value)
 		--: is(value, String)
 		--: returns(OfSvnMove)
-		return made({ "--editor-cmd", words.text(value) }, {  })
+		return made({ "--editor-cmd", words.checked_text(value) }, {  })
 	end
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfSvnMove)
-		return made({ "--encoding", words.text(value) }, {  })
+		return made({ "--encoding", words.checked_text(value) }, {  })
 	end
 	function command.with_revprop(value)
 		--: is(value, String)
 		--: returns(OfSvnMove)
-		return made({ "--with-revprop", words.text(value) }, {  })
+		return made({ "--with-revprop", words.checked_text(value) }, {  })
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnMove)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnMove)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnMove)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnMove)
@@ -2825,22 +2825,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnMove)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnMove)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnMove)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.move = command
 end
 
---: OfSvnPatch = { is = "svn patch", words = List(String), places = List(Place) }
+--: OfSvnPatch = { is = "svn patch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnPatch, words.Argument)
 do
 	local command = {}
@@ -2848,19 +2848,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnPatch)
-		return { is = "svn patch", words = list, places = places }
+		return { is = "svn patch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnPatch))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "patch" }, list)
+		return words.create_call("svn", { "patch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnPatch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2870,7 +2870,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnPatch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfSvnPatch)
@@ -2883,7 +2883,7 @@ do
 	function command.strip(value)
 		--: is(value, String)
 		--: returns(OfSvnPatch)
-		return made({ "--strip", words.text(value) }, {  })
+		return made({ "--strip", words.checked_text(value) }, {  })
 	end
 	function command.reverse_diff()
 		--: returns(OfSvnPatch)
@@ -2896,12 +2896,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnPatch)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnPatch)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnPatch)
@@ -2926,22 +2926,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnPatch)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnPatch)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnPatch)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.patch = command
 end
 
---: OfSvnPropdel = { is = "svn propdel", words = List(String), places = List(Place) }
+--: OfSvnPropdel = { is = "svn propdel", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnPropdel, words.Argument)
 do
 	local command = {}
@@ -2949,19 +2949,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnPropdel)
-		return { is = "svn propdel", words = list, places = places }
+		return { is = "svn propdel", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnPropdel))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "propdel" }, list)
+		return words.create_call("svn", { "propdel" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnPropdel)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2971,7 +2971,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnPropdel)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfSvnPropdel)
@@ -2984,12 +2984,12 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnPropdel)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnPropdel)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.revprop()
 		--: returns(OfSvnPropdel)
@@ -2998,17 +2998,17 @@ do
 	function command.changelist(values)
 		--: is(values, List(String))
 		--: returns(OfSvnPropdel)
-		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnPropdel)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnPropdel)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnPropdel)
@@ -3033,22 +3033,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnPropdel)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnPropdel)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnPropdel)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.propdel = command
 end
 
---: OfSvnPropedit = { is = "svn propedit", words = List(String), places = List(Place) }
+--: OfSvnPropedit = { is = "svn propedit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnPropedit, words.Argument)
 do
 	local command = {}
@@ -3056,19 +3056,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnPropedit)
-		return { is = "svn propedit", words = list, places = places }
+		return { is = "svn propedit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnPropedit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "propedit" }, list)
+		return words.create_call("svn", { "propedit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnPropedit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3078,12 +3078,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnPropedit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnPropedit)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.revprop()
 		--: returns(OfSvnPropedit)
@@ -3092,12 +3092,12 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfSvnPropedit)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, String)
 		--: returns(OfSvnPropedit)
-		return made({ "--file", words.text(value) }, {  })
+		return made({ "--file", words.checked_text(value) }, {  })
 	end
 	function command.force_log()
 		--: returns(OfSvnPropedit)
@@ -3106,17 +3106,17 @@ do
 	function command.editor_cmd(value)
 		--: is(value, String)
 		--: returns(OfSvnPropedit)
-		return made({ "--editor-cmd", words.text(value) }, {  })
+		return made({ "--editor-cmd", words.checked_text(value) }, {  })
 	end
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfSvnPropedit)
-		return made({ "--encoding", words.text(value) }, {  })
+		return made({ "--encoding", words.checked_text(value) }, {  })
 	end
 	function command.with_revprop(value)
 		--: is(value, String)
 		--: returns(OfSvnPropedit)
-		return made({ "--with-revprop", words.text(value) }, {  })
+		return made({ "--with-revprop", words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfSvnPropedit)
@@ -3125,12 +3125,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnPropedit)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnPropedit)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnPropedit)
@@ -3155,22 +3155,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnPropedit)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnPropedit)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnPropedit)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.propedit = command
 end
 
---: OfSvnPropget = { is = "svn propget", words = List(String), places = List(Place) }
+--: OfSvnPropget = { is = "svn propget", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnPropget, words.Argument)
 do
 	local command = {}
@@ -3178,19 +3178,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnPropget)
-		return { is = "svn propget", words = list, places = places }
+		return { is = "svn propget", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnPropget))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "propget" }, list)
+		return words.create_call("svn", { "propget" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnPropget)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3200,7 +3200,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnPropget)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.verbose()
 		--: returns(OfSvnPropget)
@@ -3213,12 +3213,12 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnPropget)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnPropget)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.revprop()
 		--: returns(OfSvnPropget)
@@ -3239,7 +3239,7 @@ do
 	function command.changelist(values)
 		--: is(values, List(String))
 		--: returns(OfSvnPropget)
-		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.show_inherited_props()
 		--: returns(OfSvnPropget)
@@ -3248,12 +3248,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnPropget)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnPropget)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnPropget)
@@ -3278,22 +3278,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnPropget)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnPropget)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnPropget)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.propget = command
 end
 
---: OfSvnProplist = { is = "svn proplist", words = List(String), places = List(Place) }
+--: OfSvnProplist = { is = "svn proplist", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnProplist, words.Argument)
 do
 	local command = {}
@@ -3301,19 +3301,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnProplist)
-		return { is = "svn proplist", words = list, places = places }
+		return { is = "svn proplist", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnProplist))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "proplist" }, list)
+		return words.create_call("svn", { "proplist" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnProplist)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3323,12 +3323,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnProplist)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.verbose(value)
 		--: is(value, String)
 		--: returns(OfSvnProplist)
-		return made({ "--verbose" .. words.text(value) }, {  })
+		return made({ "--verbose" .. words.checked_text(value) }, {  })
 	end
 	function command.verbose_()
 		--: returns(OfSvnProplist)
@@ -3341,12 +3341,12 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnProplist)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnProplist)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfSvnProplist)
@@ -3363,7 +3363,7 @@ do
 	function command.changelist(values)
 		--: is(values, List(String))
 		--: returns(OfSvnProplist)
-		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.show_inherited_props()
 		--: returns(OfSvnProplist)
@@ -3372,12 +3372,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnProplist)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnProplist)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnProplist)
@@ -3402,22 +3402,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnProplist)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnProplist)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnProplist)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.proplist = command
 end
 
---: OfSvnPropset = { is = "svn propset", words = List(String), places = List(Place) }
+--: OfSvnPropset = { is = "svn propset", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnPropset, words.Argument)
 do
 	local command = {}
@@ -3425,19 +3425,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnPropset)
-		return { is = "svn propset", words = list, places = places }
+		return { is = "svn propset", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnPropset))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "propset" }, list)
+		return words.create_call("svn", { "propset" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnPropset)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3447,7 +3447,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnPropset)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.r25()
 		--: returns(OfSvnPropset)
@@ -3456,12 +3456,12 @@ do
 	function command.file(value)
 		--: is(value, String)
 		--: returns(OfSvnPropset)
-		return made({ "--file", words.text(value) }, {  })
+		return made({ "--file", words.checked_text(value) }, {  })
 	end
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfSvnPropset)
-		return made({ "--encoding", words.text(value) }, {  })
+		return made({ "--encoding", words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfSvnPropset)
@@ -3470,12 +3470,12 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnPropset)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.targets(value)
 		--: is(value, String)
 		--: returns(OfSvnPropset)
-		return made({ "--targets", words.text(value) }, {  })
+		return made({ "--targets", words.checked_text(value) }, {  })
 	end
 	function command.recursive()
 		--: returns(OfSvnPropset)
@@ -3484,7 +3484,7 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnPropset)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.revprop()
 		--: returns(OfSvnPropset)
@@ -3497,17 +3497,17 @@ do
 	function command.changelist(values)
 		--: is(values, List(String))
 		--: returns(OfSvnPropset)
-		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnPropset)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnPropset)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnPropset)
@@ -3532,22 +3532,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnPropset)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnPropset)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnPropset)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.propset = command
 end
 
---: OfSvnRelocate = { is = "svn relocate", words = List(String), places = List(Place) }
+--: OfSvnRelocate = { is = "svn relocate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnRelocate, words.Argument)
 do
 	local command = {}
@@ -3555,19 +3555,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnRelocate)
-		return { is = "svn relocate", words = list, places = places }
+		return { is = "svn relocate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnRelocate))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "relocate" }, list)
+		return words.create_call("svn", { "relocate" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnRelocate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3577,7 +3577,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnRelocate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.ignore_externals()
 		--: returns(OfSvnRelocate)
@@ -3586,12 +3586,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnRelocate)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnRelocate)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnRelocate)
@@ -3616,22 +3616,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnRelocate)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnRelocate)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnRelocate)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.relocate = command
 end
 
---: OfSvnResolve = { is = "svn resolve", words = List(String), places = List(Place) }
+--: OfSvnResolve = { is = "svn resolve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnResolve, words.Argument)
 do
 	local command = {}
@@ -3639,19 +3639,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnResolve)
-		return { is = "svn resolve", words = list, places = places }
+		return { is = "svn resolve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnResolve))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "resolve" }, list)
+		return words.create_call("svn", { "resolve" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnResolve)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3661,12 +3661,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnResolve)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.targets(value)
 		--: is(value, String)
 		--: returns(OfSvnResolve)
-		return made({ "--targets", words.text(value) }, {  })
+		return made({ "--targets", words.checked_text(value) }, {  })
 	end
 	function command.recursive()
 		--: returns(OfSvnResolve)
@@ -3675,7 +3675,7 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnResolve)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfSvnResolve)
@@ -3684,17 +3684,17 @@ do
 	function command.accept(value)
 		--: is(value, String)
 		--: returns(OfSvnResolve)
-		return made({ "--accept", words.text(value) }, {  })
+		return made({ "--accept", words.checked_text(value) }, {  })
 	end
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnResolve)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnResolve)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnResolve)
@@ -3719,22 +3719,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnResolve)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnResolve)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnResolve)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.resolve = command
 end
 
---: OfSvnResolved = { is = "svn resolved", words = List(String), places = List(Place) }
+--: OfSvnResolved = { is = "svn resolved", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnResolved, words.Argument)
 do
 	local command = {}
@@ -3742,19 +3742,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnResolved)
-		return { is = "svn resolved", words = list, places = places }
+		return { is = "svn resolved", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnResolved))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "resolved" }, list)
+		return words.create_call("svn", { "resolved" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnResolved)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3764,12 +3764,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnResolved)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.targets(value)
 		--: is(value, String)
 		--: returns(OfSvnResolved)
-		return made({ "--targets", words.text(value) }, {  })
+		return made({ "--targets", words.checked_text(value) }, {  })
 	end
 	function command.recursive()
 		--: returns(OfSvnResolved)
@@ -3778,7 +3778,7 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnResolved)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfSvnResolved)
@@ -3787,12 +3787,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnResolved)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnResolved)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnResolved)
@@ -3817,22 +3817,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnResolved)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnResolved)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnResolved)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.resolved = command
 end
 
---: OfSvnRevert = { is = "svn revert", words = List(String), places = List(Place) }
+--: OfSvnRevert = { is = "svn revert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnRevert, words.Argument)
 do
 	local command = {}
@@ -3840,19 +3840,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnRevert)
-		return { is = "svn revert", words = list, places = places }
+		return { is = "svn revert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnRevert))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "revert" }, list)
+		return words.create_call("svn", { "revert" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnRevert)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3862,12 +3862,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnRevert)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.targets(value)
 		--: is(value, String)
 		--: returns(OfSvnRevert)
-		return made({ "--targets", words.text(value) }, {  })
+		return made({ "--targets", words.checked_text(value) }, {  })
 	end
 	function command.recursive()
 		--: returns(OfSvnRevert)
@@ -3876,7 +3876,7 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnRevert)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfSvnRevert)
@@ -3885,7 +3885,7 @@ do
 	function command.changelist(values)
 		--: is(values, List(String))
 		--: returns(OfSvnRevert)
-		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.remove_added()
 		--: returns(OfSvnRevert)
@@ -3894,12 +3894,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnRevert)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnRevert)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnRevert)
@@ -3924,22 +3924,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnRevert)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnRevert)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnRevert)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.revert = command
 end
 
---: OfSvnStatus = { is = "svn status", words = List(String), places = List(Place) }
+--: OfSvnStatus = { is = "svn status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnStatus, words.Argument)
 do
 	local command = {}
@@ -3947,19 +3947,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnStatus)
-		return { is = "svn status", words = list, places = places }
+		return { is = "svn status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnStatus))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "status" }, list)
+		return words.create_call("svn", { "status" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnStatus)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3969,7 +3969,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnStatus)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.show_updates()
 		--: returns(OfSvnStatus)
@@ -3986,12 +3986,12 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnStatus)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnStatus)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfSvnStatus)
@@ -4016,17 +4016,17 @@ do
 	function command.changelist(values)
 		--: is(values, List(String))
 		--: returns(OfSvnStatus)
-		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnStatus)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnStatus)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnStatus)
@@ -4051,22 +4051,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnStatus)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnStatus)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnStatus)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.status = command
 end
 
---: OfSvnSwitch = { is = "svn switch", words = List(String), places = List(Place) }
+--: OfSvnSwitch = { is = "svn switch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnSwitch, words.Argument)
 do
 	local command = {}
@@ -4074,19 +4074,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnSwitch)
-		return { is = "svn switch", words = list, places = places }
+		return { is = "svn switch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnSwitch))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "switch" }, list)
+		return words.create_call("svn", { "switch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnSwitch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4096,12 +4096,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnSwitch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnSwitch)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.non_recursive()
 		--: returns(OfSvnSwitch)
@@ -4110,12 +4110,12 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnSwitch)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.set_depth(value)
 		--: is(value, String)
 		--: returns(OfSvnSwitch)
-		return made({ "--set-depth", words.text(value) }, {  })
+		return made({ "--set-depth", words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfSvnSwitch)
@@ -4124,7 +4124,7 @@ do
 	function command.diff3_cmd(value)
 		--: is(value, String)
 		--: returns(OfSvnSwitch)
-		return made({ "--diff3-cmd", words.text(value) }, {  })
+		return made({ "--diff3-cmd", words.checked_text(value) }, {  })
 	end
 	function command.ignore_externals()
 		--: returns(OfSvnSwitch)
@@ -4141,7 +4141,7 @@ do
 	function command.accept(value)
 		--: is(value, String)
 		--: returns(OfSvnSwitch)
-		return made({ "--accept", words.text(value) }, {  })
+		return made({ "--accept", words.checked_text(value) }, {  })
 	end
 	function command.relocate()
 		--: returns(OfSvnSwitch)
@@ -4150,12 +4150,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnSwitch)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnSwitch)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnSwitch)
@@ -4180,22 +4180,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnSwitch)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnSwitch)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnSwitch)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.switch = command
 end
 
---: OfSvnUnlock = { is = "svn unlock", words = List(String), places = List(Place) }
+--: OfSvnUnlock = { is = "svn unlock", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnUnlock, words.Argument)
 do
 	local command = {}
@@ -4203,19 +4203,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnUnlock)
-		return { is = "svn unlock", words = list, places = places }
+		return { is = "svn unlock", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnUnlock))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "unlock" }, list)
+		return words.create_call("svn", { "unlock" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnUnlock)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4225,12 +4225,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnUnlock)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.targets(value)
 		--: is(value, String)
 		--: returns(OfSvnUnlock)
-		return made({ "--targets", words.text(value) }, {  })
+		return made({ "--targets", words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfSvnUnlock)
@@ -4243,12 +4243,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnUnlock)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnUnlock)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnUnlock)
@@ -4273,22 +4273,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnUnlock)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnUnlock)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnUnlock)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.unlock = command
 end
 
---: OfSvnUpdate = { is = "svn update", words = List(String), places = List(Place) }
+--: OfSvnUpdate = { is = "svn update", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnUpdate, words.Argument)
 do
 	local command = {}
@@ -4296,19 +4296,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnUpdate)
-		return { is = "svn update", words = list, places = places }
+		return { is = "svn update", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnUpdate))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "update" }, list)
+		return words.create_call("svn", { "update" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnUpdate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4318,12 +4318,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnUpdate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfSvnUpdate)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.non_recursive()
 		--: returns(OfSvnUpdate)
@@ -4332,12 +4332,12 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfSvnUpdate)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.set_depth(value)
 		--: is(value, String)
 		--: returns(OfSvnUpdate)
-		return made({ "--set-depth", words.text(value) }, {  })
+		return made({ "--set-depth", words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfSvnUpdate)
@@ -4346,7 +4346,7 @@ do
 	function command.diff3_cmd(value)
 		--: is(value, String)
 		--: returns(OfSvnUpdate)
-		return made({ "--diff3-cmd", words.text(value) }, {  })
+		return made({ "--diff3-cmd", words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfSvnUpdate)
@@ -4359,17 +4359,17 @@ do
 	function command.changelist(values)
 		--: is(values, List(String))
 		--: returns(OfSvnUpdate)
-		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.editor_cmd(value)
 		--: is(value, String)
 		--: returns(OfSvnUpdate)
-		return made({ "--editor-cmd", words.text(value) }, {  })
+		return made({ "--editor-cmd", words.checked_text(value) }, {  })
 	end
 	function command.accept(value)
 		--: is(value, String)
 		--: returns(OfSvnUpdate)
-		return made({ "--accept", words.text(value) }, {  })
+		return made({ "--accept", words.checked_text(value) }, {  })
 	end
 	function command.parents()
 		--: returns(OfSvnUpdate)
@@ -4382,12 +4382,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnUpdate)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnUpdate)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnUpdate)
@@ -4412,22 +4412,22 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnUpdate)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnUpdate)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnUpdate)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.update = command
 end
 
---: OfSvnUpgrade = { is = "svn upgrade", words = List(String), places = List(Place) }
+--: OfSvnUpgrade = { is = "svn upgrade", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSvnUpgrade, words.Argument)
 do
 	local command = {}
@@ -4435,19 +4435,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSvnUpgrade)
-		return { is = "svn upgrade", words = list, places = places }
+		return { is = "svn upgrade", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSvnUpgrade))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", { "upgrade" }, list)
+		return words.create_call("svn", { "upgrade" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSvnUpgrade)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4457,7 +4457,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSvnUpgrade)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfSvnUpgrade)
@@ -4466,12 +4466,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfSvnUpgrade)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfSvnUpgrade)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.password_from_stdin()
 		--: returns(OfSvnUpgrade)
@@ -4496,17 +4496,17 @@ do
 	function command.trust_server_cert_failures(value)
 		--: is(value, String)
 		--: returns(OfSvnUpgrade)
-		return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  })
+		return made({ "--trust-server-cert-failures=" .. words.checked_text(value) }, {  })
 	end
 	function command.config_dir(value)
 		--: is(value, String)
 		--: returns(OfSvnUpgrade)
-		return made({ "--config-dir", words.text(value) }, {  })
+		return made({ "--config-dir", words.checked_text(value) }, {  })
 	end
 	function command.config_option(value)
 		--: is(value, String)
 		--: returns(OfSvnUpgrade)
-		return made({ "--config-option", words.text(value) }, {  })
+		return made({ "--config-option", words.checked_text(value) }, {  })
 	end
 	M.upgrade = command
 end

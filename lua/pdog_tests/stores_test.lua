@@ -18,7 +18,7 @@ local function asked_for(request, name)
 end
 local function answer_json(text) return 200, { ["Content-Type"] = "application/json" }, text end
 local function connect(world, site, description, headers)
-	local read = assert(require("net.openapi").read(assert(json.read(support.read(support.root .. "/data/net/" .. description), 100))))
+	local read = assert(require("net.openapi").read(assert(json.parse(support.read(support.root .. "/data/net/" .. description), 100))))
 	return require("net.routes").connect(world.tools, world.to(site.port), read.service_description, read.routes, { base = "", headers = headers or {} })
 end
 local function reader() return require("pages.html").reader(support.read(support.root .. "/data/net/html-entities.txt")) end

@@ -7,7 +7,7 @@ local json = require("web.json")
 local reaching = require("pdog.resource_client")
 local results = require("results")
 local thing = require("pdog.resource")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 --: local Json = json.Json
 
@@ -38,7 +38,7 @@ return function(reach, files_at, removed_at)
 			if folder == nil then return told(nil, why) end
 			reach.call(files_at, "put_in_trash", object({ folder = folder, name = name, entity_tag = thing.find_entity_tag(one) or "" }), function(put)
 				if put.discriminator ~= "done" then return told(nil, results.error_message_from_result(put)) end
-				told(thing.in_folder(reach, removed_at, values.text(values.fields(put.value.value).name)), "")
+				told(thing.in_folder(reach, removed_at, values.expect_text(values.expect_fields(put.value.value).name)), "")
 			end)
 		end)
 	end
@@ -48,23 +48,23 @@ return function(reach, files_at, removed_at)
 		--: returns(Optional(results.Operation))
 		local from_at, own_name = thing.split_entry_address(one.address)
 		if not from_at or not own_name then return nil end
-		local steps = results.steps_with_progress()
+		local steps = results.create_operation_sequence_with_progress()
 		given_folder(from_at, function(from, why)
 			if from == nil then return told(why, {}, nil) end
 			given_folder(thing.strip_version(folder_at), function(to, trouble)
 				if to == nil then return told(trouble, {}, nil) end
-				if steps.is_stopped() then return told("Copying was stopped.", {}, nil) end
+				if steps.is_canceled() then return told("Copying was stopped.", {}, nil) end
 				local running = reach.call(files_at, "copy", object({ folder = from, name = own_name, entity_tag = thing.find_entity_tag(one) or "", to = to, to_name = name }), function(copied)
 					local losses = {} --: is(losses, List(results.DataLoss))
 					if copied.discriminator ~= "done" then return told(results.error_message_from_result(copied), losses, name .. ".part") end
-					for _, each in ipairs(values.items(values.fields(copied.value.value).losses)) do
-						local f = values.fields(each)
-						local loss = { lost_item_description = values.text(f.what), reason = values.text(f.why) } --: is(loss, results.DataLoss)
+					for _, each in ipairs(values.expect_items(values.expect_fields(copied.value.value).losses)) do
+						local f = values.expect_fields(each)
+						local loss = { lost_item_description = values.expect_text(f.what), reason = values.expect_text(f.why) } --: is(loss, results.DataLoss)
 						losses[#losses + 1] = loss
 					end
 					told(nil, losses, nil)
 				end)
-				local follow = running.follow_progress
+				local follow = running.subscribe_to_progress
 				if follow then follow(steps.report_progress) end
 				steps.set_current_operation(running)
 			end)

@@ -35,7 +35,7 @@ local CACHE_VERSION = 3
 
 --: local File = font_file.File
 --: local Stat = path.Stat
---: Files = { list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), stat = Function({ String }, { Optional(Stat), Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), open = Function({ String }, { Optional(File) }) }
+--: Files = { list = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), stat = Function({ String }, { Optional(Stat), Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), open = Function({ String }, { Optional(File) }) }
 --: Cache = { read = Function({}, { Optional(String) }), write = Function({ String }, {}) }
 --: Options = { hb = harfbuzz.M, memory = memories.Memory, files = Files, config = fontconfig.Config, cache = Optional(Cache) }
 

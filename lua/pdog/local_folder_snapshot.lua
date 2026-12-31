@@ -13,10 +13,10 @@ local reaching = require("web.resource_server")
 local reaching_here = require("pdog.resource_client")
 local thing = require("pdog.resource")
 
---: extends(on_disk.Outline, listed.Known)
+--: extends(on_disk.CompactListing, listed.Known)
 --: extends(on_disk.FolderSummary, listed.Glance)
---: Disk = { outline = Function({ String, Function({ Optional(on_disk.Outline), String }, {}) }, {}), read_folder_summary = Function({ String, Number, Function({ Optional(on_disk.FolderSummary), String }, {}) }, {}) }
---: Options = { disk = Disk, reached = reaching.Reached, reach = reaching_here.ResourceClient, types = described.Types, path_of = Function({ String }, { Optional(String) }) }
+--: Disk = { read_compact_listing = Function({ String, Function({ Optional(on_disk.CompactListing), String }, {}) }, {}), read_folder_summary = Function({ String, Number, Function({ Optional(on_disk.FolderSummary), String }, {}) }, {}) }
+--: Options = { disk = Disk, reached = reaching.ResourceServer, reach = reaching_here.ResourceClient, types = described.TypeDescriptions, path_of = Function({ String }, { Optional(String) }) }
 --: Here = { list = Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {}), glance = Function({ String, Number, Function({ Optional(listed.Glance) }, {}) }, {}) }
 
 return function(o)
@@ -26,16 +26,16 @@ return function(o)
 		--: is(folder_at, String); is(name, String); is(entry, folders.Entry)
 		--: returns(Optional(thing.Resource))
 		local text = o.reached:publish_resource(thing.in_folder(o.reach, folder_at, name), function(side, way) return folder_codec.Entry(side).write(entry, way) end)
-		local value = text and json.read_any(text)
+		local value = text and json.parse_surrogateescape(text)
 		return value ~= nil and thing.read(o.types, "folders.folder.Entry", value) or nil
 	end
 	local here = { list = function(folder_at, before, told, with_hidden)
 		local path = o.path_of(folder_at)
 		if not path then return listed.list(o.reach, o.types, folder_at, told, with_hidden) end
-		o.disk.outline(path, function(own, why)
+		o.disk.read_compact_listing(path, function(own, why)
 			if not own then return told(nil, why) end
 			told(listed.new(own, function(i)
-				local name, entry = own.names[i], own.entry(i)
+				local name, entry = own.names[i], own.find_entry_at_index(i)
 				return name and entry and thing_of(thing.strip_version(folder_at), name, entry) or nil
 			end, before, with_hidden), "")
 		end)

@@ -158,7 +158,7 @@ function M.create_card_store(options)
 	local function list_changes(known, told)
 		--: is(known, changes.PreviousState); is(told, results.ResultCallback(changes.ChangeSet(Card)))
 		--: returns(Running)
-		local steps, new, listed = results.create_operation_sequence(), changes.none(true), {}
+		local steps, new, listed = results.create_operation_sequence(), changes.create_empty_change_set(true), {}
 		--: is(new, changes.ChangeSet(Card)); is(listed, List(changes.StampedKey))
 		-- Whether that was only a part of it (RFC 6578, section 3.6).
 		local function take(answer)
@@ -183,7 +183,7 @@ function M.create_card_store(options)
 			return is_part
 		end
 		local function read()
-			steps.set_current_operation(changes.compare(known, listed, told, function(same, others)
+			steps.set_current_operation(changes.compare_stamps(known, listed, told, function(same, others)
 				local paths = {}
 				--: is(paths, List(String))
 				for i, one in ipairs(others) do paths[i] = one.key end
@@ -209,7 +209,7 @@ function M.create_card_store(options)
 				if outcome.discriminator == "refused" then
 					-- A server may forget what it said long ago.
 					if token ~= "" then
-						new, listed = changes.none(true), {}
+						new, listed = changes.create_empty_change_set(true), {}
 						return ask("", false)
 					end
 					can_sync = false

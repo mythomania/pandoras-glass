@@ -1,4 +1,4 @@
-// Bytes as a text of the page, and back. What is UTF-8 is that text; each byte that isn't is half of a pair, U+DC00 and the byte, as in lua/web/json.lua's any_text.
+// Bytes as a text of the page, and back. What is UTF-8 is that text; each byte that isn't is half of a pair, U+DC00 and the byte, as in lua/web/json.lua's serialize_surrogateescape_text.
 
 const strict = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }), encoder = new TextEncoder();
 
@@ -17,7 +17,7 @@ function length_at(bytes, at) {
 }
 
 /** @param {Uint8Array<ArrayBuffer>} bytes */
-export function text_of(bytes) {
+export function text_from_bytes(bytes) {
 	try {
 		return strict.decode(bytes);
 	} catch {
@@ -40,7 +40,7 @@ export function text_of(bytes) {
  * For a Blob, such as that of a picture.
  * @param {string} text
  */
-export function bytes_of(text) {
+export function bytes_from_text(text) {
 	if (text.isWellFormed()) return encoder.encode(text);
 	const bytes = new Uint8Array(text.length * 3);
 	let at = 0;

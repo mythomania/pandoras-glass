@@ -123,7 +123,7 @@ return function(tools, service)
 				local own = marks[one.screen]
 				if not own then return told(results.failed(one.screen.name .. " isn't a screen of this desktop")) end
 				if by_name[one.screen.name] then return told(results.failed(one.screen.name .. " is there twice")) end
-				if own ~= mark_of(state) then return told({ discriminator = "not now", error_message = "the screens have changed since they were listed", again_in_ms = nil }) end
+				if own ~= mark_of(state) then return told({ discriminator = "not now", error_message = "the screens have changed since they were listed", retry_after_ms = nil }) end
 				by_name[one.screen.name] = one
 			end
 			local main = nil
@@ -194,8 +194,8 @@ return function(tools, service)
 		end)
 		return steps.operation
 	end, follow = function(follower)
-		--: is(follower, results.Follower(List(screens.Screen)))
-		local steady, steps = results.steady(follower), nil
+		--: is(follower, results.EventListener(List(screens.Screen)))
+		local steady, steps = results.create_deduplicating_listener(follower), nil
 		--: is(steps, Optional(results.OperationSequence))
 		local is_stopped, is_there = false, false
 		-- Whatever is asked for later is newer, so what comes for an earlier one is left out.
@@ -207,10 +207,10 @@ return function(tools, service)
 			steps = own
 			look_at_all(own, function(trouble)
 				if mine ~= asked or is_stopped then return end
-				steady.interrupted(trouble.discriminator == "stopped" and "stopped" or trouble.error_message)
+				steady.on_interrupted(trouble.discriminator == "stopped" and "stopped" or trouble.error_message)
 			end, function(all)
 				if mine ~= asked or is_stopped then return end
-				steady.started({ can_have_missed_events = false })
+				steady.on_started({ can_have_missed_events = false })
 				steady.on_event(all)
 			end)
 		end
@@ -220,7 +220,7 @@ return function(tools, service)
 			is_there = is
 			if is then return ask() end
 			asked = asked + 1
-			steady.interrupted(problem and problem.text or "the desktop has ended")
+			steady.on_interrupted(problem and problem.text or "the desktop has ended")
 		end)
 		return { cancel = function()
 			is_stopped = true

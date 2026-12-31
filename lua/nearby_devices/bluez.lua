@@ -96,7 +96,7 @@ return function(tools, bus, radio)
 		--: is(path, String)
 		--: is(told, results.ResultCallback(nearby.Pairing))
 		--: returns(results.Operation)
-		if going[path] then return results.deliver_later(tools, told, { discriminator = "not now", error_message = "it's being paired already", again_in_ms = nil }) end
+		if going[path] then return results.deliver_later(tools, told, { discriminator = "not now", error_message = "it's being paired already", retry_after_ms = nil }) end
 		local device, stop_call = service.object(path), function() end
 		local own = { tell = told, ended = nil, stop = function() end } --: is(own, Going)
 		local function finish(result)
@@ -162,8 +162,8 @@ return function(tools, bus, radio)
 	end
 
 	local function look_around(follower)
-		--: is(follower, results.Follower(nearby.NearbyDevice))
-		local steady, is_stopped, is_first, is_looking, known = results.steady(follower), false, true, false, {}
+		--: is(follower, results.EventListener(nearby.NearbyDevice))
+		local steady, is_stopped, is_first, is_looking, known = results.create_deduplicating_listener(follower), false, true, false, {}
 		--: is(known, Map(String, String))
 		local begin = function() end
 		local objects_now = nil --: is(objects_now, Optional(bus_objects.Objects))
@@ -188,7 +188,7 @@ return function(tools, bus, radio)
 			--: returns()
 			if is_stopped then return end
 			is_looking = false
-			steady.interrupted(why)
+			steady.on_interrupted(why)
 			tools.schedule(begin, tools.now_ms() + AGAIN_MS)
 		end
 		begin = function()
@@ -200,7 +200,7 @@ return function(tools, bus, radio)
 				end
 				if not answer then return fail(results.error_message_from_result(bus_outcomes.error_result_from_problem(problem, false))) end
 				is_looking = true
-				steady.started({ can_have_missed_events = not is_first })
+				steady.on_started({ can_have_missed_events = not is_first })
 				is_first = false
 				tell_new()
 			end)

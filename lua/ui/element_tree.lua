@@ -24,7 +24,7 @@ local harfbuzz = require("text.harfbuzz")
 local keeping = require("ui.persistent_state")
 local looks = require("ui.style_sheets")
 local layouts = require("text.layout")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local pieces = require("text.piece_tree")
 local place = require("ui.scroll_position")
 local heights = require("ui.item_height_estimates")
@@ -83,7 +83,7 @@ local function step(key)
 	return (key:gsub("[%%/#%c]", function(c) return ("%%%02X"):format(c:byte() or 0) end))
 end
 
-local key_of = percent.decoded
+local key_of = percent.decode
 
 local function is_in(path, outer)
 	--: is(path, String)

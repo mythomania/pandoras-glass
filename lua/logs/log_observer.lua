@@ -5,9 +5,9 @@ local call_observer = require("call_observer")
 local property = require("search.property")
 local property_observer = require("search.property_observer")
 
---: Place = OneOf("Entry.text", "Field.content", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read")
---: Entry = { at_unix_seconds = Number, text = call_observer.Content, severity = Optional(log.Severity), program_name = Optional(String), process_number = Optional(Number), fields = List(Field) }
---: Field = { name = String, content = call_observer.Content }
+--: Place = OneOf("Entry.text", "Field.content", "TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read")
+--: Entry = { at_unix_seconds = Number, text = call_observer.ObservedContent, severity = Optional(log.Severity), program_name = Optional(String), process_number = Optional(Number), fields = List(Field) }
+--: Field = { name = String, content = call_observer.ObservedContent }
 --: Log_find_entries = { does = "log.Log.find_entries", on = log.Log, given = List(property_observer.Condition), part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Entry))) }
 --: Log_follow = { does = "log.Log.follow", on = log.Log, heard = Optional(call_observer.SubscriptionEvent(Entry)) }
 --: Call = OneOf(Log_find_entries, Log_follow, property_observer.Call)
@@ -50,7 +50,7 @@ end
 function texts.Severity(value)
 	--: is(value, log.Severity)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Entry(watcher)
@@ -59,7 +59,7 @@ function kinds.Entry(watcher)
 	local function create_observed_value(value)
 		--: is(value, log.Entry)
 		--: returns(Entry)
-		local own = { at_unix_seconds = value.at_unix_seconds, text = call_observer.content(keeps(watcher, "Entry.text")).create_observed_value(value.text), severity = value.severity, program_name = value.program_name, process_number = value.process_number, fields = call_observer.list(kinds.Field(watcher)).create_observed_value(value.fields) } --: is(own, Entry)
+		local own = { at_unix_seconds = value.at_unix_seconds, text = call_observer.create_content_wrapper(keeps(watcher, "Entry.text")).create_observed_value(value.text), severity = value.severity, program_name = value.program_name, process_number = value.process_number, fields = call_observer.create_list_wrapper(kinds.Field(watcher)).create_observed_value(value.fields) } --: is(own, Entry)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -67,7 +67,7 @@ end
 function texts.Entry(value)
 	--: is(value, Entry)
 	--: returns(String)
-	return call_observer.fields("Entry", call_observer.field("at_unix_seconds", call_observer.number_text(value.at_unix_seconds)) .. call_observer.field("text", call_observer.content_text(value.text)) .. call_observer.field("severity", call_observer.optional_text(texts.Severity)(value.severity)) .. call_observer.field("program_name", call_observer.optional_text(call_observer.quoted)(value.program_name)) .. call_observer.field("process_number", call_observer.optional_text(call_observer.number_text)(value.process_number)) .. call_observer.field("fields", call_observer.list_text(texts.Field)(value.fields)))
+	return call_observer.format_record("Entry", call_observer.format_field("at_unix_seconds", call_observer.text_from_number(value.at_unix_seconds)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("severity", call_observer.create_optional_formatter(texts.Severity)(value.severity)) .. call_observer.format_field("program_name", call_observer.create_optional_formatter(call_observer.quote_text)(value.program_name)) .. call_observer.format_field("process_number", call_observer.create_optional_formatter(call_observer.text_from_number)(value.process_number)) .. call_observer.format_field("fields", call_observer.create_list_formatter(texts.Field)(value.fields)))
 end
 
 function kinds.Field(watcher)
@@ -76,7 +76,7 @@ function kinds.Field(watcher)
 	local function create_observed_value(value)
 		--: is(value, log.Field)
 		--: returns(Field)
-		local own = { name = value.name, content = call_observer.content(keeps(watcher, "Field.content")).create_observed_value(value.content) } --: is(own, Field)
+		local own = { name = value.name, content = call_observer.create_content_wrapper(keeps(watcher, "Field.content")).create_observed_value(value.content) } --: is(own, Field)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -84,7 +84,7 @@ end
 function texts.Field(value)
 	--: is(value, Field)
 	--: returns(String)
-	return call_observer.fields("Field", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("content", call_observer.content_text(value.content)))
+	return call_observer.format_record("Field", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("content", call_observer.text_from_content(value.content)))
 end
 
 function kinds.Log(watcher)
@@ -104,8 +104,8 @@ function kinds.Log(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			find_entries = function(given, told)
-			local given_noted = call_observer.list(kind_property_Condition(watcher)).create_observed_value(given)
-			return call_observer.wrap_list_function(function(own_told) return own_find_entries(call_observer.list(kind_property_Condition(watcher)).unwrap(given), own_told) end, kinds.Entry(watcher), watcher.began, function(part, result)
+			local given_noted = call_observer.create_list_wrapper(kind_property_Condition(watcher)).create_observed_value(given)
+			return call_observer.wrap_list_function(function(own_told) return own_find_entries(call_observer.create_list_wrapper(kind_property_Condition(watcher)).unwrap(given), own_told) end, kinds.Entry(watcher), watcher.began, function(part, result)
 				local call = { does = "log.Log.find_entries", on = on(), given = given_noted, part = part, result = result } --: is(call, Log_find_entries)
 				return call
 			end, 1)(told)
@@ -160,9 +160,9 @@ function M.to_text(call)
 	if call.does == "property.UnreadText.read" then
 		return property_observer.to_text(call)
 	elseif call.does == "log.Log.find_entries" then
-		return texts.Log(call.on) .. ": find_entries(" .. call_observer.list_text(property_observer.texts.Condition)(call.given) .. ", part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Entry))(call.result)
+		return texts.Log(call.on) .. ": find_entries(" .. call_observer.create_list_formatter(property_observer.texts.Condition)(call.given) .. ", part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Entry))(call.result)
 	else
-		return texts.Log(call.on) .. ": follow()" .. call_observer.heard_text(texts.Entry)(call.heard)
+		return texts.Log(call.on) .. ": follow()" .. call_observer.create_subscription_event_formatter(texts.Entry)(call.heard)
 	end
 end
 

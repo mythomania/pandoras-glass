@@ -49,8 +49,8 @@ local M = {}
 --: Stopped = { discriminator = "stopped", was_sent = Boolean }
 --: CallOutcome = OneOf(Answer, Refused, NotNow, Unclear, Broken, Wrong, Stopped)
 --: Hearing = { on_ended = Function({ CallOutcome }, {}), on_partial_result = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})) }
--- follow_progress: never there, as `progress` of Hearing tells it. So that a Call is a Running.
---: Call = { cancel = Function({}, {}), follow_progress = Optional(Function({ Function({ results.Progress }, {}) }, {})) }
+-- subscribe_to_progress: never there, as `progress` of Hearing tells it. So that a Call is a Running.
+--: Call = { cancel = Function({}, {}), subscribe_to_progress = Optional(Function({ Function({ results.Progress }, {}) }, {})) }
 --: There = { discriminator = "there" }
 --: Away = { discriminator = "away", error_message = String, again_ms = Optional(Number) }
 --: Changed = { discriminator = "changed", event_name = String, value = Json }

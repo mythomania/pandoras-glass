@@ -108,7 +108,7 @@ function M.shape(kind, values)
 end
 
 function M.new(browser, types, sound, from)
-	--: is(browser, browsers.Window); is(types, described.Types); is(sound, Sound); is(from, Files)
+	--: is(browser, browsers.Window); is(types, described.TypeDescriptions); is(sound, Sound); is(from, Files)
 	--: returns(playing_here.Voices)
 	local chosen = nil --: is(chosen, Optional(String))
 	local function display()

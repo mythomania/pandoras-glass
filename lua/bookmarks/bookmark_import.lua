@@ -204,7 +204,7 @@ function M.new(o)
 				end
 				to[#to + 1] = { key = step.key, properties = list }
 			end
-			kept.put_all(to, is_back and "Take back a bookmark import" or "Import bookmarks", remember(is_back and text_before or text_after), function(done) hear(done.discriminator ~= "done" and results.error_message_from_result(done) or nil) end)
+			kept.replace_all_properties(to, is_back and "Take back a bookmark import" or "Import bookmarks", remember(is_back and text_before or text_after), function(done) hear(done.discriminator ~= "done" and results.error_message_from_result(done) or nil) end)
 		end
 
 		if #after == 0 and text_after == text_before then
@@ -212,7 +212,7 @@ function M.new(o)
 			told(results.success(none))
 			return { cancel = function() end }
 		end
-		return kept.put_all(after, "Import bookmarks", remember(text_after), function(done)
+		return kept.replace_all_properties(after, "Import bookmarks", remember(text_after), function(done)
 			if done.discriminator ~= "done" then return told(done) end
 			local step = #after > 0 and { undo = function(hear) walk(true, hear) end, redo = function(hear) walk(false, hear) end } or nil --: is(step, Optional(Step))
 			local imported = { added = added, changed_count = changed, undoable_change = step } --: is(imported, Imported)

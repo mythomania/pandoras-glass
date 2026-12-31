@@ -29,9 +29,9 @@ local M = {}
 --: local Own = thing_windows.ResourceWindow
 --: Opened = Function({ Optional(Own), String }, {})
 -- stays(thing): it's copied even when it's to be moved. nil: nothing is
---: Options = { stays = Optional(Function({ Thing }, { Boolean })), many = Optional(way.Manys), resource_client = reaching.ResourceClient, types = described.Types, work = doing.UndoableActions, key = Function({ String }, { String }), cancel_key = Function({}, { Optional(String) }), adjust_active_operation_count = Function({ Number }, {}), download = Optional(Function({ String, Function({ Optional(Downloaded), Optional(String) }, {}) }, { results.Operation })), log = Function({ String }, {}), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), own_folder = Function({ Function({ Optional(String), String }, {}) }, {}), open = Function({ String, String, Opened, Optional(presentations.Spot), Optional(Own) }, {}) }
---: Pasting = { pack = Function({ List(Thing), String, String, String, Optional(Own), doing.Done }, {}), put_list = Function({ List(Thing), String, String, Optional(Own), Optional(String) }, {}), unpack = Function({ List(Thing), Optional(Own), doing.Done }, {}), download = Optional(Function({ String, String, Own, Boolean }, {})), cut_state = thing_windows.Cutting, stop_copying = Function({ Own }, { Boolean }), create_file = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(Opened), Optional(String), Optional(List(property.Text)), Optional(presentations.Spot), Optional(Boolean) }, {}), copy = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), move = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), insert_transferred_items = Function({ String, Optional(String), Optional(Own), Optional(presentations.Spot), Optional(String) }, {}) }
---: Downloaded = { name = String, content = String, properties = List(property.Text) }
+--: Options = { stays = Optional(Function({ Thing }, { Boolean })), many = Optional(way.Manys), resource_client = reaching.ResourceClient, types = described.TypeDescriptions, work = doing.UndoableActions, key = Function({ String }, { String }), cancel_key = Function({}, { Optional(String) }), adjust_active_operation_count = Function({ Number }, {}), download = Optional(Function({ String, Function({ Optional(Downloaded), Optional(String) }, {}) }, { results.Operation })), log = Function({ String }, {}), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), own_folder = Function({ Function({ Optional(String), String }, {}) }, {}), open = Function({ String, String, Opened, Optional(presentations.Spot), Optional(Own) }, {}) }
+--: Pasting = { pack = Function({ List(Thing), String, String, String, Optional(Own), doing.Done }, {}), put_list = Function({ List(Thing), String, String, Optional(Own), Optional(String) }, {}), unpack = Function({ List(Thing), Optional(Own), doing.Done }, {}), download = Optional(Function({ String, String, Own, Boolean }, {})), cut_state = thing_windows.Cutting, stop_copying = Function({ Own }, { Boolean }), create_file = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(Opened), Optional(String), Optional(List(property.TextProperty)), Optional(presentations.Spot), Optional(Boolean) }, {}), copy = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), move = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), insert_transferred_items = Function({ String, Optional(String), Optional(Own), Optional(presentations.Spot), Optional(String) }, {}) }
+--: Downloaded = { name = String, content = String, properties = List(property.TextProperty) }
 --: Copying = { from = Optional(Own), running = results.Operation, told = doing.Done }
 -- numbers: by key, of the thing in it. thing(i): as it was when it was cut
 --: Cut = { all = List(Thing), numbers = Map(String, Number), thing = Function({ Number }, { Optional(Thing) }) }
@@ -71,7 +71,7 @@ function M.new(o)
 	-- told: its window, if it was opened, or why not. said: as in thing_window's Program.
 	local function add(name, content, folder_at, from, told, said, properties, spot, opens)
 		--: is(spot, Optional(presentations.Spot)); is(opens, Optional(Boolean))
-		--: is(said, Optional(String)); is(properties, Optional(List(property.Text)))
+		--: is(said, Optional(String)); is(properties, Optional(List(property.TextProperty)))
 		--: is(name, String); is(content, doing.Content)
 		--: is(folder_at, Optional(String))
 		--: is(from, Optional(Own))
@@ -139,7 +139,7 @@ function M.new(o)
 		elseif how == "pack" then running = work.pack(things, folder_at, name_of_new or "", format or "", ended) elseif first then running = work.unpack(first, ended) end
 		if is_over or not running then return end
 		copying[#copying + 1] = { from = from, running = running, told = told }
-		local follow = running.follow_progress
+		local follow = running.subscribe_to_progress
 		if follow then follow(function(progress)
 			local total = progress.total
 			if progress.unit == "files" then files, of = progress.completed_count, total and " of " .. total or "" elseif total and total > 0 then percent = math.floor(math.min(progress.completed_count / total, 1) * 100) end
@@ -273,7 +273,7 @@ function M.new(o)
 			if folder_at or verb == "trash" then
 				local kept, others = {}, {} --: is(kept, List(Thing)); is(others, List(Thing))
 				for _, one in ipairs(found) do
-					if described.fits(o.types, one.type_name, "folders.folder.Entry") or thing.find_part_of_type(o.types, one, "files.file.File") or thing.find_part_of_type(o.types, one, "folders.folder.Folder") then kept[#kept + 1] = one else others[#others + 1] = one end
+					if described.is_assignable(o.types, one.type_name, "folders.folder.Entry") or thing.find_part_of_type(o.types, one, "files.file.File") or thing.find_part_of_type(o.types, one, "folders.folder.Folder") then kept[#kept + 1] = one else others[#others + 1] = one end
 				end
 				local first = others[1]
 				if first then

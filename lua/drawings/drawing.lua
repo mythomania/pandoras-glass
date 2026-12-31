@@ -16,7 +16,7 @@ local json = require("web.json")
 local looks = require("ui.style_sheets")
 local planes = require("ui.zoomable_plane")
 local saved_board = require("boards.saved_board")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 
@@ -45,11 +45,11 @@ function M.board(items)
 	return { items = items, supported_features = HOLDS, background = nil }
 end
 
-local item_kind, edit_kind = board_codec.Item(carried.DATA), board_codec.Edit(carried.DATA)
+local item_kind, edit_kind = board_codec.Item(carried.DATA_ONLY_ENDPOINT), board_codec.Edit(carried.DATA_ONLY_ENDPOINT)
 local function saved(text)
 	--: is(text, String)
 	--: returns(Optional(Json))
-	local value = json.read(text)
+	local value = json.parse(text)
 	if value == nil then return nil end
 	return saved_board.to_saved(value)
 end
@@ -64,7 +64,7 @@ function M.items_of(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Item))
 	local out = {} --: is(out, List(Item))
-	for i, one in ipairs(values.items(value)) do out[i] = item_kind.read(saved_board.from_saved(one)) end
+	for i, one in ipairs(values.expect_items(value)) do out[i] = item_kind.read(saved_board.from_saved(one)) end
 	return out
 end
 function M.edits_json(edits)
@@ -78,7 +78,7 @@ function M.edits_of(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Edit))
 	local out = {} --: is(out, List(Edit))
-	for i, one in ipairs(values.items(value)) do out[i] = edit_kind.read(saved_board.from_saved(one)) end
+	for i, one in ipairs(values.expect_items(value)) do out[i] = edit_kind.read(saved_board.from_saved(one)) end
 	return out
 end
 
@@ -87,16 +87,16 @@ end
 local function of_shape(value, measure)
 	--: is(value, Optional(Json)); is(measure, Measure)
 	--: returns(Item)
-	local f, points = values.fields(value), {} --: is(points, List(boards.Point))
-	local items, is, size, fill, text = values.items(f.points), values.text(f.is), values.number(f.size), values.number(f.fill), values.text(f.text)
-	for i = 1, #items - 1, 2 do points[#points + 1] = { x = values.number(items[i]), y = values.number(items[i + 1]) } end
+	local f, points = values.expect_fields(value), {} --: is(points, List(boards.Point))
+	local items, is, size, fill, text = values.expect_items(f.points), values.expect_text(f.is), values.expect_number(f.size), values.expect_number(f.fill), values.expect_text(f.text)
+	for i = 1, #items - 1, 2 do points[#points + 1] = { x = values.expect_number(items[i]), y = values.expect_number(items[i + 1]) } end
 	local a, b = points[1], points[2]
-	if not a then values.wrong("a shape") end
+	if not a then values.reject("a shape") end
 	local first = a or { x = 0, y = 0 }
 	local last = b or first
 	local place, own = changing.boxed(points) --: is(place, boards.RotatedRectangle)
 	local what = nil --: is(what, Optional(boards.ItemContent))
-	local look = { color = looks.hex(values.number(f.stroke)), fill = nil, line_width = size, opacity = nil, text_size = nil, dash = nil, align = nil, is_rounded = false } --: is(look, boards.ItemStyle)
+	local look = { color = looks.hex(values.expect_number(f.stroke)), fill = nil, line_width = size, opacity = nil, text_size = nil, dash = nil, align = nil, is_rounded = false } --: is(look, boards.ItemStyle)
 	if is == "pen" then what = { discriminator = "stroke", relative_points = own, is_free = false }
 	elseif is == "rectangle" or is == "ellipse" then
 		local w, h = abs(first.x - last.x), abs(first.y - last.y)
@@ -114,33 +114,33 @@ local function of_shape(value, measure)
 		look.text_size, look.line_width = letters, nil
 		what = { discriminator = "text", text = text, is_markdown = false, is_wrapped = false }
 	end
-	if not what then values.wrong("a shape") end
-	return { id = ("shape %d"):format(values.number(f.id)), rectangle = place, style = look, metadata = { groups = {}, frame = nil, link = nil, is_locked = false }, content = what or { discriminator = "unknown", name = is } }
+	if not what then values.reject("a shape") end
+	return { id = ("shape %d"):format(values.expect_number(f.id)), rectangle = place, style = look, metadata = { groups = {}, frame = nil, link = nil, is_locked = false }, content = what or { discriminator = "unknown", name = is } }
 end
 
 function M.of_shapes(value, measure)
 	--: is(value, Optional(Json)); is(measure, Measure)
 	--: returns(List(Item))
 	local out = {} --: is(out, List(Item))
-	for _, one in ipairs(values.items(value)) do out[#out + 1] = of_shape(one, measure) end
+	for _, one in ipairs(values.expect_items(value)) do out[#out + 1] = of_shape(one, measure) end
 	return out
 end
 
 function M.of_change(value, measure)
 	--: is(value, Optional(Json)); is(measure, Measure)
 	--: returns(Change)
-	local f = values.fields(value)
+	local f = values.expect_fields(value)
 	local function edits(gone, come)
 		--: is(gone, Optional(Json)); is(come, Optional(Json))
 		--: returns(List(Edit))
 		local out, had = {}, {} --: is(out, List(Edit)); is(had, Map(String, Item))
-		for _, one in ipairs(values.items(gone)) do
-			local item = of_shape(values.fields(one).shape, measure)
+		for _, one in ipairs(values.expect_items(gone)) do
+			local item = of_shape(values.expect_fields(one).shape, measure)
 			had[item.id] = item
 		end
 		-- What was only changed keeps its place in the order.
-		for _, one in ipairs(values.items(come)) do
-			local item = of_shape(values.fields(one).shape, measure)
+		for _, one in ipairs(values.expect_items(come)) do
+			local item = of_shape(values.expect_fields(one).shape, measure)
 			if had[item.id] then
 				had[item.id] = nil
 				out[#out + 1] = { discriminator = "place", id = item.id, rectangle = item.rectangle }

@@ -8,7 +8,7 @@
 --     write_down(text, told): the Note in which it is now. Where that is, is a habit of whoever keeps the notes. The text is one that is typed: nothing in it is a sign of a format
 --     note_of_day(day, told): the one for that day, which is made if there is none, as the app would make it. nil: there are no such notes here
 --     add_file(file, told): a file that notes can show. It gets another name if there is one with this name. nil: there are none here
---     follow_changes(follower): from now on, whoever did it. nil: nobody says so
+--     subscribe_to_changes(follower): from now on, whoever did it. nil: nobody says so
 --   Note: as it was when it was told
 --     properties: with a name each, and also: "tag": of the note and in its text. "alias": what else it's called. "folder": what it's in, if there is such a thing; "a/b" is in "a"
 --       "day": what a note says in a property of its own is one if it's written as "2026-12-26": it's a text. day: which day a daily note is for
@@ -97,7 +97,7 @@ local M = {}
 --: NoteChanged = { discriminator = "changed", note = Note }
 --: NoteRemoved = { discriminator = "removed", note = Note }
 --: Happening = OneOf(NoteAdded, NoteChanged, NoteRemoved)
---: Notebook = { find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Note)) }, { Running })), name = String, find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(Note)) }, { Running })), change = Function({ List(Edit), results.ResultCallback(Changed) }, { Running }), foresee = results.ReadOnly(Function({ List(Edit), results.ResultCallback(Foreseen) }, { Running })), write_down = Function({ results.Content(String), results.ResultCallback(Note) }, { Running }), note_of_day = Optional(results.Idempotent(Function({ days.Day, results.ResultCallback(Note) }, { Running }))), add_file = Optional(Function({ NewFile, results.ResultCallback(AttachedFile) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))) }
+--: Notebook = { find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Note)) }, { Running })), name = String, find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(Note)) }, { Running })), change = Function({ List(Edit), results.ResultCallback(Changed) }, { Running }), foresee = results.ReadOnly(Function({ List(Edit), results.ResultCallback(Foreseen) }, { Running })), write_down = Function({ results.Content(String), results.ResultCallback(Note) }, { Running }), note_of_day = Optional(results.Idempotent(Function({ days.Day, results.ResultCallback(Note) }, { Running }))), add_file = Optional(Function({ NewFile, results.ResultCallback(AttachedFile) }, { Running })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(Happening) }, { Running }))) }
 --: extends(Notebook, finding.SearchableSource(Note))
 
 M.names = { alias = "alias", folder = "folder" }
@@ -105,18 +105,18 @@ M.names = { alias = "alias", folder = "folder" }
 function M.properties_of(note)
 	--: is(note, Note)
 	--: returns(List(property.Property))
-	local all = { property.title(note.title) }
+	local all = { property.create_title_property(note.title) }
 	--: is(all, List(property.Property))
 	for _, one in ipairs(note.properties) do all[#all + 1] = one end
 	return all
 end
 
 -- For impls: a Source of the notes with their texts. A notebook without one finds by itself.
-M.sources = weak_map() --: is(M.sources, Map(Notebook, sources.Source(Note)))
+M.sources = weak_map() --: is(M.sources, Map(Notebook, sources.IndexSource(Note)))
 
 function M.source(notebook)
 	--: is(notebook, Notebook)
-	--: returns(Optional(sources.Source(Note)))
+	--: returns(Optional(sources.IndexSource(Note)))
 	return M.sources[notebook]
 end
 
@@ -160,8 +160,8 @@ function M.list_all_tasks(notebook, told)
 			--: returns()
 			at = at + 1
 			local note = listed.value[at]
-			if not note then return told(results.with_losses(all, losses)) end
-			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+			if not note then return told(results.success_with_data_losses(all, losses)) end
+			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			steps.set_current_operation(note.read(function(page)
 				if page.discriminator == "failed" then
 					losses[#losses + 1] = { lost_item_description = "the tasks of a note", content = note.title, reason = page.error_message }
@@ -187,7 +187,7 @@ function M.task_list(notebook)
 			local all = {}
 			--: is(all, List(tasks.Task))
 			for i, one in ipairs(listed.value.value) do all[i] = one.task end
-			told(results.with_losses(all, listed.value.losses))
+			told(results.success_with_data_losses(all, listed.value.data_losses))
 		end)
 	end, find_one = function(key, told)
 		--: is(key, String); is(told, results.ResultCallback(Optional(tasks.Task)))
@@ -204,7 +204,7 @@ function M.task_list(notebook)
 			end))
 		end))
 		return steps.operation
-	end, add_task = nil, follow_changes = nil, remove_with_all_tasks = nil }
+	end, add_task = nil, subscribe_to_changes = nil, remove_with_all_tasks = nil }
 end
 
 function M.write_down(all, text, told)
@@ -218,7 +218,7 @@ function M.write_down(all, text, told)
 		local own = all[at]
 		if not own then return told(trouble) end
 		steps.set_current_operation(own.write_down(text, function(result)
-			if result.discriminator == "not now" and not steps.is_stopped() then go_on(result) else told(result) end
+			if result.discriminator == "not now" and not steps.is_canceled() then go_on(result) else told(result) end
 		end))
 	end
 	go_on({ discriminator = "failed", error_message = "there is no notebook to write to" })

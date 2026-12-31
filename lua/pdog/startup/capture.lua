@@ -5,7 +5,7 @@ local abilities = require("computer.platform_interface")
 
 return function(sys)
 	--: is(sys, abilities.Computer)
-	local capturing = sys.capturing
+	local capturing = sys.create_screen_capturer
 	return capturing and function(told)
 		capturing().capture({ capture_source = "screens", with_pointer = false }, function(taken, why)
 			if not taken then return told(nil, why) end

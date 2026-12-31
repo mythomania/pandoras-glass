@@ -12,12 +12,12 @@
 --
 -- ZIP is as files.formats.zip writes it: "deflate", sizes behind the content, ZIP64 where it's needed. tar is POSIX ustar with pax headers (files.formats.tar_heads),
 -- inside gzip of our own or what libarchive packs.
-local deflates = require("deflate")
+local create_deflate = require("deflate")
 local files = require("files.file")
 local folders = require("folders.folder")
 local gzip_packer = require("files.formats.gzip_packer")
 local heads = require("files.formats.tar_heads")
-local inflates = require("inflate")
+local create_inflate = require("inflate")
 local libarchives = require("files.libarchive")
 local memories = require("bind.memory")
 local one_content = require("files.single_file_compression")
@@ -42,7 +42,7 @@ local unpacked = require("files.decompressed_random_access")
 return function(o)
 	--: is(o, Options)
 	local tools, libarchive = o.dependencies, o.libarchive
-	local deflate, crc32 = deflates(tools.memory), inflates(tools.memory).crc32
+	local deflate, crc32 = create_deflate(tools.memory), create_inflate(tools.memory).crc32
 
 	local function tar()
 		--: returns(Raw)
@@ -103,12 +103,12 @@ return function(o)
 			return put(parts.ENTRY .. two(new.version_needed_to_extract) .. two(new.flags) .. two(parts.DEFLATED) .. when .. four(0) .. ones .. ones .. two(#path) .. two(#long + #extra) .. path .. long .. extra), nil
 		end, piece = function(text)
 			local now = assert(entry)
-			local packed = deflate.pack(text, false)
+			local packed = deflate.compress_chunk(text, false)
 			now.crc, now.size, now.packed_bytes = crc32(now.crc, text) % 2 ^ 32, now.size + #text, now.packed_bytes + #packed
 			return put(packed)
 		end, end_file = function()
 			local now = assert(entry)
-			local last = deflate.pack("", true)
+			local last = deflate.compress_chunk("", true)
 			now.packed_bytes = now.packed_bytes + #last
 			count = count + 1
 			listed[#listed + 1] = parts.encode_central_directory_header(now, now.path, from)
@@ -139,7 +139,7 @@ return function(o)
 					made[#made + 1] = raw.piece(slice)
 					return nil
 				end, function()
-					if own.is_stopped() then return told({ discriminator = "stopped" }) end
+					if own.is_canceled() then return told({ discriminator = "stopped" }) end
 					own.set_current_operation(through(table.concat(made), told))
 				end)
 			end, tools.now_ms())
@@ -181,7 +181,7 @@ return function(o)
 		--: is(id, String)
 		--: returns(Optional(Writer))
 		if id == "zip" then return writer_of(zip(), true, nil) end
-		if id == "tar.gz" then return writer_of(tar(), false, gzip_packer(tools, deflate.pack, crc32, nil, nil)) end
+		if id == "tar.gz" then return writer_of(tar(), false, gzip_packer(tools, deflate.compress_chunk, crc32, nil, nil)) end
 		if id == "tar.zst" and libarchive and is_loaded then return writer_of(tar(), false, libarchive.packer("zstd")) end
 		return nil
 	end
@@ -190,7 +190,7 @@ return function(o)
 		--: is(to, Writer); is(items, List(Item)); is(total, Optional(Number))
 		--: is(take, Function({ String, results.ResultCallback(results.NoValue) }, { Running })); is(told, results.ResultCallback(List(results.DataLoss)))
 		--: returns(Running)
-		local steps, losses, before = results.steps_with_progress(), {}, 0 --: is(losses, List(results.DataLoss))
+		local steps, losses, before = results.create_operation_sequence_with_progress(), {}, 0 --: is(losses, List(results.DataLoss))
 		-- The next one is the last.
 		local waiting = {} --: is(waiting, List(Item))
 		for i = #items, 1, -1 do waiting[#waiting + 1] = items[i] end
@@ -214,7 +214,7 @@ return function(o)
 		end
 		local function go_on()
 			--: returns()
-			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 			local item = table.remove(waiting)
 			if not item then return put(to.finish, function() told(results.success(losses)) end) end
 			local entry, path = item.entry, item.path
@@ -249,7 +249,7 @@ return function(o)
 					before = before + read
 					put(to.end_file, go_on)
 				end)
-				local follow = reading.follow_progress
+				local follow = reading.subscribe_to_progress
 				if follow then follow(function(progress)
 					read = progress.completed_count
 					steps.report_progress({ completed_count = before + read, total = total, unit = "bytes" })

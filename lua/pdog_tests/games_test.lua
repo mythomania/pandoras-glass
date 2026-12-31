@@ -88,7 +88,7 @@ function CHECKS.what_there_is(world, own)
 	local told = world.value(own.library.list_games)
 	eq(#told.value, own.count)
 	local lost = {}
-	for i, one in ipairs(told.losses) do lost[i] = one.lost_item_description end
+	for i, one in ipairs(told.data_losses) do lost[i] = one.lost_item_description end
 	table.sort(lost)
 	eq(table.concat(lost, ", "), table.concat(own.losses, ", "))
 	assert(list(world, own)[own.title].installed_game, own.title .. " isn't there")

@@ -20,7 +20,7 @@ local described = require("web.type_descriptions")
 local json = require("web.json")
 local thing = require("pdog.resource")
 local thing_window = require("pdog.resource_window")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local visits = require("pdog.navigation_history")
 local presentations = require("pdog.presentation")
 local stepping = require("pdog.neighbor_navigation")
@@ -35,7 +35,7 @@ local NOT_KEPT = { steps = true, visits = true, through = true, session = true, 
 --: local Json = json.Json
 --: local Own = thing_window.ResourceWindow
 --: Options = {
---:   types = described.Types,
+--:   types = described.TypeDescriptions,
 --:   open = Function({ String, String, Json, presentations.Presentation, Function({ Optional(Own), String }, {}), Own, Optional(thing_window.ViewRequest) }, {}),
 --:   find_saved_state = Function({ String }, { Optional(Json) }),
 --:   on_resource_reopened = Function({ String }, {}),

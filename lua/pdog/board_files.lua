@@ -13,7 +13,7 @@ local links = require("pdog.link_targets")
 local kinds = require("files.file_categories")
 local painting = require("boards.item_renderer")
 local planes = require("ui.zoomable_plane")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local reaching = require("pdog.resource_client")
 local results = require("results")
 local texts = require("unicode.text_operations")
@@ -229,7 +229,7 @@ function M.new(around, above, told)
 		with_root(function()
 			local to = "" --: is(to, String)
 			for _ = 1, up do to = to .. "../" end
-			for i, one in ipairs(names) do to = to .. (i > 1 and "/" or "") .. percent.key(one):gsub("%?", "%%3F") end
+			for i, one in ipairs(names) do to = to .. (i > 1 and "/" or "") .. percent.encode_key(one):gsub("%?", "%%3F") end
 			-- Otherwise a name with a colon would be read as a scheme.
 			follow(links.is_followed(to) and to or "./" .. to)
 		end)

@@ -12,7 +12,7 @@
 --     steps: the place that it was opened from, as its pdog.neighbor_navigation wrote it; nil: none that can be reached again
 --   At most MOST entries are kept in each direction.
 local json = require("web.json")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 
@@ -26,9 +26,9 @@ local function read(saved)
 	--: is(saved, Json)
 	--: returns(List(Entry))
 	local out = {} --: is(out, List(Entry))
-	for _, one in ipairs(values.items(saved)) do
-		local fields = values.fields(one)
-		out[#out + 1] = { address = values.text(fields.at), name = values.text(fields.name), view = fields.view, kept = fields.kept, steps = fields.steps, w = fields.w, h = fields.h, place = fields.place }
+	for _, one in ipairs(values.expect_items(saved)) do
+		local fields = values.expect_fields(one)
+		out[#out + 1] = { address = values.expect_text(fields.at), name = values.expect_text(fields.name), view = fields.view, kept = fields.kept, steps = fields.steps, w = fields.w, h = fields.h, place = fields.place }
 	end
 	return out
 end
@@ -58,7 +58,7 @@ function M.new(saved)
 	if saved ~= nil then
 		local given = saved
 		pcall(function()
-			local fields = values.fields(given)
+			local fields = values.expect_fields(given)
 			local behind, ahead = fields.back, fields.forth
 			if behind ~= nil and ahead ~= nil then back, forth = read(behind), read(ahead) end
 		end)

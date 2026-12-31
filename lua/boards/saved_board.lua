@@ -49,7 +49,7 @@ end
 function M.write_text(value)
 	--: is(value, Json)
 	--: returns(String)
-	return json.write_any(renamed(value, SAVED_NAMES))
+	return json.serialize_surrogateescape(renamed(value, SAVED_NAMES))
 end
 
 return M

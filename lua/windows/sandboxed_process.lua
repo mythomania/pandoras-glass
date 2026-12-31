@@ -34,13 +34,13 @@ return function(opts)
 	local function start(work)
 		--: is(work, processes.SandboxedProcessOptions)
 		let_read()
-		local container, code = c.win_shut_tight("pdog.reads." .. hash.hex(opts.random(16)), opts.notes)
+		local container, code = c.win_shut_tight("pdog.reads." .. hash.hex_from_bytes(opts.random(16)), opts.notes)
 		if not container then return nil, "it can't be shut in: " .. why_of(code) end
 		-- LuaJIT opens files by the names of Windows.
 		local root = opts.root:sub(2)
-		local words = { root .. "/lua/sandboxed_process/child_start.lua", root, work.directory:gsub("^/(%a:)", "%1"), work.module, "0", ("%d"):format(work.limits.memory), ("%d"):format(work.limits.file), work.limits.compiles and "1" or "0", ("%d"):format(#work.readable) }
+		local words = { root .. "/lua/sandboxed_process/child_start.lua", root, work.module_folder_path:gsub("^/(%a:)", "%1"), work.module_name, "0", ("%d"):format(work.limits.max_memory_bytes), ("%d"):format(work.limits.max_shared_memory_bytes), work.limits.allows_jit and "1" or "0", ("%d"):format(#work.readable_file_paths) }
 		-- Nothing gives these files to the container, as that would change their access lists. What it can't read, such as a font that only the user installed, has no size there.
-		for _, path in ipairs(work.readable) do words[#words + 1] = path:gsub("^/(%a:)", "%1") end
+		for _, path in ipairs(work.readable_file_paths) do words[#words + 1] = path:gsub("^/(%a:)", "%1") end
 		for _, library in ipairs(work.libraries) do
 			local name, path = library:match("^([^=]*)=(.*)$")
 			if name and path then
@@ -55,10 +55,10 @@ return function(opts)
 		local function begin(film)
 			--: is(film, Optional(win.win_file))
 			--: returns()
-			made, reason = c.win_start_locked(opts.root .. "/bin/luajit.exe", line("luajit.exe", words), opts.root, container, film, work.limits.memory, work.limits.file)
+			made, reason = c.win_start_locked(opts.root .. "/bin/luajit.exe", line("luajit.exe", words), opts.root, container, film, work.limits.max_memory_bytes, work.limits.max_shared_memory_bytes)
 		end
-		if work.film then
-			local lend = opened.lend_of(work.film)
+		if work.input_file then
+			local lend = opened.lend_of(work.input_file)
 			if lend then wrong = lend(begin) else wrong = "it isn't a file of this system" end
 		else begin(nil) end
 		-- What Windows keeps about a container is only needed to start it, so nothing is left if this program is ended.
@@ -86,7 +86,7 @@ return function(opts)
 				local was = place_is_there
 				place_is_there = true
 				return not was
-			end, progress = function()
+			end, get_progress = function()
 				if not is_open or not c.win_program_spent(program, spent) then return nil, 0 end
 				return spent:get(0), spent:get(1)
 			end, read_shared_memory = function(at, into) return is_open and c.win_place_read(program, at, into) ~= nil end, terminate_after = function(most_ms, told)

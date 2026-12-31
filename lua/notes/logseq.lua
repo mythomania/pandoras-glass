@@ -401,7 +401,7 @@ local function timestamp(content, word)
 	if not before then return nil, nil, nil end
 	local year, month, day, rest = content:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)([^>\n]*)>", before + 1)
 	local own = { year = tonumber(year or "") or 0, month = tonumber(month or "") or 0, day = tonumber(day or "") or 0 } --: is(own, days.Day)
-	if not rest or not days.is_real(own) then return nil, nil, nil end
+	if not rest or not days.is_valid_day(own) then return nil, nil, nil end
 	local hour, minute = rest:match("(%d%d?):(%d%d)")
 	return own, hour and minute and { hour = tonumber(hour) or 0, minute = tonumber(minute) or 0 } or nil, rest
 end
@@ -726,7 +726,7 @@ function M.notation(options)
 	local own = { read = read, names_of = function(_, read_)
 		local all = { folded(read_.title) }
 		--: is(all, List(String))
-		for _, one in ipairs(property.texts(read_.properties, notebooks.names.alias)) do all[#all + 1] = folded(one) end
+		for _, one in ipairs(property.list_texts(read_.properties, notebooks.names.alias)) do all[#all + 1] = folded(one) end
 		for _, one in ipairs(read_.sayings) do
 			local id = id_of(one.properties)
 			if id then all[#all + 1] = "((" .. id .. "))" end
@@ -742,7 +742,7 @@ function M.notation(options)
 			local id = one.block == own.block and id_of(one.properties)
 			if id then return id, content, nil end
 		end
-		local digits = hash.hex(hash.sha1(content .. own.from_source .. clock.now_unix_seconds()))
+		local digits = hash.hex_from_bytes(hash.sha1(content .. own.from_source .. clock.now_unix_seconds()))
 		local id = digits:sub(1, 8) .. "-" .. digits:sub(9, 12) .. "-4" .. digits:sub(14, 16) .. "-8" .. digits:sub(18, 20) .. "-" .. digits:sub(21, 32)
 		local said, why = say(content, read_, own.block, {}, { { discriminator = "text", name = "id", text = id } })
 		if not said then return nil, nil, why end
@@ -767,7 +767,7 @@ function M.notation(options)
 		local today = (clock.local_time_from_unix_seconds(clock.now_unix_seconds()))
 		for _, head in ipairs(index.heads) do
 			local day = head.read.day
-			if day and days.number(day) == days.number(today) then return { key = head.key, content = appended(head.content, written) }, nil end
+			if day and days.day_number_from_day(day) == days.day_number_from_day(today) then return { key = head.key, content = appended(head.content, written) }, nil end
 		end
 		return add(index, { title = nil, day = today, text = written, properties = {} })
 	end, has_days = has_days, say = say, do_task = function(content, task, doing)
@@ -819,7 +819,7 @@ function M.notation(options)
 					--: is(day, Optional(days.Day)); is(hour, Optional(Number)); is(minute, Optional(Number))
 					if due.discriminator == "day" then day = due.day else day, hour, minute = clock.local_time_from_unix_seconds(due.unix_seconds) end
 					if day then
-						below = below .. break_ .. indent .. ("DEADLINE: <%04d-%02d-%02d %s%s>"):format(day.year, day.month, day.day, WEEKDAYS[days.weekday(days.number(day))] or "", hour and minute and (" %02d:%02d"):format(hour, minute) or "")
+						below = below .. break_ .. indent .. ("DEADLINE: <%04d-%02d-%02d %s%s>"):format(day.year, day.month, day.day, WEEKDAYS[days.weekday_from_day_number(days.day_number_from_day(day))] or "", hour and minute and (" %02d:%02d"):format(hour, minute) or "")
 					end
 				end
 			end

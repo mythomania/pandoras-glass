@@ -130,7 +130,7 @@ function T.tokens_are_those_of_the_standard()
 			--: is(first, String); is(second, String)
 			return utf8.char(0x10000 + ((tonumber(first:sub(3), 16) or 0) - 0xD800) * 1024 + (tonumber(second:sub(3), 16) or 0) - 0xDC00)
 		end)
-		local file = assert(json.read((text:gsub("\\u[dD][89a-fA-F]%x%x", "\\uFFFD"))))
+		local file = assert(json.parse((text:gsub("\\u[dD][89a-fA-F]%x%x", "\\uFFFD"))))
 		assert(type(file) == "table" and file.discriminator == "object")
 		for _, test in ipairs(list_in(file.fields.tests)) do
 			assert(type(test) == "table" and test.discriminator == "object")

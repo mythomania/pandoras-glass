@@ -31,14 +31,14 @@ local own_settings = require("pdog.settings")
 local left_out = require("folders.ignore_rules")
 local hash = require("web.hash")
 local supplies = require("power.power_supply")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 
 -- is_allowed: somebody agreed that a copy of its texts is kept on this computer although it's encrypted, removable and so on
 --: Entry = { path = String, is_allowed = Boolean, is_paused = Boolean }
 --: Settings = { is_automatic = Boolean, private = String, folders = List(Entry) }
---: Open = { entry = Entry, index = folder_indexed.Index, name = String, counts = Optional(folder_indexed.IndexCounts), bytes = Number, is_counting = Boolean, is_due = Boolean, stopped = Boolean }
+--: Open = { entry = Entry, index = folder_indexed.FolderIndex, name = String, counts = Optional(folder_indexed.IndexCounts), bytes = Number, is_counting = Boolean, is_due = Boolean, stopped = Boolean }
 --: Offer = { why = Optional(String) }
 --: Info = { path = String, said = String, is_paused = Boolean, is_done = Boolean, bytes = Number, private = Number, replaced = List(String) }
 --: Options = { keeps_apart = Boolean, tools = finding_indexed.EventLoopWithUnixTime, settings = own_settings.Settings, folder_at = left_out.GetFolder, is_folder = Function({ String }, { Boolean }),
@@ -166,7 +166,7 @@ function M.new(o)
 	local function name_of(path)
 		--: is(path, String)
 		--: returns(String)
-		return hash.hex(hash.sha256(path)):sub(1, 32)
+		return hash.hex_from_bytes(hash.sha256(path)):sub(1, 32)
 	end
 	local function open_one(entry, share)
 		--: is(entry, Entry); is(share, Number)
@@ -175,8 +175,8 @@ function M.new(o)
 		--: is(one, Optional(Open))
 		local trouble = why_not(place)
 		if trouble and not entry.is_allowed then return trouble end
-		local index, why = folder_indexed.open({ dependencies = tools, path = entry.path, get_folder = o.folder_at, private = ignoring.parse_comma_separated(settings.private), index_file = o.open_index(o.directory .. "/" .. name), storage_properties = place, is_index_allowed = entry.is_allowed,
-			max_watched_folders = share, read_text = o.read_text, most_bytes = MOST_INDEXED, max_searched_bytes = o.most_searched, read_properties = o.read_properties, indexer_private_rules_text = o.keeps_apart and settings.private or nil, log = function(text) o.log("Index: " .. text) end, on_index_state_changed = function() if one then count_soon(one) end end })
+		local index, why = folder_indexed.open({ dependencies = tools, path = entry.path, get_folder = o.folder_at, private_file_rules = ignoring.parse_comma_separated(settings.private), index_file = o.open_index(o.directory .. "/" .. name), storage_properties = place, is_index_allowed = entry.is_allowed,
+			max_watched_folders = share, read_text = o.read_text, max_indexed_bytes = MOST_INDEXED, max_searched_bytes = o.most_searched, read_properties = o.read_properties, indexer_private_rules_text = o.keeps_apart and settings.private or nil, log = function(text) o.log("Index: " .. text) end, on_index_state_changed = function() if one then count_soon(one) end end })
 		if not index then return why end
 		local new = { entry = entry, index = index, name = name, counts = nil, bytes = 0, is_counting = false, is_due = false, stopped = false } --: is(new, Open)
 		one = new
@@ -245,7 +245,7 @@ function M.new(o)
 	end
 	local power = o.power
 	local follow = power and power.follow
-	local following = follow and follow({ started = function() end, interrupted = function() end, on_event = function(state)
+	local following = follow and follow({ on_started = function() end, on_interrupted = function() end, on_event = function(state)
 		local now = state.is_plugged_in == false
 		if state.is_plugged_in == nil then for _, one in ipairs(state.batteries) do now = now or one.charging_state == "discharging" end end
 		if now == on_battery then return end
@@ -266,7 +266,7 @@ function M.new(o)
 		local left = counts and counts.count_unread or 0
 		if state.error_message then return "Not up to date: " .. state.error_message, false end
 		if state.has_completed_pass and left == 0 then
-			if not state.is_known then return "Checking for changes…", true end
+			if not state.is_up_to_date then return "Checking for changes…", true end
 			local text = counts and counted(counts.count - counts.hidden - counts.ignored) or ""
 			if not state.is_notified_immediately then text = text .. " · some folders are rescanned every 15 minutes: inotify watch limit reached" end
 			return text, true

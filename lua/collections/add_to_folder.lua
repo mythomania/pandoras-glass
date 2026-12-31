@@ -1,6 +1,6 @@
 -- Adding files to a collection that keeps them in a folder: the file first, then what is known about it. If that fails, the file is taken away again.
 --
---   placing.new({ tools, folder, name_new_file, describe }) -> add_file, add_file_in_pieces, as a collection.Collection has them; either is nil if the folder has none
+--   placing.new({ tools, folder, name_new_file, describe }) -> add_file, add_file_in_chunks, as a collection.Collection has them; either is nil if the folder has none
 --     describe(steps, placed, properties, told): gives a new file its properties, and tells the File
 local collections = require("files.collection")
 local files = require("files.file")
@@ -9,7 +9,7 @@ local property = require("search.property")
 local results = require("results")
 
 --: NameNewFile = Function({ List(property.Property) }, { String })
---: Options = { tools = results.EventLoop, folder = folders.Folder, name_new_file = NameNewFile, describe = Function({ results.OperationSequence, folders.PlacedFile, List(property.Property), results.ResultCallback(files.File) }, {}) }
+--: Options = { tools = results.EventLoop, folder = folders.Folder, name_new_file = NameNewFile, describe = Function({ results.OperationSequence, folders.FileEntry, List(property.Property), results.ResultCallback(files.File) }, {}) }
 --: local Running = results.Operation
 
 local M = {}
@@ -22,9 +22,9 @@ function M.new(options)
 		--: is(steps, results.OperationSequence)
 		--: is(properties, List(property.Property))
 		--: is(told, results.ResultCallback(files.File))
-		--: returns(results.ResultCallback(folders.PlacedFile))
+		--: returns(results.ResultCallback(folders.FileEntry))
 		return function(added)
-			--: is(added, results.Result(folders.PlacedFile))
+			--: is(added, results.Result(folders.FileEntry))
 			if added.discriminator ~= "done" then return told(added) end
 			local placed = added.value
 			options.describe(steps, placed, properties, function(described)
@@ -39,10 +39,10 @@ function M.new(options)
 			end)
 		end
 	end
-	local add, begin = folder.add_file, folder.add_file_in_pieces
-	local add_file, add_file_in_pieces = nil, nil
+	local add, begin = folder.add_file, folder.add_file_in_chunks
+	local add_file, add_file_in_chunks = nil, nil
 	--: is(add_file, Optional(Function({ collections.NewFile, results.ResultCallback(files.File) }, { Running })))
-	--: is(add_file_in_pieces, Optional(Function({ List(property.Property), results.ResultCallback(files.Writing) }, { Running })))
+	--: is(add_file_in_chunks, Optional(Function({ List(property.Property), results.ResultCallback(files.Writing) }, { Running })))
 	if add then
 		add_file = function(file, told)
 			local steps = results.create_operation_sequence()
@@ -51,7 +51,7 @@ function M.new(options)
 		end
 	end
 	if begin then
-		add_file_in_pieces = function(properties, told)
+		add_file_in_chunks = function(properties, told)
 			return begin({ name = name_new_file(properties), size_bytes = nil }, function(begun)
 				if begun.discriminator ~= "done" then return told(begun) end
 				local writing = begun.value
@@ -64,7 +64,7 @@ function M.new(options)
 			end)
 		end
 	end
-	return add_file, add_file_in_pieces
+	return add_file, add_file_in_chunks
 end
 
 return M

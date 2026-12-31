@@ -21,6 +21,6 @@ local results = require("results")
 --: Pairing = OneOf(Paired, Compare, TypeThere, TypeHere)
 --: NearbyDevice = { name = String, what = Optional(String), belongs_here = Boolean, is_connected = Boolean, charge = Optional(Number), pair = Optional(Function({ results.ResultCallback(Pairing) }, { Running })), connect = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), disconnect = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), forget = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))) }
 --: Radio = { find_whether_on = results.ReadOnly(Function({ results.ResultCallback(Boolean) }, { Running })), change = results.Idempotent(Function({ Boolean, results.ResultCallback(Nothing) }, { Running })) }
---: NearbyDevices = { list = results.ReadOnly(Function({ results.ResultCallback(List(NearbyDevice)) }, { Running })), look_around = Function({ results.Follower(NearbyDevice) }, { Running }), radio = Optional(Radio) }
+--: NearbyDevices = { list = results.ReadOnly(Function({ results.ResultCallback(List(NearbyDevice)) }, { Running })), look_around = Function({ results.EventListener(NearbyDevice) }, { Running }), radio = Optional(Radio) }
 
 return {}

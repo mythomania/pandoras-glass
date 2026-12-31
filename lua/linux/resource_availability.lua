@@ -30,7 +30,7 @@ return function(o)
 		local room = own.room(path)
 		return room and room.available or nil
 	end, most_followed = function() return tonumber(((linux_files(o.c, o.memory).read_file("/proc/sys/fs/inotify/max_user_watches") or ""):match("%d+"))) end, room_for_work = function()
-		--: returns(abilities.RoomForWork)
+		--: returns(abilities.AvailableCapacity)
 		local files = linux_files(o.c, o.memory)
 		-- proc_pid_status(5): such as "0-3,8", without the processors that this program was kept away from.
 		local allowed, count = (files.read_file("/proc/self/status") or ""):match("\nCpus_allowed_list:%s*([^\n]*)") or "", 0

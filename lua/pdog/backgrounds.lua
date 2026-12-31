@@ -16,7 +16,7 @@ M.PREFIX = PREFIX
 function M.file(side, name, told)
 	--: is(side, carried.Endpoint); is(name, String); is(told, Function({ Optional(files.File), String }, {}))
 	--: returns()
-	carried.ask(side, PREFIX .. name, "", "reads", nil, folder_codec.Folder(side), function(there)
+	carried.call_remote_method(side, PREFIX .. name, "", "reads", nil, folder_codec.Folder(side), function(there)
 		if there.discriminator ~= "done" then return told(nil, results.error_message_from_result(there)) end
 		local folder = there.value --: is(folder, folders.Folder)
 		folder.list(function(listed)

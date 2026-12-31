@@ -27,11 +27,11 @@ function M.start(begin)
 	local stream, why = begin()
 	if not stream then return nil, why end
 	local hearing, told, stopped = nil, nil, nil --: is(hearing, Optional(converting.LookingResults)); is(told, Optional(Function({ converting.ConvertedCopy }, {}))); is(stopped, Optional(Function({}, {})))
-	local link, is_closed, read = nil, false, telling.reader() --: is(link, Optional(streams.Link))
+	local link, is_closed, read = nil, false, telling.create_decoder() --: is(link, Optional(streams.Link))
 	local function send(list)
 		--: is(list, List(String))
 		--: returns()
-		if link then link:send(telling.packed({ telling.packed(list) })) end
+		if link then link:send(telling.encode_texts({ telling.encode_texts(list) })) end
 	end
 	local function tell_made(made)
 		--: is(made, converting.ConvertedCopy)
@@ -66,12 +66,12 @@ function M.start(begin)
 	end
 	local hand = { look_through = function(what, heard)
 		hearing = heard
-		local list = { "look", json.write(picture_formats.json_from_options(what.copy_format)), what.has_subfolders and "deep" or "" } --: is(list, List(String))
+		local list = { "look", json.serialize(picture_formats.json_from_options(what.copy_format)), what.has_subfolders and "deep" or "" } --: is(list, List(String))
 		for _, one in ipairs(what.picked_paths) do list[#list + 1] = one end
 		send(list)
 	end, convert_image = function(found, how, part, give)
 		told = give
-		send({ "convert", json.write(picture_formats.json_from_options(how)), part, found.original_path, found.copy_folder, found.copy_name })
+		send({ "convert", json.serialize(picture_formats.json_from_options(how)), part, found.original_path, found.copy_folder, found.copy_name })
 	end, stop_image = function(give)
 		stopped = give
 		send({ "stop" })
@@ -80,7 +80,7 @@ function M.start(begin)
 		if link then link:close() end
 	end, converter_lost = nil } --: is(hand, converting.ImageConverter)
 	link = streams.link(stream, { on_data = function(data)
-		for _, message in ipairs(read(data)) do if not is_closed then hear(telling.unpacked(message)) end end
+		for _, message in ipairs(read(data)) do if not is_closed then hear(telling.decode_texts(message)) end end
 	end, on_ended = function(trouble)
 		local lost = hand.converter_lost
 		if lost and not is_closed then lost(trouble) end
@@ -91,12 +91,12 @@ end
 function M.serve(stream, hand)
 	--: is(stream, streams.Stream); is(hand, converting.ImageConverter)
 	--: returns(Function({}, { Boolean }))
-	local link, is_over, read = nil, false, telling.reader() --: is(link, Optional(streams.Link))
+	local link, is_over, read = nil, false, telling.create_decoder() --: is(link, Optional(streams.Link))
 	-- Together, as there can be very many small ones.
 	local function send(list)
 		--: is(list, List(String))
 		--: returns()
-		if link then link:send(telling.packed({ telling.packed(list) })) end
+		if link then link:send(telling.encode_texts({ telling.encode_texts(list) })) end
 	end
 	local function digits(number)
 		--: is(number, Number)
@@ -106,7 +106,7 @@ function M.serve(stream, hand)
 	local function hear(message)
 		--: is(message, List(String))
 		--: returns()
-		local what, how = message[1], picture_formats.read(json.read(message[2] or "\"\""))
+		local what, how = message[1], picture_formats.read(json.parse(message[2] or "\"\""))
 		if what == "stop" then return hand.stop_image(function() send({ "stopped" }) end) end
 		if not how then return end
 		if what == "look" then
@@ -126,7 +126,7 @@ function M.serve(stream, hand)
 			end)
 		end
 	end
-	link = streams.link(stream, { on_data = function(data) for _, message in ipairs(read(data)) do hear(telling.unpacked(message)) end end, on_ended = function() is_over = true end })
+	link = streams.link(stream, { on_data = function(data) for _, message in ipairs(read(data)) do hear(telling.decode_texts(message)) end end, on_ended = function() is_over = true end })
 	return function() return is_over end
 end
 

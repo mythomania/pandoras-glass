@@ -2,11 +2,11 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
---: OfAnsiblePlaybook = { is = "ansible-playbook", words = List(String), places = List(Place) }
+--: OfAnsiblePlaybook = { is = "ansible-playbook", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfAnsiblePlaybook, words.Argument)
 do
 	local command = {}
@@ -14,19 +14,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfAnsiblePlaybook)
-		return { is = "ansible-playbook", words = list, places = places }
+		return { is = "ansible-playbook", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfAnsiblePlaybook))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("ansible-playbook", {  }, list)
+		return words.create_call("ansible-playbook", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.connection_password_file(value)
 		--: is(value, Place)
@@ -46,12 +46,12 @@ do
 	function command.become_password_file(values)
 		--: is(values, List(String))
 		--: returns(OfAnsiblePlaybook)
-		local list = { "--become-password-file" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--become-password-file" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.vault_password_file(values)
 		--: is(values, List(String))
 		--: returns(OfAnsiblePlaybook)
-		local list = { "--vault-password-file" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--vault-password-file" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.become_password_file_()
 		--: returns(OfAnsiblePlaybook)
@@ -94,12 +94,12 @@ do
 	function command.skip_tags(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ "--skip-tags", words.text(value) }, {  })
+		return made({ "--skip-tags", words.checked_text(value) }, {  })
 	end
 	function command.start_at_task(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ "--start-at-task", words.text(value) }, {  })
+		return made({ "--start-at-task", words.checked_text(value) }, {  })
 	end
 	function command.step()
 		--: returns(OfAnsiblePlaybook)
@@ -112,7 +112,7 @@ do
 	function command.vault_id(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ "--vault-id", words.text(value) }, {  })
+		return made({ "--vault-id", words.checked_text(value) }, {  })
 	end
 	function command.vault_password_file_()
 		--: returns(OfAnsiblePlaybook)
@@ -155,12 +155,12 @@ do
 	function command.extra_vars(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ "--extra-vars", words.text(value) }, {  })
+		return made({ "--extra-vars", words.checked_text(value) }, {  })
 	end
 	function command.forks(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ "--forks", words.text(value) }, {  })
+		return made({ "--forks", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfAnsiblePlaybook)
@@ -173,7 +173,7 @@ do
 	function command.inventory_file(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ "--inventory-file", words.text(value) }, {  })
+		return made({ "--inventory-file", words.checked_text(value) }, {  })
 	end
 	function command.ask_pass()
 		--: returns(OfAnsiblePlaybook)
@@ -182,12 +182,12 @@ do
 	function command.limit(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ "--limit", words.text(value) }, {  })
+		return made({ "--limit", words.checked_text(value) }, {  })
 	end
 	function command.tags(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ "--tags", words.text(value) }, {  })
+		return made({ "--tags", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfAnsiblePlaybook)
@@ -206,47 +206,47 @@ do
 	function command.scp_extra_args(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ "--scp-extra-args", words.text(value) }, {  })
+		return made({ "--scp-extra-args", words.checked_text(value) }, {  })
 	end
 	function command.sftp_extra_args(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ "--sftp-extra-args", words.text(value) }, {  })
+		return made({ "--sftp-extra-args", words.checked_text(value) }, {  })
 	end
 	function command.ssh_common_args(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ "--ssh-common-args", words.text(value) }, {  })
+		return made({ "--ssh-common-args", words.checked_text(value) }, {  })
 	end
 	function command.ssh_extra_args(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ "--ssh-extra-args", words.text(value) }, {  })
+		return made({ "--ssh-extra-args", words.checked_text(value) }, {  })
 	end
 	function command.timeout(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ "--timeout", words.text(value) }, {  })
+		return made({ "--timeout", words.checked_text(value) }, {  })
 	end
 	function command.connection(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ "--connection", words.text(value) }, {  })
+		return made({ "--connection", words.checked_text(value) }, {  })
 	end
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ "--user", words.text(value) }, {  })
+		return made({ "--user", words.checked_text(value) }, {  })
 	end
 	function command.become_method(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ "--become-method", words.text(value) }, {  })
+		return made({ "--become-method", words.checked_text(value) }, {  })
 	end
 	function command.become_user(value)
 		--: is(value, String)
 		--: returns(OfAnsiblePlaybook)
-		return made({ "--become-user", words.text(value) }, {  })
+		return made({ "--become-user", words.checked_text(value) }, {  })
 	end
 	function command.become()
 		--: returns(OfAnsiblePlaybook)

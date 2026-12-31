@@ -143,7 +143,7 @@ function M.reader(options)
 				warnings(said, losses)
 				local document = { format = original.format, content = original.content, title = read.title, author_names = read.author_names, blocks = read.blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil, link_targets = nil }
 				--: is(document, documents.Document)
-				done(results.with_losses(document, losses))
+				done(results.success_with_data_losses(document, losses))
 			end)
 		end, told)
 	end }
@@ -167,11 +167,11 @@ function M.writer(options)
 			running.ask(runner, steps, pandoc.call({ pandoc.sandbox(nil), pandoc.from("json"), pandoc.to(to), pandoc.standalone(), pandoc.wrap("none"), pandoc.raw("--output=-") }), { has_side_effects = false, input = text }, without_text(done), function(output, said)
 				warnings(said, losses)
 				local again = own and own.reads
-				if not again then return done(results.with_losses(output, losses)) end
+				if not again then return done(results.success_with_data_losses(output, losses)) end
 				-- It doesn't say what it leaves out, so that is looked for.
 				read_tree(runner, steps, again, output, {}, done, function(after)
 					for _, one in ipairs(comparing.find_data_losses(new.blocks, after.blocks)) do losses[#losses + 1] = one end
-					done(results.with_losses(output, losses))
+					done(results.success_with_data_losses(output, losses))
 				end)
 			end)
 		end, told)
@@ -223,7 +223,7 @@ local function with_pictures(value, folder, files, steps, losses, fail, next_)
 			--: is(at, folders.Folder); is(k, Number)
 			--: returns()
 			local name = names[k] or ""
-			if path:find("^/") or folders.problem_of_name(name) then return lose("it isn't in the folder that was handed over") end
+			if path:find("^/") or folders.find_name_error(name) then return lose("it isn't in the folder that was handed over") end
 			steps.set_current_operation(folders.get_entry(at, name, function(found)
 				if found.discriminator == "stopped" then return fail(found) end
 				if found.discriminator ~= "done" then return lose(results.error_message_from_result(found)) end
@@ -242,7 +242,7 @@ local function with_pictures(value, folder, files, steps, losses, fail, next_)
 							put(files.before .. called)
 						end))
 					end
-					put("data:" .. kind .. ";base64," .. hash.base64(content.value))
+					put("data:" .. kind .. ";base64," .. hash.base64_from_bytes(content.value))
 				end))
 			end))
 		end
@@ -299,16 +299,16 @@ function M.converter(options)
 				if citing.style then files["style.csl"] = citing.style end
 			end
 			working.with_files(options.work, files, steps, done, function(folder, place, finish)
-				--: is(folder, folders.Folder); is(place, places.Place); is(finish, Function({ results.Result(results.WithDataLosses(converters.Converted)) }, {}))
+				--: is(folder, folders.Folder); is(place, places.PathCapability); is(finish, Function({ results.Result(results.WithDataLosses(converters.Converted)) }, {}))
 				local both, losses = {}, {}
 				--: is(both, List(made_pandoc.OfPandoc)); is(losses, List(results.DataLoss))
-				local entries, style = place:child("entries.bib"), place:child("style.csl")
+				local entries, style = place:create_child("entries.bib"), place:create_child("style.csl")
 				if citing and entries then
 					both[1], both[2] = pandoc.citeproc(), pandoc.bibliography(entries)
 					if citing.style and style then both[3] = pandoc.csl(style) end
 				end
 				-- A PDF is made of Typst, where a citation of something that isn't in a list of what is cited is an error: so it stays the text that it is.
-				local pdf_place = target_id == "pdf" and place:child("made.pdf") or nil
+				local pdf_place = target_id == "pdf" and place:create_child("made.pdf") or nil
 				local arguments = { pandoc.sandbox(nil), pandoc.from(from), pandoc.to(target_id == "pdf" and "typst-citations" or to), pandoc.standalone(), pandoc.wrap("none"), pdf_place and pandoc.output(pdf_place) or pandoc.raw("--output=-"), pandoc.track_changes(source_id == "docx" and KEEPS_SUGGESTIONS[target_id] and "all" or "accept") }
 				--: is(arguments, List(made_pandoc.OfPandoc))
 				for _, one in ipairs(both) do arguments[#arguments + 1] = one end
@@ -324,7 +324,7 @@ function M.converter(options)
 					-- One that is in Typst itself: without a name Typst fails.
 					arguments[#arguments + 1] = pandoc.variable("mainfont:Libertinus Serif")
 				end
-				local look_place = look and place:child("look." .. look.format.file_extension)
+				local look_place = look and place:create_child("look." .. look.format.file_extension)
 				if look and look_place then
 					if look.format.name == M.TEMPLATE.name then arguments[#arguments + 1] = pandoc.template(look_place.path)
 					elseif look.format.file_extension == "css" then arguments[#arguments + 1] = pandoc.include_in_header(look_place.path)
@@ -341,13 +341,13 @@ function M.converter(options)
 							--: returns()
 							for _, one in ipairs(comparing.find_data_losses(old, new)) do losses[#losses + 1] = one end
 							converted.is_checked = true
-							finish(results.with_losses(converted, losses))
+							finish(results.success_with_data_losses(converted, losses))
 						end
 						local function give_up(trouble)
 							--: is(trouble, results.ErrorResult)
 							--: returns()
 							if trouble.discriminator == "stopped" then return finish(trouble) end
-							finish(results.with_losses(converted, losses))
+							finish(results.success_with_data_losses(converted, losses))
 						end
 						if reader and not citing and documents.format(reader.formats, order.original.format.name) and documents.format(reader.formats, converted.format.name) then
 							return steps.set_current_operation(reader.read(order.original, function(old)
@@ -358,7 +358,7 @@ function M.converter(options)
 								end))
 							end))
 						end
-						if not again then return finish(results.with_losses(converted, losses)) end
+						if not again then return finish(results.success_with_data_losses(converted, losses)) end
 						read_tree(runner, steps, again, converted.content, {}, give_up, function(after) compare(before.blocks, after.blocks) end)
 					end
 					local function convert(input)
@@ -388,14 +388,14 @@ function M.converter(options)
 					local function from_tree(text_of_tree)
 						--: is(text_of_tree, String)
 						--: returns()
-						local value, why = json.read(text_of_tree, tree.DEEPEST)
+						local value, why = json.parse(text_of_tree, tree.DEEPEST)
 					if not value then return finish(results.failed(why or "")) end
 					with_pictures(value, order.pictures, beside, steps, losses, finish, function(whole)
 						arguments[2] = pandoc.from("json")
-						convert(json.write(whole))
+						convert(json.serialize(whole))
 					end)
 					end
-					local media = place:child("media")
+					local media = place:create_child("media")
 					if not HOLDS_PICTURES[source_id] or not media then return from_tree(text) end
 					-- Shut in, it doesn't hand the pictures in a document to Typst.
 					local taking_out = { pandoc.sandbox(nil), pandoc.from(from), pandoc.to("json"), pandoc.track_changes("accept"), pandoc.extract_media(media) }

@@ -2,11 +2,11 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
---: OfBrz = { is = "brz", words = List(String), places = List(Place) }
+--: OfBrz = { is = "brz", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrz, words.Argument)
 do
 	local command = {}
@@ -14,19 +14,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrz)
-		return { is = "brz", words = list, places = places }
+		return { is = "brz", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrz))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", {  }, list)
+		return words.create_call("brz", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrz)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,12 +36,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrz)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.itself = command
 end
 
---: OfBrzAdd = { is = "brz add", words = List(String), places = List(Place) }
+--: OfBrzAdd = { is = "brz add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzAdd, words.Argument)
 do
 	local command = {}
@@ -49,19 +49,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzAdd)
-		return { is = "brz add", words = list, places = places }
+		return { is = "brz add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzAdd))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "add" }, list)
+		return words.create_call("brz", { "add" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzAdd)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -71,7 +71,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzAdd)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfBrzAdd)
@@ -80,7 +80,7 @@ do
 	function command.file_ids_from(value)
 		--: is(value, String)
 		--: returns(OfBrzAdd)
-		return made({ "--file-ids-from=" .. words.text(value) }, {  })
+		return made({ "--file-ids-from=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzAdd)
@@ -105,7 +105,7 @@ do
 	M.add = command
 end
 
---: OfBrzAlias = { is = "brz alias", words = List(String), places = List(Place) }
+--: OfBrzAlias = { is = "brz alias", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzAlias, words.Argument)
 do
 	local command = {}
@@ -113,19 +113,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzAlias)
-		return { is = "brz alias", words = list, places = places }
+		return { is = "brz alias", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzAlias))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "alias" }, list)
+		return words.create_call("brz", { "alias" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzAlias)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -135,7 +135,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzAlias)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzAlias)
@@ -160,7 +160,7 @@ do
 	M.alias = command
 end
 
---: OfBrzAnnotate = { is = "brz annotate", words = List(String), places = List(Place) }
+--: OfBrzAnnotate = { is = "brz annotate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzAnnotate, words.Argument)
 do
 	local command = {}
@@ -168,19 +168,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzAnnotate)
-		return { is = "brz annotate", words = list, places = places }
+		return { is = "brz annotate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzAnnotate))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "annotate" }, list)
+		return words.create_call("brz", { "annotate" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzAnnotate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -190,7 +190,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzAnnotate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfBrzAnnotate)
@@ -199,7 +199,7 @@ do
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzAnnotate)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzAnnotate)
@@ -216,7 +216,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzAnnotate)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.show_ids()
 		--: returns(OfBrzAnnotate)
@@ -233,7 +233,7 @@ do
 	M.annotate = command
 end
 
---: OfBrzBashCompletion = { is = "brz bash-completion", words = List(String), places = List(Place) }
+--: OfBrzBashCompletion = { is = "brz bash-completion", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzBashCompletion, words.Argument)
 do
 	local command = {}
@@ -241,19 +241,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzBashCompletion)
-		return { is = "brz bash-completion", words = list, places = places }
+		return { is = "brz bash-completion", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzBashCompletion))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "bash-completion" }, list)
+		return words.create_call("brz", { "bash-completion" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzBashCompletion)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -263,12 +263,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzBashCompletion)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.function_name(value)
 		--: is(value, String)
 		--: returns(OfBrzBashCompletion)
-		return made({ "--function-name=" .. words.text(value) }, {  })
+		return made({ "--function-name=" .. words.checked_text(value) }, {  })
 	end
 	function command.function_only()
 		--: returns(OfBrzBashCompletion)
@@ -281,7 +281,7 @@ do
 	function command.plugin(value)
 		--: is(value, String)
 		--: returns(OfBrzBashCompletion)
-		return made({ "--plugin=" .. words.text(value) }, {  })
+		return made({ "--plugin=" .. words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfBrzBashCompletion)
@@ -298,7 +298,7 @@ do
 	M.bash_completion = command
 end
 
---: OfBrzBind = { is = "brz bind", words = List(String), places = List(Place) }
+--: OfBrzBind = { is = "brz bind", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzBind, words.Argument)
 do
 	local command = {}
@@ -306,19 +306,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzBind)
-		return { is = "brz bind", words = list, places = places }
+		return { is = "brz bind", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzBind))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "bind" }, list)
+		return words.create_call("brz", { "bind" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzBind)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -328,12 +328,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzBind)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzBind)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzBind)
@@ -354,7 +354,7 @@ do
 	M.bind = command
 end
 
---: OfBrzBisect = { is = "brz bisect", words = List(String), places = List(Place) }
+--: OfBrzBisect = { is = "brz bisect", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzBisect, words.Argument)
 do
 	local command = {}
@@ -362,19 +362,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzBisect)
-		return { is = "brz bisect", words = list, places = places }
+		return { is = "brz bisect", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzBisect))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "bisect" }, list)
+		return words.create_call("brz", { "bisect" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzBisect)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -384,12 +384,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzBisect)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzBisect)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzBisect)
@@ -398,7 +398,7 @@ do
 	function command.output(value)
 		--: is(value, String)
 		--: returns(OfBrzBisect)
-		return made({ "--output=" .. words.text(value) }, {  })
+		return made({ "--output=" .. words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfBrzBisect)
@@ -407,7 +407,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzBisect)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzBisect)
@@ -420,7 +420,7 @@ do
 	M.bisect = command
 end
 
---: OfBrzBisectBisect = { is = "brz bisect bisect", words = List(String), places = List(Place) }
+--: OfBrzBisectBisect = { is = "brz bisect bisect", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzBisectBisect, words.Argument)
 do
 	local command = {}
@@ -428,19 +428,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzBisectBisect)
-		return { is = "brz bisect bisect", words = list, places = places }
+		return { is = "brz bisect bisect", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzBisectBisect))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "bisect", "bisect" }, list)
+		return words.create_call("brz", { "bisect", "bisect" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzBisectBisect)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -450,12 +450,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzBisectBisect)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.r(value)
 		--: is(value, String)
 		--: returns(OfBrzBisectBisect)
-		return made({ "-r", words.text(value) }, {  })
+		return made({ "-r", words.checked_text(value) }, {  })
 	end
 	function command.o(value)
 		--: is(value, Place)
@@ -465,7 +465,7 @@ do
 	M.bisect_bisect = command
 end
 
---: OfBrzBranch = { is = "brz branch", words = List(String), places = List(Place) }
+--: OfBrzBranch = { is = "brz branch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzBranch, words.Argument)
 do
 	local command = {}
@@ -473,19 +473,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzBranch)
-		return { is = "brz branch", words = list, places = places }
+		return { is = "brz branch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzBranch))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "branch" }, list)
+		return words.create_call("brz", { "branch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzBranch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -495,7 +495,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzBranch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.bind()
 		--: returns(OfBrzBranch)
@@ -504,12 +504,12 @@ do
 	function command.colocated_branch(value)
 		--: is(value, String)
 		--: returns(OfBrzBranch)
-		return made({ "--colocated-branch=" .. words.text(value) }, {  })
+		return made({ "--colocated-branch=" .. words.checked_text(value) }, {  })
 	end
 	function command.files_from(value)
 		--: is(value, String)
 		--: returns(OfBrzBranch)
-		return made({ "--files-from=" .. words.text(value) }, {  })
+		return made({ "--files-from=" .. words.checked_text(value) }, {  })
 	end
 	function command.hardlink()
 		--: returns(OfBrzBranch)
@@ -534,7 +534,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzBranch)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.stacked()
 		--: returns(OfBrzBranch)
@@ -563,7 +563,7 @@ do
 	M.branch = command
 end
 
---: OfBrzBreakLock = { is = "brz break-lock", words = List(String), places = List(Place) }
+--: OfBrzBreakLock = { is = "brz break-lock", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzBreakLock, words.Argument)
 do
 	local command = {}
@@ -571,19 +571,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzBreakLock)
-		return { is = "brz break-lock", words = list, places = places }
+		return { is = "brz break-lock", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzBreakLock))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "break-lock" }, list)
+		return words.create_call("brz", { "break-lock" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzBreakLock)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -593,7 +593,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzBreakLock)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config()
 		--: returns(OfBrzBreakLock)
@@ -622,7 +622,7 @@ do
 	M.break_lock = command
 end
 
---: OfBrzCat = { is = "brz cat", words = List(String), places = List(Place) }
+--: OfBrzCat = { is = "brz cat", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzCat, words.Argument)
 do
 	local command = {}
@@ -630,19 +630,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzCat)
-		return { is = "brz cat", words = list, places = places }
+		return { is = "brz cat", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzCat))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "cat" }, list)
+		return words.create_call("brz", { "cat" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzCat)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -652,12 +652,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzCat)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzCat)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.filters()
 		--: returns(OfBrzCat)
@@ -678,7 +678,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzCat)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzCat)
@@ -691,7 +691,7 @@ do
 	M.cat = command
 end
 
---: OfBrzCheck = { is = "brz check", words = List(String), places = List(Place) }
+--: OfBrzCheck = { is = "brz check", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzCheck, words.Argument)
 do
 	local command = {}
@@ -699,19 +699,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzCheck)
-		return { is = "brz check", words = list, places = places }
+		return { is = "brz check", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzCheck))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "check" }, list)
+		return words.create_call("brz", { "check" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzCheck)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -721,7 +721,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzCheck)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.branch()
 		--: returns(OfBrzCheck)
@@ -754,7 +754,7 @@ do
 	M.check = command
 end
 
---: OfBrzCheckout = { is = "brz checkout", words = List(String), places = List(Place) }
+--: OfBrzCheckout = { is = "brz checkout", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzCheckout, words.Argument)
 do
 	local command = {}
@@ -762,19 +762,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzCheckout)
-		return { is = "brz checkout", words = list, places = places }
+		return { is = "brz checkout", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzCheckout))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "checkout" }, list)
+		return words.create_call("brz", { "checkout" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzCheckout)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -784,12 +784,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzCheckout)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.files_from(value)
 		--: is(value, String)
 		--: returns(OfBrzCheckout)
-		return made({ "--files-from=" .. words.text(value) }, {  })
+		return made({ "--files-from=" .. words.checked_text(value) }, {  })
 	end
 	function command.hardlink()
 		--: returns(OfBrzCheckout)
@@ -810,7 +810,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzCheckout)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzCheckout)
@@ -823,7 +823,7 @@ do
 	M.checkout = command
 end
 
---: OfBrzCleanTree = { is = "brz clean-tree", words = List(String), places = List(Place) }
+--: OfBrzCleanTree = { is = "brz clean-tree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzCleanTree, words.Argument)
 do
 	local command = {}
@@ -831,19 +831,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzCleanTree)
-		return { is = "brz clean-tree", words = list, places = places }
+		return { is = "brz clean-tree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzCleanTree))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "clean-tree" }, list)
+		return words.create_call("brz", { "clean-tree" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzCleanTree)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -853,7 +853,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzCleanTree)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.detritus()
 		--: returns(OfBrzCleanTree)
@@ -862,7 +862,7 @@ do
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzCleanTree)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfBrzCleanTree)
@@ -899,7 +899,7 @@ do
 	M.clean_tree = command
 end
 
---: OfBrzClone = { is = "brz clone", words = List(String), places = List(Place) }
+--: OfBrzClone = { is = "brz clone", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzClone, words.Argument)
 do
 	local command = {}
@@ -907,19 +907,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzClone)
-		return { is = "brz clone", words = list, places = places }
+		return { is = "brz clone", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzClone))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "clone" }, list)
+		return words.create_call("brz", { "clone" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzClone)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -929,7 +929,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzClone)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzClone)
@@ -946,7 +946,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzClone)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzClone)
@@ -959,7 +959,7 @@ do
 	M.clone = command
 end
 
---: OfBrzCommit = { is = "brz commit", words = List(String), places = List(Place) }
+--: OfBrzCommit = { is = "brz commit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzCommit, words.Argument)
 do
 	local command = {}
@@ -967,19 +967,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzCommit)
-		return { is = "brz commit", words = list, places = places }
+		return { is = "brz commit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzCommit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "commit" }, list)
+		return words.create_call("brz", { "commit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzCommit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -989,37 +989,37 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzCommit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.author(value)
 		--: is(value, String)
 		--: returns(OfBrzCommit)
-		return made({ "--author=" .. words.text(value) }, {  })
+		return made({ "--author=" .. words.checked_text(value) }, {  })
 	end
 	function command.bugs(value)
 		--: is(value, String)
 		--: returns(OfBrzCommit)
-		return made({ "--bugs=" .. words.text(value) }, {  })
+		return made({ "--bugs=" .. words.checked_text(value) }, {  })
 	end
 	function command.commit_time(value)
 		--: is(value, String)
 		--: returns(OfBrzCommit)
-		return made({ "--commit-time=" .. words.text(value) }, {  })
+		return made({ "--commit-time=" .. words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfBrzCommit)
-		return made({ "--exclude=" .. words.text(value) }, {  })
+		return made({ "--exclude=" .. words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, String)
 		--: returns(OfBrzCommit)
-		return made({ "--file=" .. words.text(value) }, {  })
+		return made({ "--file=" .. words.checked_text(value) }, {  })
 	end
 	function command.fixes(value)
 		--: is(value, String)
 		--: returns(OfBrzCommit)
-		return made({ "--fixes=" .. words.text(value) }, {  })
+		return made({ "--fixes=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzCommit)
@@ -1036,7 +1036,7 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfBrzCommit)
-		return made({ "--message=" .. words.text(value) }, {  })
+		return made({ "--message=" .. words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfBrzCommit)
@@ -1065,7 +1065,7 @@ do
 	M.commit = command
 end
 
---: OfBrzCommitterStatistics = { is = "brz committer-statistics", words = List(String), places = List(Place) }
+--: OfBrzCommitterStatistics = { is = "brz committer-statistics", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzCommitterStatistics, words.Argument)
 do
 	local command = {}
@@ -1073,19 +1073,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzCommitterStatistics)
-		return { is = "brz committer-statistics", words = list, places = places }
+		return { is = "brz committer-statistics", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzCommitterStatistics))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "committer-statistics" }, list)
+		return words.create_call("brz", { "committer-statistics" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzCommitterStatistics)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1095,7 +1095,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzCommitterStatistics)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzCommitterStatistics)
@@ -1108,7 +1108,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzCommitterStatistics)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.show_class()
 		--: returns(OfBrzCommitterStatistics)
@@ -1125,7 +1125,7 @@ do
 	M.committer_statistics = command
 end
 
---: OfBrzConfig = { is = "brz config", words = List(String), places = List(Place) }
+--: OfBrzConfig = { is = "brz config", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzConfig, words.Argument)
 do
 	local command = {}
@@ -1133,19 +1133,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzConfig)
-		return { is = "brz config", words = list, places = places }
+		return { is = "brz config", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzConfig))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "config" }, list)
+		return words.create_call("brz", { "config" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzConfig)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1155,7 +1155,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzConfig)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfBrzConfig)
@@ -1164,7 +1164,7 @@ do
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzConfig)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzConfig)
@@ -1181,7 +1181,7 @@ do
 	function command.scope(value)
 		--: is(value, String)
 		--: returns(OfBrzConfig)
-		return made({ "--scope=" .. words.text(value) }, {  })
+		return made({ "--scope=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzConfig)
@@ -1194,7 +1194,7 @@ do
 	M.config = command
 end
 
---: OfBrzConflicts = { is = "brz conflicts", words = List(String), places = List(Place) }
+--: OfBrzConflicts = { is = "brz conflicts", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzConflicts, words.Argument)
 do
 	local command = {}
@@ -1202,19 +1202,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzConflicts)
-		return { is = "brz conflicts", words = list, places = places }
+		return { is = "brz conflicts", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzConflicts))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "conflicts" }, list)
+		return words.create_call("brz", { "conflicts" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzConflicts)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1224,12 +1224,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzConflicts)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzConflicts)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzConflicts)
@@ -1254,7 +1254,7 @@ do
 	M.conflicts = command
 end
 
---: OfBrzCp = { is = "brz cp", words = List(String), places = List(Place) }
+--: OfBrzCp = { is = "brz cp", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzCp, words.Argument)
 do
 	local command = {}
@@ -1262,19 +1262,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzCp)
-		return { is = "brz cp", words = list, places = places }
+		return { is = "brz cp", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzCp))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "cp" }, list)
+		return words.create_call("brz", { "cp" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzCp)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1284,7 +1284,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzCp)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzCp)
@@ -1305,7 +1305,7 @@ do
 	M.cp = command
 end
 
---: OfBrzCredits = { is = "brz credits", words = List(String), places = List(Place) }
+--: OfBrzCredits = { is = "brz credits", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzCredits, words.Argument)
 do
 	local command = {}
@@ -1313,19 +1313,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzCredits)
-		return { is = "brz credits", words = list, places = places }
+		return { is = "brz credits", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzCredits))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "credits" }, list)
+		return words.create_call("brz", { "credits" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzCredits)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1335,7 +1335,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzCredits)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzCredits)
@@ -1348,7 +1348,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzCredits)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzCredits)
@@ -1361,7 +1361,7 @@ do
 	M.credits = command
 end
 
---: OfBrzDeleted = { is = "brz deleted", words = List(String), places = List(Place) }
+--: OfBrzDeleted = { is = "brz deleted", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzDeleted, words.Argument)
 do
 	local command = {}
@@ -1369,19 +1369,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzDeleted)
-		return { is = "brz deleted", words = list, places = places }
+		return { is = "brz deleted", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzDeleted))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "deleted" }, list)
+		return words.create_call("brz", { "deleted" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzDeleted)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1391,12 +1391,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzDeleted)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzDeleted)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzDeleted)
@@ -1421,7 +1421,7 @@ do
 	M.deleted = command
 end
 
---: OfBrzDiff = { is = "brz diff", words = List(String), places = List(Place) }
+--: OfBrzDiff = { is = "brz diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzDiff, words.Argument)
 do
 	local command = {}
@@ -1429,19 +1429,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzDiff)
-		return { is = "brz diff", words = list, places = places }
+		return { is = "brz diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzDiff))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "diff" }, list)
+		return words.create_call("brz", { "diff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzDiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1451,12 +1451,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzDiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.change(value)
 		--: is(value, String)
 		--: returns(OfBrzDiff)
-		return made({ "--change=" .. words.text(value) }, {  })
+		return made({ "--change=" .. words.checked_text(value) }, {  })
 	end
 	function command.check_style()
 		--: returns(OfBrzDiff)
@@ -1465,22 +1465,22 @@ do
 	function command.color(value)
 		--: is(value, String)
 		--: returns(OfBrzDiff)
-		return made({ "--color=" .. words.text(value) }, {  })
+		return made({ "--color=" .. words.checked_text(value) }, {  })
 	end
 	function command.context(value)
 		--: is(value, String)
 		--: returns(OfBrzDiff)
-		return made({ "--context=" .. words.text(value) }, {  })
+		return made({ "--context=" .. words.checked_text(value) }, {  })
 	end
 	function command.diff_options(value)
 		--: is(value, String)
 		--: returns(OfBrzDiff)
-		return made({ "--diff-options=" .. words.text(value) }, {  })
+		return made({ "--diff-options=" .. words.checked_text(value) }, {  })
 	end
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfBrzDiff)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzDiff)
@@ -1489,17 +1489,17 @@ do
 	function command.new(value)
 		--: is(value, String)
 		--: returns(OfBrzDiff)
-		return made({ "--new=" .. words.text(value) }, {  })
+		return made({ "--new=" .. words.checked_text(value) }, {  })
 	end
 	function command.old(value)
 		--: is(value, String)
 		--: returns(OfBrzDiff)
-		return made({ "--old=" .. words.text(value) }, {  })
+		return made({ "--old=" .. words.checked_text(value) }, {  })
 	end
 	function command.prefix(value)
 		--: is(value, String)
 		--: returns(OfBrzDiff)
-		return made({ "--prefix=" .. words.text(value) }, {  })
+		return made({ "--prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfBrzDiff)
@@ -1508,7 +1508,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzDiff)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzDiff)
@@ -1517,7 +1517,7 @@ do
 	function command.using(value)
 		--: is(value, String)
 		--: returns(OfBrzDiff)
-		return made({ "--using=" .. words.text(value) }, {  })
+		return made({ "--using=" .. words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfBrzDiff)
@@ -1526,7 +1526,7 @@ do
 	M.diff = command
 end
 
---: OfBrzExport = { is = "brz export", words = List(String), places = List(Place) }
+--: OfBrzExport = { is = "brz export", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzExport, words.Argument)
 do
 	local command = {}
@@ -1534,19 +1534,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzExport)
-		return { is = "brz export", words = list, places = places }
+		return { is = "brz export", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzExport))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "export" }, list)
+		return words.create_call("brz", { "export" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzExport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1556,12 +1556,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzExport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzExport)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.filters()
 		--: returns(OfBrzExport)
@@ -1570,7 +1570,7 @@ do
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfBrzExport)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzExport)
@@ -1591,12 +1591,12 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzExport)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.root(value)
 		--: is(value, String)
 		--: returns(OfBrzExport)
-		return made({ "--root=" .. words.text(value) }, {  })
+		return made({ "--root=" .. words.checked_text(value) }, {  })
 	end
 	function command.uncommitted()
 		--: returns(OfBrzExport)
@@ -1613,7 +1613,7 @@ do
 	M.export = command
 end
 
---: OfBrzFastImport = { is = "brz fast-import", words = List(String), places = List(Place) }
+--: OfBrzFastImport = { is = "brz fast-import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzFastImport, words.Argument)
 do
 	local command = {}
@@ -1621,19 +1621,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzFastImport)
-		return { is = "brz fast-import", words = list, places = places }
+		return { is = "brz fast-import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzFastImport))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "fast-import" }, list)
+		return words.create_call("brz", { "fast-import" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzFastImport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1643,32 +1643,32 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzFastImport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.autopack(value)
 		--: is(value, String)
 		--: returns(OfBrzFastImport)
-		return made({ "--autopack=" .. words.text(value) }, {  })
+		return made({ "--autopack=" .. words.checked_text(value) }, {  })
 	end
 	function command.checkpoint(value)
 		--: is(value, String)
 		--: returns(OfBrzFastImport)
-		return made({ "--checkpoint=" .. words.text(value) }, {  })
+		return made({ "--checkpoint=" .. words.checked_text(value) }, {  })
 	end
 	function command.count(value)
 		--: is(value, String)
 		--: returns(OfBrzFastImport)
-		return made({ "--count=" .. words.text(value) }, {  })
+		return made({ "--count=" .. words.checked_text(value) }, {  })
 	end
 	function command.export_marks(value)
 		--: is(value, String)
 		--: returns(OfBrzFastImport)
-		return made({ "--export-marks=" .. words.text(value) }, {  })
+		return made({ "--export-marks=" .. words.checked_text(value) }, {  })
 	end
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfBrzFastImport)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzFastImport)
@@ -1677,17 +1677,17 @@ do
 	function command.import_marks(value)
 		--: is(value, String)
 		--: returns(OfBrzFastImport)
-		return made({ "--import-marks=" .. words.text(value) }, {  })
+		return made({ "--import-marks=" .. words.checked_text(value) }, {  })
 	end
 	function command.info(value)
 		--: is(value, String)
 		--: returns(OfBrzFastImport)
-		return made({ "--info=" .. words.text(value) }, {  })
+		return made({ "--info=" .. words.checked_text(value) }, {  })
 	end
 	function command.inv_cache(value)
 		--: is(value, String)
 		--: returns(OfBrzFastImport)
-		return made({ "--inv-cache=" .. words.text(value) }, {  })
+		return made({ "--inv-cache=" .. words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfBrzFastImport)
@@ -1704,7 +1704,7 @@ do
 	function command.user_map(value)
 		--: is(value, String)
 		--: returns(OfBrzFastImport)
-		return made({ "--user-map=" .. words.text(value) }, {  })
+		return made({ "--user-map=" .. words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfBrzFastImport)
@@ -1721,7 +1721,7 @@ do
 	M.fast_import = command
 end
 
---: OfBrzFindMergeProposal = { is = "brz find-merge-proposal", words = List(String), places = List(Place) }
+--: OfBrzFindMergeProposal = { is = "brz find-merge-proposal", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzFindMergeProposal, words.Argument)
 do
 	local command = {}
@@ -1729,19 +1729,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzFindMergeProposal)
-		return { is = "brz find-merge-proposal", words = list, places = places }
+		return { is = "brz find-merge-proposal", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzFindMergeProposal))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "find-merge-proposal" }, list)
+		return words.create_call("brz", { "find-merge-proposal" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzFindMergeProposal)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1751,12 +1751,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzFindMergeProposal)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzFindMergeProposal)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzFindMergeProposal)
@@ -1777,7 +1777,7 @@ do
 	M.find_merge_proposal = command
 end
 
---: OfBrzGitApply = { is = "brz git-apply", words = List(String), places = List(Place) }
+--: OfBrzGitApply = { is = "brz git-apply", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzGitApply, words.Argument)
 do
 	local command = {}
@@ -1785,19 +1785,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzGitApply)
-		return { is = "brz git-apply", words = list, places = places }
+		return { is = "brz git-apply", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzGitApply))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "git-apply" }, list)
+		return words.create_call("brz", { "git-apply" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzGitApply)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1807,7 +1807,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzGitApply)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfBrzGitApply)
@@ -1836,7 +1836,7 @@ do
 	M.git_apply = command
 end
 
---: OfBrzGitImport = { is = "brz git-import", words = List(String), places = List(Place) }
+--: OfBrzGitImport = { is = "brz git-import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzGitImport, words.Argument)
 do
 	local command = {}
@@ -1844,19 +1844,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzGitImport)
-		return { is = "brz git-import", words = list, places = places }
+		return { is = "brz git-import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzGitImport))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "git-import" }, list)
+		return words.create_call("brz", { "git-import" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzGitImport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1866,7 +1866,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzGitImport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.colocated()
 		--: returns(OfBrzGitImport)
@@ -1891,7 +1891,7 @@ do
 	function command.dest_format(value)
 		--: is(value, String)
 		--: returns(OfBrzGitImport)
-		return made({ "--dest-format=" .. words.text(value) }, {  })
+		return made({ "--dest-format=" .. words.checked_text(value) }, {  })
 	end
 	function command._2a()
 		--: returns(OfBrzGitImport)
@@ -1916,7 +1916,7 @@ do
 	M.git_import = command
 end
 
---: OfBrzGithubLogin = { is = "brz github-login", words = List(String), places = List(Place) }
+--: OfBrzGithubLogin = { is = "brz github-login", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzGithubLogin, words.Argument)
 do
 	local command = {}
@@ -1924,19 +1924,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzGithubLogin)
-		return { is = "brz github-login", words = list, places = places }
+		return { is = "brz github-login", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzGithubLogin))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "github-login" }, list)
+		return words.create_call("brz", { "github-login" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzGithubLogin)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1946,7 +1946,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzGithubLogin)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzGithubLogin)
@@ -1967,7 +1967,7 @@ do
 	M.github_login = command
 end
 
---: OfBrzGitlabLogin = { is = "brz gitlab-login", words = List(String), places = List(Place) }
+--: OfBrzGitlabLogin = { is = "brz gitlab-login", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzGitlabLogin, words.Argument)
 do
 	local command = {}
@@ -1975,19 +1975,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzGitlabLogin)
-		return { is = "brz gitlab-login", words = list, places = places }
+		return { is = "brz gitlab-login", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzGitlabLogin))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "gitlab-login" }, list)
+		return words.create_call("brz", { "gitlab-login" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzGitlabLogin)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1997,7 +1997,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzGitlabLogin)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzGitlabLogin)
@@ -2006,7 +2006,7 @@ do
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfBrzGitlabLogin)
-		return made({ "--name=" .. words.text(value) }, {  })
+		return made({ "--name=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_check()
 		--: returns(OfBrzGitlabLogin)
@@ -2027,7 +2027,7 @@ do
 	M.gitlab_login = command
 end
 
---: OfBrzGrep = { is = "brz grep", words = List(String), places = List(Place) }
+--: OfBrzGrep = { is = "brz grep", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzGrep, words.Argument)
 do
 	local command = {}
@@ -2035,19 +2035,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzGrep)
-		return { is = "brz grep", words = list, places = places }
+		return { is = "brz grep", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzGrep))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "grep" }, list)
+		return words.create_call("brz", { "grep" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzGrep)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2057,12 +2057,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzGrep)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.color(value)
 		--: is(value, String)
 		--: returns(OfBrzGrep)
-		return made({ "--color=" .. words.text(value) }, {  })
+		return made({ "--color=" .. words.checked_text(value) }, {  })
 	end
 	function command.diff()
 		--: returns(OfBrzGrep)
@@ -2071,7 +2071,7 @@ do
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfBrzGrep)
-		return made({ "--exclude=" .. words.text(value) }, {  })
+		return made({ "--exclude=" .. words.checked_text(value) }, {  })
 	end
 	function command.files_with_matches()
 		--: returns(OfBrzGrep)
@@ -2100,12 +2100,12 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfBrzGrep)
-		return made({ "--include=" .. words.text(value) }, {  })
+		return made({ "--include=" .. words.checked_text(value) }, {  })
 	end
 	function command.levels(value)
 		--: is(value, Number)
 		--: returns(OfBrzGrep)
-		return made({ "--levels=" .. words.number(value) }, {  })
+		return made({ "--levels=" .. words.text_from_number(value) }, {  })
 	end
 	function command.line_number()
 		--: returns(OfBrzGrep)
@@ -2126,7 +2126,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzGrep)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzGrep)
@@ -2139,7 +2139,7 @@ do
 	M.grep = command
 end
 
---: OfBrzIgnore = { is = "brz ignore", words = List(String), places = List(Place) }
+--: OfBrzIgnore = { is = "brz ignore", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzIgnore, words.Argument)
 do
 	local command = {}
@@ -2147,19 +2147,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzIgnore)
-		return { is = "brz ignore", words = list, places = places }
+		return { is = "brz ignore", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzIgnore))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "ignore" }, list)
+		return words.create_call("brz", { "ignore" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzIgnore)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2169,7 +2169,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzIgnore)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.default_rules()
 		--: returns(OfBrzIgnore)
@@ -2178,7 +2178,7 @@ do
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzIgnore)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzIgnore)
@@ -2199,7 +2199,7 @@ do
 	M.ignore = command
 end
 
---: OfBrzIgnored = { is = "brz ignored", words = List(String), places = List(Place) }
+--: OfBrzIgnored = { is = "brz ignored", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzIgnored, words.Argument)
 do
 	local command = {}
@@ -2207,19 +2207,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzIgnored)
-		return { is = "brz ignored", words = list, places = places }
+		return { is = "brz ignored", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzIgnored))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "ignored" }, list)
+		return words.create_call("brz", { "ignored" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzIgnored)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2229,12 +2229,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzIgnored)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzIgnored)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzIgnored)
@@ -2255,7 +2255,7 @@ do
 	M.ignored = command
 end
 
---: OfBrzImport = { is = "brz import", words = List(String), places = List(Place) }
+--: OfBrzImport = { is = "brz import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzImport, words.Argument)
 do
 	local command = {}
@@ -2263,19 +2263,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzImport)
-		return { is = "brz import", words = list, places = places }
+		return { is = "brz import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzImport))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "import" }, list)
+		return words.create_call("brz", { "import" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzImport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2285,7 +2285,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzImport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzImport)
@@ -2306,7 +2306,7 @@ do
 	M.import = command
 end
 
---: OfBrzInfo = { is = "brz info", words = List(String), places = List(Place) }
+--: OfBrzInfo = { is = "brz info", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzInfo, words.Argument)
 do
 	local command = {}
@@ -2314,19 +2314,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzInfo)
-		return { is = "brz info", words = list, places = places }
+		return { is = "brz info", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzInfo))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "info" }, list)
+		return words.create_call("brz", { "info" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzInfo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2336,7 +2336,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzInfo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzInfo)
@@ -2357,7 +2357,7 @@ do
 	M.info = command
 end
 
---: OfBrzInit = { is = "brz init", words = List(String), places = List(Place) }
+--: OfBrzInit = { is = "brz init", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzInit, words.Argument)
 do
 	local command = {}
@@ -2365,19 +2365,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzInit)
-		return { is = "brz init", words = list, places = places }
+		return { is = "brz init", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzInit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "init" }, list)
+		return words.create_call("brz", { "init" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzInit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2387,7 +2387,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzInit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.append_revisions_only()
 		--: returns(OfBrzInit)
@@ -2420,7 +2420,7 @@ do
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfBrzInit)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	function command._2a()
 		--: returns(OfBrzInit)
@@ -2445,7 +2445,7 @@ do
 	M.init = command
 end
 
---: OfBrzInitSharedRepository = { is = "brz init-shared-repository", words = List(String), places = List(Place) }
+--: OfBrzInitSharedRepository = { is = "brz init-shared-repository", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzInitSharedRepository, words.Argument)
 do
 	local command = {}
@@ -2453,19 +2453,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzInitSharedRepository)
-		return { is = "brz init-shared-repository", words = list, places = places }
+		return { is = "brz init-shared-repository", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzInitSharedRepository))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "init-shared-repository" }, list)
+		return words.create_call("brz", { "init-shared-repository" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzInitSharedRepository)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2475,7 +2475,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzInitSharedRepository)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzInitSharedRepository)
@@ -2500,7 +2500,7 @@ do
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfBrzInitSharedRepository)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	function command._2a()
 		--: returns(OfBrzInitSharedRepository)
@@ -2525,7 +2525,7 @@ do
 	M.init_shared_repository = command
 end
 
---: OfBrzJoin = { is = "brz join", words = List(String), places = List(Place) }
+--: OfBrzJoin = { is = "brz join", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzJoin, words.Argument)
 do
 	local command = {}
@@ -2533,19 +2533,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzJoin)
-		return { is = "brz join", words = list, places = places }
+		return { is = "brz join", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzJoin))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "join" }, list)
+		return words.create_call("brz", { "join" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzJoin)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2555,7 +2555,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzJoin)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzJoin)
@@ -2576,7 +2576,7 @@ do
 	M.join = command
 end
 
---: OfBrzLandMergeProposal = { is = "brz land-merge-proposal", words = List(String), places = List(Place) }
+--: OfBrzLandMergeProposal = { is = "brz land-merge-proposal", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzLandMergeProposal, words.Argument)
 do
 	local command = {}
@@ -2584,19 +2584,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzLandMergeProposal)
-		return { is = "brz land-merge-proposal", words = list, places = places }
+		return { is = "brz land-merge-proposal", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzLandMergeProposal))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "land-merge-proposal" }, list)
+		return words.create_call("brz", { "land-merge-proposal" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzLandMergeProposal)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2606,7 +2606,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzLandMergeProposal)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzLandMergeProposal)
@@ -2615,7 +2615,7 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfBrzLandMergeProposal)
-		return made({ "--message=" .. words.text(value) }, {  })
+		return made({ "--message=" .. words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfBrzLandMergeProposal)
@@ -2632,7 +2632,7 @@ do
 	M.land_merge_proposal = command
 end
 
---: OfBrzLaunchpadLogin = { is = "brz launchpad-login", words = List(String), places = List(Place) }
+--: OfBrzLaunchpadLogin = { is = "brz launchpad-login", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzLaunchpadLogin, words.Argument)
 do
 	local command = {}
@@ -2640,19 +2640,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzLaunchpadLogin)
-		return { is = "brz launchpad-login", words = list, places = places }
+		return { is = "brz launchpad-login", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzLaunchpadLogin))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "launchpad-login" }, list)
+		return words.create_call("brz", { "launchpad-login" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzLaunchpadLogin)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2662,7 +2662,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzLaunchpadLogin)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzLaunchpadLogin)
@@ -2679,7 +2679,7 @@ do
 	function command.service_root(value)
 		--: is(value, String)
 		--: returns(OfBrzLaunchpadLogin)
-		return made({ "--service-root=" .. words.text(value) }, {  })
+		return made({ "--service-root=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzLaunchpadLogin)
@@ -2692,7 +2692,7 @@ do
 	M.launchpad_login = command
 end
 
---: OfBrzLaunchpadLogout = { is = "brz launchpad-logout", words = List(String), places = List(Place) }
+--: OfBrzLaunchpadLogout = { is = "brz launchpad-logout", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzLaunchpadLogout, words.Argument)
 do
 	local command = {}
@@ -2700,19 +2700,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzLaunchpadLogout)
-		return { is = "brz launchpad-logout", words = list, places = places }
+		return { is = "brz launchpad-logout", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzLaunchpadLogout))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "launchpad-logout" }, list)
+		return words.create_call("brz", { "launchpad-logout" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzLaunchpadLogout)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2722,7 +2722,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzLaunchpadLogout)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzLaunchpadLogout)
@@ -2743,7 +2743,7 @@ do
 	M.launchpad_logout = command
 end
 
---: OfBrzLaunchpadOpen = { is = "brz launchpad-open", words = List(String), places = List(Place) }
+--: OfBrzLaunchpadOpen = { is = "brz launchpad-open", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzLaunchpadOpen, words.Argument)
 do
 	local command = {}
@@ -2751,19 +2751,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzLaunchpadOpen)
-		return { is = "brz launchpad-open", words = list, places = places }
+		return { is = "brz launchpad-open", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzLaunchpadOpen))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "launchpad-open" }, list)
+		return words.create_call("brz", { "launchpad-open" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzLaunchpadOpen)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2773,7 +2773,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzLaunchpadOpen)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfBrzLaunchpadOpen)
@@ -2798,7 +2798,7 @@ do
 	M.launchpad_open = command
 end
 
---: OfBrzLinkTree = { is = "brz link-tree", words = List(String), places = List(Place) }
+--: OfBrzLinkTree = { is = "brz link-tree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzLinkTree, words.Argument)
 do
 	local command = {}
@@ -2806,19 +2806,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzLinkTree)
-		return { is = "brz link-tree", words = list, places = places }
+		return { is = "brz link-tree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzLinkTree))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "link-tree" }, list)
+		return words.create_call("brz", { "link-tree" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzLinkTree)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2828,7 +2828,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzLinkTree)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzLinkTree)
@@ -2849,7 +2849,7 @@ do
 	M.link_tree = command
 end
 
---: OfBrzLog = { is = "brz log", words = List(String), places = List(Place) }
+--: OfBrzLog = { is = "brz log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzLog, words.Argument)
 do
 	local command = {}
@@ -2857,19 +2857,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzLog)
-		return { is = "brz log", words = list, places = places }
+		return { is = "brz log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzLog))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "log" }, list)
+		return words.create_call("brz", { "log" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzLog)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2879,17 +2879,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzLog)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.authors(value)
 		--: is(value, String)
 		--: returns(OfBrzLog)
-		return made({ "--authors=" .. words.text(value) }, {  })
+		return made({ "--authors=" .. words.checked_text(value) }, {  })
 	end
 	function command.change(value)
 		--: is(value, String)
 		--: returns(OfBrzLog)
-		return made({ "--change=" .. words.text(value) }, {  })
+		return made({ "--change=" .. words.checked_text(value) }, {  })
 	end
 	function command.exclude_common_ancestry()
 		--: returns(OfBrzLog)
@@ -2910,37 +2910,37 @@ do
 	function command.levels(value)
 		--: is(value, Number)
 		--: returns(OfBrzLog)
-		return made({ "--levels=" .. words.number(value) }, {  })
+		return made({ "--levels=" .. words.text_from_number(value) }, {  })
 	end
 	function command.limit(value)
 		--: is(value, Number)
 		--: returns(OfBrzLog)
-		return made({ "--limit=" .. words.number(value) }, {  })
+		return made({ "--limit=" .. words.text_from_number(value) }, {  })
 	end
 	function command.match(value)
 		--: is(value, String)
 		--: returns(OfBrzLog)
-		return made({ "--match=" .. words.text(value) }, {  })
+		return made({ "--match=" .. words.checked_text(value) }, {  })
 	end
 	function command.match_author(value)
 		--: is(value, String)
 		--: returns(OfBrzLog)
-		return made({ "--match-author=" .. words.text(value) }, {  })
+		return made({ "--match-author=" .. words.checked_text(value) }, {  })
 	end
 	function command.match_bugs(value)
 		--: is(value, String)
 		--: returns(OfBrzLog)
-		return made({ "--match-bugs=" .. words.text(value) }, {  })
+		return made({ "--match-bugs=" .. words.checked_text(value) }, {  })
 	end
 	function command.match_committer(value)
 		--: is(value, String)
 		--: returns(OfBrzLog)
-		return made({ "--match-committer=" .. words.text(value) }, {  })
+		return made({ "--match-committer=" .. words.checked_text(value) }, {  })
 	end
 	function command.match_message(value)
 		--: is(value, String)
 		--: returns(OfBrzLog)
-		return made({ "--match-message=" .. words.text(value) }, {  })
+		return made({ "--match-message=" .. words.checked_text(value) }, {  })
 	end
 	function command.omit_merges()
 		--: returns(OfBrzLog)
@@ -2953,7 +2953,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzLog)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.show_diff()
 		--: returns(OfBrzLog)
@@ -2970,7 +2970,7 @@ do
 	function command.timezone(value)
 		--: is(value, String)
 		--: returns(OfBrzLog)
-		return made({ "--timezone=" .. words.text(value) }, {  })
+		return made({ "--timezone=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzLog)
@@ -2983,7 +2983,7 @@ do
 	function command.log_format(value)
 		--: is(value, String)
 		--: returns(OfBrzLog)
-		return made({ "--log-format=" .. words.text(value) }, {  })
+		return made({ "--log-format=" .. words.checked_text(value) }, {  })
 	end
 	function command.gnu_changelog()
 		--: returns(OfBrzLog)
@@ -3032,7 +3032,7 @@ do
 	M.log = command
 end
 
---: OfBrzLpFindProposal = { is = "brz lp-find-proposal", words = List(String), places = List(Place) }
+--: OfBrzLpFindProposal = { is = "brz lp-find-proposal", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzLpFindProposal, words.Argument)
 do
 	local command = {}
@@ -3040,19 +3040,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzLpFindProposal)
-		return { is = "brz lp-find-proposal", words = list, places = places }
+		return { is = "brz lp-find-proposal", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzLpFindProposal))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "lp-find-proposal" }, list)
+		return words.create_call("brz", { "lp-find-proposal" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzLpFindProposal)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3062,7 +3062,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzLpFindProposal)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzLpFindProposal)
@@ -3075,7 +3075,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzLpFindProposal)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzLpFindProposal)
@@ -3088,7 +3088,7 @@ do
 	M.lp_find_proposal = command
 end
 
---: OfBrzLs = { is = "brz ls", words = List(String), places = List(Place) }
+--: OfBrzLs = { is = "brz ls", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzLs, words.Argument)
 do
 	local command = {}
@@ -3096,19 +3096,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzLs)
-		return { is = "brz ls", words = list, places = places }
+		return { is = "brz ls", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzLs))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "ls" }, list)
+		return words.create_call("brz", { "ls" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzLs)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3118,12 +3118,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzLs)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzLs)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_root()
 		--: returns(OfBrzLs)
@@ -3140,7 +3140,7 @@ do
 	function command.kind(value)
 		--: is(value, String)
 		--: returns(OfBrzLs)
-		return made({ "--kind=" .. words.text(value) }, {  })
+		return made({ "--kind=" .. words.checked_text(value) }, {  })
 	end
 	function command.null()
 		--: returns(OfBrzLs)
@@ -3157,7 +3157,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzLs)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.show_ids()
 		--: returns(OfBrzLs)
@@ -3182,7 +3182,7 @@ do
 	M.ls = command
 end
 
---: OfBrzMerge = { is = "brz merge", words = List(String), places = List(Place) }
+--: OfBrzMerge = { is = "brz merge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzMerge, words.Argument)
 do
 	local command = {}
@@ -3190,19 +3190,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzMerge)
-		return { is = "brz merge", words = list, places = places }
+		return { is = "brz merge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzMerge))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "merge" }, list)
+		return words.create_call("brz", { "merge" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzMerge)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3212,17 +3212,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzMerge)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.change(value)
 		--: is(value, String)
 		--: returns(OfBrzMerge)
-		return made({ "--change=" .. words.text(value) }, {  })
+		return made({ "--change=" .. words.checked_text(value) }, {  })
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzMerge)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfBrzMerge)
@@ -3259,7 +3259,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzMerge)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.show_base()
 		--: returns(OfBrzMerge)
@@ -3280,7 +3280,7 @@ do
 	function command.merge_type(value)
 		--: is(value, String)
 		--: returns(OfBrzMerge)
-		return made({ "--merge-type=" .. words.text(value) }, {  })
+		return made({ "--merge-type=" .. words.checked_text(value) }, {  })
 	end
 	function command.diff3()
 		--: returns(OfBrzMerge)
@@ -3301,7 +3301,7 @@ do
 	M.merge = command
 end
 
---: OfBrzMissing = { is = "brz missing", words = List(String), places = List(Place) }
+--: OfBrzMissing = { is = "brz missing", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzMissing, words.Argument)
 do
 	local command = {}
@@ -3309,19 +3309,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzMissing)
-		return { is = "brz missing", words = list, places = places }
+		return { is = "brz missing", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzMissing))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "missing" }, list)
+		return words.create_call("brz", { "missing" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzMissing)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3331,12 +3331,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzMissing)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzMissing)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzMissing)
@@ -3353,7 +3353,7 @@ do
 	function command.my_revision(value)
 		--: is(value, String)
 		--: returns(OfBrzMissing)
-		return made({ "--my-revision=" .. words.text(value) }, {  })
+		return made({ "--my-revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.other()
 		--: returns(OfBrzMissing)
@@ -3370,7 +3370,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzMissing)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.show_ids()
 		--: returns(OfBrzMissing)
@@ -3395,7 +3395,7 @@ do
 	function command.log_format(value)
 		--: is(value, String)
 		--: returns(OfBrzMissing)
-		return made({ "--log-format=" .. words.text(value) }, {  })
+		return made({ "--log-format=" .. words.checked_text(value) }, {  })
 	end
 	function command.gnu_changelog()
 		--: returns(OfBrzMissing)
@@ -3416,7 +3416,7 @@ do
 	M.missing = command
 end
 
---: OfBrzMkdir = { is = "brz mkdir", words = List(String), places = List(Place) }
+--: OfBrzMkdir = { is = "brz mkdir", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzMkdir, words.Argument)
 do
 	local command = {}
@@ -3424,19 +3424,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzMkdir)
-		return { is = "brz mkdir", words = list, places = places }
+		return { is = "brz mkdir", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzMkdir))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "mkdir" }, list)
+		return words.create_call("brz", { "mkdir" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzMkdir)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3446,7 +3446,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzMkdir)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzMkdir)
@@ -3471,7 +3471,7 @@ do
 	M.mkdir = command
 end
 
---: OfBrzMv = { is = "brz mv", words = List(String), places = List(Place) }
+--: OfBrzMv = { is = "brz mv", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzMv, words.Argument)
 do
 	local command = {}
@@ -3479,19 +3479,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzMv)
-		return { is = "brz mv", words = list, places = places }
+		return { is = "brz mv", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzMv))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "mv" }, list)
+		return words.create_call("brz", { "mv" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzMv)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3501,7 +3501,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzMv)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.after()
 		--: returns(OfBrzMv)
@@ -3534,7 +3534,7 @@ do
 	M.mv = command
 end
 
---: OfBrzNick = { is = "brz nick", words = List(String), places = List(Place) }
+--: OfBrzNick = { is = "brz nick", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzNick, words.Argument)
 do
 	local command = {}
@@ -3542,19 +3542,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzNick)
-		return { is = "brz nick", words = list, places = places }
+		return { is = "brz nick", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzNick))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "nick" }, list)
+		return words.create_call("brz", { "nick" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzNick)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3564,12 +3564,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzNick)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzNick)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzNick)
@@ -3590,7 +3590,7 @@ do
 	M.nick = command
 end
 
---: OfBrzPack = { is = "brz pack", words = List(String), places = List(Place) }
+--: OfBrzPack = { is = "brz pack", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzPack, words.Argument)
 do
 	local command = {}
@@ -3598,19 +3598,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzPack)
-		return { is = "brz pack", words = list, places = places }
+		return { is = "brz pack", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzPack))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "pack" }, list)
+		return words.create_call("brz", { "pack" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzPack)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3620,7 +3620,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzPack)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.clean_obsolete_packs()
 		--: returns(OfBrzPack)
@@ -3645,7 +3645,7 @@ do
 	M.pack = command
 end
 
---: OfBrzPatch = { is = "brz patch", words = List(String), places = List(Place) }
+--: OfBrzPatch = { is = "brz patch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzPatch, words.Argument)
 do
 	local command = {}
@@ -3653,19 +3653,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzPatch)
-		return { is = "brz patch", words = list, places = places }
+		return { is = "brz patch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzPatch))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "patch" }, list)
+		return words.create_call("brz", { "patch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzPatch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3675,7 +3675,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzPatch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzPatch)
@@ -3692,7 +3692,7 @@ do
 	function command.strip(value)
 		--: is(value, String)
 		--: returns(OfBrzPatch)
-		return made({ "--strip=" .. words.text(value) }, {  })
+		return made({ "--strip=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzPatch)
@@ -3705,7 +3705,7 @@ do
 	M.patch = command
 end
 
---: OfBrzPing = { is = "brz ping", words = List(String), places = List(Place) }
+--: OfBrzPing = { is = "brz ping", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzPing, words.Argument)
 do
 	local command = {}
@@ -3713,19 +3713,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzPing)
-		return { is = "brz ping", words = list, places = places }
+		return { is = "brz ping", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzPing))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "ping" }, list)
+		return words.create_call("brz", { "ping" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzPing)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3735,7 +3735,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzPing)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzPing)
@@ -3756,7 +3756,7 @@ do
 	M.ping = command
 end
 
---: OfBrzPlugins = { is = "brz plugins", words = List(String), places = List(Place) }
+--: OfBrzPlugins = { is = "brz plugins", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzPlugins, words.Argument)
 do
 	local command = {}
@@ -3764,19 +3764,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzPlugins)
-		return { is = "brz plugins", words = list, places = places }
+		return { is = "brz plugins", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzPlugins))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "plugins" }, list)
+		return words.create_call("brz", { "plugins" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzPlugins)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3786,7 +3786,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzPlugins)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzPlugins)
@@ -3807,7 +3807,7 @@ do
 	M.plugins = command
 end
 
---: OfBrzProposeMerge = { is = "brz propose-merge", words = List(String), places = List(Place) }
+--: OfBrzProposeMerge = { is = "brz propose-merge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzProposeMerge, words.Argument)
 do
 	local command = {}
@@ -3815,19 +3815,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzProposeMerge)
-		return { is = "brz propose-merge", words = list, places = places }
+		return { is = "brz propose-merge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzProposeMerge))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "propose-merge" }, list)
+		return words.create_call("brz", { "propose-merge" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzProposeMerge)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3837,7 +3837,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzProposeMerge)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.allow_collaboration()
 		--: returns(OfBrzProposeMerge)
@@ -3854,7 +3854,7 @@ do
 	function command.commit_message(value)
 		--: is(value, String)
 		--: returns(OfBrzProposeMerge)
-		return made({ "--commit-message=" .. words.text(value) }, {  })
+		return made({ "--commit-message=" .. words.checked_text(value) }, {  })
 	end
 	function command.delete_source_after_merge()
 		--: returns(OfBrzProposeMerge)
@@ -3863,17 +3863,17 @@ do
 	function command.description(value)
 		--: is(value, String)
 		--: returns(OfBrzProposeMerge)
-		return made({ "--description=" .. words.text(value) }, {  })
+		return made({ "--description=" .. words.checked_text(value) }, {  })
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzProposeMerge)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.forge(value)
 		--: is(value, String)
 		--: returns(OfBrzProposeMerge)
-		return made({ "--forge=" .. words.text(value) }, {  })
+		return made({ "--forge=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzProposeMerge)
@@ -3882,12 +3882,12 @@ do
 	function command.labels(value)
 		--: is(value, String)
 		--: returns(OfBrzProposeMerge)
-		return made({ "--labels=" .. words.text(value) }, {  })
+		return made({ "--labels=" .. words.checked_text(value) }, {  })
 	end
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfBrzProposeMerge)
-		return made({ "--name=" .. words.text(value) }, {  })
+		return made({ "--name=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_allow_lossy()
 		--: returns(OfBrzProposeMerge)
@@ -3904,7 +3904,7 @@ do
 	function command.prerequisite(value)
 		--: is(value, String)
 		--: returns(OfBrzProposeMerge)
-		return made({ "--prerequisite=" .. words.text(value) }, {  })
+		return made({ "--prerequisite=" .. words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfBrzProposeMerge)
@@ -3913,12 +3913,12 @@ do
 	function command.reviewers(value)
 		--: is(value, String)
 		--: returns(OfBrzProposeMerge)
-		return made({ "--reviewers=" .. words.text(value) }, {  })
+		return made({ "--reviewers=" .. words.checked_text(value) }, {  })
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzProposeMerge)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzProposeMerge)
@@ -3935,7 +3935,7 @@ do
 	M.propose_merge = command
 end
 
---: OfBrzPublishDerived = { is = "brz publish-derived", words = List(String), places = List(Place) }
+--: OfBrzPublishDerived = { is = "brz publish-derived", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzPublishDerived, words.Argument)
 do
 	local command = {}
@@ -3943,19 +3943,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzPublishDerived)
-		return { is = "brz publish-derived", words = list, places = places }
+		return { is = "brz publish-derived", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzPublishDerived))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "publish-derived" }, list)
+		return words.create_call("brz", { "publish-derived" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzPublishDerived)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3965,12 +3965,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzPublishDerived)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzPublishDerived)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzPublishDerived)
@@ -3979,7 +3979,7 @@ do
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfBrzPublishDerived)
-		return made({ "--name=" .. words.text(value) }, {  })
+		return made({ "--name=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_allow_lossy()
 		--: returns(OfBrzPublishDerived)
@@ -3992,12 +3992,12 @@ do
 	function command.owner(value)
 		--: is(value, String)
 		--: returns(OfBrzPublishDerived)
-		return made({ "--owner=" .. words.text(value) }, {  })
+		return made({ "--owner=" .. words.checked_text(value) }, {  })
 	end
 	function command.project(value)
 		--: is(value, String)
 		--: returns(OfBrzPublishDerived)
-		return made({ "--project=" .. words.text(value) }, {  })
+		return made({ "--project=" .. words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfBrzPublishDerived)
@@ -4006,7 +4006,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzPublishDerived)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzPublishDerived)
@@ -4019,7 +4019,7 @@ do
 	M.publish_derived = command
 end
 
---: OfBrzPull = { is = "brz pull", words = List(String), places = List(Place) }
+--: OfBrzPull = { is = "brz pull", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzPull, words.Argument)
 do
 	local command = {}
@@ -4027,19 +4027,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzPull)
-		return { is = "brz pull", words = list, places = places }
+		return { is = "brz pull", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzPull))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "pull" }, list)
+		return words.create_call("brz", { "pull" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzPull)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4049,12 +4049,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzPull)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzPull)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzPull)
@@ -4083,7 +4083,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzPull)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.show_base()
 		--: returns(OfBrzPull)
@@ -4100,12 +4100,12 @@ do
 	function command.Olog_format(value)
 		--: is(value, String)
 		--: returns(OfBrzPull)
-		return made({ "-Olog_format=" .. words.text(value) }, {  })
+		return made({ "-Olog_format=" .. words.checked_text(value) }, {  })
 	end
 	M.pull = command
 end
 
---: OfBrzPush = { is = "brz push", words = List(String), places = List(Place) }
+--: OfBrzPush = { is = "brz push", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzPush, words.Argument)
 do
 	local command = {}
@@ -4113,19 +4113,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzPush)
-		return { is = "brz push", words = list, places = places }
+		return { is = "brz push", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzPush))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "push" }, list)
+		return words.create_call("brz", { "push" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzPush)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4135,7 +4135,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzPush)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.create_prefix()
 		--: returns(OfBrzPush)
@@ -4144,7 +4144,7 @@ do
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzPush)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzPush)
@@ -4177,7 +4177,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzPush)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.stacked()
 		--: returns(OfBrzPush)
@@ -4186,7 +4186,7 @@ do
 	function command.stacked_on(value)
 		--: is(value, String)
 		--: returns(OfBrzPush)
-		return made({ "--stacked-on=" .. words.text(value) }, {  })
+		return made({ "--stacked-on=" .. words.checked_text(value) }, {  })
 	end
 	function command.strict()
 		--: returns(OfBrzPush)
@@ -4211,12 +4211,12 @@ do
 	function command.Olog_format(value)
 		--: is(value, String)
 		--: returns(OfBrzPush)
-		return made({ "-Olog_format=" .. words.text(value) }, {  })
+		return made({ "-Olog_format=" .. words.checked_text(value) }, {  })
 	end
 	M.push = command
 end
 
---: OfBrzRebase = { is = "brz rebase", words = List(String), places = List(Place) }
+--: OfBrzRebase = { is = "brz rebase", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRebase, words.Argument)
 do
 	local command = {}
@@ -4224,19 +4224,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRebase)
-		return { is = "brz rebase", words = list, places = places }
+		return { is = "brz rebase", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRebase))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "rebase" }, list)
+		return words.create_call("brz", { "rebase" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzRebase)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4246,7 +4246,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzRebase)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.always_rebase_merges()
 		--: returns(OfBrzRebase)
@@ -4255,7 +4255,7 @@ do
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzRebase)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfBrzRebase)
@@ -4268,7 +4268,7 @@ do
 	function command.onto(value)
 		--: is(value, String)
 		--: returns(OfBrzRebase)
-		return made({ "--onto=" .. words.text(value) }, {  })
+		return made({ "--onto=" .. words.checked_text(value) }, {  })
 	end
 	function command.pending_merges()
 		--: returns(OfBrzRebase)
@@ -4281,7 +4281,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzRebase)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzRebase)
@@ -4294,7 +4294,7 @@ do
 	function command.merge_type(value)
 		--: is(value, String)
 		--: returns(OfBrzRebase)
-		return made({ "--merge-type=" .. words.text(value) }, {  })
+		return made({ "--merge-type=" .. words.checked_text(value) }, {  })
 	end
 	function command.diff3()
 		--: returns(OfBrzRebase)
@@ -4315,7 +4315,7 @@ do
 	M.rebase = command
 end
 
---: OfBrzRebaseAbort = { is = "brz rebase-abort", words = List(String), places = List(Place) }
+--: OfBrzRebaseAbort = { is = "brz rebase-abort", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRebaseAbort, words.Argument)
 do
 	local command = {}
@@ -4323,19 +4323,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRebaseAbort)
-		return { is = "brz rebase-abort", words = list, places = places }
+		return { is = "brz rebase-abort", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRebaseAbort))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "rebase-abort" }, list)
+		return words.create_call("brz", { "rebase-abort" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzRebaseAbort)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4345,12 +4345,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzRebaseAbort)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzRebaseAbort)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzRebaseAbort)
@@ -4371,7 +4371,7 @@ do
 	M.rebase_abort = command
 end
 
---: OfBrzRebaseContinue = { is = "brz rebase-continue", words = List(String), places = List(Place) }
+--: OfBrzRebaseContinue = { is = "brz rebase-continue", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRebaseContinue, words.Argument)
 do
 	local command = {}
@@ -4379,19 +4379,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRebaseContinue)
-		return { is = "brz rebase-continue", words = list, places = places }
+		return { is = "brz rebase-continue", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRebaseContinue))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "rebase-continue" }, list)
+		return words.create_call("brz", { "rebase-continue" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzRebaseContinue)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4401,12 +4401,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzRebaseContinue)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzRebaseContinue)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzRebaseContinue)
@@ -4427,7 +4427,7 @@ do
 	function command.merge_type(value)
 		--: is(value, String)
 		--: returns(OfBrzRebaseContinue)
-		return made({ "--merge-type=" .. words.text(value) }, {  })
+		return made({ "--merge-type=" .. words.checked_text(value) }, {  })
 	end
 	function command.diff3()
 		--: returns(OfBrzRebaseContinue)
@@ -4448,7 +4448,7 @@ do
 	M.rebase_continue = command
 end
 
---: OfBrzRebaseForeign = { is = "brz rebase-foreign", words = List(String), places = List(Place) }
+--: OfBrzRebaseForeign = { is = "brz rebase-foreign", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRebaseForeign, words.Argument)
 do
 	local command = {}
@@ -4456,19 +4456,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRebaseForeign)
-		return { is = "brz rebase-foreign", words = list, places = places }
+		return { is = "brz rebase-foreign", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRebaseForeign))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "rebase-foreign" }, list)
+		return words.create_call("brz", { "rebase-foreign" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzRebaseForeign)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4478,12 +4478,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzRebaseForeign)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzRebaseForeign)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzRebaseForeign)
@@ -4492,7 +4492,7 @@ do
 	function command.idmap_file(value)
 		--: is(value, String)
 		--: returns(OfBrzRebaseForeign)
-		return made({ "--idmap-file=" .. words.text(value) }, {  })
+		return made({ "--idmap-file=" .. words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfBrzRebaseForeign)
@@ -4509,7 +4509,7 @@ do
 	M.rebase_foreign = command
 end
 
---: OfBrzRebaseTodo = { is = "brz rebase-todo", words = List(String), places = List(Place) }
+--: OfBrzRebaseTodo = { is = "brz rebase-todo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRebaseTodo, words.Argument)
 do
 	local command = {}
@@ -4517,19 +4517,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRebaseTodo)
-		return { is = "brz rebase-todo", words = list, places = places }
+		return { is = "brz rebase-todo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRebaseTodo))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "rebase-todo" }, list)
+		return words.create_call("brz", { "rebase-todo" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzRebaseTodo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4539,12 +4539,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzRebaseTodo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzRebaseTodo)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzRebaseTodo)
@@ -4565,7 +4565,7 @@ do
 	M.rebase_todo = command
 end
 
---: OfBrzReconcile = { is = "brz reconcile", words = List(String), places = List(Place) }
+--: OfBrzReconcile = { is = "brz reconcile", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzReconcile, words.Argument)
 do
 	local command = {}
@@ -4573,19 +4573,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzReconcile)
-		return { is = "brz reconcile", words = list, places = places }
+		return { is = "brz reconcile", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzReconcile))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "reconcile" }, list)
+		return words.create_call("brz", { "reconcile" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzReconcile)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4595,7 +4595,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzReconcile)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzReconcile)
@@ -4616,7 +4616,7 @@ do
 	M.reconcile = command
 end
 
---: OfBrzReconfigure = { is = "brz reconfigure", words = List(String), places = List(Place) }
+--: OfBrzReconfigure = { is = "brz reconfigure", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzReconfigure, words.Argument)
 do
 	local command = {}
@@ -4624,19 +4624,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzReconfigure)
-		return { is = "brz reconfigure", words = list, places = places }
+		return { is = "brz reconfigure", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzReconfigure))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "reconfigure" }, list)
+		return words.create_call("brz", { "reconfigure" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzReconfigure)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4646,12 +4646,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzReconfigure)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.bind_to(value)
 		--: is(value, String)
 		--: returns(OfBrzReconfigure)
-		return made({ "--bind-to=" .. words.text(value) }, {  })
+		return made({ "--bind-to=" .. words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfBrzReconfigure)
@@ -4668,7 +4668,7 @@ do
 	function command.stacked_on(value)
 		--: is(value, String)
 		--: returns(OfBrzReconfigure)
-		return made({ "--stacked-on=" .. words.text(value) }, {  })
+		return made({ "--stacked-on=" .. words.checked_text(value) }, {  })
 	end
 	function command.unstacked()
 		--: returns(OfBrzReconfigure)
@@ -4717,7 +4717,7 @@ do
 	M.reconfigure = command
 end
 
---: OfBrzRemerge = { is = "brz remerge", words = List(String), places = List(Place) }
+--: OfBrzRemerge = { is = "brz remerge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRemerge, words.Argument)
 do
 	local command = {}
@@ -4725,19 +4725,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRemerge)
-		return { is = "brz remerge", words = list, places = places }
+		return { is = "brz remerge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRemerge))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "remerge" }, list)
+		return words.create_call("brz", { "remerge" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzRemerge)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4747,7 +4747,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzRemerge)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzRemerge)
@@ -4776,7 +4776,7 @@ do
 	function command.merge_type(value)
 		--: is(value, String)
 		--: returns(OfBrzRemerge)
-		return made({ "--merge-type=" .. words.text(value) }, {  })
+		return made({ "--merge-type=" .. words.checked_text(value) }, {  })
 	end
 	function command.diff3()
 		--: returns(OfBrzRemerge)
@@ -4797,7 +4797,7 @@ do
 	M.remerge = command
 end
 
---: OfBrzRemove = { is = "brz remove", words = List(String), places = List(Place) }
+--: OfBrzRemove = { is = "brz remove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRemove, words.Argument)
 do
 	local command = {}
@@ -4805,19 +4805,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRemove)
-		return { is = "brz remove", words = list, places = places }
+		return { is = "brz remove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRemove))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "remove" }, list)
+		return words.create_call("brz", { "remove" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzRemove)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4827,7 +4827,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzRemove)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzRemove)
@@ -4864,7 +4864,7 @@ do
 	M.remove = command
 end
 
---: OfBrzRemoveBranch = { is = "brz remove-branch", words = List(String), places = List(Place) }
+--: OfBrzRemoveBranch = { is = "brz remove-branch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRemoveBranch, words.Argument)
 do
 	local command = {}
@@ -4872,19 +4872,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRemoveBranch)
-		return { is = "brz remove-branch", words = list, places = places }
+		return { is = "brz remove-branch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRemoveBranch))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "remove-branch" }, list)
+		return words.create_call("brz", { "remove-branch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzRemoveBranch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4894,12 +4894,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzRemoveBranch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzRemoveBranch)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfBrzRemoveBranch)
@@ -4924,7 +4924,7 @@ do
 	M.remove_branch = command
 end
 
---: OfBrzRemoveTree = { is = "brz remove-tree", words = List(String), places = List(Place) }
+--: OfBrzRemoveTree = { is = "brz remove-tree", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRemoveTree, words.Argument)
 do
 	local command = {}
@@ -4932,19 +4932,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRemoveTree)
-		return { is = "brz remove-tree", words = list, places = places }
+		return { is = "brz remove-tree", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRemoveTree))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "remove-tree" }, list)
+		return words.create_call("brz", { "remove-tree" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzRemoveTree)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4954,7 +4954,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzRemoveTree)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfBrzRemoveTree)
@@ -4979,7 +4979,7 @@ do
 	M.remove_tree = command
 end
 
---: OfBrzRenames = { is = "brz renames", words = List(String), places = List(Place) }
+--: OfBrzRenames = { is = "brz renames", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRenames, words.Argument)
 do
 	local command = {}
@@ -4987,19 +4987,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRenames)
-		return { is = "brz renames", words = list, places = places }
+		return { is = "brz renames", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRenames))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "renames" }, list)
+		return words.create_call("brz", { "renames" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzRenames)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5009,7 +5009,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzRenames)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzRenames)
@@ -5030,7 +5030,7 @@ do
 	M.renames = command
 end
 
---: OfBrzResolve = { is = "brz resolve", words = List(String), places = List(Place) }
+--: OfBrzResolve = { is = "brz resolve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzResolve, words.Argument)
 do
 	local command = {}
@@ -5038,19 +5038,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzResolve)
-		return { is = "brz resolve", words = list, places = places }
+		return { is = "brz resolve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzResolve))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "resolve" }, list)
+		return words.create_call("brz", { "resolve" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzResolve)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5060,7 +5060,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzResolve)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfBrzResolve)
@@ -5069,7 +5069,7 @@ do
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzResolve)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzResolve)
@@ -5090,7 +5090,7 @@ do
 	function command.action(value)
 		--: is(value, String)
 		--: returns(OfBrzResolve)
-		return made({ "--action=" .. words.text(value) }, {  })
+		return made({ "--action=" .. words.checked_text(value) }, {  })
 	end
 	function command.auto()
 		--: returns(OfBrzResolve)
@@ -5111,7 +5111,7 @@ do
 	M.resolve = command
 end
 
---: OfBrzRevert = { is = "brz revert", words = List(String), places = List(Place) }
+--: OfBrzRevert = { is = "brz revert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRevert, words.Argument)
 do
 	local command = {}
@@ -5119,19 +5119,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRevert)
-		return { is = "brz revert", words = list, places = places }
+		return { is = "brz revert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRevert))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "revert" }, list)
+		return words.create_call("brz", { "revert" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzRevert)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5141,7 +5141,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzRevert)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.forget_merges()
 		--: returns(OfBrzRevert)
@@ -5162,7 +5162,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzRevert)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzRevert)
@@ -5175,7 +5175,7 @@ do
 	M.revert = command
 end
 
---: OfBrzRevno = { is = "brz revno", words = List(String), places = List(Place) }
+--: OfBrzRevno = { is = "brz revno", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRevno, words.Argument)
 do
 	local command = {}
@@ -5183,19 +5183,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRevno)
-		return { is = "brz revno", words = list, places = places }
+		return { is = "brz revno", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRevno))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "revno" }, list)
+		return words.create_call("brz", { "revno" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzRevno)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5205,7 +5205,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzRevno)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzRevno)
@@ -5218,7 +5218,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzRevno)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.tree()
 		--: returns(OfBrzRevno)
@@ -5235,7 +5235,7 @@ do
 	M.revno = command
 end
 
---: OfBrzRoot = { is = "brz root", words = List(String), places = List(Place) }
+--: OfBrzRoot = { is = "brz root", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzRoot, words.Argument)
 do
 	local command = {}
@@ -5243,19 +5243,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzRoot)
-		return { is = "brz root", words = list, places = places }
+		return { is = "brz root", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzRoot))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "root" }, list)
+		return words.create_call("brz", { "root" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzRoot)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5265,7 +5265,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzRoot)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzRoot)
@@ -5286,7 +5286,7 @@ do
 	M.root = command
 end
 
---: OfBrzSend = { is = "brz send", words = List(String), places = List(Place) }
+--: OfBrzSend = { is = "brz send", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzSend, words.Argument)
 do
 	local command = {}
@@ -5294,19 +5294,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzSend)
-		return { is = "brz send", words = list, places = places }
+		return { is = "brz send", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzSend))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "send" }, list)
+		return words.create_call("brz", { "send" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzSend)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5316,22 +5316,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzSend)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.body(value)
 		--: is(value, String)
 		--: returns(OfBrzSend)
-		return made({ "--body=" .. words.text(value) }, {  })
+		return made({ "--body=" .. words.checked_text(value) }, {  })
 	end
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfBrzSend)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	function command.from(value)
 		--: is(value, String)
 		--: returns(OfBrzSend)
-		return made({ "--from=" .. words.text(value) }, {  })
+		return made({ "--from=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzSend)
@@ -5340,12 +5340,12 @@ do
 	function command.mail_to(value)
 		--: is(value, String)
 		--: returns(OfBrzSend)
-		return made({ "--mail-to=" .. words.text(value) }, {  })
+		return made({ "--mail-to=" .. words.checked_text(value) }, {  })
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfBrzSend)
-		return made({ "--message=" .. words.text(value) }, {  })
+		return made({ "--message=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_bundle()
 		--: returns(OfBrzSend)
@@ -5358,7 +5358,7 @@ do
 	function command.output(value)
 		--: is(value, String)
 		--: returns(OfBrzSend)
-		return made({ "--output=" .. words.text(value) }, {  })
+		return made({ "--output=" .. words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfBrzSend)
@@ -5371,7 +5371,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzSend)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.strict()
 		--: returns(OfBrzSend)
@@ -5388,7 +5388,7 @@ do
 	M.send = command
 end
 
---: OfBrzServe = { is = "brz serve", words = List(String), places = List(Place) }
+--: OfBrzServe = { is = "brz serve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzServe, words.Argument)
 do
 	local command = {}
@@ -5396,19 +5396,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzServe)
-		return { is = "brz serve", words = list, places = places }
+		return { is = "brz serve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzServe))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "serve" }, list)
+		return words.create_call("brz", { "serve" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzServe)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5418,7 +5418,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzServe)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.allow_writes()
 		--: returns(OfBrzServe)
@@ -5427,12 +5427,12 @@ do
 	function command.client_timeout(value)
 		--: is(value, String)
 		--: returns(OfBrzServe)
-		return made({ "--client-timeout=" .. words.text(value) }, {  })
+		return made({ "--client-timeout=" .. words.checked_text(value) }, {  })
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzServe)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzServe)
@@ -5445,12 +5445,12 @@ do
 	function command.listen(value)
 		--: is(value, String)
 		--: returns(OfBrzServe)
-		return made({ "--listen=" .. words.text(value) }, {  })
+		return made({ "--listen=" .. words.checked_text(value) }, {  })
 	end
 	function command.port(value)
 		--: is(value, String)
 		--: returns(OfBrzServe)
-		return made({ "--port=" .. words.text(value) }, {  })
+		return made({ "--port=" .. words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfBrzServe)
@@ -5467,7 +5467,7 @@ do
 	function command.protocol(value)
 		--: is(value, String)
 		--: returns(OfBrzServe)
-		return made({ "--protocol=" .. words.text(value) }, {  })
+		return made({ "--protocol=" .. words.checked_text(value) }, {  })
 	end
 	function command.bzr()
 		--: returns(OfBrzServe)
@@ -5488,7 +5488,7 @@ do
 	M.serve = command
 end
 
---: OfBrzShelve = { is = "brz shelve", words = List(String), places = List(Place) }
+--: OfBrzShelve = { is = "brz shelve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzShelve, words.Argument)
 do
 	local command = {}
@@ -5496,19 +5496,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzShelve)
-		return { is = "brz shelve", words = list, places = places }
+		return { is = "brz shelve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzShelve))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "shelve" }, list)
+		return words.create_call("brz", { "shelve" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzShelve)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5518,7 +5518,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzShelve)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfBrzShelve)
@@ -5531,7 +5531,7 @@ do
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzShelve)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzShelve)
@@ -5544,7 +5544,7 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfBrzShelve)
-		return made({ "--message=" .. words.text(value) }, {  })
+		return made({ "--message=" .. words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfBrzShelve)
@@ -5553,7 +5553,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzShelve)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzShelve)
@@ -5570,7 +5570,7 @@ do
 	M.shelve = command
 end
 
---: OfBrzSignMyCommits = { is = "brz sign-my-commits", words = List(String), places = List(Place) }
+--: OfBrzSignMyCommits = { is = "brz sign-my-commits", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzSignMyCommits, words.Argument)
 do
 	local command = {}
@@ -5578,19 +5578,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzSignMyCommits)
-		return { is = "brz sign-my-commits", words = list, places = places }
+		return { is = "brz sign-my-commits", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzSignMyCommits))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "sign-my-commits" }, list)
+		return words.create_call("brz", { "sign-my-commits" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzSignMyCommits)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5600,7 +5600,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzSignMyCommits)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfBrzSignMyCommits)
@@ -5625,7 +5625,7 @@ do
 	M.sign_my_commits = command
 end
 
---: OfBrzSplit = { is = "brz split", words = List(String), places = List(Place) }
+--: OfBrzSplit = { is = "brz split", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzSplit, words.Argument)
 do
 	local command = {}
@@ -5633,19 +5633,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzSplit)
-		return { is = "brz split", words = list, places = places }
+		return { is = "brz split", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzSplit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "split" }, list)
+		return words.create_call("brz", { "split" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzSplit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5655,7 +5655,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzSplit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzSplit)
@@ -5676,7 +5676,7 @@ do
 	M.split = command
 end
 
---: OfBrzStatus = { is = "brz status", words = List(String), places = List(Place) }
+--: OfBrzStatus = { is = "brz status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzStatus, words.Argument)
 do
 	local command = {}
@@ -5684,19 +5684,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzStatus)
-		return { is = "brz status", words = list, places = places }
+		return { is = "brz status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzStatus))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "status" }, list)
+		return words.create_call("brz", { "status" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzStatus)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5706,12 +5706,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzStatus)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.change(value)
 		--: is(value, String)
 		--: returns(OfBrzStatus)
-		return made({ "--change=" .. words.text(value) }, {  })
+		return made({ "--change=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzStatus)
@@ -5732,7 +5732,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzStatus)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.short()
 		--: returns(OfBrzStatus)
@@ -5757,7 +5757,7 @@ do
 	M.status = command
 end
 
---: OfBrzSwitch = { is = "brz switch", words = List(String), places = List(Place) }
+--: OfBrzSwitch = { is = "brz switch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzSwitch, words.Argument)
 do
 	local command = {}
@@ -5765,19 +5765,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzSwitch)
-		return { is = "brz switch", words = list, places = places }
+		return { is = "brz switch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzSwitch))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "switch" }, list)
+		return words.create_call("brz", { "switch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzSwitch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5787,7 +5787,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzSwitch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.create_branch()
 		--: returns(OfBrzSwitch)
@@ -5796,7 +5796,7 @@ do
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzSwitch)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfBrzSwitch)
@@ -5813,7 +5813,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzSwitch)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.store()
 		--: returns(OfBrzSwitch)
@@ -5830,7 +5830,7 @@ do
 	M.switch = command
 end
 
---: OfBrzTag = { is = "brz tag", words = List(String), places = List(Place) }
+--: OfBrzTag = { is = "brz tag", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzTag, words.Argument)
 do
 	local command = {}
@@ -5838,19 +5838,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzTag)
-		return { is = "brz tag", words = list, places = places }
+		return { is = "brz tag", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzTag))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "tag" }, list)
+		return words.create_call("brz", { "tag" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzTag)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5860,7 +5860,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzTag)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.delete()
 		--: returns(OfBrzTag)
@@ -5869,7 +5869,7 @@ do
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzTag)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfBrzTag)
@@ -5886,7 +5886,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzTag)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzTag)
@@ -5899,7 +5899,7 @@ do
 	M.tag = command
 end
 
---: OfBrzTags = { is = "brz tags", words = List(String), places = List(Place) }
+--: OfBrzTags = { is = "brz tags", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzTags, words.Argument)
 do
 	local command = {}
@@ -5907,19 +5907,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzTags)
-		return { is = "brz tags", words = list, places = places }
+		return { is = "brz tags", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzTags))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "tags" }, list)
+		return words.create_call("brz", { "tags" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzTags)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5929,12 +5929,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzTags)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzTags)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzTags)
@@ -5947,7 +5947,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzTags)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.show_ids()
 		--: returns(OfBrzTags)
@@ -5956,7 +5956,7 @@ do
 	function command.sort(value)
 		--: is(value, String)
 		--: returns(OfBrzTags)
-		return made({ "--sort=" .. words.text(value) }, {  })
+		return made({ "--sort=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzTags)
@@ -5969,7 +5969,7 @@ do
 	M.tags = command
 end
 
---: OfBrzTestament = { is = "brz testament", words = List(String), places = List(Place) }
+--: OfBrzTestament = { is = "brz testament", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzTestament, words.Argument)
 do
 	local command = {}
@@ -5977,19 +5977,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzTestament)
-		return { is = "brz testament", words = list, places = places }
+		return { is = "brz testament", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzTestament))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "testament" }, list)
+		return words.create_call("brz", { "testament" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzTestament)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5999,7 +5999,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzTestament)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzTestament)
@@ -6016,7 +6016,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzTestament)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.strict()
 		--: returns(OfBrzTestament)
@@ -6033,7 +6033,7 @@ do
 	M.testament = command
 end
 
---: OfBrzUnbind = { is = "brz unbind", words = List(String), places = List(Place) }
+--: OfBrzUnbind = { is = "brz unbind", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzUnbind, words.Argument)
 do
 	local command = {}
@@ -6041,19 +6041,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzUnbind)
-		return { is = "brz unbind", words = list, places = places }
+		return { is = "brz unbind", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzUnbind))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "unbind" }, list)
+		return words.create_call("brz", { "unbind" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzUnbind)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6063,12 +6063,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzUnbind)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzUnbind)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzUnbind)
@@ -6089,7 +6089,7 @@ do
 	M.unbind = command
 end
 
---: OfBrzUncommit = { is = "brz uncommit", words = List(String), places = List(Place) }
+--: OfBrzUncommit = { is = "brz uncommit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzUncommit, words.Argument)
 do
 	local command = {}
@@ -6097,19 +6097,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzUncommit)
-		return { is = "brz uncommit", words = list, places = places }
+		return { is = "brz uncommit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzUncommit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "uncommit" }, list)
+		return words.create_call("brz", { "uncommit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzUncommit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6119,7 +6119,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzUncommit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfBrzUncommit)
@@ -6148,7 +6148,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzUncommit)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzUncommit)
@@ -6161,7 +6161,7 @@ do
 	M.uncommit = command
 end
 
---: OfBrzUnshelve = { is = "brz unshelve", words = List(String), places = List(Place) }
+--: OfBrzUnshelve = { is = "brz unshelve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzUnshelve, words.Argument)
 do
 	local command = {}
@@ -6169,19 +6169,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzUnshelve)
-		return { is = "brz unshelve", words = list, places = places }
+		return { is = "brz unshelve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzUnshelve))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "unshelve" }, list)
+		return words.create_call("brz", { "unshelve" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzUnshelve)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6191,12 +6191,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzUnshelve)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzUnshelve)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzUnshelve)
@@ -6237,7 +6237,7 @@ do
 	M.unshelve = command
 end
 
---: OfBrzUpdate = { is = "brz update", words = List(String), places = List(Place) }
+--: OfBrzUpdate = { is = "brz update", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzUpdate, words.Argument)
 do
 	local command = {}
@@ -6245,19 +6245,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzUpdate)
-		return { is = "brz update", words = list, places = places }
+		return { is = "brz update", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzUpdate))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "update" }, list)
+		return words.create_call("brz", { "update" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzUpdate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6267,7 +6267,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzUpdate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzUpdate)
@@ -6280,7 +6280,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzUpdate)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.show_base()
 		--: returns(OfBrzUpdate)
@@ -6297,7 +6297,7 @@ do
 	M.update = command
 end
 
---: OfBrzUpgrade = { is = "brz upgrade", words = List(String), places = List(Place) }
+--: OfBrzUpgrade = { is = "brz upgrade", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzUpgrade, words.Argument)
 do
 	local command = {}
@@ -6305,19 +6305,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzUpgrade)
-		return { is = "brz upgrade", words = list, places = places }
+		return { is = "brz upgrade", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzUpgrade))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "upgrade" }, list)
+		return words.create_call("brz", { "upgrade" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzUpgrade)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6327,7 +6327,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzUpgrade)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.clean()
 		--: returns(OfBrzUpgrade)
@@ -6356,7 +6356,7 @@ do
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfBrzUpgrade)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	function command._2a()
 		--: returns(OfBrzUpgrade)
@@ -6381,7 +6381,7 @@ do
 	M.upgrade = command
 end
 
---: OfBrzUpload = { is = "brz upload", words = List(String), places = List(Place) }
+--: OfBrzUpload = { is = "brz upload", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzUpload, words.Argument)
 do
 	local command = {}
@@ -6389,19 +6389,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzUpload)
-		return { is = "brz upload", words = list, places = places }
+		return { is = "brz upload", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzUpload))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "upload" }, list)
+		return words.create_call("brz", { "upload" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzUpload)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6411,7 +6411,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzUpload)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.auto()
 		--: returns(OfBrzUpload)
@@ -6420,7 +6420,7 @@ do
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzUpload)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.full()
 		--: returns(OfBrzUpload)
@@ -6445,7 +6445,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzUpload)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzUpload)
@@ -6458,7 +6458,7 @@ do
 	M.upload = command
 end
 
---: OfBrzVerifySignatures = { is = "brz verify-signatures", words = List(String), places = List(Place) }
+--: OfBrzVerifySignatures = { is = "brz verify-signatures", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzVerifySignatures, words.Argument)
 do
 	local command = {}
@@ -6466,19 +6466,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzVerifySignatures)
-		return { is = "brz verify-signatures", words = list, places = places }
+		return { is = "brz verify-signatures", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzVerifySignatures))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "verify-signatures" }, list)
+		return words.create_call("brz", { "verify-signatures" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzVerifySignatures)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6488,12 +6488,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzVerifySignatures)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.acceptable_keys(value)
 		--: is(value, String)
 		--: returns(OfBrzVerifySignatures)
-		return made({ "--acceptable-keys=" .. words.text(value) }, {  })
+		return made({ "--acceptable-keys=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzVerifySignatures)
@@ -6506,7 +6506,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzVerifySignatures)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzVerifySignatures)
@@ -6519,7 +6519,7 @@ do
 	M.verify_signatures = command
 end
 
---: OfBrzVersion = { is = "brz version", words = List(String), places = List(Place) }
+--: OfBrzVersion = { is = "brz version", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzVersion, words.Argument)
 do
 	local command = {}
@@ -6527,19 +6527,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzVersion)
-		return { is = "brz version", words = list, places = places }
+		return { is = "brz version", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzVersion))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "version" }, list)
+		return words.create_call("brz", { "version" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzVersion)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6549,7 +6549,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzVersion)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfBrzVersion)
@@ -6574,7 +6574,7 @@ do
 	M.version = command
 end
 
---: OfBrzVersionInfo = { is = "brz version-info", words = List(String), places = List(Place) }
+--: OfBrzVersionInfo = { is = "brz version-info", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzVersionInfo, words.Argument)
 do
 	local command = {}
@@ -6582,19 +6582,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzVersionInfo)
-		return { is = "brz version-info", words = list, places = places }
+		return { is = "brz version-info", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzVersionInfo))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "version-info" }, list)
+		return words.create_call("brz", { "version-info" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzVersionInfo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6604,7 +6604,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzVersionInfo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfBrzVersionInfo)
@@ -6633,12 +6633,12 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfBrzVersionInfo)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfBrzVersionInfo)
-		return made({ "--template=" .. words.text(value) }, {  })
+		return made({ "--template=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzVersionInfo)
@@ -6651,7 +6651,7 @@ do
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfBrzVersionInfo)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	function command.custom()
 		--: returns(OfBrzVersionInfo)
@@ -6672,7 +6672,7 @@ do
 	M.version_info = command
 end
 
---: OfBrzVersionInfoVersionInfo = { is = "brz version-info version-info", words = List(String), places = List(Place) }
+--: OfBrzVersionInfoVersionInfo = { is = "brz version-info version-info", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzVersionInfoVersionInfo, words.Argument)
 do
 	local command = {}
@@ -6680,19 +6680,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzVersionInfoVersionInfo)
-		return { is = "brz version-info version-info", words = list, places = places }
+		return { is = "brz version-info version-info", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzVersionInfoVersionInfo))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "version-info", "version-info" }, list)
+		return words.create_call("brz", { "version-info", "version-info" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzVersionInfoVersionInfo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6702,7 +6702,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzVersionInfoVersionInfo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.custom()
 		--: returns(OfBrzVersionInfoVersionInfo)
@@ -6711,12 +6711,12 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfBrzVersionInfoVersionInfo)
-		return made({ "--template=" .. words.text(value) }, {  })
+		return made({ "--template=" .. words.checked_text(value) }, {  })
 	end
 	M.version_info_version_info = command
 end
 
---: OfBrzView = { is = "brz view", words = List(String), places = List(Place) }
+--: OfBrzView = { is = "brz view", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzView, words.Argument)
 do
 	local command = {}
@@ -6724,19 +6724,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzView)
-		return { is = "brz view", words = list, places = places }
+		return { is = "brz view", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzView))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "view" }, list)
+		return words.create_call("brz", { "view" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzView)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6746,7 +6746,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzView)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfBrzView)
@@ -6763,7 +6763,7 @@ do
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfBrzView)
-		return made({ "--name=" .. words.text(value) }, {  })
+		return made({ "--name=" .. words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfBrzView)
@@ -6772,7 +6772,7 @@ do
 	function command.switch(value)
 		--: is(value, String)
 		--: returns(OfBrzView)
-		return made({ "--switch=" .. words.text(value) }, {  })
+		return made({ "--switch=" .. words.checked_text(value) }, {  })
 	end
 	function command.usage()
 		--: returns(OfBrzView)
@@ -6785,7 +6785,7 @@ do
 	M.view = command
 end
 
---: OfBrzWebOpen = { is = "brz web-open", words = List(String), places = List(Place) }
+--: OfBrzWebOpen = { is = "brz web-open", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzWebOpen, words.Argument)
 do
 	local command = {}
@@ -6793,19 +6793,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzWebOpen)
-		return { is = "brz web-open", words = list, places = places }
+		return { is = "brz web-open", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzWebOpen))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "web-open" }, list)
+		return words.create_call("brz", { "web-open" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzWebOpen)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6815,7 +6815,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzWebOpen)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfBrzWebOpen)
@@ -6840,7 +6840,7 @@ do
 	M.web_open = command
 end
 
---: OfBrzWhoami = { is = "brz whoami", words = List(String), places = List(Place) }
+--: OfBrzWhoami = { is = "brz whoami", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzWhoami, words.Argument)
 do
 	local command = {}
@@ -6848,19 +6848,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzWhoami)
-		return { is = "brz whoami", words = list, places = places }
+		return { is = "brz whoami", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzWhoami))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "whoami" }, list)
+		return words.create_call("brz", { "whoami" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzWhoami)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6870,7 +6870,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzWhoami)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.branch()
 		--: returns(OfBrzWhoami)
@@ -6879,7 +6879,7 @@ do
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfBrzWhoami)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.email()
 		--: returns(OfBrzWhoami)
@@ -6904,7 +6904,7 @@ do
 	M.whoami = command
 end
 
---: OfBrzZshCompletion = { is = "brz zsh-completion", words = List(String), places = List(Place) }
+--: OfBrzZshCompletion = { is = "brz zsh-completion", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfBrzZshCompletion, words.Argument)
 do
 	local command = {}
@@ -6912,19 +6912,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfBrzZshCompletion)
-		return { is = "brz zsh-completion", words = list, places = places }
+		return { is = "brz zsh-completion", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfBrzZshCompletion))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("brz", { "zsh-completion" }, list)
+		return words.create_call("brz", { "zsh-completion" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfBrzZshCompletion)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6934,12 +6934,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfBrzZshCompletion)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.function_name(value)
 		--: is(value, String)
 		--: returns(OfBrzZshCompletion)
-		return made({ "--function-name=" .. words.text(value) }, {  })
+		return made({ "--function-name=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfBrzZshCompletion)
@@ -6948,7 +6948,7 @@ do
 	function command.plugin(value)
 		--: is(value, String)
 		--: returns(OfBrzZshCompletion)
-		return made({ "--plugin=" .. words.text(value) }, {  })
+		return made({ "--plugin=" .. words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfBrzZshCompletion)

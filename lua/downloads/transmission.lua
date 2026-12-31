@@ -89,7 +89,7 @@ return function(options)
 				local steps = results.create_operation_sequence()
 				steps.set_current_operation(read_state(function(state)
 					if state.discriminator ~= "done" then return told(state) end
-					if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+					if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 					steps.set_current_operation(simple("torrent_remove", { delete_local_data = state.value.stage ~= "complete" }, told))
 				end))
 				return steps.operation
@@ -106,7 +106,7 @@ return function(options)
 			if id then told(results.success(download_of(id))) else told(results.failed("it didn't say which one it is")) end
 		end)
 	end
-	return { start = function(address, told) return add({ filename = address }, told) end, start_torrent = function(content, told) return add({ metainfo = hash.base64(content) }, told) end, list = function(told)
+	return { start = function(address, told) return add({ filename = address }, told) end, start_torrent = function(content, told) return add({ metainfo = hash.base64_from_bytes(content) }, told) end, list = function(told)
 		return ask("torrent_get", object({ fields = { discriminator = "list", items = { "hash_string" } } }), false, function(result)
 			if result.discriminator ~= "done" then return told(result) end
 			local all = {}

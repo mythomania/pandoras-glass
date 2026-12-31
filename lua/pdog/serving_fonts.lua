@@ -90,7 +90,7 @@ function M.new(o)
 				lost(results.failed("Can't show this font: " .. why .. "."))
 			end
 			local path = o.path_of(file)
-			if steps.is_stopped() then
+			if steps.is_canceled() then
 				over()
 				return lost({ discriminator = "stopped" })
 			end

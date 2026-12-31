@@ -43,8 +43,8 @@ function M.folder(history, tools)
 	--: returns(folders.Folder)
 	local function entry_of(copy)
 		--: is(copy, Copy)
-		--: returns(folders.PlacedFile)
-		return { discriminator = "file", entity_tag = copy.id .. " " .. ("%.0f"):format(copy.copied_at_unix_seconds), name = copy.name, file = M.file(copy, tools), is_same_place = function(other) return other.name == copy.name end }
+		--: returns(folders.FileEntry)
+		return { discriminator = "file", entity_tag = copy.id .. " " .. ("%.0f"):format(copy.copied_at_unix_seconds), name = copy.name, file = M.file(copy, tools), has_same_path = function(other) return other.name == copy.name end }
 	end
 	-- told once, and never before this has returned.
 	local function answer(ask, told)
@@ -71,15 +71,15 @@ function M.folder(history, tools)
 		end, told)
 	end, find_one = function(name, told)
 		return answer(function(tell) history.find_copy_by_name(name, function(copy) tell(results.success(copy and entry_of(copy) or nil)) end) end, told)
-	end, follow_changes = function(follower)
+	end, subscribe_to_changes = function(follower)
 		local is_over = false
 		local stop = history.follow(function(name)
 			if is_over then return end
 			if name then return follower.on_event(name) end
-			follower.interrupted("many copies have changed")
-			follower.started({ can_have_missed_events = true })
+			follower.on_interrupted("many copies have changed")
+			follower.on_started({ can_have_missed_events = true })
 		end)
-		tools.schedule(function() if not is_over then follower.started({ can_have_missed_events = false }) end end, tools.now_ms())
+		tools.schedule(function() if not is_over then follower.on_started({ can_have_missed_events = false }) end end, tools.now_ms())
 		return { cancel = function()
 			is_over = true
 			stop()

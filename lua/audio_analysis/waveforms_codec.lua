@@ -1,79 +1,79 @@
--- From lua/audio_analysis/waveforms.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
-local carried = require("web.codec")
+-- From lua/audio_analysis/waveforms.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
+local codec = require("web.codec")
 local waveforms = require("audio_analysis.waveforms")
 local json = require("web.json")
-local values = require("web.argument_validation")
-local weak = require("web.weak_map")
+local json_validation = require("web.json_validation")
+local weak_maps = require("web.weak_map")
 local file_codec = require("files.file_codec")
 
--- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "abaf87b5"
+-- Changes when the types change, so that cached responses of other types aren't decoded.
+local TYPES_HASH = "8eeeee06"
 local M = {}
--- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local Waveforms_of = weak.create() --: is(Waveforms_of, weak.WeakTable(carried.Entry, waveforms.Waveforms))
-local Waveforms_at = weak.create() --: is(Waveforms_at, weak.WeakTable(waveforms.Waveforms, String))
+-- On the computer, the object of each registered object. In the page, the address of each object.
+local Waveforms_by_registered_object = weak_maps.create() --: is(Waveforms_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, waveforms.Waveforms))
+local Waveforms_addresses = weak_maps.create() --: is(Waveforms_addresses, weak_maps.WeakTable(waveforms.Waveforms, String))
 
-function M.Waveform(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(waveforms.Waveform))
-	local function write(value, way)
+function M.Waveform(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(waveforms.Waveform))
+	local function write(value, path)
 		--: is(value, waveforms.Waveform)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("levels", carried.list(carried.number, side).write(value.levels, way .. "/levels")), carried.field("seconds", carried.number.write(value.seconds, way .. "/seconds")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("levels", codec.list(codec.number, endpoint).write(value.levels, path .. "/levels")), codec.serialize_field("seconds", codec.number.write(value.seconds, path .. "/seconds")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(waveforms.Waveform)
-		local f = values.fields(value)
-		return { levels = carried.list(carried.number, side).read(f.levels), seconds = carried.number.read(f.seconds) }
+		local fields = json_validation.expect_fields(value)
+		return { levels = codec.list(codec.number, endpoint).read(fields.levels), seconds = codec.number.read(fields.seconds) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Waveforms(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(waveforms.Waveforms))
-	local function write(value, way)
+function M.Waveforms(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(waveforms.Waveforms))
+	local function write(value, path)
 		--: is(value, waveforms.Waveforms)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = Waveforms_at.get(value)
-		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_read = value.read
-		calls["read"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
-			local own_given = file_codec.File(side).read(given)
-			return carried.give(function(told) return own_read(own_given, told) end, M.Waveform(side), own_way, hear)
+		local address = Waveforms_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local read_function = value.read
+		remote_methods["read"] = { side_effects = "reads", is_immutable = true, call = function(json_value, result_path, callback)
+			local argument = file_codec.File(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return read_function(argument, on_result) end, M.Waveform(endpoint), result_path, callback)
 		end }
-		local entry = side.register_object(way, "audio_analysis.waveforms.Waveforms", carried.join({  }), calls)
-		Waveforms_of.set(entry, value)
-		return entry.text
+		local registered_object = endpoint.register_object(path, "audio_analysis.waveforms.Waveforms", codec.join_fields({  }), remote_methods)
+		Waveforms_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(waveforms.Waveforms)
-		local f = values.fields(value)
-		local at = values.text(f.at)
-		if values.is_nil(f.can) then
-			local entry = side.find_object(at)
-			return entry and Waveforms_of.get(entry) or values.wrong("Waveforms")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and Waveforms_by_registered_object.get(registered_object) or json_validation.reject("Waveforms")
 		end
-		local own = {
-			read = function(given, told) return carried.ask(side, at, "read", "reads", file_codec.File(side).write(given, ""), M.Waveform(side), told) end,
-		} --: is(own, waveforms.Waveforms)
-		Waveforms_at.set(own, at)
-		return own
+		local remote_object = {
+			read = function(argument, callback) return codec.call_remote_method(endpoint, address, "read", "reads", file_codec.File(endpoint).write(argument, ""), M.Waveform(endpoint), callback) end,
+		} --: is(remote_object, waveforms.Waveforms)
+		Waveforms_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 return M

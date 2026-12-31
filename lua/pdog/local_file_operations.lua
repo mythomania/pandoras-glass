@@ -17,15 +17,15 @@ local trashes = require("files.trash")
 local opener = require("pdog.resource_opener")
 local words = require("pdog.display_text")
 
---: Options = { between = Optional(Function({ thing.Resource, String, String, Boolean, doing.Copied }, { Optional(results.Operation) })), packing = Optional(packings.Packing), open_inside = Function({ opener.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }), room = Function({ String }, { Optional(Number) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)), Optional(Boolean) }, { Optional(results.Operation) }), reach = reaching.ResourceClient, folder = Function({ String }, { folders.Folder }), trash = trashes.Trash }
+--: Options = { between = Optional(Function({ thing.Resource, String, String, Boolean, doing.Copied }, { Optional(results.Operation) })), packing = Optional(packings.Packing), open_inside = Function({ opener.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }), room = Function({ String }, { Optional(Number) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), copy = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)), Optional(Boolean) }, { Optional(results.Operation) }), reach = reaching.ResourceClient, folder = Function({ String }, { folders.Folder }), trash = trashes.Trash }
 
 local NOT_HERE = "Only files and folders on this computer can be moved to the trash."
 
 local function same_server(a, b)
 	--: is(a, String); is(b, String)
 	--: returns(Boolean)
-	local first, second = addresses.read(a, true), addresses.read(b, true)
-	return first ~= nil and second ~= nil and addresses.server_of(first) == addresses.server_of(second)
+	local first, second = addresses.parse_address(a, true), addresses.parse_address(b, true)
+	return first ~= nil and second ~= nil and addresses.server_from_address(first) == addresses.server_from_address(second)
 end
 
 return function(o)
@@ -37,7 +37,7 @@ return function(o)
 		--: returns()
 		local path = disk.path_from_address(one.address)
 		local far = not path and disk.remote_location_from_address(one.address)
-		local server = far and addresses.read(far.address, true)
+		local server = far and addresses.parse_address(far.address, true)
 		if server then return told(nil, "There is no trash on “" .. server.host .. "”. To delete “" .. one.name .. "” there: “Delete permanently…”.") end
 		if not path then return told(nil, NOT_HERE) end
 		trash.move_path_to_trash(path, thing.find_entity_tag(one), function(now, why)
@@ -78,7 +78,7 @@ return function(o)
 			--: returns()
 			local from = table.remove(waiting)
 			if not from then return next_(total) end
-			if steps.is_stopped() then return fail("it was stopped") end
+			if steps.is_canceled() then return fail("it was stopped") end
 			steps.set_current_operation(results.list_all(from.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.discriminator ~= "done" then return fail(results.error_message_from_result(listed)) end
@@ -91,12 +91,12 @@ return function(o)
 		go_on()
 	end
 
-	-- Out of an archive, onto the disk. A folder is called NAME.part until all of it is there, and a file is only there when it's complete (folder.add_file_in_pieces).
+	-- Out of an archive, onto the disk. A folder is called NAME.part until all of it is there, and a file is only there when it's complete (folder.add_file_in_chunks).
 	-- No more is written than was free when it began, whatever the archive says about its sizes.
 	local function copy_out(inside, to, name, told)
 		--: is(inside, disk.Inside); is(to, String); is(name, String); is(told, doing.Copied)
 		--: returns(results.Operation)
-		local steps, target, room = results.steps_with_progress(), o.folder(to), o.room(to)
+		local steps, target, room = results.create_operation_sequence_with_progress(), o.folder(to), o.room(to)
 		local function fail(why)
 			--: is(why, String)
 			--: returns()
@@ -114,11 +114,11 @@ return function(o)
 			find_below(steps, opened.value, inside.names, fail, function(entry, around)
 				if entry and entry.discriminator == "file" then
 					if not fits(entry.file.size_bytes or 0) then return end
-					local copying = folders.add_copy(entry.file, { folder = target, name = name }, function(copied)
+					local copying = folders.copy_file(entry.file, { folder = target, name = name }, function(copied)
 						if copied.discriminator ~= "done" then return fail(results.error_message_from_result(copied)) end
-						told(nil, copied.value.losses, nil)
+						told(nil, copied.value.data_losses, nil)
 					end)
-					local follow = copying.follow_progress
+					local follow = copying.subscribe_to_progress
 					if follow then follow(steps.report_progress) end
 					return steps.set_current_operation(copying)
 				end
@@ -145,10 +145,10 @@ return function(o)
 						if not rename then return discard("It can't be renamed there.") end
 						steps.set_current_operation(rename(name, function(renamed)
 							if renamed.discriminator ~= "done" then return discard(results.error_message_from_result(renamed)) end
-							told(nil, copied.value.losses, nil)
+							told(nil, copied.value.data_losses, nil)
 						end))
 					end)
-					local follow = copying.follow_progress
+					local follow = copying.subscribe_to_progress
 					if follow then follow(steps.report_progress) end
 					steps.set_current_operation(copying)
 				end)
@@ -173,29 +173,29 @@ return function(o)
 		if not path or not to then return nil end
 		local parent, own_name = path:match("^(.*)/([^/]+)/*$")
 		if not parent or not own_name then return nil end
-		local steps = results.steps_with_progress()
+		local steps = results.create_operation_sequence_with_progress()
 		local seen = thing.find_entity_tag(one)
-		steps.set_current_operation(folders.find_seen(o.folder(parent == "" and "/" or parent), own_name, seen ~= "" and seen or nil, function(found)
+		steps.set_current_operation(folders.get_unchanged_entry(o.folder(parent == "" and "/" or parent), own_name, seen ~= "" and seen or nil, function(found)
 			if found.discriminator ~= "done" then return told(results.error_message_from_result(found), {}, nil) end
 			local entry, place = found.value, { folder = o.folder(to), name = name } --: is(place, folders.EntryDestination)
 			if entry.discriminator ~= "folder" and entry.discriminator ~= "file" then return told(takes and "Only files and folders can be moved to another file system." or "Only files and folders can be copied.", {}, nil) end
 			if entry.discriminator == "folder" and (to .. "/"):sub(1, #path + 1) == path .. "/" then return told(takes and "A folder can't be moved into itself." or "A folder can't be copied into itself.", {}, nil) end
-			local running = o.copy(entry, place, function(copied) told(copied.discriminator ~= "done" and results.error_message_from_result(copied) or nil, copied.discriminator == "done" and copied.value.losses or {}, not takes and entry.discriminator == "folder" and name .. ".part" or nil) end, takes)
+			local running = o.copy(entry, place, function(copied) told(copied.discriminator ~= "done" and results.error_message_from_result(copied) or nil, copied.discriminator == "done" and copied.value.data_losses or {}, not takes and entry.discriminator == "folder" and name .. ".part" or nil) end, takes)
 			if not running then return told("Can't be copied.", {}, nil) end
-			local follow = running.follow_progress
+			local follow = running.subscribe_to_progress
 			if follow then follow(steps.report_progress) end
 			steps.set_current_operation(running)
 		end))
 		return steps.operation
 	end
-	-- A new archive called name in that folder, with these things in it, each under its own name. Nothing of it is there unless all of it is (folder.add_file_in_pieces).
+	-- A new archive called name in that folder, with these things in it, each under its own name. Nothing of it is there unless all of it is (folder.add_file_in_chunks).
 	local function pack(all, folder_at, name, format, told)
 		--: is(all, List(thing.Resource)); is(folder_at, String); is(name, String); is(format, String); is(told, doing.Copied)
 		--: returns(Optional(results.Operation))
 		local packing, to = o.packing, disk.path_from_address(thing.strip_version(folder_at))
 		local writer = packing and packing.writer(format)
 		if not packing or not writer or not to then return nil end
-		local steps, items, total, taken = results.steps_with_progress(), {}, 0, {}
+		local steps, items, total, taken = results.create_operation_sequence_with_progress(), {}, 0, {}
 		--: is(items, List(packings.Item)); is(taken, Set(String))
 		local function fail(why)
 			--: is(why, String)
@@ -205,7 +205,7 @@ return function(o)
 		end
 		local function write()
 			--: returns()
-			local add = o.folder(to).add_file_in_pieces
+			local add = o.folder(to).add_file_in_chunks
 			if not add then return fail("Files can't be added there.") end
 			steps.set_current_operation(add({ name = name, size_bytes = nil }, function(begun)
 				if begun.discriminator ~= "done" then return fail(results.error_message_from_result(begun)) end
@@ -218,7 +218,7 @@ return function(o)
 						told(nil, written.value, nil)
 					end))
 				end)
-				local follow = running.follow_progress
+				local follow = running.subscribe_to_progress
 				if follow then follow(steps.report_progress) end
 				steps.set_current_operation(running)
 			end))
@@ -228,7 +228,7 @@ return function(o)
 			--: returns()
 			local one = all[i]
 			if not one then return write() end
-			if steps.is_stopped() then return fail("it was stopped") end
+			if steps.is_canceled() then return fail("it was stopped") end
 			local path = disk.path_from_address(one.address)
 			local parent, own_name = (path or ""):match("^(.*)/([^/]+)/*$")
 			if not path or not parent or not own_name then return fail("“" .. one.name .. "” isn't a file or folder on this computer.") end
@@ -236,7 +236,7 @@ return function(o)
 			if (to .. "/"):sub(1, #path + 1) == path .. "/" then return fail("An archive can't be made inside a folder that it contains.") end
 			taken[own_name] = true
 			local seen = thing.find_entity_tag(one)
-			steps.set_current_operation(folders.find_seen(o.folder(parent == "" and "/" or parent), own_name, seen ~= "" and seen or nil, function(found)
+			steps.set_current_operation(folders.get_unchanged_entry(o.folder(parent == "" and "/" or parent), own_name, seen ~= "" and seen or nil, function(found)
 				if found.discriminator ~= "done" then return fail(results.error_message_from_result(found)) end
 				local entry = found.value
 				items[#items + 1] = { path = own_name, entry = entry }

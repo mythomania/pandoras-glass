@@ -116,8 +116,8 @@ function T.pcall_is_luas_own()
 end
 
 function T.what_runs_in_pieces_stands_still_where_it_can()
-	local did, in_pieces = {}, run("return in_pieces")
-	local go_on = in_pieces(function(pause)
+	local did, create_step_function = {}, run("return create_step_function")
+	local go_on = create_step_function(function(pause)
 		for i = 1, 3 do
 			did[#did + 1] = i
 			pcall(pause)
@@ -127,7 +127,7 @@ function T.what_runs_in_pieces_stands_still_where_it_can()
 		did[#did + 1] = 4
 	end)
 	eq(#did, 0) eq(go_on(), false) eq(#did, 1) eq(go_on(), false) eq(go_on(), false) eq(#did, 3) eq(go_on(), true) eq(#did, 4)
-	fails("no more", in_pieces(function() error("no more", 0) end))
+	fails("no more", create_step_function(function() error("no more", 0) end))
 end
 
 function T.a_weak_map_loses_what_nothing_else_has()

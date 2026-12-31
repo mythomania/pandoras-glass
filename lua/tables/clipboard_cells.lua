@@ -5,7 +5,7 @@
 --   copied.to_json(value), copied.from_json(json): one value. The result of a formula isn't kept
 local json = require("web.json")
 local tables = require("tables.table")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 
@@ -57,7 +57,7 @@ function M.write(rows, cut)
 		for k, value in ipairs(row) do cells[k] = to_json(value) end
 		all[i] = { discriminator = "list", items = cells }
 	end
-	return json.write_any({ discriminator = "object", fields = { rows = { discriminator = "list", items = all }, cut = cut } })
+	return json.serialize_surrogateescape({ discriminator = "object", fields = { rows = { discriminator = "list", items = all }, cut = cut } })
 end
 
 function M.read(text)
@@ -65,13 +65,13 @@ function M.read(text)
 	--: returns(Optional(List(List(Value))), Optional(String))
 	local id = nil --: is(id, Optional(String))
 	local worked, found = pcall(function()
-		local rows, wide, all = {}, nil, values.fields(json.read_any(text))
+		local rows, wide, all = {}, nil, values.expect_fields(json.parse_surrogateescape(text))
 		--: is(rows, List(List(Value))); is(wide, Optional(Number))
 		local cut = all.cut
 		if type(cut) == "string" then id = cut end
-		for i, row in ipairs(values.items(all.rows)) do
+		for i, row in ipairs(values.expect_items(all.rows)) do
 			local cells = {} --: is(cells, List(Value))
-			for k, value in ipairs(values.items(row)) do cells[k] = from_json(value) end
+			for k, value in ipairs(values.expect_items(row)) do cells[k] = from_json(value) end
 			if #cells == 0 or wide and wide ~= #cells then error("not a rectangle", 0) end
 			rows[i], wide = cells, #cells
 		end

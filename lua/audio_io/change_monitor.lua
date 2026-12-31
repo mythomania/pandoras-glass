@@ -21,29 +21,29 @@ function M.changes(runner, call, is_beginning, nudge)
 	--: is(call, words.Call)
 	--: is(is_beginning, Function({ String }, { Boolean }))
 	--: is(nudge, Optional(words.Call))
-	--: returns(Function({ results.Follower(sound_devices.SomethingChanged) }, { results.Operation }))
+	--: returns(Function({ results.EventListener(sound_devices.SomethingChanged) }, { results.Operation }))
 	local tools = runner.event_loop
 	return function(follower)
-		--: is(follower, results.Follower(sound_devices.SomethingChanged))
-		local steady, is_stopped, has_been, run = results.steady(follower), false, false, nil
+		--: is(follower, results.EventListener(sound_devices.SomethingChanged))
+		local steady, is_stopped, has_been, run = results.create_deduplicating_listener(follower), false, false, nil
 		--: is(run, Optional(commands.RunningProcess))
 		local function tell() steady.on_event({}) end
 		local again = function() end
 		again = function()
 			if is_stopped then return end
 			local begun, is_started, said = "", false, ""
-			local own, why = runner.program:run(call, { directory = runner.working_directory, environment = runner.environment, input = nil, network = nil, notes_files = nil }, { output = function(bytes)
+			local own, why = runner.program:run(call, { process_working_directory = runner.working_directory, environment = runner.environment, accepts_input = nil, allows_network = nil, records_file_changes = nil }, { on_output = function(bytes)
 				if is_stopped then return end
 				if is_started then return tools.schedule(tell, tools.now_ms() + TOGETHER_MS) end
 				begun = begun .. bytes
 				if not is_beginning(begun) then return end
 				is_started, begun = true, ""
-				steady.started({ can_have_missed_events = has_been })
+				steady.on_started({ can_have_missed_events = has_been })
 				has_been = true
 			end, on_stderr = function(bytes) said = (said .. bytes):sub(-1000) end, on_exit = function()
 				if is_stopped then return end
 				tools.schedule(tell, nil)
-				steady.interrupted(said ~= "" and said:gsub("%s+$", "") or "the sound server has ended")
+				steady.on_interrupted(said ~= "" and said:gsub("%s+$", "") or "the sound server has ended")
 				tools.schedule(again, tools.now_ms() + AGAIN_MS)
 			end })
 			run = own
@@ -54,7 +54,7 @@ function M.changes(runner, call, is_beginning, nudge)
 			end
 			if own then poke() end
 			if not own then
-				tools.schedule(function() if not is_stopped then steady.interrupted(why or "it can't be started") end end, tools.now_ms())
+				tools.schedule(function() if not is_stopped then steady.on_interrupted(why or "it can't be started") end end, tools.now_ms())
 				tools.schedule(again, tools.now_ms() + AGAIN_MS)
 			end
 		end
@@ -81,7 +81,7 @@ function M.run_read_only(runner, steps, call, fail, next_)
 	--: returns()
 	running.run_read_only(runner, steps, call, function(trouble)
 		local why = trouble.discriminator == "failed" and trouble.error_message or ""
-		for _, one in ipairs(ABSENT) do if why:find(one, 1, true) then return fail({ discriminator = "not now", error_message = "there is no sound server: " .. why, again_in_ms = nil }) end end
+		for _, one in ipairs(ABSENT) do if why:find(one, 1, true) then return fail({ discriminator = "not now", error_message = "there is no sound server: " .. why, retry_after_ms = nil }) end end
 		fail(trouble)
 	end, next_)
 end

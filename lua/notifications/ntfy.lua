@@ -49,7 +49,7 @@ local function why_not(status, body)
 	--: is(status, Number)
 	--: is(body, String)
 	--: returns(String)
-	local fields = schema.fields((json.read(body)))
+	local fields = schema.fields((json.parse(body)))
 	return schema.text(fields and fields.error) or ("the server says %d"):format(status)
 end
 
@@ -71,12 +71,12 @@ local function send(tools, reach, topic, steps, method, target, body, fail, next
 		body = function(piece) pieces[#pieces + 1] = piece end, on_upload_progress = nil, on_ended = function(ending)
 			if is_over then return end
 			is_over = true
-			if ending.discriminator == "unreachable" then return fail({ discriminator = "not now", error_message = ending.error_message, again_in_ms = nil }) end
+			if ending.discriminator == "unreachable" then return fail({ discriminator = "not now", error_message = ending.error_message, retry_after_ms = nil }) end
 			if ending.discriminator ~= "whole" then return fail({ discriminator = "unclear", error_message = ending.error_message }) end
 			local text = table.concat(pieces)
-			if status == 429 or status == 503 then return fail({ discriminator = "not now", error_message = why_not(status, text), again_in_ms = nil }) end
+			if status == 429 or status == 503 then return fail({ discriminator = "not now", error_message = why_not(status, text), retry_after_ms = nil }) end
 			if status ~= 200 then return fail(results.failed(why_not(status, text))) end
-			next_(schema.fields((json.read(text))) or {})
+			next_(schema.fields((json.parse(text))) or {})
 		end })
 	steps.set_current_operation({ cancel = function()
 		if is_over then return end
@@ -105,7 +105,7 @@ function M.notifier(tools, reach, topic)
 		local fields = { topic = topic.name, message = is_short and notification.title or notification.text, priority = PRIORITIES[notification.urgency] or 3 }
 		--: is(fields, schema.Fields)
 		if not is_short then fields.title = notification.title end
-		send(tools, reach, topic, steps, "POST", topic.path .. "/", json.write({ discriminator = "object", fields = fields }), told, function(answer)
+		send(tools, reach, topic, steps, "POST", topic.path .. "/", json.serialize({ discriminator = "object", fields = fields }), told, function(answer)
 			local id = schema.text(answer.id) or ""
 			local reaction = { discriminator = "handed on", withdraw_notification = function(done)
 				local own = results.create_operation_sequence()
@@ -126,8 +126,8 @@ function M.notices(tools, reach, topic)
 	-- By which one the server knows it.
 	local ids = weak_map() --: is(ids, Map(notices.Notice, String))
 	return { follow = function(follower)
-		--: is(follower, results.Follower(notices.Happening))
-		local steady, is_stopped, last, has_been = results.steady(follower), false, nil, false
+		--: is(follower, results.EventListener(notices.Happening))
+		local steady, is_stopped, last, has_been = results.create_deduplicating_listener(follower), false, nil, false
 		--: is(last, Optional(String))
 		local known = {} --: is(known, Map(String, notices.Notice))
 		local stop = function() end
@@ -135,13 +135,13 @@ function M.notices(tools, reach, topic)
 		local function heard(line)
 			--: is(line, String)
 			--: returns()
-			local fields = schema.fields((json.read(line)))
+			local fields = schema.fields((json.parse(line)))
 			if not fields then return end
 			local event, id = schema.text(fields.event), schema.text(fields.id)
 			if not event or not id then return end
 			if event == "open" then
 				-- It gives what was sent since `last`, if it still has that.
-				steady.started({ can_have_missed_events = has_been and last == nil })
+				steady.on_started({ can_have_missed_events = has_been and last == nil })
 				has_been = true
 				return
 			end
@@ -183,7 +183,7 @@ function M.notices(tools, reach, topic)
 					end
 				end, on_ended = function(ending)
 					if is_stopped then return end
-					steady.interrupted(status ~= 200 and status ~= 0 and why_not(status, rest) or ending.error_message)
+					steady.on_interrupted(status ~= 200 and status ~= 0 and why_not(status, rest) or ending.error_message)
 					tools.schedule(again, tools.now_ms() + AGAIN_MS)
 				end })
 			stop = function() own_stop() end

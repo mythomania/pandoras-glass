@@ -13,6 +13,6 @@
 --: Heard = OneOf(Assigned, Pressed)
 local results = require("results")
 
---: Keys = { follow = Function({ List(ShortcutRequest), results.Follower(Heard) }, { results.Operation }) }
+--: Keys = { follow = Function({ List(ShortcutRequest), results.EventListener(Heard) }, { results.Operation }) }
 
 return {}

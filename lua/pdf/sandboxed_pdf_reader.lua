@@ -23,9 +23,9 @@ local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
 local pdfium = require("c.pdfium")
 
---: System = { film = Optional(child.Film), readable = List(child.Readable), shared_memory = child.SharedMemoryWriter, memory = memories.Memory, now_ms = Function({}, { Number }), libraries = { pdfium = pdfium.Library, harfbuzz = c_harfbuzz.Library } }
+--: System = { input_file = Optional(child.InputFile), readable_files = List(child.ReadableFile), shared_memory = child.SharedMemoryWriter, memory = memories.Memory, now_ms = Function({}, { Number }), libraries = { pdfium = pdfium.Library, harfbuzz = c_harfbuzz.Library } }
 -- bytes: the font as PDFium gets it, once it was needed; "" if it can't be read
---: Font = { file = child.Readable, face = Number, bytes = Optional(String) }
+--: Font = { file = child.ReadableFile, face = Number, bytes = Optional(String) }
 --: Open = { document = pdfium.FPDF_DOCUMENT, pages = List({ index = Number, page = pdfium.FPDF_PAGE }) }
 -- What takes the user space of a page to the parts of it: x = a * x + c * y + e, y = b * x + d * y + f.
 --: Turned = { a = Number, b = Number, c = Number, d = Number, e = Number, f = Number }
@@ -42,7 +42,7 @@ local WIDE = 2 ^ 20
 
 local function work(sys)
 	--: is(sys, System)
-	--: returns(child.Prepare)
+	--: returns(child.PrepareRequestHandler)
 	local c, memory, shared_memory = sys.libraries.pdfium, sys.memory, sys.shared_memory
 	local file_size, opened = 0, nil --: is(opened, Optional(Open))
 	local fonts = {} --: is(fonts, Map(Number, Font))
@@ -52,7 +52,7 @@ local function work(sys)
 	local function get(at, room)
 		--: is(at, Number); is(room, memories.Bytes)
 		--: returns(Number)
-		local film, got, wanted = sys.film, 0, room:size()
+		local film, got, wanted = sys.input_file, 0, room:size()
 		if not film or at + wanted > file_size then return 0 end
 		while got < wanted do
 			local more = film.read(at + got, room:subarray(got, wanted - got))
@@ -75,7 +75,7 @@ local function work(sys)
 	-- PDFium takes the default of a variable font, which is its thinnest weight in some, and thickens what has to be bold by itself.
 	local REGULAR = 400
 	-- All languages of a collection are in the same file.
-	local latest = nil --: is(latest, Optional({ file = child.Readable, bytes = memories.Bytes }))
+	local latest = nil --: is(latest, Optional({ file = child.ReadableFile, bytes = memories.Bytes }))
 	local function bytes_of(font)
 		--: is(font, Font)
 		--: returns(String)
@@ -204,7 +204,7 @@ local function work(sys)
 
 	local asked = {} --: is(asked, Map(String, Function({ List(Number), String }, { List(Number) })))
 	asked.font = function(numbers)
-		local charset, file, face = numbers[1], sys.readable[numbers[2] or 0], numbers[3]
+		local charset, file, face = numbers[1], sys.readable_files[numbers[2] or 0], numbers[3]
 		if not charset or not file or not face then error("nobody asks that", 0) end
 		fonts[charset] = { file = file, face = face, bytes = nil }
 		return {}
@@ -360,7 +360,7 @@ local function work(sys)
 			return answer(numbers, rest or ""), ""
 		end
 	end
-	--: is(prepare, child.Prepare)
+	--: is(prepare, child.PrepareRequestHandler)
 	return prepare
 end
 return work

@@ -3,7 +3,7 @@
 --
 -- handed(facts_of, path, name) -> { lua, js, needs }, problems
 --   name: a type that this file declares: a record of things, which are records of functions or of further things
---   lua: the source of a module things(handed) -> web.page_connection's Things
+--   lua: the source of a module things(handed) -> web.shared_object_server's SharedObjects
 --   js: that of a module for the page, handed.js, whose default export gives stand-ins of the same type from a page/line.js
 --   needs: { [path] = { [name] = true } }: the types that js names
 --   problems: what can't cross, in the form of source_file.lua. There are no sources then
@@ -257,7 +257,7 @@ end
 
 -- Lua -----------------------------------------------------------------------------------------------------------------------
 
-local PLAIN = { text = "values.text(%s)", number = "values.number(%s)", boolean = "values.boolean(%s)" }
+local PLAIN = { text = "json_validation.expect_text(%s)", number = "json_validation.expect_number(%s)", boolean = "json_validation.expect_boolean(%s)" }
 
 -- Functions that read and write each type, made when they are asked for. add(name, lines): keeps one.
 local function new_lua(add)
@@ -281,18 +281,18 @@ local function new_lua(add)
 			given[index] = field.name .. " = " .. (one.tags[field.name] and ("%q"):format(one.tags[field.name]) or read(field.type, "f." .. field.name))
 		end
 		for _, name in ipairs(sorted_keys(one.tags)) do
-			lines[#lines + 1] = tabs .. ("if values.text(f.%s) ~= %q then return values.wrong(\"another text\") end"):format(name, one.tags[name])
+			lines[#lines + 1] = tabs .. ("if json_validation.expect_text(f.%s) ~= %q then return json_validation.reject(\"another text\") end"):format(name, one.tags[name])
 		end
-		lines[#lines + 1] = tabs .. "values.reject_unknown_fields(f, { " .. table.concat(wanted, ", ") .. " })"
+		lines[#lines + 1] = tabs .. "json_validation.reject_unknown_fields(f, { " .. table.concat(wanted, ", ") .. " })"
 		lines[#lines + 1] = tabs .. "return { " .. table.concat(given, ", ") .. " }"
 	end
 
 	local function read_text(lines, tabs, one)
-		lines[#lines + 1] = tabs .. "local text = values.text(v)"
+		lines[#lines + 1] = tabs .. "local text = json_validation.expect_text(v)"
 		for _, text in ipairs(one.only) do
 			lines[#lines + 1] = tabs .. ("if text == %q then return %q end"):format(text, text)
 		end
-		lines[#lines + 1] = tabs .. "return values.wrong(\"one of its texts\")"
+		lines[#lines + 1] = tabs .. "return json_validation.reject(\"one of its texts\")"
 	end
 
 	local function read_body(one, name)
@@ -302,35 +302,35 @@ local function new_lua(add)
 		elseif one.is == "list" then
 			lines[#lines + 1] = "\tlocal list = {}"
 			lines[#lines + 1] = "\t--: is(list, " .. one.annotation .. ")"
-			lines[#lines + 1] = "\tfor i, one in ipairs(values.items(v)) do list[i] = " .. read(one.of, "one") .. " end"
+			lines[#lines + 1] = "\tfor i, one in ipairs(json_validation.expect_items(v)) do list[i] = " .. read(one.of, "one") .. " end"
 			lines[#lines + 1] = "\treturn list"
 		elseif one.is == "set" then
 			lines[#lines + 1] = "\tlocal set = {}"
 			lines[#lines + 1] = "\t--: is(set, " .. one.annotation .. ")"
-			lines[#lines + 1] = "\tfor _, one in ipairs(values.items(v)) do set[" .. read(one.of, "one") .. "] = true end"
+			lines[#lines + 1] = "\tfor _, one in ipairs(json_validation.expect_items(v)) do set[" .. read(one.of, "one") .. "] = true end"
 			lines[#lines + 1] = "\treturn set"
 		elseif one.is == "map" then
 			lines[#lines + 1] = "\tlocal map = {}"
 			lines[#lines + 1] = "\t--: is(map, " .. one.annotation .. ")"
-			lines[#lines + 1] = "\tfor _, one in ipairs(values.items(v)) do"
-			lines[#lines + 1] = "\t\tlocal pair = values.items(one)"
-			lines[#lines + 1] = "\t\tvalues.count(pair, 2)"
+			lines[#lines + 1] = "\tfor _, one in ipairs(json_validation.expect_items(v)) do"
+			lines[#lines + 1] = "\t\tlocal pair = json_validation.expect_items(one)"
+			lines[#lines + 1] = "\t\tjson_validation.expect_count(pair, 2)"
 			lines[#lines + 1] = "\t\tmap[" .. read(one.key, "pair[1]") .. "] = " .. read(one.of, "pair[2]")
 			lines[#lines + 1] = "\tend"
 			lines[#lines + 1] = "\treturn map"
 		elseif one.is == "record" then
-			lines[#lines + 1] = "\tlocal f = values.fields(v)"
+			lines[#lines + 1] = "\tlocal f = json_validation.expect_fields(v)"
 			read_record(lines, "\t", one)
 		else
-			local TESTS = { ["nil"] = "values.is_nil(v)", boolean = 'type(v) == "boolean"', number = 'type(v) == "number"',
-				text = 'type(v) == "string"', list = "values.is_list(v)", set = "values.is_list(v)", map = "values.is_list(v)" }
+			local TESTS = { ["nil"] = "json_validation.is_null_or_missing(v)", boolean = 'type(v) == "boolean"', number = 'type(v) == "number"',
+				text = 'type(v) == "string"', list = "json_validation.is_list(v)", set = "json_validation.is_list(v)", map = "json_validation.is_list(v)" }
 			local is_open = true
 			for index, case in ipairs(one.of) do
 				local is_last = index == #one.of and not one.tag
 				if case.is == "record" and one.tag then
 					if is_open then
-						lines[#lines + 1] = "\tlocal f = values.fields(v)"
-						lines[#lines + 1] = "\tlocal tag = values.text(f." .. one.tag .. ")"
+						lines[#lines + 1] = "\tlocal f = json_validation.expect_fields(v)"
+						lines[#lines + 1] = "\tlocal tag = json_validation.expect_text(f." .. one.tag .. ")"
 						is_open = false
 					end
 					lines[#lines + 1] = ("\tif tag == %q then"):format(case.tags[one.tag])
@@ -341,7 +341,7 @@ local function new_lua(add)
 					end
 					lines[#lines + 1] = "\tend"
 				elseif case.is == "record" and not case.annotation then
-					lines[#lines + 1] = "\tlocal f = values.fields(v)"
+					lines[#lines + 1] = "\tlocal f = json_validation.expect_fields(v)"
 					read_record(lines, "\t", case)
 				elseif is_last then
 					lines[#lines + 1] = "\treturn " .. read(case, "v")
@@ -350,7 +350,7 @@ local function new_lua(add)
 				end
 			end
 			if one.tag then
-				lines[#lines + 1] = "\treturn values.wrong(\"one of its cases\")"
+				lines[#lines + 1] = "\treturn json_validation.reject(\"one of its cases\")"
 			end
 		end
 		lines[#lines + 1] = "end"
@@ -401,10 +401,10 @@ local function new_lua(add)
 			lines[#lines + 1] = "\tfor i, one in ipairs(v) do parts[i] = " .. write(one.of, "one") .. " end"
 			lines[#lines + 1] = "\treturn \"[\" .. table.concat(parts, \",\") .. \"]\""
 		elseif one.is == "set" then
-			write_keys(lines, one, one.of, "parts[#parts + 1] = " .. (one.of.is == "text" and "json.text(key)" or "json.number(key)"))
+			write_keys(lines, one, one.of, "parts[#parts + 1] = " .. (one.of.is == "text" and "json.serialize_text(key)" or "json.serialize_number(key)"))
 		elseif one.is == "map" then
 			write_keys(lines, one, one.key, "local one = v[key] if one ~= nil then parts[#parts + 1] = \"[\" .. "
-				.. (one.key.is == "text" and "json.text(key)" or "json.number(key)") .. " .. \",\" .. " .. write(one.of, "one") .. " .. \"]\" end")
+				.. (one.key.is == "text" and "json.serialize_text(key)" or "json.serialize_number(key)") .. " .. \",\" .. " .. write(one.of, "one") .. " .. \"]\" end")
 		elseif one.is == "record" then
 			write_record(lines, "\t", one)
 		else
@@ -431,7 +431,7 @@ local function new_lua(add)
 	end
 	function write(one, from)
 		if one.is == "text" or one.is == "number" then
-			return "json." .. one.is .. "(" .. from .. ")"
+			return "json.serialize_" .. one.is .. "(" .. from .. ")"
 		elseif one.is == "boolean" then
 			return "tostring(" .. from .. ")"
 		end
@@ -698,8 +698,8 @@ local function lua_source(things_type, module_name, modules)
 			for at, type in ipairs(one.takes) do
 				reads[at] = read(type, "given[" .. at .. "]")
 			end
-			local lines = { "function " .. name .. "(handed)", "\t--: is(handed, HANDED)", "\t--: returns(lines." .. ({ read = "Reading", ask = "Asking", change = "Changing" })[one.kind] .. ")",
-				"\treturn { discriminator = \"" .. one.kind .. "\", prepare = function(given)", "\t\tvalues.count(given, " .. #one.takes .. ")",
+			local lines = { "function " .. name .. "(handed)", "\t--: is(handed, HANDED)", "\t--: returns(shared_object_server." .. ({ read = "ReadMethod", ask = "QueryMethod", change = "ChangeMethod" })[one.kind] .. ")",
+				"\treturn { discriminator = \"" .. one.kind .. "\", prepare = function(given)", "\t\tjson_validation.expect_count(given, " .. #one.takes .. ")",
 				#reads > 0 and "\t\tlocal " .. letters(one) .. " = " .. table.concat(reads, ", ") or nil }
 			local call = access(thing) .. "." .. one.name
 			if one.kind == "read" then
@@ -735,7 +735,7 @@ local function lua_source(things_type, module_name, modules)
 	return things, problems, function(name)
 		handed_as = module_name(modules.path) .. name
 		local list = { "-- Made by lua/annotated_lua/javascript/handed.lua from the type " .. name .. " of " .. modules.path .. ".",
-			'local json = require("web.json")', 'local lines = require("web.page_connection")', 'local values = require("web.argument_validation")' }
+			'local json = require("web.json")', 'local shared_object_server = require("web.shared_object_server")', 'local json_validation = require("web.json_validation")' }
 		for _, path in ipairs(sorted_keys(modules.names)) do
 			list[#list + 1] = ("local %s = require(%q)"):format(modules.names[path], module_of(path))
 		end
@@ -743,7 +743,7 @@ local function lua_source(things_type, module_name, modules)
 		list[#list + 1] = table.concat(made, "\n\n") .. "\n"
 		list[#list + 1] = (table.concat(crossings, "\n\n"):gsub("HANDED", handed_as)) .. "\n"
 		list[#list + 1] = "return function(handed)\n\t--: is(handed, " .. handed_as .. ")\n\tlocal things = { " .. table.concat(names_of, ",\n\t\t") .. " }"
-		list[#list + 1] = "\t--: is(things, lines.Things)\n\treturn things\nend\n"
+		list[#list + 1] = "\t--: is(things, shared_object_server.SharedObjects)\n\treturn things\nend\n"
 		return table.concat(list, "\n")
 	end
 end

@@ -18,7 +18,7 @@ local schema = require("net.schema")
 local sources = require("programs.package_source")
 local words = require("commands.argument_list")
 
---: Options = { tools = results.EventLoop, nix = commands.Program, nix_env = commands.Program, place = places.Place, environment = List(String), profile = String, flakes = List(String) }
+--: Options = { tools = results.EventLoop, nix = commands.Program, nix_env = commands.Program, place = places.PathCapability, environment = List(String), profile = String, flakes = List(String) }
 --: Element = { name = String, path = String, original = Optional(String), attribute = Optional(String) }
 --: Look = { path = String, download_bytes = Optional(Number) }
 
@@ -65,7 +65,7 @@ return function(options)
 		--: is(next_, Function({ List(Element) }, {}))
 		--: returns()
 		running.run_read_only(runner, steps, made.profile_list.call({ made.profile_list.json(), made.profile_list.raw("--profile"), made.profile_list.raw(path) }), fail, function(output)
-			local value = json.read(output)
+			local value = json.parse(output)
 			local top = schema.fields(value)
 			local elements = schema.fields(top and top.elements)
 			-- Before version 3 of its format a profile had a list.
@@ -105,7 +105,7 @@ return function(options)
 		--: returns()
 		local build = made.build
 		running.ask(runner, steps, build.call({ build.dry_run(), build.json(), build.no_link(), build.text(installable) }), { has_side_effects = false, network = true }, fail, function(output, said)
-			local value = json.read(output)
+			local value = json.parse(output)
 			local first = fields_of((schema.items(value) or {})[1])
 			local outputs = fields_of(first and first.outputs)
 			local path = schema.text(outputs.out)
@@ -124,13 +124,13 @@ return function(options)
 
 	-- A plan that calls Nix once, if the profile is still as it was and `again` finds nothing else than before.
 	local function plan_of(changes, download_bytes, before, again, call)
-		--: is(changes, List(plans.Change))
+		--: is(changes, List(plans.PlannedChange))
 		--: is(download_bytes, Optional(Number))
 		--: is(before, List(Element))
 		--: is(again, Function({ results.OperationSequence, Function({ results.ErrorResult }, {}), Function({ Boolean }, {}) }, {}))
 		--: is(call, words.Call)
-		--: returns(plans.Plan)
-		local plan = { changes = changes, losses = {}, unknowns = {}, download_bytes = download_bytes, carry_out = plans.once(tools, function(told)
+		--: returns(plans.ChangePlan)
+		local plan = { changes = changes, irreversible_losses = {}, unknown_effects = {}, download_size_bytes = download_bytes, apply_changes = plans.create_single_use_apply(tools, function(told)
 			--: is(told, results.ResultCallback(results.NoValue))
 			return running.queued(runner, function(steps, told_)
 				read(steps, profile, told_, function(now)
@@ -142,7 +142,7 @@ return function(options)
 					end)
 				end)
 			end, told)
-		end) } --: is(plan, plans.Plan)
+		end) } --: is(plan, plans.ChangePlan)
 		return plan
 	end
 	local function nothing_more(_, _, next_)
@@ -154,15 +154,15 @@ return function(options)
 
 	local function removal(name)
 		--: is(name, String)
-		--: returns(Function({ results.ResultCallback(plans.Plan) }, { results.Operation }))
+		--: returns(Function({ results.ResultCallback(plans.ChangePlan) }, { results.Operation }))
 		return function(told)
-			--: is(told, results.ResultCallback(plans.Plan))
+			--: is(told, results.ResultCallback(plans.ChangePlan))
 			return running.queued(runner, function(steps, told_)
 				read(steps, profile, told_, function(now)
 					local own = by_name(now)[name]
 					local remove, changes = made.profile_remove, {}
-					--: is(changes, List(plans.Change))
-					if own then changes[1] = { discriminator = "removes", label = name, previous_value = version_of(own.path) or own.path, new_value = nil, waits_for_restart = false } end
+					--: is(changes, List(plans.PlannedChange))
+					if own then changes[1] = { discriminator = "removes", label = name, previous_value = version_of(own.path) or own.path, new_value = nil, requires_restart = false } end
 					told_(results.success(plan_of(changes, 0, now, nothing_more,
 						remove.call({ remove.raw("--profile"), remove.raw(profile), remove.text(name) }))))
 				end)
@@ -173,18 +173,18 @@ return function(options)
 	-- names: nil for all
 	local function update(only)
 		--: is(only, Optional(String))
-		--: returns(Function({ results.ResultCallback(plans.Plan) }, { results.Operation }))
+		--: returns(Function({ results.ResultCallback(plans.ChangePlan) }, { results.Operation }))
 		return function(told)
-			--: is(told, results.ResultCallback(plans.Plan))
+			--: is(told, results.ResultCallback(plans.ChangePlan))
 			return running.queued(runner, function(steps, told_)
 				read(steps, profile, told_, function(now)
 					local function find_new(own_steps, fail, next_)
 						--: is(own_steps, results.OperationSequence)
 						--: is(fail, Function({ results.ErrorResult }, {}))
-						--: is(next_, Function({ List(plans.Change), Optional(Number), List(String), String }, {}))
+						--: is(next_, Function({ List(plans.PlannedChange), Optional(Number), List(String), String }, {}))
 						--: returns()
 						local changes, names, found, bytes, at = {}, {}, {}, 0, 0
-						--: is(changes, List(plans.Change)); is(names, List(String)); is(found, List(String)); is(bytes, Optional(Number))
+						--: is(changes, List(plans.PlannedChange)); is(names, List(String)); is(found, List(String)); is(bytes, Optional(Number))
 						local function next_one()
 							--: returns()
 							at = at + 1
@@ -202,7 +202,7 @@ return function(options)
 									-- The same version can be built from other things.
 									local from, to = version_of(one.path), version_of(new.path)
 									if not from or not to or from == to then from, to = one.path, new.path end
-									changes[#changes + 1] = { discriminator = "changes", label = one.name, previous_value = from, new_value = to, waits_for_restart = false }
+									changes[#changes + 1] = { discriminator = "changes", label = one.name, previous_value = from, new_value = to, requires_restart = false }
 								end
 								next_one()
 							end)
@@ -225,18 +225,18 @@ return function(options)
 	local function installation(flake, attribute)
 		--: is(flake, String)
 		--: is(attribute, String)
-		--: returns(Function({ results.ResultCallback(plans.Plan) }, { results.Operation }))
+		--: returns(Function({ results.ResultCallback(plans.ChangePlan) }, { results.Operation }))
 		return function(told)
-			--: is(told, results.ResultCallback(plans.Plan))
+			--: is(told, results.ResultCallback(plans.ChangePlan))
 			local installable = flake .. "#" .. attribute
 			return running.queued(runner, function(steps, told_)
 				read(steps, profile, told_, function(now)
 					look_at(steps, installable, told_, function(new)
 						local add, changes = made.profile_add, {}
-						--: is(changes, List(plans.Change))
+						--: is(changes, List(plans.PlannedChange))
 						local is_there = false
 						for _, one in ipairs(now) do is_there = is_there or one.path == new.path end
-						if not is_there then changes[1] = { discriminator = "adds", label = short(attribute), previous_value = nil, new_value = version_of(new.path) or new.path, waits_for_restart = false } end
+						if not is_there then changes[1] = { discriminator = "adds", label = short(attribute), previous_value = nil, new_value = version_of(new.path) or new.path, requires_restart = false } end
 						told_(results.success(plan_of(changes, new.download_bytes, now, function(own_steps, fail, next_)
 							look_at(own_steps, installable, fail, function(again) next_(again.path == new.path) end)
 						end, add.call({ add.raw("--profile"), add.raw(profile), add.text(installable) }))))
@@ -278,7 +278,7 @@ return function(options)
 					for word in text:gmatch("%S+") do call[#call + 1] = search.raw((word:gsub("[^%w%s]", "\\%0"))) end
 					if #call == 2 then call[3] = search.raw("^") end
 					running.ask(runner, steps, search.call(call), { has_side_effects = false, network = true }, told_, function(output)
-						local value, why = json.read(output)
+						local value, why = json.parse(output)
 						local found = schema.fields(value)
 						if not found then return told_(results.failed(why or "Nix told something else than a list")) end
 						for attribute, one in pairs(found) do
@@ -301,26 +301,26 @@ return function(options)
 			end)
 		end, told)
 	end, plan_updates = update(nil), list_earlier = function(told)
-		--: is(told, results.ResultCallback(List(plans.Snapshot)))
+		--: is(told, results.ResultCallback(List(plans.RestorableState)))
 		return running.queued(runner, function(steps, told_)
-			generations.list(of_nix_env, profile, steps, told_, function(found)
-				local all = {} --: is(all, List(plans.Snapshot))
+			generations.list_generations(of_nix_env, profile, steps, told_, function(found)
+				local all = {} --: is(all, List(plans.RestorableState))
 				for i, one in ipairs(found) do
-					all[i] = { name = ("%d"):format(one.number), made_at_unix_seconds = one.made_at_unix_seconds, is_current = one.is_current, plan_return = function(told_plan)
-						--: is(told_plan, results.ResultCallback(plans.Plan))
+					all[i] = { name = ("%d"):format(one.number), made_at_unix_seconds = one.made_at_unix_seconds, is_current = one.is_current, plan_restore = function(told_plan)
+						--: is(told_plan, results.ResultCallback(plans.ChangePlan))
 						return running.queued(runner, function(own_steps, tell)
 							read(own_steps, profile, tell, function(now)
 								read(own_steps, ("%s-%d-link"):format(profile, one.number), tell, function(wanted)
 									local is_now, is_wanted, changes = by_name(now), by_name(wanted), {}
-									--: is(changes, List(plans.Change))
-									for _, own in ipairs(now) do if not is_wanted[own.name] then changes[#changes + 1] = { discriminator = "removes", label = own.name, previous_value = version_of(own.path) or own.path, new_value = nil, waits_for_restart = false } end end
+									--: is(changes, List(plans.PlannedChange))
+									for _, own in ipairs(now) do if not is_wanted[own.name] then changes[#changes + 1] = { discriminator = "removes", label = own.name, previous_value = version_of(own.path) or own.path, new_value = nil, requires_restart = false } end end
 									for _, own in ipairs(wanted) do
 										local before = is_now[own.name]
-										if not before then changes[#changes + 1] = { discriminator = "adds", label = own.name, previous_value = nil, new_value = version_of(own.path) or own.path, waits_for_restart = false }
+										if not before then changes[#changes + 1] = { discriminator = "adds", label = own.name, previous_value = nil, new_value = version_of(own.path) or own.path, requires_restart = false }
 										elseif before.path ~= own.path then
 											local from, to = version_of(before.path), version_of(own.path)
 											if not from or not to or from == to then from, to = before.path, own.path end
-											changes[#changes + 1] = { discriminator = "changes", label = own.name, previous_value = from, new_value = to, waits_for_restart = false }
+											changes[#changes + 1] = { discriminator = "changes", label = own.name, previous_value = from, new_value = to, requires_restart = false }
 										end
 									end
 									local rollback = made.profile_rollback

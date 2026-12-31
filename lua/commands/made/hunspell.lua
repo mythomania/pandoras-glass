@@ -2,11 +2,11 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
---: OfHunspell = { is = "hunspell", words = List(String), places = List(Place) }
+--: OfHunspell = { is = "hunspell", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfHunspell, words.Argument)
 do
 	local command = {}
@@ -14,19 +14,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfHunspell)
-		return { is = "hunspell", words = list, places = places }
+		return { is = "hunspell", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfHunspell))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hunspell", {  }, list)
+		return words.create_call("hunspell", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHunspell)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHunspell)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfHunspell)
@@ -69,7 +69,7 @@ do
 	function command.d(value)
 		--: is(value, String)
 		--: returns(OfHunspell)
-		return made({ "-d", words.text(value) }, {  })
+		return made({ "-d", words.checked_text(value) }, {  })
 	end
 	function command.G()
 		--: returns(OfHunspell)
@@ -86,7 +86,7 @@ do
 	function command.i(value)
 		--: is(value, String)
 		--: returns(OfHunspell)
-		return made({ "-i", words.text(value) }, {  })
+		return made({ "-i", words.checked_text(value) }, {  })
 	end
 	function command.L()
 		--: returns(OfHunspell)
@@ -111,12 +111,12 @@ do
 	function command.P(value)
 		--: is(value, String)
 		--: returns(OfHunspell)
-		return made({ "-P", words.text(value) }, {  })
+		return made({ "-P", words.checked_text(value) }, {  })
 	end
 	function command.p(value)
 		--: is(value, String)
 		--: returns(OfHunspell)
-		return made({ "-p", words.text(value) }, {  })
+		return made({ "-p", words.checked_text(value) }, {  })
 	end
 	function command.no_default_personal()
 		--: returns(OfHunspell)

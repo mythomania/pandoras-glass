@@ -70,9 +70,9 @@ end
 
 function M.contains(id)
 	--: is(id, String)
-	--: returns(property.Text)
+	--: returns(property.TextProperty)
 	if not by_id[id] then error("no format " .. id .. " is recognized", 0) end
-	local one = { discriminator = "text", name = M.CONTAINS, text = id } --: is(one, property.Text)
+	local one = { discriminator = "text", name = M.CONTAINS, text = id } --: is(one, property.TextProperty)
 	return one
 end
 

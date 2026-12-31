@@ -5,7 +5,7 @@
 --     to ask with for those before, or nil if there are none. A line that isn't finished isn't there
 --   lines.beginning(source, count_bytes, told): the first whole lines
 --   lines.each(source, take, told): take(line) for all of them, the last first
---   lines.follow(folder_changes, source, follower): the lines that are added from now on. folder_changes: the folder's follow_changes
+--   lines.follow(folder_changes, source, follower): the lines that are added from now on. folder_changes: the folder's subscribe_to_changes
 --
 -- A File can't be read any more once it has changed (files.file). These files only grow, so the file is looked up again each time, and the places in it stay right.
 local folders = require("folders.folder")
@@ -26,7 +26,7 @@ local function find(steps, source, told, next_)
 	--: is(steps, results.OperationSequence)
 	--: is(source, Source)
 	--: is(told, results.ResultCallback(T))
-	--: is(next_, Function({ folders.PlacedFile, Number }, {}))
+	--: is(next_, Function({ folders.FileEntry, Number }, {}))
 	--: returns()
 	steps.set_current_operation(folders.get_entry(source.folder, source.name, function(result)
 		if result.discriminator ~= "done" then return told(result) end
@@ -143,11 +143,11 @@ function M.for_each_line_reversed(source, take, told)
 end
 
 function M.follow(folder_changes, source, follower)
-	--: is(folder_changes, Function({ results.Follower(String) }, { Running }))
+	--: is(folder_changes, Function({ results.EventListener(String) }, { Running }))
 	--: is(source, Source)
-	--: is(follower, results.Follower(Line))
+	--: is(follower, results.EventListener(Line))
 	--: returns(Running)
-	local steps, own, is_over, at, piece, is_looking, is_wanted, is_another = results.create_operation_sequence(), results.steady(follower), false, nil, PIECE, false, false, false
+	local steps, own, is_over, at, piece, is_looking, is_wanted, is_another = results.create_operation_sequence(), results.create_deduplicating_listener(follower), false, nil, PIECE, false, false, false
 	--: is(at, Optional(Number))
 	local look
 	local function trouble(result)
@@ -155,7 +155,7 @@ function M.follow(folder_changes, source, follower)
 		is_looking = false
 		if is_over or result.discriminator == "done" then return end
 		-- The next change looks again.
-		own.interrupted(results.error_message_from_result(result))
+		own.on_interrupted(results.error_message_from_result(result))
 	end
 	--: is(trouble, results.ResultCallback(results.NoValue))
 	function look()
@@ -170,7 +170,7 @@ function M.follow(folder_changes, source, follower)
 			local from = at
 			-- One that is smaller than before is another file.
 			if not from or from > size then
-				if from then own.interrupted("the file was replaced") end
+				if from then own.on_interrupted("the file was replaced") end
 				is_another, at = from ~= nil, nil
 				return math.max(0, size - PIECE), math.min(size, PIECE)
 			end
@@ -180,7 +180,7 @@ function M.follow(folder_changes, source, follower)
 			local found, rest = cut(bytes, from)
 			local is_first = not at
 			at = from + rest - 1
-			own.started({ can_have_missed_events = is_another })
+			own.on_started({ can_have_missed_events = is_another })
 			is_another = false
 			for _, line in ipairs(is_first and {} or found) do if not is_over then own.on_event(line) end end
 			-- A line that is longer than what was read.
@@ -192,7 +192,7 @@ function M.follow(folder_changes, source, follower)
 			end
 		end)
 	end
-	local changes = folder_changes({ started = function() look() end, interrupted = function(why) if not is_over then own.interrupted(why) end end, on_event = function(name)
+	local changes = folder_changes({ on_started = function() look() end, on_interrupted = function(why) if not is_over then own.on_interrupted(why) end end, on_event = function(name)
 		if name == source.name then look() end
 	end })
 	return { cancel = function()

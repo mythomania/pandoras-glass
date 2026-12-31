@@ -11,7 +11,7 @@ local changes = require("object_store.change_tracking")
 local edged = require("ui.window_border")
 local elements = require("ui.elements")
 local keeping = require("ui.persistent_state")
-local places = require("window.pinning")
+local places = require("window.window_role")
 local presentations = require("pdog.presentation")
 local seens = require("pdog.theme")
 local selections = require("window.data_exchange")
@@ -42,14 +42,14 @@ function M.new(o)
 			noted:read("over")
 			return is_over and o.seen().line or nil, 0
 		end)
-		local where = { discriminator = "pinned", level = "behind windows", edges = { top = true, right = true, bottom = true, left = true }, room = { discriminator = "ignores" }, screen = name ~= "" and name or nil, keyboard = "never" } --: is(where, places.Pinned)
+		local where = { discriminator = "pinned", level = "behind windows", edges = { top = true, right = true, bottom = true, left = true }, reserved_space_mode = { discriminator = "ignores" }, screen = name ~= "" and name or nil, keyboard_focus_mode = "never" } --: is(where, places.PinnedWindow)
 		local window, why = o.windows:open({ title = "Drop on the desktop", person = o.person, ui_state = keeping.new(nil), bare = true, size = function() return 1, 1 end, min_w = 1, min_h = 1,
 			frame = function(root) return root end, paused = function() end, log = o.log, root = function() return line(EMPTY, false, true) end,
 			passing = { find_draggable_content = function() return nil, nil end, create_clipboard_data_source = function() return nil end, find_accepted_media_type = function(given) return o.takes(given) end, on_drag_over_changed = function(now)
 				if now == is_over then return end
 				is_over = now
 				noted:record_change("over")
-			end, on_drop_or_paste = function(given, x, y) o.take(given, x and y and name ~= "" and { screen = name, x = x, y = y } or nil) end },
+			end, on_drop_or_paste = function(given, x, y) o.take(given, x and y and name ~= "" and { monitor_connector_name = name, x = x, y = y } or nil) end },
 			on_closed = function() all[name] = nil end }, where)
 		if not window then
 			is_open = false

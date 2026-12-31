@@ -44,21 +44,21 @@ local function tagged(text) return { { discriminator = "text is", name = "tag", 
 
 function CHECKS.one_page(world, own)
 	eq(#find(world, own, {}), 0)
-	local mark = put(world, own, PAGE, { property.title("A <b> & \"c\" ä"), property.tag("blue"), property.tag("to read"), property.create_note_property("one\ntwo &amp;"), { discriminator = "time", name = "added_at", unix_seconds = 1772442000 } })
+	local mark = put(world, own, PAGE, { property.create_title_property("A <b> & \"c\" ä"), property.create_tag_property("blue"), property.create_tag_property("to read"), property.create_note_property("one\ntwo &amp;"), { discriminator = "time", name = "added_at", unix_seconds = 1772442000 } })
 	eq(world.value(mark.open).address, PAGE.address)
 	eq(world.ask(function(told) return own.shelf.put_on({ thing = PAGE, properties = {} }, told) end).discriminator, "failed")
-	put(world, own, { address = "https://example.org/2" }, { property.title("Second"), property.tag("blue") })
+	put(world, own, { address = "https://example.org/2" }, { property.create_title_property("Second"), property.create_tag_property("blue") })
 	local all = find(world, own, tagged("BLUE"))
 	eq(#all, 2)
-	eq(property.texts(all[1].properties, "title")[1], "A <b> & \"c\" ä")
-	eq(property.texts(all[1].properties, "note")[1], "one\ntwo &amp;")
-	eq(table.concat(property.texts(all[1].properties, "tag"), "|"), "blue|to read")
+	eq(property.list_texts(all[1].properties, "title")[1], "A <b> & \"c\" ä")
+	eq(property.list_texts(all[1].properties, "note")[1], "one\ntwo &amp;")
+	eq(table.concat(property.list_texts(all[1].properties, "tag"), "|"), "blue|to read")
 	eq(world.value(all[1].open).address, PAGE.address)
 	eq(#find(world, own, property.conditions_from_search_text("TWO Ä")), 1)
 	eq(#find(world, own, { { discriminator = "time from before", name = "added_at", before_unix_seconds = 1772442000 } }), 0)
 	eq(#find(world, own, { { discriminator = "not", condition = { discriminator = "has", name = "note" } } }), 1)
 	eq(#world.value(function(told) return own.shelf.list_marks_of(PAGE, told) end).value, 1)
-	local changed = world.value(function(told) return mark.change({ property.title("New"), property.tag("green") }, told) end)
+	local changed = world.value(function(told) return mark.change({ property.create_title_property("New"), property.create_tag_property("green") }, told) end)
 	eq(world.ask(function(told) return mark.change({}, told) end).discriminator, "failed")
 	eq(#find(world, own, tagged("blue")), 1)
 	eq(#find(world, own, tagged("green")), 1)
@@ -72,12 +72,12 @@ function CHECKS.what_not_everything_can_hold(world, own)
 	local rating = { discriminator = "number", name = "rating", number = 4.5 }
 	if own.file_name == "bookmarks.html" then
 		eq(world.ask(function(told) return own.shelf.put_on({ thing = PAGE, properties = { rating } }, told) end).discriminator, "failed")
-		eq(world.ask(function(told) return own.shelf.put_on({ thing = PAGE, properties = { property.tag("a,b") } }, told) end).discriminator, "failed")
+		eq(world.ask(function(told) return own.shelf.put_on({ thing = PAGE, properties = { property.create_tag_property("a,b") } }, told) end).discriminator, "failed")
 		eq(world.ask(function(told) return own.shelf.put_on({ thing = GAMES[1], properties = {} }, told) end).discriminator, "failed")
 		eq(#find(world, own, {}), 0)
 		return
 	end
-	local mark = put(world, own, GAMES[1], { rating, property.tag("a,b"), { discriminator = "yes or no", name = "finished", is_true = false } })
+	local mark = put(world, own, GAMES[1], { rating, property.create_tag_property("a,b"), { discriminator = "yes or no", name = "finished", is_true = false } })
 	eq(world.value(mark.open), GAMES[1])
 	eq(#find(world, own, { { discriminator = "number from to", name = "rating", min_number = 4 } }), 1)
 	eq(#find(world, own, { { discriminator = "number from to", name = "rating", max_number = 4 } }), 0)
@@ -91,13 +91,13 @@ end
 
 -- What is on a shelf and can't be understood, as others have written it, is told beside what is found.
 function CHECKS.what_cannot_be_read_is_told(world, own)
-	put(world, own, PAGE, { property.title("Whole") })
+	put(world, own, PAGE, { property.create_title_property("Whole") })
 	local text = own.own.read(own.file_name)
 	own.own.write(own.file_name, own.file_name == "bookmarks.html" and text:gsub("</DL>", "    <DT><A NAME=\"x\">Broken</A>\n</DL>") or "nonsense\n\n" .. text .. '{"note":"page x","properties":[{"name":"a"}]}\n')
 	local found = world.value(function(told) return own.shelf.find_items(property.conditions_from_search_text("whole"), told) end)
 	eq(#found.items, 1)
 	local lost = {}
-	for i, one in ipairs(found.losses) do lost[i] = one.lost_item_description .. ": " .. one.reason end
+	for i, one in ipairs(found.data_losses) do lost[i] = one.lost_item_description .. ": " .. one.reason end
 	eq(table.concat(lost, ", "), own.file_name == "bookmarks.html" and "a bookmark: it has no address" or "line 1: it isn't a valid mark, a property in line 4: it isn't a property")
 	world.value(found.items[1].take_out)
 	assert(own.own.read(own.file_name):find(own.file_name == "bookmarks.html" and "Broken" or "nonsense", 1, true))
@@ -113,11 +113,11 @@ function tests.bookmarks_of_a_browser()
 	own.own.write("bookmarks.html", text)
 	local all = find(world, own, {})
 	eq(#all, 3)
-	eq(property.texts(all[1].properties, "title")[1], "A's")
-	eq(property.texts(all[1].properties, "folder")[1], "News & more")
-	eq(property.texts(all[1].properties, "note")[1], "about it")
-	eq(#property.texts(all[3].properties, "folder"), 0)
-	put(world, own, PAGE, { property.title("D") })
+	eq(property.list_texts(all[1].properties, "title")[1], "A's")
+	eq(property.list_texts(all[1].properties, "folder")[1], "News & more")
+	eq(property.list_texts(all[1].properties, "note")[1], "about it")
+	eq(#property.list_texts(all[3].properties, "folder"), 0)
+	put(world, own, PAGE, { property.create_title_property("D") })
 	world.value(all[2].take_out)
 	local after = own.own.read("bookmarks.html")
 	eq(after, (text:gsub("        <DT><A HREF=\"https://example.org/b\">B</A>\n", ""):gsub("</DL>\n$", function() return "    <DT><A HREF=\"https://example.org/?a=1&amp;b=&quot;2&quot;\">D</A>\n</DL>\n" end)))
@@ -134,22 +134,22 @@ function tests.across_everything()
 		end end
 		return part(1)
 	end
-	local function named(text) return { property.title(text) } end
+	local function named(text) return { property.create_title_property(text) } end
 	local slow, is_stopped = nil, false
 	local sources = {
-		{ name = "songs", findable = finding.by_looking(listing({ "red song" }, { "blue" }, { "another red" }), named) },
+		{ name = "songs", findable = finding.create_searchable_from_list(listing({ "red song" }, { "blue" }, { "another red" }), named) },
 		{ name = "away", findable = { find_items = function(_, told) return results.deliver_later(tools, told, results.failed("no network")) end } },
 		{ name = "slow", findable = { find_items = function(_, told)
 			slow = told
 			return { cancel = function() is_stopped = true end }
 		end } },
-		{ name = "games", findable = finding.map_results(finding.by_looking(function(told) return results.deliver_later(tools, told, results.list_page_result({ { title = "Red game" } }, nil, { { lost_item_description = "x.desktop", reason = "no title" } })) end, function(one) return named(one.title) end), function(one) return one.title end) },
+		{ name = "games", findable = finding.map_results(finding.create_searchable_from_list(function(told) return results.deliver_later(tools, told, results.list_page_result({ { title = "Red game" } }, nil, { { lost_item_description = "x.desktop", reason = "no title" } })) end, function(one) return named(one.title) end), function(one) return one.title end) },
 	}
 	local all = finding.combine_sources(tools, sources)
 	local heard, lost = {}, {}
 	local function hear(part)
-		for _, one in ipairs(part.losses) do lost[#lost + 1] = one.lost_item_description .. ": " .. one.reason end
-		for _, one in ipairs(part.items) do heard[#heard + 1] = one.source_name .. ": " .. (one.discriminator == "found" and one.item or one.result.error_message) end
+		for _, one in ipairs(part.data_losses) do lost[#lost + 1] = one.lost_item_description .. ": " .. one.reason end
+		for _, one in ipairs(part.items) do heard[#heard + 1] = one.source_name .. ": " .. (one.discriminator == "found" and one.item or one.source_error_result.error_message) end
 		return part.list_more
 	end
 	local wanted = property.conditions_from_search_text("red")

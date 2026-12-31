@@ -250,7 +250,7 @@ function M.new(o)
 		if not path or not (side >= 1 and side <= MOST_SIDE) then return results.deliver_later(tools, told, results.failed("No preview.")) end
 		-- With this computer's settings: what a browser changed for itself isn't known here.
 		o.opening.create_thumbnail(o.on_disk(path), side, o.is_alone, o.opens(o.set_of(path)), function(image)
-			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			if not image then return told(results.failed("No preview.")) end
 			steps.set_current_operation(o.written.write(image, told, true))
 		end)

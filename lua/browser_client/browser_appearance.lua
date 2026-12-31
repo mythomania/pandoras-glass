@@ -35,7 +35,7 @@ function M.new(o)
 		local text = storage.getItem(ALL .. of)
 		if not text then return {} end
 		local worked, all = pcall(function()
-			local value = json.read(text)
+			local value = json.parse(text)
 			return type(value) == "table" and value.discriminator == "object" and value.fields or {}
 		end)
 		if not worked then o.log("Can't read the appearance that was set here. " .. all) end
@@ -52,7 +52,7 @@ function M.new(o)
 			for of, fields in pairs({ [""] = general, [" " .. o.share] = single }) do
 				local all = {} --: is(all, Fields)
 				all.appearance = { discriminator = "object", fields = fields }
-				storage.setItem(ALL .. of, json.write_any({ discriminator = "object", fields = all }))
+				storage.setItem(ALL .. of, json.serialize_surrogateescape({ discriminator = "object", fields = all }))
 			end
 		end)
 		if ok or is_told then return end

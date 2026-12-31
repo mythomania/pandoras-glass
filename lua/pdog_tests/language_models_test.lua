@@ -20,7 +20,7 @@ function IMPLS.openai(world)
 	site = made_up_site(world, function(request)
 		if request.headers.authorization ~= "Bearer key" then return answer_json(401, '{"error":{"message":"Incorrect API key","type":"invalid_request_error"}}') end
 		if request.target == "/v1/models" then return answer_json(200, '{"object":"list","data":[{"id":"small","object":"model"},{"id":"big","object":"model"}]}') end
-		local asked = fields(json.read(request.body))
+		local asked = fields(json.parse(request.body))
 		eq(asked.model, "small")
 		local messages = asked.messages.items
 		local last = fields(messages[#messages]).content
@@ -44,7 +44,7 @@ function IMPLS.anthropic(world)
 			if request.target:find("after_id=claude-small", 1, true) then return answer_json(200, '{"data":[{"type":"model","id":"claude-big","display_name":"Claude Big","max_tokens":128000}],"has_more":false,"last_id":"claude-big"}') end
 			return answer_json(200, '{"data":[{"type":"model","id":"claude-small","display_name":"Claude Small","max_tokens":8000}],"has_more":true,"last_id":"claude-small"}')
 		end
-		local asked = fields(json.read(request.body))
+		local asked = fields(json.parse(request.body))
 		eq(asked.model, "claude-small")
 		assert(asked.max_tokens <= 8000 and asked.stream == true)
 		local messages = asked.messages.items

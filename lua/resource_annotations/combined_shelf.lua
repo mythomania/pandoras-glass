@@ -14,7 +14,7 @@ local results = require("results")
 --: Game = { discriminator = "game", library_name = String, game = games.LibraryEntry }
 --: Mail = { discriminator = "mail", mail = mails.Mail }
 --: Message = { discriminator = "message", chat_name = String, message = chat_messages.Message }
---: File = { discriminator = "file", folder_names = List(String), file = folders.PlacedFile }
+--: File = { discriminator = "file", folder_names = List(String), file = folders.FileEntry }
 --: Thing = OneOf(Page, Game, Mail, Message, File)
 --: NewMark = marks.NewMark(Thing)
 --: Mark = marks.Mark(Thing)

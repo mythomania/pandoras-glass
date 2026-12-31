@@ -31,10 +31,10 @@ end
 function M.properties_of(offer)
 	--: is(offer, Offer)
 	--: returns(List(property.Property), Optional(List(property.UnreadText)))
-	local all, price = { property.title(offer.title) }, offer.price
+	local all, price = { property.create_title_property(offer.title) }, offer.price
 	--: is(all, List(property.Property))
 	if offer.text ~= "" then all[#all + 1] = property.create_note_property(offer.text) end
-	for _, one in ipairs(offer.makers) do all[#all + 1] = property.person(one) end
+	for _, one in ipairs(offer.makers) do all[#all + 1] = property.create_person_property(one) end
 	if price then all[#all + 1] = { discriminator = "number", name = "price " .. price.amount.currency, number = price.amount.units / 10 ^ price.amount.digits } end
 	local text = { name = property.names.text, read = function(told)
 		return offer.look(function(looked) if looked.discriminator == "done" then told(results.success(looked.value.text)) else told(looked) end end)
@@ -63,7 +63,7 @@ function M.findable(tools, store)
 		end
 		local asked = table.concat(words, " ")
 		if not asked:find("%S") then return results.deliver_later(tools, told, results.failed("a store can only be searched for a text")) end
-		return finding.by_asking(function(told_part) return store.search(asked, told_part) end, function(_, offer, _, next_) return next_(M.properties_of(offer)) end).find_items(rest, told)
+		return finding.create_searchable_from_requests(function(told_part) return store.search(asked, told_part) end, function(_, offer, _, next_) return next_(M.properties_of(offer)) end).find_items(rest, told)
 	end }
 end
 

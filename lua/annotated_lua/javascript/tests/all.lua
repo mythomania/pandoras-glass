@@ -8,7 +8,7 @@ local outside = ...
 local programs = outside.programs()
 local listed = require("annotated_lua.listed")
 local files, read, write, make_dirs, copy, remove_all = programs.files, programs.read, programs.write, programs.make_dirs, programs.copy, programs.remove_all
-local root, get = programs.root, programs.get
+local root, get = programs.root, programs.get_environment_variable
 
 local TESTS = root .. "/data/tests/annotated_lua/javascript"
 -- Programs that use what runs in the page, and say as text what it did.
@@ -25,12 +25,12 @@ local tmp
 -- What a program says goes where this prints, unless it's asked for.
 local function text_of(words, how)
 	how = how or {}
-	how.at, how.output = how.at or root, "text"
-	return programs.must(words, how)
+	how.working_directory, how.output = how.working_directory or root, "text"
+	return programs.run_or_fail(words, how)
 end
-local function run(words, at) programs.must(words, { at = at or root }) end
-local function check(...) run(programs.checking({ ... })) end
-local function checked(...) return text_of(programs.checking({ ... })) end
+local function run(words, at) programs.run_or_fail(words, { working_directory = at or root }) end
+local function check(...) run(programs.annotated_lua_command({ ... })) end
+local function checked(...) return text_of(programs.annotated_lua_command({ ... })) end
 local function node(...) return text_of({ "node", ... }) end
 local function lines_in(text) return select(2, text:gsub("\n", "")) end
 
@@ -84,7 +84,7 @@ function parts.browser(kind, path)
 		write(expected, checked("javascript/tests/run_in_lua.lua", "page." .. name, first, last, count))
 		all[#all + 1] = table.concat({ MADE .. "/" .. name .. ".js", first, last, count, expected }, " ") .. "\n"
 	end
-	programs.must({ "node", "data/tests/annotated_lua/javascript/browser.mjs", tmp .. "/page", tmp .. "/" .. kind .. ".profile", path }, { at = root, input = table.concat(all) })
+	programs.run_or_fail({ "node", "data/tests/annotated_lua/javascript/browser.mjs", tmp .. "/page", tmp .. "/" .. kind .. ".profile", path }, { working_directory = root, input = table.concat(all) })
 end
 function parts.types()
 	copy(tmp .. "/page", tmp .. "/types")
@@ -113,7 +113,7 @@ function parts.alone()
 	local list = listed(files, root, function(path) return path:find("%.lua$") or path:find("^page/.*%.js$") end)
 	for _, file in ipairs(FILES) do
 		local folder = tmp .. "/one"
-		unpack_into(folder, text_of(programs.checking({ "to_js.lua", file }), { input = list }))
+		unpack_into(folder, text_of(programs.annotated_lua_command({ "to_js.lua", file }), { input = list }))
 		for path in javascript_in(folder):gmatch("[^%z]+") do
 			for _, name in ipairs({ path, path .. ".map" }) do compare(read(folder .. "/" .. name), read(tmp .. "/page/" .. name), folder .. "/" .. name, tmp .. "/page/" .. name) end
 		end
@@ -124,7 +124,7 @@ end
 -- What a test makes: unpacked into the folder, and what it said on the standard error; or nil if it failed, which is printed
 local function made(folder, ...)
 	make_dirs(folder)
-	local code, text = programs.run(programs.checking({ ... }), { at = root, output = "text", said = { folder .. "/errors" } })
+	local code, text = programs.run(programs.annotated_lua_command({ ... }), { working_directory = root, output = "text", stderr = { folder .. "/errors" } })
 	local said = read(folder .. "/errors")
 	if code ~= 0 then return nil, said end
 	unpack_into(folder, text)
@@ -151,7 +151,7 @@ function parts.forms(first, second, third)
 	if said ~= "" then outside.print((said:gsub("\n$", ""))) end
 end
 function parts.random(first, last)
-	local same, skipped, has_types, types = 0, 0, programs.find("tsc"), tmp .. "/random_types." .. first
+	local same, skipped, has_types, types = 0, 0, programs.find_program("tsc"), tmp .. "/random_types." .. first
 	for seed = tonumber(first), tonumber(last) do
 		local folder = tmp .. "/random." .. seed
 		local ok, said = made(folder, "javascript/tests/random_test.lua", ("%d"):format(seed), "40")
@@ -187,31 +187,31 @@ if outside.arguments[1] == "part" then
 end
 -- So that its browsers can't reach the folders and the screen of whoever runs it.
 if not get("TESTS_APART") then
-	return programs.run(programs.luajit({ root .. "/lua/pdog_tests/apart.lua", unpack(programs.checking({ "javascript/tests/all.lua", unpack(outside.arguments) })) })) == 0
+	return programs.run(programs.luajit_command({ root .. "/lua/pdog_tests/apart.lua", unpack(programs.annotated_lua_command({ "javascript/tests/all.lua", unpack(outside.arguments) })) })) == 0
 end
 
-return programs.temporary(function(work)
+return programs.with_temporary_folder(function(work)
 	tmp = work
 	make_dirs(tmp .. "/page")
 	copy(TESTS .. "/package.json", tmp .. "/page/package.json")
-	programs.must(programs.checking({ "page.lua", tmp .. "/page", unpack(FILES) }), { at = root, said = "output" })
+	programs.run_or_fail(programs.annotated_lua_command({ "page.lua", tmp .. "/page", unpack(FILES) }), { working_directory = root, stderr = "output" })
 
 	local jobs = {}
 	local function add(...)
-		jobs[#jobs + 1] = { name = table.concat({ ... }, " "), words = programs.checking({ "javascript/tests/all.lua", "part", tmp, ... }), how = { at = root, input = "", output = "text", said = "output" } }
+		jobs[#jobs + 1] = { name = table.concat({ ... }, " "), command = programs.annotated_lua_command({ "javascript/tests/all.lua", "part", tmp, ... }), options = { working_directory = root, input = "", output = "text", stderr = "output" } }
 	end
 	-- The one that is named, which may be none, or the first of these that is there
 	local function browser(name, ...)
 		local given = get(name, true)
 		if given then return given ~= "" and given or nil end
 		for _, one in ipairs({ ... }) do
-			local path = programs.find(one)
+			local path = programs.find_program(one)
 			if path then return path end
 		end
 	end
 	add("messages")
 	add("alone")
-	if programs.find("node") then
+	if programs.find_program("node") then
 		local seed, quarter = tonumber(get("SEED")) or 1, math.floor(((tonumber(get("COUNT")) or 40) + 3) / 4)
 		for part = 0, 3 do
 			add("forms", part .. "", "8")
@@ -228,8 +228,8 @@ return programs.temporary(function(work)
 	else
 		outside.print_error("skipped: Node isn't installed, so nothing that is compiled is run")
 	end
-	if programs.find("tsc") then add("types") else outside.print_error("skipped: TypeScript isn't installed") end
-	return programs.each(jobs, tonumber(get("PROCESSES")) or 4, function(job, code, text)
+	if programs.find_program("tsc") then add("types") else outside.print_error("skipped: TypeScript isn't installed") end
+	return programs.run_all(jobs, tonumber(get("PROCESSES")) or 4, function(job, code, text)
 		outside.print((code == 0 and "" or "FAIL ") .. job.name .. ":\n" .. text:gsub("\n+$", ""))
 		if code ~= 0 and get("FAILED") == "255" then return false end
 	end)

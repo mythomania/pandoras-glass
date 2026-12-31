@@ -35,7 +35,7 @@ local u32, read_u32, read_fixed, read_string = wire.u32, wire.read_u32, wire.rea
 
 --: local Offered = selections.DataSource
 --: local Given = selections.DataOffer
---: local Keys = selections.Keys
+--: local Keys = selections.PressedModifiers
 
 
 -- ev_primary: the primary selection, which nobody here wants. has_serial: whether set_selection needs the input event that caused it.
@@ -149,11 +149,11 @@ local function entered(self, sel, payload)
 	local conn = self.conn
 	local over = nil
 	--: is(over, Optional(Over))
-	local given = { types = types, keys = function()
+	local given = { types = types, get_pressed_modifiers = function()
 			local now = over
 			if now and now.is_dropped then return now.keys end
 			return self.keys() or started
-		end, can_move = function() return math.floor((allowed[types] or 0) / MOVE) % 2 == 1 end, read = function(mime, fn) read(self, sel, id, mime, fn, nil) end, read_part = function(mime, most, fn) return read(self, sel, id, mime, fn, most) end, accept_type = function(mime)
+		end, is_move_allowed = function() return math.floor((allowed[types] or 0) / MOVE) % 2 == 1 end, read = function(mime, fn) read(self, sel, id, mime, fn, nil) end, read_with_limit = function(mime, most, fn) return read(self, sel, id, mime, fn, most) end, accept_type = function(mime)
 			local now = over
 			if not now or not sel.offers[id] then return end
 			now.taken = mime ~= nil
@@ -204,7 +204,7 @@ function Selections:device_event(sel, opcode, payload)
 		over.x, over.y = read_fixed(payload, 4), read_fixed(payload, 8)
 		self:over_here("move")
 	elseif opcode == 4 and over then
-		over.keys = over.given.keys and over.given.keys()
+		over.keys = over.given.get_pressed_modifiers and over.given.get_pressed_modifiers()
 		over.is_dropped = true
 		self.over = nil
 		local is_meant = self.is_meant
@@ -326,7 +326,7 @@ function Selections:drag(offered, serial, from, icon, keys)
 		ended(true, false)
 	end)
 	ours = source
-	if sel.version >= 3 then conn:send(source, 2, u32(offered.can_move and keys.shift and COPY + MOVE or COPY)) end -- set_actions
+	if sel.version >= 3 then conn:send(source, 2, u32(offered.allows_move and keys.shift and COPY + MOVE or COPY)) end -- set_actions
 	conn:send(sel.device, 0, u32(source) .. u32(from) .. u32(icon or 0) .. u32(serial)) -- start_drag
 	started, let_go = keys, function() ended(false, true) end
 	return true
@@ -338,7 +338,7 @@ function Selections:given(which)
 	local sel = self.selections[which]
 	if not sel then return nil end
 	local ours, offer = sel.ours, sel.offer
-	if ours then return selections.from_here(ours, self.later) end
+	if ours then return selections.create_local_offer(ours, self.later) end
 	if not offer then return nil end
 	return { types = sel.offers[offer] or {}, read = function(mime, fn) read(self, sel, offer, mime, fn, nil) end, accept_type = nothing, finish_reading = nothing }
 end
@@ -346,7 +346,7 @@ end
 function Selections:set(which, text, serial)
 	--: is(text, Optional(String))
 	--: returns()
-	self:offer(which, text and selections.text(text) or nil, serial)
+	self:offer(which, text and selections.create_text_source(text) or nil, serial)
 end
 
 function Selections:get(which, fn)

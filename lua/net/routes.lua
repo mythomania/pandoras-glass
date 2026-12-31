@@ -77,7 +77,7 @@ local function styled(place, value)
 	local style, name = place.style, http.escape(place.name, "[]$")
 	local media = place.media
 	if media then
-		local text = is_json(media) and json.write(value) or word(value)
+		local text = is_json(media) and json.serialize(value) or word(value)
 		return { { name, escape(text) } }
 	end
 	local items, fields = schema.items(value), schema.fields(value)
@@ -233,7 +233,7 @@ function M.request(route, arguments, names, base)
 			local media, own = body.media, types.flat(body.type, names)
 			local own_way = body.write
 			if own_way then text = own_way(value)
-			elseif is_json(media) then text = json.write(value)
+			elseif is_json(media) then text = json.serialize(value)
 			elseif media:find("^application/x%-www%-form%-urlencoded") then
 				local parts = {}
 				--: is(parts, List(String))
@@ -301,7 +301,7 @@ local function read_body(text, media, reply, names)
 	local result = text
 	--: is(result, Json)
 	if is_json(media) then
-		local value, why = json.read(text, 256)
+		local value, why = json.parse(text, 256)
 		if value == nil then return text, { "not JSON, though it says so: " .. (why or "") } end
 		result = value
 	elseif is_xml(media) then
@@ -325,7 +325,7 @@ end
 local function item_of(text)
 	--: is(text, String)
 	--: returns(Json)
-	local value = json.read(text, 256)
+	local value = json.parse(text, 256)
 	if value == nil then return text end
 	return value
 end

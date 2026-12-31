@@ -179,7 +179,7 @@ return function(tools, connection)
 		--: is(document, printers.Pdf)
 		--: is(told, results.ResultCallback(results.NoValue))
 		-- What is on its way can't be taken back before the printer says what it calls the job. So stop() doesn't pass that on.
-		local own_steps, is_sent, is_stopped, cancel = results.steps_with_progress(), false, false, nil
+		local own_steps, is_sent, is_stopped, cancel = results.create_operation_sequence_with_progress(), false, false, nil
 		--: is(cancel, Optional(Function({}, {})))
 		local function watch(id)
 			--: is(id, Number)
@@ -243,7 +243,7 @@ return function(tools, connection)
 				watch(id)
 			end)
 		end)
-		return { follow_progress = own_steps.operation.follow_progress, stop = function()
+		return { subscribe_to_progress = own_steps.operation.subscribe_to_progress, stop = function()
 			if is_stopped then return end
 			is_stopped = true
 			if not is_sent then return own_steps.operation.cancel() end

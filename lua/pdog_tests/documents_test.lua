@@ -71,7 +71,7 @@ function CHECKS.one_word_changes_only_that_word(world, own, eq)
 	local document = read(world, own)
 	for _, case in ipairs({ { "strong", "bold" }, { "First", "Second" }, { "Pear", "Plum" }, { "Quoted", "Said" }, { "two", "2" }, { "return", "local" }, { "Last", "Some" }, { "The note", "A note" }, { "a link", "one" } }) do
 		local told = change(world, document, new_text(only(document, case[1]), case[2]))
-		eq(#told.losses, 0, case[1] .. ": losses")
+		eq(#told.data_losses, 0, case[1] .. ": losses")
 		local before, after = differing_source(world, own, document.content, told.value.content)
 		assert(#before <= #case[1] + 1 and #after <= #case[2] + (own.format == "Word (docx)" and 27 or 0), ("%s: %q became %q"):format(case[1], before, after))
 		local wanted, got = texts(document), texts(told.value)
@@ -97,7 +97,7 @@ function CHECKS.a_word_that_is_split_by_a_look(world, own, eq)
 	eq(look and block.text:sub(look.from_byte + 1, look.to_byte), "globe", "emphasized")
 	-- A part that has only one look changes without any loss.
 	told = change(world, document, new_text(only(document, "ld, a"), "k, a"))
-	eq(#told.losses, 0, "losses")
+	eq(#told.data_losses, 0, "losses")
 	look = marks(only(told.value, "work, a").block, "look")[1]
 	eq(look.to_byte - look.from_byte, 3, "still only three letters")
 end
@@ -245,7 +245,7 @@ tests.a_log_has_what_was_done_and_not_what_was_written = with_world(function(wor
 	change(world, document, new_text(only(document, "strong"), "very secret"))
 	-- What is lost is in the words of whoever wrote it, and so could be why something fails.
 	local lost = change(world, document, new_text(only(document, "me world, a stro"), "x"))
-	assert(#lost.losses > 0, "something is lost")
+	assert(#lost.data_losses > 0, "something is lost")
 	local failed = 0
 	for _, new in ipairs({ "very secret\n\n# very secret", "\n- very secret\n\n", "\0very secret" }) do
 		if world.ask(function(told) return document.change({ new_text(only(document, "Last"), new) }, told) end).discriminator == "failed" then failed = failed + 1 end
@@ -253,7 +253,7 @@ tests.a_log_has_what_was_done_and_not_what_was_written = with_world(function(wor
 	assert(failed > 0, "something fails")
 	local writer = require("documents.document_observer").Writer(require("documents.plain_text").writer(world.tools), world.watcher)
 	local written = world.value(function(told) return writer.write({ format = writer.formats[1], title = nil, blocks = document.blocks }, told) end)
-	assert(#written.losses > 3, "a text alone loses a lot")
+	assert(#written.data_losses > 3, "a text alone loses a lot")
 	local text = world.texts_in_log()
 	assert(#world.log > 0, "there is a log")
 	for _, content in ipairs({ "very secret", "world", "Made up", "doe99", "example.org", "The note", "strong word", "Last words" }) do assert(not text:find(content, 1, true), content .. " is in the log") end

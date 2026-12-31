@@ -327,7 +327,7 @@ end
 
 -- Draws and presents a frame of win, which must be ready for one.
 function M.draw(win)
-	assert(win:ready(), "a frame can be drawn")
+	assert(win:can_draw_frame(), "a frame can be drawn")
 	win:present_frame(list.new(), { { 0, 0, win.w, win.h } })
 end
 

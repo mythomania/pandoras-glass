@@ -7,12 +7,12 @@
 --   words.new({ zone, unix_time }) -> Words: of(name, value) -> the text for a simple value, or nil
 local days = require("times.days")
 local json = require("web.json")
-local zones = require("times.zones")
+local zones = require("times.time_zones")
 
 local M = {}
 
 --: local Json = json.Json
---: Options = { zone = zones.Zone, unix_time = Function({}, { Number }) }
+--: Options = { zone = zones.TimeZone, unix_time = Function({}, { Number }) }
 --: Words = { of = Function({ String, Optional(Json) }, { Optional(String) }) }
 
 local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
@@ -74,8 +74,8 @@ function M.new(o)
 	local function time_text(at)
 		--: is(at, Number)
 		--: returns(String)
-		local day, hour, minute = days.date_and_time_from_clock(zones.clock(o.zone, at))
-		local today = days.date_and_time_from_clock(zones.clock(o.zone, o.unix_time()))
+		local day, hour, minute = days.date_and_time_from_clock(zones.clock_from_unix_seconds(o.zone, at))
+		local today = days.date_and_time_from_clock(zones.clock_from_unix_seconds(o.zone, o.unix_time()))
 		local clock = (" %02d:%02d"):format(hour, minute)
 		if day.year == today.year and day.month == today.month and day.day == today.day then return "Today" .. clock end
 		return ("%s %d, %d%s"):format(MONTHS[day.month] or "", day.day, day.year, clock)
@@ -88,16 +88,16 @@ function M.new(o)
 			if name:sub(-6) == "_bytes" then return M.bytes(value) end
 			if name:sub(-17) == "_bytes_per_second" then return M.bytes(value) .. "/s" end
 			-- Of one: 2 is two of them in full.
-			if name:sub(-6) == "_share" then return json.number(math.floor(value * 1000 + 0.5) / 10) .. "%" end
+			if name:sub(-6) == "_share" then return json.serialize_number(math.floor(value * 1000 + 0.5) / 10) .. "%" end
 			if name == "length_seconds" then
 				local whole = math.floor(value + 0.5)
 				local hours, minutes, seconds = math.floor(whole / 3600), math.floor(whole / 60) % 60, whole % 60
 				return hours > 0 and ("%d:%02d:%02d"):format(hours, minutes, seconds) or ("%d:%02d"):format(minutes, seconds)
 			end
-			if name == "frames_per_second" then return json.number(math.floor(value * 100 + 0.5) / 100) .. " fps" end
+			if name == "frames_per_second" then return json.serialize_number(math.floor(value * 100 + 0.5) / 100) .. " fps" end
 			if name:sub(-8) == "_seconds" then return seconds_text(value) end
 			if name:sub(-3) == "_ms" then return seconds_text(value / 1000) end
-			return json.number(value)
+			return json.serialize_number(value)
 		end
 		return nil
 	end }

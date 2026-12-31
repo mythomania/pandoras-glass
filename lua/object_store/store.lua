@@ -245,7 +245,7 @@ local function content_of(scope, value)
 	local hashed, size = packed.contained(value)
 	local contents = scope.shared.contents
 	if not hashed then return nil end
-	local content = { hash = hash.hex(hashed), size = size, read = function(at, count)
+	local content = { hash = hash.hex_from_bytes(hashed), size = size, read = function(at, count)
 			--: is(at, Number); is(count, Number)
 			if not contents then return nil, "this store was opened without its contents" end
 			return contents:read(hashed, at, count)
@@ -1232,10 +1232,10 @@ local function asked(scope, query)
 	-- leading: those that things can be found by. of_all: those that need all parts
 	local conditions, leading, of_all, has_more = {}, {}, {}, false
 	--: is(conditions, List(property.Condition)); is(leading, List(found.Leading)); is(of_all, List(property.Condition))
-	for _, one in ipairs(property.folded_conditions(query.conditions or {})) do
+	for _, one in ipairs(property.case_fold_conditions(query.conditions or {})) do
 		if with_parts and is_about_all(one) then of_all[#of_all + 1], has_more = one, true else
 			conditions[#conditions + 1] = one
-			if kept.values:leads(one)[1] then leading[#leading + 1] = { condition = one, number = #conditions } else has_more = true end
+			if kept.values:create_condition_cursors(one)[1] then leading[#leading + 1] = { condition = one, number = #conditions } else has_more = true end
 		end
 	end
 	-- One of the links, or, after them, of the conditions: whether this thing by itself has it.
@@ -1246,7 +1246,7 @@ local function asked(scope, query)
 		--: returns(Boolean)
 		local link = links[i]
 		if not link then
-			return property.fits_folded(kept:says(thing, at), { conditions[i - #links] }) == true
+			return property.matches_case_folded_conditions(kept:says(thing, at), { conditions[i - #links] }) == true
 		end
 		local name, to = kept:name(link.field), kept:find(link.id)
 		if not name or not to then return false end
@@ -1279,7 +1279,7 @@ local function asked(scope, query)
 		local all, known, next_, last, together = { thing }, { [thing] = true }, 1, 0, {}
 		--: is(together, List(property.Property))
 		if #of_all > 0 then for i, one in ipairs(kept:says(thing, at)) do together[i] = one end end
-		if not of then return #missing == 0 and property.fits_folded(together, of_all) == true and always or never end
+		if not of then return #missing == 0 and property.matches_case_folded_conditions(together, of_all) == true and always or never end
 		--: is(all, List(Number))
 		--: is(known, Map(Number, Boolean))
 		local function look_at(part)
@@ -1303,7 +1303,7 @@ local function asked(scope, query)
 				next_, last = next_ + 1, 0
 			end
 			if #missing == 0 and #of_all == 0 then return true end
-			if not all[next_] then return #missing == 0 and property.fits_folded(together, of_all) == true end
+			if not all[next_] then return #missing == 0 and property.matches_case_folded_conditions(together, of_all) == true end
 			return nil
 		end
 	end
@@ -1355,9 +1355,9 @@ function store_of(scope)
 				end,
 			}
 		end,
-		create_object = function() return thing_of(scope, hash.hex(kept.random(16))) end,
+		create_object = function() return thing_of(scope, hash.hex_from_bytes(kept.random(16))) end,
 		-- In a smaller store it's another name than outside, or a program could ask what there is.
-		named = function(name) return thing_of(scope, hash.hex(hash.sha256((root and "in " .. root .. "\0" or "") .. name)):sub(1, 32)) end,
+		named = function(name) return thing_of(scope, hash.hex_from_bytes(hash.sha256((root and "in " .. root .. "\0" or "") .. name)):sub(1, 32)) end,
 		change = function(says, f, ended) return perform(scope, "", function() return pack_words(scope, says) end, f, ended) end,
 		doing = function(name) return doing_of(scope, root or "", name) end,
 		doings = function(name) return doings_of(scope, name) end,

@@ -37,14 +37,14 @@ local SHARE, MOST_FOLLOWED = 1 / 8, 4096
 
 return function(sys, settings, shipped, path_of, folder_at)
 	--: is(sys, abilities.Computer); is(settings, own_settings.Settings); is(shipped, List(languages.Language)); is(path_of, Function({ String }, { Optional(String) })); is(folder_at, left_out.GetFolder)
-	local installed, commands_in, architecture = sys.installed, sys.commands, sys.cpu_architecture
+	local installed, commands_in, architecture = sys.installed_programs, sys.create_command_runner, sys.cpu_architecture
 	if not installed or not commands_in or not architecture then return nil end
 	local tools = { now_ms = sys.now_ms, schedule = sys.schedule } --: is(tools, results.EventLoop)
-	local lookup = { find_installed = function(name) return installs.find_path(installed, name) end, is_file_there = function(path) return sys.files.find_file_type(path) == "file" end, for_processor = architecture } --: is(lookup, server_entry.StartLookup)
-	local confined, confiner = nil, nil --: is(confined, Optional(running.Commands)); is(confiner, Optional(String))
+	local lookup = { find_installed = function(name) return installs.find_program_path(installed, name) end, is_file_there = function(path) return sys.files.find_file_type(path) == "file" end, for_processor = architecture } --: is(lookup, server_entry.StartLookup)
+	local confined, confiner = nil, nil --: is(confined, Optional(running.ProgramOpener)); is(confiner, Optional(String))
 	local function commands_now()
-		--: returns(Optional(running.Commands))
-		local path = installs.find_path(installed, "bwrap")
+		--: returns(Optional(running.ProgramOpener))
+		local path = installs.find_program_path(installed, "bwrap")
 		if not path then return nil end
 		if path ~= confiner then confined, confiner = commands_in(path), path end
 		return confined
@@ -104,9 +104,9 @@ return function(sys, settings, shipped, path_of, folder_at)
 			if not program then return nil, entry.people_name .. " isn't installed" end
 			if before then before.close(function() end) end
 			local list = {} --: is(list, List(words.Argument))
-			for i, one in ipairs(start.start_words) do list[i] = words.raw(one) end
+			for i, one in ipairs(start.start_words) do list[i] = words.create_raw_argument(one) end
 			local limit = sys.get_max_watched_folders()
-			local new = lsp.helper({ event_loop = tools, server_name = entry.people_name, program = program, call = words.call(program.name, {}, list), folder = folder_at(root), folder_capability = commands.create_path_capability(root, "read"), work = nil,
+			local new = lsp.helper({ event_loop = tools, server_name = entry.people_name, program = program, call = words.create_call(program.name, {}, list), folder = folder_at(root), folder_capability = commands.create_path_capability(root, "read"), work = nil,
 				languages = entry.language_ids, patience_ms = PATIENCE_MS, most_memory_bytes = most_bytes, follow_files = followed_files({ now_ms = sys.now_ms, unix_time = sys.unix_time, schedule = sys.schedule }, folder_at,
 					root, sys.files.find_file_type, limit and math.min(MOST_FOLLOWED, math.floor(limit * SHARE)) or MOST_FOLLOWED), on_refresh_needed = function() each_open(function(one) one.field_helps:ask_again(own) end) end })
 			made, made_for = new, id

@@ -220,7 +220,7 @@ class HelpedField {
 		}
 		this.#checking = ask(({ list_problems }) => list_problems({ name, text }, (result) => {
 			if (text !== this.#text) return;
-			if (result.discriminator === "not now") return this.#check_soon(result.again_in_ms ?? 1000);
+			if (result.discriminator === "not now") return this.#check_soon(result.retry_after_ms ?? 1000);
 			if (result.discriminator !== "done") return;
 			this.#found = this.#found_of(text, result.value.problems);
 			this.#found_in = text;

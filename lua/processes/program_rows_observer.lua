@@ -5,7 +5,7 @@ local call_observer = require("call_observer")
 local property = require("search.property")
 local property_observer = require("search.property_observer")
 
---: Place = OneOf("Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read")
+--: Place = OneOf("TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read")
 --: Row = { key = String, name = String, properties = List(property_observer.Property), pause = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), go_on = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), ask_to_end = Function({ results.ResultCallback(results.NoValue) }, { results.Operation }), end_now = Function({ results.ResultCallback(results.NoValue) }, { results.Operation }) }
 --: Changes = { rows = List(Row), gone = List(String) }
 --: Row_pause = { does = "program_rows.Row.pause", on = Row, result = Optional(results.Result(results.NoValue)) }
@@ -14,8 +14,8 @@ local property_observer = require("search.property_observer")
 --: Row_end_now = { does = "program_rows.Row.end_now", on = Row, result = Optional(results.Result(results.NoValue)) }
 --: Listing_list = { does = "program_rows.Listing.list", on = program_rows.Listing, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Row))) }
 --: Listing_find_one = { does = "program_rows.Listing.find_one", on = program_rows.Listing, given = String, result = Optional(results.Result(Optional(Row))) }
---: Listing_follow_changes = { does = "program_rows.Listing.follow_changes", on = program_rows.Listing, heard = Optional(call_observer.SubscriptionEvent(Changes)) }
---: Call = OneOf(Row_pause, Row_go_on, Row_ask_to_end, Row_end_now, Listing_list, Listing_find_one, Listing_follow_changes, property_observer.Call)
+--: Listing_subscribe_to_changes = { does = "program_rows.Listing.subscribe_to_changes", on = program_rows.Listing, heard = Optional(call_observer.SubscriptionEvent(Changes)) }
+--: Call = OneOf(Row_pause, Row_go_on, Row_ask_to_end, Row_end_now, Listing_list, Listing_find_one, Listing_subscribe_to_changes, property_observer.Call)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Row = Optional(Function({ Row }, {})), Listing = Optional(Function({ program_rows.Listing }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})) }
 
@@ -55,8 +55,8 @@ function kinds.Row(watcher)
 	local function create_observed_value(value)
 		--: is(value, program_rows.Row)
 		--: returns(Row)
-		local own = { key = value.key, name = value.name, properties = call_observer.list(kind_property_Property(watcher)).create_observed_value(value.properties), pause = value.pause, go_on = value.go_on, ask_to_end = value.ask_to_end, end_now = value.end_now } --: is(own, Row)
-		if keeps(watcher, "Text.text") then Row_whole[own] = value end
+		local own = { key = value.key, name = value.name, properties = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.properties), pause = value.pause, go_on = value.go_on, ask_to_end = value.ask_to_end, end_now = value.end_now } --: is(own, Row)
+		if keeps(watcher, "TextProperty.text") then Row_whole[own] = value end
 		return own
 	end
 	local function unwrap(value)
@@ -77,19 +77,19 @@ function kinds.Row(watcher)
 			key = value.key,
 			name = value.name,
 			properties = value.properties,
-			pause = own_pause and call_observer.wrap_async_function(own_pause, call_observer.no_value, watcher.began, function(result)
+			pause = own_pause and call_observer.wrap_async_function(own_pause, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "program_rows.Row.pause", on = on(), result = result } --: is(call, Row_pause)
 				return call
 			end) or nil,
-			go_on = own_go_on and call_observer.wrap_async_function(own_go_on, call_observer.no_value, watcher.began, function(result)
+			go_on = own_go_on and call_observer.wrap_async_function(own_go_on, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "program_rows.Row.go_on", on = on(), result = result } --: is(call, Row_go_on)
 				return call
 			end) or nil,
-			ask_to_end = call_observer.wrap_async_function(own_ask_to_end, call_observer.no_value, watcher.began, function(result)
+			ask_to_end = call_observer.wrap_async_function(own_ask_to_end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "program_rows.Row.ask_to_end", on = on(), result = result } --: is(call, Row_ask_to_end)
 				return call
 			end),
-			end_now = call_observer.wrap_async_function(own_end_now, call_observer.no_value, watcher.began, function(result)
+			end_now = call_observer.wrap_async_function(own_end_now, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "program_rows.Row.end_now", on = on(), result = result } --: is(call, Row_end_now)
 				return call
 			end),
@@ -103,7 +103,7 @@ end
 function texts.Row(value)
 	--: is(value, Row)
 	--: returns(String)
-	return call_observer.fields("Row", call_observer.field("key", call_observer.quoted(value.key)) .. call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("properties", call_observer.list_text(property_observer.texts.Property)(value.properties)))
+	return call_observer.format_record("Row", call_observer.format_field("key", call_observer.quote_text(value.key)) .. call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("properties", call_observer.create_list_formatter(property_observer.texts.Property)(value.properties)))
 end
 function walks.Row(value, visitor)
 	--: is(value, Row)
@@ -119,19 +119,19 @@ function kinds.Changes(watcher)
 	local function create_observed_value(value)
 		--: is(value, program_rows.Changes)
 		--: returns(Changes)
-		local own = { rows = call_observer.list(kinds.Row(watcher)).create_observed_value(value.rows), gone = value.gone } --: is(own, Changes)
+		local own = { rows = call_observer.create_list_wrapper(kinds.Row(watcher)).create_observed_value(value.rows), gone = value.gone } --: is(own, Changes)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, program_rows.Changes)
 		--: returns(program_rows.Changes)
-		return { rows = call_observer.list(kinds.Row(watcher)).unwrap(value.rows), gone = value.gone }
+		return { rows = call_observer.create_list_wrapper(kinds.Row(watcher)).unwrap(value.rows), gone = value.gone }
 	end
 	local function wrap(value)
 		--: is(value, program_rows.Changes)
 		--: returns(program_rows.Changes)
 		return {
-			rows = call_observer.list(kinds.Row(watcher)).wrap(value.rows),
+			rows = call_observer.create_list_wrapper(kinds.Row(watcher)).wrap(value.rows),
 			gone = value.gone,
 		}
 	end
@@ -140,7 +140,7 @@ end
 function texts.Changes(value)
 	--: is(value, Changes)
 	--: returns(String)
-	return call_observer.fields("Changes", call_observer.field("rows", call_observer.list_text(texts.Row)(value.rows)) .. call_observer.field("gone", call_observer.list_text(call_observer.quoted)(value.gone)))
+	return call_observer.format_record("Changes", call_observer.format_field("rows", call_observer.create_list_formatter(texts.Row)(value.rows)) .. call_observer.format_field("gone", call_observer.create_list_formatter(call_observer.quote_text)(value.gone)))
 end
 function walks.Changes(value, visitor)
 	--: is(value, Changes)
@@ -162,7 +162,7 @@ function kinds.Listing(watcher)
 		--: returns(program_rows.Listing)
 		local own_list = value.list
 		local own_find_one = value.find_one
-		local own_follow_changes = value.follow_changes
+		local own_subscribe_to_changes = value.subscribe_to_changes
 		local kept = {} --: is(kept, List(program_rows.Listing))
 		local function on() return kept[1] or value end
 		local wrapped = {
@@ -171,14 +171,14 @@ function kinds.Listing(watcher)
 				return call
 			end, 1),
 			find_one = function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text.unwrap(given), own_told) end, call_observer.optional(kinds.Row(watcher)), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text_wrapper.unwrap(given), own_told) end, call_observer.create_optional_wrapper(kinds.Row(watcher)), watcher.began, function(result)
 				local call = { does = "program_rows.Listing.find_one", on = on(), given = given_noted, result = result } --: is(call, Listing_find_one)
 				return call
 			end)(told)
 		end,
-			follow_changes = own_follow_changes and call_observer.observe_subscription(own_follow_changes, kinds.Changes(watcher), watcher.began, function(heard)
-				local call = { does = "program_rows.Listing.follow_changes", on = on(), heard = heard } --: is(call, Listing_follow_changes)
+			subscribe_to_changes = own_subscribe_to_changes and call_observer.observe_subscription(own_subscribe_to_changes, kinds.Changes(watcher), watcher.began, function(heard)
+				local call = { does = "program_rows.Listing.subscribe_to_changes", on = on(), heard = heard } --: is(call, Listing_subscribe_to_changes)
 				return call
 			end) or nil,
 		} --: is(wrapped, program_rows.Listing)
@@ -237,13 +237,13 @@ function M.visit(call, visitor)
 		walks.Row(call.on, visitor)
 	elseif call.does == "program_rows.Listing.list" then
 		walks.Listing(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_some(walks.Row))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_list_page(walks.Row))(call.result, visitor)
 	elseif call.does == "program_rows.Listing.find_one" then
 		walks.Listing(call.on, visitor)
 		call_observer.walk_result(call_observer.walk_optional(walks.Row))(call.result, visitor)
 	else
 		walks.Listing(call.on, visitor)
-		call_observer.walk_heard(walks.Changes)(call.heard, visitor)
+		call_observer.walk_subscription_event(walks.Changes)(call.heard, visitor)
 	end
 end
 
@@ -253,19 +253,19 @@ function M.to_text(call)
 	if call.does == "property.UnreadText.read" then
 		return property_observer.to_text(call)
 	elseif call.does == "program_rows.Row.pause" then
-		return texts.Row(call.on) .. ": pause()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Row(call.on) .. ": pause()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "program_rows.Row.go_on" then
-		return texts.Row(call.on) .. ": go_on()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Row(call.on) .. ": go_on()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "program_rows.Row.ask_to_end" then
-		return texts.Row(call.on) .. ": ask_to_end()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Row(call.on) .. ": ask_to_end()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "program_rows.Row.end_now" then
-		return texts.Row(call.on) .. ": end_now()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Row(call.on) .. ": end_now()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "program_rows.Listing.list" then
-		return texts.Listing(call.on) .. ": list(part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Row))(call.result)
+		return texts.Listing(call.on) .. ": list(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Row))(call.result)
 	elseif call.does == "program_rows.Listing.find_one" then
-		return texts.Listing(call.on) .. ": find_one(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(call_observer.optional_text(texts.Row))(call.result)
+		return texts.Listing(call.on) .. ": find_one(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Row))(call.result)
 	else
-		return texts.Listing(call.on) .. ": follow_changes()" .. call_observer.heard_text(texts.Changes)(call.heard)
+		return texts.Listing(call.on) .. ": subscribe_to_changes()" .. call_observer.create_subscription_event_formatter(texts.Changes)(call.heard)
 	end
 end
 

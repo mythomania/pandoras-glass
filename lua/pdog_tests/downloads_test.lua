@@ -64,7 +64,7 @@ local function names(own)
 end
 local function follow(world, download)
 	local own = { states = {} }
-	own.running = download.follow({ started = function() end, interrupted = function() end, on_event = function(state) own.states[#own.states + 1], own.now = state, state end })
+	own.running = download.follow({ on_started = function() end, on_interrupted = function() end, on_event = function(state) own.states[#own.states + 1], own.now = state, state end })
 	return own
 end
 local function until_(world, own, is)

@@ -21,15 +21,15 @@ return function(programs)
 		local fields = lines[name] or programs.fail("data/built_from_source/sources.txt has no " .. name)
 		local version, sum, url = fields[2], fields[3], fields[4]
 		local file = folder .. "/" .. url:match("[^/]*$")
-		programs.must({ "curl", "-fsSL", "-o", file, url })
+		programs.run_or_fail({ "curl", "-fsSL", "-o", file, url })
 		local actual = programs.sha256(file)
 		if actual ~= sum then programs.fail(name .. " " .. version .. " checksum mismatch: " .. actual) end
 		return file
 	end
 	function M.fetch(name, folder)
 		local file = M.download(name, folder)
-		local top = programs.must({ "tar", "-tf", file }, { output = "text" }):match("^[^/\n]*")
-		programs.must({ "tar", "-xf", file, "-C", folder })
+		local top = programs.run_or_fail({ "tar", "-tf", file }, { output = "text" }):match("^[^/\n]*")
+		programs.run_or_fail({ "tar", "-xf", file, "-C", folder })
 		return folder .. "/" .. top
 	end
 	return M

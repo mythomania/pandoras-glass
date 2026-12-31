@@ -1,10 +1,10 @@
--- Folders on other machines (folders.remote): how `ssh` is started here, and how its questions reach the person.
+-- Folders on other machines (folders.remote_folders): how `ssh` is started here, and how its questions reach the person.
 --
 --   remote({ sys, root, state, log, confirm, changed, settings, again }) -> { place, remote, places, saved, close }
 --     settings(): pdog.settings', once there are any, for the saved places. again(server): as pdog.remote_locations'. places: the pdog.remote_locations Places, saved(): the saved places; both nil without ssh
 --     root: where the program's files are. state: the app's own folder, where `ssh` finds the app to ask through it. confirm(asked): pdog.confirmation_dialog's, in a window
---     changed(server): as folders.remote's
---     place(address, told): pdog.local_opener's. remote: the folders.remote Remote. close(): ends every login
+--     changed(server): as folders.remote_folders's
+--     place(address, told): pdog.local_opener's. remote: the folders.remote_folders Remote. close(): ends every login
 --
 -- `ssh` gets the app's environment, so the person's agent (SSH_AUTH_SOCK) and home are the ones their terminal has, and SSH_ASKPASS with SSH_ASKPASS_REQUIRE=force (ssh(1)), so that every
 -- question comes to bin/pdog-askpass, which asks here. Nothing that is typed is kept: `ssh` gets it and the window is gone.
@@ -15,7 +15,7 @@ local folders = require("folders.folder")
 local installed = require("commands.installed_programs")
 local questions = require("folders.ssh_prompts")
 local remote_places = require("pdog.remote_locations")
-local remotes = require("folders.remote")
+local remotes = require("folders.remote_folders")
 local results = require("results")
 local sftp = require("net.sftp")
 
@@ -26,7 +26,7 @@ local LEFT_OUT = { XDG_ACTIVATION_TOKEN = true, DESKTOP_STARTUP_ID = true, SSH_A
 -- remote, places, saved: nil where no server can be reached
 --: Remote = {
 --:   place = Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation }),
---:   remote = Optional(remotes.Remote),
+--:   remote = Optional(remotes.RemoteFolders),
 --:   places = Optional(remote_places.Places),
 --:   saved = Optional(Function({}, { List(remote_places.Saved) })),
 --:   close = Function({}, {}),
@@ -46,8 +46,8 @@ return function(o)
 	--: is(o, Options)
 	local sys = o.sys
 	local tools = { now_ms = sys.now_ms, unix_time = sys.unix_time, schedule = sys.schedule, random = sys.random } --: is(tools, remotes.RemoteFoldersDependencies)
-	local ssh = sys.installed and installed.find_path(sys.installed, "ssh")
-	local network, answering, list_environment = sys.network, sys.answering, sys.list_environment
+	local ssh = sys.installed_programs and installed.find_program_path(sys.installed_programs, "ssh")
+	local network, answering, list_environment = sys.network, sys.serve_requests, sys.list_environment
 	if not ssh or not network or not answering or not list_environment then
 		local why = results.failed("Folders on servers need the program “ssh”, which isn't installed.")
 		local nothing = { place = function(_, told)
@@ -58,21 +58,21 @@ return function(o)
 	end
 	local environment = {} --: is(environment, List(String))
 	for _, one in ipairs(list_environment()) do if not LEFT_OUT[one:match("^[^=]*") or ""] then environment[#environment + 1] = one end end
-	local remote = nil --: is(remote, Optional(remotes.Remote))
+	local remote = nil --: is(remote, Optional(remotes.RemoteFolders))
 	-- How often each question was asked for a login, to say that an answer was wrong. Forgotten once the machine answers.
 	local asked_before = {} --: is(asked_before, Map(String, Number))
 	local socket_path = o.state .. "/askpass.socket"
 	local stop, trouble = answering(socket_path, function(line, waiter)
 		local token, kind, hex = line:match("^(%x+) (%a+) (%x*)$")
-		local server = token and remote and remote.server_of_token(token)
+		local server = token and remote and remote.find_server_by_token(token)
 		if not server or not kind or not hex then return waiter.send_response("1\n") end
 		local text = hex:gsub("%x%x", function(two) return string.char(tonumber(two, 16) or 0) end)
 		local key = server .. "\0" .. text
 		local times = asked_before[key] or 0
 		asked_before[key] = times + 1
-		local question = questions.read(kind, text, server:match("([^@]*)$") or server, times)
-		local label, answer = question.field, nil --: is(answer, Optional(String))
-		local asked = { question = question.title, description = question.description, yes = question.yes, field = label and { label = label, is_password = question.is_hidden } or nil,
+		local question = questions.prompt_from_ssh(kind, text, server:match("([^@]*)$") or server, times)
+		local label, answer = question.input_label, nil --: is(answer, Optional(String))
+		local asked = { question = question.title, description = question.description, yes = question.confirm_button_label, field = label and { label = label, is_password = question.is_hidden } or nil,
 			typed = function(typed) answer = question.response_from_input(typed) end,
 			run = function() waiter.send_response("0\n" .. (answer or question.response_from_input(""))) end,
 			-- After run() this does nothing, as an answer is sent once.
@@ -80,10 +80,10 @@ return function(o)
 		o.confirm(asked)
 	end)
 	if not stop then o.log("Can't ask for passwords of servers: " .. tostring(trouble)) end
-	local made = remotes.new({ dependencies = tools, read = sftp.service(assert((sys.files.read_file(o.root .. "/data/net/sftp.packets")))), on_server_state_changed = function(server)
-		if remote and remote.state(server).discriminator == "there" then for key in pairs(asked_before) do if key:sub(1, #server + 1) == server .. "\0" then asked_before[key] = nil end end end
+	local made = remotes.new({ dependencies = tools, protocol_description = sftp.service(assert((sys.files.read_file(o.root .. "/data/net/sftp.packets")))), on_server_state_changed = function(server)
+		if remote and remote.get_server_state(server).discriminator == "there" then for key in pairs(asked_before) do if key:sub(1, #server + 1) == server .. "\0" then asked_before[key] = nil end end end
 		o.changed(server)
-	end, program = function(arguments, token)
+	end, create_ssh_connector = function(arguments, token)
 		local all = {} --: is(all, List(String))
 		for i, one in ipairs(environment) do all[i] = one end
 		local given = arguments
@@ -109,7 +109,7 @@ return function(o)
 	local places = remote_places({ remote = made, saved = saved, again = o.again,
 		save = function(name, address) return o.settings().change({ o.settings().now().saved_servers.get_table(name).address.create_change(address) }) end,
 		forget = function(name) return o.settings().change({ o.settings().now().saved_servers.create_remove_change(name) }) end })
-	local made = { place = made.open, remote = made, places = places, saved = saved, close = function()
+	local made = { place = made.open_remote_folder, remote = made, places = places, saved = saved, close = function()
 		made.close()
 		if stop then stop() end
 	end } --: is(made, Remote)

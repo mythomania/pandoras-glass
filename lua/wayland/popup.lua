@@ -173,13 +173,13 @@ function Popups:open_attached(place, subcompositor)
 	--: returns(Popup)
 	local shared, tell, on = self.shared, self.tell, self.surface
 	local conn = shared.conn
-	local surface = surfaces(shared, logical(place.w, on.scale), logical(place.h, on.scale), on.scale, place.translucent or false)
+	local surface = surfaces(shared, logical(place.w, on.scale), logical(place.h, on.scale), on.scale, place.is_translucent or false)
 	local id = conn:new_id()
 	conn:send(subcompositor, 1, u32(id) .. u32(surface.id) .. u32(on.id)) -- get_subsurface
 	conn:send(id, 5) -- set_desync
 	local popup = setmetatable({ popups = self, parent = nil, surface = surface, xdg_surface = nil, id = id,
 		place = place, grab = false, w = surface.w, h = surface.h, scale = surface.scale, x = 0, y = 0, configured = true,
-		closed = false, pending = nil, later = nil, short = nil, around = NONE, margin = NONE, told_w = nil, told_h = nil, told_after = 0, blurred = nil,
+		is_popup_closed = false, pending = nil, later = nil, short = nil, around = NONE, margin = NONE, told_w = nil, told_h = nil, told_after = 0, blurred = nil,
 		asked = 0, answering = nil, answered = 0, is_attached = true, at_x = nil, at_y = nil }, Popup)
 	surface:adopt(function(what)
 		popup.w, popup.h, popup.scale = surface.w, surface.h, surface.scale
@@ -203,7 +203,7 @@ function Popups:open(parent, place)
 	local shared, tell = self.shared, self.tell
 	local conn, on = shared.conn, parent and parent.surface or self.surface
 	if conn.dead then return nil, conn.dead end
-	if parent and parent.closed then return nil, "the popup that it belongs to is closed" end
+	if parent and parent.is_popup_closed then return nil, "the popup that it belongs to is closed" end
 	if parent and parent.is_attached then return nil, "a part of the window has no popups" end
 	if not on.shown_w then return nil, "what it belongs to isn't shown yet" end
 	local subcompositor = self.subcompositor
@@ -222,7 +222,7 @@ function Popups:open(parent, place)
 	local positioner, is_cut = self:positioner(on, parent and parent.around or NONE, place)
 	local around = logical_margin(place.margin, on.scale)
 	local surface = surfaces(shared, logical(place.w, on.scale) + around.left + around.right,
-		logical(place.h, on.scale) + around.top + around.bottom, on.scale, place.translucent or place.margin ~= nil)
+		logical(place.h, on.scale) + around.top + around.bottom, on.scale, place.is_translucent or place.margin ~= nil)
 	local xdg_surface = conn:new_id()
 	conn:send(self.wm.id, 2, u32(xdg_surface) .. u32(surface.id)) -- get_xdg_surface
 	local id = conn:new_id()
@@ -236,7 +236,7 @@ function Popups:open(parent, place)
 	-- was last sent; told_after: the place's room_after then. short: a place that didn't fit in what the parent showed.
 	local popup = setmetatable({ popups = self, parent = parent, surface = surface, xdg_surface = xdg_surface, id = id,
 		place = place, grab = place.grab or false, w = surface.w, h = surface.h, scale = surface.scale, x = 0, y = 0, configured = false,
-		closed = false, pending = nil, later = nil, short = is_cut and place or nil, around = around, margin = NONE, told_w = nil, told_h = nil, told_after = 0, blurred = nil,
+		is_popup_closed = false, pending = nil, later = nil, short = is_cut and place or nil, around = around, margin = NONE, told_w = nil, told_h = nil, told_after = 0, blurred = nil,
 		asked = 0, answering = nil, answered = 0, is_attached = false, at_x = nil, at_y = nil }, Popup)
 	-- asked: the token of the last reposition. answering: the one whose position comes with the next configure. answered: the one that x and y answer.
 	-- is_attached: it's a part of the window (open_attached), and id is its wl_subsurface. at_x, at_y: the position that was sent for it last.
@@ -341,7 +341,7 @@ function Popups:run(now)
 	local is_recheck = self.left == 0 and not self.is_carried
 	local is_hindered, asks = false, false
 	for _, p in ipairs(self.list) do
-		if not p.parent and not p.closed and p.surface.shown_w and p:move(p.place) then
+		if not p.parent and not p.is_popup_closed and p.surface.shown_w and p:move(p.place) then
 			local around = p.around
 			local x, y = unhindered(p.place, p.surface.logical_w - around.left - around.right, p.surface.logical_h - around.top - around.bottom, self.surface.scale)
 			-- The compositor works with whole pixels.
@@ -413,7 +413,7 @@ end
 function Popup:tell_margin()
 	local surface, around, shared = self.surface, self.around, self.popups.shared
 	local w, h, conn = surface.logical_w, surface.logical_h, shared.conn
-	local after = math.floor((self.place.room_after or 0) / surface.scale)
+	local after = math.floor((self.place.reserved_right_px or 0) / surface.scale)
 	local passes = self.place.is_pointer_transparent
 	if around == NONE and after == 0 and self.told_after == 0 and not passes or w == self.told_w and h == self.told_h and after == self.told_after then return end
 	self.told_w, self.told_h, self.told_after = w, h, after
@@ -436,7 +436,7 @@ function Popup:get_position()
 	return x * scale, y * scale
 end
 
-function Popup:ready() return self.configured and not self.closed and self.surface:ready() end
+function Popup:can_draw_frame() return self.configured and not self.is_popup_closed and self.surface:ready() end
 
 function Popup:is_placed()
 	--: returns(Boolean)
@@ -447,16 +447,16 @@ function Popup:present_frame(list, changed)
 	--: is(list, lists.DisplayList)
 	--: is(changed, List(region.Rect))
 	--: returns()
-	if self.configured and not self.closed then self.surface:show(list, changed) end
+	if self.configured and not self.is_popup_closed then self.surface:show(list, changed) end
 end
 
 -- What is over the window is drawn with its effects by the window itself (backdrop.backdrop_renderer).
-function Popup:blur(parts)
+function Popup:set_background_blur(parts)
 	--: is(parts, List(popups.RoundedRect))
 	--: returns(Boolean)
 	local all, surface = self.popups, self.surface
 	local of_window = all.blurred
-	if self.closed or not of_window or not self.blurred and (#parts == 0 or not of_window.can) then return false end
+	if self.is_popup_closed or not of_window or not self.blurred and (#parts == 0 or not of_window.can) then return false end
 	local own = self.blurred or of_window:another() --: is(own, blurs.Blur)
 	self.blurred = own
 	local x, y = self:offset()
@@ -507,7 +507,7 @@ function Popup:move(place)
 	--: returns(Boolean)
 	local popups, parent = self.popups, self.parent
 	self.place = place
-	if self.closed then return false end
+	if self.is_popup_closed then return false end
 	if self.is_attached then
 		if self:settle() then popups.surface:commit() end
 		return true
@@ -531,14 +531,14 @@ end
 function Popup:finish(told)
 	--: is(told, Boolean)
 	--: returns()
-	if self.closed then return end
+	if self.is_popup_closed then return end
 	local popups = self.popups
 	local list, conn = popups.list, popups.shared.conn
 	for i = #list, 1, -1 do
 		local p = list[i]
 		if p and p.parent == self then p:finish(told) end
 	end
-	self.closed = true
+	self.is_popup_closed = true
 	for i, p in ipairs(list) do
 		if p == self then
 			table.remove(list, i)

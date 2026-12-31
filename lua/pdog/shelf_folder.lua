@@ -84,8 +84,8 @@ function M.new(o)
 		--: is(item, Item); is(told, Function({ folders.Entry }, {}))
 		--: returns()
 		local path, at = item.path, item.at
-		local function is_same_place(other)
-			--: is(other, folders.PlacedFile)
+		local function has_same_path(other)
+			--: is(other, folders.FileEntry)
 			--: returns(Boolean)
 			return other.name == item.name
 		end
@@ -93,7 +93,7 @@ function M.new(o)
 		if at then return o.find(at, function() told(link_to(item, at)) end) end
 		if not path then
 			local copy = item.copy
-			return told({ discriminator = "file", entity_tag = copy.id .. " " .. ("%.0f"):format(copy.copied_at_unix_seconds), name = item.name, file = history_folder.file(copy, tools), is_same_place = is_same_place })
+			return told({ discriminator = "file", entity_tag = copy.id .. " " .. ("%.0f"):format(copy.copied_at_unix_seconds), name = item.name, file = history_folder.file(copy, tools), has_same_path = has_same_path })
 		end
 		local place, name = path:match("^(.*)/([^/]+)/*$")
 		if not place or not name then return told(link_to(item, path)) end
@@ -101,10 +101,10 @@ function M.new(o)
 			local one = found.discriminator == "done" and found.value or nil
 			if not one then return told(link_to(item, path)) end
 			-- Without the functions that rename or move it: those go by its own address (pdog.shelf).
-			if one.discriminator == "file" then return told({ discriminator = "file", entity_tag = one.entity_tag, name = item.name, file = one.file, is_same_place = is_same_place }) end
+			if one.discriminator == "file" then return told({ discriminator = "file", entity_tag = one.entity_tag, name = item.name, file = one.file, has_same_path = has_same_path }) end
 			if one.discriminator == "folder" then
 				local folder = one
-				return told(folders.subfolder(item.name, folder, { changed_at_unix_seconds = folder.changed_at_unix_seconds, entity_tag = folder.entity_tag, is_same_as = folder.is_same_as, is_same_place = function(other) return other.name == item.name end }))
+				return told(folders.subfolder_from_folder(item.name, folder, { changed_at_unix_seconds = folder.changed_at_unix_seconds, entity_tag = folder.entity_tag, is_same_as = folder.is_same_as, has_same_path = function(other) return other.name == item.name end }))
 			end
 			if one.discriminator == "link" then return told({ discriminator = "link", entity_tag = one.entity_tag, name = item.name, link_target = one.link_target:sub(1, 1) == "/" and one.link_target or place .. "/" .. one.link_target }) end
 			told({ discriminator = "other", entity_tag = one.entity_tag, name = item.name })
@@ -170,7 +170,7 @@ function M.new(o)
 			end
 			if by_name[name] then look() else read(look) end
 		end, told)
-	end, follow_changes = function(follower)
+	end, subscribe_to_changes = function(follower)
 		local is_over = false
 		-- The folders that the files are in, by path.
 		local running = {} --: is(running, Map(String, results.Operation))
@@ -188,8 +188,8 @@ function M.new(o)
 			end
 			for place in pairs(wanted) do
 				if running[place] then continue end
-				local ask = o.folder_at(place == "" and "/" or place).follow_changes
-				running[place] = ask and ask({ started = function() end, interrupted = function() end, on_event = function(name)
+				local ask = o.folder_at(place == "" and "/" or place).subscribe_to_changes
+				running[place] = ask and ask({ on_started = function() end, on_interrupted = function() end, on_event = function(name)
 					for _, item in ipairs(items) do if not is_over and item.path == place .. "/" .. name then follower.on_event(item.name) end end
 				end }) or nil
 			end
@@ -197,13 +197,13 @@ function M.new(o)
 		local stop = follow(function()
 			if is_over then return end
 			watch()
-			follower.interrupted("what is on the shelf has changed")
-			follower.started({ can_have_missed_events = true })
+			follower.on_interrupted("what is on the shelf has changed")
+			follower.on_started({ can_have_missed_events = true })
 		end)
 		read(function()
 			if is_over then return end
 			watch()
-			tools.schedule(function() if not is_over then follower.started({ can_have_missed_events = false }) end end, tools.now_ms())
+			tools.schedule(function() if not is_over then follower.on_started({ can_have_missed_events = false }) end end, tools.now_ms())
 		end)
 		return { cancel = function()
 			is_over = true

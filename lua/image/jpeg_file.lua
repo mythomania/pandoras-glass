@@ -3,7 +3,7 @@
 --
 --   jpeg_file(memory) -> write; memory: bind.memory
 --   write(image, pause) -> the bytes of the file. image: { px, w, h } as draw.png_file takes it; it can't be transparent. pause (optional): called every few ms, as
---     sandbox.lua's in_pieces has it
+--     sandbox.lua's create_step_function has it
 local bit = require("bit")
 local memories = require("bind.memory")
 local blocks_of = require("image.jpeg_blocks")

@@ -92,7 +92,7 @@ function M.new(files, random, view, in_memory)
 		local function mark()
 			--: returns(String)
 			local hash = require("web.hash")
-			known = known or "-" .. hash.hex(hash.sha256(path)):sub(1, 16)
+			known = known or "-" .. hash.hex_from_bytes(hash.sha256(path)):sub(1, 16)
 			return known
 		end
 		local function possible()

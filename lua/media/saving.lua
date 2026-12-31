@@ -120,7 +120,7 @@ function M.search(quality, encode, judge, told)
 	--: is(best, Optional(String))
 	local function go_on()
 		--: returns()
-		if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+		if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 		if low > high then
 			return told(best and results.success(best) or results.failed(quality.discriminator == "at most" and "it can't be made as small as this" or "this format can't be as alike as this"))
 		end
@@ -132,7 +132,7 @@ function M.search(quality, encode, judge, told)
 				if #content <= quality.bytes then best, low = content, percent + 1 else high = percent - 1 end
 				return go_on()
 			end
-			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			local least = quality.similarity
 			steps.set_current_operation(judge(content, function(judged)
 				if judged.discriminator ~= "done" then return told(judged) end

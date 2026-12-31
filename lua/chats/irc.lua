@@ -30,7 +30,7 @@ return function(options)
 	local is_in, is_followed = false, false
 	local followers = {}
 	-- has_missed: whether it heard before the channel was left
-	--: Hearer = { follower = results.Follower(chats.Happening), has_missed = Boolean, has_begun = Boolean }
+	--: Hearer = { follower = results.EventListener(chats.Happening), has_missed = Boolean, has_begun = Boolean }
 	--: is(followers, Set(Hearer))
 	local function each(tell)
 		--: is(tell, Function({ Hearer }, {}))
@@ -60,7 +60,7 @@ return function(options)
 		is_in = false
 		each(function(one)
 			one.has_missed = one.has_begun
-			one.follower.interrupted(why)
+			one.follower.on_interrupted(why)
 		end)
 	end
 	local function begin(one)
@@ -68,7 +68,7 @@ return function(options)
 		--: returns()
 		local has_missed = one.has_missed
 		one.has_begun, one.has_missed = true, false
-		one.follower.started({ can_have_missed_events = has_missed })
+		one.follower.on_started({ can_have_missed_events = has_missed })
 	end
 	local join
 	local function heard(happening)
@@ -166,8 +166,8 @@ return function(options)
 			return steps.operation
 		end,
 		follow_messages = function(follower)
-			--: is(follower, results.Follower(chats.Happening))
-			local own = { follower = results.steady(follower), has_missed = false, has_begun = false }
+			--: is(follower, results.EventListener(chats.Happening))
+			local own = { follower = results.create_deduplicating_listener(follower), has_missed = false, has_begun = false }
 			--: is(own, Hearer)
 			tools.schedule(function()
 				if not followers[own] then return end

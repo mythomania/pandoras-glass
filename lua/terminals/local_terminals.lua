@@ -51,7 +51,7 @@ function M.new(options)
 	--: returns(terminal.Terminals, Function({}, {}))
 	local tools = options.event_loop
 	local all, listening, ends = {}, {}, {}
-	--: is(all, List(Terminal)); is(listening, List(results.Follower(List(Terminal)))); is(ends, List(Function({}, {})))
+	--: is(all, List(Terminal)); is(listening, List(results.EventListener(List(Terminal)))); is(ends, List(Function({}, {})))
 
 	local function listed()
 		--: returns(List(Terminal))
@@ -62,7 +62,7 @@ function M.new(options)
 	end
 	local function tell_list()
 		local now = {}
-		--: is(now, List(results.Follower(List(Terminal))))
+		--: is(now, List(results.EventListener(List(Terminal))))
 		for i, one in ipairs(listening) do now[i] = one end
 		for _, one in ipairs(now) do one.on_event(listed()) end
 		if options.on_terminal_count_changed then options.on_terminal_count_changed(#all) end
@@ -118,7 +118,7 @@ function M.new(options)
 			tools.schedule(function()
 				if is_stopped then return end
 				listening[#listening + 1] = follower
-				follower.started({ can_have_missed_events = false })
+				follower.on_started({ can_have_missed_events = false })
 				follower.on_event(listed())
 			end, tools.now_ms())
 			return { cancel = function()

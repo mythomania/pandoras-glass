@@ -1,5 +1,5 @@
 // The page's side of the line to the program: what the stand-ins in handed.js read, ask and change. The messages are those
-// of docs/javascript.md, "Messages"; lua/web/page_connection.lua is the other side.
+// of docs/javascript.md, "Messages"; lua/web/shared_object_server.lua is the other side.
 import { Changes } from "./object_store/change_tracking.js";
 import { items, number, text, wrong } from "./values.js";
 /** @import { Json } from "./values.js" */

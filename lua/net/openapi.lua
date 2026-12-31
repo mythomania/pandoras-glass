@@ -355,7 +355,7 @@ function M.sign(keys, secrets)
 					elseif key.discriminator == "cookie" then header = { "Cookie", key.called .. "=" .. secret }
 					elseif key.discriminator == "query" then
 						request.target = request.target .. (request.target:find("?", 1, true) and "&" or "?") .. http.escape(key.called) .. "=" .. http.escape(secret)
-					elseif key.discriminator == "basic" then header = { "Authorization", "Basic " .. hash.base64(secret) }
+					elseif key.discriminator == "basic" then header = { "Authorization", "Basic " .. hash.base64_from_bytes(secret) }
 					elseif key.discriminator == "bearer" then header = { "Authorization", "Bearer " .. secret }
 					else return nil, "it isn't known here how to use the key " .. name end
 					if header then request.headers[#request.headers + 1] = header end

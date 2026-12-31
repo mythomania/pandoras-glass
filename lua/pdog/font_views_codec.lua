@@ -1,201 +1,201 @@
--- From lua/pdog/font_views.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
-local carried = require("web.codec")
+-- From lua/pdog/font_views.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
+local codec = require("web.codec")
 local font_views = require("pdog.font_views")
 local json = require("web.json")
-local values = require("web.argument_validation")
-local weak = require("web.weak_map")
+local json_validation = require("web.json_validation")
+local weak_maps = require("web.weak_map")
 local file_codec = require("files.file_codec")
 
--- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "fe8df4c4"
+-- Changes when the types change, so that cached responses of other types aren't decoded.
+local TYPES_HASH = "55315b30"
 local M = {}
--- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local FontViews_of = weak.create() --: is(FontViews_of, weak.WeakTable(carried.Entry, font_views.FontViews))
-local FontViews_at = weak.create() --: is(FontViews_at, weak.WeakTable(font_views.FontViews, String))
+-- On the computer, the object of each registered object. In the page, the address of each object.
+local FontViews_by_registered_object = weak_maps.create() --: is(FontViews_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, font_views.FontViews))
+local FontViews_addresses = weak_maps.create() --: is(FontViews_addresses, weak_maps.WeakTable(font_views.FontViews, String))
 
 function M.Section(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(font_views.Section))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(font_views.Section))
+	local function write(value, path)
 		--: is(value, font_views.Section)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("first", carried.number.write(value.first, way .. "/first")), carried.field("count", carried.number.write(value.count, way .. "/count")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("first", codec.number.write(value.first, path .. "/first")), codec.serialize_field("count", codec.number.write(value.count, path .. "/count")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(font_views.Section)
-		local f = values.fields(value)
-		return { name = carried.text.read(f.name), first = carried.number.read(f.first), count = carried.number.read(f.count) }
+		local fields = json_validation.expect_fields(value)
+		return { name = codec.text.read(fields.name), first = codec.number.read(fields.first), count = codec.number.read(fields.count) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.ToDescribe(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(font_views.ToDescribe))
-	local function write(value, way)
+function M.ToDescribe(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(font_views.ToDescribe))
+	local function write(value, path)
 		--: is(value, font_views.ToDescribe)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("file", file_codec.File(side).write(value.file, way .. "/file")), carried.field("index", carried.number.write(value.index, way .. "/index")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("file", file_codec.File(endpoint).write(value.file, path .. "/file")), codec.serialize_field("index", codec.number.write(value.index, path .. "/index")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(font_views.ToDescribe)
-		local f = values.fields(value)
-		return { file = file_codec.File(side).read(f.file), index = carried.number.read(f.index) }
+		local fields = json_validation.expect_fields(value)
+		return { file = file_codec.File(endpoint).read(fields.file), index = codec.number.read(fields.index) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.FontDescription(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(font_views.FontDescription))
-	local function write(value, way)
+function M.FontDescription(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(font_views.FontDescription))
+	local function write(value, path)
 		--: is(value, font_views.FontDescription)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("faces", carried.number.write(value.faces, way .. "/faces")), carried.field("names", carried.list(carried.text, side).write(value.names, way .. "/names")), carried.field("face", carried.content.write(value.face, way .. "/face")), carried.field("sections", carried.list(M.Section(side), side).write(value.sections, way .. "/sections")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("faces", codec.number.write(value.faces, path .. "/faces")), codec.serialize_field("names", codec.list(codec.text, endpoint).write(value.names, path .. "/names")), codec.serialize_field("face", codec.content.write(value.face, path .. "/face")), codec.serialize_field("sections", codec.list(M.Section(endpoint), endpoint).write(value.sections, path .. "/sections")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(font_views.FontDescription)
-		local f = values.fields(value)
-		return { faces = carried.number.read(f.faces), names = carried.list(carried.text, side).read(f.names), face = carried.content.read(f.face), sections = carried.list(M.Section(side), side).read(f.sections) }
+		local fields = json_validation.expect_fields(value)
+		return { faces = codec.number.read(fields.faces), names = codec.list(codec.text, endpoint).read(fields.names), face = codec.content.read(fields.face), sections = codec.list(M.Section(endpoint), endpoint).read(fields.sections) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Codes(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(font_views.Codes))
-	local function write(value, way)
+function M.Codes(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(font_views.Codes))
+	local function write(value, path)
 		--: is(value, font_views.Codes)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("codes", carried.list(carried.number, side).write(value.codes, way .. "/codes")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("codes", codec.list(codec.number, endpoint).write(value.codes, path .. "/codes")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(font_views.Codes)
-		local f = values.fields(value)
-		return { codes = carried.list(carried.number, side).read(f.codes) }
+		local fields = json_validation.expect_fields(value)
+		return { codes = codec.list(codec.number, endpoint).read(fields.codes) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Named(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(font_views.Named))
-	local function write(value, way)
+function M.Named(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(font_views.Named))
+	local function write(value, path)
 		--: is(value, font_views.Named)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("names", carried.list(carried.text, side).write(value.names, way .. "/names")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("names", codec.list(codec.text, endpoint).write(value.names, path .. "/names")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(font_views.Named)
-		local f = values.fields(value)
-		return { names = carried.list(carried.text, side).read(f.names) }
+		local fields = json_validation.expect_fields(value)
+		return { names = codec.list(codec.text, endpoint).read(fields.names) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Letters(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(font_views.Letters))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(font_views.Letters))
+	local function write(value, path)
 		--: is(value, font_views.Letters)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("text", carried.text.write(value.text, way .. "/text")), carried.field("path", carried.text.write(value.path, way .. "/path")), carried.field("left", carried.number.write(value.left, way .. "/left")), carried.field("top", carried.number.write(value.top, way .. "/top")), carried.field("width", carried.number.write(value.width, way .. "/width")), carried.field("height", carried.number.write(value.height, way .. "/height")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("text", codec.text.write(value.text, path .. "/text")), codec.serialize_field("path", codec.text.write(value.path, path .. "/path")), codec.serialize_field("left", codec.number.write(value.left, path .. "/left")), codec.serialize_field("top", codec.number.write(value.top, path .. "/top")), codec.serialize_field("width", codec.number.write(value.width, path .. "/width")), codec.serialize_field("height", codec.number.write(value.height, path .. "/height")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(font_views.Letters)
-		local f = values.fields(value)
-		return { text = carried.text.read(f.text), path = carried.text.read(f.path), left = carried.number.read(f.left), top = carried.number.read(f.top), width = carried.number.read(f.width), height = carried.number.read(f.height) }
+		local fields = json_validation.expect_fields(value)
+		return { text = codec.text.read(fields.text), path = codec.text.read(fields.path), left = codec.number.read(fields.left), top = codec.number.read(fields.top), width = codec.number.read(fields.width), height = codec.number.read(fields.height) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.FontViews(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(font_views.FontViews))
-	local function write(value, way)
+function M.FontViews(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(font_views.FontViews))
+	local function write(value, path)
 		--: is(value, font_views.FontViews)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = FontViews_at.get(value)
-		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_describe = value.describe
-		calls["describe"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
-			local own_given = M.ToDescribe(side).read(given)
-			return carried.give(function(told) return own_describe(own_given, told) end, M.FontDescription(side), own_way, hear)
+		local address = FontViews_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local describe_function = value.describe
+		remote_methods["describe"] = { side_effects = "reads", is_immutable = true, call = function(json_value, result_path, callback)
+			local argument = M.ToDescribe(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return describe_function(argument, on_result) end, M.FontDescription(endpoint), result_path, callback)
 		end }
-		local own_names = value.names
-		calls["names"] = { side_effects = "reads", call = function(given, own_way, hear)
-			local own_given = M.Codes(side).read(given)
-			return carried.give(function(told) return own_names(own_given, told) end, M.Named(side), own_way, hear)
+		local names_function = value.names
+		remote_methods["names"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+			local argument = M.Codes(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return names_function(argument, on_result) end, M.Named(endpoint), result_path, callback)
 		end }
-		local own_letters = value.letters
-		calls["letters"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
-			local own_given = file_codec.File(side).read(given)
-			return carried.give(function(told) return own_letters(own_given, told) end, M.Letters(side), own_way, hear)
+		local letters_function = value.letters
+		remote_methods["letters"] = { side_effects = "reads", is_immutable = true, call = function(json_value, result_path, callback)
+			local argument = file_codec.File(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return letters_function(argument, on_result) end, M.Letters(endpoint), result_path, callback)
 		end }
-		local entry = side.register_object(way, "pdog.font_views.FontViews", carried.join({  }), calls)
-		FontViews_of.set(entry, value)
-		return entry.text
+		local registered_object = endpoint.register_object(path, "pdog.font_views.FontViews", codec.join_fields({  }), remote_methods)
+		FontViews_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(font_views.FontViews)
-		local f = values.fields(value)
-		local at = values.text(f.at)
-		if values.is_nil(f.can) then
-			local entry = side.find_object(at)
-			return entry and FontViews_of.get(entry) or values.wrong("FontViews")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and FontViews_by_registered_object.get(registered_object) or json_validation.reject("FontViews")
 		end
-		local own = {
-			describe = function(given, told) return carried.ask(side, at, "describe", "reads", M.ToDescribe(side).write(given, ""), M.FontDescription(side), told) end,
-			names = function(given, told) return carried.ask(side, at, "names", "reads", M.Codes(side).write(given, ""), M.Named(side), told) end,
-			letters = function(given, told) return carried.ask(side, at, "letters", "reads", file_codec.File(side).write(given, ""), M.Letters(side), told) end,
-		} --: is(own, font_views.FontViews)
-		FontViews_at.set(own, at)
-		return own
+		local remote_object = {
+			describe = function(argument, callback) return codec.call_remote_method(endpoint, address, "describe", "reads", M.ToDescribe(endpoint).write(argument, ""), M.FontDescription(endpoint), callback) end,
+			names = function(argument, callback) return codec.call_remote_method(endpoint, address, "names", "reads", M.Codes(endpoint).write(argument, ""), M.Named(endpoint), callback) end,
+			letters = function(argument, callback) return codec.call_remote_method(endpoint, address, "letters", "reads", file_codec.File(endpoint).write(argument, ""), M.Letters(endpoint), callback) end,
+		} --: is(remote_object, font_views.FontViews)
+		FontViews_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 return M

@@ -4,20 +4,20 @@ local results = require("results")
 local call_observer = require("call_observer")
 local days = require("times.days")
 local days_observer = require("times.days_observer")
-local repeats = require("times.repeats")
-local repeats_observer = require("times.repeats_observer")
+local recurrence = require("times.recurrence")
+local recurrence_observer = require("times.recurrence_observer")
 
 --: Place = OneOf("Event.icalendar", "Event.notes", "Event.place", "Event.title", "EventChanges.notes", "EventChanges.place", "EventChanges.title", "NewEvent.notes", "NewEvent.place", "NewEvent.title")
---: EventChanges = { title = Optional(call_observer.Content), when = Optional(calendar.When), place = Optional(call_observer.Content), notes = Optional(call_observer.Content), link = Optional(String), labels = Optional(List(String)), is_busy = Optional(Boolean), is_canceled = Optional(Boolean), guests = Optional(List(calendar.Invited)), reminders = Optional(List(calendar.Reminder)) }
---: Event = { key = String, icalendar = Optional(call_observer.Content), title = call_observer.Content, when = calendar.When, place = call_observer.Content, notes = call_observer.Content, link = String, labels = List(String), is_busy = Boolean, is_canceled = Boolean, guests = List(calendar.Guest), organizer = Optional(calendar.Guest), reminders = List(calendar.Reminder), series = Optional(calendar.Series), change = Optional(Function({ calendar.EventChanges, results.ResultCallback(calendar.Event) }, { results.Operation })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), answer = Optional(Function({ calendar.Answer, results.ResultCallback(calendar.Event) }, { results.Operation })) }
---: NewEvent = { title = call_observer.Content, when = calendar.When, place = call_observer.Content, notes = call_observer.Content, link = String, labels = List(String), is_busy = Boolean, guests = List(calendar.Invited), reminders = List(calendar.Reminder), repeats = Optional(repeats.Repeats) }
+--: EventChanges = { title = Optional(call_observer.ObservedContent), when = Optional(calendar.When), place = Optional(call_observer.ObservedContent), notes = Optional(call_observer.ObservedContent), link = Optional(String), labels = Optional(List(String)), is_busy = Optional(Boolean), is_canceled = Optional(Boolean), guests = Optional(List(calendar.Invited)), reminders = Optional(List(calendar.Reminder)) }
+--: Event = { key = String, icalendar = Optional(call_observer.ObservedContent), title = call_observer.ObservedContent, when = calendar.When, place = call_observer.ObservedContent, notes = call_observer.ObservedContent, link = String, labels = List(String), is_busy = Boolean, is_canceled = Boolean, guests = List(calendar.Guest), organizer = Optional(calendar.Guest), reminders = List(calendar.Reminder), series = Optional(calendar.Series), change = Optional(Function({ calendar.EventChanges, results.ResultCallback(calendar.Event) }, { results.Operation })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), answer = Optional(Function({ calendar.Answer, results.ResultCallback(calendar.Event) }, { results.Operation })) }
+--: NewEvent = { title = call_observer.ObservedContent, when = calendar.When, place = call_observer.ObservedContent, notes = call_observer.ObservedContent, link = String, labels = List(String), is_busy = Boolean, guests = List(calendar.Invited), reminders = List(calendar.Reminder), repeats = Optional(recurrence.RecurrenceRule) }
 --: EventAdded = { discriminator = "added", event = Event }
 --: EventChanged = { discriminator = "changed", event = Event }
 --: EventRemoved = { discriminator = "removed", event = Event }
 --: EventHappening = OneOf(EventAdded, EventChanged, EventRemoved)
 --: Series_change_all = { does = "calendar.Series.change_all", on = calendar.Series, given = EventChanges, result = Optional(results.Result(Event)) }
 --: Series_change_from_here = { does = "calendar.Series.change_from_here", on = calendar.Series, given = EventChanges, result = Optional(results.Result(Event)) }
---: Series_repeat_differently = { does = "calendar.Series.repeat_differently", on = calendar.Series, given = repeats.Repeats, result = Optional(results.Result(Event)) }
+--: Series_repeat_differently = { does = "calendar.Series.repeat_differently", on = calendar.Series, given = recurrence.RecurrenceRule, result = Optional(results.Result(Event)) }
 --: Series_remove_all = { does = "calendar.Series.remove_all", on = calendar.Series, result = Optional(results.Result(results.NoValue)) }
 --: Series_remove_from_here = { does = "calendar.Series.remove_from_here", on = calendar.Series, result = Optional(results.Result(results.NoValue)) }
 --: Series_answer_all = { does = "calendar.Series.answer_all", on = calendar.Series, given = calendar.Answer, result = Optional(results.Result(Event)) }
@@ -27,11 +27,11 @@ local repeats_observer = require("times.repeats_observer")
 --: Calendar_list_events = { does = "calendar.Calendar.list_events", on = calendar.Calendar, given = calendar.Period, result = Optional(results.Result(call_observer.ObservedWithDataLosses(List(Event)))) }
 --: Calendar_find_one = { does = "calendar.Calendar.find_one", on = calendar.Calendar, given = String, result = Optional(results.Result(Optional(Event))) }
 --: Calendar_add_event = { does = "calendar.Calendar.add_event", on = calendar.Calendar, given = NewEvent, result = Optional(results.Result(Event)) }
---: Calendar_follow_changes = { does = "calendar.Calendar.follow_changes", on = calendar.Calendar, heard = Optional(call_observer.SubscriptionEvent(EventHappening)) }
+--: Calendar_subscribe_to_changes = { does = "calendar.Calendar.subscribe_to_changes", on = calendar.Calendar, heard = Optional(call_observer.SubscriptionEvent(EventHappening)) }
 --: Calendar_remove_with_all_events = { does = "calendar.Calendar.remove_with_all_events", on = calendar.Calendar, result = Optional(results.Result(results.NoValue)) }
 --: CalendarAccount_list_calendars = { does = "calendar.CalendarAccount.list_calendars", on = calendar.CalendarAccount, result = Optional(results.Result(List(calendar.Calendar))) }
 --: CalendarAccount_add_calendar = { does = "calendar.CalendarAccount.add_calendar", on = calendar.CalendarAccount, given = String, result = Optional(results.Result(calendar.Calendar)) }
---: Call = OneOf(Series_change_all, Series_change_from_here, Series_repeat_differently, Series_remove_all, Series_remove_from_here, Series_answer_all, Event_change, Event_remove, Event_answer, Calendar_list_events, Calendar_find_one, Calendar_add_event, Calendar_follow_changes, Calendar_remove_with_all_events, CalendarAccount_list_calendars, CalendarAccount_add_calendar)
+--: Call = OneOf(Series_change_all, Series_change_from_here, Series_repeat_differently, Series_remove_all, Series_remove_from_here, Series_answer_all, Event_change, Event_remove, Event_answer, Calendar_list_events, Calendar_find_one, Calendar_add_event, Calendar_subscribe_to_changes, Calendar_remove_with_all_events, CalendarAccount_list_calendars, CalendarAccount_add_calendar)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Series = Optional(Function({ calendar.Series }, {})), Event = Optional(Function({ Event }, {})), Calendar = Optional(Function({ calendar.Calendar }, {})), CalendarAccount = Optional(Function({ calendar.CalendarAccount }, {})) }
 
@@ -62,15 +62,15 @@ local function kind_days_Day(watcher)
 	return days_observer.kinds.Day(days_watcher(watcher))
 end
 
-local function repeats_watcher(watcher)
+local function recurrence_watcher(watcher)
 	--: is(watcher, Watcher)
-	--: returns(repeats_observer.Watcher)
+	--: returns(recurrence_observer.Watcher)
 	return {  }
 end
-local function kind_repeats_Repeats(watcher)
+local function kind_recurrence_RecurrenceRule(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(repeats.Repeats, repeats.Repeats))
-	return repeats_observer.kinds.Repeats(repeats_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(recurrence.RecurrenceRule, recurrence.RecurrenceRule))
+	return recurrence_observer.kinds.RecurrenceRule(recurrence_watcher(watcher))
 end
 
 function kinds.OnDays(_)
@@ -81,7 +81,7 @@ end
 function texts.OnDays(value)
 	--: is(value, calendar.OnDays)
 	--: returns(String)
-	return call_observer.fields("OnDays", call_observer.field("first_day", days_observer.texts.Day(value.first_day)) .. call_observer.field("last_day", days_observer.texts.Day(value.last_day)))
+	return call_observer.format_record("OnDays", call_observer.format_field("first_day", days_observer.texts.Day(value.first_day)) .. call_observer.format_field("last_day", days_observer.texts.Day(value.last_day)))
 end
 
 function kinds.AtTimes(_)
@@ -92,7 +92,7 @@ end
 function texts.AtTimes(value)
 	--: is(value, calendar.AtTimes)
 	--: returns(String)
-	return call_observer.fields("AtTimes", call_observer.field("from_unix_seconds", call_observer.number_text(value.from_unix_seconds)) .. call_observer.field("to_unix_seconds", call_observer.number_text(value.to_unix_seconds)) .. call_observer.field("zone_name", call_observer.optional_text(call_observer.quoted)(value.zone_name)))
+	return call_observer.format_record("AtTimes", call_observer.format_field("from_unix_seconds", call_observer.text_from_number(value.from_unix_seconds)) .. call_observer.format_field("to_unix_seconds", call_observer.text_from_number(value.to_unix_seconds)) .. call_observer.format_field("zone_name", call_observer.create_optional_formatter(call_observer.quote_text)(value.zone_name)))
 end
 
 function kinds.ByTheWall(_)
@@ -103,7 +103,7 @@ end
 function texts.ByTheWall(value)
 	--: is(value, calendar.ByTheWall)
 	--: returns(String)
-	return call_observer.fields("ByTheWall", call_observer.field("from_clock", call_observer.number_text(value.from_clock)) .. call_observer.field("to_clock", call_observer.number_text(value.to_clock)))
+	return call_observer.format_record("ByTheWall", call_observer.format_field("from_clock", call_observer.text_from_number(value.from_clock)) .. call_observer.format_field("to_clock", call_observer.text_from_number(value.to_clock)))
 end
 
 function kinds.When(_)
@@ -127,7 +127,7 @@ end
 function texts.Answer(value)
 	--: is(value, calendar.Answer)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Guest(_)
@@ -138,7 +138,7 @@ end
 function texts.Guest(value)
 	--: is(value, calendar.Guest)
 	--: returns(String)
-	return call_observer.fields("Guest", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("address", call_observer.quoted(value.address)) .. call_observer.field("answer", texts.Answer(value.answer)) .. call_observer.field("is_needed", call_observer.boolean_text(value.is_needed)) .. call_observer.field("is_me", call_observer.boolean_text(value.is_me)))
+	return call_observer.format_record("Guest", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("address", call_observer.quote_text(value.address)) .. call_observer.format_field("answer", texts.Answer(value.answer)) .. call_observer.format_field("is_needed", call_observer.text_from_boolean(value.is_needed)) .. call_observer.format_field("is_me", call_observer.text_from_boolean(value.is_me)))
 end
 
 function kinds.Invited(_)
@@ -149,7 +149,7 @@ end
 function texts.Invited(value)
 	--: is(value, calendar.Invited)
 	--: returns(String)
-	return call_observer.fields("Invited", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("address", call_observer.quoted(value.address)) .. call_observer.field("is_needed", call_observer.boolean_text(value.is_needed)))
+	return call_observer.format_record("Invited", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("address", call_observer.quote_text(value.address)) .. call_observer.format_field("is_needed", call_observer.text_from_boolean(value.is_needed)))
 end
 
 function kinds.Reminder(_)
@@ -160,7 +160,7 @@ end
 function texts.Reminder(value)
 	--: is(value, calendar.Reminder)
 	--: returns(String)
-	return call_observer.fields("Reminder", call_observer.field("seconds_before", call_observer.number_text(value.seconds_before)))
+	return call_observer.format_record("Reminder", call_observer.format_field("seconds_before", call_observer.text_from_number(value.seconds_before)))
 end
 
 function kinds.EventChanges(watcher)
@@ -169,7 +169,7 @@ function kinds.EventChanges(watcher)
 	local function create_observed_value(value)
 		--: is(value, calendar.EventChanges)
 		--: returns(EventChanges)
-		local own = { title = call_observer.optional(call_observer.content(keeps(watcher, "EventChanges.title"))).create_observed_value(value.title), when = value.when, place = call_observer.optional(call_observer.content(keeps(watcher, "EventChanges.place"))).create_observed_value(value.place), notes = call_observer.optional(call_observer.content(keeps(watcher, "EventChanges.notes"))).create_observed_value(value.notes), link = value.link, labels = value.labels, is_busy = value.is_busy, is_canceled = value.is_canceled, guests = value.guests, reminders = value.reminders } --: is(own, EventChanges)
+		local own = { title = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "EventChanges.title"))).create_observed_value(value.title), when = value.when, place = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "EventChanges.place"))).create_observed_value(value.place), notes = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "EventChanges.notes"))).create_observed_value(value.notes), link = value.link, labels = value.labels, is_busy = value.is_busy, is_canceled = value.is_canceled, guests = value.guests, reminders = value.reminders } --: is(own, EventChanges)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -177,7 +177,7 @@ end
 function texts.EventChanges(value)
 	--: is(value, EventChanges)
 	--: returns(String)
-	return call_observer.fields("EventChanges", call_observer.field("title", call_observer.optional_text(call_observer.content_text)(value.title)) .. call_observer.field("when", call_observer.optional_text(texts.When)(value.when)) .. call_observer.field("place", call_observer.optional_text(call_observer.content_text)(value.place)) .. call_observer.field("notes", call_observer.optional_text(call_observer.content_text)(value.notes)) .. call_observer.field("link", call_observer.optional_text(call_observer.quoted)(value.link)) .. call_observer.field("labels", call_observer.optional_text(call_observer.list_text(call_observer.quoted))(value.labels)) .. call_observer.field("is_busy", call_observer.optional_text(call_observer.boolean_text)(value.is_busy)) .. call_observer.field("is_canceled", call_observer.optional_text(call_observer.boolean_text)(value.is_canceled)) .. call_observer.field("guests", call_observer.optional_text(call_observer.list_text(texts.Invited))(value.guests)) .. call_observer.field("reminders", call_observer.optional_text(call_observer.list_text(texts.Reminder))(value.reminders)))
+	return call_observer.format_record("EventChanges", call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.text_from_content)(value.title)) .. call_observer.format_field("when", call_observer.create_optional_formatter(texts.When)(value.when)) .. call_observer.format_field("place", call_observer.create_optional_formatter(call_observer.text_from_content)(value.place)) .. call_observer.format_field("notes", call_observer.create_optional_formatter(call_observer.text_from_content)(value.notes)) .. call_observer.format_field("link", call_observer.create_optional_formatter(call_observer.quote_text)(value.link)) .. call_observer.format_field("labels", call_observer.create_optional_formatter(call_observer.create_list_formatter(call_observer.quote_text))(value.labels)) .. call_observer.format_field("is_busy", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_busy)) .. call_observer.format_field("is_canceled", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_canceled)) .. call_observer.format_field("guests", call_observer.create_optional_formatter(call_observer.create_list_formatter(texts.Invited))(value.guests)) .. call_observer.format_field("reminders", call_observer.create_optional_formatter(call_observer.create_list_formatter(texts.Reminder))(value.reminders)))
 end
 
 function kinds.Series(watcher)
@@ -218,17 +218,17 @@ function kinds.Series(watcher)
 			end)(told)
 		end,
 			repeat_differently = function(given, told)
-			local given_noted = kind_repeats_Repeats(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_repeat_differently(kind_repeats_Repeats(watcher).unwrap(given), own_told) end, kinds.Event(watcher), watcher.began, function(result)
+			local given_noted = kind_recurrence_RecurrenceRule(watcher).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_repeat_differently(kind_recurrence_RecurrenceRule(watcher).unwrap(given), own_told) end, kinds.Event(watcher), watcher.began, function(result)
 				local call = { does = "calendar.Series.repeat_differently", on = on(), given = given_noted, result = result } --: is(call, Series_repeat_differently)
 				return call
 			end)(told)
 		end,
-			remove_all = call_observer.wrap_async_function(own_remove_all, call_observer.no_value, watcher.began, function(result)
+			remove_all = call_observer.wrap_async_function(own_remove_all, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "calendar.Series.remove_all", on = on(), result = result } --: is(call, Series_remove_all)
 				return call
 			end),
-			remove_from_here = call_observer.wrap_async_function(own_remove_from_here, call_observer.no_value, watcher.began, function(result)
+			remove_from_here = call_observer.wrap_async_function(own_remove_from_here, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "calendar.Series.remove_from_here", on = on(), result = result } --: is(call, Series_remove_from_here)
 				return call
 			end),
@@ -249,7 +249,7 @@ end
 function texts.Series(value)
 	--: is(value, calendar.Series)
 	--: returns(String)
-	return call_observer.fields("Series", call_observer.field("repeats", call_observer.optional_text(repeats_observer.texts.Repeats)(value.repeats)) .. call_observer.field("extra_clocks", call_observer.list_text(call_observer.number_text)(value.extra_clocks)) .. call_observer.field("left_out_clocks", call_observer.list_text(call_observer.number_text)(value.left_out_clocks)))
+	return call_observer.format_record("Series", call_observer.format_field("repeats", call_observer.create_optional_formatter(recurrence_observer.texts.RecurrenceRule)(value.repeats)) .. call_observer.format_field("extra_clocks", call_observer.create_list_formatter(call_observer.text_from_number)(value.extra_clocks)) .. call_observer.format_field("left_out_clocks", call_observer.create_list_formatter(call_observer.text_from_number)(value.left_out_clocks)))
 end
 function walks.Series(value, visitor)
 	--: is(value, calendar.Series)
@@ -265,7 +265,7 @@ function kinds.Event(watcher)
 	local function create_observed_value(value)
 		--: is(value, calendar.Event)
 		--: returns(Event)
-		local own = { key = value.key, icalendar = call_observer.optional(call_observer.content(keeps(watcher, "Event.icalendar"))).create_observed_value(value.icalendar), title = call_observer.content(keeps(watcher, "Event.title")).create_observed_value(value.title), when = value.when, place = call_observer.content(keeps(watcher, "Event.place")).create_observed_value(value.place), notes = call_observer.content(keeps(watcher, "Event.notes")).create_observed_value(value.notes), link = value.link, labels = value.labels, is_busy = value.is_busy, is_canceled = value.is_canceled, guests = value.guests, organizer = value.organizer, reminders = value.reminders, series = value.series, change = value.change, remove = value.remove, answer = value.answer } --: is(own, Event)
+		local own = { key = value.key, icalendar = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Event.icalendar"))).create_observed_value(value.icalendar), title = call_observer.create_content_wrapper(keeps(watcher, "Event.title")).create_observed_value(value.title), when = value.when, place = call_observer.create_content_wrapper(keeps(watcher, "Event.place")).create_observed_value(value.place), notes = call_observer.create_content_wrapper(keeps(watcher, "Event.notes")).create_observed_value(value.notes), link = value.link, labels = value.labels, is_busy = value.is_busy, is_canceled = value.is_canceled, guests = value.guests, organizer = value.organizer, reminders = value.reminders, series = value.series, change = value.change, remove = value.remove, answer = value.answer } --: is(own, Event)
 		if keeps(watcher, "Event.icalendar") and keeps(watcher, "Event.notes") and keeps(watcher, "Event.place") and keeps(watcher, "Event.title") then Event_whole[own] = value end
 		return own
 	end
@@ -296,7 +296,7 @@ function kinds.Event(watcher)
 			guests = value.guests,
 			organizer = value.organizer,
 			reminders = value.reminders,
-			series = call_observer.optional(kinds.Series(watcher)).wrap(value.series),
+			series = call_observer.create_optional_wrapper(kinds.Series(watcher)).wrap(value.series),
 			change = own_change and function(given, told)
 			local given_noted = kinds.EventChanges(watcher).create_observed_value(given)
 			return call_observer.wrap_async_function(function(own_told) return own_change(kinds.EventChanges(watcher).unwrap(given), own_told) end, kinds.Event(watcher), watcher.began, function(result)
@@ -304,7 +304,7 @@ function kinds.Event(watcher)
 				return call
 			end)(told)
 		end or nil,
-			remove = own_remove and call_observer.wrap_async_function(own_remove, call_observer.no_value, watcher.began, function(result)
+			remove = own_remove and call_observer.wrap_async_function(own_remove, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "calendar.Event.remove", on = on(), result = result } --: is(call, Event_remove)
 				return call
 			end) or nil,
@@ -325,7 +325,7 @@ end
 function texts.Event(value)
 	--: is(value, Event)
 	--: returns(String)
-	return call_observer.fields("Event", call_observer.field("key", call_observer.quoted(value.key)) .. call_observer.field("icalendar", call_observer.optional_text(call_observer.content_text)(value.icalendar)) .. call_observer.field("title", call_observer.content_text(value.title)) .. call_observer.field("when", texts.When(value.when)) .. call_observer.field("place", call_observer.content_text(value.place)) .. call_observer.field("notes", call_observer.content_text(value.notes)) .. call_observer.field("link", call_observer.quoted(value.link)) .. call_observer.field("labels", call_observer.list_text(call_observer.quoted)(value.labels)) .. call_observer.field("is_busy", call_observer.boolean_text(value.is_busy)) .. call_observer.field("is_canceled", call_observer.boolean_text(value.is_canceled)) .. call_observer.field("guests", call_observer.list_text(texts.Guest)(value.guests)) .. call_observer.field("organizer", call_observer.optional_text(texts.Guest)(value.organizer)) .. call_observer.field("reminders", call_observer.list_text(texts.Reminder)(value.reminders)) .. call_observer.field("series", call_observer.optional_text(texts.Series)(value.series)))
+	return call_observer.format_record("Event", call_observer.format_field("key", call_observer.quote_text(value.key)) .. call_observer.format_field("icalendar", call_observer.create_optional_formatter(call_observer.text_from_content)(value.icalendar)) .. call_observer.format_field("title", call_observer.text_from_content(value.title)) .. call_observer.format_field("when", texts.When(value.when)) .. call_observer.format_field("place", call_observer.text_from_content(value.place)) .. call_observer.format_field("notes", call_observer.text_from_content(value.notes)) .. call_observer.format_field("link", call_observer.quote_text(value.link)) .. call_observer.format_field("labels", call_observer.create_list_formatter(call_observer.quote_text)(value.labels)) .. call_observer.format_field("is_busy", call_observer.text_from_boolean(value.is_busy)) .. call_observer.format_field("is_canceled", call_observer.text_from_boolean(value.is_canceled)) .. call_observer.format_field("guests", call_observer.create_list_formatter(texts.Guest)(value.guests)) .. call_observer.format_field("organizer", call_observer.create_optional_formatter(texts.Guest)(value.organizer)) .. call_observer.format_field("reminders", call_observer.create_list_formatter(texts.Reminder)(value.reminders)) .. call_observer.format_field("series", call_observer.create_optional_formatter(texts.Series)(value.series)))
 end
 function walks.Event(value, visitor)
 	--: is(value, Event)
@@ -342,7 +342,7 @@ function kinds.NewEvent(watcher)
 	local function create_observed_value(value)
 		--: is(value, calendar.NewEvent)
 		--: returns(NewEvent)
-		local own = { title = call_observer.content(keeps(watcher, "NewEvent.title")).create_observed_value(value.title), when = value.when, place = call_observer.content(keeps(watcher, "NewEvent.place")).create_observed_value(value.place), notes = call_observer.content(keeps(watcher, "NewEvent.notes")).create_observed_value(value.notes), link = value.link, labels = value.labels, is_busy = value.is_busy, guests = value.guests, reminders = value.reminders, repeats = value.repeats } --: is(own, NewEvent)
+		local own = { title = call_observer.create_content_wrapper(keeps(watcher, "NewEvent.title")).create_observed_value(value.title), when = value.when, place = call_observer.create_content_wrapper(keeps(watcher, "NewEvent.place")).create_observed_value(value.place), notes = call_observer.create_content_wrapper(keeps(watcher, "NewEvent.notes")).create_observed_value(value.notes), link = value.link, labels = value.labels, is_busy = value.is_busy, guests = value.guests, reminders = value.reminders, repeats = value.repeats } --: is(own, NewEvent)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -350,7 +350,7 @@ end
 function texts.NewEvent(value)
 	--: is(value, NewEvent)
 	--: returns(String)
-	return call_observer.fields("NewEvent", call_observer.field("title", call_observer.content_text(value.title)) .. call_observer.field("when", texts.When(value.when)) .. call_observer.field("place", call_observer.content_text(value.place)) .. call_observer.field("notes", call_observer.content_text(value.notes)) .. call_observer.field("link", call_observer.quoted(value.link)) .. call_observer.field("labels", call_observer.list_text(call_observer.quoted)(value.labels)) .. call_observer.field("is_busy", call_observer.boolean_text(value.is_busy)) .. call_observer.field("guests", call_observer.list_text(texts.Invited)(value.guests)) .. call_observer.field("reminders", call_observer.list_text(texts.Reminder)(value.reminders)) .. call_observer.field("repeats", call_observer.optional_text(repeats_observer.texts.Repeats)(value.repeats)))
+	return call_observer.format_record("NewEvent", call_observer.format_field("title", call_observer.text_from_content(value.title)) .. call_observer.format_field("when", texts.When(value.when)) .. call_observer.format_field("place", call_observer.text_from_content(value.place)) .. call_observer.format_field("notes", call_observer.text_from_content(value.notes)) .. call_observer.format_field("link", call_observer.quote_text(value.link)) .. call_observer.format_field("labels", call_observer.create_list_formatter(call_observer.quote_text)(value.labels)) .. call_observer.format_field("is_busy", call_observer.text_from_boolean(value.is_busy)) .. call_observer.format_field("guests", call_observer.create_list_formatter(texts.Invited)(value.guests)) .. call_observer.format_field("reminders", call_observer.create_list_formatter(texts.Reminder)(value.reminders)) .. call_observer.format_field("repeats", call_observer.create_optional_formatter(recurrence_observer.texts.RecurrenceRule)(value.repeats)))
 end
 
 function kinds.Period(_)
@@ -361,7 +361,7 @@ end
 function texts.Period(value)
 	--: is(value, calendar.Period)
 	--: returns(String)
-	return call_observer.fields("Period", call_observer.field("from_unix_seconds", call_observer.number_text(value.from_unix_seconds)) .. call_observer.field("before_unix_seconds", call_observer.number_text(value.before_unix_seconds)))
+	return call_observer.format_record("Period", call_observer.format_field("from_unix_seconds", call_observer.text_from_number(value.from_unix_seconds)) .. call_observer.format_field("before_unix_seconds", call_observer.text_from_number(value.before_unix_seconds)))
 end
 
 function kinds.EventAdded(watcher)
@@ -391,7 +391,7 @@ end
 function texts.EventAdded(value)
 	--: is(value, EventAdded)
 	--: returns(String)
-	return call_observer.fields("EventAdded", call_observer.field("event", texts.Event(value.event)))
+	return call_observer.format_record("EventAdded", call_observer.format_field("event", texts.Event(value.event)))
 end
 function walks.EventAdded(value, visitor)
 	--: is(value, EventAdded)
@@ -427,7 +427,7 @@ end
 function texts.EventChanged(value)
 	--: is(value, EventChanged)
 	--: returns(String)
-	return call_observer.fields("EventChanged", call_observer.field("event", texts.Event(value.event)))
+	return call_observer.format_record("EventChanged", call_observer.format_field("event", texts.Event(value.event)))
 end
 function walks.EventChanged(value, visitor)
 	--: is(value, EventChanged)
@@ -463,7 +463,7 @@ end
 function texts.EventRemoved(value)
 	--: is(value, EventRemoved)
 	--: returns(String)
-	return call_observer.fields("EventRemoved", call_observer.field("event", texts.Event(value.event)))
+	return call_observer.format_record("EventRemoved", call_observer.format_field("event", texts.Event(value.event)))
 end
 function walks.EventRemoved(value, visitor)
 	--: is(value, EventRemoved)
@@ -528,7 +528,7 @@ function kinds.Calendar(watcher)
 		local own_list_events = value.list_events
 		local own_find_one = value.find_one
 		local own_add_event = value.add_event
-		local own_follow_changes = value.follow_changes
+		local own_subscribe_to_changes = value.subscribe_to_changes
 		local own_remove_with_all_events = value.remove_with_all_events
 		local kept = {} --: is(kept, List(calendar.Calendar))
 		local function on() return kept[1] or value end
@@ -536,14 +536,14 @@ function kinds.Calendar(watcher)
 			name = value.name,
 			list_events = function(given, told)
 			local given_noted = kinds.Period(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_list_events(kinds.Period(watcher).unwrap(given), own_told) end, call_observer.with_losses(call_observer.list(kinds.Event(watcher))), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_list_events(kinds.Period(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(call_observer.create_list_wrapper(kinds.Event(watcher))), watcher.began, function(result)
 				local call = { does = "calendar.Calendar.list_events", on = on(), given = given_noted, result = result } --: is(call, Calendar_list_events)
 				return call
 			end)(told)
 		end,
 			find_one = function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text.unwrap(given), own_told) end, call_observer.optional(kinds.Event(watcher)), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text_wrapper.unwrap(given), own_told) end, call_observer.create_optional_wrapper(kinds.Event(watcher)), watcher.began, function(result)
 				local call = { does = "calendar.Calendar.find_one", on = on(), given = given_noted, result = result } --: is(call, Calendar_find_one)
 				return call
 			end)(told)
@@ -555,11 +555,11 @@ function kinds.Calendar(watcher)
 				return call
 			end)(told)
 		end or nil,
-			follow_changes = own_follow_changes and call_observer.observe_subscription(own_follow_changes, kinds.EventHappening(watcher), watcher.began, function(heard)
-				local call = { does = "calendar.Calendar.follow_changes", on = on(), heard = heard } --: is(call, Calendar_follow_changes)
+			subscribe_to_changes = own_subscribe_to_changes and call_observer.observe_subscription(own_subscribe_to_changes, kinds.EventHappening(watcher), watcher.began, function(heard)
+				local call = { does = "calendar.Calendar.subscribe_to_changes", on = on(), heard = heard } --: is(call, Calendar_subscribe_to_changes)
 				return call
 			end) or nil,
-			remove_with_all_events = own_remove_with_all_events and call_observer.wrap_async_function(own_remove_with_all_events, call_observer.no_value, watcher.began, function(result)
+			remove_with_all_events = own_remove_with_all_events and call_observer.wrap_async_function(own_remove_with_all_events, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "calendar.Calendar.remove_with_all_events", on = on(), result = result } --: is(call, Calendar_remove_with_all_events)
 				return call
 			end) or nil,
@@ -573,7 +573,7 @@ end
 function texts.Calendar(value)
 	--: is(value, calendar.Calendar)
 	--: returns(String)
-	return call_observer.fields("Calendar", call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("Calendar", call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 function walks.Calendar(value, visitor)
 	--: is(value, calendar.Calendar)
@@ -599,13 +599,13 @@ function kinds.CalendarAccount(watcher)
 		local kept = {} --: is(kept, List(calendar.CalendarAccount))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list_calendars = call_observer.wrap_async_function(own_list_calendars, call_observer.list(kinds.Calendar(watcher)), watcher.began, function(result)
+			list_calendars = call_observer.wrap_async_function(own_list_calendars, call_observer.create_list_wrapper(kinds.Calendar(watcher)), watcher.began, function(result)
 				local call = { does = "calendar.CalendarAccount.list_calendars", on = on(), result = result } --: is(call, CalendarAccount_list_calendars)
 				return call
 			end),
 			add_calendar = own_add_calendar and function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_add_calendar(call_observer.text.unwrap(given), own_told) end, kinds.Calendar(watcher), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_add_calendar(call_observer.text_wrapper.unwrap(given), own_told) end, kinds.Calendar(watcher), watcher.began, function(result)
 				local call = { does = "calendar.CalendarAccount.add_calendar", on = on(), given = given_noted, result = result } --: is(call, CalendarAccount_add_calendar)
 				return call
 			end)(told)
@@ -638,7 +638,7 @@ end
 function texts.Free(value)
 	--: is(value, calendar.Free)
 	--: returns(String)
-	return call_observer.fields("Free", call_observer.field("from_unix_seconds", call_observer.number_text(value.from_unix_seconds)) .. call_observer.field("to_unix_seconds", call_observer.number_text(value.to_unix_seconds)))
+	return call_observer.format_record("Free", call_observer.format_field("from_unix_seconds", call_observer.text_from_number(value.from_unix_seconds)) .. call_observer.format_field("to_unix_seconds", call_observer.text_from_number(value.to_unix_seconds)))
 end
 
 function M.Series(value, watcher)
@@ -705,16 +705,16 @@ function M.visit(call, visitor)
 		call_observer.walk_result(walks.Event)(call.result, visitor)
 	elseif call.does == "calendar.Calendar.list_events" then
 		walks.Calendar(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_losses(call_observer.walk_list(walks.Event)))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_with_data_losses(call_observer.walk_list(walks.Event)))(call.result, visitor)
 	elseif call.does == "calendar.Calendar.find_one" then
 		walks.Calendar(call.on, visitor)
 		call_observer.walk_result(call_observer.walk_optional(walks.Event))(call.result, visitor)
 	elseif call.does == "calendar.Calendar.add_event" then
 		walks.Calendar(call.on, visitor)
 		call_observer.walk_result(walks.Event)(call.result, visitor)
-	elseif call.does == "calendar.Calendar.follow_changes" then
+	elseif call.does == "calendar.Calendar.subscribe_to_changes" then
 		walks.Calendar(call.on, visitor)
-		call_observer.walk_heard(walks.EventHappening)(call.heard, visitor)
+		call_observer.walk_subscription_event(walks.EventHappening)(call.heard, visitor)
 	elseif call.does == "calendar.Calendar.remove_with_all_events" then
 		walks.Calendar(call.on, visitor)
 	elseif call.does == "calendar.CalendarAccount.list_calendars" then
@@ -730,37 +730,37 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "calendar.Series.change_all" then
-		return texts.Series(call.on) .. ": change_all(" .. texts.EventChanges(call.given) .. ")" .. call_observer.result_text(texts.Event)(call.result)
+		return texts.Series(call.on) .. ": change_all(" .. texts.EventChanges(call.given) .. ")" .. call_observer.create_result_formatter(texts.Event)(call.result)
 	elseif call.does == "calendar.Series.change_from_here" then
-		return texts.Series(call.on) .. ": change_from_here(" .. texts.EventChanges(call.given) .. ")" .. call_observer.result_text(texts.Event)(call.result)
+		return texts.Series(call.on) .. ": change_from_here(" .. texts.EventChanges(call.given) .. ")" .. call_observer.create_result_formatter(texts.Event)(call.result)
 	elseif call.does == "calendar.Series.repeat_differently" then
-		return texts.Series(call.on) .. ": repeat_differently(" .. repeats_observer.texts.Repeats(call.given) .. ")" .. call_observer.result_text(texts.Event)(call.result)
+		return texts.Series(call.on) .. ": repeat_differently(" .. recurrence_observer.texts.RecurrenceRule(call.given) .. ")" .. call_observer.create_result_formatter(texts.Event)(call.result)
 	elseif call.does == "calendar.Series.remove_all" then
-		return texts.Series(call.on) .. ": remove_all()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Series(call.on) .. ": remove_all()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "calendar.Series.remove_from_here" then
-		return texts.Series(call.on) .. ": remove_from_here()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Series(call.on) .. ": remove_from_here()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "calendar.Series.answer_all" then
-		return texts.Series(call.on) .. ": answer_all(" .. texts.Answer(call.given) .. ")" .. call_observer.result_text(texts.Event)(call.result)
+		return texts.Series(call.on) .. ": answer_all(" .. texts.Answer(call.given) .. ")" .. call_observer.create_result_formatter(texts.Event)(call.result)
 	elseif call.does == "calendar.Event.change" then
-		return texts.Event(call.on) .. ": change(" .. texts.EventChanges(call.given) .. ")" .. call_observer.result_text(texts.Event)(call.result)
+		return texts.Event(call.on) .. ": change(" .. texts.EventChanges(call.given) .. ")" .. call_observer.create_result_formatter(texts.Event)(call.result)
 	elseif call.does == "calendar.Event.remove" then
-		return texts.Event(call.on) .. ": remove()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Event(call.on) .. ": remove()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "calendar.Event.answer" then
-		return texts.Event(call.on) .. ": answer(" .. texts.Answer(call.given) .. ")" .. call_observer.result_text(texts.Event)(call.result)
+		return texts.Event(call.on) .. ": answer(" .. texts.Answer(call.given) .. ")" .. call_observer.create_result_formatter(texts.Event)(call.result)
 	elseif call.does == "calendar.Calendar.list_events" then
-		return texts.Calendar(call.on) .. ": list_events(" .. texts.Period(call.given) .. ")" .. call_observer.result_text(call_observer.losses_text(call_observer.list_text(texts.Event)))(call.result)
+		return texts.Calendar(call.on) .. ": list_events(" .. texts.Period(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(call_observer.create_list_formatter(texts.Event)))(call.result)
 	elseif call.does == "calendar.Calendar.find_one" then
-		return texts.Calendar(call.on) .. ": find_one(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(call_observer.optional_text(texts.Event))(call.result)
+		return texts.Calendar(call.on) .. ": find_one(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Event))(call.result)
 	elseif call.does == "calendar.Calendar.add_event" then
-		return texts.Calendar(call.on) .. ": add_event(" .. texts.NewEvent(call.given) .. ")" .. call_observer.result_text(texts.Event)(call.result)
-	elseif call.does == "calendar.Calendar.follow_changes" then
-		return texts.Calendar(call.on) .. ": follow_changes()" .. call_observer.heard_text(texts.EventHappening)(call.heard)
+		return texts.Calendar(call.on) .. ": add_event(" .. texts.NewEvent(call.given) .. ")" .. call_observer.create_result_formatter(texts.Event)(call.result)
+	elseif call.does == "calendar.Calendar.subscribe_to_changes" then
+		return texts.Calendar(call.on) .. ": subscribe_to_changes()" .. call_observer.create_subscription_event_formatter(texts.EventHappening)(call.heard)
 	elseif call.does == "calendar.Calendar.remove_with_all_events" then
-		return texts.Calendar(call.on) .. ": remove_with_all_events()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Calendar(call.on) .. ": remove_with_all_events()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "calendar.CalendarAccount.list_calendars" then
-		return texts.CalendarAccount(call.on) .. ": list_calendars()" .. call_observer.result_text(call_observer.list_text(texts.Calendar))(call.result)
+		return texts.CalendarAccount(call.on) .. ": list_calendars()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Calendar))(call.result)
 	else
-		return texts.CalendarAccount(call.on) .. ": add_calendar(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(texts.Calendar)(call.result)
+		return texts.CalendarAccount(call.on) .. ": add_calendar(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(texts.Calendar)(call.result)
 	end
 end
 

@@ -7,9 +7,9 @@
 -- Entries that overlap have no honest reason, and are how a small archive unpacks to a huge one, so such an archive fails.
 -- What was signed is only known by the names of the signatures: META-INF of a jar, and those of Office's documents. An APK's is behind the last entry.
 local archives = require("files.archive")
-local deflates = require("deflate")
+local create_deflate = require("deflate")
 local files = require("files.file")
-local inflates = require("inflate")
+local create_inflate = require("inflate")
 local memories = require("bind.memory")
 local parts = require("files.formats.zip_parts")
 local results = require("results")
@@ -134,7 +134,7 @@ end
 
 return function(tools)
 	--: is(tools, ZipFormatDependencies)
-	local deflate, inflate = deflates(tools.memory), inflates(tools.memory)
+	local deflate, inflate = create_deflate(tools.memory), create_inflate(tools.memory)
 	local directories = weak_map() --: is(directories, Map(archives.Listing, Directory))
 	local known = weak_map() --: is(known, Map(archives.Item, Entry))
 
@@ -238,7 +238,7 @@ return function(tools)
 							crc, checked = inflate.crc32(crc, slice) % 2 ^ 32, checked + #slice
 							return nil
 						end, function()
-							if steps.is_stopped() then
+							if steps.is_canceled() then
 								checked = -1
 								return told({ discriminator = "stopped" })
 							end
@@ -351,12 +351,12 @@ return function(tools)
 			crc = inflate.crc32(crc, piece) % 2 ^ 32
 			-- Films and pictures are packed already: it's tried only as long as it helps.
 			if at == #piece or packed_bytes < (at - #piece) * 0.95 then
-				local part = deflate.pack(piece, at >= #whole)
+				local part = deflate.compress_chunk(piece, at >= #whole)
 				packed[#packed + 1], packed_bytes = part, packed_bytes + #part
 			else packed_bytes = math.huge end
 			return nil
 		end, function()
-			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 			local method = DEFLATED
 			if packed_bytes >= #whole then packed, packed_bytes, method = { whole }, #whole, STORED end
 			next_({ path = new.path, version_made_by = UNIX, version_needed_to_extract = PLAIN, flags = 0, method = method, last_mod_time_and_date = "", crc = crc, packed_bytes = packed_bytes, size = #whole, extra_field = "", comment = "", internal_file_attributes = 0, outer = 0, local_header_offset = 0, next_at = 0 }, packed)
@@ -420,11 +420,11 @@ return function(tools)
 			local from, ones = at, is_long and four(ALL_ONES) or four(0)
 			put(archives.text(ENTRY .. two(entry.version_needed_to_extract) .. two(entry.flags) .. two(DEFLATED) .. when .. four(0) .. ones .. ones .. two(#path) .. two(#long + #extra) .. path .. long .. extra))
 			next_({ before = before, size_bytes = nil, piece = function(text)
-				local packed = deflate.pack(text, false)
+				local packed = deflate.compress_chunk(text, false)
 				entry.crc, entry.size, entry.packed_bytes = inflate.crc32(entry.crc, text) % 2 ^ 32, entry.size + #text, entry.packed_bytes + #packed
 				return packed
 			end, after = function()
-				local last = deflate.pack("", true)
+				local last = deflate.compress_chunk("", true)
 				entry.packed_bytes = entry.packed_bytes + #last
 				local sizes = is_long and eight(entry.packed_bytes) .. eight(entry.size) or four(entry.packed_bytes) .. four(entry.size)
 				local text = last .. AFTER .. four(entry.crc) .. sizes
@@ -438,7 +438,7 @@ return function(tools)
 		local function go_on(index)
 			--: is(index, Number)
 			--: returns()
-			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 			for i = index, #job.kept do
 				local kept = job.kept[i]
 				if not kept then break end

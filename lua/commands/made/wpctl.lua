@@ -2,11 +2,11 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
---: OfWpctl = { is = "wpctl", words = List(String), places = List(Place) }
+--: OfWpctl = { is = "wpctl", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfWpctl, words.Argument)
 do
 	local command = {}
@@ -14,19 +14,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfWpctl)
-		return { is = "wpctl", words = list, places = places }
+		return { is = "wpctl", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfWpctl))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("wpctl", {  }, list)
+		return words.create_call("wpctl", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfWpctl)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfWpctl)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfWpctl)
@@ -45,7 +45,7 @@ do
 	M.itself = command
 end
 
---: OfWpctlSetDefault = { is = "wpctl set-default", words = List(String), places = List(Place) }
+--: OfWpctlSetDefault = { is = "wpctl set-default", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfWpctlSetDefault, words.Argument)
 do
 	local command = {}
@@ -53,19 +53,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfWpctlSetDefault)
-		return { is = "wpctl set-default", words = list, places = places }
+		return { is = "wpctl set-default", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfWpctlSetDefault))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("wpctl", { "set-default" }, list)
+		return words.create_call("wpctl", { "set-default" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfWpctlSetDefault)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -75,7 +75,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfWpctlSetDefault)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfWpctlSetDefault)
@@ -84,7 +84,7 @@ do
 	M.set_default = command
 end
 
---: OfWpctlSetMute = { is = "wpctl set-mute", words = List(String), places = List(Place) }
+--: OfWpctlSetMute = { is = "wpctl set-mute", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfWpctlSetMute, words.Argument)
 do
 	local command = {}
@@ -92,19 +92,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfWpctlSetMute)
-		return { is = "wpctl set-mute", words = list, places = places }
+		return { is = "wpctl set-mute", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfWpctlSetMute))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("wpctl", { "set-mute" }, list)
+		return words.create_call("wpctl", { "set-mute" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfWpctlSetMute)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -114,7 +114,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfWpctlSetMute)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfWpctlSetMute)
@@ -127,7 +127,7 @@ do
 	M.set_mute = command
 end
 
---: OfWpctlSetRoute = { is = "wpctl set-route", words = List(String), places = List(Place) }
+--: OfWpctlSetRoute = { is = "wpctl set-route", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfWpctlSetRoute, words.Argument)
 do
 	local command = {}
@@ -135,19 +135,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfWpctlSetRoute)
-		return { is = "wpctl set-route", words = list, places = places }
+		return { is = "wpctl set-route", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfWpctlSetRoute))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("wpctl", { "set-route" }, list)
+		return words.create_call("wpctl", { "set-route" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfWpctlSetRoute)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -157,7 +157,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfWpctlSetRoute)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfWpctlSetRoute)
@@ -166,7 +166,7 @@ do
 	M.set_route = command
 end
 
---: OfWpctlSetVolume = { is = "wpctl set-volume", words = List(String), places = List(Place) }
+--: OfWpctlSetVolume = { is = "wpctl set-volume", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfWpctlSetVolume, words.Argument)
 do
 	local command = {}
@@ -174,19 +174,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfWpctlSetVolume)
-		return { is = "wpctl set-volume", words = list, places = places }
+		return { is = "wpctl set-volume", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfWpctlSetVolume))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("wpctl", { "set-volume" }, list)
+		return words.create_call("wpctl", { "set-volume" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfWpctlSetVolume)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -196,7 +196,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfWpctlSetVolume)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfWpctlSetVolume)

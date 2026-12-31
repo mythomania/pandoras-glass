@@ -33,7 +33,7 @@ function M.framed(fields, body)
 	--: is(body, String)
 	--: returns(String)
 	-- Names and paths can have any bytes in them.
-	return messages.framed(json.write_any({ discriminator = "object", fields = fields }) .. "\n" .. body)
+	return messages.framed(json.serialize_surrogateescape({ discriminator = "object", fields = fields }) .. "\n" .. body)
 end
 
 -- nil for what isn't one.
@@ -42,7 +42,7 @@ function M.read(message)
 	--: returns(Optional(Fields), String)
 	local stop = message:find("\n", 1, true)
 	if not stop then return nil, "" end
-	return schema.fields((json.read_any(message:sub(1, stop - 1)))), message:sub(stop + 1)
+	return schema.fields((json.parse_surrogateescape(message:sub(1, stop - 1)))), message:sub(stop + 1)
 end
 
 function M.texts(value)

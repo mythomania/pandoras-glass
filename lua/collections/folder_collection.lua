@@ -18,7 +18,7 @@ local results = require("results")
 -- What is known of files with several places. It only grows at its beginning, so that a Part can be asked for its next more than once.
 --: Seen = { file = files.File, before = Optional(Seen) }
 
--- list_found: as finding.list_below tells it, and its further parts.
+-- list_found: as folder_search.create_recursive_lister tells it, and its further parts.
 local function list(list_found, seen, told)
 	--: is(list_found, Function({ results.ResultCallback(results.ListPage(finding.FolderSearchResult)) }, { Running }))
 	--: is(seen, Optional(Seen))
@@ -32,7 +32,7 @@ local function list(list_found, seen, told)
 			local entry = one.entry
 			if entry.discriminator == "file" then
 				local file, is_known = entry.file, false
-				if (entry.count_places or 1) > 1 then
+				if (entry.known_hard_link_count or 1) > 1 then
 					local before = seen
 					while before and not is_known do is_known, before = before.file.is_same_as(file), before.before end
 					if not is_known then seen = { file = file, before = seen } end
@@ -41,7 +41,7 @@ local function list(list_found, seen, told)
 			else continue end
 		end
 		local now_seen = seen
-		told(results.list_page_result(found, list_more and function(more) return list(list_more, now_seen, more) end or nil, listed.value.losses))
+		told(results.list_page_result(found, list_more and function(more) return list(list_more, now_seen, more) end or nil, listed.value.data_losses))
 	end)
 end
 
@@ -51,11 +51,11 @@ return function(options)
 	local function all(told)
 		--: is(told, results.ResultCallback(results.ListPage(files.File)))
 		--: returns(Running)
-		return list(finding.list_below(tools, folder), nil, told)
+		return list(finding.create_recursive_lister(tools, folder), nil, told)
 	end
 	local function describe(steps, placed, properties, told)
 		--: is(steps, results.OperationSequence)
-		--: is(placed, folders.PlacedFile)
+		--: is(placed, folders.FileEntry)
 		--: is(properties, List(property.Property))
 		--: is(told, results.ResultCallback(files.File))
 		--: returns()
@@ -80,6 +80,6 @@ return function(options)
 	local own = { find_items = function(conditions, told) return collections.filter(all, conditions, told) end,
 		list_property_names = function(told) return collections.list_names(all, told) end } --: is(own, collections.Collection)
 	local name_new_file = options.name_new_file
-	if name_new_file then own.add_file, own.add_file_in_pieces = placing.new({ tools = tools, folder = folder, name_new_file = name_new_file, describe = describe }) end
+	if name_new_file then own.add_file, own.add_file_in_chunks = placing.new({ tools = tools, folder = folder, name_new_file = name_new_file, describe = describe }) end
 	return own
 end

@@ -432,7 +432,7 @@ function M.write(format, value, name)
 		local function one(each)
 			--: is(each, Json)
 			--: returns(String)
-			local text = type(each) == "number" and json.number(each) or type(each) == "string" and each or type(each) == "boolean" and tostring(each):upper() or ""
+			local text = type(each) == "number" and json.serialize_number(each) or type(each) == "string" and each or type(each) == "boolean" and tostring(each):upper() or ""
 			if property.kind == "text" then return (text:gsub("[\\,;]", "\\%0"):gsub("\r?\n", "\\n")) end
 			return (text:gsub("[\r\n]", ""))
 		end

@@ -1,5 +1,5 @@
 -- Reads places all over a file that is never loaded whole, for a parser that is written as if the bytes were there: it stands still while a
--- part is fetched (in_pieces). For formats whose headers point anywhere in the file, such as PE and ELF.
+-- part is fetched (create_step_function). For formats whose headers point anywhere in the file, such as PE and ELF.
 --
 --   window.run(size, need, body, fail): runs body(view). An error in it, also one of the view, ends it with fail(why). The body tells its own result
 --     need(at, count, give): give(the bytes from `at`, counted from 0; fewer or "" if they can't be read). It may give at once
@@ -42,7 +42,7 @@ function M.run(size, need, body, fail)
 			fail(why)
 		end
 	end
-	go_on = in_pieces(function(pause)
+	go_on = create_step_function(function(pause)
 		local function block(i)
 			--: is(i, Number)
 			--: returns(String)

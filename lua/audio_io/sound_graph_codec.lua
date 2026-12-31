@@ -1,345 +1,345 @@
--- From lua/audio_io/sound_graph.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
-local carried = require("web.codec")
+-- From lua/audio_io/sound_graph.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
+local codec = require("web.codec")
 local sound_graph = require("audio_io.sound_graph")
 local json = require("web.json")
-local values = require("web.argument_validation")
-local weak = require("web.weak_map")
+local json_validation = require("web.json_validation")
+local weak_maps = require("web.weak_map")
 
--- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "9fc2fd7f"
+-- Changes when the types change, so that cached responses of other types aren't decoded.
+local TYPES_HASH = "e394c1ff"
 local M = {}
--- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local Levels_of = weak.create() --: is(Levels_of, weak.WeakTable(carried.Entry, sound_graph.Levels))
-local Levels_at = weak.create() --: is(Levels_at, weak.WeakTable(sound_graph.Levels, String))
-local SoundGraph_of = weak.create() --: is(SoundGraph_of, weak.WeakTable(carried.Entry, sound_graph.SoundGraph))
-local SoundGraph_at = weak.create() --: is(SoundGraph_at, weak.WeakTable(sound_graph.SoundGraph, String))
+-- On the computer, the object of each registered object. In the page, the address of each object.
+local Levels_by_registered_object = weak_maps.create() --: is(Levels_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, sound_graph.Levels))
+local Levels_addresses = weak_maps.create() --: is(Levels_addresses, weak_maps.WeakTable(sound_graph.Levels, String))
+local SoundGraph_by_registered_object = weak_maps.create() --: is(SoundGraph_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, sound_graph.SoundGraph))
+local SoundGraph_addresses = weak_maps.create() --: is(SoundGraph_addresses, weak_maps.WeakTable(sound_graph.SoundGraph, String))
 
 function M.Kind(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(sound_graph.Kind))
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(sound_graph.Kind))
 	local function write(value)
 		--: is(value, sound_graph.Kind)
 		--: returns(String)
-		return json.any_text(value)
+		return json.serialize_surrogateescape_text(value)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(sound_graph.Kind)
-		local text = values.text(value)
+		local text = json_validation.expect_text(value)
 		if text == "program" then return "program" end
 		if text == "device" then return "device" end
 		if text == "monitor" then return "monitor" end
 		if text == "made here" then return "made here" end
-		return values.wrong("Kind")
+		return json_validation.reject("Kind")
 	end
-	local function key(_)
+	local function key_from_value(_)
 		--: is(_, sound_graph.Kind)
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.MadeBy(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(sound_graph.MadeBy))
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(sound_graph.MadeBy))
 	local function write(value)
 		--: is(value, sound_graph.MadeBy)
 		--: returns(String)
-		return json.any_text(value)
+		return json.serialize_surrogateescape_text(value)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(sound_graph.MadeBy)
-		local text = values.text(value)
+		local text = json_validation.expect_text(value)
 		if text == "system" then return "system" end
 		if text == "person" then return "person" end
-		return values.wrong("MadeBy")
+		return json_validation.reject("MadeBy")
 	end
-	local function key(_)
+	local function key_from_value(_)
 		--: is(_, sound_graph.MadeBy)
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Thing(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(sound_graph.Thing))
-	local function write(value, way)
+function M.Thing(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(sound_graph.Thing))
+	local function write(value, path)
 		--: is(value, sound_graph.Thing)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("key", carried.text.write(value.key, way .. "/key")), carried.field("is_source", carried.boolean.write(value.is_source, way .. "/is_source")), carried.field("endpoint_type", M.Kind(side).write(value.endpoint_type, way .. "/endpoint_type")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("stream_description", carried.optional(carried.text).write(value.stream_description, way .. "/stream_description")), carried.field("icon_name", carried.optional(carried.text).write(value.icon_name, way .. "/icon_name")), carried.field("process_number", carried.optional(carried.number).write(value.process_number, way .. "/process_number")), carried.field("application_id", carried.optional(carried.text).write(value.application_id, way .. "/application_id")), carried.field("program_file", carried.optional(carried.text).write(value.program_file, way .. "/program_file")), carried.field("other_side", carried.optional(carried.text).write(value.other_side, way .. "/other_side")), carried.field("is_active", carried.boolean.write(value.is_active, way .. "/is_active")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("key", codec.text.write(value.key, path .. "/key")), codec.serialize_field("is_source", codec.boolean.write(value.is_source, path .. "/is_source")), codec.serialize_field("endpoint_type", M.Kind(endpoint).write(value.endpoint_type, path .. "/endpoint_type")), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("stream_description", codec.optional(codec.text).write(value.stream_description, path .. "/stream_description")), codec.serialize_field("icon_name", codec.optional(codec.text).write(value.icon_name, path .. "/icon_name")), codec.serialize_field("process_number", codec.optional(codec.number).write(value.process_number, path .. "/process_number")), codec.serialize_field("application_id", codec.optional(codec.text).write(value.application_id, path .. "/application_id")), codec.serialize_field("program_file", codec.optional(codec.text).write(value.program_file, path .. "/program_file")), codec.serialize_field("other_side", codec.optional(codec.text).write(value.other_side, path .. "/other_side")), codec.serialize_field("is_active", codec.boolean.write(value.is_active, path .. "/is_active")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(sound_graph.Thing)
-		local f = values.fields(value)
-		return { key = carried.text.read(f.key), is_source = carried.boolean.read(f.is_source), endpoint_type = M.Kind(side).read(f.endpoint_type), name = carried.text.read(f.name), stream_description = carried.optional(carried.text).read(f.stream_description), icon_name = carried.optional(carried.text).read(f.icon_name), process_number = carried.optional(carried.number).read(f.process_number), application_id = carried.optional(carried.text).read(f.application_id), program_file = carried.optional(carried.text).read(f.program_file), other_side = carried.optional(carried.text).read(f.other_side), is_active = carried.boolean.read(f.is_active) }
+		local fields = json_validation.expect_fields(value)
+		return { key = codec.text.read(fields.key), is_source = codec.boolean.read(fields.is_source), endpoint_type = M.Kind(endpoint).read(fields.endpoint_type), name = codec.text.read(fields.name), stream_description = codec.optional(codec.text).read(fields.stream_description), icon_name = codec.optional(codec.text).read(fields.icon_name), process_number = codec.optional(codec.number).read(fields.process_number), application_id = codec.optional(codec.text).read(fields.application_id), program_file = codec.optional(codec.text).read(fields.program_file), other_side = codec.optional(codec.text).read(fields.other_side), is_active = codec.boolean.read(fields.is_active) }
 	end
-	local function key(value)
+	local function key_from_value(value)
 		--: is(value, sound_graph.Thing)
 		--: returns(Optional(String))
 		return value.key
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Line(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(sound_graph.Line))
-	local function write(value, way)
+function M.Line(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(sound_graph.Line))
+	local function write(value, path)
 		--: is(value, sound_graph.Line)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("source_key", carried.text.write(value.source_key, way .. "/source_key")), carried.field("destination_key", carried.text.write(value.destination_key, way .. "/destination_key")), carried.field("is_active", carried.boolean.write(value.is_active, way .. "/is_active")), carried.field("created_by", M.MadeBy(side).write(value.created_by, way .. "/created_by")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("source_key", codec.text.write(value.source_key, path .. "/source_key")), codec.serialize_field("destination_key", codec.text.write(value.destination_key, path .. "/destination_key")), codec.serialize_field("is_active", codec.boolean.write(value.is_active, path .. "/is_active")), codec.serialize_field("created_by", M.MadeBy(endpoint).write(value.created_by, path .. "/created_by")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(sound_graph.Line)
-		local f = values.fields(value)
-		return { source_key = carried.text.read(f.source_key), destination_key = carried.text.read(f.destination_key), is_active = carried.boolean.read(f.is_active), created_by = M.MadeBy(side).read(f.created_by) }
+		local fields = json_validation.expect_fields(value)
+		return { source_key = codec.text.read(fields.source_key), destination_key = codec.text.read(fields.destination_key), is_active = codec.boolean.read(fields.is_active), created_by = M.MadeBy(endpoint).read(fields.created_by) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Graph(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(sound_graph.Graph))
-	local function write(value, way)
+function M.Graph(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(sound_graph.Graph))
+	local function write(value, path)
 		--: is(value, sound_graph.Graph)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("endpoints", carried.list(M.Thing(side), side).write(value.endpoints, way .. "/endpoints")), carried.field("lines", carried.list(M.Line(side), side).write(value.lines, way .. "/lines")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("endpoints", codec.list(M.Thing(endpoint), endpoint).write(value.endpoints, path .. "/endpoints")), codec.serialize_field("lines", codec.list(M.Line(endpoint), endpoint).write(value.lines, path .. "/lines")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(sound_graph.Graph)
-		local f = values.fields(value)
-		return { endpoints = carried.list(M.Thing(side), side).read(f.endpoints), lines = carried.list(M.Line(side), side).read(f.lines) }
+		local fields = json_validation.expect_fields(value)
+		return { endpoints = codec.list(M.Thing(endpoint), endpoint).read(fields.endpoints), lines = codec.list(M.Line(endpoint), endpoint).read(fields.lines) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Level(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(sound_graph.Level))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(sound_graph.Level))
+	local function write(value, path)
 		--: is(value, sound_graph.Level)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("key", carried.text.write(value.key, way .. "/key")), carried.field("peak", carried.number.write(value.peak, way .. "/peak")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("key", codec.text.write(value.key, path .. "/key")), codec.serialize_field("peak", codec.number.write(value.peak, path .. "/peak")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(sound_graph.Level)
-		local f = values.fields(value)
-		return { key = carried.text.read(f.key), peak = carried.number.read(f.peak) }
+		local fields = json_validation.expect_fields(value)
+		return { key = codec.text.read(fields.key), peak = codec.number.read(fields.peak) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Heard(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(sound_graph.Heard))
-	local function write(value, way)
+function M.Heard(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(sound_graph.Heard))
+	local function write(value, path)
 		--: is(value, sound_graph.Heard)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("levels", carried.list(M.Level(side), side).write(value.levels, way .. "/levels")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("levels", codec.list(M.Level(endpoint), endpoint).write(value.levels, path .. "/levels")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(sound_graph.Heard)
-		local f = values.fields(value)
-		return { levels = carried.list(M.Level(side), side).read(f.levels) }
+		local fields = json_validation.expect_fields(value)
+		return { levels = codec.list(M.Level(endpoint), endpoint).read(fields.levels) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.SomethingChanged(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(sound_graph.SomethingChanged))
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(sound_graph.SomethingChanged))
 	local function write(_, _)
 		--: is(_, sound_graph.SomethingChanged); is(_, String)
 		--: returns(String)
-		return "{" .. carried.join({  }) .. "}"
+		return "{" .. codec.join_fields({  }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(sound_graph.SomethingChanged)
-		values.fields(value)
+		json_validation.expect_fields(value)
 		return {  }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Pair(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(sound_graph.Pair))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(sound_graph.Pair))
+	local function write(value, path)
 		--: is(value, sound_graph.Pair)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("source_key", carried.text.write(value.source_key, way .. "/source_key")), carried.field("destination_key", carried.text.write(value.destination_key, way .. "/destination_key")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("source_key", codec.text.write(value.source_key, path .. "/source_key")), codec.serialize_field("destination_key", codec.text.write(value.destination_key, path .. "/destination_key")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(sound_graph.Pair)
-		local f = values.fields(value)
-		return { source_key = carried.text.read(f.source_key), destination_key = carried.text.read(f.destination_key) }
+		local fields = json_validation.expect_fields(value)
+		return { source_key = codec.text.read(fields.source_key), destination_key = codec.text.read(fields.destination_key) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Keys(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(sound_graph.Keys))
-	local function write(value, way)
+function M.Keys(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(sound_graph.Keys))
+	local function write(value, path)
 		--: is(value, sound_graph.Keys)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("keys", carried.list(carried.text, side).write(value.keys, way .. "/keys")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("keys", codec.list(codec.text, endpoint).write(value.keys, path .. "/keys")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(sound_graph.Keys)
-		local f = values.fields(value)
-		return { keys = carried.list(carried.text, side).read(f.keys) }
+		local fields = json_validation.expect_fields(value)
+		return { keys = codec.list(codec.text, endpoint).read(fields.keys) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Levels(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(sound_graph.Levels))
-	local function write(value, way)
+function M.Levels(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(sound_graph.Levels))
+	local function write(value, path)
 		--: is(value, sound_graph.Levels)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = Levels_at.get(value)
-		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_follow = value.follow
-		calls["follow"] = { side_effects = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow, M.Heard(side), own_way, hear) end }
-		local entry = side.register_object(way, "audio_io.sound_graph.Levels", carried.join({  }), calls)
-		Levels_of.set(entry, value)
-		return entry.text
+		local address = Levels_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local follow_function = value.follow
+		remote_methods["follow"] = { side_effects = "reads", call = codec.reject_subscription_only_call, subscribe_to_events = function(result_path, callback) return codec.serve_subscription(follow_function, M.Heard(endpoint), result_path, callback) end }
+		local registered_object = endpoint.register_object(path, "audio_io.sound_graph.Levels", codec.join_fields({  }), remote_methods)
+		Levels_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(sound_graph.Levels)
-		local f = values.fields(value)
-		local at = values.text(f.at)
-		if values.is_nil(f.can) then
-			local entry = side.find_object(at)
-			return entry and Levels_of.get(entry) or values.wrong("Levels")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and Levels_by_registered_object.get(registered_object) or json_validation.reject("Levels")
 		end
-		local own = {
-			follow = function(follower) return carried.follow(side, at, "follow", M.Heard(side), follower) end,
-		} --: is(own, sound_graph.Levels)
-		Levels_at.set(own, at)
-		return own
+		local remote_object = {
+			follow = function(listener) return codec.subscribe_to_remote_events(endpoint, address, "follow", M.Heard(endpoint), listener) end,
+		} --: is(remote_object, sound_graph.Levels)
+		Levels_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.SoundGraph(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(sound_graph.SoundGraph))
-	local function write(value, way)
+function M.SoundGraph(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(sound_graph.SoundGraph))
+	local function write(value, path)
 		--: is(value, sound_graph.SoundGraph)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = SoundGraph_at.get(value)
-		if at then return carried.reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_read_graph = value.read_graph
-		calls["read_graph"] = { side_effects = "reads", call = function(_, own_way, hear)
-			return carried.give(own_read_graph, M.Graph(side), own_way, hear)
+		local address = SoundGraph_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local read_graph_function = value.read_graph
+		remote_methods["read_graph"] = { side_effects = "reads", call = function(_, result_path, callback)
+			return codec.serve_call(read_graph_function, M.Graph(endpoint), result_path, callback)
 		end }
-		local own_follow = value.follow
-		calls["follow"] = { side_effects = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow, M.SomethingChanged(side), own_way, hear) end }
-		local own_connect = value.connect
-		calls["connect"] = { side_effects = "can repeat", call = function(given, own_way, hear)
-			local own_given = M.Pair(side).read(given)
-			return carried.give(function(told) return own_connect(own_given, told) end, carried.no_value, own_way, hear)
+		local follow_function = value.follow
+		remote_methods["follow"] = { side_effects = "reads", call = codec.reject_subscription_only_call, subscribe_to_events = function(result_path, callback) return codec.serve_subscription(follow_function, M.SomethingChanged(endpoint), result_path, callback) end }
+		local connect_function = value.connect
+		remote_methods["connect"] = { side_effects = "can repeat", call = function(json_value, result_path, callback)
+			local argument = M.Pair(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return connect_function(argument, on_result) end, codec.no_value, result_path, callback)
 		end }
-		local own_disconnect = value.disconnect
-		calls["disconnect"] = { side_effects = "can repeat", call = function(given, own_way, hear)
-			local own_given = M.Pair(side).read(given)
-			return carried.give(function(told) return own_disconnect(own_given, told) end, carried.no_value, own_way, hear)
+		local disconnect_function = value.disconnect
+		remote_methods["disconnect"] = { side_effects = "can repeat", call = function(json_value, result_path, callback)
+			local argument = M.Pair(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return disconnect_function(argument, on_result) end, codec.no_value, result_path, callback)
 		end }
-		local own_levels = value.levels
-		if own_levels then
-			calls["levels"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
-				local own_given = M.Keys(side).read(given)
-				return carried.give(function(told) return own_levels(own_given, told) end, M.Levels(side), own_way, hear)
+		local levels_function = value.levels
+		if levels_function then
+			remote_methods["levels"] = { side_effects = "reads", is_immutable = true, call = function(json_value, result_path, callback)
+				local argument = M.Keys(endpoint).read(json_value)
+				return codec.serve_call(function(on_result) return levels_function(argument, on_result) end, M.Levels(endpoint), result_path, callback)
 			end }
 		end
-		local entry = side.register_object(way, "audio_io.sound_graph.SoundGraph", carried.join({  }), calls)
-		SoundGraph_of.set(entry, value)
-		return entry.text
+		local registered_object = endpoint.register_object(path, "audio_io.sound_graph.SoundGraph", codec.join_fields({  }), remote_methods)
+		SoundGraph_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(sound_graph.SoundGraph)
-		local f = values.fields(value)
-		local at = values.text(f.at)
-		if values.is_nil(f.can) then
-			local entry = side.find_object(at)
-			return entry and SoundGraph_of.get(entry) or values.wrong("SoundGraph")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and SoundGraph_by_registered_object.get(registered_object) or json_validation.reject("SoundGraph")
 		end
-		local can = carried.names(f.can)
-		local own = {
-			read_graph = function(told) return carried.ask(side, at, "read_graph", "reads", nil, M.Graph(side), told) end,
-			follow = function(follower) return carried.follow(side, at, "follow", M.SomethingChanged(side), follower) end,
-			connect = function(given, told) return carried.ask(side, at, "connect", "can repeat", M.Pair(side).write(given, ""), carried.no_value, told) end,
-			disconnect = function(given, told) return carried.ask(side, at, "disconnect", "can repeat", M.Pair(side).write(given, ""), carried.no_value, told) end,
-			levels = can["levels"] and function(given, told) return carried.ask(side, at, "levels", "reads", M.Keys(side).write(given, ""), M.Levels(side), told) end or nil,
-		} --: is(own, sound_graph.SoundGraph)
-		SoundGraph_at.set(own, at)
-		return own
+		local method_names = codec.read_method_names(fields.can)
+		local remote_object = {
+			read_graph = function(callback) return codec.call_remote_method(endpoint, address, "read_graph", "reads", nil, M.Graph(endpoint), callback) end,
+			follow = function(listener) return codec.subscribe_to_remote_events(endpoint, address, "follow", M.SomethingChanged(endpoint), listener) end,
+			connect = function(argument, callback) return codec.call_remote_method(endpoint, address, "connect", "can repeat", M.Pair(endpoint).write(argument, ""), codec.no_value, callback) end,
+			disconnect = function(argument, callback) return codec.call_remote_method(endpoint, address, "disconnect", "can repeat", M.Pair(endpoint).write(argument, ""), codec.no_value, callback) end,
+			levels = method_names["levels"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "levels", "reads", M.Keys(endpoint).write(argument, ""), M.Levels(endpoint), callback) end or nil,
+		} --: is(remote_object, sound_graph.SoundGraph)
+		SoundGraph_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 return M

@@ -77,7 +77,7 @@ if not is_apart then
 	end
 	-- Again, as the same process, where no test can reach what the person has.
 	local starting = programs()
-	starting.replace(starting.luajit({ root .. "/lua/pdog_tests/apart.lua", unpack(starting.luajit({ root .. "/lua/pdog_tests/run.lua", unpack(arg) })) }), { set = { TESTS_KEPT = place } })
+	starting.replace_process(starting.luajit_command({ root .. "/lua/pdog_tests/apart.lua", unpack(starting.luajit_command({ root .. "/lua/pdog_tests/run.lua", unpack(arg) })) }), { environment_changes = { TESTS_KEPT = place } })
 end
 
 -- The tests ---------------------------------------------------------------------------------------------------------------

@@ -66,7 +66,7 @@ function M.new(o)
 		--: is(work, Function({ Pause }, { results.Result(T) })); is(told, results.ResultCallback(T))
 		--: returns(results.Operation)
 		local is_stopped, ends_ms, result = false, 0, nil --: is(result, Optional(results.Result(T)))
-		local go_on = in_pieces(function(pause)
+		local go_on = create_step_function(function(pause)
 			result = work(function() if tools.now_ms() >= ends_ms then pause() end end)
 		end)
 		local function go()
@@ -77,7 +77,7 @@ function M.new(o)
 			told(result or { discriminator = "failed", error_message = "no result" })
 		end
 		tools.schedule(go, tools.now_ms())
-		return { cancel = function() is_stopped = true end, follow_progress = nil }
+		return { cancel = function() is_stopped = true end, subscribe_to_progress = nil }
 	end
 
 	local function text_of(name, format, content, doc)

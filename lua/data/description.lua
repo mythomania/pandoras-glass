@@ -195,7 +195,7 @@ function M.choices(type_)
 	if type_.discriminator == "number" then
 		local all = type_.choices
 		if not all then return nil end
-		for i, one in ipairs(all) do out[i] = json.number(one) end
+		for i, one in ipairs(all) do out[i] = json.serialize_number(one) end
 		return out
 	end
 	if type_.discriminator ~= "either" then return nil end

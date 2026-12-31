@@ -6,7 +6,7 @@
 local abilities = require("computer.platform_interface")
 local described = require("web.type_descriptions")
 local declared_settings = require("pdog.settings_schema")
-local devices_of = require("web.devices")
+local devices_of = require("web.device_registry")
 local editing_pictures = require("pdog.image_editing")
 local drawing_models = require("pdog.drawing_models")
 local files_on_disk = require("folders.disk_folder")
@@ -52,7 +52,7 @@ local written_of = require("image.encoded_image_cache")
 --:   settings = own_settings.Settings,
 --:   look = looks.Looks,
 --:   reach = reaching.ResourceClient,
---:   types = described.Types,
+--:   types = described.TypeDescriptions,
 --:   disk = files_on_disk.DiskFolders,
 --:   trash = trashes.Trash,
 --:   models = starting_models.Models,
@@ -81,7 +81,7 @@ return function(o)
 	local function open_picture(from, told)
 		--: is(from, sources.MediaSource); is(told, pictures.ImageOpenedCallback)
 		--: returns(pictures.Request)
-		return sys.open_picture(from, told, nil)
+		return sys.open_image_source(from, told, nil)
 	end
 	local function new_written()
 		local jpeg, png = jpeg_file(sys.memory), png_file(sys.memory)
@@ -124,7 +124,7 @@ return function(o)
 			--: is(shared, shared_folder.Shared)
 			local line = font_line or serving_fonts.line()
 			font_line = line
-			return serving_fonts.new({ tools = tools, reader = sys.read_fonts, path_of = shared.path_of, names = o.character_names, line = line })
+			return serving_fonts.new({ tools = tools, reader = sys.font_reader, path_of = shared.path_of, names = o.character_names, line = line })
 		end
 		local function waveforms_of(shared)
 			--: is(shared, shared_folder.Shared)
@@ -132,7 +132,7 @@ return function(o)
 		end
 		local function spectrograms_of(shared)
 			--: is(shared, shared_folder.Shared)
-			return require("pdog.serving_spectrograms").new({ path_of = shared.path_of, open = sys.open_film, tiles = o.ways.spectrograms.tiles, look = o.ways.spectrograms.look, written = new_written(), tools = tools })
+			return require("pdog.serving_spectrograms").new({ path_of = shared.path_of, open = sys.open_video, tiles = o.ways.spectrograms.tiles, look = o.ways.spectrograms.look, written = new_written(), tools = tools })
 		end
 		local function documents_of(shared)
 			--: is(shared, shared_folder.Shared)
@@ -160,11 +160,11 @@ return function(o)
 		return nil, (name or "The shared item") .. " no longer exists."
 	end
 	-- By where the sources are, as several versions can be installed.
-	local script_path = (sys.own_directory("cache") or state) .. "/page-" .. hash.hex(hash.sha256(sys.files.realpath(source) or source)):sub(1, 16) .. ".js"
+	local script_path = (sys.create_app_folder("cache") or state) .. "/page-" .. hash.hex_from_bytes(hash.sha256(sys.files.realpath(source) or source)):sub(1, 16) .. ".js"
 	local function prepare(told)
 		--: is(told, Function({ Optional(String) }, {}))
 		--: returns()
-		local stream, trouble = sys.build_page(script_path)
+		local stream, trouble = sys.start_page_builder(script_path)
 		if not stream then return told("Can't build the web page: " .. tostring(trouble)) end
 		stream:watch(function()
 			local text, why = stream:read(65536)
@@ -181,7 +181,7 @@ return function(o)
 		if not script then return nil, "Can't build the web page." end
 		local tiles_now = tiles or making_tiles.new({ event_loop = tools, open_picture = open_picture, encoded_image_cache = new_written() })
 		tiles = tiles_now
-		return web_page.serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one, shared)
+		return web_page.serve({ web = sys.web_server, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one, shared)
 			local others, places = reading_sources(), shared_notebooks.new(tools, reach, one, shared)
 			local look = looking.new({ tools = tools, reach = reach, types = types, roots = places.roots, read_properties = nil, index = function(path) return o.index_of(path) end })
 			for _, source in ipairs(note_sources({ folders = places.folders, look = look, has_texts = function()
@@ -204,6 +204,6 @@ return function(o)
 		saving.replace(devices_path, text, function(ok, trouble)
 			if not ok then log("Can't save which devices are connected: " .. (trouble or "unknown")) end
 		end)
-	end, prepare = prepare, serve = serve, addresses = sys.addresses, log = log })
+	end, prepare = prepare, serve = serve, addresses = sys.list_local_ip_addresses, log = log })
 	return { sharing = sharing, prepare = prepare, serve = serve }
 end

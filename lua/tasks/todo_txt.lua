@@ -25,7 +25,7 @@ local function day_of(text)
 	--: returns(Optional(days.Day))
 	local year, month, day = (text or ""):match("^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
 	local own = { year = tonumber(year or "") or 0, month = tonumber(month or "") or 0, day = tonumber(day or "") or 0 } --: is(own, days.Day)
-	return days.is_real(own) and own or nil
+	return days.is_valid_day(own) and own or nil
 end
 local function written(day)
 	--: is(day, days.Day)
@@ -123,7 +123,7 @@ local function apply(own, changes)
 	if changes.is_without_due then own.due = nil end
 	if due then
 		if due.discriminator ~= "day" then return "a todo.txt only supports days, not times" end
-		if not days.is_real(due.day) then return "there is no such day" end
+		if not days.is_valid_day(due.day) then return "there is no such day" end
 		own.due = written(due.day)
 	end
 	return nil
@@ -151,7 +151,7 @@ local function todo_txt(options)
 		--: is(new, Optional(String))
 		--: is(told, results.ResultCallback(String))
 		--: returns(Running)
-		return file.change(function(text)
+		return file.edit_text(function(text)
 			local before, after = ("\n" .. text .. "\n"):find("\n" .. line:gsub("%p", "%%%0") .. "\r?\n")
 			if not before or not after then return nil, "it has changed since it was loaded" end
 			-- In the text itself, which has no line break in front.
@@ -177,8 +177,8 @@ local function todo_txt(options)
 		local own = read(line)
 		local labels, title = labels_in(own.text)
 		local due, done = day_of(own.due), day_of(own.done_on)
-		return { key = keys.of_content({ line }), title = title, notes = "", due = due and { discriminator = "day", day = due } or nil, priority = priority_of(own.letter), labels = labels, is_done = own.is_done,
-			done_at_unix_seconds = done and days.number(done) * 86400 or nil, is_recurring = false, subtasks = {}, finish = function(told)
+		return { key = keys.key_from_content({ line }), title = title, notes = "", due = due and { discriminator = "day", day = due } or nil, priority = priority_of(own.letter), labels = labels, is_done = own.is_done,
+			done_at_unix_seconds = done and days.day_number_from_day(done) * 86400 or nil, is_recurring = false, subtasks = {}, finish = function(told)
 				return edited(line, function(new)
 					if not new.is_done then
 						new.is_done = true
@@ -202,14 +202,14 @@ local function todo_txt(options)
 			if result.discriminator ~= "done" then return told(result) end
 			local all = {}
 			--: is(all, List(Task))
-			local distinct = keys.new()
+			local distinct = keys.create_deduplicator()
 			for line in result.value:gmatch("[^\r\n]+") do
 				if not line:find("%S") then continue end
 				local task = make(line)
 				task.key = distinct(task.key)
 				all[#all + 1] = task
 			end
-			told(results.with_losses(all, {}))
+			told(results.success_with_data_losses(all, {}))
 		end)
 	end
 	return { name = options.name, list_tasks = list, find_one = function(key, told)
@@ -224,7 +224,7 @@ local function todo_txt(options)
 		local why = apply(own, { title = task.title, notes = task.notes, due = task.due, priority = task.priority, labels = task.labels })
 		if why then return no(told, why) end
 		local line = write(own)
-		return file.change(function(text) return text .. ((text == "" or text:find("\n$")) and "" or "\n") .. line .. "\n", nil end, function(result) if result.discriminator == "done" then told(results.success(make(line))) else told(result) end end)
+		return file.edit_text(function(text) return text .. ((text == "" or text:find("\n$")) and "" or "\n") .. line .. "\n", nil end, function(result) if result.discriminator == "done" then told(results.success(make(line))) else told(result) end end)
 	end, remove_with_all_tasks = file.remove }
 end
 

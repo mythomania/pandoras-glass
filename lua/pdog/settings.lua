@@ -25,7 +25,7 @@ local selections = require("window.data_exchange")
 local setting = require("data.setting")
 
 local data_value = require("data.data_value")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
 local M = {}
@@ -53,12 +53,12 @@ end
 local function in_a_line(value)
 	--: is(value, Json)
 	--: returns(String)
-	if type(value) ~= "table" then return json.write(value) end
+	if type(value) ~= "table" then return json.serialize(value) end
 	if value.discriminator == "list" then
 		local out = {} --: is(out, List(String))
 		for i, one in ipairs(value.items) do out[i] = in_a_line(one) end
 		return "[" .. table.concat(out, ", ") .. "]"
-	elseif value.discriminator ~= "object" then return json.write(value) end
+	elseif value.discriminator ~= "object" then return json.serialize(value) end
 	local names, out = {}, {} --: is(names, List(String)); is(out, List(String))
 	local function is_table(name)
 		--: is(name, String)
@@ -74,7 +74,7 @@ local function in_a_line(value)
 	end)
 	for i, name in ipairs(names) do
 		local one = value.fields[name]
-		if one ~= nil then out[i] = json.text(name) .. ": " .. in_a_line(one) end
+		if one ~= nil then out[i] = json.serialize_text(name) .. ": " .. in_a_line(one) end
 	end
 	return #out == 0 and "{}" or "{ " .. table.concat(out, ", ") .. " }"
 end
@@ -264,7 +264,7 @@ function M.new(o)
 		local new, gone = {}, {} --: is(new, List(Change)); is(gone, List(String))
 		for _, one in ipairs(declared.differences(a, b)) do if one.value == nil then gone[#gone + 1] = table.concat(one.names, ".") else new[#new + 1] = { names = one.names, value = one.value, added = nil } end end
 		local text = changed_text("", new)
-		return text and selections.text(text) or nil, gone
+		return text and selections.create_text_source(text) or nil, gone
 	end } --: is(applied, way.Applied)
 	again()
 	return { now = function() return now end, follow = function(take)
@@ -284,8 +284,8 @@ function M.new(o)
 			return held and object({ held = held, base = base }) or nil
 		end, restore = function(kept)
 			pcall(function()
-				local f = values.fields(kept)
-				held, base, given = values.text(f.held), values.text(f.base), nil
+				local f = values.expect_fields(kept)
+				held, base, given = values.expect_text(f.held), values.expect_text(f.base), nil
 			end)
 			again()
 			is_restored = held ~= nil

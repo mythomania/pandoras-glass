@@ -15,7 +15,7 @@ local kind, path = arg[1], arg[2]
 local wanted = {}
 for i = 3, #arg do wanted[arg[i]] = false end
 local file = assert(io.open(path, "rb"))
-local document = assert(json.read(file:read("*a"), 400))
+local document = assert(json.parse(file:read("*a"), 400))
 file:close()
 
 local function object(fields) return { discriminator = "object", fields = fields } end
@@ -199,4 +199,4 @@ end
 
 assert(KEEP[kind], "openapi, smithy, butlerd or codex?")()
 for name, is_there in pairs(wanted) do assert(is_there, "there is no operation " .. name) end
-io.write(json.write(document), "\n")
+io.write(json.serialize(document), "\n")

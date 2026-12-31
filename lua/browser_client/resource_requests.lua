@@ -37,7 +37,7 @@ local LONGEST_MS, CLOCKS_MS = 60000, 5000
 local function not_now(why)
 	--: is(why, String)
 	--: returns(results.Unavailable)
-	return { discriminator = "not now", error_message = why, again_in_ms = nil }
+	return { discriminator = "not now", error_message = why, retry_after_ms = nil }
 end
 
 local DIGITS = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f" }
@@ -55,7 +55,7 @@ local function heard_of(answer)
 		if is == "failed" then return { discriminator = "failed", error_message = why } end
 		if is == "unclear" then return { discriminator = "unclear", error_message = why } end
 		if is == "stopped" then return { discriminator = "stopped" } end
-		if is == "not now" then return { discriminator = "not now", error_message = why, again_in_ms = type(again) == "number" and again or nil } end
+		if is == "not now" then return { discriminator = "not now", error_message = why, retry_after_ms = type(again) == "number" and again or nil } end
 	else end
 	return { discriminator = "failed", error_message = UNKNOWN }
 end
@@ -79,7 +79,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 		local kind = answer.headers.get("Content-Type")
 		if answer.status == 202 or kind == "application/json" then
 			answer.text()["then"](function(text)
-				local said = json.read(text)
+				local said = json.parse(text)
 				local call = answer.status == 202 and type(said) == "table" and said.discriminator == "object" and said.fields.call or nil
 				if type(call) == "string" then hear(nil, call) else hear(heard_of(said), nil) end
 			end, failed)
@@ -126,7 +126,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 					end, failed)
 				end
 				answer.text()["then"](function(text)
-					local said = json.read(text)
+					local said = json.parse(text)
 					local knows = type(said) == "table" and said.discriminator == "object" and said.fields.knows_ms or 0
 					if type(knows) == "number" and now_ms() - sent + CLOCKS_MS < knows then hear(not_now("The request didn't reach the computer.")) else unknown() end
 				end, failed)
@@ -138,7 +138,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 	local function change(address, given, key, progress, content, hear)
 		--: is(address, String); is(given, Optional(String)); is(key, String); is(progress, Follow); is(content, Content); is(hear, Hear)
 		--: returns()
-		local value = given and json.read(given)
+		local value = given and json.parse(given)
 		-- A text that is all of it goes as its bytes, like one that comes.
 		local is_text = type(value) == "string"
 		local body = bytes.bytes_of(type(value) == "string" and value or given or "")
@@ -159,7 +159,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 	local function ask(asked, hear, content)
 		--: is(asked, carried.CallRequest); is(hear, Hear); is(content, Content)
 		--: returns(results.Operation)
-		local at, name, given, version = asked.address, asked.name, asked.argument_json, asked.version
+		local at, name, given, version = asked.address, asked.name, asked.argument_json, asked.types_hash
 		local thing = "to/" .. browser.encodeURIComponent(at) .. (name ~= "" and "/" .. name or "")
 		local hearing = {} --: is(hearing, List(Follow))
 		local function tell_progress(progress)
@@ -181,13 +181,13 @@ function M.new(browser, told, bytes, is_old_wanted)
 			local key = new_key()
 			change(thing, given, key, tell_progress, content, hear)
 			-- Hanging up doesn't mean it, as a phone does that when it loses its network.
-			return { cancel = function() stop(key) end, follow_progress = follow_progress }
+			return { cancel = function() stop(key) end, subscribe_to_progress = follow_progress }
 		end
 		local aborting, address = browser.AbortController.new(), thing
 		local signal = aborting.signal
 		if version ~= "" then address = address .. "?as=" .. version end
 		if given then address = address .. (version ~= "" and "&" or "?") .. "with=" .. browser.encodeURIComponent(given) end
-		local running = { cancel = function() aborting.abort() end, follow_progress = follow_progress } --: is(running, results.Operation)
+		local running = { cancel = function() aborting.abort() end, subscribe_to_progress = follow_progress } --: is(running, results.Operation)
 		local none = not_now(NO_CONNECTION)
 		if texts.size(address) > MOST then
 			change(thing, given, new_key(), tell_progress, content, hear)
@@ -231,7 +231,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 	local function side_with(own_ask)
 		--: is(own_ask, Function({ carried.CallRequest, Hear }, { results.Operation }))
 		--: returns(carried.Endpoint)
-		return { register_object = function() error("only the computer gives things out", 0) end, find_object = function() return nil end, create_item_path = function() return "" end, ask = own_ask, follow = told.follow }
+		return { register_object = function() error("only the computer gives things out", 0) end, find_object = function() return nil end, create_item_path = function() return "" end, send_request = own_ask, subscribe_to_events = told.follow }
 	end
 	return { side = side_with(function(asked, hear) return ask(asked, hear, function(buffer) return bytes.text_of(browser.Uint8Array.new(buffer)) end) end), buffers = function()
 		local all, count = {}, 0 --: is(all, Map(String, browsers.ArrayBuffer))

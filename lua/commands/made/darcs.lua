@@ -2,11 +2,11 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
---: OfDarcs = { is = "darcs", words = List(String), places = List(Place) }
+--: OfDarcs = { is = "darcs", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcs, words.Argument)
 do
 	local command = {}
@@ -14,19 +14,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcs)
-		return { is = "darcs", words = list, places = places }
+		return { is = "darcs", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcs))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", {  }, list)
+		return words.create_call("darcs", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcs)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,12 +36,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcs)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.itself = command
 end
 
---: OfDarcsAdd = { is = "darcs add", words = List(String), places = List(Place) }
+--: OfDarcsAdd = { is = "darcs add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsAdd, words.Argument)
 do
 	local command = {}
@@ -49,19 +49,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsAdd)
-		return { is = "darcs add", words = list, places = places }
+		return { is = "darcs add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsAdd))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "add" }, list)
+		return words.create_call("darcs", { "add" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsAdd)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -71,7 +71,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsAdd)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.boring()
 		--: returns(OfDarcsAdd)
@@ -145,7 +145,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsAdd)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsAdd)
@@ -162,7 +162,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsAdd)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsAdd)
@@ -179,7 +179,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsAdd)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsAdd)
@@ -204,7 +204,7 @@ do
 	M.add = command
 end
 
---: OfDarcsAmend = { is = "darcs amend", words = List(String), places = List(Place) }
+--: OfDarcsAmend = { is = "darcs amend", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsAmend, words.Argument)
 do
 	local command = {}
@@ -212,19 +212,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsAmend)
-		return { is = "darcs amend", words = list, places = places }
+		return { is = "darcs amend", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsAmend))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "amend" }, list)
+		return words.create_call("darcs", { "amend" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsAmend)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -234,7 +234,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsAmend)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.unrecord()
 		--: returns(OfDarcsAmend)
@@ -247,22 +247,22 @@ do
 	function command.not_in_remote(value)
 		--: is(value, Optional(String))
 		--: returns(OfDarcsAmend)
-		if value then return made({ "--not-in-remote=" .. words.text(value) }, {  }) end return made({ "--not-in-remote" }, {})
+		if value then return made({ "--not-in-remote=" .. words.checked_text(value) }, {  }) end return made({ "--not-in-remote" }, {})
 	end
 	function command.match(value)
 		--: is(value, String)
 		--: returns(OfDarcsAmend)
-		return made({ "--match=" .. words.text(value) }, {  })
+		return made({ "--match=" .. words.checked_text(value) }, {  })
 	end
 	function command.patch(value)
 		--: is(value, String)
 		--: returns(OfDarcsAmend)
-		return made({ "--patch=" .. words.text(value) }, {  })
+		return made({ "--patch=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsAmend)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.test()
 		--: returns(OfDarcsAmend)
@@ -295,7 +295,7 @@ do
 	function command.author(value)
 		--: is(value, String)
 		--: returns(OfDarcsAmend)
-		return made({ "--author=" .. words.text(value) }, {  })
+		return made({ "--author=" .. words.checked_text(value) }, {  })
 	end
 	function command.select_author()
 		--: returns(OfDarcsAmend)
@@ -304,7 +304,7 @@ do
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfDarcsAmend)
-		return made({ "--name=" .. words.text(value) }, {  })
+		return made({ "--name=" .. words.checked_text(value) }, {  })
 	end
 	function command.ask_deps()
 		--: returns(OfDarcsAmend)
@@ -414,7 +414,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsAmend)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.set_scripts_executable()
 		--: returns(OfDarcsAmend)
@@ -443,7 +443,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsAmend)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsAmend)
@@ -460,7 +460,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsAmend)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsAmend)
@@ -485,7 +485,7 @@ do
 	M.amend = command
 end
 
---: OfDarcsAnnotate = { is = "darcs annotate", words = List(String), places = List(Place) }
+--: OfDarcsAnnotate = { is = "darcs annotate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsAnnotate, words.Argument)
 do
 	local command = {}
@@ -493,19 +493,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsAnnotate)
-		return { is = "darcs annotate", words = list, places = places }
+		return { is = "darcs annotate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsAnnotate))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "annotate" }, list)
+		return words.create_call("darcs", { "annotate" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsAnnotate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -515,7 +515,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsAnnotate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.human_readable()
 		--: returns(OfDarcsAnnotate)
@@ -528,27 +528,27 @@ do
 	function command.match(value)
 		--: is(value, String)
 		--: returns(OfDarcsAnnotate)
-		return made({ "--match=" .. words.text(value) }, {  })
+		return made({ "--match=" .. words.checked_text(value) }, {  })
 	end
 	function command.patch(value)
 		--: is(value, String)
 		--: returns(OfDarcsAnnotate)
-		return made({ "--patch=" .. words.text(value) }, {  })
+		return made({ "--patch=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsAnnotate)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.tag(value)
 		--: is(value, String)
 		--: returns(OfDarcsAnnotate)
-		return made({ "--tag=" .. words.text(value) }, {  })
+		return made({ "--tag=" .. words.checked_text(value) }, {  })
 	end
 	function command.index(value)
 		--: is(value, Number)
 		--: returns(OfDarcsAnnotate)
-		return made({ "--index=" .. words.number(value) }, {  })
+		return made({ "--index=" .. words.text_from_number(value) }, {  })
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -602,7 +602,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsAnnotate)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsAnnotate)
@@ -619,7 +619,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsAnnotate)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsAnnotate)
@@ -644,7 +644,7 @@ do
 	M.annotate = command
 end
 
---: OfDarcsApply = { is = "darcs apply", words = List(String), places = List(Place) }
+--: OfDarcsApply = { is = "darcs apply", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsApply, words.Argument)
 do
 	local command = {}
@@ -652,19 +652,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsApply)
-		return { is = "darcs apply", words = list, places = places }
+		return { is = "darcs apply", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsApply))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "apply" }, list)
+		return words.create_call("darcs", { "apply" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsApply)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -674,17 +674,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsApply)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.verify(value)
 		--: is(value, String)
 		--: returns(OfDarcsApply)
-		return made({ "--verify=" .. words.text(value) }, {  })
+		return made({ "--verify=" .. words.checked_text(value) }, {  })
 	end
 	function command.verify_ssl(value)
 		--: is(value, String)
 		--: returns(OfDarcsApply)
-		return made({ "--verify-ssl=" .. words.text(value) }, {  })
+		return made({ "--verify-ssl=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_verify()
 		--: returns(OfDarcsApply)
@@ -721,22 +721,22 @@ do
 	function command.matches(value)
 		--: is(value, String)
 		--: returns(OfDarcsApply)
-		return made({ "--matches=" .. words.text(value) }, {  })
+		return made({ "--matches=" .. words.checked_text(value) }, {  })
 	end
 	function command.patches(value)
 		--: is(value, String)
 		--: returns(OfDarcsApply)
-		return made({ "--patches=" .. words.text(value) }, {  })
+		return made({ "--patches=" .. words.checked_text(value) }, {  })
 	end
 	function command.tags(value)
 		--: is(value, String)
 		--: returns(OfDarcsApply)
-		return made({ "--tags=" .. words.text(value) }, {  })
+		return made({ "--tags=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsApply)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.mark_conflicts()
 		--: returns(OfDarcsApply)
@@ -749,7 +749,7 @@ do
 	function command.external_merge(value)
 		--: is(value, String)
 		--: returns(OfDarcsApply)
-		return made({ "--external-merge=" .. words.text(value) }, {  })
+		return made({ "--external-merge=" .. words.checked_text(value) }, {  })
 	end
 	function command.dont_allow_conflicts()
 		--: returns(OfDarcsApply)
@@ -835,7 +835,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsApply)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.reverse()
 		--: returns(OfDarcsApply)
@@ -868,7 +868,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsApply)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsApply)
@@ -885,7 +885,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsApply)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsApply)
@@ -910,7 +910,7 @@ do
 	M.apply = command
 end
 
---: OfDarcsClean = { is = "darcs clean", words = List(String), places = List(Place) }
+--: OfDarcsClean = { is = "darcs clean", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsClean, words.Argument)
 do
 	local command = {}
@@ -918,19 +918,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsClean)
-		return { is = "darcs clean", words = list, places = places }
+		return { is = "darcs clean", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsClean))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "clean" }, list)
+		return words.create_call("darcs", { "clean" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsClean)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -940,7 +940,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsClean)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfDarcsClean)
@@ -1010,7 +1010,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsClean)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsClean)
@@ -1027,7 +1027,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsClean)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsClean)
@@ -1044,7 +1044,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsClean)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsClean)
@@ -1069,7 +1069,7 @@ do
 	M.clean = command
 end
 
---: OfDarcsClone = { is = "darcs clone", words = List(String), places = List(Place) }
+--: OfDarcsClone = { is = "darcs clone", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsClone, words.Argument)
 do
 	local command = {}
@@ -1077,19 +1077,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsClone)
-		return { is = "darcs clone", words = list, places = places }
+		return { is = "darcs clone", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsClone))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "clone" }, list)
+		return words.create_call("darcs", { "clone" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsClone)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1099,7 +1099,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsClone)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repo_name(value)
 		--: is(value, Place)
@@ -1122,22 +1122,22 @@ do
 	function command.to_match(value)
 		--: is(value, String)
 		--: returns(OfDarcsClone)
-		return made({ "--to-match=" .. words.text(value) }, {  })
+		return made({ "--to-match=" .. words.checked_text(value) }, {  })
 	end
 	function command.to_patch(value)
 		--: is(value, String)
 		--: returns(OfDarcsClone)
-		return made({ "--to-patch=" .. words.text(value) }, {  })
+		return made({ "--to-patch=" .. words.checked_text(value) }, {  })
 	end
 	function command.to_hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsClone)
-		return made({ "--to-hash=" .. words.text(value) }, {  })
+		return made({ "--to-hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.tag(value)
 		--: is(value, String)
 		--: returns(OfDarcsClone)
-		return made({ "--tag=" .. words.text(value) }, {  })
+		return made({ "--tag=" .. words.checked_text(value) }, {  })
 	end
 	function command.context(value)
 		--: is(value, Place)
@@ -1223,12 +1223,12 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsClone)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.remote_darcs(value)
 		--: is(value, String)
 		--: returns(OfDarcsClone)
-		return made({ "--remote-darcs=" .. words.text(value) }, {  })
+		return made({ "--remote-darcs=" .. words.checked_text(value) }, {  })
 	end
 	function command.with_prefs_templates()
 		--: returns(OfDarcsClone)
@@ -1253,7 +1253,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsClone)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsClone)
@@ -1270,7 +1270,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsClone)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsClone)
@@ -1295,7 +1295,7 @@ do
 	M.clone = command
 end
 
---: OfDarcsConvert = { is = "darcs convert", words = List(String), places = List(Place) }
+--: OfDarcsConvert = { is = "darcs convert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsConvert, words.Argument)
 do
 	local command = {}
@@ -1303,19 +1303,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsConvert)
-		return { is = "darcs convert", words = list, places = places }
+		return { is = "darcs convert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsConvert))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "convert" }, list)
+		return words.create_call("darcs", { "convert" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsConvert)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1325,7 +1325,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsConvert)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfDarcsConvert)
@@ -1342,7 +1342,7 @@ do
 	M.convert = command
 end
 
---: OfDarcsConvertDarcs2 = { is = "darcs convert darcs-2", words = List(String), places = List(Place) }
+--: OfDarcsConvertDarcs2 = { is = "darcs convert darcs-2", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsConvertDarcs2, words.Argument)
 do
 	local command = {}
@@ -1350,19 +1350,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsConvertDarcs2)
-		return { is = "darcs convert darcs-2", words = list, places = places }
+		return { is = "darcs convert darcs-2", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsConvertDarcs2))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "convert", "darcs-2" }, list)
+		return words.create_call("darcs", { "convert", "darcs-2" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsConvertDarcs2)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1372,7 +1372,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsConvertDarcs2)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repo_name(value)
 		--: is(value, Place)
@@ -1431,7 +1431,7 @@ do
 	function command.remote_darcs(value)
 		--: is(value, String)
 		--: returns(OfDarcsConvertDarcs2)
-		return made({ "--remote-darcs=" .. words.text(value) }, {  })
+		return made({ "--remote-darcs=" .. words.checked_text(value) }, {  })
 	end
 	function command.with_patch_index()
 		--: returns(OfDarcsConvertDarcs2)
@@ -1444,7 +1444,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsConvertDarcs2)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.darcs_3()
 		--: returns(OfDarcsConvertDarcs2)
@@ -1473,7 +1473,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsConvertDarcs2)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsConvertDarcs2)
@@ -1490,7 +1490,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsConvertDarcs2)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsConvertDarcs2)
@@ -1515,7 +1515,7 @@ do
 	M.convert_darcs_2 = command
 end
 
---: OfDarcsConvertExport = { is = "darcs convert export", words = List(String), places = List(Place) }
+--: OfDarcsConvertExport = { is = "darcs convert export", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsConvertExport, words.Argument)
 do
 	local command = {}
@@ -1523,19 +1523,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsConvertExport)
-		return { is = "darcs convert export", words = list, places = places }
+		return { is = "darcs convert export", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsConvertExport))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "convert", "export" }, list)
+		return words.create_call("darcs", { "convert", "export" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsConvertExport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1545,7 +1545,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsConvertExport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -1589,7 +1589,7 @@ do
 	function command.remote_darcs(value)
 		--: is(value, String)
 		--: returns(OfDarcsConvertExport)
-		return made({ "--remote-darcs=" .. words.text(value) }, {  })
+		return made({ "--remote-darcs=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsConvertExport)
@@ -1606,7 +1606,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsConvertExport)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsConvertExport)
@@ -1623,7 +1623,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsConvertExport)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsConvertExport)
@@ -1648,7 +1648,7 @@ do
 	M.convert_export = command
 end
 
---: OfDarcsConvertImport = { is = "darcs convert import", words = List(String), places = List(Place) }
+--: OfDarcsConvertImport = { is = "darcs convert import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsConvertImport, words.Argument)
 do
 	local command = {}
@@ -1656,19 +1656,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsConvertImport)
-		return { is = "darcs convert import", words = list, places = places }
+		return { is = "darcs convert import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsConvertImport))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "convert", "import" }, list)
+		return words.create_call("darcs", { "convert", "import" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsConvertImport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1678,7 +1678,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsConvertImport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repo_name(value)
 		--: is(value, Place)
@@ -1765,7 +1765,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsConvertImport)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.with_prefs_templates()
 		--: returns(OfDarcsConvertImport)
@@ -1790,7 +1790,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsConvertImport)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsConvertImport)
@@ -1807,7 +1807,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsConvertImport)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsConvertImport)
@@ -1832,7 +1832,7 @@ do
 	M.convert_import = command
 end
 
---: OfDarcsDiff = { is = "darcs diff", words = List(String), places = List(Place) }
+--: OfDarcsDiff = { is = "darcs diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsDiff, words.Argument)
 do
 	local command = {}
@@ -1840,19 +1840,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsDiff)
-		return { is = "darcs diff", words = list, places = places }
+		return { is = "darcs diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsDiff))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "diff" }, list)
+		return words.create_call("darcs", { "diff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsDiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1862,82 +1862,82 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsDiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.match(value)
 		--: is(value, String)
 		--: returns(OfDarcsDiff)
-		return made({ "--match=" .. words.text(value) }, {  })
+		return made({ "--match=" .. words.checked_text(value) }, {  })
 	end
 	function command.patch(value)
 		--: is(value, String)
 		--: returns(OfDarcsDiff)
-		return made({ "--patch=" .. words.text(value) }, {  })
+		return made({ "--patch=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsDiff)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.to_match(value)
 		--: is(value, String)
 		--: returns(OfDarcsDiff)
-		return made({ "--to-match=" .. words.text(value) }, {  })
+		return made({ "--to-match=" .. words.checked_text(value) }, {  })
 	end
 	function command.to_patch(value)
 		--: is(value, String)
 		--: returns(OfDarcsDiff)
-		return made({ "--to-patch=" .. words.text(value) }, {  })
+		return made({ "--to-patch=" .. words.checked_text(value) }, {  })
 	end
 	function command.to_hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsDiff)
-		return made({ "--to-hash=" .. words.text(value) }, {  })
+		return made({ "--to-hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.to_tag(value)
 		--: is(value, String)
 		--: returns(OfDarcsDiff)
-		return made({ "--to-tag=" .. words.text(value) }, {  })
+		return made({ "--to-tag=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_match(value)
 		--: is(value, String)
 		--: returns(OfDarcsDiff)
-		return made({ "--from-match=" .. words.text(value) }, {  })
+		return made({ "--from-match=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_patch(value)
 		--: is(value, String)
 		--: returns(OfDarcsDiff)
-		return made({ "--from-patch=" .. words.text(value) }, {  })
+		return made({ "--from-patch=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsDiff)
-		return made({ "--from-hash=" .. words.text(value) }, {  })
+		return made({ "--from-hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_tag(value)
 		--: is(value, String)
 		--: returns(OfDarcsDiff)
-		return made({ "--from-tag=" .. words.text(value) }, {  })
+		return made({ "--from-tag=" .. words.checked_text(value) }, {  })
 	end
 	function command.last(value)
 		--: is(value, Number)
 		--: returns(OfDarcsDiff)
-		return made({ "--last=" .. words.number(value) }, {  })
+		return made({ "--last=" .. words.text_from_number(value) }, {  })
 	end
 	function command.index(value)
 		--: is(value, String)
 		--: returns(OfDarcsDiff)
-		return made({ "--index=" .. words.text(value) }, {  })
+		return made({ "--index=" .. words.checked_text(value) }, {  })
 	end
 	function command.diff_command(value)
 		--: is(value, String)
 		--: returns(OfDarcsDiff)
-		return made({ "--diff-command=" .. words.text(value) }, {  })
+		return made({ "--diff-command=" .. words.checked_text(value) }, {  })
 	end
 	function command.diff_opts(value)
 		--: is(value, String)
 		--: returns(OfDarcsDiff)
-		return made({ "--diff-opts=" .. words.text(value) }, {  })
+		return made({ "--diff-opts=" .. words.checked_text(value) }, {  })
 	end
 	function command.unified()
 		--: returns(OfDarcsDiff)
@@ -2035,7 +2035,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsDiff)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsDiff)
@@ -2052,7 +2052,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsDiff)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsDiff)
@@ -2077,7 +2077,7 @@ do
 	M.diff = command
 end
 
---: OfDarcsDist = { is = "darcs dist", words = List(String), places = List(Place) }
+--: OfDarcsDist = { is = "darcs dist", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsDist, words.Argument)
 do
 	local command = {}
@@ -2085,19 +2085,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsDist)
-		return { is = "darcs dist", words = list, places = places }
+		return { is = "darcs dist", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsDist))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "dist" }, list)
+		return words.create_call("darcs", { "dist" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsDist)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2107,12 +2107,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsDist)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dist_name(value)
 		--: is(value, String)
 		--: returns(OfDarcsDist)
-		return made({ "--dist-name=" .. words.text(value) }, {  })
+		return made({ "--dist-name=" .. words.checked_text(value) }, {  })
 	end
 	function command.zip()
 		--: returns(OfDarcsDist)
@@ -2126,27 +2126,27 @@ do
 	function command.match(value)
 		--: is(value, String)
 		--: returns(OfDarcsDist)
-		return made({ "--match=" .. words.text(value) }, {  })
+		return made({ "--match=" .. words.checked_text(value) }, {  })
 	end
 	function command.patch(value)
 		--: is(value, String)
 		--: returns(OfDarcsDist)
-		return made({ "--patch=" .. words.text(value) }, {  })
+		return made({ "--patch=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsDist)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.tag(value)
 		--: is(value, String)
 		--: returns(OfDarcsDist)
-		return made({ "--tag=" .. words.text(value) }, {  })
+		return made({ "--tag=" .. words.checked_text(value) }, {  })
 	end
 	function command.index(value)
 		--: is(value, Number)
 		--: returns(OfDarcsDist)
-		return made({ "--index=" .. words.number(value) }, {  })
+		return made({ "--index=" .. words.text_from_number(value) }, {  })
 	end
 	function command.set_scripts_executable()
 		--: returns(OfDarcsDist)
@@ -2207,7 +2207,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsDist)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsDist)
@@ -2224,7 +2224,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsDist)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsDist)
@@ -2249,7 +2249,7 @@ do
 	M.dist = command
 end
 
---: OfDarcsFetch = { is = "darcs fetch", words = List(String), places = List(Place) }
+--: OfDarcsFetch = { is = "darcs fetch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsFetch, words.Argument)
 do
 	local command = {}
@@ -2257,19 +2257,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsFetch)
-		return { is = "darcs fetch", words = list, places = places }
+		return { is = "darcs fetch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsFetch))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "fetch" }, list)
+		return words.create_call("darcs", { "fetch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsFetch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2279,27 +2279,27 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsFetch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.matches(value)
 		--: is(value, String)
 		--: returns(OfDarcsFetch)
-		return made({ "--matches=" .. words.text(value) }, {  })
+		return made({ "--matches=" .. words.checked_text(value) }, {  })
 	end
 	function command.patches(value)
 		--: is(value, String)
 		--: returns(OfDarcsFetch)
-		return made({ "--patches=" .. words.text(value) }, {  })
+		return made({ "--patches=" .. words.checked_text(value) }, {  })
 	end
 	function command.tags(value)
 		--: is(value, String)
 		--: returns(OfDarcsFetch)
-		return made({ "--tags=" .. words.text(value) }, {  })
+		return made({ "--tags=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsFetch)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfDarcsFetch)
@@ -2427,7 +2427,7 @@ do
 	function command.remote_darcs(value)
 		--: is(value, String)
 		--: returns(OfDarcsFetch)
-		return made({ "--remote-darcs=" .. words.text(value) }, {  })
+		return made({ "--remote-darcs=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsFetch)
@@ -2444,7 +2444,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsFetch)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsFetch)
@@ -2461,7 +2461,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsFetch)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsFetch)
@@ -2486,7 +2486,7 @@ do
 	M.fetch = command
 end
 
---: OfDarcsInitialize = { is = "darcs initialize", words = List(String), places = List(Place) }
+--: OfDarcsInitialize = { is = "darcs initialize", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsInitialize, words.Argument)
 do
 	local command = {}
@@ -2494,19 +2494,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsInitialize)
-		return { is = "darcs initialize", words = list, places = places }
+		return { is = "darcs initialize", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsInitialize))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "initialize" }, list)
+		return words.create_call("darcs", { "initialize" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsInitialize)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2516,7 +2516,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsInitialize)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.darcs_3()
 		--: returns(OfDarcsInitialize)
@@ -2587,7 +2587,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsInitialize)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.with_prefs_templates()
 		--: returns(OfDarcsInitialize)
@@ -2612,7 +2612,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsInitialize)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsInitialize)
@@ -2629,7 +2629,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsInitialize)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsInitialize)
@@ -2654,7 +2654,7 @@ do
 	M.initialize = command
 end
 
---: OfDarcsLog = { is = "darcs log", words = List(String), places = List(Place) }
+--: OfDarcsLog = { is = "darcs log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsLog, words.Argument)
 do
 	local command = {}
@@ -2662,19 +2662,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsLog)
-		return { is = "darcs log", words = list, places = places }
+		return { is = "darcs log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsLog))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "log" }, list)
+		return words.create_call("darcs", { "log" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2684,82 +2684,82 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.to_match(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ "--to-match=" .. words.text(value) }, {  })
+		return made({ "--to-match=" .. words.checked_text(value) }, {  })
 	end
 	function command.to_patch(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ "--to-patch=" .. words.text(value) }, {  })
+		return made({ "--to-patch=" .. words.checked_text(value) }, {  })
 	end
 	function command.to_hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ "--to-hash=" .. words.text(value) }, {  })
+		return made({ "--to-hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.to_tag(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ "--to-tag=" .. words.text(value) }, {  })
+		return made({ "--to-tag=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_match(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ "--from-match=" .. words.text(value) }, {  })
+		return made({ "--from-match=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_patch(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ "--from-patch=" .. words.text(value) }, {  })
+		return made({ "--from-patch=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ "--from-hash=" .. words.text(value) }, {  })
+		return made({ "--from-hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_tag(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ "--from-tag=" .. words.text(value) }, {  })
+		return made({ "--from-tag=" .. words.checked_text(value) }, {  })
 	end
 	function command.last(value)
 		--: is(value, Number)
 		--: returns(OfDarcsLog)
-		return made({ "--last=" .. words.number(value) }, {  })
+		return made({ "--last=" .. words.text_from_number(value) }, {  })
 	end
 	function command.index(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ "--index=" .. words.text(value) }, {  })
+		return made({ "--index=" .. words.checked_text(value) }, {  })
 	end
 	function command.matches(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ "--matches=" .. words.text(value) }, {  })
+		return made({ "--matches=" .. words.checked_text(value) }, {  })
 	end
 	function command.patches(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ "--patches=" .. words.text(value) }, {  })
+		return made({ "--patches=" .. words.checked_text(value) }, {  })
 	end
 	function command.tags(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ "--tags=" .. words.text(value) }, {  })
+		return made({ "--tags=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.max_count(value)
 		--: is(value, Number)
 		--: returns(OfDarcsLog)
-		return made({ "--max-count=" .. words.number(value) }, {  })
+		return made({ "--max-count=" .. words.text_from_number(value) }, {  })
 	end
 	function command.only_to_files()
 		--: returns(OfDarcsLog)
@@ -2812,7 +2812,7 @@ do
 	function command.repo(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ "--repo=" .. words.text(value) }, {  })
+		return made({ "--repo=" .. words.checked_text(value) }, {  })
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -2858,7 +2858,7 @@ do
 	function command.remote_darcs(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ "--remote-darcs=" .. words.text(value) }, {  })
+		return made({ "--remote-darcs=" .. words.checked_text(value) }, {  })
 	end
 	function command.with_patch_index()
 		--: returns(OfDarcsLog)
@@ -2883,7 +2883,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsLog)
@@ -2900,7 +2900,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsLog)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsLog)
@@ -2925,7 +2925,7 @@ do
 	M.log = command
 end
 
---: OfDarcsMarkConflicts = { is = "darcs mark-conflicts", words = List(String), places = List(Place) }
+--: OfDarcsMarkConflicts = { is = "darcs mark-conflicts", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsMarkConflicts, words.Argument)
 do
 	local command = {}
@@ -2933,19 +2933,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsMarkConflicts)
-		return { is = "darcs mark-conflicts", words = list, places = places }
+		return { is = "darcs mark-conflicts", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsMarkConflicts))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "mark-conflicts" }, list)
+		return words.create_call("darcs", { "mark-conflicts" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsMarkConflicts)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2955,7 +2955,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsMarkConflicts)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -3005,7 +3005,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsMarkConflicts)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsMarkConflicts)
@@ -3022,7 +3022,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsMarkConflicts)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsMarkConflicts)
@@ -3039,7 +3039,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsMarkConflicts)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsMarkConflicts)
@@ -3064,7 +3064,7 @@ do
 	M.mark_conflicts = command
 end
 
---: OfDarcsMove = { is = "darcs move", words = List(String), places = List(Place) }
+--: OfDarcsMove = { is = "darcs move", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsMove, words.Argument)
 do
 	local command = {}
@@ -3072,19 +3072,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsMove)
-		return { is = "darcs move", words = list, places = places }
+		return { is = "darcs move", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsMove))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "move" }, list)
+		return words.create_call("darcs", { "move" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsMove)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3094,7 +3094,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsMove)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.case_ok()
 		--: returns(OfDarcsMove)
@@ -3144,7 +3144,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsMove)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsMove)
@@ -3161,7 +3161,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsMove)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsMove)
@@ -3178,7 +3178,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsMove)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsMove)
@@ -3203,7 +3203,7 @@ do
 	M.move = command
 end
 
---: OfDarcsObliterate = { is = "darcs obliterate", words = List(String), places = List(Place) }
+--: OfDarcsObliterate = { is = "darcs obliterate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsObliterate, words.Argument)
 do
 	local command = {}
@@ -3211,19 +3211,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsObliterate)
-		return { is = "darcs obliterate", words = list, places = places }
+		return { is = "darcs obliterate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsObliterate))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "obliterate" }, list)
+		return words.create_call("darcs", { "obliterate" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsObliterate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3233,57 +3233,57 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsObliterate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.not_in_remote(value)
 		--: is(value, Optional(String))
 		--: returns(OfDarcsObliterate)
-		if value then return made({ "--not-in-remote=" .. words.text(value) }, {  }) end return made({ "--not-in-remote" }, {})
+		if value then return made({ "--not-in-remote=" .. words.checked_text(value) }, {  }) end return made({ "--not-in-remote" }, {})
 	end
 	function command.from_match(value)
 		--: is(value, String)
 		--: returns(OfDarcsObliterate)
-		return made({ "--from-match=" .. words.text(value) }, {  })
+		return made({ "--from-match=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_patch(value)
 		--: is(value, String)
 		--: returns(OfDarcsObliterate)
-		return made({ "--from-patch=" .. words.text(value) }, {  })
+		return made({ "--from-patch=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsObliterate)
-		return made({ "--from-hash=" .. words.text(value) }, {  })
+		return made({ "--from-hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_tag(value)
 		--: is(value, String)
 		--: returns(OfDarcsObliterate)
-		return made({ "--from-tag=" .. words.text(value) }, {  })
+		return made({ "--from-tag=" .. words.checked_text(value) }, {  })
 	end
 	function command.last(value)
 		--: is(value, Number)
 		--: returns(OfDarcsObliterate)
-		return made({ "--last=" .. words.number(value) }, {  })
+		return made({ "--last=" .. words.text_from_number(value) }, {  })
 	end
 	function command.matches(value)
 		--: is(value, String)
 		--: returns(OfDarcsObliterate)
-		return made({ "--matches=" .. words.text(value) }, {  })
+		return made({ "--matches=" .. words.checked_text(value) }, {  })
 	end
 	function command.patches(value)
 		--: is(value, String)
 		--: returns(OfDarcsObliterate)
-		return made({ "--patches=" .. words.text(value) }, {  })
+		return made({ "--patches=" .. words.checked_text(value) }, {  })
 	end
 	function command.tags(value)
 		--: is(value, String)
 		--: returns(OfDarcsObliterate)
-		return made({ "--tags=" .. words.text(value) }, {  })
+		return made({ "--tags=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsObliterate)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_deps()
 		--: returns(OfDarcsObliterate)
@@ -3391,7 +3391,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsObliterate)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.reverse()
 		--: returns(OfDarcsObliterate)
@@ -3416,7 +3416,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsObliterate)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsObliterate)
@@ -3433,7 +3433,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsObliterate)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsObliterate)
@@ -3458,7 +3458,7 @@ do
 	M.obliterate = command
 end
 
---: OfDarcsOptimize = { is = "darcs optimize", words = List(String), places = List(Place) }
+--: OfDarcsOptimize = { is = "darcs optimize", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimize, words.Argument)
 do
 	local command = {}
@@ -3466,19 +3466,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimize)
-		return { is = "darcs optimize", words = list, places = places }
+		return { is = "darcs optimize", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimize))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "optimize" }, list)
+		return words.create_call("darcs", { "optimize" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimize)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3488,7 +3488,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimize)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfDarcsOptimize)
@@ -3505,7 +3505,7 @@ do
 	M.optimize = command
 end
 
---: OfDarcsOptimizeCache = { is = "darcs optimize cache", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeCache = { is = "darcs optimize cache", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeCache, words.Argument)
 do
 	local command = {}
@@ -3513,19 +3513,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeCache)
-		return { is = "darcs optimize cache", words = list, places = places }
+		return { is = "darcs optimize cache", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeCache))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "optimize", "cache" }, list)
+		return words.create_call("darcs", { "optimize", "cache" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeCache)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3535,7 +3535,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeCache)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -3569,7 +3569,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeCache)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsOptimizeCache)
@@ -3586,7 +3586,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeCache)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsOptimizeCache)
@@ -3603,7 +3603,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeCache)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsOptimizeCache)
@@ -3628,7 +3628,7 @@ do
 	M.optimize_cache = command
 end
 
---: OfDarcsOptimizeClean = { is = "darcs optimize clean", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeClean = { is = "darcs optimize clean", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeClean, words.Argument)
 do
 	local command = {}
@@ -3636,19 +3636,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeClean)
-		return { is = "darcs optimize clean", words = list, places = places }
+		return { is = "darcs optimize clean", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeClean))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "optimize", "clean" }, list)
+		return words.create_call("darcs", { "optimize", "clean" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeClean)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3658,7 +3658,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeClean)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -3692,7 +3692,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeClean)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsOptimizeClean)
@@ -3709,7 +3709,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeClean)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsOptimizeClean)
@@ -3726,7 +3726,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeClean)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsOptimizeClean)
@@ -3751,7 +3751,7 @@ do
 	M.optimize_clean = command
 end
 
---: OfDarcsOptimizeCompress = { is = "darcs optimize compress", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeCompress = { is = "darcs optimize compress", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeCompress, words.Argument)
 do
 	local command = {}
@@ -3759,19 +3759,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeCompress)
-		return { is = "darcs optimize compress", words = list, places = places }
+		return { is = "darcs optimize compress", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeCompress))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "optimize", "compress" }, list)
+		return words.create_call("darcs", { "optimize", "compress" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeCompress)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3781,7 +3781,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeCompress)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -3815,7 +3815,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeCompress)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsOptimizeCompress)
@@ -3832,7 +3832,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeCompress)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsOptimizeCompress)
@@ -3849,7 +3849,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeCompress)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsOptimizeCompress)
@@ -3874,7 +3874,7 @@ do
 	M.optimize_compress = command
 end
 
---: OfDarcsOptimizeDisablePatchIndex = { is = "darcs optimize disable-patch-index", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeDisablePatchIndex = { is = "darcs optimize disable-patch-index", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeDisablePatchIndex, words.Argument)
 do
 	local command = {}
@@ -3882,19 +3882,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeDisablePatchIndex)
-		return { is = "darcs optimize disable-patch-index", words = list, places = places }
+		return { is = "darcs optimize disable-patch-index", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeDisablePatchIndex))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "optimize", "disable-patch-index" }, list)
+		return words.create_call("darcs", { "optimize", "disable-patch-index" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeDisablePatchIndex)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3904,7 +3904,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeDisablePatchIndex)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -3938,7 +3938,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeDisablePatchIndex)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsOptimizeDisablePatchIndex)
@@ -3955,7 +3955,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeDisablePatchIndex)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsOptimizeDisablePatchIndex)
@@ -3972,7 +3972,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeDisablePatchIndex)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsOptimizeDisablePatchIndex)
@@ -3997,7 +3997,7 @@ do
 	M.optimize_disable_patch_index = command
 end
 
---: OfDarcsOptimizeEnablePatchIndex = { is = "darcs optimize enable-patch-index", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeEnablePatchIndex = { is = "darcs optimize enable-patch-index", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeEnablePatchIndex, words.Argument)
 do
 	local command = {}
@@ -4005,19 +4005,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeEnablePatchIndex)
-		return { is = "darcs optimize enable-patch-index", words = list, places = places }
+		return { is = "darcs optimize enable-patch-index", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeEnablePatchIndex))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "optimize", "enable-patch-index" }, list)
+		return words.create_call("darcs", { "optimize", "enable-patch-index" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeEnablePatchIndex)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4027,7 +4027,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeEnablePatchIndex)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -4061,7 +4061,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeEnablePatchIndex)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsOptimizeEnablePatchIndex)
@@ -4078,7 +4078,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeEnablePatchIndex)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsOptimizeEnablePatchIndex)
@@ -4095,7 +4095,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeEnablePatchIndex)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsOptimizeEnablePatchIndex)
@@ -4120,7 +4120,7 @@ do
 	M.optimize_enable_patch_index = command
 end
 
---: OfDarcsOptimizeHttp = { is = "darcs optimize http", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeHttp = { is = "darcs optimize http", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeHttp, words.Argument)
 do
 	local command = {}
@@ -4128,19 +4128,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeHttp)
-		return { is = "darcs optimize http", words = list, places = places }
+		return { is = "darcs optimize http", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeHttp))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "optimize", "http" }, list)
+		return words.create_call("darcs", { "optimize", "http" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeHttp)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4150,7 +4150,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeHttp)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -4184,7 +4184,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeHttp)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsOptimizeHttp)
@@ -4201,7 +4201,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeHttp)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsOptimizeHttp)
@@ -4218,7 +4218,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeHttp)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsOptimizeHttp)
@@ -4243,7 +4243,7 @@ do
 	M.optimize_http = command
 end
 
---: OfDarcsOptimizeRelink = { is = "darcs optimize relink", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeRelink = { is = "darcs optimize relink", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeRelink, words.Argument)
 do
 	local command = {}
@@ -4251,19 +4251,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeRelink)
-		return { is = "darcs optimize relink", words = list, places = places }
+		return { is = "darcs optimize relink", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeRelink))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "optimize", "relink" }, list)
+		return words.create_call("darcs", { "optimize", "relink" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeRelink)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4273,7 +4273,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeRelink)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -4312,7 +4312,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeRelink)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsOptimizeRelink)
@@ -4329,7 +4329,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeRelink)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsOptimizeRelink)
@@ -4346,7 +4346,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeRelink)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsOptimizeRelink)
@@ -4371,7 +4371,7 @@ do
 	M.optimize_relink = command
 end
 
---: OfDarcsOptimizeReorder = { is = "darcs optimize reorder", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeReorder = { is = "darcs optimize reorder", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeReorder, words.Argument)
 do
 	local command = {}
@@ -4379,19 +4379,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeReorder)
-		return { is = "darcs optimize reorder", words = list, places = places }
+		return { is = "darcs optimize reorder", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeReorder))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "optimize", "reorder" }, list)
+		return words.create_call("darcs", { "optimize", "reorder" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeReorder)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4401,7 +4401,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeReorder)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -4443,7 +4443,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeReorder)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsOptimizeReorder)
@@ -4460,7 +4460,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeReorder)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsOptimizeReorder)
@@ -4477,7 +4477,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeReorder)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsOptimizeReorder)
@@ -4502,7 +4502,7 @@ do
 	M.optimize_reorder = command
 end
 
---: OfDarcsOptimizeUncompress = { is = "darcs optimize uncompress", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeUncompress = { is = "darcs optimize uncompress", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeUncompress, words.Argument)
 do
 	local command = {}
@@ -4510,19 +4510,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeUncompress)
-		return { is = "darcs optimize uncompress", words = list, places = places }
+		return { is = "darcs optimize uncompress", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeUncompress))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "optimize", "uncompress" }, list)
+		return words.create_call("darcs", { "optimize", "uncompress" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeUncompress)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4532,7 +4532,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeUncompress)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -4566,7 +4566,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeUncompress)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsOptimizeUncompress)
@@ -4583,7 +4583,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeUncompress)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsOptimizeUncompress)
@@ -4600,7 +4600,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeUncompress)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsOptimizeUncompress)
@@ -4625,7 +4625,7 @@ do
 	M.optimize_uncompress = command
 end
 
---: OfDarcsOptimizeUpgrade = { is = "darcs optimize upgrade", words = List(String), places = List(Place) }
+--: OfDarcsOptimizeUpgrade = { is = "darcs optimize upgrade", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsOptimizeUpgrade, words.Argument)
 do
 	local command = {}
@@ -4633,19 +4633,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsOptimizeUpgrade)
-		return { is = "darcs optimize upgrade", words = list, places = places }
+		return { is = "darcs optimize upgrade", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsOptimizeUpgrade))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "optimize", "upgrade" }, list)
+		return words.create_call("darcs", { "optimize", "upgrade" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeUpgrade)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4655,7 +4655,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeUpgrade)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -4689,7 +4689,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeUpgrade)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsOptimizeUpgrade)
@@ -4706,7 +4706,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeUpgrade)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsOptimizeUpgrade)
@@ -4723,7 +4723,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsOptimizeUpgrade)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsOptimizeUpgrade)
@@ -4748,7 +4748,7 @@ do
 	M.optimize_upgrade = command
 end
 
---: OfDarcsPull = { is = "darcs pull", words = List(String), places = List(Place) }
+--: OfDarcsPull = { is = "darcs pull", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsPull, words.Argument)
 do
 	local command = {}
@@ -4756,19 +4756,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsPull)
-		return { is = "darcs pull", words = list, places = places }
+		return { is = "darcs pull", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsPull))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "pull" }, list)
+		return words.create_call("darcs", { "pull" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsPull)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4778,27 +4778,27 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsPull)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.matches(value)
 		--: is(value, String)
 		--: returns(OfDarcsPull)
-		return made({ "--matches=" .. words.text(value) }, {  })
+		return made({ "--matches=" .. words.checked_text(value) }, {  })
 	end
 	function command.patches(value)
 		--: is(value, String)
 		--: returns(OfDarcsPull)
-		return made({ "--patches=" .. words.text(value) }, {  })
+		return made({ "--patches=" .. words.checked_text(value) }, {  })
 	end
 	function command.tags(value)
 		--: is(value, String)
 		--: returns(OfDarcsPull)
-		return made({ "--tags=" .. words.text(value) }, {  })
+		return made({ "--tags=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsPull)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.reorder_patches()
 		--: returns(OfDarcsPull)
@@ -4831,7 +4831,7 @@ do
 	function command.external_merge(value)
 		--: is(value, String)
 		--: returns(OfDarcsPull)
-		return made({ "--external-merge=" .. words.text(value) }, {  })
+		return made({ "--external-merge=" .. words.checked_text(value) }, {  })
 	end
 	function command.dont_allow_conflicts()
 		--: returns(OfDarcsPull)
@@ -4985,7 +4985,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsPull)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.reverse()
 		--: returns(OfDarcsPull)
@@ -5006,7 +5006,7 @@ do
 	function command.remote_darcs(value)
 		--: is(value, String)
 		--: returns(OfDarcsPull)
-		return made({ "--remote-darcs=" .. words.text(value) }, {  })
+		return made({ "--remote-darcs=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsPull)
@@ -5023,7 +5023,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsPull)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsPull)
@@ -5040,7 +5040,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsPull)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsPull)
@@ -5065,7 +5065,7 @@ do
 	M.pull = command
 end
 
---: OfDarcsPush = { is = "darcs push", words = List(String), places = List(Place) }
+--: OfDarcsPush = { is = "darcs push", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsPush, words.Argument)
 do
 	local command = {}
@@ -5073,19 +5073,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsPush)
-		return { is = "darcs push", words = list, places = places }
+		return { is = "darcs push", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsPush))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "push" }, list)
+		return words.create_call("darcs", { "push" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsPush)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5095,27 +5095,27 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsPush)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.matches(value)
 		--: is(value, String)
 		--: returns(OfDarcsPush)
-		return made({ "--matches=" .. words.text(value) }, {  })
+		return made({ "--matches=" .. words.checked_text(value) }, {  })
 	end
 	function command.patches(value)
 		--: is(value, String)
 		--: returns(OfDarcsPush)
-		return made({ "--patches=" .. words.text(value) }, {  })
+		return made({ "--patches=" .. words.checked_text(value) }, {  })
 	end
 	function command.tags(value)
 		--: is(value, String)
 		--: returns(OfDarcsPush)
-		return made({ "--tags=" .. words.text(value) }, {  })
+		return made({ "--tags=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsPush)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_deps()
 		--: returns(OfDarcsPush)
@@ -5156,12 +5156,12 @@ do
 	function command.sign_as(value)
 		--: is(value, String)
 		--: returns(OfDarcsPush)
-		return made({ "--sign-as=" .. words.text(value) }, {  })
+		return made({ "--sign-as=" .. words.checked_text(value) }, {  })
 	end
 	function command.sign_ssl(value)
 		--: is(value, String)
 		--: returns(OfDarcsPush)
-		return made({ "--sign-ssl=" .. words.text(value) }, {  })
+		return made({ "--sign-ssl=" .. words.checked_text(value) }, {  })
 	end
 	function command.dont_sign()
 		--: returns(OfDarcsPush)
@@ -5247,7 +5247,7 @@ do
 	function command.apply_as(value)
 		--: is(value, String)
 		--: returns(OfDarcsPush)
-		return made({ "--apply-as=" .. words.text(value) }, {  })
+		return made({ "--apply-as=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_apply_as()
 		--: returns(OfDarcsPush)
@@ -5276,7 +5276,7 @@ do
 	function command.remote_darcs(value)
 		--: is(value, String)
 		--: returns(OfDarcsPush)
-		return made({ "--remote-darcs=" .. words.text(value) }, {  })
+		return made({ "--remote-darcs=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsPush)
@@ -5293,7 +5293,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsPush)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsPush)
@@ -5310,7 +5310,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsPush)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsPush)
@@ -5335,7 +5335,7 @@ do
 	M.push = command
 end
 
---: OfDarcsRebase = { is = "darcs rebase", words = List(String), places = List(Place) }
+--: OfDarcsRebase = { is = "darcs rebase", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRebase, words.Argument)
 do
 	local command = {}
@@ -5343,19 +5343,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRebase)
-		return { is = "darcs rebase", words = list, places = places }
+		return { is = "darcs rebase", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRebase))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "rebase" }, list)
+		return words.create_call("darcs", { "rebase" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebase)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5365,7 +5365,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebase)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfDarcsRebase)
@@ -5382,7 +5382,7 @@ do
 	M.rebase = command
 end
 
---: OfDarcsRebaseApply = { is = "darcs rebase apply", words = List(String), places = List(Place) }
+--: OfDarcsRebaseApply = { is = "darcs rebase apply", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRebaseApply, words.Argument)
 do
 	local command = {}
@@ -5390,19 +5390,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRebaseApply)
-		return { is = "darcs rebase apply", words = list, places = places }
+		return { is = "darcs rebase apply", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRebaseApply))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "rebase", "apply" }, list)
+		return words.create_call("darcs", { "rebase", "apply" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseApply)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5412,17 +5412,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseApply)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.verify(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseApply)
-		return made({ "--verify=" .. words.text(value) }, {  })
+		return made({ "--verify=" .. words.checked_text(value) }, {  })
 	end
 	function command.verify_ssl(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseApply)
-		return made({ "--verify-ssl=" .. words.text(value) }, {  })
+		return made({ "--verify-ssl=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_verify()
 		--: returns(OfDarcsRebaseApply)
@@ -5459,22 +5459,22 @@ do
 	function command.matches(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseApply)
-		return made({ "--matches=" .. words.text(value) }, {  })
+		return made({ "--matches=" .. words.checked_text(value) }, {  })
 	end
 	function command.patches(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseApply)
-		return made({ "--patches=" .. words.text(value) }, {  })
+		return made({ "--patches=" .. words.checked_text(value) }, {  })
 	end
 	function command.tags(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseApply)
-		return made({ "--tags=" .. words.text(value) }, {  })
+		return made({ "--tags=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseApply)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -5528,7 +5528,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseApply)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.reverse()
 		--: returns(OfDarcsRebaseApply)
@@ -5561,7 +5561,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseApply)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsRebaseApply)
@@ -5578,7 +5578,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseApply)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsRebaseApply)
@@ -5603,7 +5603,7 @@ do
 	M.rebase_apply = command
 end
 
---: OfDarcsRebaseEdit = { is = "darcs rebase edit", words = List(String), places = List(Place) }
+--: OfDarcsRebaseEdit = { is = "darcs rebase edit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRebaseEdit, words.Argument)
 do
 	local command = {}
@@ -5611,19 +5611,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRebaseEdit)
-		return { is = "darcs rebase edit", words = list, places = places }
+		return { is = "darcs rebase edit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRebaseEdit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "rebase", "edit" }, list)
+		return words.create_call("darcs", { "rebase", "edit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseEdit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5633,7 +5633,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseEdit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.myers()
 		--: returns(OfDarcsRebaseEdit)
@@ -5678,7 +5678,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseEdit)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsRebaseEdit)
@@ -5695,7 +5695,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseEdit)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsRebaseEdit)
@@ -5712,7 +5712,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseEdit)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsRebaseEdit)
@@ -5737,7 +5737,7 @@ do
 	M.rebase_edit = command
 end
 
---: OfDarcsRebaseLog = { is = "darcs rebase log", words = List(String), places = List(Place) }
+--: OfDarcsRebaseLog = { is = "darcs rebase log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRebaseLog, words.Argument)
 do
 	local command = {}
@@ -5745,19 +5745,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRebaseLog)
-		return { is = "darcs rebase log", words = list, places = places }
+		return { is = "darcs rebase log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRebaseLog))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "rebase", "log" }, list)
+		return words.create_call("darcs", { "rebase", "log" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseLog)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5767,7 +5767,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseLog)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.summary()
 		--: returns(OfDarcsRebaseLog)
@@ -5828,7 +5828,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseLog)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsRebaseLog)
@@ -5845,7 +5845,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseLog)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsRebaseLog)
@@ -5870,7 +5870,7 @@ do
 	M.rebase_log = command
 end
 
---: OfDarcsRebaseObliterate = { is = "darcs rebase obliterate", words = List(String), places = List(Place) }
+--: OfDarcsRebaseObliterate = { is = "darcs rebase obliterate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRebaseObliterate, words.Argument)
 do
 	local command = {}
@@ -5878,19 +5878,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRebaseObliterate)
-		return { is = "darcs rebase obliterate", words = list, places = places }
+		return { is = "darcs rebase obliterate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRebaseObliterate))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "rebase", "obliterate" }, list)
+		return words.create_call("darcs", { "rebase", "obliterate" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseObliterate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5900,7 +5900,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseObliterate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.myers()
 		--: returns(OfDarcsRebaseObliterate)
@@ -5937,7 +5937,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseObliterate)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsRebaseObliterate)
@@ -5954,7 +5954,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseObliterate)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsRebaseObliterate)
@@ -5971,7 +5971,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseObliterate)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsRebaseObliterate)
@@ -5996,7 +5996,7 @@ do
 	M.rebase_obliterate = command
 end
 
---: OfDarcsRebasePull = { is = "darcs rebase pull", words = List(String), places = List(Place) }
+--: OfDarcsRebasePull = { is = "darcs rebase pull", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRebasePull, words.Argument)
 do
 	local command = {}
@@ -6004,19 +6004,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRebasePull)
-		return { is = "darcs rebase pull", words = list, places = places }
+		return { is = "darcs rebase pull", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRebasePull))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "rebase", "pull" }, list)
+		return words.create_call("darcs", { "rebase", "pull" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebasePull)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6026,27 +6026,27 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebasePull)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.matches(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebasePull)
-		return made({ "--matches=" .. words.text(value) }, {  })
+		return made({ "--matches=" .. words.checked_text(value) }, {  })
 	end
 	function command.patches(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebasePull)
-		return made({ "--patches=" .. words.text(value) }, {  })
+		return made({ "--patches=" .. words.checked_text(value) }, {  })
 	end
 	function command.tags(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebasePull)
-		return made({ "--tags=" .. words.text(value) }, {  })
+		return made({ "--tags=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebasePull)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.reorder_patches()
 		--: returns(OfDarcsRebasePull)
@@ -6079,7 +6079,7 @@ do
 	function command.external_merge(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebasePull)
-		return made({ "--external-merge=" .. words.text(value) }, {  })
+		return made({ "--external-merge=" .. words.checked_text(value) }, {  })
 	end
 	function command.dont_allow_conflicts()
 		--: returns(OfDarcsRebasePull)
@@ -6217,7 +6217,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebasePull)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.reverse()
 		--: returns(OfDarcsRebasePull)
@@ -6230,7 +6230,7 @@ do
 	function command.remote_darcs(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebasePull)
-		return made({ "--remote-darcs=" .. words.text(value) }, {  })
+		return made({ "--remote-darcs=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsRebasePull)
@@ -6247,7 +6247,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebasePull)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsRebasePull)
@@ -6264,7 +6264,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebasePull)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsRebasePull)
@@ -6289,7 +6289,7 @@ do
 	M.rebase_pull = command
 end
 
---: OfDarcsRebaseSuspend = { is = "darcs rebase suspend", words = List(String), places = List(Place) }
+--: OfDarcsRebaseSuspend = { is = "darcs rebase suspend", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRebaseSuspend, words.Argument)
 do
 	local command = {}
@@ -6297,19 +6297,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRebaseSuspend)
-		return { is = "darcs rebase suspend", words = list, places = places }
+		return { is = "darcs rebase suspend", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRebaseSuspend))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "rebase", "suspend" }, list)
+		return words.create_call("darcs", { "rebase", "suspend" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseSuspend)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6319,57 +6319,57 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseSuspend)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.not_in_remote(value)
 		--: is(value, Optional(String))
 		--: returns(OfDarcsRebaseSuspend)
-		if value then return made({ "--not-in-remote=" .. words.text(value) }, {  }) end return made({ "--not-in-remote" }, {})
+		if value then return made({ "--not-in-remote=" .. words.checked_text(value) }, {  }) end return made({ "--not-in-remote" }, {})
 	end
 	function command.from_match(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseSuspend)
-		return made({ "--from-match=" .. words.text(value) }, {  })
+		return made({ "--from-match=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_patch(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseSuspend)
-		return made({ "--from-patch=" .. words.text(value) }, {  })
+		return made({ "--from-patch=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseSuspend)
-		return made({ "--from-hash=" .. words.text(value) }, {  })
+		return made({ "--from-hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_tag(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseSuspend)
-		return made({ "--from-tag=" .. words.text(value) }, {  })
+		return made({ "--from-tag=" .. words.checked_text(value) }, {  })
 	end
 	function command.last(value)
 		--: is(value, Number)
 		--: returns(OfDarcsRebaseSuspend)
-		return made({ "--last=" .. words.number(value) }, {  })
+		return made({ "--last=" .. words.text_from_number(value) }, {  })
 	end
 	function command.matches(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseSuspend)
-		return made({ "--matches=" .. words.text(value) }, {  })
+		return made({ "--matches=" .. words.checked_text(value) }, {  })
 	end
 	function command.patches(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseSuspend)
-		return made({ "--patches=" .. words.text(value) }, {  })
+		return made({ "--patches=" .. words.checked_text(value) }, {  })
 	end
 	function command.tags(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseSuspend)
-		return made({ "--tags=" .. words.text(value) }, {  })
+		return made({ "--tags=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseSuspend)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_deps()
 		--: returns(OfDarcsRebaseSuspend)
@@ -6454,7 +6454,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseSuspend)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsRebaseSuspend)
@@ -6471,7 +6471,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseSuspend)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsRebaseSuspend)
@@ -6488,7 +6488,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseSuspend)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsRebaseSuspend)
@@ -6513,7 +6513,7 @@ do
 	M.rebase_suspend = command
 end
 
---: OfDarcsRebaseUnsuspend = { is = "darcs rebase unsuspend", words = List(String), places = List(Place) }
+--: OfDarcsRebaseUnsuspend = { is = "darcs rebase unsuspend", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRebaseUnsuspend, words.Argument)
 do
 	local command = {}
@@ -6521,19 +6521,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRebaseUnsuspend)
-		return { is = "darcs rebase unsuspend", words = list, places = places }
+		return { is = "darcs rebase unsuspend", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRebaseUnsuspend))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "rebase", "unsuspend" }, list)
+		return words.create_call("darcs", { "rebase", "unsuspend" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUnsuspend)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6543,7 +6543,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUnsuspend)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.mark_conflicts()
 		--: returns(OfDarcsRebaseUnsuspend)
@@ -6556,7 +6556,7 @@ do
 	function command.external_merge(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUnsuspend)
-		return made({ "--external-merge=" .. words.text(value) }, {  })
+		return made({ "--external-merge=" .. words.checked_text(value) }, {  })
 	end
 	function command.dont_allow_conflicts()
 		--: returns(OfDarcsRebaseUnsuspend)
@@ -6577,47 +6577,47 @@ do
 	function command.to_match(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUnsuspend)
-		return made({ "--to-match=" .. words.text(value) }, {  })
+		return made({ "--to-match=" .. words.checked_text(value) }, {  })
 	end
 	function command.to_patch(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUnsuspend)
-		return made({ "--to-patch=" .. words.text(value) }, {  })
+		return made({ "--to-patch=" .. words.checked_text(value) }, {  })
 	end
 	function command.to_hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUnsuspend)
-		return made({ "--to-hash=" .. words.text(value) }, {  })
+		return made({ "--to-hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.to_tag(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUnsuspend)
-		return made({ "--to-tag=" .. words.text(value) }, {  })
+		return made({ "--to-tag=" .. words.checked_text(value) }, {  })
 	end
 	function command.last(value)
 		--: is(value, Number)
 		--: returns(OfDarcsRebaseUnsuspend)
-		return made({ "--last=" .. words.number(value) }, {  })
+		return made({ "--last=" .. words.text_from_number(value) }, {  })
 	end
 	function command.matches(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUnsuspend)
-		return made({ "--matches=" .. words.text(value) }, {  })
+		return made({ "--matches=" .. words.checked_text(value) }, {  })
 	end
 	function command.patches(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUnsuspend)
-		return made({ "--patches=" .. words.text(value) }, {  })
+		return made({ "--patches=" .. words.checked_text(value) }, {  })
 	end
 	function command.tags(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUnsuspend)
-		return made({ "--tags=" .. words.text(value) }, {  })
+		return made({ "--tags=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUnsuspend)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfDarcsRebaseUnsuspend)
@@ -6642,7 +6642,7 @@ do
 	function command.author(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUnsuspend)
-		return made({ "--author=" .. words.text(value) }, {  })
+		return made({ "--author=" .. words.checked_text(value) }, {  })
 	end
 	function command.select_author()
 		--: returns(OfDarcsRebaseUnsuspend)
@@ -6651,7 +6651,7 @@ do
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUnsuspend)
-		return made({ "--name=" .. words.text(value) }, {  })
+		return made({ "--name=" .. words.checked_text(value) }, {  })
 	end
 	function command.ask_deps()
 		--: returns(OfDarcsRebaseUnsuspend)
@@ -6728,7 +6728,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUnsuspend)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsRebaseUnsuspend)
@@ -6745,7 +6745,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUnsuspend)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsRebaseUnsuspend)
@@ -6770,7 +6770,7 @@ do
 	M.rebase_unsuspend = command
 end
 
---: OfDarcsRebaseUpgrade = { is = "darcs rebase upgrade", words = List(String), places = List(Place) }
+--: OfDarcsRebaseUpgrade = { is = "darcs rebase upgrade", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRebaseUpgrade, words.Argument)
 do
 	local command = {}
@@ -6778,19 +6778,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRebaseUpgrade)
-		return { is = "darcs rebase upgrade", words = list, places = places }
+		return { is = "darcs rebase upgrade", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRebaseUpgrade))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "rebase", "upgrade" }, list)
+		return words.create_call("darcs", { "rebase", "upgrade" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUpgrade)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6800,7 +6800,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUpgrade)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfDarcsRebaseUpgrade)
@@ -6829,7 +6829,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUpgrade)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsRebaseUpgrade)
@@ -6846,7 +6846,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUpgrade)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsRebaseUpgrade)
@@ -6863,7 +6863,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRebaseUpgrade)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsRebaseUpgrade)
@@ -6888,7 +6888,7 @@ do
 	M.rebase_upgrade = command
 end
 
---: OfDarcsRecord = { is = "darcs record", words = List(String), places = List(Place) }
+--: OfDarcsRecord = { is = "darcs record", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRecord, words.Argument)
 do
 	local command = {}
@@ -6896,19 +6896,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRecord)
-		return { is = "darcs record", words = list, places = places }
+		return { is = "darcs record", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRecord))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "record" }, list)
+		return words.create_call("darcs", { "record" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsRecord)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6918,17 +6918,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsRecord)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfDarcsRecord)
-		return made({ "--name=" .. words.text(value) }, {  })
+		return made({ "--name=" .. words.checked_text(value) }, {  })
 	end
 	function command.author(value)
 		--: is(value, String)
 		--: returns(OfDarcsRecord)
-		return made({ "--author=" .. words.text(value) }, {  })
+		return made({ "--author=" .. words.checked_text(value) }, {  })
 	end
 	function command.test()
 		--: returns(OfDarcsRecord)
@@ -7075,7 +7075,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsRecord)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.set_scripts_executable()
 		--: returns(OfDarcsRecord)
@@ -7104,7 +7104,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRecord)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsRecord)
@@ -7121,7 +7121,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRecord)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsRecord)
@@ -7146,7 +7146,7 @@ do
 	M.record = command
 end
 
---: OfDarcsRemove = { is = "darcs remove", words = List(String), places = List(Place) }
+--: OfDarcsRemove = { is = "darcs remove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRemove, words.Argument)
 do
 	local command = {}
@@ -7154,19 +7154,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRemove)
-		return { is = "darcs remove", words = list, places = places }
+		return { is = "darcs remove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRemove))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "remove" }, list)
+		return words.create_call("darcs", { "remove" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsRemove)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7176,7 +7176,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsRemove)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -7222,7 +7222,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsRemove)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsRemove)
@@ -7239,7 +7239,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRemove)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsRemove)
@@ -7256,7 +7256,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRemove)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsRemove)
@@ -7281,7 +7281,7 @@ do
 	M.remove = command
 end
 
---: OfDarcsRepair = { is = "darcs repair", words = List(String), places = List(Place) }
+--: OfDarcsRepair = { is = "darcs repair", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRepair, words.Argument)
 do
 	local command = {}
@@ -7289,19 +7289,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRepair)
-		return { is = "darcs repair", words = list, places = places }
+		return { is = "darcs repair", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRepair))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "repair" }, list)
+		return words.create_call("darcs", { "repair" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsRepair)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7311,7 +7311,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsRepair)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -7357,7 +7357,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsRepair)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsRepair)
@@ -7374,7 +7374,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRepair)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsRepair)
@@ -7391,7 +7391,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRepair)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsRepair)
@@ -7416,7 +7416,7 @@ do
 	M.repair = command
 end
 
---: OfDarcsReplace = { is = "darcs replace", words = List(String), places = List(Place) }
+--: OfDarcsReplace = { is = "darcs replace", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsReplace, words.Argument)
 do
 	local command = {}
@@ -7424,19 +7424,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsReplace)
-		return { is = "darcs replace", words = list, places = places }
+		return { is = "darcs replace", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsReplace))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "replace" }, list)
+		return words.create_call("darcs", { "replace" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsReplace)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7446,12 +7446,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsReplace)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.token_chars(value)
 		--: is(value, String)
 		--: returns(OfDarcsReplace)
-		return made({ "--token-chars=" .. words.text(value) }, {  })
+		return made({ "--token-chars=" .. words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfDarcsReplace)
@@ -7493,7 +7493,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsReplace)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsReplace)
@@ -7510,7 +7510,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsReplace)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsReplace)
@@ -7527,7 +7527,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsReplace)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsReplace)
@@ -7552,7 +7552,7 @@ do
 	M.replace = command
 end
 
---: OfDarcsRevert = { is = "darcs revert", words = List(String), places = List(Place) }
+--: OfDarcsRevert = { is = "darcs revert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRevert, words.Argument)
 do
 	local command = {}
@@ -7560,19 +7560,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRevert)
-		return { is = "darcs revert", words = list, places = places }
+		return { is = "darcs revert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRevert))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "revert" }, list)
+		return words.create_call("darcs", { "revert" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsRevert)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7582,7 +7582,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsRevert)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfDarcsRevert)
@@ -7652,7 +7652,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsRevert)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsRevert)
@@ -7669,7 +7669,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRevert)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsRevert)
@@ -7686,7 +7686,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRevert)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsRevert)
@@ -7711,7 +7711,7 @@ do
 	M.revert = command
 end
 
---: OfDarcsRollback = { is = "darcs rollback", words = List(String), places = List(Place) }
+--: OfDarcsRollback = { is = "darcs rollback", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsRollback, words.Argument)
 do
 	local command = {}
@@ -7719,19 +7719,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsRollback)
-		return { is = "darcs rollback", words = list, places = places }
+		return { is = "darcs rollback", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsRollback))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "rollback" }, list)
+		return words.create_call("darcs", { "rollback" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsRollback)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7741,52 +7741,52 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsRollback)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.from_match(value)
 		--: is(value, String)
 		--: returns(OfDarcsRollback)
-		return made({ "--from-match=" .. words.text(value) }, {  })
+		return made({ "--from-match=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_patch(value)
 		--: is(value, String)
 		--: returns(OfDarcsRollback)
-		return made({ "--from-patch=" .. words.text(value) }, {  })
+		return made({ "--from-patch=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsRollback)
-		return made({ "--from-hash=" .. words.text(value) }, {  })
+		return made({ "--from-hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_tag(value)
 		--: is(value, String)
 		--: returns(OfDarcsRollback)
-		return made({ "--from-tag=" .. words.text(value) }, {  })
+		return made({ "--from-tag=" .. words.checked_text(value) }, {  })
 	end
 	function command.last(value)
 		--: is(value, Number)
 		--: returns(OfDarcsRollback)
-		return made({ "--last=" .. words.number(value) }, {  })
+		return made({ "--last=" .. words.text_from_number(value) }, {  })
 	end
 	function command.matches(value)
 		--: is(value, String)
 		--: returns(OfDarcsRollback)
-		return made({ "--matches=" .. words.text(value) }, {  })
+		return made({ "--matches=" .. words.checked_text(value) }, {  })
 	end
 	function command.patches(value)
 		--: is(value, String)
 		--: returns(OfDarcsRollback)
-		return made({ "--patches=" .. words.text(value) }, {  })
+		return made({ "--patches=" .. words.checked_text(value) }, {  })
 	end
 	function command.tags(value)
 		--: is(value, String)
 		--: returns(OfDarcsRollback)
-		return made({ "--tags=" .. words.text(value) }, {  })
+		return made({ "--tags=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsRollback)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfDarcsRollback)
@@ -7840,7 +7840,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsRollback)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsRollback)
@@ -7857,7 +7857,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRollback)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsRollback)
@@ -7874,7 +7874,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsRollback)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsRollback)
@@ -7899,7 +7899,7 @@ do
 	M.rollback = command
 end
 
---: OfDarcsSend = { is = "darcs send", words = List(String), places = List(Place) }
+--: OfDarcsSend = { is = "darcs send", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsSend, words.Argument)
 do
 	local command = {}
@@ -7907,19 +7907,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsSend)
-		return { is = "darcs send", words = list, places = places }
+		return { is = "darcs send", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsSend))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "send" }, list)
+		return words.create_call("darcs", { "send" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7929,27 +7929,27 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.matches(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ "--matches=" .. words.text(value) }, {  })
+		return made({ "--matches=" .. words.checked_text(value) }, {  })
 	end
 	function command.patches(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ "--patches=" .. words.text(value) }, {  })
+		return made({ "--patches=" .. words.checked_text(value) }, {  })
 	end
 	function command.tags(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ "--tags=" .. words.text(value) }, {  })
+		return made({ "--tags=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_deps()
 		--: returns(OfDarcsSend)
@@ -7986,37 +7986,37 @@ do
 	function command.to(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ "--to=" .. words.text(value) }, {  })
+		return made({ "--to=" .. words.checked_text(value) }, {  })
 	end
 	function command.cc(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ "--cc=" .. words.text(value) }, {  })
+		return made({ "--cc=" .. words.checked_text(value) }, {  })
 	end
 	function command.from(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ "--from=" .. words.text(value) }, {  })
+		return made({ "--from=" .. words.checked_text(value) }, {  })
 	end
 	function command.subject(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ "--subject=" .. words.text(value) }, {  })
+		return made({ "--subject=" .. words.checked_text(value) }, {  })
 	end
 	function command.in_reply_to(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ "--in-reply-to=" .. words.text(value) }, {  })
+		return made({ "--in-reply-to=" .. words.checked_text(value) }, {  })
 	end
 	function command.author(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ "--author=" .. words.text(value) }, {  })
+		return made({ "--author=" .. words.checked_text(value) }, {  })
 	end
 	function command.charset(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ "--charset=" .. words.text(value) }, {  })
+		return made({ "--charset=" .. words.checked_text(value) }, {  })
 	end
 	function command.mail()
 		--: returns(OfDarcsSend)
@@ -8025,7 +8025,7 @@ do
 	function command.sendmail_command(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ "--sendmail-command=" .. words.text(value) }, {  })
+		return made({ "--sendmail-command=" .. words.checked_text(value) }, {  })
 	end
 	function command.output(value)
 		--: is(value, Place)
@@ -8044,12 +8044,12 @@ do
 	function command.sign_as(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ "--sign-as=" .. words.text(value) }, {  })
+		return made({ "--sign-as=" .. words.checked_text(value) }, {  })
 	end
 	function command.sign_ssl(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ "--sign-ssl=" .. words.text(value) }, {  })
+		return made({ "--sign-ssl=" .. words.checked_text(value) }, {  })
 	end
 	function command.dont_sign()
 		--: returns(OfDarcsSend)
@@ -8173,7 +8173,7 @@ do
 	function command.remote_darcs(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ "--remote-darcs=" .. words.text(value) }, {  })
+		return made({ "--remote-darcs=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsSend)
@@ -8190,7 +8190,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsSend)
@@ -8207,7 +8207,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsSend)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsSend)
@@ -8232,7 +8232,7 @@ do
 	M.send = command
 end
 
---: OfDarcsSetpref = { is = "darcs setpref", words = List(String), places = List(Place) }
+--: OfDarcsSetpref = { is = "darcs setpref", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsSetpref, words.Argument)
 do
 	local command = {}
@@ -8240,19 +8240,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsSetpref)
-		return { is = "darcs setpref", words = list, places = places }
+		return { is = "darcs setpref", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsSetpref))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "setpref" }, list)
+		return words.create_call("darcs", { "setpref" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsSetpref)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8262,7 +8262,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsSetpref)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -8296,7 +8296,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsSetpref)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsSetpref)
@@ -8313,7 +8313,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsSetpref)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsSetpref)
@@ -8330,7 +8330,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsSetpref)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsSetpref)
@@ -8355,7 +8355,7 @@ do
 	M.setpref = command
 end
 
---: OfDarcsShow = { is = "darcs show", words = List(String), places = List(Place) }
+--: OfDarcsShow = { is = "darcs show", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShow, words.Argument)
 do
 	local command = {}
@@ -8363,19 +8363,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShow)
-		return { is = "darcs show", words = list, places = places }
+		return { is = "darcs show", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShow))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "show" }, list)
+		return words.create_call("darcs", { "show" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsShow)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8385,7 +8385,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsShow)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfDarcsShow)
@@ -8402,7 +8402,7 @@ do
 	M.show = command
 end
 
---: OfDarcsShowAuthors = { is = "darcs show authors", words = List(String), places = List(Place) }
+--: OfDarcsShowAuthors = { is = "darcs show authors", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShowAuthors, words.Argument)
 do
 	local command = {}
@@ -8410,19 +8410,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShowAuthors)
-		return { is = "darcs show authors", words = list, places = places }
+		return { is = "darcs show authors", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShowAuthors))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "show", "authors" }, list)
+		return words.create_call("darcs", { "show", "authors" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowAuthors)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8432,7 +8432,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowAuthors)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -8478,7 +8478,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowAuthors)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsShowAuthors)
@@ -8495,7 +8495,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowAuthors)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsShowAuthors)
@@ -8520,7 +8520,7 @@ do
 	M.show_authors = command
 end
 
---: OfDarcsShowContents = { is = "darcs show contents", words = List(String), places = List(Place) }
+--: OfDarcsShowContents = { is = "darcs show contents", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShowContents, words.Argument)
 do
 	local command = {}
@@ -8528,19 +8528,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShowContents)
-		return { is = "darcs show contents", words = list, places = places }
+		return { is = "darcs show contents", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShowContents))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "show", "contents" }, list)
+		return words.create_call("darcs", { "show", "contents" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowContents)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8550,32 +8550,32 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowContents)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.match(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowContents)
-		return made({ "--match=" .. words.text(value) }, {  })
+		return made({ "--match=" .. words.checked_text(value) }, {  })
 	end
 	function command.patch(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowContents)
-		return made({ "--patch=" .. words.text(value) }, {  })
+		return made({ "--patch=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowContents)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.tag(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowContents)
-		return made({ "--tag=" .. words.text(value) }, {  })
+		return made({ "--tag=" .. words.checked_text(value) }, {  })
 	end
 	function command.index(value)
 		--: is(value, Number)
 		--: returns(OfDarcsShowContents)
-		return made({ "--index=" .. words.number(value) }, {  })
+		return made({ "--index=" .. words.text_from_number(value) }, {  })
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -8621,7 +8621,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowContents)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsShowContents)
@@ -8638,7 +8638,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowContents)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsShowContents)
@@ -8663,7 +8663,7 @@ do
 	M.show_contents = command
 end
 
---: OfDarcsShowDependencies = { is = "darcs show dependencies", words = List(String), places = List(Place) }
+--: OfDarcsShowDependencies = { is = "darcs show dependencies", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShowDependencies, words.Argument)
 do
 	local command = {}
@@ -8671,19 +8671,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShowDependencies)
-		return { is = "darcs show dependencies", words = list, places = places }
+		return { is = "darcs show dependencies", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShowDependencies))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "show", "dependencies" }, list)
+		return words.create_call("darcs", { "show", "dependencies" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowDependencies)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8693,57 +8693,57 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowDependencies)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.to_match(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowDependencies)
-		return made({ "--to-match=" .. words.text(value) }, {  })
+		return made({ "--to-match=" .. words.checked_text(value) }, {  })
 	end
 	function command.to_patch(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowDependencies)
-		return made({ "--to-patch=" .. words.text(value) }, {  })
+		return made({ "--to-patch=" .. words.checked_text(value) }, {  })
 	end
 	function command.to_hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowDependencies)
-		return made({ "--to-hash=" .. words.text(value) }, {  })
+		return made({ "--to-hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.to_tag(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowDependencies)
-		return made({ "--to-tag=" .. words.text(value) }, {  })
+		return made({ "--to-tag=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_match(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowDependencies)
-		return made({ "--from-match=" .. words.text(value) }, {  })
+		return made({ "--from-match=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_patch(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowDependencies)
-		return made({ "--from-patch=" .. words.text(value) }, {  })
+		return made({ "--from-patch=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowDependencies)
-		return made({ "--from-hash=" .. words.text(value) }, {  })
+		return made({ "--from-hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_tag(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowDependencies)
-		return made({ "--from-tag=" .. words.text(value) }, {  })
+		return made({ "--from-tag=" .. words.checked_text(value) }, {  })
 	end
 	function command.last(value)
 		--: is(value, Number)
 		--: returns(OfDarcsShowDependencies)
-		return made({ "--last=" .. words.number(value) }, {  })
+		return made({ "--last=" .. words.text_from_number(value) }, {  })
 	end
 	function command.index(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowDependencies)
-		return made({ "--index=" .. words.text(value) }, {  })
+		return made({ "--index=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfDarcsShowDependencies)
@@ -8784,7 +8784,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowDependencies)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsShowDependencies)
@@ -8801,7 +8801,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowDependencies)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsShowDependencies)
@@ -8826,7 +8826,7 @@ do
 	M.show_dependencies = command
 end
 
---: OfDarcsShowFiles = { is = "darcs show files", words = List(String), places = List(Place) }
+--: OfDarcsShowFiles = { is = "darcs show files", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShowFiles, words.Argument)
 do
 	local command = {}
@@ -8834,19 +8834,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShowFiles)
-		return { is = "darcs show files", words = list, places = places }
+		return { is = "darcs show files", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShowFiles))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "show", "files" }, list)
+		return words.create_call("darcs", { "show", "files" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowFiles)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8856,7 +8856,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowFiles)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.files()
 		--: returns(OfDarcsShowFiles)
@@ -8889,27 +8889,27 @@ do
 	function command.match(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowFiles)
-		return made({ "--match=" .. words.text(value) }, {  })
+		return made({ "--match=" .. words.checked_text(value) }, {  })
 	end
 	function command.patch(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowFiles)
-		return made({ "--patch=" .. words.text(value) }, {  })
+		return made({ "--patch=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowFiles)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.tag(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowFiles)
-		return made({ "--tag=" .. words.text(value) }, {  })
+		return made({ "--tag=" .. words.checked_text(value) }, {  })
 	end
 	function command.index(value)
 		--: is(value, Number)
 		--: returns(OfDarcsShowFiles)
-		return made({ "--index=" .. words.number(value) }, {  })
+		return made({ "--index=" .. words.text_from_number(value) }, {  })
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -8955,7 +8955,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowFiles)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsShowFiles)
@@ -8972,7 +8972,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowFiles)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsShowFiles)
@@ -8997,7 +8997,7 @@ do
 	M.show_files = command
 end
 
---: OfDarcsShowIndex = { is = "darcs show index", words = List(String), places = List(Place) }
+--: OfDarcsShowIndex = { is = "darcs show index", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShowIndex, words.Argument)
 do
 	local command = {}
@@ -9005,19 +9005,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShowIndex)
-		return { is = "darcs show index", words = list, places = places }
+		return { is = "darcs show index", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShowIndex))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "show", "index" }, list)
+		return words.create_call("darcs", { "show", "index" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowIndex)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9027,7 +9027,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowIndex)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.null()
 		--: returns(OfDarcsShowIndex)
@@ -9077,7 +9077,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowIndex)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsShowIndex)
@@ -9094,7 +9094,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowIndex)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsShowIndex)
@@ -9119,7 +9119,7 @@ do
 	M.show_index = command
 end
 
---: OfDarcsShowPatchIndex = { is = "darcs show patch-index", words = List(String), places = List(Place) }
+--: OfDarcsShowPatchIndex = { is = "darcs show patch-index", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShowPatchIndex, words.Argument)
 do
 	local command = {}
@@ -9127,19 +9127,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShowPatchIndex)
-		return { is = "darcs show patch-index", words = list, places = places }
+		return { is = "darcs show patch-index", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShowPatchIndex))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "show", "patch-index" }, list)
+		return words.create_call("darcs", { "show", "patch-index" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowPatchIndex)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9149,7 +9149,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowPatchIndex)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.null()
 		--: returns(OfDarcsShowPatchIndex)
@@ -9199,7 +9199,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowPatchIndex)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsShowPatchIndex)
@@ -9216,7 +9216,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowPatchIndex)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsShowPatchIndex)
@@ -9241,7 +9241,7 @@ do
 	M.show_patch_index = command
 end
 
---: OfDarcsShowPristine = { is = "darcs show pristine", words = List(String), places = List(Place) }
+--: OfDarcsShowPristine = { is = "darcs show pristine", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShowPristine, words.Argument)
 do
 	local command = {}
@@ -9249,19 +9249,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShowPristine)
-		return { is = "darcs show pristine", words = list, places = places }
+		return { is = "darcs show pristine", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShowPristine))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "show", "pristine" }, list)
+		return words.create_call("darcs", { "show", "pristine" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowPristine)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9271,7 +9271,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowPristine)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.null()
 		--: returns(OfDarcsShowPristine)
@@ -9321,7 +9321,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowPristine)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsShowPristine)
@@ -9338,7 +9338,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowPristine)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsShowPristine)
@@ -9363,7 +9363,7 @@ do
 	M.show_pristine = command
 end
 
---: OfDarcsShowRepo = { is = "darcs show repo", words = List(String), places = List(Place) }
+--: OfDarcsShowRepo = { is = "darcs show repo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShowRepo, words.Argument)
 do
 	local command = {}
@@ -9371,19 +9371,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShowRepo)
-		return { is = "darcs show repo", words = list, places = places }
+		return { is = "darcs show repo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShowRepo))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "show", "repo" }, list)
+		return words.create_call("darcs", { "show", "repo" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowRepo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9393,7 +9393,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowRepo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -9451,7 +9451,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowRepo)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsShowRepo)
@@ -9468,7 +9468,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowRepo)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsShowRepo)
@@ -9493,7 +9493,7 @@ do
 	M.show_repo = command
 end
 
---: OfDarcsShowTags = { is = "darcs show tags", words = List(String), places = List(Place) }
+--: OfDarcsShowTags = { is = "darcs show tags", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsShowTags, words.Argument)
 do
 	local command = {}
@@ -9501,19 +9501,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsShowTags)
-		return { is = "darcs show tags", words = list, places = places }
+		return { is = "darcs show tags", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsShowTags))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "show", "tags" }, list)
+		return words.create_call("darcs", { "show", "tags" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowTags)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9523,12 +9523,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowTags)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repo(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowTags)
-		return made({ "--repo=" .. words.text(value) }, {  })
+		return made({ "--repo=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfDarcsShowTags)
@@ -9569,7 +9569,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowTags)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsShowTags)
@@ -9586,7 +9586,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsShowTags)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsShowTags)
@@ -9611,7 +9611,7 @@ do
 	M.show_tags = command
 end
 
---: OfDarcsTag = { is = "darcs tag", words = List(String), places = List(Place) }
+--: OfDarcsTag = { is = "darcs tag", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsTag, words.Argument)
 do
 	local command = {}
@@ -9619,19 +9619,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsTag)
-		return { is = "darcs tag", words = list, places = places }
+		return { is = "darcs tag", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsTag))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "tag" }, list)
+		return words.create_call("darcs", { "tag" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsTag)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9641,17 +9641,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsTag)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfDarcsTag)
-		return made({ "--name=" .. words.text(value) }, {  })
+		return made({ "--name=" .. words.checked_text(value) }, {  })
 	end
 	function command.author(value)
 		--: is(value, String)
 		--: returns(OfDarcsTag)
-		return made({ "--author=" .. words.text(value) }, {  })
+		return made({ "--author=" .. words.checked_text(value) }, {  })
 	end
 	function command.pipe()
 		--: returns(OfDarcsTag)
@@ -9709,7 +9709,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsTag)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsTag)
@@ -9726,7 +9726,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsTag)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsTag)
@@ -9743,7 +9743,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsTag)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsTag)
@@ -9768,7 +9768,7 @@ do
 	M.tag = command
 end
 
---: OfDarcsTest = { is = "darcs test", words = List(String), places = List(Place) }
+--: OfDarcsTest = { is = "darcs test", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsTest, words.Argument)
 do
 	local command = {}
@@ -9776,19 +9776,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsTest)
-		return { is = "darcs test", words = list, places = places }
+		return { is = "darcs test", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsTest))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "test" }, list)
+		return words.create_call("darcs", { "test" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsTest)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9798,7 +9798,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsTest)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.once()
 		--: returns(OfDarcsTest)
@@ -9888,7 +9888,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsTest)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsTest)
@@ -9905,7 +9905,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsTest)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsTest)
@@ -9930,7 +9930,7 @@ do
 	M.test = command
 end
 
---: OfDarcsUnrecord = { is = "darcs unrecord", words = List(String), places = List(Place) }
+--: OfDarcsUnrecord = { is = "darcs unrecord", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsUnrecord, words.Argument)
 do
 	local command = {}
@@ -9938,19 +9938,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsUnrecord)
-		return { is = "darcs unrecord", words = list, places = places }
+		return { is = "darcs unrecord", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsUnrecord))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "unrecord" }, list)
+		return words.create_call("darcs", { "unrecord" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsUnrecord)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9960,57 +9960,57 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsUnrecord)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.not_in_remote(value)
 		--: is(value, Optional(String))
 		--: returns(OfDarcsUnrecord)
-		if value then return made({ "--not-in-remote=" .. words.text(value) }, {  }) end return made({ "--not-in-remote" }, {})
+		if value then return made({ "--not-in-remote=" .. words.checked_text(value) }, {  }) end return made({ "--not-in-remote" }, {})
 	end
 	function command.from_match(value)
 		--: is(value, String)
 		--: returns(OfDarcsUnrecord)
-		return made({ "--from-match=" .. words.text(value) }, {  })
+		return made({ "--from-match=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_patch(value)
 		--: is(value, String)
 		--: returns(OfDarcsUnrecord)
-		return made({ "--from-patch=" .. words.text(value) }, {  })
+		return made({ "--from-patch=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsUnrecord)
-		return made({ "--from-hash=" .. words.text(value) }, {  })
+		return made({ "--from-hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.from_tag(value)
 		--: is(value, String)
 		--: returns(OfDarcsUnrecord)
-		return made({ "--from-tag=" .. words.text(value) }, {  })
+		return made({ "--from-tag=" .. words.checked_text(value) }, {  })
 	end
 	function command.last(value)
 		--: is(value, Number)
 		--: returns(OfDarcsUnrecord)
-		return made({ "--last=" .. words.number(value) }, {  })
+		return made({ "--last=" .. words.text_from_number(value) }, {  })
 	end
 	function command.matches(value)
 		--: is(value, String)
 		--: returns(OfDarcsUnrecord)
-		return made({ "--matches=" .. words.text(value) }, {  })
+		return made({ "--matches=" .. words.checked_text(value) }, {  })
 	end
 	function command.patches(value)
 		--: is(value, String)
 		--: returns(OfDarcsUnrecord)
-		return made({ "--patches=" .. words.text(value) }, {  })
+		return made({ "--patches=" .. words.checked_text(value) }, {  })
 	end
 	function command.tags(value)
 		--: is(value, String)
 		--: returns(OfDarcsUnrecord)
-		return made({ "--tags=" .. words.text(value) }, {  })
+		return made({ "--tags=" .. words.checked_text(value) }, {  })
 	end
 	function command.hash(value)
 		--: is(value, String)
 		--: returns(OfDarcsUnrecord)
-		return made({ "--hash=" .. words.text(value) }, {  })
+		return made({ "--hash=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_deps()
 		--: returns(OfDarcsUnrecord)
@@ -10076,7 +10076,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsUnrecord)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.reverse()
 		--: returns(OfDarcsUnrecord)
@@ -10101,7 +10101,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsUnrecord)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsUnrecord)
@@ -10118,7 +10118,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsUnrecord)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsUnrecord)
@@ -10143,7 +10143,7 @@ do
 	M.unrecord = command
 end
 
---: OfDarcsUnrevert = { is = "darcs unrevert", words = List(String), places = List(Place) }
+--: OfDarcsUnrevert = { is = "darcs unrevert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsUnrevert, words.Argument)
 do
 	local command = {}
@@ -10151,19 +10151,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsUnrevert)
-		return { is = "darcs unrevert", words = list, places = places }
+		return { is = "darcs unrevert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsUnrevert))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "unrevert" }, list)
+		return words.create_call("darcs", { "unrevert" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsUnrevert)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -10173,7 +10173,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsUnrevert)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfDarcsUnrevert)
@@ -10227,7 +10227,7 @@ do
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfDarcsUnrevert)
-		return made({ "--umask=" .. words.text(value) }, {  })
+		return made({ "--umask=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_cache()
 		--: returns(OfDarcsUnrevert)
@@ -10244,7 +10244,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsUnrevert)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsUnrevert)
@@ -10261,7 +10261,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsUnrevert)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsUnrevert)
@@ -10286,7 +10286,7 @@ do
 	M.unrevert = command
 end
 
---: OfDarcsWhatsnew = { is = "darcs whatsnew", words = List(String), places = List(Place) }
+--: OfDarcsWhatsnew = { is = "darcs whatsnew", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfDarcsWhatsnew, words.Argument)
 do
 	local command = {}
@@ -10294,19 +10294,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfDarcsWhatsnew)
-		return { is = "darcs whatsnew", words = list, places = places }
+		return { is = "darcs whatsnew", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfDarcsWhatsnew))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("darcs", { "whatsnew" }, list)
+		return words.create_call("darcs", { "whatsnew" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDarcsWhatsnew)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -10316,7 +10316,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDarcsWhatsnew)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.summary()
 		--: returns(OfDarcsWhatsnew)
@@ -10446,7 +10446,7 @@ do
 	function command.prehook(value)
 		--: is(value, String)
 		--: returns(OfDarcsWhatsnew)
-		return made({ "--prehook=" .. words.text(value) }, {  })
+		return made({ "--prehook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prehook()
 		--: returns(OfDarcsWhatsnew)
@@ -10463,7 +10463,7 @@ do
 	function command.posthook(value)
 		--: is(value, String)
 		--: returns(OfDarcsWhatsnew)
-		return made({ "--posthook=" .. words.text(value) }, {  })
+		return made({ "--posthook=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_posthook()
 		--: returns(OfDarcsWhatsnew)

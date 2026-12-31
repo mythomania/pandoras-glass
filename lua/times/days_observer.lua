@@ -16,7 +16,7 @@ end
 function texts.Day(value)
 	--: is(value, days.Day)
 	--: returns(String)
-	return call_observer.fields("Day", call_observer.field("year", call_observer.number_text(value.year)) .. call_observer.field("month", call_observer.number_text(value.month)) .. call_observer.field("day", call_observer.number_text(value.day)))
+	return call_observer.format_record("Day", call_observer.format_field("year", call_observer.text_from_number(value.year)) .. call_observer.format_field("month", call_observer.text_from_number(value.month)) .. call_observer.format_field("day", call_observer.text_from_number(value.day)))
 end
 
 -- For the wrappers of interfaces that have these types in them.

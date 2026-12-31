@@ -11,9 +11,9 @@ local ANN = { name = "Ann \"Ä\" B.", address = "ann@example.org" }
 local function run(world, program, call, place, environment)
 	local ended, said = nil, ""
 	local function hear(bytes) said = said .. bytes end
-	assert(program:run(call, { directory = place, environment = environment }, { output = hear, on_stderr = hear, on_exit = function(ending) ended = ending end }))
+	assert(program:run(call, { process_working_directory = place, environment = environment }, { on_output = hear, on_stderr = hear, on_exit = function(ending) ended = ending end }))
 	world.run(function() return ended end)
-	assert(ended.code == 0, said)
+	assert(ended.process_exit_code == 0, said)
 end
 local function options(world, path, name, variable)
 	local place = world.commands.create_path_capability(path, "write")
@@ -460,14 +460,14 @@ local function git_over_http(world)
 				is_answered = true
 				local method, path, query = head:match("^(%S+) ([^%s?]*)%??(%S*)")
 				local login = head:match("\r\nAuthorization: Basic (%S+)")
-				logins[#logins + 1] = login and require("web.hash").from_base64(login) or "none"
+				logins[#logins + 1] = login and require("web.hash").bytes_from_base64(login) or "none"
 				if logins[#logins] ~= "ann:made up" then sent = 'HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm="r"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n' else
 					local environment, output = { "GIT_PROJECT_ROOT=" .. there.path, "GIT_HTTP_EXPORT_ALL=1", "REMOTE_USER=ann", "PATH_INFO=" .. path, "QUERY_STRING=" .. query, "REQUEST_METHOD=" .. method, "CONTENT_LENGTH=" .. #received - stop + 1 }, ""
 					for name, variable in pairs({ ["Content%-Type"] = "CONTENT_TYPE", ["Content%-Encoding"] = "HTTP_CONTENT_ENCODING", ["Git%-Protocol"] = "HTTP_GIT_PROTOCOL" }) do
 						local value = head:match("\r\n" .. name .. ": ([^\r]*)")
 						if value then environment[#environment + 1] = variable .. "=" .. value end
 					end
-					local own = assert(program:run(require("commands.argument_list").call("git", { "http-backend" }, {}), { directory = world.commands.create_path_capability(there.path, "write"), environment = environment, input = true }, { output = function(bytes) output = output .. bytes end, on_exit = function()
+					local own = assert(program:run(require("commands.argument_list").create_call("git", { "http-backend" }, {}), { process_working_directory = world.commands.create_path_capability(there.path, "write"), environment = environment, accepts_input = true }, { on_output = function(bytes) output = output .. bytes end, on_exit = function()
 						sent = "HTTP/1.1 " .. (output:match("^Status: ([^\r]*)") or "200 OK") .. "\r\nConnection: close\r\n" .. output
 						connection:watch(handle, "both")
 					end }))

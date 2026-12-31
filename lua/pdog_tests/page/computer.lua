@@ -1,4 +1,4 @@
--- The computer's side of the line, web.page_connection with the songs of shared.lua, for a test that has its own clock.
+-- The computer's side of the line, web.shared_object_server with the songs of shared.lua, for a test that has its own clock.
 --
 -- make, say -> obey(command). make: what lua/annotated_lua/page.lua made. say(...): what the line does: "send C MESSAGE", "close C CODE",
 --   "log TEXT" and "dump x JSON"
@@ -8,7 +8,7 @@
 --   "dump": says what there is, and all that was ever done
 local make, say = ...
 local json = require("web.json")
-local lines = require("web.page_connection")
+local lines = require("web.shared_object_server")
 local new_program = require("pdog_tests.page.shared")
 local noted = require("pdog_tests.noted")
 
@@ -53,8 +53,8 @@ return function(command)
 		start()
 	elseif what == "dump" then
 		local titles, texts = {}, {}
-		for id, song in pairs(program.titles) do titles[#titles + 1] = json.text(id) .. ":" .. json.text(song.title) end
-		for i, one in ipairs(program.done) do texts[i] = json.text(one) end
+		for id, song in pairs(program.titles) do titles[#titles + 1] = json.serialize_text(id) .. ":" .. json.serialize_text(song.title) end
+		for i, one in ipairs(program.done) do texts[i] = json.serialize_text(one) end
 		say("dump", "x", '{"songs":{' .. table.concat(titles, ",") .. '},"done":[' .. table.concat(texts, ",") .. '],"moved":' .. program.count() .. "}")
 	end
 	program.turn()

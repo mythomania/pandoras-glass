@@ -1,58 +1,58 @@
--- The inside of a locked process: gets what it may use, locks itself, and then
--- answers one question after the other until the program that started it is
--- gone. child_start.lua runs this, and sandboxed_process.process is the other side.
---
---   child(inside, prepare): returns when there is nothing more to answer. inside: an Inside, of linux.sandboxed_process_child or windows.sandboxed_process_child
---   prepare() -> answer: does everything that needs more than a locked
---     process may do, such as making callbacks, and reads nothing of the film
---     yet
---   answer(numbers, text) -> numbers, text, both as in sandboxed_process.message, or raises
---     an error, whose text the other side gets
---   ChildProcessPlatform: share_memory(): before anything else. lock() -> whether all helps that the newest systems have, or nil and why it isn't locked. receive_bytes(count) -> so many bytes, or nil once the other
---     side is gone. write_bytes(bytes) -> whether it's still there. film, readable, shared_memory, now_ms: what a module of sandboxed_process.process gets, with memory and libraries:
---   System: film: the file, or nil: read(at, room) -> how many bytes, 0 at its end, or nil; rewind(): FFmpeg, which reads it by itself, begins at the first byte again
---     readable: for each file of a Work's `readable`: its size, 0 if it can't be read, and read(at, room), as the film has it
---     shared_memory: write(at, bytes) -> whether they are now where the other side can read them
+-- The main loop of a sandboxed process: prepares the request handler, enters the sandbox, and answers requests until the parent process
+-- closes the connection. child_start.lua runs it. sandboxed_process.process is the parent's side.
 local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
 
---: Answer = Function({ List(Number), String }, { List(Number), String })
---: Prepare = Function({}, { Answer })
---: Film = { read = Function({ Number, memories.Bytes }, { Optional(Number) }), rewind = Function({}, {}) }
---: Readable = { size = Number, read = Function({ Number, memories.Bytes }, { Optional(Number) }) }
+-- Handles one request. The parameters and results are the numbers and text of sandboxed_process.message. The parent receives the text of an
+-- error that it raises.
+--: RequestHandler = Function({ List(Number), String }, { List(Number), String })
+-- Does everything that the sandbox doesn't allow, such as creating callbacks. It must not read the input file yet.
+--: PrepareRequestHandler = Function({}, { RequestHandler })
+-- read(offset, destination): Returns the number of bytes read, 0 at the end of the file, or nil if it failed.
+-- rewind(): Moves the file position to the start, for FFmpeg, which reads the file itself.
+--: InputFile = { read = Function({ Number, memories.Bytes }, { Optional(Number) }), rewind = Function({}, {}) }
+-- One of the parent's readable_file_paths. size: 0 if the file can't be read. read: As for InputFile.
+--: ReadableFile = { size = Number, read = Function({ Number, memories.Bytes }, { Optional(Number) }) }
+-- write(offset, bytes): Returns whether the bytes are now where the parent can read them.
 --: SharedMemoryWriter = { write = Function({ Number, memories.Bytes }, { Boolean }) }
---: ChildProcessPlatform = { memory = memories.Memory, film = Optional(Film), readable = List(Readable), shared_memory = SharedMemoryWriter, now_ms = Function({}, { Number }), share_memory = Function({}, {}), lock = Function({}, { Optional(Boolean), Optional(String) }), receive_bytes = Function({ Number }, { Optional(String) }), write_bytes = Function({ String }, { Boolean }) }
+-- Implemented by linux.sandboxed_process_child and windows.sandboxed_process_child. The module that runs in the process also receives it,
+-- with an additional field `libraries`.
+-- create_shared_memory(): Has to be called first.
+-- enter_sandbox(): Returns whether all restrictions of the newest systems are active, or nil and the error if the process isn't sandboxed.
+-- receive_bytes(byte_count): Returns exactly this many bytes, or nil if the parent has closed the connection.
+-- write_bytes(bytes): Returns false if the parent has closed the connection.
+--: ChildProcessPlatform = { memory = memories.Memory, input_file = Optional(InputFile), readable_files = List(ReadableFile), shared_memory = SharedMemoryWriter, now_ms = Function({}, { Number }), create_shared_memory = Function({}, {}), enter_sandbox = Function({}, { Optional(Boolean), Optional(String) }), receive_bytes = Function({ Number }, { Optional(String) }), write_bytes = Function({ String }, { Boolean }) }
 
-local function child(inside, prepare)
-	--: is(inside, ChildProcessPlatform)
-	--: is(prepare, Prepare)
+local function run_child(platform, prepare)
+	--: is(platform, ChildProcessPlatform)
+	--: is(prepare, PrepareRequestHandler)
 	--: returns()
-	local helps = false
-	local worked, answer_or_why = pcall(function()
-		inside.share_memory()
-		local prepared = prepare()
-		local is_doubly, why = inside.lock()
-		if is_doubly == nil then error(why or "it can't be locked", 0) end
-		helps = is_doubly
-		return prepared
+	local is_fully_sandboxed = false
+	local is_prepared, handler_or_error = pcall(function()
+		platform.create_shared_memory()
+		local request_handler = prepare()
+		local is_fully_enforced, error_message = platform.enter_sandbox()
+		if is_fully_enforced == nil then error(error_message or "it can't be locked", 0) end
+		is_fully_sandboxed = is_fully_enforced
+		return request_handler
 	end)
-	if not worked then
-		inside.write_bytes(message.write("e", {}, answer_or_why))
+	if not is_prepared then
+		platform.write_bytes(message.serialize("e", {}, handler_or_error))
 		return
 	end
-	local answer = answer_or_why
-	inside.write_bytes(message.write("r", { helps and 1 or 0 }, ""))
+	local handle_request = handler_or_error
+	platform.write_bytes(message.serialize("r", { is_fully_sandboxed and 1 or 0 }, ""))
 	while true do
-		local bytes = inside.receive_bytes(message.SIZE)
-		local question = bytes and message.read(bytes)
-		if not question then return end
-		-- Also a number that no message can have is an error that the other side gets.
-		local worked, written = pcall(function()
-			local numbers, text = answer(question.numbers, question.text)
-			return message.write("a", numbers, text)
+		local bytes = platform.receive_bytes(message.SIZE_BYTES)
+		local request = bytes and message.parse(bytes)
+		if not request then return end
+		-- Includes serialize, which raises an error for numbers that a message can't contain.
+		local is_handled, response_or_error = pcall(function()
+			local numbers, text = handle_request(request.numbers, request.text)
+			return message.serialize("a", numbers, text)
 		end)
-		if not inside.write_bytes(worked and written or message.write("e", {}, written)) then return end
+		if not platform.write_bytes(is_handled and response_or_error or message.serialize("e", {}, response_or_error)) then return end
 	end
 end
 
-return child
+return run_child

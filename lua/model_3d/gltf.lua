@@ -32,7 +32,7 @@
 -- Indices of vertices and positions aren't looked at here: scene.check_primitive does that where the bytes are.
 local hash = require("web.hash")
 local json = require("web.json")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local scenes = require("model_3d.scene")
 
 local M = {}
@@ -163,7 +163,7 @@ local function check_name(address)
 	--: is(address, String)
 	--: returns(Optional(List(String)))
 	if address:find("^%a[%w+.-]*:") then return nil end
-	local decoded = percent.decoded(address)
+	local decoded = percent.decode(address)
 	if decoded == "" or decoded:find("[%z\\]") or decoded:find("^/") or decoded:find("^%a[%w+.-]*:") then return nil end
 	local names = {}
 	--: is(names, List(String))
@@ -181,8 +181,8 @@ local function decode_data(address)
 	if address:sub(1, 5):lower() ~= "data:" then return nil end
 	local comma = address:find(",", 1, true)
 	if not comma then return nil end
-	if address:sub(6, comma - 1):lower():find(";base64$") then return hash.from_base64(address:sub(comma + 1)) end
-	return percent.decoded(address:sub(comma + 1))
+	if address:sub(6, comma - 1):lower():find(";base64$") then return hash.bytes_from_base64(address:sub(comma + 1)) end
+	return percent.decode(address:sub(comma + 1))
 end
 
 local function is_data(address)
@@ -1241,7 +1241,7 @@ local function describe(source)
 	local container, why = open(source)
 	if not container then return nil, nil, why or NOT_GLTF end
 	if not json.is_utf8(container.text) then return nil, nil, NOT_GLTF end
-	local root = fields_of(json.read(container.text))
+	local root = fields_of(json.parse(container.text))
 	if not root then return nil, nil, NOT_GLTF end
 	return root, container.bin, nil
 end

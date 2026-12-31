@@ -93,7 +93,7 @@ end
 
 function CHECKS.following(world, own)
 	local heard, is_started = {}, false
-	local running = own.book.follow_changes({ started = function() is_started = true end, interrupted = function() end, on_event = function(happening) heard[#heard + 1] = happening.discriminator .. " " .. happening.person.name end })
+	local running = own.book.subscribe_to_changes({ on_started = function() is_started = true end, on_interrupted = function() end, on_event = function(happening) heard[#heard + 1] = happening.discriminator .. " " .. happening.person.name end })
 	world.run(function() return is_started end)
 	local person = add(world, own, people.new("A"))
 	world.run(function() return heard[1] end)
@@ -116,8 +116,8 @@ function tests.what_cannot_be_read_is_told()
 	for _, words in ipairs({ "whole", "nothing like it" }) do
 		local found = world.value(function(told) return findable.find_items(property.conditions_from_search_text(words), told) end)
 		eq(#found.items, words == "whole" and 1 or 0)
-		eq(#found.losses, 1)
-		assert(found.losses[1].lost_item_description:find("broken", 1, true), found.losses[1].lost_item_description)
+		eq(#found.data_losses, 1)
+		assert(found.data_losses[1].lost_item_description:find("broken", 1, true), found.data_losses[1].lost_item_description)
 	end
 	-- In one file it can't be known what is missing, and to write it anew would take that away for good.
 	own = IMPLS.in_a_file(world)
@@ -157,7 +157,7 @@ function tests.whom_one_has_had_mails_with()
 		world.tools.schedule(function() told({ discriminator = "done", value = value }) end, world.tools.now_ms())
 		return { stop = function() end }
 	end end
-	local mailbox = { list_mails = later({ losses = {}, items = { mail(ann, me), mail(bob, me) }, list_more = later({ losses = {}, items = { mail(me, { name = "Bob B.", address = "BOB@example.org" }), mail(nil, { name = "x", address = "undisclosed" }) } }) }) }
+	local mailbox = { list_mails = later({ data_losses = {}, items = { mail(ann, me), mail(bob, me) }, list_more = later({ data_losses = {}, items = { mail(me, { name = "Bob B.", address = "BOB@example.org" }), mail(nil, { name = "x", address = "undisclosed" }) } }) }) }
 	local book = require("people.mail_contacts")({ mailboxes = { mailbox }, name = "Mails", my_addresses = { "ME@example.org" }, most_mails = 100 })
 	local all = list(world, { book = book })
 	eq(#all, 2)

@@ -54,7 +54,7 @@ end
 function M.is_text(type_)
 	--: is(type_, String)
 	--: returns(Boolean)
-	return type_ == M.TEXT or selections.text_type({ [type_] = true }) ~= nil
+	return type_ == M.TEXT or selections.find_text_type({ [type_] = true }) ~= nil
 end
 
 function M.is_secret(types)

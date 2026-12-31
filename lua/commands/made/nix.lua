@@ -2,11 +2,11 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
---: OfNixBuild = { is = "nix build", words = List(String), places = List(Place) }
+--: OfNixBuild = { is = "nix build", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixBuild, words.Argument)
 do
 	local command = {}
@@ -14,19 +14,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixBuild)
-		return { is = "nix build", words = list, places = places }
+		return { is = "nix build", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixBuild))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("nix", { "build" }, list)
+		return words.create_call("nix", { "build" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfNixBuild)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfNixBuild)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfNixBuild)
@@ -83,22 +83,22 @@ do
 	function command.arg(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfNixBuild)
-		return made({ "--arg", words.text(value), words.text(value_2) }, {  })
+		return made({ "--arg", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.arg_from_file(value, value_2)
 		--: is(value, String); is(value_2, Place)
 		--: returns(OfNixBuild)
-		return made({ "--arg-from-file", words.text(value), value_2.path }, { value_2 })
+		return made({ "--arg-from-file", words.checked_text(value), value_2.path }, { value_2 })
 	end
 	function command.arg_from_stdin(value)
 		--: is(value, String)
 		--: returns(OfNixBuild)
-		return made({ "--arg-from-stdin", words.text(value) }, {  })
+		return made({ "--arg-from-stdin", words.checked_text(value) }, {  })
 	end
 	function command.argstr(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfNixBuild)
-		return made({ "--argstr", words.text(value), words.text(value_2) }, {  })
+		return made({ "--argstr", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.debugger()
 		--: returns(OfNixBuild)
@@ -107,7 +107,7 @@ do
 	function command.eval_store(value)
 		--: is(value, String)
 		--: returns(OfNixBuild)
-		return made({ "--eval-store", words.text(value) }, {  })
+		return made({ "--eval-store", words.checked_text(value) }, {  })
 	end
 	function command.impure()
 		--: returns(OfNixBuild)
@@ -121,7 +121,7 @@ do
 	function command.override_flake(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfNixBuild)
-		return made({ "--override-flake", words.text(value), words.text(value_2) }, {  })
+		return made({ "--override-flake", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.commit_lock_file()
 		--: returns(OfNixBuild)
@@ -130,7 +130,7 @@ do
 	function command.inputs_from(value)
 		--: is(value, String)
 		--: returns(OfNixBuild)
-		return made({ "--inputs-from", words.text(value) }, {  })
+		return made({ "--inputs-from", words.checked_text(value) }, {  })
 	end
 	function command.no_registries()
 		--: returns(OfNixBuild)
@@ -152,7 +152,7 @@ do
 	function command.override_input(value, value_2)
 		--: is(value, Place); is(value_2, String)
 		--: returns(OfNixBuild)
-		return made({ "--override-input", value.path, words.text(value_2) }, { value })
+		return made({ "--override-input", value.path, words.checked_text(value_2) }, { value })
 	end
 	function command.recreate_lock_file()
 		--: returns(OfNixBuild)
@@ -175,7 +175,7 @@ do
 	function command.log_format(value)
 		--: is(value, String)
 		--: returns(OfNixBuild)
-		return made({ "--log-format", words.text(value) }, {  })
+		return made({ "--log-format", words.checked_text(value) }, {  })
 	end
 	function command.print_build_logs()
 		--: returns(OfNixBuild)
@@ -200,7 +200,7 @@ do
 	function command.option(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfNixBuild)
-		return made({ "--option", words.text(value), words.text(value_2) }, {  })
+		return made({ "--option", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.refresh()
 		--: returns(OfNixBuild)
@@ -217,7 +217,7 @@ do
 	function command.expr(value)
 		--: is(value, String)
 		--: returns(OfNixBuild)
-		return made({ "--expr", words.text(value) }, {  })
+		return made({ "--expr", words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, Place)
@@ -227,7 +227,7 @@ do
 	M.build = command
 end
 
---: OfNixPathInfo = { is = "nix path-info", words = List(String), places = List(Place) }
+--: OfNixPathInfo = { is = "nix path-info", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixPathInfo, words.Argument)
 do
 	local command = {}
@@ -235,19 +235,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixPathInfo)
-		return { is = "nix path-info", words = list, places = places }
+		return { is = "nix path-info", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixPathInfo))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("nix", { "path-info" }, list)
+		return words.create_call("nix", { "path-info" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfNixPathInfo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -257,7 +257,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfNixPathInfo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.closure_size()
 		--: returns(OfNixPathInfo)
@@ -274,7 +274,7 @@ do
 	function command.json_format(value)
 		--: is(value, String)
 		--: returns(OfNixPathInfo)
-		return made({ "--json-format", words.text(value) }, {  })
+		return made({ "--json-format", words.checked_text(value) }, {  })
 	end
 	function command.no_pretty()
 		--: returns(OfNixPathInfo)
@@ -299,22 +299,22 @@ do
 	function command.arg(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfNixPathInfo)
-		return made({ "--arg", words.text(value), words.text(value_2) }, {  })
+		return made({ "--arg", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.arg_from_file(value, value_2)
 		--: is(value, String); is(value_2, Place)
 		--: returns(OfNixPathInfo)
-		return made({ "--arg-from-file", words.text(value), value_2.path }, { value_2 })
+		return made({ "--arg-from-file", words.checked_text(value), value_2.path }, { value_2 })
 	end
 	function command.arg_from_stdin(value)
 		--: is(value, String)
 		--: returns(OfNixPathInfo)
-		return made({ "--arg-from-stdin", words.text(value) }, {  })
+		return made({ "--arg-from-stdin", words.checked_text(value) }, {  })
 	end
 	function command.argstr(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfNixPathInfo)
-		return made({ "--argstr", words.text(value), words.text(value_2) }, {  })
+		return made({ "--argstr", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.debugger()
 		--: returns(OfNixPathInfo)
@@ -323,7 +323,7 @@ do
 	function command.eval_store(value)
 		--: is(value, String)
 		--: returns(OfNixPathInfo)
-		return made({ "--eval-store", words.text(value) }, {  })
+		return made({ "--eval-store", words.checked_text(value) }, {  })
 	end
 	function command.impure()
 		--: returns(OfNixPathInfo)
@@ -337,7 +337,7 @@ do
 	function command.override_flake(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfNixPathInfo)
-		return made({ "--override-flake", words.text(value), words.text(value_2) }, {  })
+		return made({ "--override-flake", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.commit_lock_file()
 		--: returns(OfNixPathInfo)
@@ -346,7 +346,7 @@ do
 	function command.inputs_from(value)
 		--: is(value, String)
 		--: returns(OfNixPathInfo)
-		return made({ "--inputs-from", words.text(value) }, {  })
+		return made({ "--inputs-from", words.checked_text(value) }, {  })
 	end
 	function command.no_registries()
 		--: returns(OfNixPathInfo)
@@ -368,7 +368,7 @@ do
 	function command.override_input(value, value_2)
 		--: is(value, Place); is(value_2, String)
 		--: returns(OfNixPathInfo)
-		return made({ "--override-input", value.path, words.text(value_2) }, { value })
+		return made({ "--override-input", value.path, words.checked_text(value_2) }, { value })
 	end
 	function command.recreate_lock_file()
 		--: returns(OfNixPathInfo)
@@ -391,7 +391,7 @@ do
 	function command.log_format(value)
 		--: is(value, String)
 		--: returns(OfNixPathInfo)
-		return made({ "--log-format", words.text(value) }, {  })
+		return made({ "--log-format", words.checked_text(value) }, {  })
 	end
 	function command.print_build_logs()
 		--: returns(OfNixPathInfo)
@@ -416,7 +416,7 @@ do
 	function command.option(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfNixPathInfo)
-		return made({ "--option", words.text(value), words.text(value_2) }, {  })
+		return made({ "--option", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.refresh()
 		--: returns(OfNixPathInfo)
@@ -441,7 +441,7 @@ do
 	function command.expr(value)
 		--: is(value, String)
 		--: returns(OfNixPathInfo)
-		return made({ "--expr", words.text(value) }, {  })
+		return made({ "--expr", words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, Place)
@@ -455,7 +455,7 @@ do
 	M.path_info = command
 end
 
---: OfNixProfileAdd = { is = "nix profile add", words = List(String), places = List(Place) }
+--: OfNixProfileAdd = { is = "nix profile add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixProfileAdd, words.Argument)
 do
 	local command = {}
@@ -463,19 +463,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixProfileAdd)
-		return { is = "nix profile add", words = list, places = places }
+		return { is = "nix profile add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixProfileAdd))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("nix", { "profile", "add" }, list)
+		return words.create_call("nix", { "profile", "add" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfNixProfileAdd)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -485,7 +485,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfNixProfileAdd)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.profile(value)
 		--: is(value, Place)
@@ -495,7 +495,7 @@ do
 	M.profile_add = command
 end
 
---: OfNixProfileHistory = { is = "nix profile history", words = List(String), places = List(Place) }
+--: OfNixProfileHistory = { is = "nix profile history", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixProfileHistory, words.Argument)
 do
 	local command = {}
@@ -503,19 +503,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixProfileHistory)
-		return { is = "nix profile history", words = list, places = places }
+		return { is = "nix profile history", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixProfileHistory))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("nix", { "profile", "history" }, list)
+		return words.create_call("nix", { "profile", "history" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfNixProfileHistory)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -525,7 +525,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfNixProfileHistory)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.profile(value)
 		--: is(value, Place)
@@ -535,7 +535,7 @@ do
 	M.profile_history = command
 end
 
---: OfNixProfileList = { is = "nix profile list", words = List(String), places = List(Place) }
+--: OfNixProfileList = { is = "nix profile list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixProfileList, words.Argument)
 do
 	local command = {}
@@ -543,19 +543,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixProfileList)
-		return { is = "nix profile list", words = list, places = places }
+		return { is = "nix profile list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixProfileList))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("nix", { "profile", "list" }, list)
+		return words.create_call("nix", { "profile", "list" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfNixProfileList)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -565,7 +565,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfNixProfileList)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.profile(value)
 		--: is(value, Place)
@@ -579,7 +579,7 @@ do
 	M.profile_list = command
 end
 
---: OfNixProfileRemove = { is = "nix profile remove", words = List(String), places = List(Place) }
+--: OfNixProfileRemove = { is = "nix profile remove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixProfileRemove, words.Argument)
 do
 	local command = {}
@@ -587,19 +587,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixProfileRemove)
-		return { is = "nix profile remove", words = list, places = places }
+		return { is = "nix profile remove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixProfileRemove))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("nix", { "profile", "remove" }, list)
+		return words.create_call("nix", { "profile", "remove" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfNixProfileRemove)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -609,7 +609,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfNixProfileRemove)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.profile(value)
 		--: is(value, Place)
@@ -619,7 +619,7 @@ do
 	M.profile_remove = command
 end
 
---: OfNixProfileRollback = { is = "nix profile rollback", words = List(String), places = List(Place) }
+--: OfNixProfileRollback = { is = "nix profile rollback", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixProfileRollback, words.Argument)
 do
 	local command = {}
@@ -627,19 +627,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixProfileRollback)
-		return { is = "nix profile rollback", words = list, places = places }
+		return { is = "nix profile rollback", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixProfileRollback))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("nix", { "profile", "rollback" }, list)
+		return words.create_call("nix", { "profile", "rollback" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfNixProfileRollback)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -649,7 +649,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfNixProfileRollback)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.profile(value)
 		--: is(value, Place)
@@ -659,12 +659,12 @@ do
 	function command.to(value)
 		--: is(value, Number)
 		--: returns(OfNixProfileRollback)
-		return made({ "--to", words.number(value) }, {  })
+		return made({ "--to", words.text_from_number(value) }, {  })
 	end
 	M.profile_rollback = command
 end
 
---: OfNixProfileUpgrade = { is = "nix profile upgrade", words = List(String), places = List(Place) }
+--: OfNixProfileUpgrade = { is = "nix profile upgrade", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixProfileUpgrade, words.Argument)
 do
 	local command = {}
@@ -672,19 +672,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixProfileUpgrade)
-		return { is = "nix profile upgrade", words = list, places = places }
+		return { is = "nix profile upgrade", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixProfileUpgrade))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("nix", { "profile", "upgrade" }, list)
+		return words.create_call("nix", { "profile", "upgrade" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfNixProfileUpgrade)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -694,7 +694,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfNixProfileUpgrade)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.profile(value)
 		--: is(value, Place)
@@ -708,7 +708,7 @@ do
 	M.profile_upgrade = command
 end
 
---: OfNixSearch = { is = "nix search", words = List(String), places = List(Place) }
+--: OfNixSearch = { is = "nix search", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixSearch, words.Argument)
 do
 	local command = {}
@@ -716,19 +716,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixSearch)
-		return { is = "nix search", words = list, places = places }
+		return { is = "nix search", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixSearch))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("nix", { "search" }, list)
+		return words.create_call("nix", { "search" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfNixSearch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -738,12 +738,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfNixSearch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfNixSearch)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.json()
 		--: returns(OfNixSearch)
@@ -760,22 +760,22 @@ do
 	function command.arg(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfNixSearch)
-		return made({ "--arg", words.text(value), words.text(value_2) }, {  })
+		return made({ "--arg", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.arg_from_file(value, value_2)
 		--: is(value, String); is(value_2, Place)
 		--: returns(OfNixSearch)
-		return made({ "--arg-from-file", words.text(value), value_2.path }, { value_2 })
+		return made({ "--arg-from-file", words.checked_text(value), value_2.path }, { value_2 })
 	end
 	function command.arg_from_stdin(value)
 		--: is(value, String)
 		--: returns(OfNixSearch)
-		return made({ "--arg-from-stdin", words.text(value) }, {  })
+		return made({ "--arg-from-stdin", words.checked_text(value) }, {  })
 	end
 	function command.argstr(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfNixSearch)
-		return made({ "--argstr", words.text(value), words.text(value_2) }, {  })
+		return made({ "--argstr", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.debugger()
 		--: returns(OfNixSearch)
@@ -784,7 +784,7 @@ do
 	function command.eval_store(value)
 		--: is(value, String)
 		--: returns(OfNixSearch)
-		return made({ "--eval-store", words.text(value) }, {  })
+		return made({ "--eval-store", words.checked_text(value) }, {  })
 	end
 	function command.impure()
 		--: returns(OfNixSearch)
@@ -798,7 +798,7 @@ do
 	function command.override_flake(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfNixSearch)
-		return made({ "--override-flake", words.text(value), words.text(value_2) }, {  })
+		return made({ "--override-flake", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.commit_lock_file()
 		--: returns(OfNixSearch)
@@ -807,7 +807,7 @@ do
 	function command.inputs_from(value)
 		--: is(value, String)
 		--: returns(OfNixSearch)
-		return made({ "--inputs-from", words.text(value) }, {  })
+		return made({ "--inputs-from", words.checked_text(value) }, {  })
 	end
 	function command.no_registries()
 		--: returns(OfNixSearch)
@@ -829,7 +829,7 @@ do
 	function command.override_input(value, value_2)
 		--: is(value, Place); is(value_2, String)
 		--: returns(OfNixSearch)
-		return made({ "--override-input", value.path, words.text(value_2) }, { value })
+		return made({ "--override-input", value.path, words.checked_text(value_2) }, { value })
 	end
 	function command.recreate_lock_file()
 		--: returns(OfNixSearch)
@@ -852,7 +852,7 @@ do
 	function command.log_format(value)
 		--: is(value, String)
 		--: returns(OfNixSearch)
-		return made({ "--log-format", words.text(value) }, {  })
+		return made({ "--log-format", words.checked_text(value) }, {  })
 	end
 	function command.print_build_logs()
 		--: returns(OfNixSearch)
@@ -877,7 +877,7 @@ do
 	function command.option(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfNixSearch)
-		return made({ "--option", words.text(value), words.text(value_2) }, {  })
+		return made({ "--option", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.refresh()
 		--: returns(OfNixSearch)
@@ -894,7 +894,7 @@ do
 	function command.expr(value)
 		--: is(value, String)
 		--: returns(OfNixSearch)
-		return made({ "--expr", words.text(value) }, {  })
+		return made({ "--expr", words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, Place)
@@ -904,7 +904,7 @@ do
 	M.search = command
 end
 
---: OfNixStoreCat = { is = "nix store cat", words = List(String), places = List(Place) }
+--: OfNixStoreCat = { is = "nix store cat", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixStoreCat, words.Argument)
 do
 	local command = {}
@@ -912,19 +912,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixStoreCat)
-		return { is = "nix store cat", words = list, places = places }
+		return { is = "nix store cat", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixStoreCat))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("nix", { "store", "cat" }, list)
+		return words.create_call("nix", { "store", "cat" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfNixStoreCat)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -934,7 +934,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfNixStoreCat)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfNixStoreCat)
@@ -943,7 +943,7 @@ do
 	M.store_cat = command
 end
 
---: OfNixStoreDiffClosures = { is = "nix store diff-closures", words = List(String), places = List(Place) }
+--: OfNixStoreDiffClosures = { is = "nix store diff-closures", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfNixStoreDiffClosures, words.Argument)
 do
 	local command = {}
@@ -951,19 +951,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfNixStoreDiffClosures)
-		return { is = "nix store diff-closures", words = list, places = places }
+		return { is = "nix store diff-closures", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfNixStoreDiffClosures))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("nix", { "store", "diff-closures" }, list)
+		return words.create_call("nix", { "store", "diff-closures" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfNixStoreDiffClosures)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -973,7 +973,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfNixStoreDiffClosures)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfNixStoreDiffClosures)

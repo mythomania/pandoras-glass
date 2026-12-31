@@ -169,7 +169,7 @@ return function(o)
 	local own = { id = o.id, name = o.name, list = function(told)
 		--: is(told, results.ResultCallback(results.WithDataLosses(List(sources.Package))))
 		if disk.find_file_type(place) ~= "dir" then return results.deliver_later(o.event_loop, told, results.failed("no Flatpak installation at " .. place)) end
-		return results.deliver_later(o.event_loop, told, results.with_losses(read(), {}))
+		return results.deliver_later(o.event_loop, told, results.success_with_data_losses(read(), {}))
 	end, find_owner = function(path)
 		--: is(path, String)
 		-- place/KIND/ID/ARCH/BRANCH/COMMIT, and what is in it.

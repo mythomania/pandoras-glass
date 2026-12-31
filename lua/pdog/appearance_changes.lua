@@ -18,7 +18,7 @@ local declared = require("data.declared")
 local declared_settings = require("pdog.settings_schema")
 local json = require("web.json")
 local look_layers = require("pdog.appearance_layers")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 
@@ -124,7 +124,7 @@ local function arranged(layer, kind, own, below)
 		if list then add(to.columns.create_change(words(list))) end
 		if layout.preview then add(to.side_preview.create_change(layout.preview == "true")) end
 		local wide_text = layout.preview_wide
-		local wide = wide_text and json.read(wide_text)
+		local wide = wide_text and json.parse(wide_text)
 		if type(wide) == "number" then add(to.side_preview_width_pixels.create_change(wide)) end
 	end
 	return out
@@ -280,12 +280,12 @@ function M.new(o)
 			return o.write(all)
 		end, again_from = function(kept)
 			local worked, value = pcall(function()
-				local f = values.fields(kept)
-				if values.text(f.is) ~= "settings" then return nil end
+				local f = values.expect_fields(kept)
+				if values.expect_text(f.is) ~= "settings" then return nil end
 				local parts = {} --: is(parts, List(Part))
-				for i, one in ipairs(values.items(f.parts)) do
-					local p, names = values.fields(one), {} --: is(names, List(String))
-					for j, name in ipairs(values.items(p.names)) do names[j] = values.text(name) end
+				for i, one in ipairs(values.expect_items(f.parts)) do
+					local p, names = values.expect_fields(one), {} --: is(names, List(String))
+					for j, name in ipairs(values.expect_items(p.names)) do names[j] = values.expect_text(name) end
 					parts[i] = { names = names, before = p.before, after = p.after }
 				end
 				return stepped(parts)

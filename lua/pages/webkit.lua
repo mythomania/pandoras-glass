@@ -21,7 +21,7 @@ local steering = require("pages.engine_control")
 local number, object, text = asking.number, asking.object, asking.text
 
 --: Png = { decode = Function({ String, Optional(Number) }, { Optional(raster.Image), Optional(String) }) }
---: Options = { tools = results.EventLoop, folder = String, program = commands.Program, place = places.Place, png = Png, arguments = Optional(List(String)) }
+--: Options = { tools = results.EventLoop, folder = String, program = commands.Program, place = places.PathCapability, png = Png, arguments = Optional(List(String)) }
 --: Node = { id = Number, kind = Number, value = String, nodes = List(Node) }
 -- What WebKit says of an element, and whether it did by now.
 --: Said = { role = String, name = String, is_there = Boolean, is_hidden = Boolean, level = Optional(Number), is_focused = Boolean }
@@ -96,7 +96,7 @@ return function(options)
 			asked_count = asked_count + 1
 			local id = asked_count
 			waiting[id] = hear
-			ask("Target.sendMessageToTarget", { targetId = where, message = json.write(object({ id = id, method = method, params = object(params) })) }, function(answer, why)
+			ask("Target.sendMessageToTarget", { targetId = where, message = json.serialize(object({ id = id, method = method, params = object(params) })) }, function(answer, why)
 				if answer or not waiting[id] then return end
 				waiting[id] = nil
 				hear(nil, why)
@@ -120,7 +120,7 @@ return function(options)
 				is_shooting = false
 				local data = (text(answer, "dataURL") or ""):match("^data:image/png;base64,()")
 				local whole = text(answer, "dataURL")
-				local picture = data and whole and options.png.decode(hash.from_base64(whole:sub(data)), MOST_PIXELS)
+				local picture = data and whole and options.png.decode(hash.bytes_from_base64(whole:sub(data)), MOST_PIXELS)
 				if picture and steered then steered.drew(picture) end
 				if is_stale then shoot() end
 			end)
@@ -140,7 +140,7 @@ return function(options)
 			local function reply(content, media_type)
 				--: is(content, String); is(media_type, String)
 				--: returns()
-				ask_page("Network.interceptRequestWithResponse", { requestId = request, status = 200, statusText = "OK", mimeType = media_type:match("^[^;%s]*") or media_type, base64Encoded = true, content = hash.base64(content),
+				ask_page("Network.interceptRequestWithResponse", { requestId = request, status = 200, statusText = "OK", mimeType = media_type:match("^[^;%s]*") or media_type, base64Encoded = true, content = hash.base64_from_bytes(content),
 					headers = object({ ["Content-Type"] = media_type, ["Content-Security-Policy"] = policy, ["Access-Control-Allow-Origin"] = "*", ["X-Content-Type-Options"] = "nosniff" }) }, nothing, from)
 			end
 			if address == steering.ADDRESS and not is_sent then
@@ -213,7 +213,7 @@ return function(options)
 			--: returns()
 			local method, params, of = text(message, "method"), asking.find_nested_value(message, "params"), text(message, "pageProxyId")
 			if method == "Target.dispatchMessageFromTarget" then
-				local inner = json.read(text(params, "message") or "", 600)
+				local inner = json.parse(text(params, "message") or "", 600)
 				if inner and of == proxy then from_page(inner, text(params, "targetId") or "") end
 			elseif method == "Screencast.screencastFrame" then
 				ask("Screencast.screencastFrameAck", { generation = cast }, nothing)
@@ -283,7 +283,7 @@ return function(options)
 		local function placed_of(answer)
 			--: is(answer, Optional(String))
 			--: returns(List(Placed))
-			local placed, read = {}, answer and json.read(answer) or nil --: is(placed, List(Placed))
+			local placed, read = {}, answer and json.parse(answer) or nil --: is(placed, List(Placed))
 			for _, one in ipairs(asking.items(read)) do
 				local own = { box = nil, value = nil } --: is(own, Placed)
 				local five = asking.items(one)

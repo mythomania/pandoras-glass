@@ -282,7 +282,7 @@ return function(options)
 			at = at + 1
 			local one = writes[at]
 			if not one then return clear(function() next_(done) end) end
-			if steps.is_stopped() then return take_back({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return take_back({ discriminator = "stopped" }) end
 			steps.set_current_operation(keeping.write(one, function(result)
 				if result.discriminator ~= "done" then return take_back(result) end
 				done[at] = result.value
@@ -445,7 +445,7 @@ return function(options)
 						if not one.is_note then files[#files + 1] = key
 						elseif known and known.version == one.version and one.version ~= "" then take(key, known)
 						else
-							if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+							if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 							return look_at(steps, one, fail, function(own)
 								if own then take(key, own) end
 								go_on()
@@ -664,8 +664,8 @@ return function(options)
 			links[i] = { block = link.block, from_byte = link.from_byte, to_byte = link.to_byte, property_name = link.property_name, is_embedded = link.is_embedded, to = to }
 		end
 		-- By the line that says it, so that it's another one once that changes.
-		local distinct = distinct_keys.new()
-		for i, raw in ipairs(read.tasks) do all[i] = { block = raw.block, task = make_task(head, raw, (distinct(distinct_keys.of_content({ raw.block and head.content:sub(raw.from_source + 1, raw.to_source) or "" })):gsub(" ", "-"))) } end
+		local distinct = distinct_keys.create_deduplicator()
+		for i, raw in ipairs(read.tasks) do all[i] = { block = raw.block, task = make_task(head, raw, (distinct(distinct_keys.key_from_content({ raw.block and head.content:sub(raw.from_source + 1, raw.to_source) or "" })):gsub(" ", "-"))) } end
 		local own = { note = note, document = read.document, links = links, sayings = read.sayings, tasks = all, board = read.board } --: is(own, Page)
 		return own
 	end
@@ -935,7 +935,7 @@ return function(options)
 					--: is(all, List(documents.Change))
 					steps.set_current_operation(do_change(all, function(result)
 						if result.discriminator ~= "done" then return next_(results.error_message_from_result(result)) end
-						for _, loss in ipairs(result.value.losses) do lose(loss.lost_item_description, loss.reason, loss.content) end
+						for _, loss in ipairs(result.value.data_losses) do lose(loss.lost_item_description, loss.reason, loss.content) end
 						local bad = put(item, { key = item.key, content = result.value.value.content }, nil)
 						if bad then return next_(bad) end
 						local now = documents.texts(item.read.document.blocks)[number]
@@ -1128,7 +1128,7 @@ return function(options)
 				local note = make_note(head)
 				local known = notebooks.properties_of(note)
 				known[#known + 1] = text_of(head)
-				if property.fits(known, wanted) then all[#all + 1] = note end
+				if property.matches_conditions(known, wanted) then all[#all + 1] = note end
 			end
 			told(results.list_page_result(all, nil))
 		end)
@@ -1148,7 +1148,7 @@ return function(options)
 		own.note_of_day = function(day, told)
 			--: is(day, days.Day); is(told, results.ResultCallback(Note))
 			--: returns(Running)
-			if not days.is_real(day) then return later(told, results.failed("there is no such day")) end
+			if not days.is_valid_day(day) then return later(told, results.failed("there is no such day")) end
 			return place(function(index)
 				local head = index.of_day[keepings.day_text(day)]
 				if head then return { key = head.key, content = head.content }, nil end
@@ -1167,12 +1167,12 @@ return function(options)
 
 	local follow = keeping.follow
 	if follow then
-		own.follow_changes = function(follower)
-			--: is(follower, results.Follower(notebooks.Happening))
+		own.subscribe_to_changes = function(follower)
+			--: is(follower, results.EventListener(notebooks.Happening))
 			--: returns(Running)
 			local is_over, is_looking, is_again, known, following = false, false, false, nil, nil
 			--: is(known, Optional(Map(String, Head))); is(following, Optional(Running))
-			local steady = results.steady(follower)
+			local steady = results.create_deduplicating_listener(follower)
 			-- What was heard of since it was looked at last; is_any: it can be more than that.
 			local heard, is_any = {}, true
 			--: is(heard, Map(String, Boolean)); is(is_any, Boolean)
@@ -1193,13 +1193,13 @@ return function(options)
 				load(results.create_operation_sequence(), function(trouble)
 					if is_over then return end
 					is_any = true
-					steady.interrupted(results.error_message_from_result(trouble))
+					steady.on_interrupted(results.error_message_from_result(trouble))
 					ended()
 				end, function(index)
 					if is_over then return end
 					local last = known
 					if last and not is_all then
-						steady.started({ can_have_missed_events = false })
+						steady.on_started({ can_have_missed_events = false })
 						for key in pairs(wanted) do
 							local old, head = last[key], index.by_key[key]
 							last[key] = head
@@ -1214,7 +1214,7 @@ return function(options)
 					--: is(now, Map(String, Head))
 					for _, head in ipairs(index.heads) do now[head.key] = head end
 					known = now
-					steady.started({ can_have_missed_events = false })
+					steady.on_started({ can_have_missed_events = false })
 					if last then
 						for key, head in pairs(last) do if not now[key] then steady.on_event({ discriminator = "removed", note = make_note(head) }) end end
 						for _, head in ipairs(index.heads) do
@@ -1237,7 +1237,7 @@ return function(options)
 				heard_something(nil)
 				count_following = count_following - 1
 				if is_over then return end
-				steady.interrupted(results.error_message_from_result(trouble))
+				steady.on_interrupted(results.error_message_from_result(trouble))
 			end)
 			look()
 			return { cancel = function()
@@ -1250,11 +1250,11 @@ return function(options)
 		end
 	end
 
-	local heads_of, follow_changes = weak_map(), own.follow_changes
+	local heads_of, subscribe_to_changes = weak_map(), own.subscribe_to_changes
 	--: is(heads_of, Map(Note, Head))
 	local follow_all, is_hearing = nil, nil
 	--: is(follow_all, Optional(sources.SubscribeToChanges)); is(is_hearing, Optional(Function({}, { Boolean })))
-	if follow_changes then follow_all, is_hearing = sources.following(follow_changes, function(happening) return happening.note.key end) end
+	if subscribe_to_changes then follow_all, is_hearing = sources.create_change_subscription(subscribe_to_changes, function(happening) return happening.note.key end) end
 	local function whole(head)
 		--: is(head, Head)
 		--: returns(changes.ChangedItem(Note))
@@ -1271,8 +1271,8 @@ return function(options)
 				local last = seen[head.key]
 				listed[i] = { key = head.key, stamp = last and last.version or "" }
 			end
-			steps.set_current_operation(changes.compare(known, listed, told, function(same, others)
-				local new = changes.none(true) --: is(new, changes.ChangeSet(Note))
+			steps.set_current_operation(changes.compare_stamps(known, listed, told, function(same, others)
+				local new = changes.create_empty_change_set(true) --: is(new, changes.ChangeSet(Note))
 				new.unchanged_keys = same
 				for _, one in ipairs(others) do
 					local head = index.by_key[one.key]
@@ -1293,10 +1293,10 @@ return function(options)
 			told(results.success(found))
 		end)
 		return steps.operation
-	end, ask_for = function(_, note, _, next_)
+	end, request_item_properties = function(_, note, _, next_)
 		local known, head = notebooks.properties_of(note), heads_of[note]
 		if head then known[#known + 1] = text_of(head) end
 		return next_(known, nil)
-	end, follow = follow_all, is_notified_immediately = function() return is_hearing ~= nil and is_hearing() and not keeping.is_heard_late end, again_ms = sources.AGAIN_MS, is_tree = false, version = "1" }
+	end, subscribe_to_item_changes = follow_all, is_notified_immediately = function() return is_hearing ~= nil and is_hearing() and not keeping.is_heard_late end, check_interval_ms = sources.DEFAULT_CHECK_INTERVAL_MS, has_hierarchical_keys = false, version = "1" }
 	return own
 end

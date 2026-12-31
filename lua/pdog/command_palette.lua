@@ -223,7 +223,7 @@ function M.open(o)
 			if not now and not whys[source.id] then
 				local new, why = source.open({ copy = function(text)
 					local window = opened
-					if window then window.copy(selections.text(text)) end
+					if window then window.copy(selections.create_text_source(text)) end
 				end })
 				now = new
 				if new then opened_by[source.id] = new else whys[source.id] = why or "It isn't available." end

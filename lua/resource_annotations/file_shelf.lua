@@ -44,7 +44,7 @@ local function in_file(options)
 		--: is(new, String)
 		--: is(told, results.ResultCallback(String))
 		--: returns(Running)
-		return file.change(function(text)
+		return file.edit_text(function(text)
 			local entries = form.read(text)
 			for _, one in ipairs(entries) do
 				if text:sub(one.from_byte, one.to_byte) == before then return text:sub(1, one.from_byte - 1) .. new .. text:sub(one.to_byte + 1), nil end
@@ -79,7 +79,7 @@ local function in_file(options)
 			--: is(all, List(marks.Mark(T)))
 			local own = read(result.value)
 			for i, one in ipairs(choose(own)) do all[i] = make(one.reference, one.properties, result.value:sub(one.from_byte, one.to_byte)) end
-			told(results.with_losses(all, own.losses))
+			told(results.success_with_data_losses(all, own.losses))
 		end)
 	end
 	return { name = options.name, put_on = function(new, told)
@@ -90,7 +90,7 @@ local function in_file(options)
 		if not note then return results.deliver_later(tools, told, results.failed(no or "it can't be noted")) end
 		local text, why = form.write(note, properties)
 		if not text then return results.deliver_later(tools, told, results.failed(why or "it can't be written")) end
-		return file.change(function(before)
+		return file.edit_text(function(before)
 			if read(before).by_note[note] then return nil, "it already exists" end
 			return form.add(before, text), nil
 		end, function(result) if result.discriminator == "done" then told(results.success(make(note, properties, text))) else told(result) end end)
@@ -106,9 +106,9 @@ local function in_file(options)
 		return list(function(own)
 			local fitting = {}
 			--: is(fitting, List(Entry))
-			for _, one in ipairs(own.entries) do if property.fits(one.properties, conditions) then fitting[#fitting + 1] = one end end
+			for _, one in ipairs(own.entries) do if property.matches_conditions(one.properties, conditions) then fitting[#fitting + 1] = one end end
 			return fitting
-		end, function(result) if result.discriminator == "done" then told(results.list_page_result(result.value.value, nil, result.value.losses)) else told(result) end end)
+		end, function(result) if result.discriminator == "done" then told(results.list_page_result(result.value.value, nil, result.value.data_losses)) else told(result) end end)
 	end }
 end
 

@@ -16,7 +16,7 @@ end
 function texts.Amount(value)
 	--: is(value, amount.Amount)
 	--: returns(String)
-	return call_observer.fields("Amount", call_observer.field("currency", call_observer.quoted(value.currency)) .. call_observer.field("units", call_observer.number_text(value.units)) .. call_observer.field("digits", call_observer.number_text(value.digits)))
+	return call_observer.format_record("Amount", call_observer.format_field("currency", call_observer.quote_text(value.currency)) .. call_observer.format_field("units", call_observer.text_from_number(value.units)) .. call_observer.format_field("digits", call_observer.text_from_number(value.digits)))
 end
 
 -- For the wrappers of interfaces that have these types in them.

@@ -21,8 +21,8 @@ local videos_observer = require("media.videos_observer")
 local playing = require("media.playing")
 local playing_observer = require("media.playing_observer")
 
---: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "OpenedPicture.exif", "OpenedPicture.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read", "Writing.write")
---: OpenedPicture = { picture = images_observer.Picture, icc_profile = Optional(call_observer.Content), exif = Optional(call_observer.Content), about = Optional(videos_observer.About), close = Function({  }, {  }) }
+--: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "OpenedPicture.exif", "OpenedPicture.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read", "Writing.write")
+--: OpenedPicture = { picture = images_observer.Picture, icc_profile = Optional(call_observer.ObservedContent), exif = Optional(call_observer.ObservedContent), about = Optional(videos_observer.About), close = Function({  }, {  }) }
 --: OpenedFilm = { film = videos_observer.Film, list_problems = Function({ results.ResultCallback(results.ListPage(open_media.Problem)) }, { results.Operation }), start_player = Optional(Function({  }, { playing.Player })), close = Function({  }, {  }) }
 --: OpenedPicture_close = { does = "open_media.OpenedPicture.close", on = OpenedPicture }
 --: PictureOpener_open = { does = "open_media.PictureOpener.open", on = open_media.PictureOpener, given = file.File, result = Optional(results.Result(call_observer.ObservedWithDataLosses(OpenedPicture))) }
@@ -190,7 +190,7 @@ function kinds.OpenedPicture(watcher)
 	local function create_observed_value(value)
 		--: is(value, open_media.OpenedPicture)
 		--: returns(OpenedPicture)
-		local own = { picture = kind_images_Picture(watcher).create_observed_value(value.picture), icc_profile = call_observer.optional(call_observer.content(keeps(watcher, "OpenedPicture.icc_profile"))).create_observed_value(value.icc_profile), exif = call_observer.optional(call_observer.content(keeps(watcher, "OpenedPicture.exif"))).create_observed_value(value.exif), about = call_observer.optional(kind_videos_About(watcher)).create_observed_value(value.about), close = value.close } --: is(own, OpenedPicture)
+		local own = { picture = kind_images_Picture(watcher).create_observed_value(value.picture), icc_profile = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "OpenedPicture.icc_profile"))).create_observed_value(value.icc_profile), exif = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "OpenedPicture.exif"))).create_observed_value(value.exif), about = call_observer.create_optional_wrapper(kind_videos_About(watcher)).create_observed_value(value.about), close = value.close } --: is(own, OpenedPicture)
 		if keeps(watcher, "About") and keeps(watcher, "Font.content") and keeps(watcher, "OpenedPicture.exif") and keeps(watcher, "OpenedPicture.icc_profile") and keeps(watcher, "Svg.content") and keeps(watcher, "Text.text") then OpenedPicture_whole[own] = value end
 		return own
 	end
@@ -225,7 +225,7 @@ end
 function texts.OpenedPicture(value)
 	--: is(value, OpenedPicture)
 	--: returns(String)
-	return call_observer.fields("OpenedPicture", call_observer.field("picture", images_observer.texts.Picture(value.picture)) .. call_observer.field("icc_profile", call_observer.optional_text(call_observer.content_text)(value.icc_profile)) .. call_observer.field("exif", call_observer.optional_text(call_observer.content_text)(value.exif)) .. call_observer.field("about", call_observer.optional_text(videos_observer.texts.About)(value.about)))
+	return call_observer.format_record("OpenedPicture", call_observer.format_field("picture", images_observer.texts.Picture(value.picture)) .. call_observer.format_field("icc_profile", call_observer.create_optional_formatter(call_observer.text_from_content)(value.icc_profile)) .. call_observer.format_field("exif", call_observer.create_optional_formatter(call_observer.text_from_content)(value.exif)) .. call_observer.format_field("about", call_observer.create_optional_formatter(videos_observer.texts.About)(value.about)))
 end
 function walks.OpenedPicture(value, visitor)
 	--: is(value, OpenedPicture)
@@ -253,7 +253,7 @@ function kinds.PictureOpener(watcher)
 		local wrapped = {
 			open = function(given, told)
 			local given_noted = kind_file_File(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_open(kind_file_File(watcher).unwrap(given), own_told) end, call_observer.with_losses(kinds.OpenedPicture(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_open(kind_file_File(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(kinds.OpenedPicture(watcher)), watcher.began, function(result)
 				local call = { does = "open_media.PictureOpener.open", on = on(), given = given_noted, result = result } --: is(call, PictureOpener_open)
 				return call
 			end)(told)
@@ -286,7 +286,7 @@ end
 function texts.Problem(value)
 	--: is(value, open_media.Problem)
 	--: returns(String)
-	return call_observer.fields("Problem", call_observer.field("at_seconds", call_observer.optional_text(call_observer.number_text)(value.at_seconds)) .. call_observer.field("why", call_observer.quoted(value.why)))
+	return call_observer.format_record("Problem", call_observer.format_field("at_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.at_seconds)) .. call_observer.format_field("why", call_observer.quote_text(value.why)))
 end
 
 function kinds.OpenedFilm(watcher)
@@ -339,7 +339,7 @@ end
 function texts.OpenedFilm(value)
 	--: is(value, OpenedFilm)
 	--: returns(String)
-	return call_observer.fields("OpenedFilm", call_observer.field("film", videos_observer.texts.Film(value.film)))
+	return call_observer.format_record("OpenedFilm", call_observer.format_field("film", videos_observer.texts.Film(value.film)))
 end
 function walks.OpenedFilm(value, visitor)
 	--: is(value, OpenedFilm)
@@ -367,7 +367,7 @@ function kinds.FilmOpener(watcher)
 		local wrapped = {
 			open = function(given, told)
 			local given_noted = kind_file_File(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_open(kind_file_File(watcher).unwrap(given), own_told) end, call_observer.with_losses(kinds.OpenedFilm(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_open(kind_file_File(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(kinds.OpenedFilm(watcher)), watcher.began, function(result)
 				local call = { does = "open_media.FilmOpener.open", on = on(), given = given_noted, result = result } --: is(call, FilmOpener_open)
 				return call
 			end)(told)
@@ -499,18 +499,18 @@ function M.visit(call, visitor)
 	elseif call.does == "open_media.PictureOpener.open" then
 		walks.PictureOpener(call.on, visitor)
 		walk_file_File(call.given, visitor)
-		call_observer.walk_result(call_observer.walk_losses(walks.OpenedPicture))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_with_data_losses(walks.OpenedPicture))(call.result, visitor)
 	elseif call.does == "open_media.OpenedFilm.list_problems" then
 		walks.OpenedFilm(call.on, visitor)
 	elseif call.does == "open_media.OpenedFilm.start_player" then
 		walks.OpenedFilm(call.on, visitor)
-		call_observer.walk_answer(walk_playing_Player)(call.answer, visitor)
+		call_observer.walk_return_value(walk_playing_Player)(call.answer, visitor)
 	elseif call.does == "open_media.OpenedFilm.close" then
 		walks.OpenedFilm(call.on, visitor)
 	else
 		walks.FilmOpener(call.on, visitor)
 		walk_file_File(call.given, visitor)
-		call_observer.walk_result(call_observer.walk_losses(walks.OpenedFilm))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_with_data_losses(walks.OpenedFilm))(call.result, visitor)
 	end
 end
 
@@ -578,15 +578,15 @@ function M.to_text(call)
 	elseif call.does == "open_media.OpenedPicture.close" then
 		return texts.OpenedPicture(call.on) .. ": close" .. "()"
 	elseif call.does == "open_media.PictureOpener.open" then
-		return texts.PictureOpener(call.on) .. ": open(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.result_text(call_observer.losses_text(texts.OpenedPicture))(call.result)
+		return texts.PictureOpener(call.on) .. ": open(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(texts.OpenedPicture))(call.result)
 	elseif call.does == "open_media.OpenedFilm.list_problems" then
-		return texts.OpenedFilm(call.on) .. ": list_problems(part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Problem))(call.result)
+		return texts.OpenedFilm(call.on) .. ": list_problems(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Problem))(call.result)
 	elseif call.does == "open_media.OpenedFilm.start_player" then
-		return texts.OpenedFilm(call.on) .. ": start_player" .. "()" .. call_observer.answer_text(playing_observer.texts.Player)(call.answer)
+		return texts.OpenedFilm(call.on) .. ": start_player" .. "()" .. call_observer.create_return_value_formatter(playing_observer.texts.Player)(call.answer)
 	elseif call.does == "open_media.OpenedFilm.close" then
 		return texts.OpenedFilm(call.on) .. ": close" .. "()"
 	else
-		return texts.FilmOpener(call.on) .. ": open(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.result_text(call_observer.losses_text(texts.OpenedFilm))(call.result)
+		return texts.FilmOpener(call.on) .. ": open(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(texts.OpenedFilm))(call.result)
 	end
 end
 

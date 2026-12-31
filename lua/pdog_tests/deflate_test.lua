@@ -47,7 +47,7 @@ function T.parts_make_a_whole()
 		local whole = size == 1 and text:sub(1, 300) or size == 7 and text:sub(1, 1000) or text
 		local parts = { "\31\139\8\0\0\0\0\0\0\255" }
 		--: is(parts, List(String))
-		for at = 1, #whole, size do parts[#parts + 1] = deflate.pack(whole:sub(at, at + size - 1), at + size > #whole) end
+		for at = 1, #whole, size do parts[#parts + 1] = deflate.compress_chunk(whole:sub(at, at + size - 1), at + size > #whole) end
 		-- The end is the same as when it's packed at once.
 		parts[#parts + 1] = deflate.gzip(whole):sub(-8)
 		eq(inflate.decompress(table.concat(parts)) == whole, true, size .. " at once")

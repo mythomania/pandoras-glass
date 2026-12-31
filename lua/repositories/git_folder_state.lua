@@ -19,8 +19,8 @@ local states = require("repositories.folder_state")
 
 --: GitRunConfiguration = {
 --:   program = commands.Program,
---:   create_read_capability = Function({ String }, { places.Place }),
---:   read_capabilities = List(places.Place),
+--:   create_read_capability = Function({ String }, { places.PathCapability }),
+--:   read_capabilities = List(places.PathCapability),
 --:   environment = List(String),
 --: }
 --: Options = {
@@ -122,12 +122,12 @@ function M.new(o)
 		end
 		local program, root = started.program, started.create_read_capability(found.root)
 		local inside = folder ~= found.root and folder:sub(#found.root + (found.root == "/" and 1 or 2)) or ""
-		local directory = inside ~= "" and root:child(inside) or root
+		local directory = inside ~= "" and root:create_child(inside) or root
 		if not directory then
 			heard.on_ended("Git can't be run in this folder.")
 			return function() end
 		end
-		local given = {} --: is(given, List(places.Place))
+		local given = {} --: is(given, List(places.PathCapability))
 		for i, one in ipairs(started.read_capabilities) do given[i] = one end
 		-- Git's own folder of another working tree is outside of this one.
 		if found.own:sub(1, #found.root + 1) ~= found.root .. "/" then
@@ -137,7 +137,7 @@ function M.new(o)
 		local environment = {} --: is(environment, List(String))
 		for _, one in ipairs(started.environment) do environment[#environment + 1] = one end
 		for _, one in ipairs(ENVIRONMENT) do environment[#environment + 1] = one end
-		local how = { directory = directory, environment = environment, network = false, limits = { memory_bytes = MEMORY, seconds = o.max_seconds } } --: is(how, commands.RunOptions)
+		local how = { process_working_directory = directory, environment = environment, allows_network = false, resource_limits = { max_memory_bytes = MEMORY, max_duration_seconds = o.max_seconds } } --: is(how, commands.RunOptions)
 		local runs, is_stopped = {}, false --: is(runs, List(commands.RunningProcess))
 
 		-- Where it stands: the branch from HEAD at once, and how far it is from the other branch when git has counted.
@@ -148,8 +148,8 @@ function M.new(o)
 		if branch then
 			local said = {} --: is(said, List(String))
 			local run = program:run({ program = program.name, arguments = { "for-each-ref", "--format=%(upstream:short)%00%(upstream:track,nobracket)", "refs/heads/" .. branch }, path_capabilities = given }, how, {
-				output = function(bytes) said[#said + 1] = bytes end, on_exit = function(ending)
-					if is_stopped or ending.code ~= 0 then return end
+				on_output = function(bytes) said[#said + 1] = bytes end, on_exit = function(ending)
+					if is_stopped or ending.process_exit_code ~= 0 then return end
 					local upstream, track = table.concat(said):match("^([^%z\n]+)%z([^\n]*)")
 					if not upstream then return end
 					local ahead, behind = M.track(track or "")
@@ -161,7 +161,7 @@ function M.new(o)
 		local prefix = inside ~= "" and inside .. "/" or ""
 		local items, all, rest, complaint = {}, nil, "", {} --: is(items, Map(String, states.Status)); is(all, Optional(states.Status)); is(complaint, List(String))
 		local run, why = program:run({ program = program.name, arguments = { "status", "--porcelain=v2", "-z", "--no-renames", "--untracked-files=normal", "--ignored=matching", "--ignore-submodules=dirty", "--", "." }, path_capabilities = given }, how, {
-			output = function(bytes)
+			on_output = function(bytes)
 				if is_stopped then return end
 				local text, from = rest .. bytes, 1
 				while true do
@@ -174,8 +174,8 @@ function M.new(o)
 				heard.items(items, all)
 			end, on_stderr = function(bytes) if #complaint < 16 then complaint[#complaint + 1] = bytes end end, on_exit = function(ending)
 				if is_stopped then return end
-				if ending.is_too_long then return heard.on_ended("Git took more than " .. o.max_seconds .. " seconds to look through this folder.") end
-				if ending.code ~= 0 then return heard.on_ended((table.concat(complaint):match("^[^\n]+") or "git status failed")) end
+				if ending.has_exceeded_time_limit then return heard.on_ended("Git took more than " .. o.max_seconds .. " seconds to look through this folder.") end
+				if ending.process_exit_code ~= 0 then return heard.on_ended((table.concat(complaint):match("^[^\n]+") or "git status failed")) end
 				heard.items(items, all)
 				heard.on_ended(nil)
 			end })

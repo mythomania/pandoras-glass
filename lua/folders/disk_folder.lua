@@ -1,817 +1,828 @@
 -- Folders on the disks of this computer.
 --
---   folders({ start, wake, now_ms, watch, is_low }) -> { at(path) -> a folder.Folder, copy, outline, glance, close() }. outline(path, told): what is there, with little about each, for long lists; told(Outline) or told(nil, why)
---     glance(path, most, told): how many names there are that aren't hidden, and the first of them by name.
---     measure(path, share, most_depth, hear) -> stop(): what takes up the space below the folder there, as disks.disk_usage's walk tells it, measured by the disk's process
--- copy(entry, place, told): of a file or folder from here to a folder from here, in a process of its own meanwhile, with all
---     metadata and links. Until it's finished, it's called NAME.part, which remains if a folder is stopped or fails. nil: it isn't from here. start: of worker_process.lua. watch(path, heard) -> stop, or nil and why,
---     heard: files.file_system's Heard; or nil: then changes can't be followed. is_low: with low priority, for work that nobody waits for
---     met(path, status): called for every entry that a folder gives, with the path that it's at
+-- get_folder gives access to every file, so only pass DiskFolders to the part of a program that grants access. Pass Folders to all others.
 --
--- `at` gives access to every file, so only pass it to the part of a program that grants access; pass Folders to all others.
--- The disk is waited for by other processes, one at a time for each `at` (files.disks). Writes go to a temporary file ".NAME.part-..." in the same folder, which remains if the program is killed. Operations
--- apply to exactly the listed item; files.disk_worker_tasks lists the remaining race conditions. A change that was sent to the process can't be stopped, so on an unreachable disk its result
--- comes once the disk is back. Only starting to follow changes blocks the program itself.
--- Replaced files keep their permissions, new ones get 0644, and links are never followed.
--- Properties are extended attributes, "user.NAME" for other programs (files.text_properties), with texts of any bytes. Programs that change the file in place keep them, but some others lose
--- them.
-local on_disk = require("files.file_system")
-local apart_values = require("library_process.protocol")
-local companions = require("worker_process")
-local disk_work = require("files.disk_worker_tasks")
+-- Other processes access the disk (files.disks), one at a time for each folder from get_folder. Only the start of subscribe_to_changes blocks
+-- this process. A change that was already sent can't be canceled, so on an unreachable disk its result comes when the disk is available
+-- again.
+--
+-- Operations apply to exactly the listed item; files.disk_worker_tasks lists the remaining race conditions. Writes go to a temporary file
+-- ".NAME.part-…" in the same folder, which remains if the program is killed. Replaced files keep their permissions, and new ones get 0644.
+-- Links are never followed.
+--
+-- Properties are extended attributes, which other programs see as "user.NAME" (files.text_properties). Their texts can contain any bytes.
+-- Programs that change the file in place keep them, but some others lose them.
+local file_system = require("files.file_system")
+local process_protocol = require("library_process.protocol")
+local worker_process = require("worker_process")
+local disk_worker_tasks = require("files.disk_worker_tasks")
 local disks = require("files.disks")
 local files = require("files.file")
 local folders = require("folders.folder")
-local identities_of = require("files.path_identities")
-local named_texts = require("files.text_properties")
+local path_identities = require("files.path_identities")
+local text_properties = require("files.text_properties")
 local property = require("search.property")
 local results = require("results")
-local space_use = require("disks.disk_usage")
+local disk_usage = require("disks.disk_usage")
 
---: Options = { met = Optional(Function({ String, on_disk.Status }, {})), is_low = Optional(Boolean), start = companions.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), watch = Optional(Function({ String, on_disk.FileSystemEventCallback }, { Optional(Function({}, {})), Optional(String) })) }
---: local Running = results.Operation
--- By number: name, whether it's a folder, bytes and time of the last change of a file, or that of a folder. mark: another text once anything about it is different. entry(i): as list has it
---: Outline = { names = List(String), is_folder = Map(Number, Boolean), sizes = Map(Number, Number), changed_at_unix_seconds_by_index = Map(Number, Number), hidden = Map(Number, Boolean), marks = List(String), entry = Function({ Number }, { Optional(folders.Entry) }) }
+-- on_entry_found(path, status): Called for every entry that is listed or found.
+-- is_low_priority: For work in the background.
+-- watch(path, callback): Returns a function that stops watching, or nil and an error message. If it's nil, subscribe_to_changes isn't supported.
+--: DiskFoldersOptions = { on_entry_found = Optional(Function({ String, file_system.Status }, {})), is_low_priority = Optional(Boolean), start = worker_process.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), watch = Optional(Function({ String, file_system.FileSystemEventCallback }, { Optional(Function({}, {})), Optional(String) })) }
+--: local Operation = results.Operation
+-- The entries of a folder with little data for each, for long lists. The maps have no value where something doesn't apply.
+-- changed_at_unix_seconds_by_index: Only for files and folders.
+-- version_tags: Texts that change when anything about the entry changes.
+-- find_entry_at_index(index): Returns the entry as `list` does.
+--: CompactListing = { names = List(String), is_folder_by_index = Map(Number, Boolean), size_bytes_by_index = Map(Number, Number), changed_at_unix_seconds_by_index = Map(Number, Number), is_hidden_by_index = Map(Number, Boolean), version_tags = List(String), find_entry_at_index = Function({ Number }, { Optional(folders.Entry) }) }
+-- count: The number of entries that aren't hidden. names: The first of them by name.
 --: FolderSummary = { count = Number, names = List(String) }
---: Outlined = { outline = Function({ Function({ Optional(Outline), String }, {}) }, {}), glance = Function({ Number, Function({ Optional(FolderSummary), String }, {}) }, {}) }
--- mark: of an Outline, "": whatever has the name now; "file": any file. to_name: "": its own, with a number if that is taken
---: local Nothing = results.NoValue
---: local Value = apart_values.Value
---: local Status = on_disk.Status
---: Known = { path = String, identity = String, status = Status }
---: Latest = { status = Status }
--- "outermost": a root that a user chose by path, whatever is there now
---: Where = OneOf({ discriminator = "outermost", path = String }, { discriminator = "listed", path = String, status = Status })
+--: CompactReaders = { list_compactly = Function({ Function({ Optional(CompactListing), String }, {}) }, {}), summarize = Function({ Number, Function({ Optional(FolderSummary), String }, {}) }, {}) }
+--: local NoValue = results.NoValue
+--: local Value = process_protocol.Value
+--: local Status = file_system.Status
+--: KnownFile = { path = String, identity = String, status = Status }
+--: LatestStatus = { status = Status }
+-- "outermost": A folder that was opened by path; operations apply to any folder there. "listed": Only to the folder with this status.
+--: FolderReference = OneOf({ discriminator = "outermost", path = String }, { discriminator = "listed", path = String, status = Status })
 --: KnownFolder = { identity = String, status = Status }
 
--- Bytes per message.
-local PIECE = 4 * 2 ^ 20
-local LOOK_AGAIN_MS = 1000
--- How long reading a list goes on before others have their turn.
-local TURN_MS = 8
--- How often a measuring says what it has so far (ms).
-local USES_MS = 400
-local NONE = apart_values.NONE
+local MAX_MESSAGE_BYTES = 4 * 2 ^ 20
+local RETRY_MS = 1000
+-- How long unpacking a list can take before other work gets a turn.
+local MAX_TURN_MS = 8
+-- How often measure_disk_usage reports its progress.
+local PROGRESS_INTERVAL_MS = 400
+local NONE = process_protocol.NONE
 
+-- copy(entry, destination, callback, is_move): Copies a file or folder with all metadata and links, in a separate process. Returns nil if
+--   the entry or the destination isn't from these DiskFolders. The copy is called "NAME.part" until it's complete. If copying a folder
+--   fails or is canceled, this remains. Reports the number of copied files, or the bytes for a single file.
+-- is_move: Moves between file systems, which move_to can't do. Removes the originals once everything was copied, and otherwise the copy
+--   (files.disk_worker_tasks).
+-- move_all(source_folder_path, destination_folder_path, requests, callback): Moves the entries in this order and stops at the first
+--   failure. Calls back with the new names and version tags of the moved ones, and with an error message or "".
+-- read_compact_listing, read_folder_summary: Call back with nil and an error message if they fail.
+-- measure_disk_usage(path, min_share, max_depth, callback): Measures as disks.disk_usage does, but in the process for disk access. Calls
+--   back repeatedly until State.is_finished. Returns a function that stops it.
 --: DiskFolders = {
 --:   get_folder = Function({ String }, { folders.Folder }),
---:   copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)), Optional(Boolean) }, { Optional(results.Operation) }),
---:   move_all = Function({ String, String, List(folders.ToMove), Function({ List(folders.MovedItem), String }, {}) }, {}),
---:   outline = Function({ String, Function({ Optional(Outline), String }, {}) }, {}),
+--:   copy = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)), Optional(Boolean) }, { Optional(results.Operation) }),
+--:   move_all = Function({ String, String, List(folders.EntryMoveRequest), Function({ List(folders.MovedEntry), String }, {}) }, {}),
+--:   read_compact_listing = Function({ String, Function({ Optional(CompactListing), String }, {}) }, {}),
 --:   read_folder_summary = Function({ String, Number, Function({ Optional(FolderSummary), String }, {}) }, {}),
---:   measure = Function({ String, Number, Number, Function({ space_use.State }, {}) }, { Function({}, {}) }),
+--:   measure_disk_usage = Function({ String, Number, Number, Function({ disk_usage.State }, {}) }, { Function({}, {}) }),
 --:   close = Function({}, {}),
 --: }
 
 return function(options)
-	--: is(options, Options)
-	local start, close = disks({ start = options.start, schedule = options.schedule, now_ms = options.now_ms, is_low = options.is_low })
-	local tools = { now_ms = options.now_ms, schedule = options.schedule } --: is(tools, results.EventLoop)
-	-- The locations of all returned folders, for moving items into them.
-	local places = weak_map() --: is(places, Map(folders.Folder, Where))
-	local known_files = weak_map() --: is(known_files, Map(files.File, Known))
-	local known_places = weak_map() --: is(known_places, Map(folders.PlacedFile, String))
-	local known_folders = weak_map() --: is(known_folders, Map(folders.Subfolder, KnownFolder))
-	local outlines = weak_map() --: is(outlines, Map(folders.Folder, Outlined))
-	local identities = identities_of.new()
-	local function is_same(one, other)
-		--: is(one, Optional(Known))
-		--: is(other, Optional(Known))
+	--: is(options, DiskFoldersOptions)
+	local acquire_disk_client, close_disks = disks({ start = options.start, schedule = options.schedule, now_ms = options.now_ms, is_low = options.is_low_priority })
+	local event_loop = { now_ms = options.now_ms, schedule = options.schedule } --: is(event_loop, results.EventLoop)
+	-- Contains all returned folders, so that entries can be moved into them.
+	local references_by_folder = weak_map() --: is(references_by_folder, Map(folders.Folder, FolderReference))
+	local known_files_by_file = weak_map() --: is(known_files_by_file, Map(files.File, KnownFile))
+	local paths_by_file_entry = weak_map() --: is(paths_by_file_entry, Map(folders.FileEntry, String))
+	local known_folders_by_subfolder = weak_map() --: is(known_folders_by_subfolder, Map(folders.Subfolder, KnownFolder))
+	local compact_readers_by_folder = weak_map() --: is(compact_readers_by_folder, Map(folders.Folder, CompactReaders))
+	local identities = path_identities.new()
+	local function is_same_file(known_file, other_known_file)
+		--: is(known_file, Optional(KnownFile))
+		--: is(other_known_file, Optional(KnownFile))
 		--: returns(Boolean)
-		if not one or not other then return false end
-		if one.identity == other.identity then return true end
+		if not known_file or not other_known_file then return false end
+		if known_file.identity == other_known_file.identity then return true end
 		-- Inode numbers are reused after deletion, so they only prove identity if there are several hard links.
-		return (one.status.hard_link_count > 1 or other.status.hard_link_count > 1) and one.status.number == other.status.number and one.status.device == other.status.device
+		return (known_file.status.hard_link_count > 1 or other_known_file.status.hard_link_count > 1) and known_file.status.number == other_known_file.status.number and known_file.status.device == other_known_file.status.device
 	end
 
-	-- Must use the same fields as disk_work's comparison. folders.entity_tags reads it.
+	-- Must use the same fields as the comparison in files.disk_worker_tasks. folders.entity_tags parses this format.
 	local function entity_tag_from_status(status)
 		--: is(status, Status)
 		--: returns(String)
-		local own = ("%s %.0f %.0f %s"):format(status.file_type, status.device, status.number, status.born)
-		return status.file_type == "file" and ("%s %.0f %.0f.%09.0f"):format(own, status.size, status.mtime, status.mtime_ns) or own
+		local item_tag = ("%s %.0f %.0f %s"):format(status.file_type, status.device, status.number, status.born)
+		return status.file_type == "file" and ("%s %.0f %.0f.%09.0f"):format(item_tag, status.size, status.mtime, status.mtime_ns) or item_tag
 	end
 
-	local function on(disk, outermost)
+	local function create_root_folder(disk, root_path)
 		--: is(disk, disks.Disk)
-		--: is(outermost, String)
+		--: is(root_path, String)
 		--: returns(folders.Folder)
 		local M = {}
 
-		local function ask(name, given, is_change, fail, next_)
-			--: is(name, String)
-			--: is(given, List(Value))
+		local function run_task(task_name, arguments, is_change, on_error, continuation)
+			--: is(task_name, String)
+			--: is(arguments, List(Value))
 			--: is(is_change, Boolean)
-			--: is(fail, Function({ results.ErrorResult }, {}))
-			--: is(next_, Function({ List(Value) }, {}))
+			--: is(on_error, Function({ results.ErrorResult }, {}))
+			--: is(continuation, Function({ List(Value) }, {}))
 			--: returns()
-			disk.ask(name, given, function(values, why)
-				if values then return next_(values) end
-				if why then return fail(results.failed(why or "")) end
-				local ended = "the process for disk access ended unexpectedly"
-				if is_change then fail({ discriminator = "unclear", error_message = ended }) else fail({ discriminator = "not now", error_message = ended, again_in_ms = nil }) end
+			disk.ask(task_name, arguments, function(values, error_message)
+				if values then return continuation(values) end
+				if error_message then return on_error(results.failed(error_message or "")) end
+				local process_ended_message = "the process for disk access ended unexpectedly"
+				if is_change then on_error({ discriminator = "unclear", error_message = process_ended_message }) else on_error({ discriminator = "not now", error_message = process_ended_message, retry_after_ms = nil }) end
 			end)
 		end
 
-		-- Read-only operations can be stopped at any time, because their outcome doesn't matter.
-		local function looking(begin, told)
-			--: is(begin, Function({ results.ResultCallback(T) }, {}))
-			--: is(told, results.ResultCallback(T))
-			--: returns(Running)
-			local is_over = false
-			local function tell(result)
-				if is_over then return end
-				is_over = true
-				told(result)
+		-- Read-only tasks can be canceled at any time, because their result can be ignored.
+		local function run_read_only(start_task, callback)
+			--: is(start_task, Function({ results.ResultCallback(T) }, {}))
+			--: is(callback, results.ResultCallback(T))
+			--: returns(Operation)
+			local is_finished = false
+			local function finish(result)
+				if is_finished then return end
+				is_finished = true
+				callback(result)
 			end
-			--: is(tell, results.ResultCallback(T))
-			begin(tell)
-			return { cancel = function() results.deliver_later(tools, tell, { discriminator = "stopped" }) end }
+			--: is(finish, results.ResultCallback(T))
+			start_task(finish)
+			return { cancel = function() results.deliver_later(event_loop, finish, { discriminator = "stopped" }) end }
 		end
 
-		-- The arguments that identify a folder for disk_work.
-		local function folder_values(where)
-			--: is(where, Where)
+		-- Returns the two arguments that identify a folder in files.disk_worker_tasks.
+		local function arguments_from_reference(folder_reference)
+			--: is(folder_reference, FolderReference)
 			--: returns(String, Value)
-			if where.discriminator == "outermost" then return where.path, disk_work.OUTERMOST end
-			return where.path, disk_work.to_value(where.status)
+			if folder_reference.discriminator == "outermost" then return folder_reference.path, disk_worker_tasks.OUTERMOST end
+			return folder_reference.path, disk_worker_tasks.to_value(folder_reference.status)
 		end
-		local function below(where, name)
-			--: is(where, Where); is(name, String)
+		local function path_in_folder(folder_reference, name)
+			--: is(folder_reference, FolderReference); is(name, String)
 			--: returns(String)
-			return where.path .. (where.path:sub(-1) == "/" and "" or "/") .. name
+			return folder_reference.path .. (folder_reference.path:sub(-1) == "/" and "" or "/") .. name
 		end
 
-		-- before: the expected state of the file; nil: any, which only File.read may use
-		local function read(full, before, from, count, told)
-			--: is(full, String)
-			--: is(before, Optional(Status))
-			--: is(from, Number)
-			--: is(count, Optional(Number))
-			--: is(told, results.ResultCallback(String))
-			--: returns(Running)
-			local steps, parts, at, last = results.steps_with_progress(), {}, 0, before
-			--: is(parts, List(String)); is(last, Optional(Status))
-			if count and count <= 0 then return results.deliver_later(tools, told, results.success("")) end
-			local running = looking(function(tell)
-				local function go_on()
+		-- expected_status: nil accepts any file at this path, which is only allowed for File.read.
+		local function read(path, expected_status, start_offset, requested_byte_count, callback)
+			--: is(path, String)
+			--: is(expected_status, Optional(Status))
+			--: is(start_offset, Number)
+			--: is(requested_byte_count, Optional(Number))
+			--: is(callback, results.ResultCallback(String))
+			--: returns(Operation)
+			local operation_sequence, content_parts, read_byte_count, last_status = results.create_operation_sequence_with_progress(), {}, 0, expected_status
+			--: is(content_parts, List(String)); is(last_status, Optional(Status))
+			if requested_byte_count and requested_byte_count <= 0 then return results.deliver_later(event_loop, callback, results.success("")) end
+			local read_operation = run_read_only(function(finish)
+				local function read_next_chunk()
 					--: returns()
-					local size = math.min(PIECE, count and count - at or PIECE)
-					if size <= 0 or steps.is_stopped() then return tell(results.success(table.concat(parts))) end
-					local how, given = "read_now", { full, from + at, size } --: is(given, List(Value))
-					if last then how, given = "read", { full, disk_work.to_value(last), from + at, size } end
-					ask(how, given, false, tell, function(values)
-						local bytes, now = values[1], disk_work.to_status(values[2])
-						local piece = type(bytes) == "string" and bytes or ""
-						parts[#parts + 1], at, last = piece, at + #piece, now
-						local problem = files.problem_of_size(at)
-						if problem then return tell(results.failed(problem)) end
-						steps.report_progress({ completed_count = at, total = count or now and now.size - from or nil, unit = "bytes" })
-						if #piece < size then return tell(results.success(table.concat(parts))) end
-						go_on()
+					local chunk_size = math.min(MAX_MESSAGE_BYTES, requested_byte_count and requested_byte_count - read_byte_count or MAX_MESSAGE_BYTES)
+					if chunk_size <= 0 or operation_sequence.is_canceled() then return finish(results.success(table.concat(content_parts))) end
+					local task_name, arguments = "read_now", { path, start_offset + read_byte_count, chunk_size } --: is(arguments, List(Value))
+					if last_status then task_name, arguments = "read", { path, disk_worker_tasks.to_value(last_status), start_offset + read_byte_count, chunk_size } end
+					run_task(task_name, arguments, false, finish, function(values)
+						local chunk_value, current_status = values[1], disk_worker_tasks.to_status(values[2])
+						local chunk = type(chunk_value) == "string" and chunk_value or ""
+						content_parts[#content_parts + 1], read_byte_count, last_status = chunk, read_byte_count + #chunk, current_status
+						local error_message = files.problem_of_size(read_byte_count)
+						if error_message then return finish(results.failed(error_message)) end
+						operation_sequence.report_progress({ completed_count = read_byte_count, total = requested_byte_count or current_status and current_status.size - start_offset or nil, unit = "bytes" })
+						if #chunk < chunk_size then return finish(results.success(table.concat(content_parts))) end
+						read_next_chunk()
 					end)
 				end
-				go_on()
-			end, told)
+				read_next_chunk()
+			end, callback)
 			return { cancel = function()
-				steps.operation.cancel()
-				running.cancel()
-			end, follow_progress = steps.operation.follow_progress }
+				operation_sequence.operation.cancel()
+				read_operation.cancel()
+			end, subscribe_to_progress = operation_sequence.operation.subscribe_to_progress }
 		end
 
-		local function change(name, given, told)
-			--: is(name, String)
-			--: is(given, List(Value))
-			--: is(told, results.ResultCallback(Nothing))
-			--: returns(Running)
-			ask(name, given, true, told, function() told(results.success_without_value) end)
+		local function run_change(task_name, arguments, callback)
+			--: is(task_name, String)
+			--: is(arguments, List(Value))
+			--: is(callback, results.ResultCallback(NoValue))
+			--: returns(Operation)
+			run_task(task_name, arguments, true, callback, function() callback(results.success_without_value) end)
 			return { cancel = function() end }
 		end
 
-		-- how, given: "begin" or "begin_again" of disk_work, and its arguments. make: creates the result.
-		local function begin(how, given, make, fail, next_)
-			--: is(how, OneOf("begin", "begin_again"))
-			--: is(given, List(Value))
-			--: is(fail, Function({ results.ErrorResult }, {}))
-			--: is(make, Function({ Status }, { T }))
-			--: is(next_, Function({ results.Writing(T) }, {}))
+		-- task_name, arguments: The task of files.disk_worker_tasks that creates the temporary file: "begin" for a new file, "begin_again" to
+		--   replace one.
+		local function open_writer(task_name, arguments, create_result, on_error, continuation)
+			--: is(task_name, OneOf("begin", "begin_again"))
+			--: is(arguments, List(Value))
+			--: is(on_error, Function({ results.ErrorResult }, {}))
+			--: is(create_result, Function({ Status }, { T }))
+			--: is(continuation, Function({ results.ContentWriter(T) }, {}))
 			--: returns()
-			ask(how, given, false, fail, function(values)
-				local part, is_open = values[1], true
-				if type(part) ~= "string" then return fail(results.failed("it can't be written")) end
+			run_task(task_name, arguments, false, on_error, function(values)
+				local temporary_file_id, is_open = values[1], true
+				if type(temporary_file_id) ~= "string" then return on_error(results.failed("it can't be written")) end
 				disk.acquire()
-				local function let_go()
+				local function release_disk()
 					if is_open then disk.release() end
 					is_open = false
 				end
-				next_({ write = function(piece, told)
-					local at = 0
-					local steps = results.create_operation_sequence()
-					local function go_on()
+				continuation({ write = function(content, callback)
+					local written_byte_count = 0
+					local operation_sequence = results.create_operation_sequence()
+					local function write_next_chunk()
 						--: returns()
-						if steps.is_stopped() then return told({ discriminator = "stopped" }) end
-						if at >= #piece and at > 0 then return told(results.success_without_value) end
-						local some = piece:sub(at + 1, at + PIECE)
-						at = at + math.max(1, #some)
-						ask("write", { part, some }, false, told, go_on)
+						if operation_sequence.is_canceled() then return callback({ discriminator = "stopped" }) end
+						if written_byte_count >= #content and written_byte_count > 0 then return callback(results.success_without_value) end
+						local chunk = content:sub(written_byte_count + 1, written_byte_count + MAX_MESSAGE_BYTES)
+						written_byte_count = written_byte_count + math.max(1, #chunk)
+						run_task("write", { temporary_file_id, chunk }, false, callback, write_next_chunk)
 					end
-					go_on()
-					return steps.operation
-				end, finish = function(told)
-					ask("finish", { part }, true, function(trouble)
-						let_go()
-						told(trouble)
-					end, function(done)
-						let_go()
-						local status = disk_work.to_status(done[1])
-						if status then told(results.success(make(status))) end
+					write_next_chunk()
+					return operation_sequence.operation
+				end, finish = function(callback)
+					run_task("finish", { temporary_file_id }, true, function(error_result)
+						release_disk()
+						callback(error_result)
+					end, function(result_values)
+						release_disk()
+						local status = disk_worker_tasks.to_status(result_values[1])
+						if status then callback(results.success(create_result(status))) end
 					end)
 					return { cancel = function() end }
-				end, cancel = function(told)
-					ask("give_up", { part }, false, function()
-						let_go()
-						told(results.success_without_value)
+				end, cancel = function(callback)
+					run_task("give_up", { temporary_file_id }, false, function()
+						release_disk()
+						callback(results.success_without_value)
 					end, function()
-						let_go()
-						told(results.success_without_value)
+						release_disk()
+						callback(results.success_without_value)
 					end)
 					return { cancel = function() end }
 				end })
 			end)
 		end
 
-		local function beginning(how, given, make)
-			--: is(how, OneOf("begin", "begin_again"))
-			--: is(given, List(Value))
-			--: is(make, Function({ Status }, { T }))
-			--: returns(Function({ results.ResultCallback(results.Writing(T)) }, { Running }))
-			return function(told)
-				begin(how, given, make, told, function(writing) told(results.success(writing)) end)
+		local function create_writer_opener(task_name, arguments, create_result)
+			--: is(task_name, OneOf("begin", "begin_again"))
+			--: is(arguments, List(Value))
+			--: is(create_result, Function({ Status }, { T }))
+			--: returns(Function({ results.ResultCallback(results.ContentWriter(T)) }, { Operation }))
+			return function(callback)
+				open_writer(task_name, arguments, create_result, callback, function(writer) callback(results.success(writer)) end)
 				return { cancel = function() end }
 			end
 		end
 
-		-- Fails for invalid names, after this function has returned.
-		local function checked(name, told, next_)
+		-- If the name is invalid, calls back with an error after this function has returned.
+		local function run_if_name_valid(name, callback, continuation)
 			--: is(name, String)
-			--: is(told, Function({ results.ErrorResult }, {}))
-			--: is(next_, Function({}, { Running }))
-			--: returns(Running)
-			local problem = folders.problem_of_name(name)
-			if not problem then return next_() end
-			local why = results.failed(problem)
-			tools.schedule(function() told(why) end, tools.now_ms())
+			--: is(callback, Function({ results.ErrorResult }, {}))
+			--: is(continuation, Function({}, { Operation }))
+			--: returns(Operation)
+			local error_message = folders.find_name_error(name)
+			if not error_message then return continuation() end
+			local error_result = results.failed(error_message)
+			event_loop.schedule(function() callback(error_result) end, event_loop.now_ms())
 			return { cancel = function() end }
 		end
 
-		-- before: the status when it was listed
-		local function rename(full, before, to_folder, to_name, told, next_)
-			--: is(full, String)
-			--: is(before, Status)
-			--: is(to_folder, Where); is(to_name, String)
-			--: is(told, Function({ results.ErrorResult }, {}))
-			--: is(next_, Function({ String, Status }, {}))
-			--: returns(Running)
-			local to, folder_path, folder_status = below(to_folder, to_name), folder_values(to_folder)
-			ask("rename", { full, disk_work.to_value(before), folder_path, folder_status, to_name }, true, told, function(values)
-				local status = disk_work.to_status(values[1])
-				if full ~= to then identities.renamed(full, to) end
-				if status then next_(to, status) end
+		-- expected_status: From when the item was listed.
+		local function rename(path, expected_status, destination_folder, destination_name, callback, continuation)
+			--: is(path, String)
+			--: is(expected_status, Status)
+			--: is(destination_folder, FolderReference); is(destination_name, String)
+			--: is(callback, Function({ results.ErrorResult }, {}))
+			--: is(continuation, Function({ String, Status }, {}))
+			--: returns(Operation)
+			local destination_path, folder_path, folder_status = path_in_folder(destination_folder, destination_name), arguments_from_reference(destination_folder)
+			run_task("rename", { path, disk_worker_tasks.to_value(expected_status), folder_path, folder_status, destination_name }, true, callback, function(values)
+				local status = disk_worker_tasks.to_status(values[1])
+				if path ~= destination_path then identities.renamed(path, destination_path) end
+				if status then continuation(destination_path, status) end
 			end)
 			return { cancel = function() end }
 		end
-		-- Renames within the current parent folder, whichever that is.
-		local function rename_beside(full, name, before, to_name, told, next_)
-			--: is(full, String); is(name, String); is(before, Status); is(to_name, String)
-			--: is(told, Function({ results.ErrorResult }, {}))
-			--: is(next_, Function({ String, Status }, {}))
-			--: returns(Running)
-			local folder_path = full:sub(1, #full - #name - 1)
-			return checked(to_name, told, function() return rename(full, before, { discriminator = "outermost", path = folder_path == "" and "/" or folder_path }, to_name, told, next_) end)
+		-- Accepts any folder that is at the parent path now.
+		local function rename_in_folder(path, name, expected_status, new_name, callback, continuation)
+			--: is(path, String); is(name, String); is(expected_status, Status); is(new_name, String)
+			--: is(callback, Function({ results.ErrorResult }, {}))
+			--: is(continuation, Function({ String, Status }, {}))
+			--: returns(Operation)
+			local folder_path = path:sub(1, #path - #name - 1)
+			return run_if_name_valid(new_name, callback, function() return rename(path, expected_status, { discriminator = "outermost", path = folder_path == "" and "/" or folder_path }, new_name, callback, continuation) end)
 		end
-		local function move(full, before, place, told, next_)
-			--: is(full, String)
-			--: is(before, Status)
-			--: is(place, folders.EntryDestination)
-			--: is(told, Function({ results.ErrorResult }, {}))
-			--: is(next_, Function({ String, Status }, {}))
-			--: returns(Running)
-			return checked(place.name, told, function()
-				local folder = places[place.folder]
-				if not folder then
-					tools.schedule(function() told(results.failed("that folder isn't on a local disk")) end, tools.now_ms())
+		local function move(path, expected_status, destination, callback, continuation)
+			--: is(path, String)
+			--: is(expected_status, Status)
+			--: is(destination, folders.EntryDestination)
+			--: is(callback, Function({ results.ErrorResult }, {}))
+			--: is(continuation, Function({ String, Status }, {}))
+			--: returns(Operation)
+			return run_if_name_valid(destination.name, callback, function()
+				local folder_reference = references_by_folder[destination.folder]
+				if not folder_reference then
+					event_loop.schedule(function() callback(results.failed("that folder isn't on a local disk")) end, event_loop.now_ms())
 					return { cancel = function() end }
 				end
-				return rename(full, before, folder, place.name, told, next_)
+				return rename(path, expected_status, folder_reference, destination.name, callback, continuation)
 			end)
 		end
 
-		-- latest: shared with the PlacedFile, so that it learns of changes made through this file.
-		function M.file(full, name, status, latest)
-			--: is(full, String)
+		-- latest_status: Shared with the FileEntry, so that it's informed of changes made through this file.
+		function M.file(path, name, status, latest_status)
+			--: is(path, String)
 			--: is(name, String)
 			--: is(status, Status)
-			--: is(latest, Latest)
+			--: is(latest_status, LatestStatus)
 			--: returns(files.File)
-			local function changed(now)
-				--: is(now, Status)
+			local function file_after_change(new_status)
+				--: is(new_status, Status)
 				--: returns(files.File)
-				latest.status = now
-				return M.file(full, name, now, latest)
+				latest_status.status = new_status
+				return M.file(path, name, new_status, latest_status)
 			end
-			local known = { path = full, identity = identities.get_identity(full), status = status } --: is(known, Known)
-			local own = { is_same_as = function(other) return is_same(known, known_files[other]) end, size_bytes = status.size, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, version = disk_work.version_of(status), is_program = status.rights % 128 >= 64,
+			local known_file = { path = path, identity = identities.get_identity(path), status = status } --: is(known_file, KnownFile)
+			local file = { is_same_as = function(other_file) return is_same_file(known_file, known_files_by_file[other_file]) end, size_bytes = status.size, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, version = disk_worker_tasks.version_of(status), is_program = status.rights % 128 >= 64,
 				unpacks_before_bytes = nil, data_losses_on_change = {},
-				read = function(told) return read(full, nil, 0, nil, told) end,
-				read_part = function(range, told) return read(full, status, range.from_byte, range.count_bytes, told) end,
-				set_is_program = function(whether, told)
-					ask("set_is_program", { full, disk_work.to_value(status), whether }, true, told, function(values)
-						local now = disk_work.to_status(values[1])
-						if now then told(results.success(changed(now))) end
+				read = function(callback) return read(path, nil, 0, nil, callback) end,
+				read_part = function(range, callback) return read(path, status, range.from_byte, range.count_bytes, callback) end,
+				set_is_program = function(is_program, callback)
+					run_task("set_is_program", { path, disk_worker_tasks.to_value(status), is_program }, true, callback, function(values)
+						local new_status = disk_worker_tasks.to_status(values[1])
+						if new_status then callback(results.success(file_after_change(new_status))) end
 					end)
 					return { cancel = function() end }
 				end,
-				set_changed_at = function(seconds, told)
-					local whole = math.floor(seconds)
-					ask("set_changed_at", { full, disk_work.to_value(status), whole, math.floor((seconds - whole) * 1e9) }, true, told, function(values)
-						local now = disk_work.to_status(values[1])
-						if now then told(results.success(changed(now))) end
+				set_changed_at = function(seconds, callback)
+					local whole_seconds = math.floor(seconds)
+					run_task("set_changed_at", { path, disk_worker_tasks.to_value(status), whole_seconds, math.floor((seconds - whole_seconds) * 1e9) }, true, callback, function(values)
+						local new_status = disk_worker_tasks.to_status(values[1])
+						if new_status then callback(results.success(file_after_change(new_status))) end
 					end)
 					return { cancel = function() end }
-				end } --: is(own, files.File)
-			own.list_properties = function(told)
-				return looking(function(tell)
-					ask("properties", { full, disk_work.to_value(status) }, false, tell, function(values)
-						local found, properties = values[1], {}
+				end } --: is(file, files.File)
+			file.list_properties = function(callback)
+				return run_read_only(function(finish)
+					run_task("properties", { path, disk_worker_tasks.to_value(status) }, false, finish, function(values)
+						local property_list, properties = values[1], {}
 						--: is(properties, List(property.Property))
-						for _, one in ipairs(type(found) == "table" and found.discriminator == "items" and found.items or {}) do
-							local own_name, text = nil, nil
-							--: is(own_name, Optional(Value)); is(text, Optional(Value))
-							if type(one) ~= "table" then own_name = nil
-							elseif one.discriminator == "fields" then own_name, text = one.fields.name, one.fields.text
-							else own_name = nil end
-							if type(own_name) == "string" and type(text) == "string" then properties[#properties + 1] = named_texts.read({ name = own_name, text = text }) end
+						for _, property_value in ipairs(type(property_list) == "table" and property_list.discriminator == "items" and property_list.items or {}) do
+							local property_name, property_text = nil, nil
+							--: is(property_name, Optional(Value)); is(property_text, Optional(Value))
+							if type(property_value) ~= "table" then property_name = nil
+							elseif property_value.discriminator == "fields" then property_name, property_text = property_value.fields.name, property_value.fields.text
+							else property_name = nil end
+							if type(property_name) == "string" and type(property_text) == "string" then properties[#properties + 1] = text_properties.read({ name = property_name, text = property_text }) end
 						end
-						tell(results.success(properties))
+						finish(results.success(properties))
 					end)
-				end, told)
+				end, callback)
 			end
-			local function changing(how)
-				--: is(how, String)
-				--: returns(Function({ property.Property, results.ResultCallback(Nothing) }, { Running }))
-				return function(this_property, told)
-				local _, why = named_texts.write(this_property)
-				-- A property that can't be stored doesn't exist, so removing it succeeds.
-				if why or this_property.discriminator ~= "text" then return results.deliver_later(tools, told, how == "remove" and results.success_without_value or results.failed(why or "")) end
-				return change("change_properties", { full, disk_work.to_value(status), how, this_property.name, this_property.text }, told)
+			local function create_property_changer(change_type)
+				--: is(change_type, String)
+				--: returns(Function({ property.Property, results.ResultCallback(NoValue) }, { Operation }))
+				return function(changed_property, callback)
+				local _, error_message = text_properties.write(changed_property)
+				-- A property that can't be stored can't exist either, so removing it succeeds.
+				if error_message or changed_property.discriminator ~= "text" then return results.deliver_later(event_loop, callback, change_type == "remove" and results.success_without_value or results.failed(error_message or "")) end
+				return run_change("change_properties", { path, disk_worker_tasks.to_value(status), change_type, changed_property.name, changed_property.text }, callback)
 			end end
-			own.set_property, own.add_another_property, own.remove_property = changing("set"), changing("add another"), changing("remove")
+			file.set_property, file.add_another_property, file.remove_property = create_property_changer("set"), create_property_changer("add another"), create_property_changer("remove")
 			if status.hard_link_count <= 1 then
-				own.delete_everywhere = function(told)
-					ask("delete", { full, disk_work.to_value(status) }, true, told, function()
-						identities.removed(full)
-						told(results.success_without_value)
+				file.delete_everywhere = function(callback)
+					run_task("delete", { path, disk_worker_tasks.to_value(status) }, true, callback, function()
+						identities.removed(path)
+						callback(results.success_without_value)
 					end)
 					return { cancel = function() end }
 				end
-				local begin_again = beginning("begin_again", { full, disk_work.to_value(status) }, changed)
-				own.replace, own.replace_in_pieces = function(content, told) return files.write_whole(begin_again, content, PIECE, told) end, function(_, told) return begin_again(told) end
+				local open_replacement_writer = create_writer_opener("begin_again", { path, disk_worker_tasks.to_value(status) }, file_after_change)
+				file.replace, file.replace_in_pieces = function(content, callback) return files.write_whole(open_replacement_writer, content, MAX_MESSAGE_BYTES, callback) end, function(_, callback) return open_replacement_writer(callback) end
 			end
-			known_files[own] = known
-			return own
+			known_files_by_file[file] = known_file
+			return file
 		end
 
-		function M.placed(full, name, status)
-			--: is(full, String)
+		function M.create_file_entry(path, name, status)
+			--: is(path, String)
 			--: is(name, String)
 			--: is(status, Status)
-			--: returns(folders.PlacedFile)
-			local latest = { status = status } --: is(latest, Latest)
-			local file = M.file(full, name, status, latest)
-			local make_separate = nil
-			--: is(make_separate, Optional(Function({ results.ResultCallback(folders.PlacedFile) }, { Running })))
+			--: returns(folders.FileEntry)
+			local latest_status = { status = status } --: is(latest_status, LatestStatus)
+			local file = M.file(path, name, status, latest_status)
+			local break_hard_link = nil
+			--: is(break_hard_link, Optional(Function({ results.ResultCallback(folders.FileEntry) }, { Operation })))
 			if status.hard_link_count > 1 then
-				make_separate = function(told) return files.write_content(file, beginning("begin_again", { full, disk_work.to_value(status) }, function(now)
-					--: is(now, Status)
-					return M.placed(full, name, now)
-				end), told) end
+				break_hard_link = function(callback) return files.write_content(file, create_writer_opener("begin_again", { path, disk_worker_tasks.to_value(status) }, function(new_status)
+					--: is(new_status, Status)
+					return M.create_file_entry(path, name, new_status)
+				end), callback) end
 			end
-			local own = { discriminator = "file", is_hidden = status.is_hidden, entity_tag = entity_tag_from_status(status), name = name, file = file, count_places = status.hard_link_count, make_separate = make_separate,
-				is_same_place = function(other) return known_places[other] == full end,
-				remove = function(told)
-					ask("remove", { full, disk_work.to_value(latest.status) }, true, told, function()
-						identities.removed(full)
-						told(results.success_without_value)
+			local file_entry = { discriminator = "file", is_hidden = status.is_hidden, entity_tag = entity_tag_from_status(status), name = name, file = file, known_hard_link_count = status.hard_link_count, break_hard_link = break_hard_link,
+				has_same_path = function(other_file_entry) return paths_by_file_entry[other_file_entry] == path end,
+				remove = function(callback)
+					run_task("remove", { path, disk_worker_tasks.to_value(latest_status.status) }, true, callback, function()
+						identities.removed(path)
+						callback(results.success_without_value)
 					end)
 					return { cancel = function() end }
 				end,
-				rename = function(to, told) return rename_beside(full, name, latest.status, to, told, function(there, now) told(results.success(M.placed(there, to, now))) end) end,
-				move_to = function(place, told) return move(full, latest.status, place, told, function(to, now) told(results.success(M.placed(to, place.name, now))) end) end } --: is(own, folders.PlacedFile)
-			known_places[own] = full
-			return own
+				rename = function(new_name, callback) return rename_in_folder(path, name, latest_status.status, new_name, callback, function(new_path, new_status) callback(results.success(M.create_file_entry(new_path, new_name, new_status))) end) end,
+				move_to = function(destination, callback) return move(path, latest_status.status, destination, callback, function(new_path, new_status) callback(results.success(M.create_file_entry(new_path, destination.name, new_status))) end) end } --: is(file_entry, folders.FileEntry)
+			paths_by_file_entry[file_entry] = path
+			return file_entry
 		end
 
-		function M.subfolder(full, name, status)
-			--: is(full, String)
+		function M.create_subfolder_entry(path, name, status)
+			--: is(path, String)
 			--: is(name, String)
 			--: is(status, Status)
 			--: returns(folders.Subfolder)
-			local known = { identity = identities.get_identity(full), status = status } --: is(known, KnownFolder)
-			local own = folders.subfolder(name, M.folder({ discriminator = "listed", path = full, status = status }), { is_hidden = status.is_hidden, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, entity_tag = entity_tag_from_status(status), is_same_as = function(other)
-				local known_other = known_folders[other]
-				return known_other ~= nil and known_other.identity == known.identity and disk_work.is_same(known_other.status, status)
-			end, is_same_place = function(other)
-				local place = places[other]
-				return place ~= nil and place.path == full
+			local known_folder = { identity = identities.get_identity(path), status = status } --: is(known_folder, KnownFolder)
+			local subfolder = folders.subfolder_from_folder(name, M.folder({ discriminator = "listed", path = path, status = status }), { is_hidden = status.is_hidden, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, entity_tag = entity_tag_from_status(status), is_same_as = function(other_subfolder)
+				local other_known_folder = known_folders_by_subfolder[other_subfolder]
+				return other_known_folder ~= nil and other_known_folder.identity == known_folder.identity and disk_worker_tasks.is_same(other_known_folder.status, status)
+			end, has_same_path = function(other_subfolder)
+				local other_reference = references_by_folder[other_subfolder]
+				return other_reference ~= nil and other_reference.path == path
 			end,
-				remove_if_empty = function(told)
-					ask("remove_folder", { full, disk_work.to_value(status) }, true, told, function()
-						identities.removed(full)
-						told(results.success_without_value)
+				remove_if_empty = function(callback)
+					run_task("remove_folder", { path, disk_worker_tasks.to_value(status) }, true, callback, function()
+						identities.removed(path)
+						callback(results.success_without_value)
 					end)
 					return { cancel = function() end }
 				end,
-				rename = function(to, told) return rename_beside(full, name, status, to, told, function(there, now) told(results.success(M.subfolder(there, to, now))) end) end,
-				move_to = function(place, told) return move(full, status, place, told, function(to, now) told(results.success(M.subfolder(to, place.name, now))) end) end })
-			known_folders[own] = known
-			places[own] = { discriminator = "listed", path = full, status = status }
-			return own
+				rename = function(new_name, callback) return rename_in_folder(path, name, status, new_name, callback, function(new_path, new_status) callback(results.success(M.create_subfolder_entry(new_path, new_name, new_status))) end) end,
+				move_to = function(destination, callback) return move(path, status, destination, callback, function(new_path, new_status) callback(results.success(M.create_subfolder_entry(new_path, destination.name, new_status))) end) end })
+			known_folders_by_subfolder[subfolder] = known_folder
+			references_by_folder[subfolder] = { discriminator = "listed", path = path, status = status }
+			return subfolder
 		end
 
-		-- Of what is neither a file nor a folder.
-		local function removable(full, status)
-			--: is(full, String)
+		-- For links and other entries.
+		local function create_remover(path, status)
+			--: is(path, String)
 			--: is(status, Status)
-			--: returns(Function({ results.ResultCallback(Nothing) }, { Running }))
-			return function(told) return change("remove", { full, disk_work.to_value(status) }, told) end
+			--: returns(Function({ results.ResultCallback(NoValue) }, { Operation }))
+			return function(callback) return run_change("remove", { path, disk_worker_tasks.to_value(status) }, callback) end
 		end
 
-		local function follow(where)
-			--: is(where, Where)
-			--: returns(Optional(Function({ results.Follower(String) }, { Running })))
-			local path, watch = where.path, options.watch
+		local function create_change_subscriber(folder_reference)
+			--: is(folder_reference, FolderReference)
+			--: returns(Optional(Function({ results.EventListener(String) }, { Operation })))
+			local path, watch = folder_reference.path, options.watch
 			if not watch then return nil end
-			return function(follower)
-				local steady, stop, is_over, is_first = results.steady(follower), nil, false, true
-				--: is(stop, Optional(Function({}, {})))
-				local function begin_again()
+			return function(listener)
+				local steady_listener, stop_watching, is_canceled, is_first_start = results.create_deduplicating_listener(listener), nil, false, true
+				--: is(stop_watching, Optional(Function({}, {})))
+				local function start_watching()
 					--: returns()
-					if is_over then return end
-					local own, why = watch(path, function(what, name)
-						if is_over then return end
-						if what == "gone" or what == "went" and name == "" then
-							if stop then stop() end
-							steady.interrupted("the folder no longer exists")
-							return tools.schedule(begin_again, tools.now_ms() + LOOK_AGAIN_MS)
-						elseif what == "lost" then
-							steady.interrupted("there were too many changes at once")
-							return steady.started({ can_have_missed_events = true })
+					if is_canceled then return end
+					local stop_new_watch, error_message = watch(path, function(event_type, entry_name)
+						if is_canceled then return end
+						if event_type == "gone" or event_type == "went" and entry_name == "" then
+							if stop_watching then stop_watching() end
+							steady_listener.on_interrupted("the folder no longer exists")
+							return event_loop.schedule(start_watching, event_loop.now_ms() + RETRY_MS)
+						elseif event_type == "lost" then
+							steady_listener.on_interrupted("there were too many changes at once")
+							return steady_listener.on_started({ can_have_missed_events = true })
 						end
-						-- Not what is being written, which gets another name once it's there; nor the folder itself.
-						if name ~= "" and not name:find("^%..*%.part%-%x+$") then steady.on_event(name) end
+						-- Skips temporary files, whose final name is reported once they are complete, and events of the folder itself.
+						if entry_name ~= "" and not entry_name:find("^%..*%.part%-%x+$") then steady_listener.on_event(entry_name) end
 					end)
-					if not own then
-						steady.interrupted(why or "changes can't be watched")
-						return tools.schedule(begin_again, tools.now_ms() + LOOK_AGAIN_MS)
+					if not stop_new_watch then
+						steady_listener.on_interrupted(error_message or "changes can't be watched")
+						return event_loop.schedule(start_watching, event_loop.now_ms() + RETRY_MS)
 					end
-					stop = own
-					local function start_telling()
-						if is_over or stop ~= own then return end
-						steady.started({ can_have_missed_events = not is_first })
-						is_first = false
+					stop_watching = stop_new_watch
+					local function report_started()
+						if is_canceled or stop_watching ~= stop_new_watch then return end
+						steady_listener.on_started({ can_have_missed_events = not is_first_start })
+						is_first_start = false
 					end
-					if where.discriminator == "outermost" then return start_telling() end
-					-- It was found by its path.
-					ask("is_there", { path, disk_work.to_value(where.status) }, false, function(trouble)
-						if is_over or stop ~= own then return end
-						own()
-						stop = nil
-						steady.interrupted(results.error_message_from_result(trouble))
-						tools.schedule(begin_again, tools.now_ms() + LOOK_AGAIN_MS)
-					end, start_telling)
+					if folder_reference.discriminator == "outermost" then return report_started() end
+					-- The watch was started by path, so check that it's still the listed folder.
+					run_task("is_there", { path, disk_worker_tasks.to_value(folder_reference.status) }, false, function(error_result)
+						if is_canceled or stop_watching ~= stop_new_watch then return end
+						stop_new_watch()
+						stop_watching = nil
+						steady_listener.on_interrupted(results.error_message_from_result(error_result))
+						event_loop.schedule(start_watching, event_loop.now_ms() + RETRY_MS)
+					end, report_started)
 				end
-				tools.schedule(begin_again, tools.now_ms())
+				event_loop.schedule(start_watching, event_loop.now_ms())
 				return { cancel = function()
-					is_over = true
-					tools.schedule(begin_again, nil)
-					local own = stop
-					if own then own() end
+					is_canceled = true
+					event_loop.schedule(start_watching, nil)
+					local stop_current_watch = stop_watching
+					if stop_current_watch then stop_current_watch() end
 				end }
 			end
 		end
 
-		function M.folder(where)
-			--: is(where, Where)
+		function M.folder(folder_reference)
+			--: is(folder_reference, FolderReference)
 			--: returns(folders.Folder)
-			local path, was = folder_values(where)
-			local function adding(name)
+			local folder_path, folder_status = arguments_from_reference(folder_reference)
+			local function create_new_file_opener(name)
 				--: is(name, String)
-				--: returns(Function({ results.ResultCallback(folders.NewFileWriting) }, { Running }))
-				return beginning("begin", { path, was, name }, function(now)
-					--: is(now, Status)
-					return M.placed(below(where, name), name, now)
+				--: returns(Function({ results.ResultCallback(folders.NewFileWriter) }, { Operation }))
+				return create_writer_opener("begin", { folder_path, folder_status, name }, function(new_status)
+					--: is(new_status, Status)
+					return M.create_file_entry(path_in_folder(folder_reference, name), name, new_status)
 				end)
 			end
-			local function entry_of(name, status, leads_to)
-				--: is(name, String); is(status, Status); is(leads_to, String)
+			local function create_entry(name, status, link_target)
+				--: is(name, String); is(status, Status); is(link_target, String)
 				--: returns(folders.Entry)
-				local full, met = below(where, name), options.met
-				if met then met(full, status) end
-				if status.file_type == "file" then return M.placed(full, name, status) end
-				if status.file_type == "dir" then return M.subfolder(full, name, status) end
-				if status.file_type == "link" then return { discriminator = "link", is_hidden = status.is_hidden, entity_tag = entity_tag_from_status(status), name = name, link_target = leads_to, remove = removable(full, status) } end
-				return { discriminator = "other", is_hidden = status.is_hidden, entity_tag = entity_tag_from_status(status), name = name, remove = removable(full, status) }
+				local entry_path, on_entry_found = path_in_folder(folder_reference, name), options.on_entry_found
+				if on_entry_found then on_entry_found(entry_path, status) end
+				if status.file_type == "file" then return M.create_file_entry(entry_path, name, status) end
+				if status.file_type == "dir" then return M.create_subfolder_entry(entry_path, name, status) end
+				if status.file_type == "link" then return { discriminator = "link", is_hidden = status.is_hidden, entity_tag = entity_tag_from_status(status), name = name, link_target = link_target, remove = create_remover(entry_path, status) } end
+				return { discriminator = "other", is_hidden = status.is_hidden, entity_tag = entity_tag_from_status(status), name = name, remove = create_remover(entry_path, status) }
 			end
-			local function entry(one)
-				--: is(one, Value)
+			local function entry_from_value(value)
+				--: is(value, Value)
 				--: returns(Optional(folders.Entry))
-				local status = disk_work.to_status(one)
-				local name, leads_to = nil, nil
-				--: is(name, Optional(Value)); is(leads_to, Optional(Value))
-				if type(one) ~= "table" then name = nil
-				elseif one.discriminator == "fields" then name, leads_to = one.fields.name, one.fields.leads_to
+				local status = disk_worker_tasks.to_status(value)
+				local name, link_target = nil, nil
+				--: is(name, Optional(Value)); is(link_target, Optional(Value))
+				if type(value) ~= "table" then name = nil
+				elseif value.discriminator == "fields" then name, link_target = value.fields.name, value.fields.leads_to
 				else name = nil end
 				if not status or type(name) ~= "string" then return nil end
-				return entry_of(name, status, type(leads_to) == "string" and leads_to or "")
+				return create_entry(name, status, type(link_target) == "string" and link_target or "")
 			end
-			local function outline(told)
-				--: is(told, Function({ Optional(Outline), String }, {}))
+			local function list_compactly(callback)
+				--: is(callback, Function({ Optional(CompactListing), String }, {}))
 				--: returns()
-				ask("list", { path, was }, false, function(trouble) told(nil, results.error_message_from_result(trouble)) end, function(values)
-					local found = values[1]
-					local packed = type(found) == "table" and found.discriminator == "items" and found.items or {} --: is(packed, List(Value))
-					local names, marks, is_folder, sizes, times, hidden = {}, {}, {}, {}, {}, {}
-					--: is(names, List(String)); is(marks, List(String)); is(is_folder, Map(Number, Boolean)); is(sizes, Map(Number, Number)); is(times, Map(Number, Number)); is(hidden, Map(Number, Boolean))
-					local own = { names = names, marks = marks, is_folder = is_folder, sizes = sizes, changed_at_unix_seconds_by_index = times, hidden = hidden, entry = function(i)
-						local name, mark = names[i], marks[i]
-						if not name or not mark then return nil end
-						return entry_of(name, disk_work.from_text(mark))
-					end } --: is(own, Outline)
-					local at = 0
-					local function go_on()
+				run_task("list", { folder_path, folder_status }, false, function(error_result) callback(nil, results.error_message_from_result(error_result)) end, function(values)
+					local item_list = values[1]
+					local packed_texts = type(item_list) == "table" and item_list.discriminator == "items" and item_list.items or {} --: is(packed_texts, List(Value))
+					local names, version_tags, is_folder_by_index, size_bytes_by_index, changed_at_by_index, is_hidden_by_index = {}, {}, {}, {}, {}, {}
+					--: is(names, List(String)); is(version_tags, List(String)); is(is_folder_by_index, Map(Number, Boolean)); is(size_bytes_by_index, Map(Number, Number)); is(changed_at_by_index, Map(Number, Number)); is(is_hidden_by_index, Map(Number, Boolean))
+					local compact_listing = { names = names, version_tags = version_tags, is_folder_by_index = is_folder_by_index, size_bytes_by_index = size_bytes_by_index, changed_at_unix_seconds_by_index = changed_at_by_index, is_hidden_by_index = is_hidden_by_index, find_entry_at_index = function(index)
+						local name, version_tag = names[index], version_tags[index]
+						if not name or not version_tag then return nil end
+						return create_entry(name, disk_worker_tasks.from_text(version_tag))
+					end } --: is(compact_listing, CompactListing)
+					local packed_text_index = 0
+					local function unpack_next_texts()
 						--: returns()
-						-- For a few ms, then others have their turn.
-						local until_ms = tools.now_ms() + TURN_MS
-						while at < #packed do
-							at = at + 1
-							local text, name = packed[at], nil --: is(name, Optional(String))
-							for _, one in ipairs(type(text) == "string" and apart_values.unpacked(text) or {}) do
-								if type(one) ~= "string" then continue end
-								if not name then name = one continue end
-								local i = #names + 1
-								local kind, size, time, is_hidden = disk_work.glance_at(one)
-								names[i], marks[i], name = name, one, nil
-								if kind == "dir" then is_folder[i], times[i] = true, time elseif kind == "file" then sizes[i], times[i] = size, time end
-								if is_hidden then hidden[i] = true end
+						local turn_end_ms = event_loop.now_ms() + MAX_TURN_MS
+						while packed_text_index < #packed_texts do
+							packed_text_index = packed_text_index + 1
+							local packed_text, name = packed_texts[packed_text_index], nil --: is(name, Optional(String))
+							for _, unpacked_value in ipairs(type(packed_text) == "string" and process_protocol.unpacked(packed_text) or {}) do
+								if type(unpacked_value) ~= "string" then continue end
+								if not name then name = unpacked_value continue end
+								local entry_index = #names + 1
+								local file_type, size_bytes, changed_at_unix_seconds, is_hidden = disk_worker_tasks.glance_at(unpacked_value)
+								names[entry_index], version_tags[entry_index], name = name, unpacked_value, nil
+								if file_type == "dir" then is_folder_by_index[entry_index], changed_at_by_index[entry_index] = true, changed_at_unix_seconds elseif file_type == "file" then size_bytes_by_index[entry_index], changed_at_by_index[entry_index] = size_bytes, changed_at_unix_seconds end
+								if is_hidden then is_hidden_by_index[entry_index] = true end
 							end
-							if tools.now_ms() >= until_ms and at < #packed then return tools.schedule(function() go_on() end, tools.now_ms()) end
+							if event_loop.now_ms() >= turn_end_ms and packed_text_index < #packed_texts then return event_loop.schedule(function() unpack_next_texts() end, event_loop.now_ms()) end
 						end
-						told(own, "")
+						callback(compact_listing, "")
 					end
-					go_on()
+					unpack_next_texts()
 				end)
 			end
-			local function glance(most, told)
-				--: is(most, Number); is(told, Function({ Optional(FolderSummary), String }, {}))
+			local function summarize(max_names, callback)
+				--: is(max_names, Number); is(callback, Function({ Optional(FolderSummary), String }, {}))
 				--: returns()
-				ask("glance", { path, was, most }, false, function(trouble) told(nil, results.error_message_from_result(trouble)) end, function(values)
+				run_task("glance", { folder_path, folder_status, max_names }, false, function(error_result) callback(nil, results.error_message_from_result(error_result)) end, function(values)
 					local count, names = values[1], {} --: is(names, List(String))
-					for i, one in ipairs(values) do if i > 1 and type(one) == "string" then names[#names + 1] = one end end
-					local own = { count = type(count) == "number" and count or 0, names = names } --: is(own, FolderSummary)
-					told(own, "")
+					for value_index, value in ipairs(values) do if value_index > 1 and type(value) == "string" then names[#names + 1] = value end end
+					local folder_summary = { count = type(count) == "number" and count or 0, names = names } --: is(folder_summary, FolderSummary)
+					callback(folder_summary, "")
 				end)
 			end
-			local own = {
-				find_one = function(name, told)
-					if folders.problem_of_name(name) then return results.deliver_later(tools, told, results.success(nil)) end
-					return looking(function(tell)
-						ask("find_one", { path, was, name }, false, tell, function(values) tell(results.success(entry(values[1] or NONE))) end)
-					end, told)
+			local folder = {
+				find_one = function(name, callback)
+					if folders.find_name_error(name) then return results.deliver_later(event_loop, callback, results.success(nil)) end
+					return run_read_only(function(finish)
+						run_task("find_one", { folder_path, folder_status, name }, false, finish, function(values) finish(results.success(entry_from_value(values[1] or NONE))) end)
+					end, callback)
 				end,
-				list = function(told)
-					return looking(function(tell)
-						ask("list", { path, was }, false, tell, function(values)
-							local found = values[1]
-							local packed = type(found) == "table" and found.discriminator == "items" and found.items or {} --: is(packed, List(Value))
-							-- In parts, since what is kept of an entry while it can be used is about 5 KB, and making one takes some 25 µs: a part ends after TURN_MS, so that a folder
-							-- with many names doesn't hold up everything else. from: where in the i-th packed text it goes on; values: that text unpacked.
-							local function part(i, from, values)
-								--: is(i, Number); is(from, Number); is(values, Optional(List(Value)))
+				list = function(callback)
+					return run_read_only(function(finish)
+						run_task("list", { folder_path, folder_status }, false, finish, function(values)
+							local item_list = values[1]
+							local packed_texts = type(item_list) == "table" and item_list.discriminator == "items" and item_list.items or {} --: is(packed_texts, List(Value))
+							-- Creates entries in pages of at most MAX_TURN_MS, because each takes about 25 µs and 5 KB. A folder with many names would
+							-- block everything else otherwise.
+							-- start_index: The position in the unpacked text where this page begins.
+							-- unpacked_values: The text at packed_text_index, if it's already unpacked.
+							local function create_page(packed_text_index, start_index, unpacked_values)
+								--: is(packed_text_index, Number); is(start_index, Number); is(unpacked_values, Optional(List(Value)))
 								--: returns(results.Success(results.ListPage(folders.Entry)))
-								local text, items, until_ms = packed[i], {}, tools.now_ms() + TURN_MS
-								--: is(items, List(folders.Entry))
-								local all = values or type(text) == "string" and apart_values.unpacked(text) or {}
+								local packed_text, entries, turn_end_ms = packed_texts[packed_text_index], {}, event_loop.now_ms() + MAX_TURN_MS
+								--: is(entries, List(folders.Entry))
+								local page_values = unpacked_values or type(packed_text) == "string" and process_protocol.unpacked(packed_text) or {}
 								local name = nil --: is(name, Optional(String))
-								for at = from, #all do
-									local one = all[at]
-									if type(one) ~= "string" then continue end
-									if not name then name = one continue end
-									items[#items + 1], name = entry_of(name, disk_work.from_text(one)), nil
-									if at < #all and #items % 32 == 0 and tools.now_ms() >= until_ms then
-										return results.list_page_result(items, function(next_told) return results.deliver_later(tools, next_told, part(i, at + 1, all)) end)
+								for index = start_index, #page_values do
+									local page_value = page_values[index]
+									if type(page_value) ~= "string" then continue end
+									if not name then name = page_value continue end
+									entries[#entries + 1], name = create_entry(name, disk_worker_tasks.from_text(page_value)), nil
+									if index < #page_values and #entries % 32 == 0 and event_loop.now_ms() >= turn_end_ms then
+										return results.list_page_result(entries, function(page_callback) return results.deliver_later(event_loop, page_callback, create_page(packed_text_index, index + 1, page_values)) end)
 									end
 								end
-								if i >= #packed then return results.list_page_result(items, nil) end
-								return results.list_page_result(items, function(next_told) return results.deliver_later(tools, next_told, part(i + 1, 1, nil)) end)
+								if packed_text_index >= #packed_texts then return results.list_page_result(entries, nil) end
+								return results.list_page_result(entries, function(page_callback) return results.deliver_later(event_loop, page_callback, create_page(packed_text_index + 1, 1, nil)) end)
 							end
-							tell(part(1, 1, nil))
+							finish(create_page(1, 1, nil))
 						end)
-					end, told)
+					end, callback)
 				end,
-				add_file = function(file, told) return checked(file.name, told, function() return files.write_whole(adding(file.name), file.content, PIECE, told) end) end,
-				add_file_in_pieces = function(file, told) return checked(file.name, told, function() return adding(file.name)(told) end) end,
-				add_same_file = function(placed, told)
-					return checked(placed.name, told, function()
-						local known, full = known_files[placed.file], below(where, placed.name)
-						if not known then return results.deliver_later(tools, told, results.failed("that file isn't on a local disk")) end
-						ask("add_name", { known.path, disk_work.to_value(known.status), path, was, placed.name }, true, told, function(values)
-							local now = disk_work.to_status(values[1])
-							if now then told(results.success(M.placed(full, placed.name, now))) end
-						end)
-						return { cancel = function() end }
-					end)
-				end,
-				add_folder = function(name, told)
-					return checked(name, told, function()
-						ask("add_folder", { path, was, name }, true, told, function(values)
-							local now = disk_work.to_status(values[1])
-							if now then told(results.success(M.subfolder(below(where, name), name, now))) end
+				add_file = function(new_file, callback) return run_if_name_valid(new_file.name, callback, function() return files.write_whole(create_new_file_opener(new_file.name), new_file.content, MAX_MESSAGE_BYTES, callback) end) end,
+				add_file_in_chunks = function(new_file, callback) return run_if_name_valid(new_file.name, callback, function() return create_new_file_opener(new_file.name)(callback) end) end,
+				add_hard_link = function(new_hard_link, callback)
+					return run_if_name_valid(new_hard_link.name, callback, function()
+						local known_file, new_path = known_files_by_file[new_hard_link.file], path_in_folder(folder_reference, new_hard_link.name)
+						if not known_file then return results.deliver_later(event_loop, callback, results.failed("that file isn't on a local disk")) end
+						run_task("add_name", { known_file.path, disk_worker_tasks.to_value(known_file.status), folder_path, folder_status, new_hard_link.name }, true, callback, function(values)
+							local new_status = disk_worker_tasks.to_status(values[1])
+							if new_status then callback(results.success(M.create_file_entry(new_path, new_hard_link.name, new_status))) end
 						end)
 						return { cancel = function() end }
 					end)
 				end,
-				add_link = function(link, told)
-					return checked(link.name, told, function()
-						ask("add_link", { path, was, link.name, link.link_target }, true, told, function(values)
-							local now = disk_work.to_status(values[1])
-							if not now then return end
-							local made = { discriminator = "link", entity_tag = entity_tag_from_status(now), name = link.name, link_target = link.link_target, remove = removable(below(where, link.name), now) } --: is(made, folders.Link)
-							told(results.success(made))
+				add_folder = function(name, callback)
+					return run_if_name_valid(name, callback, function()
+						run_task("add_folder", { folder_path, folder_status, name }, true, callback, function(values)
+							local new_status = disk_worker_tasks.to_status(values[1])
+							if new_status then callback(results.success(M.create_subfolder_entry(path_in_folder(folder_reference, name), name, new_status))) end
 						end)
 						return { cancel = function() end }
 					end)
 				end,
-				follow_changes = follow(where),
-			} --: is(own, folders.Folder)
-			places[own], outlines[own] = where, { outline = outline, glance = glance }
-			return own
+				add_link = function(new_link, callback)
+					return run_if_name_valid(new_link.name, callback, function()
+						run_task("add_link", { folder_path, folder_status, new_link.name, new_link.link_target }, true, callback, function(values)
+							local new_status = disk_worker_tasks.to_status(values[1])
+							if not new_status then return end
+							local created_link = { discriminator = "link", entity_tag = entity_tag_from_status(new_status), name = new_link.name, link_target = new_link.link_target, remove = create_remover(path_in_folder(folder_reference, new_link.name), new_status) } --: is(created_link, folders.Link)
+							callback(results.success(created_link))
+						end)
+						return { cancel = function() end }
+					end)
+				end,
+				subscribe_to_changes = create_change_subscriber(folder_reference),
+			} --: is(folder, folders.Folder)
+			references_by_folder[folder], compact_readers_by_folder[folder] = folder_reference, { list_compactly = list_compactly, summarize = summarize }
+			return folder
 		end
 
-		return M.folder({ discriminator = "outermost", path = outermost })
+		return M.folder({ discriminator = "outermost", path = root_path })
 	end
 
-	-- losses: as in folder.copy_folder. Reports how many files are copied, and for a single one, the bytes. takes: moves it, for places that `move_to` can't reach, as disk_work's begin_copy has it
-	local function copy(entry, place, told, takes)
-		--: is(takes, Optional(Boolean))
-		--: is(entry, OneOf(folders.PlacedFile, folders.Subfolder)); is(place, folders.EntryDestination)
-		--: is(told, results.ResultCallback(results.WithDataLosses(results.NoValue)))
-		--: returns(Optional(Running))
-		local where, from, before = places[place.folder], nil, nil --: is(from, Optional(String)); is(before, Optional(Status))
+	local function copy(entry, destination, callback, is_move)
+		--: is(is_move, Optional(Boolean))
+		--: is(entry, OneOf(folders.FileEntry, folders.Subfolder)); is(destination, folders.EntryDestination)
+		--: is(callback, results.ResultCallback(results.WithDataLosses(results.NoValue)))
+		--: returns(Optional(Operation))
+		local destination_reference, source_path, source_status = references_by_folder[destination.folder], nil, nil --: is(source_path, Optional(String)); is(source_status, Optional(Status))
 		if entry.discriminator == "file" then
-			local known = known_files[entry.file]
-			if known then from, before = known.path, known.status end
+			local known_file = known_files_by_file[entry.file]
+			if known_file then source_path, source_status = known_file.path, known_file.status end
 		else
-			local own, known = places[entry], known_folders[entry]
-			if own and known then from, before = own.path, known.status end
+			local source_reference, known_folder = references_by_folder[entry], known_folders_by_subfolder[entry]
+			if source_reference and known_folder then source_path, source_status = source_reference.path, known_folder.status end
 		end
-		if not from or not before or not where then return nil end
-		local path, status = from, before
-		local disk, steps, is_stopped = start(), results.steps_with_progress(), false
+		if not source_path or not source_status or not destination_reference then return nil end
+		local copied_path, copied_status = source_path, source_status
+		local disk, operation_sequence, is_cancel_requested = acquire_disk_client(), results.create_operation_sequence_with_progress(), false
 		disk.acquire()
 		local function finish(result)
 			--: is(result, results.Result(results.WithDataLosses(results.NoValue)))
 			--: returns()
 			disk.release()
-			told(result)
+			callback(result)
 		end
-		local function fail(why)
-			--: is(why, Optional(String))
+		local function finish_with_error(error_message)
+			--: is(error_message, Optional(String))
 			--: returns()
-			finish(why and results.failed(why) or { discriminator = "unclear", error_message = "the process for disk access ended unexpectedly" })
+			finish(error_message and results.failed(error_message) or { discriminator = "unclear", error_message = "the process for disk access ended unexpectedly" })
 		end
-		local was = where.discriminator == "listed" and disk_work.to_value(where.status) or disk_work.OUTERMOST --: is(was, Value)
-		disk.ask("begin_copy", { path, disk_work.to_value(status), where.path, was, place.name, takes == true }, function(begun, why)
-			local id = begun and begun[1]
-			if not id then return fail(why) end
-			local is_late = false
-			local function go_on()
+		local destination_status = destination_reference.discriminator == "listed" and disk_worker_tasks.to_value(destination_reference.status) or disk_worker_tasks.OUTERMOST --: is(destination_status, Value)
+		disk.ask("begin_copy", { copied_path, disk_worker_tasks.to_value(copied_status), destination_reference.path, destination_status, destination.name, is_move == true }, function(start_values, error_message)
+			local copy_id = start_values and start_values[1]
+			if not copy_id then return finish_with_error(error_message) end
+			local is_past_cancellation = false
+			local function copy_next_step()
 				--: returns()
-				if is_stopped and not is_late then
-					return disk.ask("stop_copying", { id }, function() finish({ discriminator = "stopped" }) end)
+				if is_cancel_requested and not is_past_cancellation then
+					return disk.ask("stop_copying", { copy_id }, function() finish({ discriminator = "stopped" }) end)
 				end
-				disk.ask("go_on_copying", { id }, function(got, trouble)
-					if not got then return fail(trouble) end
-					local files_done, bytes, lost, losses = got[2], got[3], got[5], {} --: is(losses, List(results.DataLoss))
-					if type(files_done) == "number" and type(bytes) == "number" then
-						steps.report_progress(entry.discriminator == "file" and { completed_count = bytes, total = status.size, unit = "bytes" } or { completed_count = files_done, total = nil, unit = "files" })
+				disk.ask("go_on_copying", { copy_id }, function(values, copy_error_message)
+					if not values then return finish_with_error(copy_error_message) end
+					local copied_file_count, copied_bytes, lost_items, data_losses = values[2], values[3], values[5], {} --: is(data_losses, List(results.DataLoss))
+					if type(copied_file_count) == "number" and type(copied_bytes) == "number" then
+						operation_sequence.report_progress(entry.discriminator == "file" and { completed_count = copied_bytes, total = copied_status.size, unit = "bytes" } or { completed_count = copied_file_count, total = nil, unit = "files" })
 					end
-					if got[1] ~= true then
-						is_late = got[4] == true
-						return go_on()
+					if values[1] ~= true then
+						is_past_cancellation = values[4] == true
+						return copy_next_step()
 					end
-					if type(lost) == "table" then
-						for _, one in ipairs(lost.discriminator == "items" and lost.items or {}) do
-							local f = type(one) == "table" and one.discriminator == "fields" and one.fields or {} --: is(f, Map(String, Value))
-							local what, cause = f.what, f.why
-							if type(what) == "string" and type(cause) == "string" then losses[#losses + 1] = { lost_item_description = what, reason = cause } end
+					if type(lost_items) == "table" then
+						for _, lost_item in ipairs(lost_items.discriminator == "items" and lost_items.items or {}) do
+							local lost_item_fields = type(lost_item) == "table" and lost_item.discriminator == "fields" and lost_item.fields or {} --: is(lost_item_fields, Map(String, Value))
+							local lost_item_description, reason = lost_item_fields.what, lost_item_fields.why
+							if type(lost_item_description) == "string" and type(reason) == "string" then data_losses[#data_losses + 1] = { lost_item_description = lost_item_description, reason = reason } end
 						end
 					end
-					finish(results.with_losses(results.success_without_value.value, losses))
+					finish(results.success_with_data_losses(results.success_without_value.value, data_losses))
 				end)
 			end
-			go_on()
+			copy_next_step()
 		end)
-		return { cancel = function() is_stopped = true end, follow_progress = steps.operation.follow_progress }
+		return { cancel = function() is_cancel_requested = true end, subscribe_to_progress = operation_sequence.operation.subscribe_to_progress }
 	end
 
-	-- As space_use.walk, in the process of the disk. With what it has so far every USES_MS, as that is all that it keeps.
-	local function measure(path, share, most_depth, hear)
-		--: is(path, String); is(share, Number); is(most_depth, Number); is(hear, Function({ space_use.State }, {}))
+	local function measure_disk_usage(path, min_share, max_depth, callback)
+		--: is(path, String); is(min_share, Number); is(max_depth, Number); is(callback, Function({ disk_usage.State }, {}))
 		--: returns(Function({}, {}))
-		local disk, is_over, told_at = start(), false, options.now_ms()
-		-- What the disk's process calls the pass while it has one.
-		local measured = nil --: is(measured, Optional(Value))
+		local disk, is_finished, reported_at_ms = acquire_disk_client(), false, options.now_ms()
+		local measurement_id = nil --: is(measurement_id, Optional(Value))
 		disk.acquire()
 		local function finish(state)
-			--: is(state, space_use.State)
+			--: is(state, disk_usage.State)
 			--: returns()
-			if is_over then return end
-			is_over = true
+			if is_finished then return end
+			is_finished = true
 			disk.release()
-			hear(state)
+			callback(state)
 		end
-		local function fail(why)
-			--: is(why, Optional(String))
+		local function finish_with_error(error_message)
+			--: is(error_message, Optional(String))
 			--: returns()
-			finish({ entries = {}, files = 0, bytes = 0, is_finished = true, error_message = why or "the process for disk access ended unexpectedly" })
+			finish({ entries = {}, files = 0, bytes = 0, is_finished = true, error_message = error_message or "the process for disk access ended unexpectedly" })
 		end
-		disk.ask("begin_measure", { path, disk_work.OUTERMOST, share, most_depth }, function(begun, why)
-			local id = begun and begun[1]
-			if not id then return fail(why) end
-			if is_over then return disk.ask("stop_measuring", { id }, function() end) end
-			measured = id
-			local function go_on()
+		disk.ask("begin_measure", { path, disk_worker_tasks.OUTERMOST, min_share, max_depth }, function(start_values, error_message)
+			local new_measurement_id = start_values and start_values[1]
+			if not new_measurement_id then return finish_with_error(error_message) end
+			if is_finished then return disk.ask("stop_measuring", { new_measurement_id }, function() end) end
+			measurement_id = new_measurement_id
+			local function measure_next_step()
 				--: returns()
-				local with_uses = options.now_ms() - told_at >= USES_MS
-				disk.ask("go_on_measuring", { id, with_uses }, function(got, trouble)
-					if is_over then return end
-					if not got then return fail(trouble) end
-					local files_seen, bytes, packed = got[2], got[3], got[4]
-					if type(packed) ~= "string" or type(files_seen) ~= "number" or type(bytes) ~= "number" then return go_on() end
-					local uses, all = {}, apart_values.unpacked(packed) --: is(uses, List(space_use.DiskUsageEntry))
-					for i = 1, #all - 6, 7 do
-						local key, is_folder, own, files_in, unknown, smaller_count, smaller_bytes = all[i], all[i + 1], all[i + 2], all[i + 3], all[i + 4], all[i + 5], all[i + 6]
-						if type(key) == "string" and type(own) == "number" and type(files_in) == "number" and type(unknown) == "number" and type(smaller_count) == "number" and type(smaller_bytes) == "number" then
-							uses[#uses + 1] = { key = key, is_folder = is_folder == true, bytes = own, files = files_in, unknown = unknown, smaller_count = smaller_count, smaller_bytes = smaller_bytes }
+				local includes_entries = options.now_ms() - reported_at_ms >= PROGRESS_INTERVAL_MS
+				disk.ask("go_on_measuring", { new_measurement_id, includes_entries }, function(values, measure_error_message)
+					if is_finished then return end
+					if not values then return finish_with_error(measure_error_message) end
+					local file_count, bytes, packed_entries = values[2], values[3], values[4]
+					if type(packed_entries) ~= "string" or type(file_count) ~= "number" or type(bytes) ~= "number" then return measure_next_step() end
+					local usage_entries, entry_values = {}, process_protocol.unpacked(packed_entries) --: is(usage_entries, List(disk_usage.DiskUsageEntry))
+					for value_index = 1, #entry_values - 6, 7 do
+						local key, is_folder, entry_bytes, entry_file_count, unknown_count, smaller_count, smaller_bytes = entry_values[value_index], entry_values[value_index + 1], entry_values[value_index + 2], entry_values[value_index + 3], entry_values[value_index + 4], entry_values[value_index + 5], entry_values[value_index + 6]
+						if type(key) == "string" and type(entry_bytes) == "number" and type(entry_file_count) == "number" and type(unknown_count) == "number" and type(smaller_count) == "number" and type(smaller_bytes) == "number" then
+							usage_entries[#usage_entries + 1] = { key = key, is_folder = is_folder == true, bytes = entry_bytes, files = entry_file_count, unknown = unknown_count, smaller_count = smaller_count, smaller_bytes = smaller_bytes }
 						end
 					end
-					local state = { entries = uses, files = files_seen, bytes = bytes, is_finished = got[1] == true, error_message = nil } --: is(state, space_use.State)
+					local state = { entries = usage_entries, files = file_count, bytes = bytes, is_finished = values[1] == true, error_message = nil } --: is(state, disk_usage.State)
 					if state.is_finished then return finish(state) end
-					-- Asked before they are heard, and without them: the disk's process answers when a step's time has passed, and goes on by itself meanwhile.
-					told_at = options.now_ms()
-					go_on()
-					hear(state)
-					-- From here, so that hearing them takes at most as long as not hearing them, however many there are.
-					told_at = options.now_ms()
+					-- Sent before the callback, and without requesting entries, so that the process can continue measuring during the callback.
+					reported_at_ms = options.now_ms()
+					measure_next_step()
+					callback(state)
+					-- The interval starts after the callback, so that a slow callback still leaves time for measuring.
+					reported_at_ms = options.now_ms()
 				end)
 			end
-			go_on()
+			measure_next_step()
 		end)
 		return function()
-			if is_over then return end
-			is_over = true
-			-- Before the process is let go, so that it's the one that hears it: the pass goes on by itself there.
-			if measured then disk.ask("stop_measuring", { measured }, function() end) end
+			if is_finished then return end
+			is_finished = true
+			-- Has to be sent before the disk is released, so that it reaches the process that is measuring.
+			if measurement_id then disk.ask("stop_measuring", { measurement_id }, function() end) end
 			disk.release()
 		end
 	end
 
-	local all = { copy = copy, measure = measure, get_folder = function(path)
+	local disk_folders = { copy = copy, measure_disk_usage = measure_disk_usage, get_folder = function(path)
 		--: is(path, String)
-		return on(start(), path)
-	end, outline = function(path, told)
-		--: is(path, String); is(told, Function({ Optional(Outline), String }, {}))
-		local own = outlines[on(start(), path)]
-		if own then own.outline(told) end
-	end, read_folder_summary = function(path, most, told)
-		--: is(path, String); is(most, Number); is(told, Function({ Optional(FolderSummary), String }, {}))
-		local own = outlines[on(start(), path)]
-		if own then own.glance(most, told) end
-	end, move_all = function(from, to, items, told)
-		--: is(from, String); is(to, String); is(items, List(folders.ToMove)); is(told, Function({ List(folders.MovedItem), String }, {}))
-		local asked = {} --: is(asked, List(Value))
-		for _, one in ipairs(items) do asked[#asked + 1], asked[#asked + 2], asked[#asked + 3] = one.name, one.version_tag, one.to_name end
-		start().ask("rename_all", { from, disk_work.OUTERMOST, to, disk_work.OUTERMOST, apart_values.packed(asked) }, function(values, why)
-			local packed, ended = values and values[1], values and values[2]
-			local out = {} --: is(out, List(folders.MovedItem))
-			if type(packed) ~= "string" then return told(out, why or "the process for disk access ended unexpectedly") end
-			local texts = apart_values.unpacked(packed)
-			for i = 1, #texts, 2 do
-				local name, mark = texts[i], texts[i + 1]
-				if type(name) == "string" and type(mark) == "string" then out[#out + 1] = { name = name, version_tag = mark } end
+		return create_root_folder(acquire_disk_client(), path)
+	end, read_compact_listing = function(path, callback)
+		--: is(path, String); is(callback, Function({ Optional(CompactListing), String }, {}))
+		local compact_readers = compact_readers_by_folder[create_root_folder(acquire_disk_client(), path)]
+		if compact_readers then compact_readers.list_compactly(callback) end
+	end, read_folder_summary = function(path, max_names, callback)
+		--: is(path, String); is(max_names, Number); is(callback, Function({ Optional(FolderSummary), String }, {}))
+		local compact_readers = compact_readers_by_folder[create_root_folder(acquire_disk_client(), path)]
+		if compact_readers then compact_readers.summarize(max_names, callback) end
+	end, move_all = function(source_folder_path, destination_folder_path, move_requests, callback)
+		--: is(source_folder_path, String); is(destination_folder_path, String); is(move_requests, List(folders.EntryMoveRequest)); is(callback, Function({ List(folders.MovedEntry), String }, {}))
+		local request_values = {} --: is(request_values, List(Value))
+		for _, move_request in ipairs(move_requests) do request_values[#request_values + 1], request_values[#request_values + 2], request_values[#request_values + 3] = move_request.name, move_request.version_tag, move_request.destination_name end
+		acquire_disk_client().ask("rename_all", { source_folder_path, disk_worker_tasks.OUTERMOST, destination_folder_path, disk_worker_tasks.OUTERMOST, process_protocol.packed(request_values) }, function(values, error_message)
+			local packed_entries, move_error_message = values and values[1], values and values[2]
+			local moved_entries = {} --: is(moved_entries, List(folders.MovedEntry))
+			if type(packed_entries) ~= "string" then return callback(moved_entries, error_message or "the process for disk access ended unexpectedly") end
+			local entry_texts = process_protocol.unpacked(packed_entries)
+			for text_index = 1, #entry_texts, 2 do
+				local name, version_tag = entry_texts[text_index], entry_texts[text_index + 1]
+				if type(name) == "string" and type(version_tag) == "string" then moved_entries[#moved_entries + 1] = { name = name, version_tag = version_tag } end
 			end
-			told(out, type(ended) == "string" and ended or "")
+			callback(moved_entries, type(move_error_message) == "string" and move_error_message or "")
 		end)
-	end, close = close } --: is(all, DiskFolders)
-	return all
+	end, close = close_disks } --: is(disk_folders, DiskFolders)
+	return disk_folders
 end

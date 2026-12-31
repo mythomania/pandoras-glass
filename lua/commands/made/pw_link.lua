@@ -2,11 +2,11 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
---: OfPwLink = { is = "pw-link", words = List(String), places = List(Place) }
+--: OfPwLink = { is = "pw-link", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfPwLink, words.Argument)
 do
 	local command = {}
@@ -14,19 +14,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfPwLink)
-		return { is = "pw-link", words = list, places = places }
+		return { is = "pw-link", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfPwLink))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pw-link", {  }, list)
+		return words.create_call("pw-link", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPwLink)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPwLink)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfPwLink)
@@ -49,7 +49,7 @@ do
 	function command.remote(value)
 		--: is(value, String)
 		--: returns(OfPwLink)
-		return made({ "--remote=" .. words.text(value) }, {  })
+		return made({ "--remote=" .. words.checked_text(value) }, {  })
 	end
 	function command.output()
 		--: returns(OfPwLink)
@@ -90,7 +90,7 @@ do
 	function command.props(value)
 		--: is(value, String)
 		--: returns(OfPwLink)
-		return made({ "--props=" .. words.text(value) }, {  })
+		return made({ "--props=" .. words.checked_text(value) }, {  })
 	end
 	function command.wait()
 		--: returns(OfPwLink)

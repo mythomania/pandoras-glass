@@ -21,7 +21,7 @@ local steering = require("pages.engine_control")
 local list, number, object, text = asking.list, asking.number, asking.object, asking.text
 
 --: Png = { decode = Function({ String, Optional(Number) }, { Optional(raster.Image), Optional(String) }) }
---: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, png = Png, arguments = Optional(List(String)) }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, png = Png, arguments = Optional(List(String)) }
 
 local ARGUMENTS = { "--headless", "--remote-debugging-pipe", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-component-update",
 	"--disable-sync", "--disable-default-apps", "--disable-extensions", "--disable-breakpad", "--password-store=basic", "--mute-audio", "--hide-scrollbars", "--disable-smooth-scrolling", "--no-pings",
@@ -80,7 +80,7 @@ return function(options)
 		local function drew(data)
 			--: is(data, Optional(String))
 			--: returns()
-			local picture = data and options.png.decode(hash.from_base64(data), MOST_PIXELS)
+			local picture = data and options.png.decode(hash.bytes_from_base64(data), MOST_PIXELS)
 			if picture and steered then steered.drew(picture) end
 		end
 		local function shoot()
@@ -101,7 +101,7 @@ return function(options)
 		local function reply(id, status, media_type, content, policy)
 			--: is(id, String); is(status, Number); is(media_type, String); is(content, String); is(policy, String)
 			--: returns()
-			tell("Fetch.fulfillRequest", { requestId = id, responseCode = status, body = hash.base64(content), responseHeaders = list({ object({ name = "Content-Type", value = media_type }),
+			tell("Fetch.fulfillRequest", { requestId = id, responseCode = status, body = hash.base64_from_bytes(content), responseHeaders = list({ object({ name = "Content-Type", value = media_type }),
 				object({ name = "Content-Security-Policy", value = policy }), object({ name = "Access-Control-Allow-Origin", value = "*" }), object({ name = "X-Content-Type-Options", value = "nosniff" }) }) })
 		end
 		local is_sent = false

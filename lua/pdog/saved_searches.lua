@@ -176,7 +176,7 @@ function M.new(o)
 		--: is(words, String)
 		--: returns(Made)
 		local known, rows, is_listed = {}, {}, false --: is(known, Map(String, Row)); is(rows, List(Row))
-		local followers = {} --: is(followers, List(results.Follower(Changes)))
+		local followers = {} --: is(followers, List(results.EventListener(Changes)))
 		local followed = {} --: is(followed, Map(String, Running))
 		local waiting = {} --: is(waiting, List(Function({ List(Row) }, {})))
 		local is_looking, is_stale, is_asked, looked_ms, took_ms = false, true, false, 0, 0 --: is(looked_ms, Number); is(took_ms, Number)
@@ -204,9 +204,9 @@ function M.new(o)
 			end
 			for path in pairs(wanted) do
 				if followed[path] then continue end
-				local follow = o.folder(path).follow_changes
+				local follow = o.folder(path).subscribe_to_changes
 				-- What has this name now can be a folder that was moved here, with all that is in it.
-				followed[path] = follow and follow({ started = function(gap) if gap.can_have_missed_events then ask() end end, interrupted = function() end, on_event = function(name)
+				followed[path] = follow and follow({ on_started = function(gap) if gap.can_have_missed_events then ask() end end, on_interrupted = function() end, on_event = function(name)
 					ask_about({ these = {}, with_inside = { (path == "/" and "" or path) .. "/" .. name }, keys = {} })
 				end }) or { cancel = function() end }
 			end
@@ -422,9 +422,9 @@ function M.new(o)
 				is_over = true
 				told({ discriminator = "stopped" })
 			end }
-		end, follow_changes = function(follower)
+		end, subscribe_to_changes = function(follower)
 			followers[#followers + 1] = follower
-			follower.started({ can_have_missed_events = false })
+			follower.on_started({ can_have_missed_events = false })
 			follow_folders()
 			return { cancel = function()
 				for i, one in ipairs(followers) do

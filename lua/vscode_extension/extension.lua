@@ -75,7 +75,7 @@ local function new_reader(node, hear)
 			if wanted == nil then
 				local at = end_of_header()
 				if at == nil then return end
-				wanted = number_of((json.read(decoder.decode(kept.subarray(0, at)):match("Content%-Length: (%d+)") or ""))) or 0
+				wanted = number_of((json.parse(decoder.decode(kept.subarray(0, at)):match("Content%-Length: (%d+)") or ""))) or 0
 				kept = kept.subarray(at, kept.length)
 			end
 			local length = wanted or 0
@@ -140,7 +140,7 @@ local function start(given, folder, output)
 		--: is(message, JsonFields)
 		--: returns()
 		message.jsonrpc = "2.0"
-		local bytes = encoder.encode(json.write(object(message)))
+		local bytes = encoder.encode(json.serialize(object(message)))
 		child.stdin.write(encoder.encode("Content-Length: " .. bytes.length .. "\r\n\r\n"))
 		child.stdin.write(bytes)
 	end
@@ -160,7 +160,7 @@ local function start(given, folder, output)
 	end
 	child.stdout.on.data(new_reader(node, function(text)
 		if is_over then return end
-		local message = fields_of((json.read(text, DEEPEST)))
+		local message = fields_of((json.parse(text, DEEPEST)))
 		if message.method == "textDocument/publishDiagnostics" then return show_problems(fields_of(message.params)) end
 		local id = number_of(message.id) or 0
 		local told = waiting[id]

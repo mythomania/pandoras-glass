@@ -26,7 +26,7 @@ local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local programs = dofile(ROOT .. "/lua/script_host.lua")(ROOT, modules)
 local sources = modules.load(ROOT .. "/lua/built_from_source/pinned_downloads.lua")()(programs)
 local platforms = modules.load(ROOT .. "/lua/built_from_source/build_platforms.lua")()(programs)
-local files, get, must = programs.files, programs.get, programs.must
+local files, get, must = programs.files, programs.get_environment_variable, programs.run_or_fail
 local here = programs.root .. "/data/built_from_source"
 
 -- The libraries that a program asks for
@@ -36,7 +36,7 @@ local function needed(readelf, program)
 	return all
 end
 local function loader_in(folder)
-	local all = programs.names(folder, "^ld%-musl%-.*%.so%.1$")
+	local all = programs.list_names(folder, "^ld%-musl%-.*%.so%.1$")
 	if #all ~= 1 then programs.fail(folder .. " has " .. #all .. " loaders of musl") end
 	return folder .. "/" .. all[1]
 end
@@ -56,7 +56,7 @@ local function put_modules(source, out)
 end
 
 local function build(out, target, work)
-	local jobs = "-j" .. programs.processors()
+	local jobs = "-j" .. programs.count_processors()
 	local source = sources.fetch("luajit", work) .. "/src"
 	local function make(...) must({ "make", "-C", source, jobs, "amalg", ... }) end
 	local gnu = target:match("^linux%-gnu%-(.*)$")
@@ -68,8 +68,8 @@ local function build(out, target, work)
 		for _, package in ipairs({ "libc6", "libc6-dev", "libgcc-dev", "linux-libc-dev" }) do
 			local folder = work .. "/" .. package
 			programs.make_dirs(folder)
-			must({ "ar", "x", sources.download(package .. "-" .. gnu, folder) }, { at = folder })
-			for _, data in ipairs(programs.names(folder, "^data%.tar%.")) do must({ "tar", "-xf", folder .. "/" .. data, "-C", sysroot }) end
+			must({ "ar", "x", sources.download(package .. "-" .. gnu, folder) }, { working_directory = folder })
+			for _, data in ipairs(programs.list_names(folder, "^data%.tar%.")) do must({ "tar", "-xf", folder .. "/" .. data, "-C", sysroot }) end
 		end
 		-- The packages link to libraries by absolute paths.
 		local function lead_inside(folder)
@@ -89,7 +89,7 @@ local function build(out, target, work)
 		local cc = (get("CLANG") or "clang") .. " -fPIC --target=" .. gnu .. "-linux-gnu --sysroot=" .. sysroot .. " --gcc-toolchain=" .. sysroot .. "/usr"
 		local linker = get("LLD") or "ld.lld"
 		make("BUILDMODE=static", "HOST_CC=" .. (get("HOST_CC") or "cc"), "CROSS=", "STATIC_CC=" .. cc, "DYNAMIC_CC=" .. cc,
-			"TARGET_LD=" .. cc .. " -pie --ld-path=" .. (programs.find(linker) or programs.fail("there is no " .. linker)), "TARGET_AR=" .. (get("LLVM_AR") or "llvm-ar") .. " rcus",
+			"TARGET_LD=" .. cc .. " -pie --ld-path=" .. (programs.find_program(linker) or programs.fail("there is no " .. linker)), "TARGET_AR=" .. (get("LLVM_AR") or "llvm-ar") .. " rcus",
 			"TARGET_STRIP=" .. (get("LLVM_STRIP") or "llvm-strip"), "TARGET_LDFLAGS=-static-libgcc", "TARGET_SYS=Linux")
 		for _, library in ipairs(needed(get("LLVM_READELF") or "llvm-readelf", source .. "/luajit")) do
 			if library ~= "libc.so.6" and library ~= "libm.so.6" and library ~= "libdl.so.2" and not library:find("^ld%-linux%-") then programs.fail(name .. " needs " .. library) end
@@ -133,5 +133,5 @@ end
 programs.main("luajit.lua", function()
 	if not arg[1] then programs.fail("bin/luajit lua/built_from_source/luajit.lua OUT-FOLDER [TARGET]") end
 	local out = platforms.folder(arg[1])
-	programs.temporary(function(work) build(out, arg[2] or platforms.host(), work) end)
+	programs.with_temporary_folder(function(work) build(out, arg[2] or platforms.host(), work) end)
 end)

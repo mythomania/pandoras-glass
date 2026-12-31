@@ -11,7 +11,7 @@ local results = require("results")
 
 --: local Running = results.Operation
 --: Contrast = { find_share = results.ReadOnly(Function({ results.ResultCallback(Number) }, { Running })), change = results.Idempotent(Function({ Number, results.ResultCallback(results.NoValue) }, { Running })) }
---: ScreenLight = { screen_name = String, plug_name = Optional(String), find_brightness = results.ReadOnly(Function({ results.ResultCallback(Number) }, { Running })), change_brightness = results.Idempotent(Function({ Number, results.ResultCallback(results.NoValue) }, { Running })), contrast = Optional(Contrast), follow = Optional(results.ReadOnly(Function({ results.Follower(Number) }, { Running }))) }
+--: ScreenLight = { screen_name = String, plug_name = Optional(String), find_brightness = results.ReadOnly(Function({ results.ResultCallback(Number) }, { Running })), change_brightness = results.Idempotent(Function({ Number, results.ResultCallback(results.NoValue) }, { Running })), contrast = Optional(Contrast), follow = Optional(results.ReadOnly(Function({ results.EventListener(Number) }, { Running }))) }
 --: ScreenLights = { list = results.ReadOnly(Function({ results.ResultCallback(List(ScreenLight)) }, { Running })) }
 
 return {}

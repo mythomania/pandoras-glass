@@ -26,7 +26,7 @@ local MEMORY = 2 ^ 32
 local PIECE = 2 ^ 22
 local MOST_SIDE, MOST_PICTURES = 65535, 2 ^ 16
 
---: Options = { files = on_disk.Files, memory = memories.Memory, root = String, start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.Process), Optional(String) }), library = Function({}, { Optional(String), Optional(String) }) }
+--: Options = { files = on_disk.Files, memory = memories.Memory, root = String, start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), library = Function({}, { Optional(String), Optional(String) }) }
 --: What = { format = String, width = Number, height = Number, quality = Number, effort = Number, loops = Number, icc = Optional(String), exif = Optional(String), xmp = Optional(String) }
 --: Told = Function({ Optional(String), Optional(String) }, {})
 --: Job = { add = Function({ memories.Bytes, Number }, { Optional(Boolean), Optional(String) }), finish = Function({ Told }, { results.Operation }), drop = Function({}, {}) }
@@ -53,7 +53,7 @@ function M.new(o)
 		-- What the process reads: these three, and then each picture after how long it's seen (ms, 4 bytes, the lowest first).
 		local file, why = o.files.in_memory("picture to write", icc .. exif .. xmp)
 		if not file then return nil, why end
-		local count, is_over, process = 0, false, nil --: is(process, Optional(processes.Process))
+		local count, is_over, process = 0, false, nil --: is(process, Optional(processes.SandboxedProcess))
 		local function drop()
 			--: returns()
 			if is_over then return end
@@ -97,20 +97,20 @@ function M.new(o)
 				return running
 			end
 			-- What comes back is rarely larger than what went in, and exact ones can be for noise.
-			local work = { directory = o.root .. "/lua/", module = "image/sandboxed_image_encoder", libraries = { library }, film = file, readable = {},
-				limits = { memory = MEMORY, file = math.min(2 ^ 31, w * h * 4 * count * 2 + 2 ^ 20) }, start_ms = START_MS } --: is(work, processes.SandboxedProcessOptions)
+			local work = { module_folder_path = o.root .. "/lua/", module_name = "image/sandboxed_image_encoder", libraries = { library }, input_file = file, readable_file_paths = {},
+				limits = { max_memory_bytes = MEMORY, max_shared_memory_bytes = math.min(2 ^ 31, w * h * 4 * count * 2 + 2 ^ 20) }, max_start_cpu_ms = START_MS } --: is(work, processes.SandboxedProcessOptions)
 			local new, trouble = o.start(work)
 			if not new then
 				fail(trouble)
 				return running
 			end
 			process = new
-			new:ask({ w, h, what.quality, what.effort, what.loops, count, #icc, #exif }, what.format .. " " .. #xmp, MOST_MS, function(answer, later)
+			new:send_request({ w, h, what.quality, what.effort, what.loops, count, #icc, #exif }, what.format .. " " .. #xmp, MOST_MS, function(answer, later)
 				if is_over then return end
 				local size = answer and answer.numbers[1] or 0
 				if not answer or size < 1 or size > 2 ^ 31 then return fail(later or "the image can't be written") end
 				local into = o.memory.Bytes(size)
-				if not new:read(0, into) then return fail("the image can't be written") end
+				if not new:read_from_shared_memory(0, into) then return fail("the image can't be written") end
 				local bytes = into:text(0, size)
 				drop()
 				told(bytes)

@@ -1,7 +1,7 @@
--- From lua/audio_io/sound_graph.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
-local described = require("web.type_descriptions")
+-- From lua/audio_io/sound_graph.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
+local type_descriptions = require("web.type_descriptions")
 
-local own = {
+local own_types = {
 	["audio_io.sound_graph.Kind"] = { discriminator = "choice", allowed_values = { "program", "device", "monitor", "made here" } },
 	["audio_io.sound_graph.MadeBy"] = { discriminator = "choice", allowed_values = { "system", "person" } },
 	["audio_io.sound_graph.Thing"] = { discriminator = "record",
@@ -19,7 +19,7 @@ local own = {
 			{ name = "is_active", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
-		key = "key", counts_as = {  } },
+		key = "key", extended_type_names = {  } },
 	["audio_io.sound_graph.Line"] = { discriminator = "record",
 		fields = {
 			{ name = "source_key", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -28,60 +28,60 @@ local own = {
 			{ name = "created_by", data_type = { discriminator = "type", name = "audio_io.sound_graph.MadeBy" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["audio_io.sound_graph.Graph"] = { discriminator = "record",
 		fields = {
 			{ name = "endpoints", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "audio_io.sound_graph.Thing" } } },
 			{ name = "lines", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "audio_io.sound_graph.Line" } } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["audio_io.sound_graph.Level"] = { discriminator = "record",
 		fields = {
 			{ name = "key", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 			{ name = "peak", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["audio_io.sound_graph.Heard"] = { discriminator = "record",
 		fields = {
 			{ name = "levels", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "audio_io.sound_graph.Level" } } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["audio_io.sound_graph.SomethingChanged"] = { discriminator = "record",
 		fields = {},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["audio_io.sound_graph.Pair"] = { discriminator = "record",
 		fields = {
 			{ name = "source_key", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 			{ name = "destination_key", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["audio_io.sound_graph.Keys"] = { discriminator = "record",
 		fields = {
 			{ name = "keys", data_type = { discriminator = "list", element_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["audio_io.sound_graph.Levels"] = { discriminator = "record",
 		fields = {},
 		functions = {
-			{ name = "follow", side_effects = "reads", destroys = false, response_type = "followed", parameter_type = nil, result_type = { discriminator = "type", name = "audio_io.sound_graph.Heard" }, is_optional = false },
+			{ name = "follow", side_effects = "reads", can_destroy_data = false, response_type = "followed", parameter_type = nil, result_type = { discriminator = "type", name = "audio_io.sound_graph.Heard" }, is_optional = false },
 		},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["audio_io.sound_graph.SoundGraph"] = { discriminator = "record",
 		fields = {},
 		functions = {
-			{ name = "read_graph", side_effects = "reads", destroys = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "type", name = "audio_io.sound_graph.Graph" }, is_optional = false },
-			{ name = "follow", side_effects = "reads", destroys = false, response_type = "followed", parameter_type = nil, result_type = { discriminator = "type", name = "audio_io.sound_graph.SomethingChanged" }, is_optional = false },
-			{ name = "connect", side_effects = "can repeat", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "audio_io.sound_graph.Pair" }, result_type = { discriminator = "nothing" }, is_optional = false },
-			{ name = "disconnect", side_effects = "can repeat", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "audio_io.sound_graph.Pair" }, result_type = { discriminator = "nothing" }, is_optional = false },
-			{ name = "levels", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "audio_io.sound_graph.Keys" }, result_type = { discriminator = "type", name = "audio_io.sound_graph.Levels" }, is_optional = true },
+			{ name = "read_graph", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "type", name = "audio_io.sound_graph.Graph" }, is_optional = false },
+			{ name = "follow", side_effects = "reads", can_destroy_data = false, response_type = "followed", parameter_type = nil, result_type = { discriminator = "type", name = "audio_io.sound_graph.SomethingChanged" }, is_optional = false },
+			{ name = "connect", side_effects = "can repeat", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "audio_io.sound_graph.Pair" }, result_type = { discriminator = "nothing" }, is_optional = false },
+			{ name = "disconnect", side_effects = "can repeat", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "audio_io.sound_graph.Pair" }, result_type = { discriminator = "nothing" }, is_optional = false },
+			{ name = "levels", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "audio_io.sound_graph.Keys" }, result_type = { discriminator = "type", name = "audio_io.sound_graph.Levels" }, is_optional = true },
 		},
-		key = nil, counts_as = {  } },
-} --: is(own, described.Types)
+		key = nil, extended_type_names = {  } },
+} --: is(own_types, type_descriptions.TypeDescriptions)
 
-return described.merge(own, {  })
+return type_descriptions.merge(own_types, {  })

@@ -90,7 +90,7 @@ return function(options)
 	-- login: that was given for it, nil for the first time.
 	local function unlock(path, login, told)
 		--: is(path, String)
-		--: is(login, Optional(results.Login))
+		--: is(login, Optional(results.Credentials))
 		--: is(told, results.ResultCallback(disks.Opened))
 		--: returns(results.Operation)
 		local function need(is_first)
@@ -126,7 +126,7 @@ return function(options)
 					-- umount(2)'s EBUSY, which UDisks passes on as org.freedesktop.UDisks2.Error.DeviceBusy with mount's own words.
 					if (trouble.discriminator == "failed" or trouble.discriminator == "not now") and trouble.error_message:find("busy", 1, true) then
 						local users = options.users_of(mounted.at)
-						return fail({ discriminator = "not now", error_message = #users > 0 and "in use by " .. table.concat(users, ", ") or "in use", again_in_ms = nil })
+						return fail({ discriminator = "not now", error_message = #users > 0 and "in use by " .. table.concat(users, ", ") or "in use", retry_after_ms = nil })
 					end
 					fail(trouble)
 				end, function() next_one() end)
@@ -235,7 +235,7 @@ return function(options)
 		bus_objects.get_managed_objects(steps, root, told, function(objects)
 			local now = places_of(objects, path)
 			if identity_of(now.places) ~= identity_of(places) or now.is_divided ~= is_divided then return told(results.failed("the disk isn't as it was when this was planned")) end
-			if now.is_open then return told({ discriminator = "not now", error_message = "something on the disk is open", again_in_ms = nil }) end
+			if now.is_open then return told({ discriminator = "not now", error_message = "something on the disk is open", retry_after_ms = nil }) end
 			local how_far = "nothing was done"
 			local function fail(trouble)
 				--: is(trouble, results.ErrorResult)
@@ -314,9 +314,9 @@ return function(options)
 
 		local function plan_division(wanted, told)
 			--: is(wanted, List(disks.Wanted))
-			--: is(told, results.ResultCallback(plans.Plan))
+			--: is(told, results.ResultCallback(plans.ChangePlan))
 			--: returns(results.Operation)
-			if now.is_open then return results.deliver_later(tools, told, { discriminator = "not now", error_message = "something on the disk is open", again_in_ms = nil }) end
+			if now.is_open then return results.deliver_later(tools, told, { discriminator = "not now", error_message = "something on the disk is open", retry_after_ms = nil }) end
 			local parts = {} --: is(parts, List(division.Part))
 			for i, one in ipairs(now.places) do parts[i] = one.part end
 			local own, why = division.calculate_division(size, parts, now.is_divided, wanted)
@@ -331,8 +331,8 @@ return function(options)
 				--: returns()
 				local format = table.remove(left)
 				if not format then
-					local whole = { changes = changes, losses = losses, unknowns = {}, download_bytes = nil, carry_out = plans.once(tools, function(tell) return carry_out(path, now.places, now.is_divided, plan, tell) end) }
-					--: is(whole, plans.Plan)
+					local whole = { changes = changes, irreversible_losses = losses, unknown_effects = {}, download_size_bytes = nil, apply_changes = plans.create_single_use_apply(tools, function(tell) return carry_out(path, now.places, now.is_divided, plan, tell) end) }
+					--: is(whole, plans.ChangePlan)
 					return told(results.success(whole))
 				end
 				bus_outcomes.ask(steps, false, function(done) return manager_made.call.CanFormat(manager, format, bus_objects.OPTIONS, done) end, told, function(answer)

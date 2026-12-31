@@ -8,7 +8,7 @@
 --     then waiting for the disk is felt, a little
 local c_sqlite = require("c.sqlite")
 local contents = require("object_store.blob_files")
-local companions = require("worker_process")
+local worker_processes = require("worker_process")
 local on_disk = require("files.file_system")
 local memories = require("bind.memory")
 local messages = require("object_store.length_prefixed_messages")
@@ -20,7 +20,7 @@ local WORK_MS = 4
 -- It's told of changes at most so often.
 local TELL_MS = 20
 
---: Options = { start = companions.StartWorkerProcess, memory = memories.Memory, library = c_sqlite.Library, schedule = Function({ Function({}, {}), Optional(Number) }, {}), files = on_disk.Files,
+--: Options = { start = worker_processes.StartWorkerProcess, memory = memories.Memory, library = c_sqlite.Library, schedule = Function({ Function({}, {}), Optional(Number) }, {}), files = on_disk.Files,
 --:     random = Function({ Number }, { String }), unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 return function(opts)

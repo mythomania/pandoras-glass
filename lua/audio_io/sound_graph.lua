@@ -11,7 +11,7 @@
 --   Levels: follow(follower): how loud they are, while it is followed and only then: each costs the server a listener. A thing that isn't told gave nothing new
 --
 -- Every function takes one value before its `told` and a follower hears one record, so that web.codec can hand a SoundGraph to a window or a page
--- (sound_graph_codec.lua, made by lua/web/carried_from_annotations/write_codecs.lua; made again after every change here).
+-- (sound_graph_codec.lua, made by lua/web/codecs_from_annotations/write_codecs.lua; made again after every change here).
 --   Thing:
 --     key: the same for the same thing while it exists, and never another's while the server runs
 --     gives: whether sound comes from it; otherwise it takes sound. A device that plays and whose sound can be recorded is two things
@@ -71,11 +71,11 @@ local results = require("results")
 --:   keys = List(String),
 --: }
 --: Levels = {
---:   follow = results.ReadOnly(Function({ results.Follower(Heard) }, { Running })),
+--:   follow = results.ReadOnly(Function({ results.EventListener(Heard) }, { Running })),
 --: }
 --: SoundGraph = {
 --:   read_graph = results.ReadOnly(Function({ results.ResultCallback(Graph) }, { Running })),
---:   follow = results.ReadOnly(Function({ results.Follower(SomethingChanged) }, { Running })),
+--:   follow = results.ReadOnly(Function({ results.EventListener(SomethingChanged) }, { Running })),
 --:   connect = results.Idempotent(Function({ Pair, results.ResultCallback(Nothing) }, { Running })),
 --:   disconnect = results.Idempotent(Function({ Pair, results.ResultCallback(Nothing) }, { Running })),
 --:   levels = Optional(results.ImmutableResult(Function({ Keys, results.ResultCallback(Levels) }, { Running }))),

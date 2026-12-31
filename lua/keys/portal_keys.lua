@@ -72,9 +72,9 @@ return function(tools, service, app_id)
 
 	local function follow(wishes, follower)
 		--: is(wishes, List(Wish))
-		--: is(follower, results.Follower(Heard))
+		--: is(follower, results.EventListener(Heard))
 		--: returns(results.Operation)
-		local steady = results.steady(follower)
+		local steady = results.create_deduplicating_listener(follower)
 		local is_over, was_there, session = false, false, nil
 		--: is(session, Optional(String))
 		local stops = {} --: is(stops, List(Function({}, {})))
@@ -124,10 +124,10 @@ return function(tools, service, app_id)
 				if got and got.session_handle == path then assigned(got.shortcuts) end
 			end)
 			stops[#stops + 1] = shortcuts_made.call.BindShortcuts(object, path, wanted, "", { handle_token = text(token()) }, OPTIONS, function(answer, problem)
-				if not answer then return steady.interrupted(why(problem)) end
+				if not answer then return steady.on_interrupted(why(problem)) end
 				stops[#stops + 1] = answered(answer.request_handle, function(got, refused)
-					if not got then return steady.interrupted(refused) end
-					steady.started({ can_have_missed_events = true })
+					if not got then return steady.on_interrupted(refused) end
+					steady.on_started({ can_have_missed_events = true })
 					-- What was assigned comes in there, too, but in another form each time; this asks for it.
 					stops[#stops + 1] = shortcuts_made.call.ListShortcuts(object, path, { handle_token = text(token()) }, OPTIONS, function(listed)
 						if not listed then return end
@@ -155,15 +155,15 @@ return function(tools, service, app_id)
 		local function begin()
 			local function create()
 				stops[#stops + 1] = shortcuts_made.call.CreateSession(object, { handle_token = text(token()), session_handle_token = text(token()) }, OPTIONS, function(answer, problem)
-					if not answer then return steady.interrupted(why(problem)) end
+					if not answer then return steady.on_interrupted(why(problem)) end
 					stops[#stops + 1] = answered(answer.handle, function(got, refused)
 						local found = got and values.find_value(got, "session_handle")
 						local path = found and values.as_text(found)
-						if not path then return steady.interrupted(refused ~= "" and refused or "the desktop's portal returned no session") end
+						if not path then return steady.on_interrupted(refused ~= "" and refused or "the desktop's portal returned no session") end
 						session = path
 						stops[#stops + 1] = session_made.hear.Closed(object.get_object(path), function()
 							session = nil
-							steady.interrupted("the desktop doesn't listen for it any more")
+							steady.on_interrupted("the desktop doesn't listen for it any more")
 						end)
 						bind(path)
 					end)
@@ -180,9 +180,9 @@ return function(tools, service, app_id)
 			elseif is_there then return end
 			session = nil
 			end_round()
-			if was_there then steady.interrupted("the desktop's portal is gone") elseif problem then steady.interrupted(why(problem)) else
+			if was_there then steady.on_interrupted("the desktop's portal is gone") elseif problem then steady.on_interrupted(why(problem)) else
 				-- Asked for anything, it's started, if it's there to be started.
-				stops[#stops + 1] = shortcuts_made.read.version(object, OPTIONS, function(_, missing) if missing then steady.interrupted("this desktop has no global shortcuts portal: " .. why(missing)) end end)
+				stops[#stops + 1] = shortcuts_made.read.version(object, OPTIONS, function(_, missing) if missing then steady.on_interrupted("this desktop has no global shortcuts portal: " .. why(missing)) end end)
 			end
 			was_there = false
 		end)

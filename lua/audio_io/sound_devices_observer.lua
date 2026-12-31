@@ -36,7 +36,7 @@ end
 function texts.Level(value)
 	--: is(value, sound_devices.Level)
 	--: returns(String)
-	return call_observer.fields("Level", call_observer.field("volume", call_observer.number_text(value.volume)) .. call_observer.field("is_muted", call_observer.boolean_text(value.is_muted)))
+	return call_observer.format_record("Level", call_observer.format_field("volume", call_observer.text_from_number(value.volume)) .. call_observer.format_field("is_muted", call_observer.text_from_boolean(value.is_muted)))
 end
 
 function kinds.Plug(watcher)
@@ -57,7 +57,7 @@ function kinds.Plug(watcher)
 			name = value.name,
 			is_plugged_in = value.is_plugged_in,
 			is_used = value.is_used,
-			choose = call_observer.wrap_async_function(own_choose, call_observer.no_value, watcher.began, function(result)
+			choose = call_observer.wrap_async_function(own_choose, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "sound_devices.Plug.choose", on = on(), result = result } --: is(call, Plug_choose)
 				return call
 			end),
@@ -71,7 +71,7 @@ end
 function texts.Plug(value)
 	--: is(value, sound_devices.Plug)
 	--: returns(String)
-	return call_observer.fields("Plug", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("is_plugged_in", call_observer.optional_text(call_observer.boolean_text)(value.is_plugged_in)) .. call_observer.field("is_used", call_observer.boolean_text(value.is_used)))
+	return call_observer.format_record("Plug", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("is_plugged_in", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_plugged_in)) .. call_observer.format_field("is_used", call_observer.text_from_boolean(value.is_used)))
 end
 function walks.Plug(value, visitor)
 	--: is(value, sound_devices.Plug)
@@ -103,15 +103,15 @@ function kinds.Levels(watcher)
 				return call
 			end),
 			change_volume = function(given, told)
-			local given_noted = call_observer.number.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_change_volume(call_observer.number.unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.number_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_change_volume(call_observer.number_wrapper.unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "sound_devices.Levels.change_volume", on = on(), given = given_noted, result = result } --: is(call, Levels_change_volume)
 				return call
 			end)(told)
 		end,
 			change_is_muted = own_change_is_muted and function(given, told)
-			local given_noted = call_observer.boolean.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_change_is_muted(call_observer.boolean.unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.boolean_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_change_is_muted(call_observer.boolean_wrapper.unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "sound_devices.Levels.change_is_muted", on = on(), given = given_noted, result = result } --: is(call, Levels_change_is_muted)
 				return call
 			end)(told)
@@ -153,9 +153,9 @@ function kinds.SoundDevice(watcher)
 		local wrapped = {
 			name = value.name,
 			is_usual = value.is_usual,
-			plugs = call_observer.list(kinds.Plug(watcher)).wrap(value.plugs),
-			levels = call_observer.optional(kinds.Levels(watcher)).wrap(value.levels),
-			make_usual = own_make_usual and call_observer.wrap_async_function(own_make_usual, call_observer.no_value, watcher.began, function(result)
+			plugs = call_observer.create_list_wrapper(kinds.Plug(watcher)).wrap(value.plugs),
+			levels = call_observer.create_optional_wrapper(kinds.Levels(watcher)).wrap(value.levels),
+			make_usual = own_make_usual and call_observer.wrap_async_function(own_make_usual, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "sound_devices.SoundDevice.make_usual", on = on(), result = result } --: is(call, SoundDevice_make_usual)
 				return call
 			end) or nil,
@@ -169,7 +169,7 @@ end
 function texts.SoundDevice(value)
 	--: is(value, sound_devices.SoundDevice)
 	--: returns(String)
-	return call_observer.fields("SoundDevice", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("is_usual", call_observer.boolean_text(value.is_usual)) .. call_observer.field("plugs", call_observer.list_text(texts.Plug)(value.plugs)) .. call_observer.field("levels", call_observer.optional_text(texts.Levels)(value.levels)))
+	return call_observer.format_record("SoundDevice", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("is_usual", call_observer.text_from_boolean(value.is_usual)) .. call_observer.format_field("plugs", call_observer.create_list_formatter(texts.Plug)(value.plugs)) .. call_observer.format_field("levels", call_observer.create_optional_formatter(texts.Levels)(value.levels)))
 end
 function walks.SoundDevice(value, visitor)
 	--: is(value, sound_devices.SoundDevice)
@@ -198,10 +198,10 @@ function kinds.Playing(watcher)
 		local wrapped = {
 			program_name = value.program_name,
 			about = value.about,
-			levels = call_observer.optional(kinds.Levels(watcher)).wrap(value.levels),
+			levels = call_observer.create_optional_wrapper(kinds.Levels(watcher)).wrap(value.levels),
 			move_to = own_move_to and function(given, told)
 			local given_noted = kinds.SoundDevice(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_move_to(kinds.SoundDevice(watcher).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_move_to(kinds.SoundDevice(watcher).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "sound_devices.Playing.move_to", on = on(), given = given_noted, result = result } --: is(call, Playing_move_to)
 				return call
 			end)(told)
@@ -216,7 +216,7 @@ end
 function texts.Playing(value)
 	--: is(value, sound_devices.Playing)
 	--: returns(String)
-	return call_observer.fields("Playing", call_observer.field("program_name", call_observer.optional_text(call_observer.quoted)(value.program_name)) .. call_observer.field("about", call_observer.optional_text(call_observer.quoted)(value.about)) .. call_observer.field("levels", call_observer.optional_text(texts.Levels)(value.levels)))
+	return call_observer.format_record("Playing", call_observer.format_field("program_name", call_observer.create_optional_formatter(call_observer.quote_text)(value.program_name)) .. call_observer.format_field("about", call_observer.create_optional_formatter(call_observer.quote_text)(value.about)) .. call_observer.format_field("levels", call_observer.create_optional_formatter(texts.Levels)(value.levels)))
 end
 function walks.Playing(value, visitor)
 	--: is(value, sound_devices.Playing)
@@ -246,7 +246,7 @@ function kinds.Recording(watcher)
 			about = value.about,
 			from_name = value.from_name,
 			is_of_output = value.is_of_output,
-			stop = own_stop and call_observer.wrap_async_function(own_stop, call_observer.no_value, watcher.began, function(result)
+			stop = own_stop and call_observer.wrap_async_function(own_stop, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "sound_devices.Recording.stop", on = on(), result = result } --: is(call, Recording_stop)
 				return call
 			end) or nil,
@@ -260,7 +260,7 @@ end
 function texts.Recording(value)
 	--: is(value, sound_devices.Recording)
 	--: returns(String)
-	return call_observer.fields("Recording", call_observer.field("program_name", call_observer.optional_text(call_observer.quoted)(value.program_name)) .. call_observer.field("about", call_observer.optional_text(call_observer.quoted)(value.about)) .. call_observer.field("from_name", call_observer.optional_text(call_observer.quoted)(value.from_name)) .. call_observer.field("is_of_output", call_observer.optional_text(call_observer.boolean_text)(value.is_of_output)))
+	return call_observer.format_record("Recording", call_observer.format_field("program_name", call_observer.create_optional_formatter(call_observer.quote_text)(value.program_name)) .. call_observer.format_field("about", call_observer.create_optional_formatter(call_observer.quote_text)(value.about)) .. call_observer.format_field("from_name", call_observer.create_optional_formatter(call_observer.quote_text)(value.from_name)) .. call_observer.format_field("is_of_output", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_of_output)))
 end
 function walks.Recording(value, visitor)
 	--: is(value, sound_devices.Recording)
@@ -300,19 +300,19 @@ function kinds.SoundDevices(watcher)
 		local kept = {} --: is(kept, List(sound_devices.SoundDevices))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list_outputs = call_observer.wrap_async_function(own_list_outputs, call_observer.list(kinds.SoundDevice(watcher)), watcher.began, function(result)
+			list_outputs = call_observer.wrap_async_function(own_list_outputs, call_observer.create_list_wrapper(kinds.SoundDevice(watcher)), watcher.began, function(result)
 				local call = { does = "sound_devices.SoundDevices.list_outputs", on = on(), result = result } --: is(call, SoundDevices_list_outputs)
 				return call
 			end),
-			list_inputs = call_observer.wrap_async_function(own_list_inputs, call_observer.list(kinds.SoundDevice(watcher)), watcher.began, function(result)
+			list_inputs = call_observer.wrap_async_function(own_list_inputs, call_observer.create_list_wrapper(kinds.SoundDevice(watcher)), watcher.began, function(result)
 				local call = { does = "sound_devices.SoundDevices.list_inputs", on = on(), result = result } --: is(call, SoundDevices_list_inputs)
 				return call
 			end),
-			list_playing = call_observer.wrap_async_function(own_list_playing, call_observer.list(kinds.Playing(watcher)), watcher.began, function(result)
+			list_playing = call_observer.wrap_async_function(own_list_playing, call_observer.create_list_wrapper(kinds.Playing(watcher)), watcher.began, function(result)
 				local call = { does = "sound_devices.SoundDevices.list_playing", on = on(), result = result } --: is(call, SoundDevices_list_playing)
 				return call
 			end),
-			list_recording = call_observer.wrap_async_function(own_list_recording, call_observer.with_losses(call_observer.list(kinds.Recording(watcher))), watcher.began, function(result)
+			list_recording = call_observer.wrap_async_function(own_list_recording, call_observer.create_data_losses_wrapper(call_observer.create_list_wrapper(kinds.Recording(watcher))), watcher.began, function(result)
 				local call = { does = "sound_devices.SoundDevices.list_recording", on = on(), result = result } --: is(call, SoundDevices_list_recording)
 				return call
 			end),
@@ -412,7 +412,7 @@ function M.visit(call, visitor)
 		call_observer.walk_result(call_observer.walk_list(walks.Playing))(call.result, visitor)
 	elseif call.does == "sound_devices.SoundDevices.list_recording" then
 		walks.SoundDevices(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_losses(call_observer.walk_list(walks.Recording)))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_with_data_losses(call_observer.walk_list(walks.Recording)))(call.result, visitor)
 	else
 		walks.SoundDevices(call.on, visitor)
 	end
@@ -422,29 +422,29 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "sound_devices.Plug.choose" then
-		return texts.Plug(call.on) .. ": choose()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Plug(call.on) .. ": choose()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "sound_devices.Levels.find_level" then
-		return texts.Levels(call.on) .. ": find_level()" .. call_observer.result_text(texts.Level)(call.result)
+		return texts.Levels(call.on) .. ": find_level()" .. call_observer.create_result_formatter(texts.Level)(call.result)
 	elseif call.does == "sound_devices.Levels.change_volume" then
-		return texts.Levels(call.on) .. ": change_volume(" .. call_observer.number_text(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Levels(call.on) .. ": change_volume(" .. call_observer.text_from_number(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "sound_devices.Levels.change_is_muted" then
-		return texts.Levels(call.on) .. ": change_is_muted(" .. call_observer.boolean_text(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Levels(call.on) .. ": change_is_muted(" .. call_observer.text_from_boolean(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "sound_devices.SoundDevice.make_usual" then
-		return texts.SoundDevice(call.on) .. ": make_usual()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.SoundDevice(call.on) .. ": make_usual()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "sound_devices.Playing.move_to" then
-		return texts.Playing(call.on) .. ": move_to(" .. texts.SoundDevice(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Playing(call.on) .. ": move_to(" .. texts.SoundDevice(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "sound_devices.Recording.stop" then
-		return texts.Recording(call.on) .. ": stop()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Recording(call.on) .. ": stop()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "sound_devices.SoundDevices.list_outputs" then
-		return texts.SoundDevices(call.on) .. ": list_outputs()" .. call_observer.result_text(call_observer.list_text(texts.SoundDevice))(call.result)
+		return texts.SoundDevices(call.on) .. ": list_outputs()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.SoundDevice))(call.result)
 	elseif call.does == "sound_devices.SoundDevices.list_inputs" then
-		return texts.SoundDevices(call.on) .. ": list_inputs()" .. call_observer.result_text(call_observer.list_text(texts.SoundDevice))(call.result)
+		return texts.SoundDevices(call.on) .. ": list_inputs()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.SoundDevice))(call.result)
 	elseif call.does == "sound_devices.SoundDevices.list_playing" then
-		return texts.SoundDevices(call.on) .. ": list_playing()" .. call_observer.result_text(call_observer.list_text(texts.Playing))(call.result)
+		return texts.SoundDevices(call.on) .. ": list_playing()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Playing))(call.result)
 	elseif call.does == "sound_devices.SoundDevices.list_recording" then
-		return texts.SoundDevices(call.on) .. ": list_recording()" .. call_observer.result_text(call_observer.losses_text(call_observer.list_text(texts.Recording)))(call.result)
+		return texts.SoundDevices(call.on) .. ": list_recording()" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(call_observer.create_list_formatter(texts.Recording)))(call.result)
 	else
-		return texts.SoundDevices(call.on) .. ": follow()" .. call_observer.heard_text(texts.SomethingChanged)(call.heard)
+		return texts.SoundDevices(call.on) .. ": follow()" .. call_observer.create_subscription_event_formatter(texts.SomethingChanged)(call.heard)
 	end
 end
 

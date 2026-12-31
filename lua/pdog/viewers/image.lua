@@ -37,7 +37,7 @@ local seens = require("pdog.theme")
 local shown = require("ui.window_renderer")
 local steps = require("image.mipmap_tiles")
 local timers = require("ui.timer")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
 --: local Json = json.Json
@@ -84,8 +84,8 @@ return function(o)
 					--: is(value, Optional(Json))
 					--: returns(pictures.ImageRectangle)
 					local worked, part = pcall(function()
-						local f = values.fields(value)
-						local x, y, w, h = math.floor(values.number(f.x)), math.floor(values.number(f.y)), math.floor(values.number(f.width)), math.floor(values.number(f.height))
+						local f = values.expect_fields(value)
+						local x, y, w, h = math.floor(values.expect_number(f.x)), math.floor(values.expect_number(f.y)), math.floor(values.expect_number(f.width)), math.floor(values.expect_number(f.height))
 						if x < 0 or y < 0 or w < 1 or h < 1 or x + w > whole.width or y + h > whole.height then return whole end
 						local out = { x = x, y = y, width = w, height = h } --: is(out, pictures.ImageRectangle)
 						return out
@@ -97,10 +97,10 @@ return function(o)
 					--: is(value, Optional(Json))
 					--: returns(Optional(Json))
 					local worked, step = pcall(function()
-						local f = values.fields(value)
+						local f = values.expect_fields(value)
 						-- The file has a different picture now.
-						if values.number(f.of_width) ~= whole.width or values.number(f.of_height) ~= whole.height then return nil end
-						return values.items(f.steps)[1]
+						if values.expect_number(f.of_width) ~= whole.width or values.expect_number(f.of_height) ~= whole.height then return nil end
+						return values.expect_items(f.steps)[1]
 					end)
 					if not worked then step = nil end
 					-- Earlier versions of the program stored the part directly.
@@ -118,7 +118,7 @@ return function(o)
 				--: is(measure, drawings.Measure)
 				-- What is drawn over it (drawings.drawing).
 				local is_read, saved_shapes = pcall(function()
-					local f = values.fields(around.saved_state)
+					local f = values.expect_fields(around.saved_state)
 					return f.items and drawings.items_of(f.items) or drawings.of_shapes(f.shapes, measure)
 				end)
 				local shapes = is_read and saved_shapes or {} --: is(shapes, List(boards.Item))
@@ -216,13 +216,13 @@ return function(o)
 				local function again(data)
 					--: is(data, Json)
 					--: returns(way.Change)
-					local f = values.fields(data)
+					local f = values.expect_fields(data)
 					local edit, own = f.edit, nil --: is(own, Optional(drawings.Change))
 					if f.edits then
-						local both = values.fields(f.edits)
+						local both = values.expect_fields(f.edits)
 						own = { redo_edits = drawings.edits_of(both.forth), undo_edits = drawings.edits_of(both.back) }
 					elseif edit then own = drawings.of_change(edit, measure) end
-					return change_of(values.text(f.text), part_of(f.before), part_of(f.after), own)
+					return change_of(values.expect_text(f.text), part_of(f.before), part_of(f.after), own)
 				end
 				-- The part that is to be left of the file's next content.
 				local next_part = nil --: is(next_part, Optional(pictures.ImageRectangle))
@@ -403,7 +403,7 @@ return function(o)
 					plane:fit("all")
 				end
 				local tools, ask, draw = { crops }, around.ask_text, o.draw --: is(tools, List(way.Tool))
-				local worked, drawn = pcall(function() return values.fields(around.saved_state).drawing end)
+				local worked, drawn = pcall(function() return values.expect_fields(around.saved_state).drawing end)
 				if not worked then drawn = nil end
 				local drawing = draw and on_picture.new({ palette = draw.palette, new_id = draw.new_id, style = style, plane = plane, origin = function()
 					local now = visible()
@@ -623,15 +623,15 @@ return function(o)
 							return list
 						end
 						local add_to, save_as = around.add_to, around.save_as
-						local place = places.param(function(given)
+						local place = places.create_parameter(function(given)
 							local how, name = picture_formats.read(given.format), around.resource.name
 							local ending = how and picture_formats.find_file_extension(false, how.format)
 							return ending and (name:match("^(.+)%.[^.]+$") or name) .. "." .. ending or name
 						end)
 						local function save_to(given, context, moves)
-							--: is(given, invoking.Args); is(context, invoking.Context); is(moves, Boolean)
+							--: is(given, invoking.ActionArguments); is(context, invoking.ActionContext); is(moves, Boolean)
 							--: returns()
-							local folder, written = places.read(given.to)
+							local folder, written = places.location_from_json(given.to)
 							if not folder or not written then return context.finish() end
 							local name = written
 							local how = picture_formats.read(given.format) or picture_formats.by_name(name, picture.formats())

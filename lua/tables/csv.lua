@@ -525,7 +525,7 @@ function M.calculate_text_edits(tools, content, options, changes, told)
 	end
 	local function go()
 		--: returns()
-		if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+		if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 		local slice = at + PIECE
 		while at <= #content and at < slice do
 			local following = next_row(content, separator, at, true)

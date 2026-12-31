@@ -17,7 +17,7 @@ local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local programs = dofile(ROOT .. "/lua/script_host.lua")(ROOT, modules)
 local sources = modules.load(ROOT .. "/lua/built_from_source/pinned_downloads.lua")()(programs)
 local platforms = modules.load(ROOT .. "/lua/built_from_source/build_platforms.lua")()(programs)
-local must, read, write, make_dirs, remove_all = programs.must, programs.read, programs.write, programs.make_dirs, programs.remove_all
+local must, read, write, make_dirs, remove_all = programs.run_or_fail, programs.read, programs.write, programs.make_dirs, programs.remove_all
 local headers = programs.root .. "/data/c"
 
 local host = platforms.host()
@@ -25,7 +25,7 @@ local target = arg[2] or host
 local is_windows = target:find("^windows%-") ~= nil
 -- What compiles and links, each a list of words; what strips and archives. work: the folder for all that is only there meanwhile
 local cc, cxx, strip, cross, out, work
-local jobs = programs.get("JOBS") or ("%d"):format(programs.processors())
+local jobs = programs.get_environment_variable("JOBS") or ("%d"):format(programs.count_processors())
 
 -- One list of what these are: words, or lists of them.
 local function joined(...)
@@ -42,13 +42,13 @@ local function words(text)
 end
 -- The paths of the files in a folder whose names fit, sorted by bytes
 local function paths(folder, pattern)
-	local all = programs.names(folder, pattern)
+	local all = programs.list_names(folder, pattern)
 	for index, name in ipairs(all) do all[index] = folder .. "/" .. name end
 	if #all == 0 then programs.fail("nothing in " .. folder .. " fits " .. pattern) end
 	return all
 end
 -- What a build says goes to the standard error, as what this prints is for whoever starts it.
-local function loud(folder) return { at = folder, output = "error" } end
+local function loud(folder) return { working_directory = folder, output = "error" } end
 
 -- Makes a library whose soname is its file name. compiler: cc or cxx
 local function shared(compiler, name, at, ...)
@@ -63,10 +63,10 @@ local function shared(compiler, name, at, ...)
 		end
 		local file = out .. "/" .. name:gsub("^lib", ""):gsub("%.so$", "") .. ".dll"
 		must(joined(compiler, "-shared", "-O2", "-o", file, kept, "-nodefaultlibs", "-Wl,--start-group", "-lmingw32", "-lgcc", "-lmingwex", "-lmsvcrt", "-ladvapi32", "-luser32",
-			"-lkernel32", "-lbcrypt", "-lws2_32", "-lcrypt32", "-Wl,--end-group"), { at = at })
+			"-lkernel32", "-lbcrypt", "-lws2_32", "-lcrypt32", "-Wl,--end-group"), { working_directory = at })
 		return
 	end
-	must(joined(compiler, "-shared", "-fPIC", "-O2", "-Wl,-soname," .. name, "-o", out .. "/" .. name, all), { at = at })
+	must(joined(compiler, "-shared", "-fPIC", "-O2", "-Wl,-soname," .. name, "-o", out .. "/" .. name, all), { working_directory = at })
 end
 
 local build = {}
@@ -90,7 +90,7 @@ end
 -- lies next to the array.
 local function build_box(name, letter)
 	local source = sources.fetch(name, work)
-	local files = programs.names(source .. "/src", "%.c$")
+	local files = programs.list_names(source .. "/src", "%.c$")
 	for index, file in ipairs(files) do files[index] = "src/" .. file end
 	shared(cc, "lib" .. name .. ".so", source, "-std=gnu17", "-ffp-contract=off", "-fvisibility=hidden", "-DNDEBUG", "-DB" .. letter .. "_ENABLE_ASSERT",
 		"-D" .. name:upper() .. '_EXPORT=__attribute__((visibility("default")))', "-Iinclude", "-Isrc", "-Wl,-z,defs", files, "-lm")
@@ -112,7 +112,7 @@ local function make_ffmpeg(library, exported, flags, dav1d_options, options)
 	remove_all(prefix)
 	make_dirs(prefix .. "/include")
 	make_dirs(prefix .. "/lib")
-	must(joined(cc, "-c", "-fPIC", "-O2", words("adler32.c crc32.c inffast.c inflate.c inftrees.c compress.c deflate.c trees.c uncompr.c zutil.c")), { at = zlib })
+	must(joined(cc, "-c", "-fPIC", "-O2", words("adler32.c crc32.c inffast.c inflate.c inftrees.c compress.c deflate.c trees.c uncompr.c zutil.c")), { working_directory = zlib })
 	local ar, cross_options = "ar", {}
 	if is_windows then
 		ar = cross .. "ar"
@@ -134,19 +134,19 @@ local function make_ffmpeg(library, exported, flags, dav1d_options, options)
 		write(work .. "/cross", ("[binaries]\nc = [%s]\nar = 'llvm-ar'\nstrip = 'llvm-strip'\n[built-in options]\nc_link_args = ['-fuse-ld=lld', '-static-libgcc']\n[host_machine]\nsystem = 'linux'\ncpu_family = '%s'\ncpu = '%s'\nendian = 'little'\n")
 			:format(table.concat(only_compiler, ", "), arch, arch))
 	end
-	local objects = programs.names(zlib, "%.o$")
+	local objects = programs.list_names(zlib, "%.o$")
 	for index, name in ipairs(objects) do objects[index] = "./" .. name end
-	must(joined(ar, "rcs", prefix .. "/lib/libz.a", objects), { at = zlib })
+	must(joined(ar, "rcs", prefix .. "/lib/libz.a", objects), { working_directory = zlib })
 	for _, name in ipairs({ "zlib.h", "zconf.h" }) do programs.copy(zlib .. "/" .. name, prefix .. "/include/" .. name) end
 	remove_all(dav1d .. "/build")
 	must(joined("meson", "setup", "build", "--prefix=" .. prefix, "--libdir=lib", "--buildtype=release", "--default-library=static", "-Denable_tools=false", "-Denable_tests=false",
 		dav1d_options, #cross_options > 0 and "--cross-file=" .. work .. "/cross" or {}), loud(dav1d))
 	must({ "ninja", "-j", jobs, "-C", "build", "install" }, loud(dav1d))
-	must({ "patch", "-p1" }, { at = ffmpeg, output = "error", input = read(headers .. "/ffmpeg/source/ffmpeg.patch") })
+	must({ "patch", "-p1" }, { working_directory = ffmpeg, output = "error", input = read(headers .. "/ffmpeg/source/ffmpeg.patch") })
 	must(joined("./configure", "--cc=" .. table.concat(cc, " "), "--ar=" .. ar, "--arch=" .. arch, cross_options,
 		"--pkg-config=pkg-config", "--extra-cflags=-I" .. prefix .. "/include" .. flags, "--extra-ldflags=-L" .. prefix .. "/lib",
 		"--disable-autodetect", "--disable-programs", "--disable-doc", "--disable-debug", "--enable-pic", "--disable-avdevice", options),
-		{ at = ffmpeg, output = "error", set = { PKG_CONFIG_LIBDIR = prefix .. "/lib/pkgconfig" } })
+		{ working_directory = ffmpeg, output = "error", environment_changes = { PKG_CONFIG_LIBDIR = prefix .. "/lib/pkgconfig" } })
 	-- FFmpeg keeps its options in the library, and with them the name of this temporary folder. Without it, the same compiler makes the same bytes each time.
 	write(ffmpeg .. "/config.h", (read(ffmpeg .. "/config.h"):gsub(work:gsub("%p", "%%%0"), ".")))
 	must({ "make", "-j", jobs }, loud(ffmpeg))
@@ -155,11 +155,11 @@ local function make_ffmpeg(library, exported, flags, dav1d_options, options)
 	local ends
 	if is_windows then
 		-- The linker takes no such list for Windows, but one of all names, with those that aren't functions marked.
-		must(joined(cc, "-c", "-O2", "-I.", "-I" .. headers .. "/ffmpeg", "-o", work .. "/comb.o", headers .. "/ffmpeg/source/comb.c"), { at = ffmpeg })
+		must(joined(cc, "-c", "-O2", "-I.", "-I" .. headers .. "/ffmpeg", "-o", work .. "/comb.o", headers .. "/ffmpeg/source/comb.c"), { working_directory = ffmpeg })
 		local archives = {}
-		for _, folder in ipairs(programs.names(ffmpeg, "^lib")) do
+		for _, folder in ipairs(programs.list_names(ffmpeg, "^lib")) do
 			if programs.files.find_file_type(ffmpeg .. "/" .. folder) == "dir" then
-				for _, name in ipairs(programs.names(ffmpeg .. "/" .. folder, "^lib.*%.a$")) do archives[#archives + 1] = folder .. "/" .. name end
+				for _, name in ipairs(programs.list_names(ffmpeg .. "/" .. folder, "^lib.*%.a$")) do archives[#archives + 1] = folder .. "/" .. name end
 			end
 		end
 		local function is_exported(name)
@@ -167,7 +167,7 @@ local function make_ffmpeg(library, exported, flags, dav1d_options, options)
 			return false
 		end
 		-- What it doesn't know in an archive is no reason to stop.
-		local _, listed = programs.run(joined(cross .. "nm", "-g", "--defined-only", work .. "/comb.o", archives), { at = ffmpeg, output = "text", said = { work .. "/nm" } })
+		local _, listed = programs.run(joined(cross .. "nm", "-g", "--defined-only", work .. "/comb.o", archives), { working_directory = ffmpeg, output = "text", stderr = { work .. "/nm" } })
 		local seen, names = {}, {}
 		for kind, name in listed:gmatch("%f[^\n%z]%x+ ([TDRB]) ([%w_]+)%f[\r\n%z]") do
 			local line = name .. (kind == "T" and "" or " DATA")
@@ -242,8 +242,8 @@ end
 -- Starts `command` with `most` of the files at a time, as many at once as JOBS says.
 local function compile_all(command, most, all, at)
 	local list = {}
-	for first = 1, #all, most do list[#list + 1] = { words = joined(command, { unpack(all, first, math.min(first + most - 1, #all)) }), how = { at = at } } end
-	if not programs.each(list, tonumber(jobs)) then programs.fail(command[1] .. " failed") end
+	for first = 1, #all, most do list[#list + 1] = { command = joined(command, { unpack(all, first, math.min(first + most - 1, #all)) }), options = { working_directory = at } } end
+	if not programs.run_all(list, tonumber(jobs)) then programs.fail(command[1] .. " failed") end
 end
 
 -- libwebp, libavif and libaom behind write.c, whose functions are all that is exported: it writes WebP, AVIF and GIF (docs/converting.md, section 7). It isn't
@@ -265,13 +265,13 @@ function build.write()
 		end
 	end
 	compile_all(joined(cc, "-c", flags, "-I" .. libwebp, "-DWEBP_HAVE_SSE41", "-DWEBP_HAVE_AVX2"), 8, usual, webp)
-	must(joined(cc, "-c", flags, "-msse4.1", "-I" .. libwebp, paths(libwebp .. "/src/dsp", "_sse41%.c$")), { at = webp })
-	must(joined(cc, "-c", flags, "-mavx2", "-I" .. libwebp, paths(libwebp .. "/src/dsp", "_avx2%.c$")), { at = webp })
+	must(joined(cc, "-c", flags, "-msse4.1", "-I" .. libwebp, paths(libwebp .. "/src/dsp", "_sse41%.c$")), { working_directory = webp })
+	must(joined(cc, "-c", flags, "-mavx2", "-I" .. libwebp, paths(libwebp .. "/src/dsp", "_avx2%.c$")), { working_directory = webp })
 	-- In the environment, as libaom keeps the options that cmake is given in the library.
 	must({ "cmake", libaom, "-DCMAKE_BUILD_TYPE=Release",
 		"-DCONFIG_PIC=1", "-DENABLE_NASM=1", "-DCONFIG_AV1_DECODER=0", "-DCONFIG_AV1_HIGHBITDEPTH=0", "-DCONFIG_MULTITHREAD=0", "-DCONFIG_WEBM_IO=0",
 		"-DCONFIG_LIBYUV=0", "-DCONFIG_DENOISE=0", "-DENABLE_DOCS=0", "-DENABLE_EXAMPLES=0", "-DENABLE_TESTS=0", "-DENABLE_TOOLS=0" },
-		{ at = aom, output = "error", set = { CFLAGS = "-fvisibility=hidden -ffunction-sections -fdata-sections -ffile-prefix-map=" .. work .. "=." } })
+		{ working_directory = aom, output = "error", environment_changes = { CFLAGS = "-fvisibility=hidden -ffunction-sections -fdata-sections -ffile-prefix-map=" .. work .. "=." } })
 	must({ "make", "-j", jobs, "aom" }, loud(aom))
 	local without_codecs = {}
 	for _, path in ipairs(paths(libavif .. "/src", "%.c$")) do
@@ -281,7 +281,7 @@ function build.write()
 	compile_all(joined(cc, "-c", flags, "-I" .. libavif .. "/include", "-I" .. libavif, "-I" .. libavif .. "/third_party/libyuv/include",
 		"-I" .. libaom, "-I" .. aom, "-DAVIF_CODEC_AOM=1", "-DAVIF_CODEC_AOM_ENCODE=1"), 4, without_codecs, avif)
 	-- The part of libyuv that libavif has in it, for scaling, which it refers to.
-	must(joined(cc, "-c", flags, "-I" .. libavif .. "/third_party/libyuv/include", paths(libavif .. "/third_party/libyuv/source", "%.c$")), { at = yuv })
+	must(joined(cc, "-c", flags, "-I" .. libavif .. "/third_party/libyuv/include", paths(libavif .. "/third_party/libyuv/source", "%.c$")), { working_directory = yuv })
 	write(work .. "/public", "{ global: write_*; local: *; };\n")
 	-- -s: as for FFmpeg.
 	shared(cc, "libwrite.so", yuv, "-Wl,-s", "-Wl,--gc-sections", "-Wl,-Bsymbolic", "-Wl,-z,defs", "-Wl,--version-script=" .. work .. "/public", "-fvisibility=hidden",
@@ -298,7 +298,7 @@ function build.colors()
 		-- Its expressions are POSIX', which Windows' C library doesn't have, so musl's are in it. It takes one byte for one letter, as musl does it in Lua's locale.
 		local musl, regex = sources.fetch("musl", work), work .. "/regex"
 		make_dirs(regex)
-		for _, name in ipairs(programs.names(musl .. "/src/regex", "%.[ch]$")) do programs.copy(musl .. "/src/regex/" .. name, regex .. "/" .. name) end
+		for _, name in ipairs(programs.list_names(musl .. "/src/regex", "%.[ch]$")) do programs.copy(musl .. "/src/regex/" .. name, regex .. "/" .. name) end
 		local head = {}
 		for line in read(musl .. "/include/regex.h"):gmatch("[^\n]*\n") do
 			if not line:find("#include <features.h>", 1, true) then head[#head + 1] = line:gsub("#include <bits.alltypes%.h>", "#include <stddef.h>\ntypedef ptrdiff_t regoff_t;") end
@@ -392,7 +392,7 @@ programs.main("native.lua", function()
 	if #libraries == 0 then libraries = words(is_windows and "win shut harfbuzz ffmpeg sqlite tls colors" or "zlib harfbuzz box3d ffmpeg ffmpeg_small sqlite tls colors languages") end
 	for _, library in ipairs(libraries) do if not build[library] then programs.fail("there is no library " .. library) end end
 	out = platforms.folder(arg[1])
-	programs.temporary(function(folder)
+	programs.with_temporary_folder(function(folder)
 		work = folder
 		if target == host and host:find("^linux%-") then
 			cc, cxx, strip = { "cc" }, { "c++", "-static-libgcc", "-static-libstdc++" }, "strip"
@@ -401,7 +401,7 @@ programs.main("native.lua", function()
 			local flags = { "--target=" .. arch .. "-alpine-linux-musl", "--sysroot=" .. platforms.sysroot(arch, work, { "musl-dev", "gcc", "g++" }), "-fuse-ld=lld", "-static-libgcc" }
 			cc, cxx, strip = joined("clang", flags), joined("clang++", flags, "-static-libstdc++"), "llvm-strip"
 		elseif target == "windows-x86_64" then
-			cross = programs.get("CROSS") or "x86_64-w64-mingw32-"
+			cross = programs.get_environment_variable("CROSS") or "x86_64-w64-mingw32-"
 			cc, cxx, strip = { cross .. "gcc" }, { cross .. "g++" }, cross .. "strip"
 		else
 			programs.fail("unsupported target " .. target)
@@ -411,7 +411,7 @@ programs.main("native.lua", function()
 			build[library]()
 		end
 		for _, ending in ipairs({ "%.so$", "%.dll$" }) do
-			for _, name in ipairs(programs.names(out, ending)) do must(joined(strip, ending == "%.so$" and "-S" or {}, out .. "/" .. name)) end
+			for _, name in ipairs(programs.list_names(out, ending)) do must(joined(strip, ending == "%.so$" and "-S" or {}, out .. "/" .. name)) end
 		end
 	end)
 end)

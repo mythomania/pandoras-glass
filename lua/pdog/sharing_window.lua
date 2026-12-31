@@ -3,7 +3,7 @@
 --   sharing_window.open(options, path) -> nil, or why there's no window. options:
 --     sharing: pdog.sharing's. shown(path): as displayed. is_folder(path). has_home(path): whether the user's home folder is that, or in it. open_settings(): the file with the settings, for all that isn't in this window
 local bindings = require("ui.input_bindings")
-local connecting = require("web.device_link")
+local connecting = require("web.device_connection_view")
 local controls = require("ui.control")
 local declared = require("data.declared")
 local declared_settings = require("pdog.settings_schema")
@@ -48,7 +48,7 @@ function M.open(o, path)
 	local sharing, kept, name = o.sharing, keeping.new(nil), path:match("([^/]+)/*$") or path
 	-- What a link was made for, so that it's replaced by another when that changes.
 	local base, view, made_for, trouble, opened, is_over, can_change = nil, nil, nil, nil, nil, false, false
-	--: is(base, Optional(String)); is(view, Optional(connecting.Connecting)); is(made_for, Optional(String)); is(trouble, Optional(String)); is(opened, Optional(ui_windows.WindowContentHandle))
+	--: is(base, Optional(String)); is(view, Optional(connecting.DeviceConnectionView)); is(made_for, Optional(String)); is(trouble, Optional(String)); is(opened, Optional(ui_windows.WindowContentHandle))
 	local noted = sharing.changes
 	local function change(with)
 		--: is(with, Function({ declared_settings.Sharing }, { declared.Change }))
@@ -58,7 +58,7 @@ function M.open(o, path)
 	end
 	local function view_now(bases)
 		--: is(bases, List(String))
-		--: returns(Optional(connecting.Connecting))
+		--: returns(Optional(connecting.DeviceConnectionView))
 		local handing = sharing.handing()
 		if not handing then return nil end
 		local at = bases[1] or ""
@@ -66,16 +66,16 @@ function M.open(o, path)
 		base = at
 		local settings, whole = sharing.settings(), name .. (o.is_folder(path) and "” and everything in it" or "”")
 		local changes = sharings.may_change(settings, sharings.serialize_share_grant(path, can_change), sharings.is_private(at))
-		local own = handing.cookie .. tostring(handing) .. " " .. at .. (can_change and " change" or "")
+		local own = handing.cookie_name .. tostring(handing) .. " " .. at .. (can_change and " change" or "")
 		if made_for ~= own then
 			made_for = own
-			view = connecting.new({ hosted_site = handing, invite = function() return handing:invite(sharings.serialize_share_grant(path, can_change), at) end, describe_access = function(device)
+			view = connecting.new({ hosted_site = handing, create_custom_invitation_link = function() return handing:create_invitation_link(sharings.serialize_share_grant(path, can_change), at) end, describe_access = function(device)
 				local gives = device.granted_access or ""
 				local its = sharings.path_from_share_grant(gives)
 				if not its then return "Nothing" end
 				local now = sharing.settings()
-				return o.shown(its) .. (sharings.may_change(now, gives, device.is_private) and ", can view and change it" or sharings.wants_change(gives) and ", can only view it (connection not encrypted)" or ", can only view it")
-			end, access_description = changes and ("The device can view and change “%s: save, add, rename, move and trash files."):format(whole) or ("The device can view “%s. It can't change anything."):format(whole), copy = function(text) o.windows:copy(text) end, timers = kept:timers(), memory = o.memory })
+				return o.shown(its) .. (sharings.may_change(now, gives, device.is_connection_private) and ", can view and change it" or sharings.wants_change(gives) and ", can only view it (connection not encrypted)" or ", can only view it")
+			end, access_description = changes and ("The device can view and change “%s: save, add, rename, move and trash files."):format(whole) or ("The device can view “%s. It can't change anything."):format(whole), copy_to_clipboard = function(text) o.windows:copy(text) end, timers = kept:timers(), memory = o.memory })
 		end
 		return view
 	end
@@ -107,7 +107,7 @@ function M.open(o, path)
 		local problem = trouble or sharing.problem()
 		if problem then children[#children + 1] = { discriminator = "text", key = "problem", text = problem, live = "alert" } end
 		local handing = sharing.handing()
-		for i, one in ipairs(handing and handing.troubles or {}) do children[#children + 1] = { discriminator = "text", key = "trouble " .. i, text = one } end
+		for i, one in ipairs(handing and handing.error_messages or {}) do children[#children + 1] = { discriminator = "text", key = "trouble " .. i, text = one } end
 		children[#children + 1] = { discriminator = "group", key = "switch", style_rule = look.actions, children = {
 			{ discriminator = "button", key = "on", style_rule = look.button, text = settings.is_on and "Turn off sharing" or "Turn on sharing", press = function() change(function(own) return own.enabled.create_change(not own.enabled.value) end) end },
 			{ discriminator = "button", key = "settings", style_rule = look.button, text = "Settings file", press = o.open_settings },
@@ -168,7 +168,7 @@ function M.open(o, path)
 		wrap_in_border = edged(function()
 			local seen = o.seen()
 			return seen.line, seen.corner_radii_px.window
-		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, ui_state = kept, page = page, pictures = function(which) return view and view:picture(which) end }),
+		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, ui_state = kept, page = page, pictures = function(which) return view and view:get_image(which) end }),
 		create_extension = function()
 			return { event = function(e)
 				if e.discriminator ~= "key" then return false end

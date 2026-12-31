@@ -994,7 +994,7 @@ function Screen:system(content)
 		local where, data = rest:match("^([^;]*);(.*)$")
 		-- Who asks what is in the clipboard gets no answer at all.
 		if where and data and data ~= "?" then
-			self:tell({ discriminator = "wants to copy", text = hash.from_base64(data), is_selection = where:find("^[ps]") ~= nil })
+			self:tell({ discriminator = "wants to copy", text = hash.bytes_from_base64(data), is_selection = where:find("^[ps]") ~= nil })
 		end
 	elseif number == "133" then
 		self:mark(rest)

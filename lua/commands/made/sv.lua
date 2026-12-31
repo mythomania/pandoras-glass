@@ -2,11 +2,11 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
---: OfSv = { is = "sv", words = List(String), places = List(Place) }
+--: OfSv = { is = "sv", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSv, words.Argument)
 do
 	local command = {}
@@ -14,19 +14,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSv)
-		return { is = "sv", words = list, places = places }
+		return { is = "sv", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSv))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sv", {  }, list)
+		return words.create_call("sv", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSv)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSv)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.v()
 		--: returns(OfSv)
@@ -45,7 +45,7 @@ do
 	function command.w(value)
 		--: is(value, String)
 		--: returns(OfSv)
-		return made({ "-w", words.text(value) }, {  })
+		return made({ "-w", words.checked_text(value) }, {  })
 	end
 	M.itself = command
 end

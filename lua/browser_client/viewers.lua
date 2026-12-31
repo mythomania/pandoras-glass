@@ -60,7 +60,7 @@ local seens = require("pdog.theme")
 
 local M = {}
 
---: Options = { browser = browsers.Window, parts = in_page.Parts, side = carried.Endpoint, buffers = Function({}, { asking.Buffers }), reach = reaching.ResourceClient, file_of = Function({ thing.Resource }, { files.File }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Theme }), blank = paints.Image, can_change = Boolean, has_models = Boolean, linked = Function({ String, String }, { Optional(String) }), view_of = Function({ String }, { Optional(String) }), types = described.Types, now_ms = Function({}, { Number }), log = Function({ String }, {}),
+--: Options = { browser = browsers.Window, parts = in_page.Parts, side = carried.Endpoint, buffers = Function({}, { asking.Buffers }), reach = reaching.ResourceClient, file_of = Function({ thing.Resource }, { files.File }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Theme }), blank = paints.Image, can_change = Boolean, has_models = Boolean, linked = Function({ String, String }, { Optional(String) }), view_of = Function({ String }, { Optional(String) }), types = described.TypeDescriptions, now_ms = Function({}, { Number }), log = Function({ String }, {}),
 --:   sound = playing_here.Sound }
 
 -- What the computer has under this name, for all who ask for it, once it's there.
@@ -69,7 +69,7 @@ local function coming(name, kind, side, log)
 	--: is(name, String); is(kind, carried.JsonCodec(T))
 	--: returns(Function({ Function({ T }, {}) }, {}))
 	local there, waiting = nil, {} --: is(there, Optional(T)); is(waiting, List(Function({ T }, {})))
-	carried.ask(side, name, "", "reads", nil, kind, function(found)
+	carried.call_remote_method(side, name, "", "reads", nil, kind, function(found)
 		if found.discriminator ~= "done" then return log(name .. ": " .. results.error_message_from_result(found)) end
 		there = found.value
 		for _, told in ipairs(waiting) do told(found.value) end
@@ -88,7 +88,7 @@ function M.new(o, told)
 		local steps = results.create_operation_sequence()
 		colors(function(there)
 			--: is(there, text_colors.TextColors)
-			if not steps.is_stopped() then steps.set_current_operation(there.read(what, told)) end
+			if not steps.is_canceled() then steps.set_current_operation(there.read(what, told)) end
 		end)
 		return steps.operation
 	end
@@ -98,7 +98,7 @@ function M.new(o, told)
 		local steps = results.create_operation_sequence()
 		return { change = function() end, ask = function(_, _, told)
 			colors(function(there)
-				if steps.is_stopped() then return end
+				if steps.is_canceled() then return end
 				--: is(there, text_colors.TextColors)
 				steps.set_current_operation(there.outline({ language = language, host_language = nil, text = read(math.huge) or "" }, function(result)
 					if result.discriminator ~= "done" then
@@ -120,12 +120,12 @@ function M.new(o, told)
 		local function now() return seen("data", around.get_address()) end
 		parts.help_with(field, { name = around.resource.name, wants = function() return now().help end, colors = function() return now().panel end, ask = function(act)
 			local steps = results.create_operation_sequence()
-			helping(function(there) if not steps.is_stopped() then steps.set_current_operation(act(there)) end end)
+			helping(function(there) if not steps.is_canceled() then steps.set_current_operation(act(there)) end end)
 			return steps.operation
 		end })
 	end
 
-	carried.ask(side, "tiles", "", "reads", nil, tiles_codec.Tiles(side), function(found)
+	carried.call_remote_method(side, "tiles", "", "reads", nil, tiles_codec.Tiles(side), function(found)
 		if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
 		local ways = {} --: is(ways, List(way.Viewer))
 		local folder_kind, checkers = folder_codec.Folder(side), {} --: is(checkers, Map(String, paints.Image))

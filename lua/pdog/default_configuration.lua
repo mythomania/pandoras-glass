@@ -8,7 +8,7 @@ local json = require("web.json")
 local list_kinds = require("pdog.list_types")
 local offered = require("pdog.available_actions")
 local texts = require("unicode.text_operations")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 
@@ -1193,7 +1193,7 @@ M.groups = {
 --: is(M.groups, List(offered.Group))
 
 -- The appearance that is usual for a color scheme or a type of file, as in the table `appearance` of settings.toml. What is usual otherwise is in pdog.settings_schema. In a folder, a click on empty space ends the selection, and things are dropped there.
-M.default_appearance = values.fields(json.read_any([[
+M.default_appearance = values.expect_fields(json.parse_surrogateescape([[
 {
 	"dark": { "colors": { "background": "#15171c", "text": "#e6e9ef", "secondary_text": "#b4bcc9", "border": "#3a404b", "accent": "#5b93f5", "danger": "#ff8a85" } },
 	"by_type": {

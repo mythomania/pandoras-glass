@@ -1,33 +1,32 @@
--- An action with arguments given beforehand, as one text: what the settings bind a key or a pointer input to, so that it runs the action with them and doesn't ask.
+-- An action with preset arguments, as text. The settings bind keys and pointer inputs to it, so that they run the action without asking.
 --
 --   set_property name=rating value=5
 --   set_property name="to read" value=""
 --
--- The action's id, then each argument as its name, "=" and its value: a word, or a text in double quotes, which can't contain one. Values are texts.
---
---   given.read(text) -> the id and the arguments; nil: it isn't written so. A text that is only an id has no arguments
-local invoking = require("actions.action")
+-- The action's id is followed by the arguments. A value is a word, or a text in double quotes that contains no double quote.
+local actions = require("actions.action")
 
 local M = {}
 
---: Given = { id = String, args = invoking.Args }
+--: BoundAction = { id = String, preset_arguments = actions.ActionArguments }
 
-function M.read(text)
+-- Returns the action, and whether the text has any arguments. Returns nil if the syntax is invalid. All values are strings.
+function M.parse(text)
 	--: is(text, String)
-	--: returns(Optional(Given), Optional(Boolean))
-	local id, at = text:match("^(%S+)()")
-	local args, has = {}, false --: is(args, invoking.Args)
-	if type(id) ~= "string" or type(at) ~= "number" then return nil end
-	while at <= #text do
-		local name, from = text:match("^%s+([%a_][%w_]*)=()", at)
-		if type(name) ~= "string" or type(from) ~= "number" then return nil end
-		local value, stop = text:match('^"([^"]*)"()', from)
-		if type(value) ~= "string" then value, stop = text:match("^([^%s\"]*)()", from) end
-		if type(value) ~= "string" or type(stop) ~= "number" then return nil end
-		args[name], has, at = value, true, stop
+	--: returns(Optional(BoundAction), Optional(Boolean))
+	local id, position = text:match("^(%S+)()")
+	local arguments, has_arguments = {}, false --: is(arguments, actions.ActionArguments)
+	if type(id) ~= "string" or type(position) ~= "number" then return nil end
+	while position <= #text do
+		local name, value_position = text:match("^%s+([%a_][%w_]*)=()", position)
+		if type(name) ~= "string" or type(value_position) ~= "number" then return nil end
+		local value, next_position = text:match('^"([^"]*)"()', value_position)
+		if type(value) ~= "string" then value, next_position = text:match("^([^%s\"]*)()", value_position) end
+		if type(value) ~= "string" or type(next_position) ~= "number" then return nil end
+		arguments[name], has_arguments, position = value, true, next_position
 	end
-	local own = { id = id, args = args } --: is(own, Given)
-	return own, has
+	local bound_action = { id = id, preset_arguments = arguments } --: is(bound_action, BoundAction)
+	return bound_action, has_arguments
 end
 
 return M

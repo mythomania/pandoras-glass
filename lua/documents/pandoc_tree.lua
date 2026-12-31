@@ -265,7 +265,7 @@ end
 function M.read(text)
 	--: is(text, String)
 	--: returns(Optional(Read), Optional(String))
-	local value, why = json.read(text, M.DEEPEST)
+	local value, why = json.parse(text, M.DEEPEST)
 	local top = fields(value)
 	if not top or not top.blocks then return nil, why or "this isn't what pandoc writes" end
 	local meta, names = fields(top.meta), {}
@@ -317,8 +317,8 @@ local function attributes(id, class, values)
 	--: returns(String)
 	local pairs_ = {}
 	--: is(pairs_, List(String))
-	for i, one in ipairs(values or {}) do pairs_[i] = "[" .. json.text(one[1] or "") .. "," .. json.text(one[2] or "") .. "]" end
-	return "[" .. json.text(id) .. ",[" .. (class and json.text(class) or "") .. "],[" .. table.concat(pairs_, ",") .. "]]"
+	for i, one in ipairs(values or {}) do pairs_[i] = "[" .. json.serialize_text(one[1] or "") .. "," .. json.serialize_text(one[2] or "") .. "]" end
+	return "[" .. json.serialize_text(id) .. ",[" .. (class and json.serialize_text(class) or "") .. "],[" .. table.concat(pairs_, ",") .. "]]"
 end
 
 local function inlines(text)
@@ -330,7 +330,7 @@ local function inlines(text)
 		local piece = text:match("^[^ \n\t]+", at) or text:match("^[ \t]+", at) or text:sub(at, at)
 		if piece == "\n" then out[#out + 1] = node("LineBreak")
 		elseif piece == " " then out[#out + 1] = node("Space")
-		else out[#out + 1] = node("Str", json.text(piece)) end
+		else out[#out + 1] = node("Str", json.serialize_text(piece)) end
 		at = at + #piece
 	end
 	return table.concat(out)
@@ -367,22 +367,22 @@ function M.write(blocks, title, lose)
 		local text = nesting.nested(block.text, block.marks, inlines, function(mark, under)
 			if mark.discriminator == "look" and mark.text_style == "highlighted" then return around("Span", attributes("", "mark"))
 			elseif mark.discriminator == "look" then return around(TAGS[mark.text_style] or "Emph")
-			elseif mark.discriminator == "code" then return { opening = "", closing = "", instead = node("Code", "[" .. attributes("") .. "," .. json.text(under) .. "]") }
+			elseif mark.discriminator == "code" then return { opening = "", closing = "", instead = node("Code", "[" .. attributes("") .. "," .. json.serialize_text(under) .. "]") }
 			elseif mark.discriminator == "link" or mark.discriminator == "picture" then
 				local own = around(mark.discriminator == "link" and "Link" or "Image", attributes(""))
-				return { opening = own.opening, closing = "],[" .. json.text(mark.address) .. "," .. json.text(mark.title or "") .. "]]}" .. NEXT, instead = nil }
+				return { opening = own.opening, closing = "],[" .. json.serialize_text(mark.address) .. "," .. json.serialize_text(mark.title or "") .. "]]}" .. NEXT, instead = nil }
 			elseif mark.discriminator == "formula" then
 				if mark.notation ~= "TeX" then
 					lose("a formula", "it isn't in TeX", under)
 					return nil
 				end
-				return { opening = "", closing = "", instead = node("Math", '[{"t":"' .. (mark.is_display and "DisplayMath" or "InlineMath") .. '"},' .. json.text(mark.source) .. "]") }
+				return { opening = "", closing = "", instead = node("Math", '[{"t":"' .. (mark.is_display and "DisplayMath" or "InlineMath") .. '"},' .. json.serialize_text(mark.source) .. "]") }
 			elseif mark.discriminator == "note" then return { opening = node("Note", joined(inner(mark.blocks))), closing = "", instead = nil }
 			elseif mark.discriminator == "citation" then
 				local cited = {}
 				--: is(cited, List(String))
 				for i, one in ipairs(mark.cited) do
-					cited[i] = '{"citationId":' .. json.text(one.key) .. ',"citationPrefix":' .. joined(inlines(one.prefix)) .. ',"citationSuffix":' .. joined(inlines(one.suffix ~= "" and ", " .. one.suffix or "")) ..
+					cited[i] = '{"citationId":' .. json.serialize_text(one.key) .. ',"citationPrefix":' .. joined(inlines(one.prefix)) .. ',"citationSuffix":' .. joined(inlines(one.suffix ~= "" and ", " .. one.suffix or "")) ..
 						',"citationMode":{"t":"NormalCitation"},"citationNoteNum":1,"citationHash":0}'
 				end
 				return around("Cite", "[" .. table.concat(cited, ",") .. "]")
@@ -431,7 +431,7 @@ function M.write(blocks, title, lose)
 			elseif block.discriminator == "heading" then out[#out + 1] = node("Header", "[" .. block.level .. "," .. attributes(block.name or "") .. "," .. joined(text_of_block(block)) .. "]")
 			elseif block.discriminator == "code" then
 				for _, mark in ipairs(block.marks) do lose(mark.discriminator .. " in code", "pandoc has nothing for this") end
-				out[#out + 1] = node("CodeBlock", "[" .. attributes("", block.language) .. "," .. json.text(block.text:gsub("\n$", "")) .. "]")
+				out[#out + 1] = node("CodeBlock", "[" .. attributes("", block.language) .. "," .. json.serialize_text(block.text:gsub("\n$", "")) .. "]")
 			elseif block.discriminator == "quote" then out[#out + 1] = node("BlockQuote", joined(inner(block.blocks)))
 			elseif block.discriminator == "line" then out[#out + 1] = node("HorizontalRule")
 			elseif block.discriminator == "unknown" then lose("something", "it wasn't understood when it was read", block.description)
@@ -477,7 +477,7 @@ function M.write(blocks, title, lose)
 		end
 		return table.concat(out)
 	end
-	local meta = title and '{"title":{"t":"MetaString","c":' .. json.text(title) .. "}}" or "{}"
+	local meta = title and '{"title":{"t":"MetaString","c":' .. json.serialize_text(title) .. "}}" or "{}"
 	local text = joined(inner(blocks))
 	return '{"pandoc-api-version":[1,23,1],"meta":' .. meta .. ',"blocks":' .. text .. "}"
 end

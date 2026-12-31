@@ -41,7 +41,7 @@ local function made(options)
 			end
 			own.break_line = function()
 				own.is_open, own.play = false, nil
-				follower.interrupted("it was pulled out")
+				follower.on_interrupted("it was pulled out")
 			end
 			told(results.success(line))
 		end, results.success(true))

@@ -74,7 +74,7 @@ return function(tools)
 				if got.discriminator ~= "done" then return fail(got) end
 				local value, why = nil, nil
 				--: is(value, Optional(json.Json)); is(why, Optional(String))
-				if #got.value == count and json.is_utf8(got.value) then value, why = json.read(got.value, DEEPEST) end
+				if #got.value == count and json.is_utf8(got.value) then value, why = json.parse(got.value, DEEPEST) end
 				local top = fields_of(value)
 				if not top then return fail(results.failed("this asar archive is damaged: " .. (why or "its list of files can't be read"))) end
 				local directory = { content_at = 8 + four(head.value, 4), has_hashes = false, fields = top } --: is(directory, Directory)
@@ -146,19 +146,19 @@ return function(tools)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ json.Json }, {}))
 		--: returns()
-		local all, one, in_one, blocks = hashes.sha256_in_pieces(), hashes.sha256_in_pieces(), 0, {}
+		local all, one, in_one, blocks = hashes.create_sha256_digest(), hashes.create_sha256_digest(), 0, {}
 		--: is(blocks, List(json.Json))
 		unpacked.slowly(tools, steps, whole, function(piece)
-			all.add(piece)
-			one.add(piece)
+			all.add_bytes(piece)
+			one.add_bytes(piece)
 			in_one = in_one + #piece
 			-- Pieces are a part of that, so each block ends with one.
-			if in_one == HASHED then blocks[#blocks + 1], one, in_one = hashes.hex(one.finish()), hashes.sha256_in_pieces(), 0 end
+			if in_one == HASHED then blocks[#blocks + 1], one, in_one = hashes.hex_from_bytes(one.finish()), hashes.create_sha256_digest(), 0 end
 			return nil
 		end, function()
-			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
-			if in_one > 0 or #blocks == 0 then blocks[#blocks + 1] = hashes.hex(one.finish()) end
-			next_({ discriminator = "object", fields = { algorithm = "SHA256", hash = hashes.hex(all.finish()), blockSize = HASHED, blocks = { discriminator = "list", items = blocks } } })
+			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
+			if in_one > 0 or #blocks == 0 then blocks[#blocks + 1] = hashes.hex_from_bytes(one.finish()) end
+			next_({ discriminator = "object", fields = { algorithm = "SHA256", hash = hashes.hex_from_bytes(all.finish()), blockSize = HASHED, blocks = { discriminator = "list", items = blocks } } })
 		end)
 	end
 
@@ -232,7 +232,7 @@ return function(tools)
 		local function finish()
 			top.fields = { files = { discriminator = "object", fields = {} } }
 			for name, value in pairs(directory.fields) do if name ~= "files" then top.fields[name] = value end end
-			local names = json.write(as_json(top))
+			local names = json.serialize(as_json(top))
 			local padded = names .. ("\0"):rep(-#names % 4)
 			table.insert(segments, 1, archives.text(as_four(4) .. as_four(#padded + 8) .. as_four(#padded + 4) .. as_four(#names) .. padded))
 			next_({ before = segments, piece = function(piece) return piece end, after = function() return {} end, size_bytes = nil })

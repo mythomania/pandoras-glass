@@ -98,20 +98,20 @@ function M.new(tools, service)
 			else units.call(steps, function(to, options, done) return calls.call.DisableUnitFiles(to, { name }, false, options, done) end, told, reload) end
 			return steps.operation
 		end } or nil, follow = function(follower)
-			--: is(follower, results.Follower(schedules.ServiceState))
-			local steady, is_first, last = results.steady(follower), true, nil
+			--: is(follower, results.EventListener(schedules.ServiceState))
+			local steady, is_first, last = results.create_deduplicating_listener(follower), true, nil
 			--: is(last, Optional(String))
 			local stop = units.follow(name, function(both, why)
 				if not both then
 					last = nil
-					return steady.interrupted(why or "it no longer exists")
+					return steady.on_interrupted(why or "it no longer exists")
 				end
 				local state, unknown = state_of(both)
 				if not state then
 					last = nil
-					return steady.interrupted(unknown or "its state is unknown")
+					return steady.on_interrupted(unknown or "its state is unknown")
 				end
-				steady.started({ can_have_missed_events = not is_first })
+				steady.on_started({ can_have_missed_events = not is_first })
 				is_first = false
 				-- Most of what changes about a unit isn't in its state.
 				local text = ("%s %s %s"):format(state.is_now, state.failures.discriminator == "counted" and state.failures.count or 0, state.why or "")

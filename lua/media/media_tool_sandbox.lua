@@ -30,11 +30,11 @@ local MOST_TRIES = 1000
 -- A picture of 16384 x 16384 px has 2 GB with 16 bits, and what changes it needs two.
 M.MOST_MEMORY_BYTES, M.MOST_SECONDS = 4 * 2 ^ 30, 600
 
---: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, folder = folders.Folder, environment = List(String) }
---: Workshop = { tools = results.EventLoop, program = commands.Program, place = places.Place, folder = folders.Folder, environment = List(String), most_seconds = Number, count = Number }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, folder = folders.Folder, environment = List(String) }
+--: Workshop = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, folder = folders.Folder, environment = List(String), most_seconds = Number, count = Number }
 --: Input = { ending = String, content = String }
 --: Output = { output = String, said = String }
---: function Bench(T) return { folder = folders.Folder, place = places.Place, steps = results.OperationSequence, names = List(String), name = Function({ String }, { String }), add = Function({ String, String, Function({}, {}) }, {}), run = Function({ words.Call, Optional(String), Function({ String, String }, {}) }, {}), feed = Function({ words.Call, Function({ Function({ Optional(String) }, {}) }, {}), Function({ String, String }, {}) }, {}), find = Function({ String, Function({ files.File }, {}) }, {}), tell = results.ResultCallback(T) } end
+--: function Bench(T) return { folder = folders.Folder, place = places.PathCapability, steps = results.OperationSequence, names = List(String), name = Function({ String }, { String }), add = Function({ String, String, Function({}, {}) }, {}), run = Function({ words.Call, Optional(String), Function({ String, String }, {}) }, {}), feed = Function({ words.Call, Function({ Function({ Optional(String) }, {}) }, {}), Function({ String, String }, {}) }, {}), find = Function({ String, Function({ files.File }, {}) }, {}), tell = results.ResultCallback(T) } end
 
 function M.new(options)
 	--: is(options, Options)
@@ -52,7 +52,7 @@ end
 -- Starts it, and tells how it ended. seconds: nil: whoever feeds it looks after that
 local function start_program(workshop, place, call, has_input, seconds, told)
 	--: is(workshop, Workshop)
-	--: is(place, places.Place)
+	--: is(place, places.PathCapability)
 	--: is(call, words.Call)
 	--: is(has_input, Boolean)
 	--: is(seconds, Optional(Number))
@@ -67,20 +67,20 @@ local function start_program(workshop, place, call, has_input, seconds, told)
 		workshop.tools.schedule(function() told(trouble) end, workshop.tools.now_ms())
 		return nil
 	end
-	if not program.is_shut_in then return later(results.failed(program.name .. " isn't shut in, and it's given what may come from strangers")) end
-	local run, why, refusal = program:run(call, { directory = place, environment = workshop.environment, input = has_input, network = false, notes_files = nil, limits = { memory_bytes = M.MOST_MEMORY_BYTES, seconds = seconds } }, {
-		output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes) said[#said + 1] = bytes end, on_exit = function(ending)
+	if not program.is_sandboxed then return later(results.failed(program.name .. " isn't shut in, and it's given what may come from strangers")) end
+	local run, why, refusal = program:run(call, { process_working_directory = place, environment = workshop.environment, accepts_input = has_input, allows_network = false, records_file_changes = nil, resource_limits = { max_memory_bytes = M.MOST_MEMORY_BYTES, max_duration_seconds = seconds } }, {
+		on_output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes) said[#said + 1] = bytes end, on_exit = function(ending)
 			local words_said = table.concat(said):gsub("%s+$", "")
 			local all = { output = table.concat(output), said = table.concat(said) } --: is(all, Output)
-			if ending.code == 0 then return told(results.success(all)) end
-			if ending.is_too_long then return told(results.failed(("%s took longer than %.0f s"):format(program.name, seconds or 0))) end
-			if ending.stopped then return told({ discriminator = "stopped" }) end
+			if ending.process_exit_code == 0 then return told(results.success(all)) end
+			if ending.has_exceeded_time_limit then return told(results.failed(("%s took longer than %.0f s"):format(program.name, seconds or 0))) end
+			if ending.was_stopped then return told({ discriminator = "stopped" }) end
 			if words_said ~= "" then return told(results.failed(words_said)) end
 			told(results.failed(program.name .. " ended before it was done"))
 		end })
 	if run then return run end
 	local reason = why or "it can't be started"
-	return later(refusal == "not_now" and { discriminator = "not now", error_message = reason, again_in_ms = nil } or results.failed(reason))
+	return later(refusal == "not_now" and { discriminator = "not now", error_message = reason, retry_after_ms = nil } or results.failed(reason))
 end
 
 -- Some programs end by themselves when they are told to, with a number of their own, such as FFmpeg with 255. Nothing here lasts, so nothing is unclear then.
@@ -88,13 +88,13 @@ local function as_stopped(steps, result)
 	--: is(steps, results.OperationSequence)
 	--: is(result, results.Result(T))
 	--: returns(results.Result(T))
-	if result.discriminator ~= "done" and steps.is_stopped() then return { discriminator = "stopped" } end
+	if result.discriminator ~= "done" and steps.is_canceled() then return { discriminator = "stopped" } end
 	return result
 end
 
 function M.ask(workshop, place, call, told)
 	--: is(workshop, Workshop)
-	--: is(place, places.Place)
+	--: is(place, places.PathCapability)
 	--: is(call, words.Call)
 	--: is(told, results.ResultCallback(Output))
 	--: returns(results.Operation)
@@ -117,7 +117,7 @@ function M.work(workshop, inputs, start, told)
 	--: is(names, List(String))
 	local function begin(own, place)
 		--: is(own, folders.Subfolder)
-		--: is(place, places.Place)
+		--: is(place, places.PathCapability)
 		--: returns()
 		local function name(ending)
 			--: is(ending, String)
@@ -186,12 +186,12 @@ function M.work(workshop, inputs, start, told)
 			end
 			local function wait_for_end()
 				--: returns()
-				if is_over or is_told or steps.is_stopped() or is_stuck() then return end
+				if is_over or is_told or steps.is_canceled() or is_stuck() then return end
 				tools.schedule(wait_for_end, tools.now_ms() + 1000)
 			end
 			local function go_on()
 				--: returns()
-				if is_over or is_told or steps.is_stopped() then return end
+				if is_over or is_told or steps.is_canceled() then return end
 				if run:get_buffered_byte_count() > MOST_WAITING then
 					if is_stuck() then return end
 					return tools.schedule(go_on, tools.now_ms() + LOOK_MS)
@@ -219,7 +219,7 @@ function M.work(workshop, inputs, start, told)
 		end } --: is(bench, Bench(T))
 		local function write()
 			--: returns()
-			if steps.is_stopped() then return tell({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return tell({ discriminator = "stopped" }) end
 			local input = inputs[#names + 1]
 			if not input then return start(bench) end
 			local wanted = name(input.ending)
@@ -238,7 +238,7 @@ function M.work(workshop, inputs, start, told)
 		workshop.count, tries = workshop.count + 1, tries + 1
 		local name = ("%d"):format(workshop.count)
 		steps.set_current_operation(add(name, function(added)
-			if added.discriminator == "failed" and tries < MOST_TRIES and not steps.is_stopped() then return make() end
+			if added.discriminator == "failed" and tries < MOST_TRIES and not steps.is_canceled() then return make() end
 			if added.discriminator ~= "done" then return told(added) end
 			local own, place = added.value, workshop.place:create_restricted_child(name, "write")
 			if place then return begin(own, place) end

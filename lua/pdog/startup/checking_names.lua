@@ -18,7 +18,7 @@ return function(o)
 		for _, all in ipairs({ appearance.by_type, appearance.by_path }) do for _, name in ipairs(all.names) do layers[#layers + 1] = all.get_table(name) end end
 		return layers
 	end
-	local backgrounds = require("pdog.checking_backgrounds").new({ read = sys.read_picture, home = home, told = function(text, why)
+	local backgrounds = require("pdog.checking_backgrounds").new({ read = sys.read_image, home = home, told = function(text, why)
 		log(text .. " " .. why)
 		o.say(text)
 	end })

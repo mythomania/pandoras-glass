@@ -31,7 +31,7 @@ end
 function texts.NetworkKind(value)
 	--: is(value, network.NetworkKind)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Protection(_)
@@ -42,7 +42,7 @@ end
 function texts.Protection(value)
 	--: is(value, network.Protection)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.InIt(_)
@@ -74,8 +74,8 @@ function kinds.NeedsPassword(watcher)
 			discriminator = "needs password",
 			is_first = value.is_first,
 			go_on = function(given, told)
-			local given_noted = call_observer.login.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_go_on(call_observer.login.unwrap(given), own_told) end, kinds.Joined(watcher), watcher.began, function(result)
+			local given_noted = call_observer.credentials_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_go_on(call_observer.credentials_wrapper.unwrap(given), own_told) end, kinds.Joined(watcher), watcher.began, function(result)
 				local call = { does = "network.NeedsPassword.go_on", on = on(), given = given_noted, result = result } --: is(call, NeedsPassword_go_on)
 				return call
 			end)(told)
@@ -90,7 +90,7 @@ end
 function texts.NeedsPassword(value)
 	--: is(value, network.NeedsPassword)
 	--: returns(String)
-	return call_observer.fields("NeedsPassword", call_observer.field("is_first", call_observer.boolean_text(value.is_first)))
+	return call_observer.format_record("NeedsPassword", call_observer.format_field("is_first", call_observer.text_from_boolean(value.is_first)))
 end
 function walks.NeedsPassword(value, visitor)
 	--: is(value, network.NeedsPassword)
@@ -159,11 +159,11 @@ function kinds.Network(watcher)
 				local call = { does = "network.Network.join", on = on(), result = result } --: is(call, Network_join)
 				return call
 			end),
-			leave = own_leave and call_observer.wrap_async_function(own_leave, call_observer.no_value, watcher.began, function(result)
+			leave = own_leave and call_observer.wrap_async_function(own_leave, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "network.Network.leave", on = on(), result = result } --: is(call, Network_leave)
 				return call
 			end) or nil,
-			forget = own_forget and call_observer.wrap_async_function(own_forget, call_observer.no_value, watcher.began, function(result)
+			forget = own_forget and call_observer.wrap_async_function(own_forget, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "network.Network.forget", on = on(), result = result } --: is(call, Network_forget)
 				return call
 			end) or nil,
@@ -177,7 +177,7 @@ end
 function texts.Network(value)
 	--: is(value, network.Network)
 	--: returns(String)
-	return call_observer.fields("Network", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("of_kind", texts.NetworkKind(value.of_kind)) .. call_observer.field("is_joined", call_observer.boolean_text(value.is_joined)) .. call_observer.field("is_known", call_observer.boolean_text(value.is_known)) .. call_observer.field("is_in_reach", call_observer.boolean_text(value.is_in_reach)) .. call_observer.field("strength", call_observer.optional_text(call_observer.number_text)(value.strength)) .. call_observer.field("protection", texts.Protection(value.protection)))
+	return call_observer.format_record("Network", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("of_kind", texts.NetworkKind(value.of_kind)) .. call_observer.format_field("is_joined", call_observer.text_from_boolean(value.is_joined)) .. call_observer.format_field("is_known", call_observer.text_from_boolean(value.is_known)) .. call_observer.format_field("is_in_reach", call_observer.text_from_boolean(value.is_in_reach)) .. call_observer.format_field("strength", call_observer.create_optional_formatter(call_observer.text_from_number)(value.strength)) .. call_observer.format_field("protection", texts.Protection(value.protection)))
 end
 function walks.Network(value, visitor)
 	--: is(value, network.Network)
@@ -203,13 +203,13 @@ function kinds.Radio(watcher)
 		local kept = {} --: is(kept, List(network.Radio))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			find_whether_on = call_observer.wrap_async_function(own_find_whether_on, call_observer.boolean, watcher.began, function(result)
+			find_whether_on = call_observer.wrap_async_function(own_find_whether_on, call_observer.boolean_wrapper, watcher.began, function(result)
 				local call = { does = "network.Radio.find_whether_on", on = on(), result = result } --: is(call, Radio_find_whether_on)
 				return call
 			end),
 			change = function(given, told)
-			local given_noted = call_observer.boolean.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_change(call_observer.boolean.unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.boolean_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_change(call_observer.boolean_wrapper.unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "network.Radio.change", on = on(), given = given_noted, result = result } --: is(call, Radio_change)
 				return call
 			end)(told)
@@ -251,16 +251,16 @@ function kinds.Networks(watcher)
 		local kept = {} --: is(kept, List(network.Networks))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = call_observer.wrap_async_function(own_list, call_observer.list(kinds.Network(watcher)), watcher.began, function(result)
+			list = call_observer.wrap_async_function(own_list, call_observer.create_list_wrapper(kinds.Network(watcher)), watcher.began, function(result)
 				local call = { does = "network.Networks.list", on = on(), result = result } --: is(call, Networks_list)
 				return call
 			end),
-			look_around = own_look_around and call_observer.wrap_async_function(own_look_around, call_observer.no_value, watcher.began, function(result)
+			look_around = own_look_around and call_observer.wrap_async_function(own_look_around, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "network.Networks.look_around", on = on(), result = result } --: is(call, Networks_look_around)
 				return call
 			end) or nil,
-			radio = call_observer.optional(kinds.Radio(watcher)).wrap(value.radio),
-			follow = own_follow and call_observer.observe_subscription(own_follow, call_observer.list(kinds.Network(watcher)), watcher.began, function(heard)
+			radio = call_observer.create_optional_wrapper(kinds.Radio(watcher)).wrap(value.radio),
+			follow = own_follow and call_observer.observe_subscription(own_follow, call_observer.create_list_wrapper(kinds.Network(watcher)), watcher.began, function(heard)
 				local call = { does = "network.Networks.follow", on = on(), heard = heard } --: is(call, Networks_follow)
 				return call
 			end) or nil,
@@ -274,7 +274,7 @@ end
 function texts.Networks(value)
 	--: is(value, network.Networks)
 	--: returns(String)
-	return call_observer.fields("Networks", call_observer.field("radio", call_observer.optional_text(texts.Radio)(value.radio)))
+	return call_observer.format_record("Networks", call_observer.format_field("radio", call_observer.create_optional_formatter(texts.Radio)(value.radio)))
 end
 function walks.Networks(value, visitor)
 	--: is(value, network.Networks)
@@ -338,7 +338,7 @@ function M.visit(call, visitor)
 		walks.Networks(call.on, visitor)
 	else
 		walks.Networks(call.on, visitor)
-		call_observer.walk_heard(call_observer.walk_list(walks.Network))(call.heard, visitor)
+		call_observer.walk_subscription_event(call_observer.walk_list(walks.Network))(call.heard, visitor)
 	end
 end
 
@@ -346,23 +346,23 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "network.NeedsPassword.go_on" then
-		return texts.NeedsPassword(call.on) .. ": go_on(" .. call_observer.login_text(call.given) .. ")" .. call_observer.result_text(texts.Joined)(call.result)
+		return texts.NeedsPassword(call.on) .. ": go_on(" .. call_observer.text_from_credentials(call.given) .. ")" .. call_observer.create_result_formatter(texts.Joined)(call.result)
 	elseif call.does == "network.Network.join" then
-		return texts.Network(call.on) .. ": join()" .. call_observer.result_text(texts.Joined)(call.result)
+		return texts.Network(call.on) .. ": join()" .. call_observer.create_result_formatter(texts.Joined)(call.result)
 	elseif call.does == "network.Network.leave" then
-		return texts.Network(call.on) .. ": leave()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Network(call.on) .. ": leave()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "network.Network.forget" then
-		return texts.Network(call.on) .. ": forget()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Network(call.on) .. ": forget()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "network.Radio.find_whether_on" then
-		return texts.Radio(call.on) .. ": find_whether_on()" .. call_observer.result_text(call_observer.boolean_text)(call.result)
+		return texts.Radio(call.on) .. ": find_whether_on()" .. call_observer.create_result_formatter(call_observer.text_from_boolean)(call.result)
 	elseif call.does == "network.Radio.change" then
-		return texts.Radio(call.on) .. ": change(" .. call_observer.boolean_text(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Radio(call.on) .. ": change(" .. call_observer.text_from_boolean(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "network.Networks.list" then
-		return texts.Networks(call.on) .. ": list()" .. call_observer.result_text(call_observer.list_text(texts.Network))(call.result)
+		return texts.Networks(call.on) .. ": list()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Network))(call.result)
 	elseif call.does == "network.Networks.look_around" then
-		return texts.Networks(call.on) .. ": look_around()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Networks(call.on) .. ": look_around()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	else
-		return texts.Networks(call.on) .. ": follow()" .. call_observer.heard_text(call_observer.list_text(texts.Network))(call.heard)
+		return texts.Networks(call.on) .. ": follow()" .. call_observer.create_subscription_event_formatter(call_observer.create_list_formatter(texts.Network))(call.heard)
 	end
 end
 

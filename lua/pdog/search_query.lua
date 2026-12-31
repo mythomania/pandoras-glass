@@ -40,19 +40,19 @@ local function measured(key, value)
 	--: is(key, String); is(value, String)
 	--: returns(Optional(List(property.Condition)))
 	local known = NUMBERS[key]
-	local bounds = known and property_kind.compared(value, function(text)
+	local bounds = known and property_kind.parse_comparison(value, function(text)
 		--: is(text, String)
 		local n = amount(text)
 		if not n or not known then return nil, nil end
 		return n - known.slack, n + known.slack
 	end)
-	return known and bounds and property_kind.numbers(known.name, bounds) or nil
+	return known and bounds and property_kind.number_conditions_from_bounds(known.name, bounds) or nil
 end
 
 local function taken(value)
 	--: is(value, String)
 	--: returns(Optional(List(property.Condition)))
-	local name, bounds = NAMES.taken, property_kind.compared(value, property_kind.span)
+	local name, bounds = NAMES.taken, property_kind.parse_comparison(value, property_kind.parse_date_range)
 	return name and bounds and property_kind.time_conditions_from_bounds(name, bounds) or nil
 end
 
@@ -66,7 +66,7 @@ return function(text, kind_of)
 		local wanted = piece.value
 		local own = nil --: is(own, Optional(property.Condition))
 		local kind = name and wanted ~= "" and not NAMES[key] and not NUMBERS[key] and key ~= "codec" and kind_of and kind_of(name) or nil
-		local of_kind = kind and name and property_kind.conditions(kind, name, wanted) or nil
+		local of_kind = kind and name and property_kind.conditions_from_search_value(kind, name, wanted) or nil
 		if of_kind then
 			for i, one in ipairs(of_kind) do if i == 1 then own = one else out[#out + 1] = one end end
 			said[#said + 1] = wanted

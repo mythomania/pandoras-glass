@@ -215,7 +215,7 @@ return function(o)
 			return { title = "", style_sheet = look, top = is_whole and { all } or {}, main = is_whole and { discriminator = "text", key = "nothing", text = "" } or all }
 		end
 		if not is_whole and several.count > MOST then children[1] = several.tiles() end
-		local said = { { discriminator = "text", key = "count", style_rule = look.count, text = json.number(several.count) .. " items" } } --: is(said, List(things.PageElement))
+		local said = { { discriminator = "text", key = "count", style_rule = look.count, text = json.serialize_number(several.count) .. " items" } } --: is(said, List(things.PageElement))
 		-- Until it has stayed the same for a moment, only how many they are is said.
 		if not now or now.count ~= several.count then
 			children[#children + 1] = { discriminator = "group", key = "facts", style_rule = look.facts, children = said }
@@ -229,7 +229,7 @@ return function(o)
 		children[#children + 1] = { discriminator = "group", key = "facts", style_rule = look.facts, children = said }
 		local unread = summed.unread
 		if #unread > 0 then
-			children[#children + 1] = { discriminator = "group", key = "unread", style_rule = look.unread, children = { { discriminator = "text", key = "count", style_rule = look.fact_label, text = #unread == 1 and "1 file not read" or json.number(#unread) .. " files not read" },
+			children[#children + 1] = { discriminator = "group", key = "unread", style_rule = look.unread, children = { { discriminator = "text", key = "count", style_rule = look.fact_label, text = #unread == 1 and "1 file not read" or json.serialize_number(#unread) .. " files not read" },
 				{ discriminator = "button", key = "read", style_rule = look.action, text = "Read all", press = function() several.read(unread) end } } }
 		end
 		local buttons = {} --: is(buttons, List(things.PageElement))
@@ -267,7 +267,7 @@ return function(o)
 		local several = side.several and side.several() or nil
 		local count = several and several.count or many.count(chosen)
 		want(count <= MOST and chosen or {})
-		if count ~= 1 then tell(count == 0 and "Select an item to preview it" or json.number(count) .. " items") end
+		if count ~= 1 then tell(count == 0 and "Select an item to preview it" or json.serialize_number(count) .. " items") end
 		if count > 1 or facts then gather_soon() end
 		local says_part = elements.create_part("says", ground)
 		if #currents == 0 then return { discriminator = "group", arrange = FULL, clip = { border = 0, corner_radius = 0 }, children = { says_part } } end

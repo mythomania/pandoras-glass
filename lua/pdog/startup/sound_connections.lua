@@ -22,7 +22,7 @@ local json = require("web.json")
 local results = require("results")
 local sound_rows = require("pdog.sound_rows")
 local view = require("pdog.viewers.sound_connections")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 
@@ -53,13 +53,13 @@ end
 local function identity_in(value)
 	--: is(value, Optional(Json))
 	--: returns(Identity)
-	local f = values.fields(value)
+	local f = values.expect_fields(value)
 	local function text(given)
 		--: is(given, Optional(Json))
 		--: returns(Optional(String))
 		return type(given) == "string" and given or nil
 	end
-	return { is_source = values.boolean(f.gives), endpoint_type = values.text(f.kind), application = values.text(f.application):gsub(EARLIER_OWN, OWN), stream_description = text(f.about), program_file = text(f.program_file), icon_name = text(f.icon_name), last_stream_description = text(f.said) }
+	return { is_source = values.expect_boolean(f.gives), endpoint_type = values.expect_text(f.kind), application = values.expect_text(f.application):gsub(EARLIER_OWN, OWN), stream_description = text(f.about), program_file = text(f.program_file), icon_name = text(f.icon_name), last_stream_description = text(f.said) }
 end
 -- What the keeper reads and writes. A file that can't be read is nothing remembered, and it's replaced by the next write.
 local function kept(saving, path, log)
@@ -68,11 +68,11 @@ local function kept(saving, path, log)
 	return function()
 		local all = {} --: is(all, List(Remembered))
 		local text = saving.read(path)
-		local read = text and json.read_any(text)
+		local read = text and json.parse_surrogateescape(text)
 		pcall(function()
-			for _, one in ipairs(values.items(values.fields(read).remembered)) do
+			for _, one in ipairs(values.expect_items(values.expect_fields(read).remembered)) do
 				pcall(function()
-					local f = values.fields(one)
+					local f = values.expect_fields(one)
 					all[#all + 1] = { source = identity_in(f.from), destination = identity_in(f.to) }
 				end)
 			end
@@ -82,7 +82,7 @@ local function kept(saving, path, log)
 		--: is(all, List(Remembered))
 		local items = {} --: is(items, List(Json))
 		for i, one in ipairs(all) do items[i] = { discriminator = "object", fields = { from = identity_out(one.source), to = identity_out(one.destination) } } end
-		saving.replace(path, json.write_any({ discriminator = "object", fields = { remembered = { discriminator = "list", items = items } } }), function(ok, why)
+		saving.replace(path, json.serialize_surrogateescape({ discriminator = "object", fields = { remembered = { discriminator = "list", items = items } } }), function(ok, why)
 			if not ok then log("Can't save the remembered sound connections: " .. (why or "unknown")) end
 		end)
 	end
@@ -147,8 +147,8 @@ function M.get_viewer_options(sys)
 	local options = { icon = function(names, told)
 		local path = icons_now().find_icon_path(names)
 		if not path then return told(nil) end
-		sys.read_picture({ path = path }, { fit = { width = ICON, height = ICON } }, function(image) told(image) end)
-	end, windows = sys.windows or function(told) told(nil) end, called = function(names) return icons_now().entry_name(names.ids) end } --: is(options, view.Options)
+		sys.read_image({ path = path }, { fit = { width = ICON, height = ICON } }, function(image) told(image) end)
+	end, windows = sys.list_desktop_windows or function(told) told(nil) end, called = function(names) return icons_now().entry_name(names.ids) end } --: is(options, view.Options)
 	saids[sys] = options
 	return options
 end

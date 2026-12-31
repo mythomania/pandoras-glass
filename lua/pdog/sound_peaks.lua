@@ -143,7 +143,7 @@ function M.new(o)
 	local function name_of(path)
 		--: is(path, String)
 		--: returns(String)
-		return hash.hex(hash.md5(path))
+		return hash.hex_from_bytes(hash.md5(path))
 	end
 	-- The cache folder's files by name, in a list of its own (peaks/list: a line "<name> <bytes> <seen_at>" each; the last line about a name counts, and 0 bytes
 	-- mean that it's gone), so that a read or a write costs one line, and the folder is only gone through when there is no list.

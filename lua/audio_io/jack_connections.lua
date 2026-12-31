@@ -28,7 +28,7 @@ return function(tools, bus)
 		--: is(next_, Function({ connecting.Graph }, {}))
 		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return control.call.IsStarted(object, OPTIONS, done) end, fail, function(answer)
-			if not answer.started then return fail({ discriminator = "not now", error_message = "JACK isn't running", again_in_ms = nil }) end
+			if not answer.started then return fail({ discriminator = "not now", error_message = "JACK isn't running", retry_after_ms = nil }) end
 			bus_outcomes.ask(steps, false, function(done) return patchbay.call.GetGraph(object, 0, OPTIONS, done) end, fail, function(found)
 				local graph = { ports = {}, links = {} } --: is(graph, connecting.Graph)
 				for _, client in ipairs(found.clients_and_ports) do
@@ -56,17 +56,17 @@ return function(tools, bus)
 	end
 
 	local function follow(follower)
-		--: is(follower, results.Follower(connections.SomethingChanged))
+		--: is(follower, results.EventListener(connections.SomethingChanged))
 		--: returns(results.Operation)
-		local steady, has_been, is_running, is_stopped = results.steady(follower), false, false, false
+		local steady, has_been, is_running, is_stopped = results.create_deduplicating_listener(follower), false, false, false
 		local function tell() if is_running then steady.on_event({}) end end
 		local function runs(now)
 			--: is(now, Boolean)
 			--: returns()
 			if is_stopped or now == is_running then return end
 			is_running = now
-			if not now then return steady.interrupted("JACK isn't running") end
-			steady.started({ can_have_missed_events = has_been })
+			if not now then return steady.on_interrupted("JACK isn't running") end
+			steady.on_started({ can_have_missed_events = has_been })
 			has_been = true
 		end
 		local stops = {
@@ -75,11 +75,11 @@ return function(tools, bus)
 			control.hear.ServerStopped(object, function(signal) if signal then runs(false) end end),
 			service.subscribe_to_availability(function(is_there_now)
 				if not is_there_now then
-					if not has_been and not is_running and not is_stopped then steady.interrupted("JACK isn't running") end
+					if not has_been and not is_running and not is_stopped then steady.on_interrupted("JACK isn't running") end
 					return runs(false)
 				end
 				control.call.IsStarted(object, OPTIONS, function(answer)
-					if answer and answer.started then runs(true) elseif not is_running and not is_stopped then steady.interrupted("JACK isn't running") end
+					if answer and answer.started then runs(true) elseif not is_running and not is_stopped then steady.on_interrupted("JACK isn't running") end
 				end)
 			end) }
 		return { cancel = function()

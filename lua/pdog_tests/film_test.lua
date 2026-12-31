@@ -490,7 +490,7 @@ T.a_time_that_cannot_be = function()
 	-- An answer, whatever it is, and not one that ends the program or the process.
 	after(film, shown)
 	assert(picture(film, 0))
-	eq(film.looking.process:problem(), nil)
+	eq(film.looking.process:get_error_message(), nil)
 	film:close()
 end
 

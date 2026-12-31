@@ -2,11 +2,11 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
---: OfSqlite3 = { is = "sqlite3", words = List(String), places = List(Place) }
+--: OfSqlite3 = { is = "sqlite3", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfSqlite3, words.Argument)
 do
 	local command = {}
@@ -14,19 +14,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfSqlite3)
-		return { is = "sqlite3", words = list, places = places }
+		return { is = "sqlite3", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfSqlite3))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("sqlite3", {  }, list)
+		return words.create_call("sqlite3", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSqlite3)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,12 +36,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSqlite3)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.A(value)
 		--: is(value, String)
 		--: returns(OfSqlite3)
-		return made({ "-A", words.text(value) }, {  })
+		return made({ "-A", words.checked_text(value) }, {  })
 	end
 	function command.append()
 		--: returns(OfSqlite3)
@@ -66,12 +66,12 @@ do
 	function command.cmd(value)
 		--: is(value, String)
 		--: returns(OfSqlite3)
-		return made({ "-cmd", words.text(value) }, {  })
+		return made({ "-cmd", words.checked_text(value) }, {  })
 	end
 	function command.cmdline_edit(value)
 		--: is(value, String)
 		--: returns(OfSqlite3)
-		return made({ "-cmdline-edit", words.text(value) }, {  })
+		return made({ "-cmdline-edit", words.checked_text(value) }, {  })
 	end
 	function command.column()
 		--: returns(OfSqlite3)
@@ -92,7 +92,7 @@ do
 	function command.escape(value)
 		--: is(value, String)
 		--: returns(OfSqlite3)
-		return made({ "-escape", words.text(value) }, {  })
+		return made({ "-escape", words.checked_text(value) }, {  })
 	end
 	function command.init(value)
 		--: is(value, Place)
@@ -138,7 +138,7 @@ do
 	function command.lookaside(value, value_2)
 		--: is(value, String); is(value_2, Number)
 		--: returns(OfSqlite3)
-		return made({ "-lookaside", words.text(value), words.number(value_2) }, {  })
+		return made({ "-lookaside", words.checked_text(value), words.text_from_number(value_2) }, {  })
 	end
 	function command.markdown()
 		--: returns(OfSqlite3)
@@ -147,7 +147,7 @@ do
 	function command.maxsize(value)
 		--: is(value, Number)
 		--: returns(OfSqlite3)
-		return made({ "-maxsize", words.number(value) }, {  })
+		return made({ "-maxsize", words.text_from_number(value) }, {  })
 	end
 	function command.memtrace()
 		--: returns(OfSqlite3)
@@ -156,12 +156,12 @@ do
 	function command.mmap(value)
 		--: is(value, Number)
 		--: returns(OfSqlite3)
-		return made({ "-mmap", words.number(value) }, {  })
+		return made({ "-mmap", words.text_from_number(value) }, {  })
 	end
 	function command.newline(value)
 		--: is(value, String)
 		--: returns(OfSqlite3)
-		return made({ "-newline", words.text(value) }, {  })
+		return made({ "-newline", words.checked_text(value) }, {  })
 	end
 	function command.nofollow()
 		--: returns(OfSqlite3)
@@ -174,7 +174,7 @@ do
 	function command.nonce(value)
 		--: is(value, String)
 		--: returns(OfSqlite3)
-		return made({ "-nonce", words.text(value) }, {  })
+		return made({ "-nonce", words.checked_text(value) }, {  })
 	end
 	function command.no_rowid_in_view()
 		--: returns(OfSqlite3)
@@ -183,12 +183,12 @@ do
 	function command.nullvalue(value)
 		--: is(value, String)
 		--: returns(OfSqlite3)
-		return made({ "-nullvalue", words.text(value) }, {  })
+		return made({ "-nullvalue", words.checked_text(value) }, {  })
 	end
 	function command.pagecache(value, value_2)
 		--: is(value, String); is(value_2, Number)
 		--: returns(OfSqlite3)
-		return made({ "-pagecache", words.text(value), words.number(value_2) }, {  })
+		return made({ "-pagecache", words.checked_text(value), words.text_from_number(value_2) }, {  })
 	end
 	function command.pcachetrace()
 		--: returns(OfSqlite3)
@@ -209,12 +209,12 @@ do
 	function command.screenwidth(value)
 		--: is(value, Number)
 		--: returns(OfSqlite3)
-		return made({ "-screenwidth", words.number(value) }, {  })
+		return made({ "-screenwidth", words.text_from_number(value) }, {  })
 	end
 	function command.separator(value)
 		--: is(value, String)
 		--: returns(OfSqlite3)
-		return made({ "-separator", words.text(value) }, {  })
+		return made({ "-separator", words.checked_text(value) }, {  })
 	end
 	function command.stats()
 		--: returns(OfSqlite3)
@@ -239,7 +239,7 @@ do
 	function command.vfs(value)
 		--: is(value, String)
 		--: returns(OfSqlite3)
-		return made({ "-vfs", words.text(value) }, {  })
+		return made({ "-vfs", words.checked_text(value) }, {  })
 	end
 	function command.vfstrace()
 		--: returns(OfSqlite3)

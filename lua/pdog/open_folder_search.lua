@@ -45,7 +45,7 @@ local M = {}
 --: Found = { thing = thing.Resource, places = List(String), line = Optional(String), rank = Number }
 -- place: the index that knows the root's names, if there is one. known: the names that are kept of it, if it has no index
 --: Walk = { root = Root, list = Function({ results.ResultCallback(results.ListPage(folder_finding.FolderSearchResult)) }, { results.Operation }), place = Optional(file_search.Place), known = Optional(known_names.Known) }
---: Options = { tools = results.EventLoop, reach = reaching.ResourceClient, types = described.Types, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.ReadProperties), folder_at = Optional(left_out.GetFolder), index = Optional(Function({ String }, { Optional(file_search.Place) })), names = Optional(known_names.KnownNames), titled = Optional(Boolean), kind_of = Optional(Function({ String }, { Optional(property_kind.PropertyType) })) }
+--: Options = { tools = results.EventLoop, reach = reaching.ResourceClient, types = described.TypeDescriptions, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.ReadProperties), folder_at = Optional(left_out.GetFolder), index = Optional(Function({ String }, { Optional(file_search.Place) })), names = Optional(known_names.KnownNames), titled = Optional(Boolean), kind_of = Optional(Function({ String }, { Optional(property_kind.PropertyType) })) }
 --: Only = {
 --:   these = List(String),
 --:   with_inside = List(String),
@@ -80,12 +80,12 @@ local function without(told)
 		for _, one in ipairs(listed.value.items) do
 			if one.name:sub(1, 1) == "." or one.is_hidden then continue end
 			if one.discriminator == "folder" and seen then
-				out[#out + 1] = folders.subfolder(one.name, seen(one), { changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
+				out[#out + 1] = folders.subfolder_from_folder(one.name, seen(one), { changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag, is_same_as = one.is_same_as, has_same_path = one.has_same_path })
 			else out[#out + 1] = one end
 		end
 		local list_more = nil --: is(list_more, Optional(Function({ results.ResultCallback(results.ListPage(folders.Entry)) }, { results.Operation })))
 		if more then list_more = function(told_more) return more(without(told_more)) end end
-		told(results.list_page_result(out, list_more, listed.value.losses))
+		told(results.list_page_result(out, list_more, listed.value.data_losses))
 	end
 	--: is(hear, results.ResultCallback(results.ListPage(folders.Entry)))
 	return hear
@@ -117,12 +117,12 @@ local function only_these(tools, folder, wanted)
 					-- A folder that is meant by itself isn't listed.
 					local empty = { list = function(hear) return results.deliver_later(tools, hear, results.list_page_result({}, nil, {})) end, find_one = one.find_one } --: is(empty, folders.Folder)
 					local inside = next(below.below) and only_these(tools, one, below) or empty
-					out[#out + 1] = folders.subfolder(one.name, inside, { changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
+					out[#out + 1] = folders.subfolder_from_folder(one.name, inside, { changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag, is_same_as = one.is_same_as, has_same_path = one.has_same_path })
 				else continue end
 			end
 			local list_more = nil --: is(list_more, Optional(Function({ results.ResultCallback(results.ListPage(folders.Entry)) }, { results.Operation })))
 			if more then list_more = function(told_more) return more(some(told_more)) end end
-			told(results.list_page_result(out, list_more, listed.value.losses))
+			told(results.list_page_result(out, list_more, listed.value.data_losses))
 		end
 		--: is(hear, results.ResultCallback(results.ListPage(folders.Entry)))
 		return hear
@@ -202,7 +202,7 @@ function M.new(o)
 			for _, wanted in ipairs(conditions) do
 				local name = wanted.discriminator ~= "not" and wanted.discriminator ~= "any of" and wanted.name or nil
 				for _, one in ipairs(all) do
-					if name and one.name ~= name or not property.fits({ one }, { wanted }) then continue end
+					if name and one.name ~= name or not property.matches_conditions({ one }, { wanted }) then continue end
 					if one.discriminator == "text" then return line_with(one.text, sought[1]) or words_of.line(one.text:sub(1, 200):gsub("[\192-\255]?[\128-\191]*$", "")) end
 					if one.discriminator == "time" then
 						local day = days.date_and_time_from_clock(one.unix_seconds)
@@ -251,22 +251,22 @@ function M.new(o)
 		local reads_all, only_names, is_left_out = reads_what == "all" or has_conditions, reads_what == "names", false --: is(is_left_out, Boolean)
 		local function ended() told_end(is_left_out) end
 		local sources, by_name, walks, all_indexed = {}, {}, {}, true
-		--: is(sources, List(finding.Source(folder_finding.FolderSearchResult))); is(by_name, Map(String, Root)); is(walks, List(Walk)); is(all_indexed, Boolean)
+		--: is(sources, List(finding.NamedSource(folder_finding.FolderSearchResult))); is(by_name, Map(String, Root)); is(walks, List(Walk)); is(all_indexed, Boolean)
 		for i, root in ipairs(o.roots()) do
 			local name = tostring(i)
 			by_name[name] = root
 			local folder_at, path, index, names = o.folder_at, root.path, o.index, o.names
 			-- Without a path it's a folder that somebody else shares, and what is around it isn't to be read.
-			local shown, rules = visible(root.folder), nil --: is(rules, Optional(left_out.Rules))
+			local shown, rules = visible(root.folder), nil --: is(rules, Optional(left_out.GetIgnoreRulesText))
 			local among = only and path and wanted_below(wanted_below(nil, path, only.these, false), path, only.with_inside, true) or nil
 			if only and not among then continue end
 			if folder_at and path then shown, rules = left_out.create_filtered_folder(o.tools, folder_at, path) end
 			if among then shown = only_these(o.tools, shown, among) end
-			local walk = folder_finding.findable(o.tools, shown, read_text, read_properties)
+			local walk = folder_finding.create_searchable_source(o.tools, shown, read_text, read_properties)
 			local place = index and path and index(path)
 			-- An index and the kept names answer for the whole folder: a part of it is read.
 			local asked = not among and place or nil
-			walks[#walks + 1] = { root = root, list = folder_finding.list_below(o.tools, shown), place = asked, known = not among and names and path and (not place or o.titled and names.is_titled(path)) and names.of(path, shown, rules) or nil }
+			walks[#walks + 1] = { root = root, list = folder_finding.create_recursive_lister(o.tools, shown), place = asked, known = not among and names and path and (not place or o.titled and names.is_titled(path)) and names.of(path, shown, rules) or nil }
 			if not place then
 				all_indexed = false
 				if not reads_all then
@@ -274,7 +274,7 @@ function M.new(o)
 					continue
 				end
 			end
-			sources[#sources + 1] = { name = name, findable = place and asked and folder_indexed.findable({ event_loop = o.tools, index = place.index, path_prefix = place.below, walk = walk, read_text = read_text, read_properties = read_properties }) or walk }
+			sources[#sources + 1] = { name = name, findable = place and asked and folder_indexed.create_searchable_source({ event_loop = o.tools, index = place.index, path_prefix = place.below, unindexed_source = walk, read_text = read_text, read_properties = read_properties }) or walk }
 		end
 		local steps, count, taken = results.create_operation_sequence(), 0, {} --: is(taken, Set(String))
 		local folded = {} --: is(folded, List(String))
@@ -284,7 +284,7 @@ function M.new(o)
 			--: returns(Optional(Found))
 			local at, places = root.at, { root.name } --: is(at, String); is(places, List(String))
 			for _, name in ipairs(names) do at, places[#places + 1] = thing.in_folder(reach, at, name), name end
-			local type_ = entry.discriminator == "folder" and "folders.folder.Subfolder" or entry.discriminator == "file" and "folders.folder.PlacedFile" or nil
+			local type_ = entry.discriminator == "folder" and "folders.folder.Subfolder" or entry.discriminator == "file" and "folders.folder.FileEntry" or nil
 			local there = thing.in_folder(reach, at, entry.name)
 			if not type_ or taken[there] then return nil end
 			taken[there] = true
@@ -300,7 +300,7 @@ function M.new(o)
 			local there = thing.in_folder(reach, at, hit.name)
 			if taken[there] then return nil end
 			taken[there] = true
-			local own = { address = there, versioned_address = there, type_name = hit.is_folder and "folders.folder.Subfolder" or "folders.folder.PlacedFile", name = hit.name, value = {}, can = {} } --: is(own, thing.Resource)
+			local own = { address = there, versioned_address = there, type_name = hit.is_folder and "folders.folder.Subfolder" or "folders.folder.FileEntry", name = hit.name, value = {}, can = {} } --: is(own, thing.Resource)
 			local found = { thing = own, places = places, line = nil, rank = rank } --: is(found, Found)
 			return found
 		end
@@ -330,7 +330,7 @@ function M.new(o)
 							if rank and (counts[rank] or 0) < MOST_NAMES then paths[#paths + 1], ranks[path], counts[rank] = path, rank, (counts[rank] or 0) + 1 end
 						end
 						if #paths == 0 then return next_walk() end
-						steps.set_current_operation(place.index.fetch(place.below, paths, function(fetched)
+						steps.set_current_operation(place.index.find_entries_by_paths(place.below, paths, function(fetched)
 							if fetched.discriminator == "stopped" then return end
 							local out = {} --: is(out, List(Found))
 							for _, one in ipairs(fetched.discriminator == "done" and fetched.value or {}) do
@@ -417,7 +417,7 @@ function M.new(o)
 		end
 		local after_contents = ended
 		local function heard(told)
-			--: is(told, results.Result(results.ListPage(finding.Arrival(folder_finding.FolderSearchResult))))
+			--: is(told, results.Result(results.ListPage(finding.CombinedSearchResult(folder_finding.FolderSearchResult))))
 			if told.discriminator ~= "done" then return after_contents() end
 			local out, entries = {}, {} --: is(out, List(Found)); is(entries, List(folders.Entry))
 			for _, one in ipairs(told.value.items) do
@@ -435,7 +435,7 @@ function M.new(o)
 				if more and count < MOST then steps.set_current_operation(more(heard)) else after_contents() end
 			end)
 		end
-		--: is(heard, results.ResultCallback(results.ListPage(finding.Arrival(folder_finding.FolderSearchResult))))
+		--: is(heard, results.ResultCallback(results.ListPage(finding.CombinedSearchResult(folder_finding.FolderSearchResult))))
 		local function find_contents(next_)
 			--: is(next_, Function({}, {}))
 			--: returns()

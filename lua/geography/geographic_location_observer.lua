@@ -25,7 +25,7 @@ end
 function texts.Position(value)
 	--: is(value, geographic_location.Position)
 	--: returns(String)
-	return call_observer.fields("Position", call_observer.field("latitude", call_observer.number_text(value.latitude)) .. call_observer.field("longitude", call_observer.number_text(value.longitude)))
+	return call_observer.format_record("Position", call_observer.format_field("latitude", call_observer.text_from_number(value.latitude)) .. call_observer.format_field("longitude", call_observer.text_from_number(value.longitude)))
 end
 
 function kinds.Place(_)
@@ -36,7 +36,7 @@ end
 function texts.Place(value)
 	--: is(value, geographic_location.Place)
 	--: returns(String)
-	return call_observer.fields("Place", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("address", call_observer.quoted(value.address)) .. call_observer.field("position", texts.Position(value.position)) .. call_observer.field("tags", call_observer.list_text(call_observer.quoted)(value.tags)))
+	return call_observer.format_record("Place", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("address", call_observer.quote_text(value.address)) .. call_observer.format_field("position", texts.Position(value.position)) .. call_observer.format_field("tags", call_observer.create_list_formatter(call_observer.quote_text)(value.tags)))
 end
 
 function kinds.PlaceSearch(_)
@@ -47,7 +47,7 @@ end
 function texts.PlaceSearch(value)
 	--: is(value, geographic_location.PlaceSearch)
 	--: returns(String)
-	return call_observer.fields("PlaceSearch", call_observer.field("words", call_observer.quoted(value.words)) .. call_observer.field("near", call_observer.optional_text(texts.Position)(value.near)))
+	return call_observer.format_record("PlaceSearch", call_observer.format_field("words", call_observer.quote_text(value.words)) .. call_observer.format_field("near", call_observer.create_optional_formatter(texts.Position)(value.near)))
 end
 
 function kinds.Places(watcher)
@@ -108,7 +108,7 @@ end
 function texts.Trip(value)
 	--: is(value, geographic_location.Trip)
 	--: returns(String)
-	return call_observer.fields("Trip", call_observer.field("from", texts.Position(value.from)) .. call_observer.field("to", texts.Position(value.to)))
+	return call_observer.format_record("Trip", call_observer.format_field("from", texts.Position(value.from)) .. call_observer.format_field("to", texts.Position(value.to)))
 end
 
 function kinds.Step(_)
@@ -119,7 +119,7 @@ end
 function texts.Step(value)
 	--: is(value, geographic_location.Step)
 	--: returns(String)
-	return call_observer.fields("Step", call_observer.field("road", call_observer.quoted(value.road)) .. call_observer.field("meters", call_observer.number_text(value.meters)) .. call_observer.field("seconds", call_observer.number_text(value.seconds)) .. call_observer.field("from", texts.Position(value.from)))
+	return call_observer.format_record("Step", call_observer.format_field("road", call_observer.quote_text(value.road)) .. call_observer.format_field("meters", call_observer.text_from_number(value.meters)) .. call_observer.format_field("seconds", call_observer.text_from_number(value.seconds)) .. call_observer.format_field("from", texts.Position(value.from)))
 end
 
 function kinds.Way(_)
@@ -130,7 +130,7 @@ end
 function texts.Way(value)
 	--: is(value, geographic_location.Way)
 	--: returns(String)
-	return call_observer.fields("Way", call_observer.field("meters", call_observer.number_text(value.meters)) .. call_observer.field("seconds", call_observer.number_text(value.seconds)) .. call_observer.field("line", call_observer.list_text(texts.Position)(value.line)) .. call_observer.field("steps", call_observer.list_text(texts.Step)(value.steps)))
+	return call_observer.format_record("Way", call_observer.format_field("meters", call_observer.text_from_number(value.meters)) .. call_observer.format_field("seconds", call_observer.text_from_number(value.seconds)) .. call_observer.format_field("line", call_observer.create_list_formatter(texts.Position)(value.line)) .. call_observer.format_field("steps", call_observer.create_list_formatter(texts.Step)(value.steps)))
 end
 
 function kinds.By(_)
@@ -141,7 +141,7 @@ end
 function texts.By(value)
 	--: is(value, geographic_location.By)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Ways(watcher)
@@ -162,7 +162,7 @@ function kinds.Ways(watcher)
 			by = value.by,
 			find_ways = function(given, told)
 			local given_noted = kinds.Trip(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_ways(kinds.Trip(watcher).unwrap(given), own_told) end, call_observer.list(kinds.Way(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_find_ways(kinds.Trip(watcher).unwrap(given), own_told) end, call_observer.create_list_wrapper(kinds.Way(watcher)), watcher.began, function(result)
 				local call = { does = "geographic_location.Ways.find_ways", on = on(), given = given_noted, result = result } --: is(call, Ways_find_ways)
 				return call
 			end)(told)
@@ -177,7 +177,7 @@ end
 function texts.Ways(value)
 	--: is(value, geographic_location.Ways)
 	--: returns(String)
-	return call_observer.fields("Ways", call_observer.field("by", texts.By(value.by)))
+	return call_observer.format_record("Ways", call_observer.format_field("by", texts.By(value.by)))
 end
 function walks.Ways(value, visitor)
 	--: is(value, geographic_location.Ways)
@@ -195,7 +195,7 @@ end
 function texts.Sky(value)
 	--: is(value, geographic_location.Sky)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Hour(_)
@@ -206,7 +206,7 @@ end
 function texts.Hour(value)
 	--: is(value, geographic_location.Hour)
 	--: returns(String)
-	return call_observer.fields("Hour", call_observer.field("at_unix_seconds", call_observer.number_text(value.at_unix_seconds)) .. call_observer.field("celsius", call_observer.number_text(value.celsius)) .. call_observer.field("rain_millimeters", call_observer.optional_text(call_observer.number_text)(value.rain_millimeters)) .. call_observer.field("wind_meters_per_second", call_observer.optional_text(call_observer.number_text)(value.wind_meters_per_second)) .. call_observer.field("sky", texts.Sky(value.sky)))
+	return call_observer.format_record("Hour", call_observer.format_field("at_unix_seconds", call_observer.text_from_number(value.at_unix_seconds)) .. call_observer.format_field("celsius", call_observer.text_from_number(value.celsius)) .. call_observer.format_field("rain_millimeters", call_observer.create_optional_formatter(call_observer.text_from_number)(value.rain_millimeters)) .. call_observer.format_field("wind_meters_per_second", call_observer.create_optional_formatter(call_observer.text_from_number)(value.wind_meters_per_second)) .. call_observer.format_field("sky", texts.Sky(value.sky)))
 end
 
 function kinds.Forecast(_)
@@ -217,7 +217,7 @@ end
 function texts.Forecast(value)
 	--: is(value, geographic_location.Forecast)
 	--: returns(String)
-	return call_observer.fields("Forecast", call_observer.field("made_by", call_observer.quoted(value.made_by)) .. call_observer.field("hours", call_observer.list_text(texts.Hour)(value.hours)))
+	return call_observer.format_record("Forecast", call_observer.format_field("made_by", call_observer.quote_text(value.made_by)) .. call_observer.format_field("hours", call_observer.create_list_formatter(texts.Hour)(value.hours)))
 end
 
 function kinds.Weather(watcher)
@@ -302,13 +302,13 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "geographic_location.Places.find" then
-		return texts.Places(call.on) .. ": find(" .. texts.PlaceSearch(call.given) .. ", part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Place))(call.result)
+		return texts.Places(call.on) .. ": find(" .. texts.PlaceSearch(call.given) .. ", part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Place))(call.result)
 	elseif call.does == "geographic_location.Places.find_at" then
-		return texts.Places(call.on) .. ": find_at(" .. texts.Position(call.given) .. ")" .. call_observer.result_text(texts.Place)(call.result)
+		return texts.Places(call.on) .. ": find_at(" .. texts.Position(call.given) .. ")" .. call_observer.create_result_formatter(texts.Place)(call.result)
 	elseif call.does == "geographic_location.Ways.find_ways" then
-		return texts.Ways(call.on) .. ": find_ways(" .. texts.Trip(call.given) .. ")" .. call_observer.result_text(call_observer.list_text(texts.Way))(call.result)
+		return texts.Ways(call.on) .. ": find_ways(" .. texts.Trip(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Way))(call.result)
 	else
-		return texts.Weather(call.on) .. ": read_forecast(" .. texts.Position(call.given) .. ")" .. call_observer.result_text(texts.Forecast)(call.result)
+		return texts.Weather(call.on) .. ": read_forecast(" .. texts.Position(call.given) .. ")" .. call_observer.create_result_formatter(texts.Forecast)(call.result)
 	end
 end
 

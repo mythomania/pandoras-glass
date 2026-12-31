@@ -15,12 +15,12 @@ local sockets = require("linux.sockets")
 local words = require("commands.argument_list")
 
 --: local Call = words.Call
---: local Place = places_of.Place
+--: local Place = places_of.PathCapability
 
 --: local Refusal = running.StartErrorCode
 --: local How = running.RunOptions
---: local Limits = running.Limits
---: local Change = running.Change
+--: local Limits = running.ResourceLimits
+--: local Change = running.ProcessFileChange
 --: local Changes = running.FileChanges
 --: local Ending = running.ProcessResult
 --: local On = running.ProcessListener
@@ -45,7 +45,7 @@ local SHELL = "/bin/sh"
 local function limited(limits)
 	--: is(limits, Limits)
 	--: returns(List(String))
-	return { SHELL, "-c", ('ulimit -d %d && exec "$0" "$@"'):format(math.max(1, math.floor(limits.memory_bytes / 1024))) }
+	return { SHELL, "-c", ('ulimit -d %d && exec "$0" "$@"'):format(math.max(1, math.floor(limits.max_memory_bytes / 1024))) }
 end
 
 return function(opts)
@@ -56,7 +56,7 @@ return function(opts)
 	local files = files_of(c, opts.memory)
 	local places = places_of()
 	local M = {}
-	M.place = places.give
+	M.place = places.issue_capability
 
 	local function refusal(reason)
 		--: is(reason, Optional(Number))
@@ -110,7 +110,7 @@ return function(opts)
 			if not after.files[at] then list[#list + 1] = { path = at, change_type = "gone" } end
 		end
 		table.sort(list, function(a, b) return a.path < b.path end)
-		return { list = list, is_complete = before.is_whole and after.is_whole }
+		return { changed_files = list, is_complete = before.is_whole and after.is_whole }
 	end
 
 	-- A pipe whose one end is ours and doesn't block; the program's does, as it expects.
@@ -134,24 +134,24 @@ return function(opts)
 		local function add(...)
 			for _, word in ipairs({ ... }) do list[#list + 1] = word end
 		end
-		local limits = how.limits
-		if limits then add("--size", ("%d"):format(limits.memory_bytes)) end
+		local limits = how.resource_limits
+		if limits then add("--size", ("%d"):format(limits.max_memory_bytes)) end
 		add("--tmpfs", "/tmp")
-		if how.network then add("--share-net") end
+		if how.allows_network then add("--share-net") end
 		for _, at in ipairs(wall.reads) do add("--ro-bind-try", at, at) end
 		local bound = {} --: is(bound, Map(String, String))
-		local wanted = { how.directory } --: is(wanted, List(Place))
+		local wanted = { how.process_working_directory } --: is(wanted, List(Place))
 		for _, place in ipairs(call.path_capabilities) do wanted[#wanted + 1] = place end
 		-- What may be written to comes last, as the later one counts.
 		for _, access in ipairs({ "read", "write" }) do
 			for _, place in ipairs(wanted) do
-				if place.access == access and bound[place.root] ~= access then
-					add(access == "read" and "--ro-bind" or "--bind", place.root, place.root)
-					bound[place.root] = access
+				if place.access == access and bound[place.root_path] ~= access then
+					add(access == "read" and "--ro-bind" or "--bind", place.root_path, place.root_path)
+					bound[place.root_path] = access
 				end
 			end
 		end
-		add("--chdir", how.directory.path, "--")
+		add("--chdir", how.process_working_directory.path, "--")
 		if limits then for _, word in ipairs(limited(limits)) do add(word) end end
 		add(program)
 		return list
@@ -255,13 +255,13 @@ return function(opts)
 		--: returns(Optional(Run), Optional(String), Optional(Refusal))
 		if call.program ~= self.name then return nil, "this is " .. self.name .. ", and the call is for " .. call.program, "wrong" end
 		local writable = {} --: is(writable, List(Place))
-		local handed = { how.directory } --: is(handed, List(Place))
+		local handed = { how.process_working_directory } --: is(handed, List(Place))
 		for _, place in ipairs(call.path_capabilities) do handed[#handed + 1] = place end
 		for _, place in ipairs(handed) do
-			if not places.is_given(place) then return nil, "nobody gave " .. place.path, "not_allowed" end
+			if not places.is_issued_capability(place) then return nil, "nobody gave " .. place.path, "not_allowed" end
 			if place.access == "write" then writable[#writable + 1] = place end
 		end
-		local wall, limits, start, arguments = opts.shut_in, how.limits, self.path, { self.name }
+		local wall, limits, start, arguments = opts.shut_in, how.resource_limits, self.path, { self.name }
 		--: is(arguments, List(String))
 		if wall then start, arguments = wall.path, shut(wall, self.path, call, how)
 		elseif limits then
@@ -275,7 +275,7 @@ return function(opts)
 
 		local open, trouble = files.list("/proc/self/fd")
 		if not open then return nil, trouble, "wrong" end
-		local before = how.notes_files and snapshot(writable) or nil
+		local before = how.records_file_changes and snapshot(writable) or nil
 		local opened = {} --: is(opened, List(libc.Descriptor))
 		local function give_up(reason, what)
 			--: is(reason, Optional(Number))
@@ -286,7 +286,7 @@ return function(opts)
 		end
 		-- It takes 3 and 4 if they are free. If one of the pipes were these, it would be gone before the program has it.
 		local spare_read, spare_write = nil, nil --: is(spare_read, Optional(libc.Descriptor)); is(spare_write, Optional(libc.Descriptor))
-		if how.on_pipes_of_its_own then
+		if how.uses_separate_pipes then
 			local spare_reason
 			spare_read, spare_write, spare_reason = pipe(false)
 			if not spare_read or not spare_write then return give_up(spare_reason, "cannot make a pipe") end
@@ -301,7 +301,7 @@ return function(opts)
 		opened[#opened + 1] = said_read
 		opened[#opened + 1] = said_write
 		local in_read, in_write, third_reason = nil, nil, nil
-		if how.input then
+		if how.accepts_input then
 			in_read, in_write, third_reason = pipe(true)
 			if not in_read or not in_write then return give_up(third_reason, "cannot make a pipe") end
 			opened[#opened + 1] = in_read
@@ -314,11 +314,11 @@ return function(opts)
 		-- this program was started in.
 		local ok, why = c.posix_spawnattr_setflags(attributes, c.POSIX_SPAWN_SETSID)
 		if ok then
-			if in_read and not how.on_pipes_of_its_own then ok, why = c.posix_spawn_file_actions_adddup2(actions, in_read, 0)
+			if in_read and not how.uses_separate_pipes then ok, why = c.posix_spawn_file_actions_adddup2(actions, in_read, 0)
 			else ok, why = c.posix_spawn_file_actions_addopen(actions, 0, "/dev/null", c.O_RDONLY, 0) end
 		end
 		if ok then
-			if how.on_pipes_of_its_own then ok, why = c.posix_spawn_file_actions_addopen(actions, 1, "/dev/null", c.O_RDONLY, 0)
+			if how.uses_separate_pipes then ok, why = c.posix_spawn_file_actions_addopen(actions, 1, "/dev/null", c.O_RDONLY, 0)
 			else ok, why = c.posix_spawn_file_actions_adddup2(actions, out_write, 1) end
 		end
 		if ok then ok, why = c.posix_spawn_file_actions_adddup2(actions, said_write, 2) end
@@ -326,11 +326,11 @@ return function(opts)
 			local fd = tonumber(entry.name) or 0
 			if ok and fd > 2 then ok, why = c.posix_spawn_file_actions_addclose(actions, fd) end
 		end
-		if how.on_pipes_of_its_own and in_read then
+		if how.uses_separate_pipes and in_read then
 			if ok then ok, why = c.posix_spawn_file_actions_adddup2(actions, in_read, 3) end
 			if ok then ok, why = c.posix_spawn_file_actions_adddup2(actions, out_write, 4) end
 		end
-		if ok and not wall then ok, why = c.posix_spawn_file_actions_addchdir_np(actions, how.directory.path) end
+		if ok and not wall then ok, why = c.posix_spawn_file_actions_addchdir_np(actions, how.process_working_directory.path) end
 		local began = opts.now_ms()
 		local pid = nil --: is(pid, Optional(Number))
 		if ok then pid, why = ending.spawn(start, actions, attributes, arguments, environment) end
@@ -351,7 +351,7 @@ return function(opts)
 		--: is(run.to, Optional(libc.Descriptor))
 		--: is(run.queue, List(String))
 		--: is(run.stop_at, Optional(Number))
-		if on.output then run.told[1] = on.output end
+		if on.on_output then run.told[1] = on.on_output end
 		if on.on_stderr then run.told[2] = on.on_stderr end
 		local ending, stop_watching = nil, nil --: is(ending, Optional(Ending)); is(stop_watching, Optional(Function({}, {})))
 		function run.look()
@@ -360,7 +360,7 @@ return function(opts)
 			if not ending then
 				local gone, status = c.waitpid(id, c.WNOHANG)
 				if gone == 0 then
-					local seconds = limits and limits.seconds
+					local seconds = limits and limits.max_duration_seconds
 					if seconds and not run.stop_at and now - began >= seconds * 1000 then
 						run.is_too_long = true
 						return run:stop()
@@ -377,7 +377,7 @@ return function(opts)
 				-- WIFSIGNALED, WTERMSIG and WEXITSTATUS of sys/wait.h.
 				local signal = (status or 0) % 128
 				run.ended_at = now
-				ending = { code = signal == 0 and math.floor((status or 0) / 256) % 256 or nil, signal = signal > 0 and signal or nil, stopped = run.stop_at ~= nil and not run.is_too_long, is_too_long = run.is_too_long, ms = now - began, files = nil }
+				ending = { process_exit_code = signal == 0 and math.floor((status or 0) / 256) % 256 or nil, termination_signal = signal > 0 and signal or nil, was_stopped = run.stop_at ~= nil and not run.is_too_long, has_exceeded_time_limit = run.is_too_long, duration_ms = now - began, file_changes = nil }
 				-- What it started and left behind goes with it if it was told to stop.
 				if run.stop_at then c.kill(-id, c.SIGKILL) end
 			end
@@ -393,7 +393,7 @@ return function(opts)
 			run.from = {}
 			run:finish_input()
 			local told = ending
-			if before and told then told.files = compare(before, snapshot(writable)) end
+			if before and told then told.file_changes = compare(before, snapshot(writable)) end
 			if told then on.on_exit(told) end
 		end
 		socket.watch(out_read, function() take(run, 1) end)
@@ -406,12 +406,12 @@ return function(opts)
 	function M.open(where)
 		--: is(where, String)
 		--: returns(Optional(Program), Optional(String), Optional(Refusal))
-		if not path.is_abs(where) then return nil, "a program needs an absolute path", "wrong" end
+		if not path.is_absolute(where) then return nil, "a program needs an absolute path", "wrong" end
 		if files.find_file_type(where) ~= "file" then return nil, where .. " isn't there", "missing" end
-		return setmetatable({ path = where, name = where:match("[^/]*$") or where, is_shut_in = opts.shut_in ~= nil }, Program)
+		return setmetatable({ path = where, name = where:match("[^/]*$") or where, is_sandboxed = opts.shut_in ~= nil }, Program)
 	end
 
 	--: extends(Run, running.RunningProcess); extends(Program, running.Program)
-	local own = { create_path_capability = M.place, open = M.open } --: is(own, running.Commands)
+	local own = { create_path_capability = M.place, open = M.open } --: is(own, running.ProgramOpener)
 	return own
 end

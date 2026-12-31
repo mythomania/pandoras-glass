@@ -23,7 +23,7 @@ local M = {}
 --: LoadedFile = { path = String, size_bytes = Number, done_bytes = Number }
 --: Stage = OneOf("waiting", "loading", "paused", "complete", "failed")
 --: State = { stage = Stage, why = String, name = String, done_bytes = Number, total_bytes = Optional(Number), is_shared = Boolean, files = List(LoadedFile) }
---: Download = { read_state = results.ReadOnly(Function({ results.ResultCallback(State) }, { Running })), follow = results.ReadOnly(Function({ results.Follower(State) }, { Running })), pause = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), go_on = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })),
+--: Download = { read_state = results.ReadOnly(Function({ results.ResultCallback(State) }, { Running })), follow = results.ReadOnly(Function({ results.EventListener(State) }, { Running })), pause = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), go_on = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })),
 --:   remove = results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))) }
 --: Downloads = { start = Function({ String, results.ResultCallback(Download) }, { Running }), start_torrent = Optional(Function({ results.Content(String), results.ResultCallback(Download) }, { Running })), list = results.ReadOnly(Function({ results.ResultCallback(List(Download)) }, { Running })),
 --:   limit_speed = Optional(results.Idempotent(Function({ Optional(Number), results.ResultCallback(Nothing) }, { Running }))) }
@@ -45,22 +45,22 @@ function M.following(tools, read_state, poll_ms, follower)
 	--: is(tools, results.EventLoop)
 	--: is(read_state, Function({ results.ResultCallback(State) }, { Running }))
 	--: is(poll_ms, Number)
-	--: is(follower, results.Follower(State))
+	--: is(follower, results.EventListener(State))
 	--: returns(Running)
-	local steps, own, last, is_first = results.create_operation_sequence(), results.steady(follower), nil, true
+	local steps, own, last, is_first = results.create_operation_sequence(), results.create_deduplicating_listener(follower), nil, true
 	--: is(last, Optional(State))
 	local function look()
 		--: returns()
-		if steps.is_stopped() then return end
+		if steps.is_canceled() then return end
 		steps.set_current_operation(read_state(function(result)
-			if steps.is_stopped() then return end
+			if steps.is_canceled() then return end
 			if result.discriminator == "done" then
-				own.started({ can_have_missed_events = not is_first })
+				own.on_started({ can_have_missed_events = not is_first })
 				is_first = false
 				local before = last
 				if not before or not M.is_same(before, result.value) then own.on_event(result.value) end
 				last = result.value
-			else own.interrupted(results.error_message_from_result(result)) end
+			else own.on_interrupted(results.error_message_from_result(result)) end
 			tools.schedule(look, tools.now_ms() + poll_ms)
 		end))
 	end

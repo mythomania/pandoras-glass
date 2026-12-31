@@ -12,8 +12,8 @@ local unclosed = require("writing.unclosed_strings")
 local unpacking = require("writing.unpacking")
 
 -- What a process may have: addresses, and shared memory, which its text goes through.
-local LIMITS = { memory = 2 ^ 32, file = 2 ^ 28 }
---: is(LIMITS, processes.Limits)
+local LIMITS = { max_memory_bytes = 2 ^ 32, max_shared_memory_bytes = 2 ^ 28 }
+--: is(LIMITS, processes.SandboxLimits)
 -- For how long it may calculate until it's ready, for a whole text, and for what was typed (ms). Who takes longer than that stays plain.
 local START_MS, TEXT_MS, TEXT_MS_FOR_BYTE, STEP_MS = 10000, 2000, 0.002, 5000
 -- Longer texts stay plain (bytes): a tree takes 40 times as much.
@@ -23,13 +23,13 @@ local REST_MS, LONGEST_REST_MS = 2000, 60000
 -- As in writing.tree_colors_work.
 local MOST, MOST_MISSING = 60000, 1024
 
---: Options = { unpack_grammars = Optional(unpacking.Places), files = on_disk.Files, memory = memories.Memory, root = String, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.Process), Optional(String) }), languages = Function({}, { List(languages.Language) }), log = Function({ String }, {}) }
+--: Options = { unpack_grammars = Optional(unpacking.Places), files = on_disk.Files, memory = memories.Memory, root = String, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), languages = Function({}, { List(languages.Language) }), log = Function({ String }, {}) }
 -- How many unclosed strings are looked for with each change, and how far before the part that is shown such a one can begin (bytes): at first, how many times as far each time, and at most.
 local ROUNDS, BACK, BACK_BY, MOST_BACK = 8, 4096, 8, 2 ^ 18
 
 -- patches: where the process has another text (writing.unclosed_strings), and own: edits for that which it doesn't know yet, before `edits`. length: of the text with all edits. rounds, back: see ROUNDS and BACK.
 -- One process, and what is under way with it. edits: those it doesn't know yet, since it was given the text.
---: Run = { process = processes.Process, film = on_disk.File, titles = List(String), taken = Map(String, Boolean), names = Map(Number, List(String)), edits = List(colorers.Edit), own = List(colorers.Edit), patches = List(unclosed.Patch), length = Number, rounds = Number, back = Number, is_busy = Boolean, is_over = Boolean }
+--: Run = { process = processes.SandboxedProcess, film = on_disk.File, titles = List(String), taken = Map(String, Boolean), names = Map(Number, List(String)), edits = List(colorers.Edit), own = List(colorers.Edit), patches = List(unclosed.Patch), length = Number, rounds = Number, back = Number, is_busy = Boolean, is_over = Boolean }
 --: Asked = { from_byte = Number, to_byte = Number, told = colorers.Told, is_new = Boolean }
 
 local function number_bytes(value)
@@ -140,7 +140,7 @@ return function(o)
 			if found < 0 or found > MOST then return nil end
 			local room, marks, at = o.memory.UInt32s(math.max(1, found * 3)), {}, from
 			--: is(marks, List(colorers.HighlightedRange))
-			if found > 0 and not now.process:read(0, room:bytes()) then return nil end
+			if found > 0 and not now.process:read_from_shared_memory(0, room:bytes()) then return nil end
 			for i = 0, found - 1 do
 				local a, b, id = room:get(i * 3), room:get(i * 3 + 1), room:get(i * 3 + 2)
 				local list = now.names[math.floor(id / 65536)]
@@ -156,7 +156,7 @@ return function(o)
 			--: returns(Boolean)
 			if length <= 0 or length > MOST_MISSING then return false end
 			local room, all, before = o.memory.Bytes(length), o.languages(), #more
-			if not now.process:read(at, room) then return false end
+			if not now.process:read_from_shared_memory(at, room) then return false end
 			for one in room:text(0, length):gmatch("%S+") do
 				local inner = languages.find_by_name(all, one)
 				if inner and not now.taken[inner.name] and can_be_used(inner) then now.taken[inner.name], more[#more + 1] = true, inner.name end
@@ -224,7 +224,7 @@ return function(o)
 			if number > 0 and not write(now, table.concat(parts) .. table.concat(added)) then return give_up("no room for what was typed") end
 			local from, to = math.max(0, part.from_byte - now.back), part.to_byte
 			now.edits, now.own, now.is_busy, part.is_new = {}, {}, true, false
-			now.process:ask({ number, size, from, to }, "find", STEP_MS, function(answer, trouble)
+			now.process:send_request({ number, size, from, to }, "find", STEP_MS, function(answer, trouble)
 				now.is_busy = false
 				if now.is_over then return end
 				if not answer then return give_up(trouble) end
@@ -256,7 +256,7 @@ return function(o)
 			--: is(now, Run); is(text, String)
 			--: returns()
 			if not write(now, text) then return give_up("no room for the text") end
-			now.process:ask({ #text }, "text", math.ceil(TEXT_MS + #text * TEXT_MS_FOR_BYTE), function(done, trouble)
+			now.process:send_request({ #text }, "text", math.ceil(TEXT_MS + #text * TEXT_MS_FOR_BYTE), function(done, trouble)
 				if now.is_over then return end
 				if not done then return give_up(trouble) end
 				now.is_busy = false
@@ -269,7 +269,7 @@ return function(o)
 			--: is(now, Run); is(text, String); is(i, Number)
 			--: returns()
 			if i > #now.titles then return send_text(now, text) end
-			now.process:ask({ i }, "names", STEP_MS, function(answer, trouble)
+			now.process:send_request({ i }, "names", STEP_MS, function(answer, trouble)
 				if now.is_over then return end
 				if not answer then return give_up(trouble) end
 				local size, number = answer.numbers[1] or -1, answer.numbers[2] or 0
@@ -282,7 +282,7 @@ return function(o)
 				if size >= 0 and size < 65536 then
 					local room, list = o.memory.Bytes(math.max(1, size)), {}
 					--: is(list, List(String))
-					if now.process:read(0, room) then
+					if now.process:read_from_shared_memory(0, room) then
 						for one in room:text(0, size):gmatch("([^%z]*)%z") do list[#list + 1] = one end
 						now.names[number] = list
 					end
@@ -300,7 +300,7 @@ return function(o)
 			if not text or #text > LONGEST then return give_up(nil) end
 			local film, titles = file_of(wanted, where, around)
 			if not film then return give_up("no room for the languages") end
-			local process, why = o.start({ directory = o.root .. "/lua/", module = "writing/tree_colors_work", libraries = { "colors" }, film = film, readable = {}, limits = LIMITS, start_ms = START_MS })
+			local process, why = o.start({ module_folder_path = o.root .. "/lua/", module_name = "writing/tree_colors_work", libraries = { "colors" }, input_file = film, readable_file_paths = {}, limits = LIMITS, max_start_cpu_ms = START_MS })
 			if not process then
 				film:close()
 				return give_up(why or "")

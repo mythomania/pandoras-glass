@@ -18,7 +18,7 @@ local argument_list = require("commands.argument_list")
 -- games_folder_capability, games_folder: The same folder, for passing it to run-game and for reading it.
 -- find_folder(path): Returns the folder where run-game says that a game stores its saves, or nil if it isn't accessible. If find_folder is
 --   nil, no game has a saves_folder.
---: RunGameFolderOptions = { event_loop = results.EventLoop, run_game_program = process_runner.Program, launcher = game_launcher.GameLauncher, run_game_path = String, environment = List(String), games_folder_capability = path_capabilities.Place, games_folder = folders.Folder, find_folder = Optional(Function({ String }, { Optional(folders.Folder) })) }
+--: RunGameFolderOptions = { event_loop = results.EventLoop, run_game_program = process_runner.Program, launcher = game_launcher.GameLauncher, run_game_path = String, environment = List(String), games_folder_capability = path_capabilities.PathCapability, games_folder = folders.Folder, find_folder = Optional(Function({ String }, { Optional(folders.Folder) })) }
 
 local function find_string(fields, field_name)
 	--: is(fields, Optional(schema.Fields))
@@ -33,24 +33,24 @@ return function(options)
 	local event_loop = options.event_loop
 	-- Calls back with run-game's JSON output for a game. setting: A setting to change first, as "name=value", or nil.
 	local function query_run_game(game_path_capability, setting, callback)
-		--: is(game_path_capability, path_capabilities.Place)
+		--: is(game_path_capability, path_capabilities.PathCapability)
 		--: is(setting, Optional(String))
 		--: is(callback, results.ResultCallback(schema.Fields))
 		--: returns(Operation)
 		local command_arguments, output_parts, stderr_text, running_process = {}, {}, "", nil
 		--: is(command_arguments, List(argument_list.Argument)); is(output_parts, List(String)); is(running_process, Optional(process_runner.RunningProcess))
-		for i, argument in ipairs(setting and { "--set", setting, "--json", game_path_capability.path } or { "--detect", "--json", game_path_capability.path }) do command_arguments[i] = argument_list.raw(argument) end
+		for i, argument in ipairs(setting and { "--set", setting, "--json", game_path_capability.path } or { "--detect", "--json", game_path_capability.path }) do command_arguments[i] = argument_list.create_raw_argument(argument) end
 		local is_stopped = false
-		local started_process, error_message = options.run_game_program:run(argument_list.call(options.run_game_program.name, {}, command_arguments), { directory = game_path_capability, environment = options.environment }, { output = function(bytes) output_parts[#output_parts + 1] = bytes end, on_stderr = function(bytes)
+		local started_process, error_message = options.run_game_program:run(argument_list.create_call(options.run_game_program.name, {}, command_arguments), { process_working_directory = game_path_capability, environment = options.environment }, { on_output = function(bytes) output_parts[#output_parts + 1] = bytes end, on_stderr = function(bytes)
 			--: is(bytes, String)
 			stderr_text = (stderr_text .. bytes):sub(-1000)
 		end, on_exit = function(process_result)
 			if is_stopped then return end
-			local json_value = json.read(table.concat(output_parts))
+			local json_value = json.parse(table.concat(output_parts))
 			local fields = json_value ~= nil and schema.fields(json_value) or nil
 			local run_game_error = find_string(fields, "error")
 			if run_game_error then return callback(results.failed(run_game_error)) end
-			if not fields or process_result.code ~= 0 then return callback(results.failed(stderr_text ~= "" and stderr_text or "no valid output from run-game")) end
+			if not fields or process_result.process_exit_code ~= 0 then return callback(results.failed(stderr_text ~= "" and stderr_text or "no valid output from run-game")) end
 			callback(results.success(fields))
 		end })
 		if not started_process then return results.deliver_later(event_loop, callback, results.failed(error_message or "")) end
@@ -62,7 +62,7 @@ return function(options)
 	end
 
 	local function create_entry(game_path_capability, folder_name, game_info)
-		--: is(game_path_capability, path_capabilities.Place)
+		--: is(game_path_capability, path_capabilities.PathCapability)
 		--: is(folder_name, String)
 		--: is(game_info, schema.Fields)
 		--: returns(games.LibraryEntry)
@@ -103,7 +103,7 @@ return function(options)
 	local function read_game_folder(operation_sequence, folder_entry, on_error, continuation)
 		--: is(operation_sequence, results.OperationSequence); is(folder_entry, folders.Entry); is(on_error, Function({ results.ErrorResult }, {})); is(continuation, Function({ Optional(games.LibraryEntry) }, {}))
 		--: returns()
-		local game_path_capability = folder_entry.discriminator == "folder" and options.games_folder_capability:child(folder_entry.name)
+		local game_path_capability = folder_entry.discriminator == "folder" and options.games_folder_capability:create_child(folder_entry.name)
 		if folder_entry.discriminator ~= "folder" or not game_path_capability then return continuation(nil) end
 		operation_sequence.set_current_operation(query_run_game(game_path_capability, nil, function(result)
 			if result.discriminator ~= "done" then return on_error(result) end
@@ -151,7 +151,7 @@ return function(options)
 				--: returns()
 				entry_index = entry_index + 1
 				local folder_entry = list_result.value[entry_index]
-				if not folder_entry then return callback(results.with_losses(entries, data_losses)) end
+				if not folder_entry then return callback(results.success_with_data_losses(entries, data_losses)) end
 				read_game_folder(operation_sequence, folder_entry, function(error_result)
 					data_losses[#data_losses + 1] = { lost_item_description = folder_entry.name, reason = results.error_message_from_result(error_result) }
 					read_next_entry()

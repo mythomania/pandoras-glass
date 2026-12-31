@@ -48,7 +48,7 @@ function M.document(reader, format)
 		return reader.read({ content = content, format = format }, function(result)
 			--: is(result, results.Result(results.WithDataLosses(documents.Document)))
 			if result.discriminator ~= "done" then return told(result) end
-			local read = { source = { discriminator = "document", document = result.value.value }, losses = result.value.losses }
+			local read = { source = { discriminator = "document", document = result.value.value }, losses = result.value.data_losses }
 			--: is(read, Read)
 			told(results.success(read))
 		end)
@@ -124,9 +124,9 @@ function M.new(options)
 		local own = self.asked
 		options.tools.schedule(function() if own == self.asked and not self.is_closed then read(self) end end, options.tools.now_ms() + QUIET_MS)
 	end
-	local follow = options.folder.follow_changes
+	local follow = options.folder.subscribe_to_changes
 	if follow then
-		self.following = follow({ started = function() soon() end, interrupted = function() end, on_event = function(name)
+		self.following = follow({ on_started = function() soon() end, on_interrupted = function() end, on_event = function(name)
 			--: is(name, String)
 			if name == options.name then soon() end
 		end })
@@ -173,7 +173,7 @@ function M.create_folder_loader(tools, folder, most_bytes)
 		--: is(names, List(String))
 		for name in address:gmatch("[^/]+") do
 			if name ~= "." then
-				if folders.problem_of_name(name) or name:find("\\", 1, true) then return never(wanted.address .. " isn't in the document's folder") end
+				if folders.find_name_error(name) or name:find("\\", 1, true) then return never(wanted.address .. " isn't in the document's folder") end
 				names[#names + 1] = name
 			end
 		end

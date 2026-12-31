@@ -72,12 +72,12 @@ function M.open(options)
 	local function content_of(thing)
 		--: is(thing, stores.StoredObject)
 		--: returns(String)
-		local all, day = { property.title(thing.text("title") or "") }, thing.text("day")
+		local all, day = { property.create_title_property(thing.text("title") or "") }, thing.text("day")
 		--: is(all, List(property.Property))
 		if day then all[2] = { discriminator = "text", name = by_id.names.day, text = day } end
 		for _, tag in ipairs(thing.links("tagged")) do
 			local title = tag.text("title")
-			if title and not tag.is_deleted() then all[#all + 1] = property.tag(title) end
+			if title and not tag.is_deleted() then all[#all + 1] = property.create_tag_property(title) end
 		end
 		for _, part in ipairs(thing.list_child_objects()) do
 			local one = said_by(part)
@@ -104,7 +104,7 @@ function M.open(options)
 		-- Two devices that say the same say it once.
 		for _, one in ipairs(said) do if one.name ~= header.name then wanted[header.serialize_note({ one }, "")] = one end end
 		for _, tag in ipairs(thing.links("tagged")) do
-			local own = header.serialize_note({ property.tag(tag.text("title") or "") }, "")
+			local own = header.serialize_note({ property.create_tag_property(tag.text("title") or "") }, "")
 			if wanted[own] and not tag.is_deleted() then wanted[own] = nil else thing.remove_link("tagged", tag) end
 		end
 		for _, part in ipairs(thing.list_child_objects()) do
@@ -213,7 +213,7 @@ function M.open(options)
 				--: returns()
 				local thing = there(id)
 				local content = thing and thing.content("content")
-				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+				if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 				if not content then return told(results.failed(GONE)) end
 				local piece, why = content.read(count, PIECE)
 				if not piece then return told(results.failed(why or "it can't be read")) end
@@ -244,7 +244,7 @@ function M.open(options)
 		local steps, notes, others = results.create_operation_sequence(), store.find_objects({ object_type = "note" }), store.find_objects({ object_type = "file" })
 		local function look()
 			--: returns()
-			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			if not notes.is_complete() or not others.is_complete() then return tools.schedule(look, tools.now_ms() + AGAIN_MS) end
 			local all = {}
 			--: is(all, List(keepings.Listed))

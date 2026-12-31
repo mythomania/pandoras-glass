@@ -9,7 +9,7 @@ return function(sys)
 				return numbers, text
 			elseif text == "copy" then
 				local room = memory.Bytes(numbers[1])
-				local n = assert(sys.film.read(numbers[2], room))
+				local n = assert(sys.input_file.read(numbers[2], room))
 				return { n, sys.shared_memory.write(numbers[3], room:subarray(0, n)) and n or -1 }, ""
 			elseif text == "fail" then
 				error("this film\nhas no pictures", 0)
@@ -18,9 +18,9 @@ return function(sys)
 			elseif text == "forever" then
 				while true do end
 			elseif text == "nonsense" then
-				sys.write_bytes(("x"):rep(message.SIZE))
+				sys.write_bytes(("x"):rep(message.SIZE_BYTES))
 			elseif text == "unasked" then
-				sys.write_bytes(message.write("a", {}, ""))
+				sys.write_bytes(message.serialize("a", {}, ""))
 			elseif text == "fill" then
 				local all = {}
 				while true do all[#all + 1] = ("x"):rep(2 ^ 20) .. #all end

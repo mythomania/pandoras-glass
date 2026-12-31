@@ -97,7 +97,7 @@ function M.new(browser, bridge, shared)
 	local function on_clipboard()
 		--: returns(Optional(selections.DataOffer))
 		if pasted then return pasted end
-		return copied and selections.from_here(copied, function(run) browser.queueMicrotask(run) end) or nil
+		return copied and selections.create_local_offer(copied, function(run) browser.queueMicrotask(run) end) or nil
 	end
 	local function set_copied(offered)
 		--: is(offered, Optional(selections.DataSource))

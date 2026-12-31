@@ -65,7 +65,7 @@ local function question_of(field, before)
 	lines[#lines + 1] = text_of(about.description)
 	local asks_for, usual = ASKS_FOR[field.field_kind], about.default
 	if asks_for then lines[#lines + 1] = "It has to be " .. asks_for end
-	if usual ~= nil then lines[#lines + 1] = "Usually: " .. (text_of(usual) or json.write(usual)) end
+	if usual ~= nil then lines[#lines + 1] = "Usually: " .. (text_of(usual) or json.serialize(usual)) end
 	if not field.field_is_required then lines[#lines + 1] = "It can be left out" end
 	return { text = table.concat(lines, "\n"), choices = shown, can_choose_several = field.field_kind == "array" }
 end
@@ -112,14 +112,14 @@ end
 function M.read(message_text)
 	--: is(message_text, String)
 	--: returns(Optional(AskedForm))
-	local given = fields_of((fields_of((json.read_in_order(message_text, DEEPEST))) or NONE).params) or NONE
+	local given = fields_of((fields_of((json.parse_in_order(message_text, DEEPEST))) or NONE).params) or NONE
 	local form = fields_of(given.requestedSchema)
 	if given.mode ~= "form" or not form then return nil end
 	local properties, required, all, questions = form.properties, {}, {}, {}
 	--: is(required, Set(String)); is(all, List(FormField)); is(questions, List(sessions.Question))
 	for _, one in ipairs(items_of(form.required) or {}) do required[text_of(one) or ""] = true end
 	local own, before = fields_of(properties) or NONE, text_of(given.message) or ""
-	local names = type(properties) == "table" and properties.discriminator == "object" and properties.order or {}
+	local names = type(properties) == "table" and properties.discriminator == "object" and properties.field_order or {}
 	for _, name in ipairs(names) do
 		local field = field_of(name, fields_of(own[name]) or NONE, required[name] == true)
 		if not field then return nil end

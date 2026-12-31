@@ -77,7 +77,7 @@ local UPGRADES = {
 	[3] = [[alter table changes add column undoes integer not null default 0;
 alter table changes add column undone_by integer not null default 0;
 update changes set undone = 2 where undone = 1]],
-	[4] = "drop table words; drop table pieces; insert or replace into unread select n, 0 from things;" .. by_value.TABLES,
+	[4] = "drop table words; drop table pieces; insert or replace into unread select n, 0 from things;" .. by_value.TABLES_SQL,
 	-- Which things name the contents of before isn't known without reading all of them. Thing 0 stands for that, and keeps them.
 	[5] = "alter table store add column has_erased integer not null default 0;" .. ERASING .. "insert into uses select hash, 0 from contents",
 }
@@ -109,7 +109,7 @@ create table links (field, target, thing, primary key (field, target, thing)) wi
 create table orders (kind, field, is_made integer not null, value, thing, primary key (kind, field)) without rowid;
 create table unread (thing integer primary key, done integer not null);
 create table contents (hash blob primary key, size integer not null) without rowid;
-]] .. ERASING .. by_value.TABLES
+]] .. ERASING .. by_value.TABLES_SQL
 
 local SQL = {
 	last = "select last from store",
@@ -274,7 +274,7 @@ function M.open(options)
 				db:run("pragma user_version = " .. VERSION)
 				-- The name of this place is one that nobody else can have. The person is no name, so 0 stays free for that.
 				local name = db:query(SQL.add_name or "")
-				name:read_first_row({ hash.hex(options.random(16)) })
+				name:read_first_row({ hash.hex_from_bytes(options.random(16)) })
 				db:query("insert into store (place, last, settled) values (?, 0, 0)"):run({ name:number(1) or 0 })
 				version = VERSION
 			end)
@@ -324,19 +324,19 @@ function M.open(options)
 	-- `sorted` and `links` until then, and items: which addresses in sets they have; written: the fields that were written to. seen: the last change that `changes` was told of. orders: by kind
 	local own = nil
 	--: is(own, Optional(Kept))
-	local values = by_value.new({ query = function(sql)
+	local values = by_value.new({ query_from_sql = function(sql)
 		local kept = own or error("not open yet", 0)
 		local known = kept.queries[sql]
 		if known then return known end
 		local made = kept.database:query(sql)
 		kept.queries[sql] = made
 		return made
-	end, name = function(name, is_new)
+	end, get_name_id = function(name, is_new)
 		local kept = own
 		if not kept then return nil end
 		if is_new then return kept:add_name(name) end
 		return kept:name(name)
-	end, names = function() return own and own:all_names() or {} end, now_ms = options.now_ms })
+	end, list_name_ids = function() return own and own:all_names() or {} end, now_ms = options.now_ms })
 	local self = setmetatable({ values = values, database = db, random = options.random, clock = options.clock, memory = options.memory, queries = queries,
 		changes = changes.new(), records = records, changed_at = changed_at, items = items, written = written, remembered = 0, waiting = waiting, waits = 0, before = before, ids = ids, numbers = numbers,
 		names = names, texts = texts, orders = orders, current = nil, seen = 0, place = 0, unmade = unmade, wished = wished, folded = nil,
@@ -1090,10 +1090,10 @@ end
 function Kept:says(thing, at)
 	--: is(thing, Number); is(at, Optional(Number))
 	--: returns(List(property.Property))
-	if at or self.current then return property.folded(said(self, thing, at)) end
+	if at or self.current then return property.case_fold_properties(said(self, thing, at)) end
 	local known = self.folded
 	if known and known.thing == thing then return known.properties end
-	local properties = not self:is_unread(thing) and self.values:record(thing) or property.folded(said(self, thing, nil))
+	local properties = not self:is_unread(thing) and self.values:read_record(thing) or property.case_fold_properties(said(self, thing, nil))
 	local folded = { thing = thing, properties = properties }
 	--: is(folded, Folded)
 	self.folded = folded
@@ -1409,7 +1409,7 @@ function Kept:change(making, f, is_again, ms)
 	local function pause() end
 	local going = { go_on = function() return true end, pause = pause, until_ms = 0, wrote = 0, of = nil, side = nil, finish = finish }
 	--: is(going, Going)
-	going.go_on = in_pieces(function(stand_still)
+	going.go_on = create_step_function(function(stand_still)
 		going.pause = stand_still
 		run()
 	end)

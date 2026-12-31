@@ -74,7 +74,7 @@ return function(options)
 		--: is(finish, Told)
 		waiting[#waiting + 1] = function()
 			is_started = true
-			if steps.is_stopped() then return finish({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return finish({ discriminator = "stopped" }) end
 			start(steps, finish)
 		end
 		if not is_busy then
@@ -124,7 +124,7 @@ return function(options)
 		local last, since, first = "", tools.now_ms(), tools.now_ms()
 		local function look()
 			--: returns()
-			if steps.is_stopped() then return end
+			if steps.is_canceled() then return end
 			script(steps, own, LOOK, {}, told, function(state)
 				local now = tools.now_ms()
 				if state ~= last then last, since = state, now end

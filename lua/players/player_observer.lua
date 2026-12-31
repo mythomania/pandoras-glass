@@ -30,7 +30,7 @@ end
 function texts.Phase(value)
 	--: is(value, player.Phase)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Playing(_)
@@ -41,7 +41,7 @@ end
 function texts.Playing(value)
 	--: is(value, player.Playing)
 	--: returns(String)
-	return call_observer.fields("Playing", call_observer.field("is_now", texts.Phase(value.is_now)) .. call_observer.field("title", call_observer.optional_text(call_observer.quoted)(value.title)) .. call_observer.field("artist_names", call_observer.list_text(call_observer.quoted)(value.artist_names)) .. call_observer.field("album", call_observer.optional_text(call_observer.quoted)(value.album)) .. call_observer.field("address", call_observer.optional_text(call_observer.quoted)(value.address)) .. call_observer.field("length_seconds", call_observer.optional_text(call_observer.number_text)(value.length_seconds)) .. call_observer.field("at_seconds", call_observer.optional_text(call_observer.number_text)(value.at_seconds)) .. call_observer.field("volume", call_observer.optional_text(call_observer.number_text)(value.volume)))
+	return call_observer.format_record("Playing", call_observer.format_field("is_now", texts.Phase(value.is_now)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.quote_text)(value.title)) .. call_observer.format_field("artist_names", call_observer.create_list_formatter(call_observer.quote_text)(value.artist_names)) .. call_observer.format_field("album", call_observer.create_optional_formatter(call_observer.quote_text)(value.album)) .. call_observer.format_field("address", call_observer.create_optional_formatter(call_observer.quote_text)(value.address)) .. call_observer.format_field("length_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.length_seconds)) .. call_observer.format_field("at_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.at_seconds)) .. call_observer.format_field("volume", call_observer.create_optional_formatter(call_observer.text_from_number)(value.volume)))
 end
 
 function kinds.Player(watcher)
@@ -72,36 +72,36 @@ function kinds.Player(watcher)
 				local call = { does = "player.Player.find_playing", on = on(), result = result } --: is(call, Player_find_playing)
 				return call
 			end),
-			play = call_observer.wrap_async_function(own_play, call_observer.no_value, watcher.began, function(result)
+			play = call_observer.wrap_async_function(own_play, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "player.Player.play", on = on(), result = result } --: is(call, Player_play)
 				return call
 			end),
-			pause = call_observer.wrap_async_function(own_pause, call_observer.no_value, watcher.began, function(result)
+			pause = call_observer.wrap_async_function(own_pause, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "player.Player.pause", on = on(), result = result } --: is(call, Player_pause)
 				return call
 			end),
-			stop = call_observer.wrap_async_function(own_stop, call_observer.no_value, watcher.began, function(result)
+			stop = call_observer.wrap_async_function(own_stop, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "player.Player.stop", on = on(), result = result } --: is(call, Player_stop)
 				return call
 			end),
-			skip = own_skip and call_observer.wrap_async_function(own_skip, call_observer.no_value, watcher.began, function(result)
+			skip = own_skip and call_observer.wrap_async_function(own_skip, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "player.Player.skip", on = on(), result = result } --: is(call, Player_skip)
 				return call
 			end) or nil,
-			skip_back = own_skip_back and call_observer.wrap_async_function(own_skip_back, call_observer.no_value, watcher.began, function(result)
+			skip_back = own_skip_back and call_observer.wrap_async_function(own_skip_back, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "player.Player.skip_back", on = on(), result = result } --: is(call, Player_skip_back)
 				return call
 			end) or nil,
 			jump_to = own_jump_to and function(given, told)
-			local given_noted = call_observer.number.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_jump_to(call_observer.number.unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.number_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_jump_to(call_observer.number_wrapper.unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "player.Player.jump_to", on = on(), given = given_noted, result = result } --: is(call, Player_jump_to)
 				return call
 			end)(told)
 		end or nil,
 			change_volume = own_change_volume and function(given, told)
-			local given_noted = call_observer.number.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_change_volume(call_observer.number.unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.number_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_change_volume(call_observer.number_wrapper.unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "player.Player.change_volume", on = on(), given = given_noted, result = result } --: is(call, Player_change_volume)
 				return call
 			end)(told)
@@ -120,7 +120,7 @@ end
 function texts.Player(value)
 	--: is(value, player.Player)
 	--: returns(String)
-	return call_observer.fields("Player", call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("Player", call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 function walks.Player(value, visitor)
 	--: is(value, player.Player)
@@ -145,7 +145,7 @@ function kinds.Players(watcher)
 		local kept = {} --: is(kept, List(player.Players))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = call_observer.wrap_async_function(own_list, call_observer.list(kinds.Player(watcher)), watcher.began, function(result)
+			list = call_observer.wrap_async_function(own_list, call_observer.create_list_wrapper(kinds.Player(watcher)), watcher.began, function(result)
 				local call = { does = "player.Players.list", on = on(), result = result } --: is(call, Players_list)
 				return call
 			end),
@@ -215,25 +215,25 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "player.Player.find_playing" then
-		return texts.Player(call.on) .. ": find_playing()" .. call_observer.result_text(texts.Playing)(call.result)
+		return texts.Player(call.on) .. ": find_playing()" .. call_observer.create_result_formatter(texts.Playing)(call.result)
 	elseif call.does == "player.Player.play" then
-		return texts.Player(call.on) .. ": play()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Player(call.on) .. ": play()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "player.Player.pause" then
-		return texts.Player(call.on) .. ": pause()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Player(call.on) .. ": pause()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "player.Player.stop" then
-		return texts.Player(call.on) .. ": stop()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Player(call.on) .. ": stop()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "player.Player.skip" then
-		return texts.Player(call.on) .. ": skip()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Player(call.on) .. ": skip()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "player.Player.skip_back" then
-		return texts.Player(call.on) .. ": skip_back()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Player(call.on) .. ": skip_back()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "player.Player.jump_to" then
-		return texts.Player(call.on) .. ": jump_to(" .. call_observer.number_text(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Player(call.on) .. ": jump_to(" .. call_observer.text_from_number(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "player.Player.change_volume" then
-		return texts.Player(call.on) .. ": change_volume(" .. call_observer.number_text(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Player(call.on) .. ": change_volume(" .. call_observer.text_from_number(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "player.Player.follow" then
-		return texts.Player(call.on) .. ": follow()" .. call_observer.heard_text(texts.Playing)(call.heard)
+		return texts.Player(call.on) .. ": follow()" .. call_observer.create_subscription_event_formatter(texts.Playing)(call.heard)
 	else
-		return texts.Players(call.on) .. ": list()" .. call_observer.result_text(call_observer.list_text(texts.Player))(call.result)
+		return texts.Players(call.on) .. ": list()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Player))(call.result)
 	end
 end
 

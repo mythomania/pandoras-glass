@@ -209,7 +209,7 @@ return function(options)
 				if not look(known) then return results.deliver_later(tools, told, results.failed("it has ended")) end
 				local steps = results.create_operation_sequence()
 				stop_all(known, steps, function(why)
-					if steps.is_stopped() then
+					if steps.is_canceled() then
 						go_on_all(known)
 						return told({ discriminator = "stopped" })
 					end

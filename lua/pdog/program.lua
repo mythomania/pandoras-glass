@@ -13,7 +13,7 @@
 --     is_file(path), read_file(path): access the disk, for paths that other programs pass to this one
 --     find: creates an pdog.open_folder_search for some roots. folder(path): the folder there
 --     given_place(key) -> the path of a folder of the program's own for files that are made for other programs, which is there then, or nil
---     open_place(address, told): the folder on another machine at this address (folders.remote), for pdog.remote_file_transfer; nil: none are reached
+--     open_place(address, told): the folder on another machine at this address (folders.remote_folders), for pdog.remote_file_transfer; nil: none are reached
 --     open_inside: pdog.resource_opener's, and room(path): how many bytes can still be written there, or nil; both for pdog.local_file_operations
 --     packing: files.archive_writer's, for "Compress…"; nil: no archives are made here
 --     anywhere: for calling up the search window while another program has the keyboard. keys(): keys.global_shortcuts' Keys, or nil where the system has none. hint: what to tell a person who has to set the key
@@ -88,7 +88,7 @@ local notices = require("pdog.notice_window")
 local placed = require("window.saved_position")
 local recently_closed = require("pdog.recently_closed")
 local pasting = require("pdog.clipboard_actions")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local origins = require("pdog.download_origin")
 local results = require("results")
 local helds = require("pdog.drop_preview")
@@ -117,8 +117,8 @@ local versions_of = require("pdog.versions")
 local visits = require("pdog.navigation_history")
 local ui_windows = require("ui.window")
 local trashes = require("files.trash")
-local usages = require("actions.usage")
-local values = require("web.argument_validation")
+local usages = require("actions.usage_tracker")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 local written = require("pdog.edited_texts")
 local keepings = require("pdog.persistent_references")
@@ -185,7 +185,7 @@ local M = {}
 --:   capture_screen = Optional(Function({ Function({ Optional(String), Optional(String), Optional(String) }, {}) }, {})),
 --:   drafts = Function({}, { Optional(String), Optional(String) }),
 --:   drafts_path = String,
---:   move_all = Optional(Function({ String, String, List(folders.ToMove), Function({ List(folders.MovedItem), String }, {}) }, {})),
+--:   move_all = Optional(Function({ String, String, List(folders.EntryMoveRequest), Function({ List(folders.MovedEntry), String }, {}) }, {})),
 --:   given_place = Function({ String }, { Optional(String) }),
 --:   open_inside = Function({ opener.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }),
 --:   open_place = Optional(Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation })),
@@ -225,7 +225,7 @@ local M = {}
 --:   action_switches = List(switches.ActionSwitch),
 --:   present = Function({ bindings.Bound }, { presentations.Presentation }),
 --:   reach = reaching.ResourceClient,
---:   types = described.Types,
+--:   types = described.TypeDescriptions,
 --:   ways = List(way.Viewer),
 --:   smalls = smalls.Smalls,
 --:   shipped = Shipped,
@@ -248,7 +248,7 @@ local M = {}
 --:   read_file = Function({ String }, { Optional(String), Optional(String) }),
 --:   kind = Function({ String }, { Optional(String) }),
 --:   make_folders = Function({ String }, { Optional(String) }),
---:   copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)) }, { Optional(results.Operation) }),
+--:   copy = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)) }, { Optional(results.Operation) }),
 --:   folder = Function({ String }, { folders.Folder }),
 --:   find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }),
 --:   journal = journals.Journal,
@@ -351,7 +351,7 @@ function M.new(o)
 	local knows_copies, introduction = false, nil --: is(knows_copies, Boolean); is(introduction, Optional(String))
 	-- What was picked in the search window, by the text that was typed for it.
 	local chosen_state = sources.no_choices()
-	--: is(use_state, usages.State); is(slot_state, slots.State)
+	--: is(use_state, usages.UsageByContext); is(slot_state, slots.SlotsByContext)
 
 	-- Saved state ---------------------------------------------------------------------------------------------
 
@@ -381,7 +381,7 @@ function M.new(o)
 		if type(state) ~= "table" or state.discriminator ~= "object" or type(state.fields.at) ~= "string" then return state end
 		local fields = {} --: is(fields, Map(String, Json))
 		for name, one in pairs(state.fields) do fields[name] = one end
-		fields.at = at_of(values.text(state.fields.at))
+		fields.at = at_of(values.expect_text(state.fields.at))
 		return { discriminator = "object", fields = fields }
 	end
 	local saved = o.journal:load()
@@ -392,59 +392,59 @@ function M.new(o)
 			["type:finding.listing.Row"] = "type:search.item_list.Row",
 			["type:running.program_rows.Row"] = "type:processes.program_rows.Row",
 		} --: is(contexts_by_former_name, Map(String, String))
-		local f = values.fields(saved)
-		if f.windows ~= nil then left = values.items(f.windows) end
-		if f.finding ~= nil then finding = values.text(f.finding) end
+		local f = values.expect_fields(saved)
+		if f.windows ~= nil then left = values.expect_items(f.windows) end
+		if f.finding ~= nil then finding = values.expect_text(f.finding) end
 
-		if f.knows_copies ~= nil then knows_copies = values.boolean(f.knows_copies) end
+		if f.knows_copies ~= nil then knows_copies = values.expect_boolean(f.knows_copies) end
 		if f.recent ~= nil then
-			for _, one in ipairs(values.items(f.recent)) do
-				local r = values.fields(one)
+			for _, one in ipairs(values.expect_items(f.recent)) do
+				local r = values.expect_fields(one)
 				-- path: from before things were kept by their keys.
-				recent[#recent + 1] = { key = r.key ~= nil and values.text(r.key) or kept.key(disk.entry_address_from_path(reach, values.text(r.path))), is_folder = values.boolean(r.is_folder) }
+				recent[#recent + 1] = { key = r.key ~= nil and values.expect_text(r.key) or kept.key(disk.entry_address_from_path(reach, values.expect_text(r.path))), is_folder = values.expect_boolean(r.is_folder) }
 			end
 		end
 		if f.use ~= nil then
-			for name, one in pairs(values.fields(f.use)) do
-				local c, uses = values.fields(one), {} --: is(uses, Map(String, usages.ActionUsage))
-				for id, use in pairs(values.fields(c.uses)) do
-					local u = values.fields(use)
-					uses[id] = { weight = values.number(u.weight), last_use_clock = values.number(u.at) }
+			for name, one in pairs(values.expect_fields(f.use)) do
+				local c, uses = values.expect_fields(one), {} --: is(uses, Map(String, usages.ActionUsage))
+				for id, use in pairs(values.expect_fields(c.uses)) do
+					local u = values.expect_fields(use)
+					uses[id] = { weight = values.expect_number(u.weight), last_use_clock = values.expect_number(u.at) }
 				end
-				use_state[contexts_by_former_name[name] or name] = { clock = values.number(c.clock), usage_by_action_id = uses }
+				use_state[contexts_by_former_name[name] or name] = { clock = values.expect_number(c.clock), usage_by_action_id = uses }
 			end
 		end
 		if f.chosen ~= nil then
 			local function uses_of(one)
 				--: is(one, Optional(Json))
 				--: returns(sources.Uses)
-				local c, uses = values.fields(one), {} --: is(uses, Map(String, sources.Use))
-				for id, use in pairs(values.fields(c.uses)) do
-					local u = values.fields(use)
-					uses[id] = { weight = values.number(u.weight), at = values.number(u.at) }
+				local c, uses = values.expect_fields(one), {} --: is(uses, Map(String, sources.Use))
+				for id, use in pairs(values.expect_fields(c.uses)) do
+					local u = values.expect_fields(use)
+					uses[id] = { weight = values.expect_number(u.weight), at = values.expect_number(u.at) }
 				end
-				return { clock = values.number(c.clock), uses = uses }
+				return { clock = values.expect_number(c.clock), uses = uses }
 			end
-			local c = values.fields(f.chosen)
+			local c = values.expect_fields(f.chosen)
 			-- A list, as the order says which text goes first once there are too many.
-			for _, one in ipairs(values.items(c.typed)) do
-				local t = values.fields(one)
-				local text = values.text(t.text)
+			for _, one in ipairs(values.expect_items(c.typed)) do
+				local t = values.expect_fields(one)
+				local text = values.expect_text(t.text)
 				chosen_state.typed[text] = uses_of(t.uses)
 				chosen_state.order[#chosen_state.order + 1] = text
 			end
 			chosen_state.all = uses_of(c.all)
 		end
 		if f.slots ~= nil then
-			for name, one in pairs(values.fields(f.slots)) do
-				local s, ids, placed = values.fields(one), {}, {} --: is(ids, Map(Number, String)); is(placed, Set(String))
-				for slot, id in pairs(values.fields(s.ids)) do
+			for name, one in pairs(values.expect_fields(f.slots)) do
+				local s, ids, placed = values.expect_fields(one), {}, {} --: is(ids, Map(Number, String)); is(placed, Set(String))
+				for slot, id in pairs(values.expect_fields(s.ids)) do
 					local at = tonumber(slot)
 					-- Actions that no longer exist lose their slot.
-					if at and o.shipped.people[values.text(id)] then ids[at] = values.text(id) end
+					if at and o.shipped.people[values.expect_text(id)] then ids[at] = values.expect_text(id) end
 				end
-				for _, id in ipairs(values.items(s.placed)) do placed[values.text(id)] = true end
-				slot_state[contexts_by_former_name[name] or name] = { ids = ids, user_placed_action_ids = placed, serialized_initial_slots = s.began ~= nil and values.text(s.began) or nil }
+				for _, id in ipairs(values.expect_items(s.placed)) do placed[values.expect_text(id)] = true end
+				slot_state[contexts_by_former_name[name] or name] = { action_ids_by_slot = ids, user_placed_action_ids = placed, serialized_initial_slots = s.began ~= nil and values.expect_text(s.began) or nil }
 			end
 		end
 		if f.settings ~= nil then o.settings.restore(f.settings) end
@@ -506,7 +506,7 @@ function M.new(o)
 		end
 		for name, own in pairs(slot_state) do
 			local ids, placed = {}, {} --: is(ids, Map(String, Json)); is(placed, List(Json))
-			for slot, id in pairs(own.ids) do ids[tostring(slot)] = id end
+			for slot, id in pairs(own.action_ids_by_slot) do ids[tostring(slot)] = id end
 			for id in pairs(own.user_placed_action_ids) do placed[#placed + 1] = id end
 			placed_in[name] = object({ ids = object(ids), placed = { discriminator = "list", items = placed }, began = own.serialized_initial_slots or "" })
 		end
@@ -546,15 +546,15 @@ function M.new(o)
 	end
 	save_soon = save
 	o.settings.changed(save)
-	local usage = usages.new(use_state, save)
+	local usage = usages.create_usage_tracker(use_state, save)
 	local chosen = sources.create_choice_history(chosen_state, save)
-	local by_use = slots.new({ is_manual_placement_only = function(id)
+	local by_use = slots.create_slot_assigner({ is_manual_placement_only = function(id)
 		local person = o.shipped.people[id]
 		return person ~= nil and person.is_excluded_from_quick_access == true
-	end, group = function(id)
+	end, find_group = function(id)
 		local person = o.shipped.people[id]
 		return person and person.slot_group
-	end, count = markings.SLOTS, usage = usage, state = slot_state, on_slots_changed = save })
+	end, slot_count = markings.SLOTS, usage_tracker = usage, slots_by_context = slot_state, on_slots_changed = save })
 	-- Those who have this table look into it each time, so it stays the same one when the settings change.
 	local bound = bindings.bind(o.shipped.bindings, {}, nil)
 	o.settings.follow(function(settings)
@@ -604,7 +604,7 @@ function M.new(o)
 			--: returns()
 			local one = things[i]
 			if not one then return told(paths) end
-			local place = disk.inside_of(thing.strip_version(one.address)) and o.given_place(hash.hex(hash.sha256(one.versioned_address)):sub(1, 24))
+			local place = disk.inside_of(thing.strip_version(one.address)) and o.given_place(hash.hex_from_bytes(hash.sha256(one.versioned_address)):sub(1, 24))
 			if not place then return told(nil) end
 			local path = place .. "/" .. one.name
 			paths[i] = path
@@ -782,7 +782,7 @@ function M.new(o)
 	local function through_of(saved)
 		--: is(saved, Json)
 		--: returns(Optional(String))
-		local worked, path = pcall(function() return values.text(values.fields(saved).through) end)
+		local worked, path = pcall(function() return values.expect_text(values.expect_fields(saved).through) end)
 		if not worked then path = nil end
 		return path
 	end
@@ -796,7 +796,7 @@ function M.new(o)
 			if found.discriminator ~= "done" then return told(nil, name .. ": " .. results.error_message_from_result(found)) end
 			local one = thing.read(o.types, found.value.type_name, found.value.value)
 			if not one then return told(nil, "Can't open “" .. name .. "”.") end
-			if one.type_name == thing.LINK then return told(nil, "Can't open “" .. name .. "”: the link's target “" .. values.text(one.value.link_target) .. "” doesn't exist.") end
+			if one.type_name == thing.LINK then return told(nil, "Can't open “" .. name .. "”: the link's target “" .. values.expect_text(one.value.link_target) .. "” doesn't exist.") end
 			-- The result includes the available functions, but its address or name can be missing.
 			local own = { address = thing.strip_version(at), versioned_address = found.value.address, type_name = one.type_name, name = one.name ~= "" and one.name or name, value = one.value, can = one.can } --: is(own, Thing)
 			told(own, "")
@@ -855,7 +855,7 @@ function M.new(o)
 		-- The next window of the file isn't for comparing.
 		if own.against then
 			local rest = {} --: is(rest, Map(String, Json))
-			for name, one in pairs(values.fields(out)) do if name ~= "against" then rest[name] = one end end
+			for name, one in pairs(values.expect_fields(out)) do if name ~= "against" then rest[name] = one end end
 			out = object(rest)
 		end
 		if own.requested_viewer_id or is_deleted[own.id] then -- Nothing of it is kept.
@@ -971,9 +971,9 @@ function M.new(o)
 		local function kept_state()
 			--: returns(Optional(Json), Boolean)
 			for _, one in ipairs(not_shown) do
-				local worked, there = pcall(function() return values.text(values.fields(one).at) end)
+				local worked, there = pcall(function() return values.expect_text(values.expect_fields(one).at) end)
 				if not worked then there = nil end
-				if path and there and values.fields(one).as == as and values.fields(one).against == nil and disk.path_from_address(kept.at(there)) == path then return one, false end
+				if path and there and values.expect_fields(one).as == as and values.expect_fields(one).against == nil and disk.path_from_address(kept.at(there)) == path then return one, false end
 			end
 			if as then return nil, false end
 			local put_away = done_in.before(key_of(at))
@@ -994,8 +994,8 @@ function M.new(o)
 				local is_apart = apart ~= nil and not own.is_navigation_container()
 				local given, had = before, was
 				if is_apart then given, had, is_put_away = nil, own_was, own_put_away end
-				local from = given and values.fields(given).steps
-				if given then own.visits = kept_visits(values.fields(given).visits) end
+				local from = given and values.expect_fields(given).steps
+				if given then own.visits = kept_visits(values.expect_fields(given).visits) end
 				if from ~= nil then own.hand(places.read(from)) end
 				if through then own.through = through elseif had then own.through = through_of(had) end
 				if is_put_away then done_in.took(key_of(at)) end
@@ -1061,13 +1061,13 @@ function M.new(o)
 		--: is(state, Json)
 		--: returns(Json)
 		local fields = {} --: is(fields, Map(String, Json))
-		for name, one in pairs(values.fields(state)) do fields[name] = one end
-		local place = placed.read(fields.place)
+		for name, one in pairs(values.expect_fields(state)) do fields[name] = one end
+		local place = placed.placement_from_json(fields.place)
 		if not place then return state end
 		local taken = {} --: is(taken, List(placed.WindowPlacement))
 		for _, one in ipairs(all) do
-			local its = placed.read(values.fields(one.serialize_state()).place)
-			if its and its.screen == place.screen and its.workspace == place.workspace and math.abs(its.w - place.w) <= 1 and math.abs(its.h - place.h) <= 1 then taken[#taken + 1] = its end
+			local its = placed.placement_from_json(values.expect_fields(one.serialize_state()).place)
+			if its and its.monitor_connector_name == place.monitor_connector_name and its.workspace == place.workspace and math.abs(its.w - place.w) <= 1 and math.abs(its.h - place.h) <= 1 then taken[#taken + 1] = its end
 		end
 		local is_free = false
 		while not is_free do
@@ -1132,7 +1132,7 @@ function M.new(o)
 		-- As it was, but not where it was: its place includes the workspace.
 		local before = done_in.before(shelves.PLACE)
 		local fields = {} --: is(fields, Map(String, Json))
-		if before then for name, one in pairs(values.fields(before)) do if name ~= "place" then fields[name] = one end end end
+		if before then for name, one in pairs(values.expect_fields(before)) do if name ~= "place" then fields[name] = one end end end
 		fields.at = shelves.PLACE
 		open_at(shelves.PLACE, shelves.TITLE, object(fields), function(own, why)
 			local by = shelf_token
@@ -1324,7 +1324,7 @@ function M.new(o)
 		-- As it's pasted from elsewhere: in quotation marks, or as a file:// address.
 		local quote = typed:match("^[\"']")
 		if quote then typed = typed:sub(2):gsub(quote .. "$", "") end
-		if typed:sub(1, 7) == "file://" then typed = percent.decoded(typed:sub(8)) end
+		if typed:sub(1, 7) == "file://" then typed = percent.decode(typed:sub(8)) end
 		local from = base or o.home
 		while typed:sub(1, 3) == "../" do typed, from = typed:sub(4), from:match("^(.+)/[^/]+$") or "/" end
 		if typed:sub(1, 2) == "./" or from ~= (base or o.home) then typed = (from == "/" and "" or from) .. "/" .. typed:gsub("^%./", "") end
@@ -1458,7 +1458,7 @@ function M.new(o)
 		local keys = anywhere.keys
 		if not keys then return hint() end
 		if #wishes == 0 then return end
-		key_running = keys().follow(wishes, { started = function() end, interrupted = function(why)
+		key_running = keys().follow(wishes, { on_started = function() end, on_interrupted = function(why)
 			--: is(why, String)
 			o.log("No key from anywhere: " .. why)
 			hint()
@@ -1768,7 +1768,7 @@ function M.new(o)
 			if one.id == id then
 				local given, asked = {}, one.asked --: is(given, Map(String, Json))
 				if args:find("%S") then
-					local read = json.read_any(args)
+					local read = json.parse_surrogateescape(args)
 					if type(read) ~= "table" or read.discriminator ~= "object" then
 						finish(starts.EXIT.wrong, "The arguments of “" .. id .. "” must be a JSON object.")
 						return done()
@@ -2340,7 +2340,7 @@ function M.new(o)
 			taken(true)
 			done_in.settle()
 			local state = {} --: is(state, Map(String, Json))
-			for field, one in pairs(values.fields(own.serialize_state())) do if field ~= "done" and field ~= "undone" and field ~= "session" then state[field] = one end end
+			for field, one in pairs(values.expect_fields(own.serialize_state())) do if field ~= "done" and field ~= "undone" and field ~= "session" then state[field] = one end end
 			state.at = to
 			if own.is_shared() then for field, text in pairs(done_in.texts(key_of(from))) do done_in.adopt(key_of(to), field, text) end end
 			open_at(to, new_name or name, object(state), function(new, trouble)
@@ -2370,7 +2370,7 @@ function M.new(o)
 		local steps, show = own.steps, travel.again
 		local out = steps and steps.out
 		local wrote = out and out()
-		local had = wrote ~= nil and values.fields(wrote) or {} --: is(had, Map(String, Json))
+		local had = wrote ~= nil and values.expect_fields(wrote) or {} --: is(had, Map(String, Json))
 		local at = had["at"]
 		local now = type(at) == "string" and after(at) or nil
 		if now then
@@ -2567,7 +2567,7 @@ function M.new(o)
 			return o.trash.is_in_trash(path) and "In the trash" or nil
 		end, file_with = function(name, content)
 			local path = o.file_with(name, content)
-			return path and percent.file(path)
+			return path and percent.file_url_from_path(path)
 		end, create_file = function(name, content, folder_at, own, said) add(name, content, folder_at, own, nil, said) end, save_as = save_as, save_location_prompt = { now = nil, changed = function()
 			for _, own in ipairs(all) do own.placing() end
 			-- The folder window that was only opened for the question.
@@ -2740,8 +2740,8 @@ function M.new(o)
 			end
 			local at, name, as = nil, "", nil --: is(at, Optional(String)); is(as, Optional(String))
 			pcall(function()
-				local fields = values.fields(one)
-				at = at_now(values.text(fields.at))
+				local fields = values.expect_fields(one)
+				at = at_now(values.expect_text(fields.at))
 				as = type(fields.as) == "string" and fields.as or nil
 			end)
 			local there = at

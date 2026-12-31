@@ -15807,10 +15807,10 @@ local function run(x, l) --: is(x, Optional(Box)); is(l, List(Number))
 	x?.f = one(table.sort(l, cmp))
 end
 run({ f = 1, t = {} }, { 2, 1 })]] },
-{ "94 the same through in_pieces", "refused", [[
+{ "94 the same through create_step_function", "refused", [[
 --: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
 local function run(x) --: is(x, Optional(Box))
-	local go = in_pieces(function(pause) pause() x = nil end)
+	local go = create_step_function(function(pause) pause() x = nil end)
 	go()
 	x?.f = go() and 1 or 2
 end

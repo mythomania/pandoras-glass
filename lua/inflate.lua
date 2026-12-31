@@ -12,12 +12,12 @@ local memories = require("bind.memory")
 local band, bor, bxor, lshift, rshift = bit.band, bit.bor, bit.bxor, bit.lshift, bit.rshift
 
 -- How far back a match can reach, how much is decoded before it is emitted, and the longest match.
-local WINDOW, CHUNK, LONGEST = 32768, 65536, 258
+local WINDOW_SIZE, CHUNK_SIZE, MAX_MATCH_LENGTH = 32768, 65536, 258
 -- The order in which a block gives the lengths of the codes for code lengths.
-local ORDER = { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15 }
+local CODE_LENGTH_ORDER = { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15 }
 -- Flags in the header of a gzip member.
 local HAS_CRC, HAS_EXTRA, HAS_NAME, HAS_COMMENT = 2, 4, 8, 16
-local NEXT = ""
+local CONTINUE = ""
 
 return function(memory)
 	--: is(memory, memories.Memory)
@@ -34,7 +34,7 @@ return function(memory)
 			length_extra:set(symbol, extra)
 			base = base + lshift(1, extra)
 		end
-		length_base:set(28, LONGEST)
+		length_base:set(28, MAX_MATCH_LENGTH)
 		base = 1
 		for symbol = 0, 29 do
 			local extra = symbol < 4 and 0 or rshift(symbol, 1) - 1
@@ -65,53 +65,53 @@ return function(memory)
 
 	-- Fills codes, a table by the next `width` bits of the input: symbol * 16 + length of its code, or 0 for no symbol.
 	-- lengths: of the code of each symbol, count of them from `from`. Returns width, or nil if they are no code.
-	local function build(codes, lengths, from, count)
-		--: is(codes, memories.UInt16s); is(lengths, Bytes); is(from, Number); is(count, Number)
+	local function build_code_table(code_table, code_lengths, start_index, symbol_count)
+		--: is(code_table, memories.UInt16s); is(code_lengths, Bytes); is(start_index, Number); is(symbol_count, Number)
 		--: returns(Optional(Number))
-		local counts, next_code = {}, {}
-		--: is(counts, List(Number)); is(next_code, List(Number))
+		local length_counts, next_code = {}, {}
+		--: is(length_counts, List(Number)); is(next_code, List(Number))
 		for length = 1, 15 do
-			counts[length] = 0
+			length_counts[length] = 0
 		end
-		for index = from, from + count - 1 do
-			local length = lengths:get(index)
+		for index = start_index, start_index + symbol_count - 1 do
+			local length = code_lengths:get(index)
 			if length > 0 then
-				counts[length] = (counts[length] or 0) + 1
+				length_counts[length] = (length_counts[length] or 0) + 1
 			end
 		end
-		local code, width, left, used = 0, 0, 1, 0
+		local code, width, unused_code_count, used_symbol_count = 0, 0, 1, 0
 		for length = 1, 15 do
-			local here = counts[length] or 0
+			local code_count = length_counts[length] or 0
 			next_code[length] = code
-			code = (code + here) * 2
-			left = left * 2 - here
-			if left < 0 then
+			code = (code + code_count) * 2
+			unused_code_count = unused_code_count * 2 - code_count
+			if unused_code_count < 0 then
 				return nil
 			end
-			used = used + here
-			if here > 0 then
+			used_symbol_count = used_symbol_count + code_count
+			if code_count > 0 then
 				width = length
 			end
 		end
 		-- An incomplete one is allowed if it has a single symbol, or none.
-		if left > 0 and (used > 1 or width > 1) then
+		if unused_code_count > 0 and (used_symbol_count > 1 or width > 1) then
 			return nil
 		end
-		local size = lshift(1, width)
-		for index = 0, size - 1 do
-			codes:set(index, 0)
+		local table_size = lshift(1, width)
+		for index = 0, table_size - 1 do
+			code_table:set(index, 0)
 		end
-		for symbol = 0, count - 1 do
-			local length = lengths:get(from + symbol)
+		for symbol = 0, symbol_count - 1 do
+			local length = code_lengths:get(start_index + symbol)
 			if length > 0 then
-				local rest, reversed = next_code[length] or 0, 0
-				next_code[length] = rest + 1
+				local remaining_code, reversed_code = next_code[length] or 0, 0
+				next_code[length] = remaining_code + 1
 				for _ = 1, length do
-					reversed = bor(lshift(reversed, 1), band(rest, 1))
-					rest = rshift(rest, 1)
+					reversed_code = bor(lshift(reversed_code, 1), band(remaining_code, 1))
+					remaining_code = rshift(remaining_code, 1)
 				end
-				for index = reversed, size - 1, lshift(1, length) do
-					codes:set(index, symbol * 16 + length)
+				for index = reversed_code, table_size - 1, lshift(1, length) do
+					code_table:set(index, symbol * 16 + length)
 				end
 			end
 		end
@@ -135,87 +135,87 @@ return function(memory)
 	Decoder.__index = Decoder
 
 	function inflate.decoder()
-		return setmetatable({ input = "", at = 1, hold = 0, bits = 0, out = new_bytes(CHUNK + WINDOW + LONGEST), filled = 0,
-			sent = 0, total = 0, step = "header", is_gzip = false, is_last = false, sum = 0, sum_high = 0, stored = 0,
-			lengths = new_bytes(320), literals = new_shorts(32768), distances = new_shorts(32768),
-			literal_width = 0, distance_width = 0, ended = false, trouble = "" }, Decoder)
+		return setmetatable({ input = "", input_position = 1, bit_buffer = 0, bit_count = 0, output = new_bytes(CHUNK_SIZE + WINDOW_SIZE + MAX_MATCH_LENGTH), output_size = 0,
+			emitted_size = 0, total_size = 0, step = "header", is_gzip = false, is_last_block = false, checksum = 0, checksum_high = 0, remaining_stored_bytes = 0,
+			code_lengths = new_bytes(320), literal_codes = new_shorts(32768), distance_codes = new_shorts(32768),
+			literal_code_width = 0, distance_code_width = 0, is_finished = false, error_message = "" }, Decoder)
 	end
 
 	-- The next count bits, at most 16, or nil if the input ends before.
-	function Decoder:take(count)
+	function Decoder:read_bits(count)
 		--: is(count, Number)
 		--: returns(Optional(Number))
-		local hold, bits = self.hold, self.bits
-		while bits < count do
-			local byte = self.input:byte(self.at)
+		local bit_buffer, bit_count = self.bit_buffer, self.bit_count
+		while bit_count < count do
+			local byte = self.input:byte(self.input_position)
 			if not byte then
-				self.hold, self.bits = hold, bits
+				self.bit_buffer, self.bit_count = bit_buffer, bit_count
 				return nil
 			end
-			hold = bor(hold, lshift(byte, bits))
-			bits = bits + 8
-			self.at = self.at + 1
+			bit_buffer = bor(bit_buffer, lshift(byte, bit_count))
+			bit_count = bit_count + 8
+			self.input_position = self.input_position + 1
 		end
-		self.hold, self.bits = rshift(hold, count), bits - count
-		return band(hold, lshift(1, count) - 1)
+		self.bit_buffer, self.bit_count = rshift(bit_buffer, count), bit_count - count
+		return band(bit_buffer, lshift(1, count) - 1)
 	end
 
 	-- Emits what is decoded, and keeps what a match can reach.
 	function Decoder:flush(emit)
 		--: is(emit, Function({ String }, {}))
 		--: returns()
-		local count = self.filled - self.sent
+		local count = self.output_size - self.emitted_size
 		if count > 0 then
-			local out = self.out
+			local output = self.output
 			if self.is_gzip then
-				local sum = self.sum
-				for index = self.sent, self.filled - 1 do
-					sum = bxor(rshift(sum, 8), crc_table:get(band(bxor(sum, out:get(index)), 255)))
+				local checksum = self.checksum
+				for index = self.emitted_size, self.output_size - 1 do
+					checksum = bxor(rshift(checksum, 8), crc_table:get(band(bxor(checksum, output:get(index)), 255)))
 				end
-				self.sum = sum
+				self.checksum = checksum
 			else
-				local low, high = self.sum, self.sum_high
-				local index = self.sent
-				while index < self.filled do
+				local low_sum, high_sum = self.checksum, self.checksum_high
+				local index = self.emitted_size
+				while index < self.output_size do
 					-- As many as can't exceed 2^53.
-					local last = math.min(index + 65536, self.filled)
-					for at = index, last - 1 do
-						low = low + out:get(at)
-						high = high + low
+					local end_index = math.min(index + 65536, self.output_size)
+					for output_index = index, end_index - 1 do
+						low_sum = low_sum + output:get(output_index)
+						high_sum = high_sum + low_sum
 					end
-					low, high, index = low % 65521, high % 65521, last
+					low_sum, high_sum, index = low_sum % 65521, high_sum % 65521, end_index
 				end
-				self.sum, self.sum_high = low, high
+				self.checksum, self.checksum_high = low_sum, high_sum
 			end
-			self.total = (self.total + count) % 2 ^ 32
-			emit(out:text(self.sent, count))
+			self.total_size = (self.total_size + count) % 2 ^ 32
+			emit(output:text(self.emitted_size, count))
 		end
-		if self.filled > WINDOW then
-			self.out:copy(0, self.out, self.filled - WINDOW, WINDOW)
-			self.filled = WINDOW
+		if self.output_size > WINDOW_SIZE then
+			self.output:copy(0, self.output, self.output_size - WINDOW_SIZE, WINDOW_SIZE)
+			self.output_size = WINDOW_SIZE
 		end
-		self.sent = self.filled
+		self.emitted_size = self.output_size
 	end
 
 	-- What each step does. NEXT: go on with the next; nil: more input is needed, and it starts again; or why it failed.
 
-	function Decoder:header()
-		local start = self.at
-		local first, second = self:take(8), self:take(8)
-		if not first or not second then
+	function Decoder:read_header()
+		local start_position = self.input_position
+		local first_byte, second_byte = self:read_bits(8), self:read_bits(8)
+		if not first_byte or not second_byte then
 			return nil
 		end
-		self.filled, self.sent, self.total, self.is_last = 0, 0, 0, false
-		if first ~= 31 or second ~= 139 then
-			if band(first, 15) ~= 8 or rshift(first, 4) > 7 or (first * 256 + second) % 31 ~= 0 then
+		self.output_size, self.emitted_size, self.total_size, self.is_last_block = 0, 0, 0, false
+		if first_byte ~= 31 or second_byte ~= 139 then
+			if band(first_byte, 15) ~= 8 or rshift(first_byte, 4) > 7 or (first_byte * 256 + second_byte) % 31 ~= 0 then
 				return "incorrect header check"
-			elseif band(second, 32) ~= 0 then
+			elseif band(second_byte, 32) ~= 0 then
 				return "needs a dictionary"
 			end
-			self.is_gzip, self.sum, self.sum_high, self.step = false, 1, 0, "block"
-			return NEXT
+			self.is_gzip, self.checksum, self.checksum_high, self.step = false, 1, 0, "block"
+			return CONTINUE
 		end
-		local method, flags = self:take(8), self:take(8)
+		local method, flags = self:read_bits(8), self:read_bits(8)
 		if not method or not flags then
 			return nil
 		elseif method ~= 8 then
@@ -224,327 +224,327 @@ return function(memory)
 			return "unknown header flags set"
 		end
 		-- The time, and two bytes about the program and the system. All whole bytes, so `bits` is 0.
-		local at = self.at + 6
+		local position = self.input_position + 6
 		if band(flags, HAS_EXTRA) ~= 0 then
-			local low, high = self.input:byte(at, at + 1)
-			if not low or not high then
+			local low_byte, high_byte = self.input:byte(position, position + 1)
+			if not low_byte or not high_byte then
 				return nil
 			end
-			at = at + 2 + low + high * 256
+			position = position + 2 + low_byte + high_byte * 256
 		end
 		for _, flag in ipairs({ HAS_NAME, HAS_COMMENT }) do
 			if band(flags, flag) ~= 0 then
-				local zero = self.input:find("\0", at, true)
-				if not zero then
+				local terminator_position = self.input:find("\0", position, true)
+				if not terminator_position then
 					return nil
 				end
-				at = zero + 1
+				position = terminator_position + 1
 			end
 		end
 		if band(flags, HAS_CRC) ~= 0 then
-			local low, high = self.input:byte(at, at + 1)
-			if not low or not high then
+			local low_byte, high_byte = self.input:byte(position, position + 1)
+			if not low_byte or not high_byte then
 				return nil
-			elseif low + high * 256 ~= inflate.crc32(0, self.input:sub(start, at - 1)) % 65536 then
+			elseif low_byte + high_byte * 256 ~= inflate.crc32(0, self.input:sub(start_position, position - 1)) % 65536 then
 				return "header crc mismatch"
 			end
-			at = at + 2
+			position = position + 2
 		end
-		if at > #self.input + 1 then
+		if position > #self.input + 1 then
 			return nil
 		end
-		self.at, self.is_gzip, self.sum, self.step = at, true, -1, "block"
-		return NEXT
+		self.input_position, self.is_gzip, self.checksum, self.step = position, true, -1, "block"
+		return CONTINUE
 	end
 
-	function Decoder:block()
-		local last, kind = self:take(1), self:take(2)
-		if not last or not kind then
+	function Decoder:read_block_header()
+		local is_last_bit, block_type = self:read_bits(1), self:read_bits(2)
+		if not is_last_bit or not block_type then
 			return nil
 		end
-		self.is_last = last == 1
-		if kind == 0 then
-			self:take(self.bits % 8)
-			local count, inverted = self:take(16), self:take(16)
-			if not count or not inverted then
+		self.is_last_block = is_last_bit == 1
+		if block_type == 0 then
+			self:read_bits(self.bit_count % 8)
+			local byte_count, inverted_byte_count = self:read_bits(16), self:read_bits(16)
+			if not byte_count or not inverted_byte_count then
 				return nil
-			elseif count + inverted ~= 65535 then
+			elseif byte_count + inverted_byte_count ~= 65535 then
 				return "invalid stored block lengths"
 			end
-			self.stored, self.step = count, "stored"
-			return NEXT
-		elseif kind == 1 then
-			self.literal_width = build(self.literals, fixed_lengths, 0, 288) or 0
-			self.distance_width = build(self.distances, fixed_lengths, 288, 32) or 0
+			self.remaining_stored_bytes, self.step = byte_count, "stored"
+			return CONTINUE
+		elseif block_type == 1 then
+			self.literal_code_width = build_code_table(self.literal_codes, fixed_lengths, 0, 288) or 0
+			self.distance_code_width = build_code_table(self.distance_codes, fixed_lengths, 288, 32) or 0
 			self.step = "codes"
-			return NEXT
-		elseif kind == 3 then
+			return CONTINUE
+		elseif block_type == 3 then
 			return "invalid block type"
 		end
-		local literals, distances, codes = self:take(5), self:take(5), self:take(4)
-		if not literals or not distances or not codes then
+		local literal_count, distance_count, code_length_count = self:read_bits(5), self:read_bits(5), self:read_bits(4)
+		if not literal_count or not distance_count or not code_length_count then
 			return nil
 		end
-		literals, distances = literals + 257, distances + 1
-		if literals > 286 or distances > 30 then
+		literal_count, distance_count = literal_count + 257, distance_count + 1
+		if literal_count > 286 or distance_count > 30 then
 			return "too many length or distance symbols"
 		end
-		local lengths = self.lengths
-		for index, symbol in ipairs(ORDER) do
-			local length = index > codes + 4 and 0 or self:take(3)
+		local code_lengths = self.code_lengths
+		for index, symbol in ipairs(CODE_LENGTH_ORDER) do
+			local length = index > code_length_count + 4 and 0 or self:read_bits(3)
 			if not length then
 				return nil
 			end
-			lengths:set(symbol, length)
+			code_lengths:set(symbol, length)
 		end
-		local width = build(self.literals, lengths, 0, 19)
+		local width = build_code_table(self.literal_codes, code_lengths, 0, 19)
 		if not width or width == 0 then
 			return "invalid code lengths set"
 		end
-		local index, previous = 0, 0
-		while index < literals + distances do
+		local index, previous_length = 0, 0
+		while index < literal_count + distance_count do
 			-- The code can be shorter than what is left.
-			local hold, bits = self.hold, self.bits
-			while bits < width do
-				local byte = self.input:byte(self.at)
+			local bit_buffer, bit_count = self.bit_buffer, self.bit_count
+			while bit_count < width do
+				local byte = self.input:byte(self.input_position)
 				if not byte then
 					break
 				end
-				hold = bor(hold, lshift(byte, bits))
-				bits = bits + 8
-				self.at = self.at + 1
+				bit_buffer = bor(bit_buffer, lshift(byte, bit_count))
+				bit_count = bit_count + 8
+				self.input_position = self.input_position + 1
 			end
-			local entry = self.literals:get(band(hold, lshift(1, width) - 1))
+			local entry = self.literal_codes:get(band(bit_buffer, lshift(1, width) - 1))
 			local length, symbol = band(entry, 15), rshift(entry, 4)
-			if length > bits or entry == 0 and bits < width then
+			if length > bit_count or entry == 0 and bit_count < width then
 				return nil
 			elseif entry == 0 then
 				return "invalid code lengths set"
 			end
-			self.hold, self.bits = rshift(hold, length), bits - length
-			local count = 1
+			self.bit_buffer, self.bit_count = rshift(bit_buffer, length), bit_count - length
+			local repeat_count = 1
 			if symbol < 16 then
-				previous = symbol
+				previous_length = symbol
 			else
 				if symbol == 16 and index == 0 then
 					return "invalid bit length repeat"
 				end
-				local more = self:take(symbol == 16 and 2 or symbol == 17 and 3 or 7)
-				if not more then
+				local extra_repeat_count = self:read_bits(symbol == 16 and 2 or symbol == 17 and 3 or 7)
+				if not extra_repeat_count then
 					return nil
 				end
-				count = more + (symbol == 18 and 11 or 3)
+				repeat_count = extra_repeat_count + (symbol == 18 and 11 or 3)
 				if symbol ~= 16 then
-					previous = 0
+					previous_length = 0
 				end
-				if index + count > literals + distances then
+				if index + repeat_count > literal_count + distance_count then
 					return "invalid bit length repeat"
 				end
 			end
-			for _ = 1, count do
-				lengths:set(index, previous)
+			for _ = 1, repeat_count do
+				code_lengths:set(index, previous_length)
 				index = index + 1
 			end
 		end
-		if lengths:get(256) == 0 then
+		if code_lengths:get(256) == 0 then
 			return "invalid code -- missing end-of-block"
 		end
-		local literal_width = build(self.literals, lengths, 0, literals)
-		if not literal_width then
+		local literal_code_width = build_code_table(self.literal_codes, code_lengths, 0, literal_count)
+		if not literal_code_width then
 			return "invalid literal/lengths set"
 		end
-		local distance_width = build(self.distances, lengths, literals, distances)
-		if not distance_width then
+		local distance_code_width = build_code_table(self.distance_codes, code_lengths, literal_count, distance_count)
+		if not distance_code_width then
 			return "invalid distances set"
 		end
-		self.literal_width, self.distance_width, self.step = literal_width, distance_width, "codes"
-		return NEXT
+		self.literal_code_width, self.distance_code_width, self.step = literal_code_width, distance_code_width, "codes"
+		return CONTINUE
 	end
 
 	function Decoder:copy_stored(emit)
 		--: is(emit, Function({ String }, {}))
 		--: returns(Optional(String))
-		local input, out = self.input, self.out
-		while self.stored > 0 do
-			local count = math.min(self.stored, #input - self.at + 1, WINDOW)
-			if count == 0 then
+		local input, output = self.input, self.output
+		while self.remaining_stored_bytes > 0 do
+			local byte_count = math.min(self.remaining_stored_bytes, #input - self.input_position + 1, WINDOW_SIZE)
+			if byte_count == 0 then
 				return nil
 			end
-			local from, to = self.at, self.filled
-			for index = 0, count - 1 do
-				out:set(to + index, input:byte(from + index) or 0)
+			local source_position, destination_offset = self.input_position, self.output_size
+			for index = 0, byte_count - 1 do
+				output:set(destination_offset + index, input:byte(source_position + index) or 0)
 			end
-			self.at, self.filled, self.stored = from + count, to + count, self.stored - count
-			if self.filled >= CHUNK then
+			self.input_position, self.output_size, self.remaining_stored_bytes = source_position + byte_count, destination_offset + byte_count, self.remaining_stored_bytes - byte_count
+			if self.output_size >= CHUNK_SIZE then
 				self:flush(emit)
 			end
 		end
-		self.step = self.is_last and "trailer" or "block"
-		return NEXT
+		self.step = self.is_last_block and "trailer" or "block"
+		return CONTINUE
 	end
 
-	function Decoder:codes(emit)
+	function Decoder:decode_symbols(emit)
 		--: is(emit, Function({ String }, {}))
 		--: returns(Optional(String))
-		local input, out, literals, distances = self.input, self.out, self.literals, self.distances
-		local literal_mask, distance_mask = lshift(1, self.literal_width) - 1, lshift(1, self.distance_width) - 1
-		local at, hold, bits, filled = self.at, self.hold, self.bits, self.filled
-		local size = #input
-		local result
-		--: is(result, Optional(String))
-		local is_done = false
+		local input, output, literal_codes, distance_codes = self.input, self.output, self.literal_codes, self.distance_codes
+		local literal_mask, distance_mask = lshift(1, self.literal_code_width) - 1, lshift(1, self.distance_code_width) - 1
+		local input_position, bit_buffer, bit_count, output_size = self.input_position, self.bit_buffer, self.bit_count, self.output_size
+		local input_size = #input
+		local error_message
+		--: is(error_message, Optional(String))
+		local is_block_finished = false
 		while true do
-			if filled >= CHUNK then
-				self.filled = filled
+			if output_size >= CHUNK_SIZE then
+				self.output_size = output_size
 				self:flush(emit)
-				filled = self.filled
+				output_size = self.output_size
 			end
 			-- Where to start again, if the input ends inside of this symbol.
-			local start_at, start_hold, start_bits = at, hold, bits
-			while bits <= 24 and at <= size do
-				hold = bor(hold, lshift(input:byte(at) or 0, bits))
-				bits = bits + 8
-				at = at + 1
+			local saved_position, saved_bit_buffer, saved_bit_count = input_position, bit_buffer, bit_count
+			while bit_count <= 24 and input_position <= input_size do
+				bit_buffer = bor(bit_buffer, lshift(input:byte(input_position) or 0, bit_count))
+				bit_count = bit_count + 8
+				input_position = input_position + 1
 			end
-			local entry = literals:get(band(hold, literal_mask))
+			local entry = literal_codes:get(band(bit_buffer, literal_mask))
 			local length, symbol = band(entry, 15), rshift(entry, 4)
-			if entry == 0 or length > bits then
-				if entry == 0 and bits >= 15 then
-					result = "invalid literal/length code"
+			if entry == 0 or length > bit_count then
+				if entry == 0 and bit_count >= 15 then
+					error_message = "invalid literal/length code"
 				end
-				at, hold, bits = start_at, start_hold, start_bits
+				input_position, bit_buffer, bit_count = saved_position, saved_bit_buffer, saved_bit_count
 				break
 			end
-			hold, bits = rshift(hold, length), bits - length
+			bit_buffer, bit_count = rshift(bit_buffer, length), bit_count - length
 			if symbol < 256 then
-				out:set(filled, symbol)
-				filled = filled + 1
+				output:set(output_size, symbol)
+				output_size = output_size + 1
 			elseif symbol == 256 then
-				is_done = true
+				is_block_finished = true
 				break
 			elseif symbol > 285 then
-				result = "invalid literal/length code"
+				error_message = "invalid literal/length code"
 				break
 			else
-				local extra = length_extra:get(symbol - 257)
-				local count = length_base:get(symbol - 257) + band(hold, lshift(1, extra) - 1)
-				hold, bits = rshift(hold, extra), bits - extra
-				while bits >= 0 and bits <= 24 and at <= size do
-					hold = bor(hold, lshift(input:byte(at) or 0, bits))
-					bits = bits + 8
-					at = at + 1
+				local extra_bits = length_extra:get(symbol - 257)
+				local match_length = length_base:get(symbol - 257) + band(bit_buffer, lshift(1, extra_bits) - 1)
+				bit_buffer, bit_count = rshift(bit_buffer, extra_bits), bit_count - extra_bits
+				while bit_count >= 0 and bit_count <= 24 and input_position <= input_size do
+					bit_buffer = bor(bit_buffer, lshift(input:byte(input_position) or 0, bit_count))
+					bit_count = bit_count + 8
+					input_position = input_position + 1
 				end
-				local far = distances:get(band(hold, distance_mask))
-				local far_length, far_symbol = band(far, 15), rshift(far, 4)
-				if far == 0 or far_length > bits then
-					if far == 0 and bits >= 15 then
-						result = "invalid distance code"
+				local distance_entry = distance_codes:get(band(bit_buffer, distance_mask))
+				local distance_code_length, distance_symbol = band(distance_entry, 15), rshift(distance_entry, 4)
+				if distance_entry == 0 or distance_code_length > bit_count then
+					if distance_entry == 0 and bit_count >= 15 then
+						error_message = "invalid distance code"
 					end
-					at, hold, bits = start_at, start_hold, start_bits
+					input_position, bit_buffer, bit_count = saved_position, saved_bit_buffer, saved_bit_count
 					break
-				elseif far_symbol > 29 then
-					result = "invalid distance code"
-					break
-				end
-				hold, bits = rshift(hold, far_length), bits - far_length
-				while bits <= 24 and at <= size do
-					hold = bor(hold, lshift(input:byte(at) or 0, bits))
-					bits = bits + 8
-					at = at + 1
-				end
-				local far_extra = distance_extra:get(far_symbol)
-				if far_extra > bits then
-					at, hold, bits = start_at, start_hold, start_bits
+				elseif distance_symbol > 29 then
+					error_message = "invalid distance code"
 					break
 				end
-				local distance = distance_base:get(far_symbol) + band(hold, lshift(1, far_extra) - 1)
-				hold, bits = rshift(hold, far_extra), bits - far_extra
-				if distance > filled then
-					result = "invalid distance too far back"
+				bit_buffer, bit_count = rshift(bit_buffer, distance_code_length), bit_count - distance_code_length
+				while bit_count <= 24 and input_position <= input_size do
+					bit_buffer = bor(bit_buffer, lshift(input:byte(input_position) or 0, bit_count))
+					bit_count = bit_count + 8
+					input_position = input_position + 1
+				end
+				local distance_extra_bits = distance_extra:get(distance_symbol)
+				if distance_extra_bits > bit_count then
+					input_position, bit_buffer, bit_count = saved_position, saved_bit_buffer, saved_bit_count
 					break
 				end
-				for index = filled, filled + count - 1 do
-					out:set(index, out:get(index - distance))
+				local distance = distance_base:get(distance_symbol) + band(bit_buffer, lshift(1, distance_extra_bits) - 1)
+				bit_buffer, bit_count = rshift(bit_buffer, distance_extra_bits), bit_count - distance_extra_bits
+				if distance > output_size then
+					error_message = "invalid distance too far back"
+					break
 				end
-				filled = filled + count
+				for index = output_size, output_size + match_length - 1 do
+					output:set(index, output:get(index - distance))
+				end
+				output_size = output_size + match_length
 			end
 		end
-		local spare = rshift(bits, 3)
-		self.at, self.hold, self.bits, self.filled = at - spare, band(hold, lshift(1, bits - spare * 8) - 1), bits - spare * 8, filled
-		if result then
-			return result
-		elseif not is_done then
+		local unused_byte_count = rshift(bit_count, 3)
+		self.input_position, self.bit_buffer, self.bit_count, self.output_size = input_position - unused_byte_count, band(bit_buffer, lshift(1, bit_count - unused_byte_count * 8) - 1), bit_count - unused_byte_count * 8, output_size
+		if error_message then
+			return error_message
+		elseif not is_block_finished then
 			return nil
 		end
-		self.step = self.is_last and "trailer" or "block"
-		return NEXT
+		self.step = self.is_last_block and "trailer" or "block"
+		return CONTINUE
 	end
 
 	-- Four bytes, the lowest first, or the highest.
-	function Decoder:four(is_high_first)
-		--: is(is_high_first, Boolean)
+	function Decoder:read_uint32(is_big_endian)
+		--: is(is_big_endian, Boolean)
 		--: returns(Optional(Number))
-		local one, two, three, four = self:take(8), self:take(8), self:take(8), self:take(8)
-		if not one or not two or not three or not four then
+		local byte_1, byte_2, byte_3, byte_4 = self:read_bits(8), self:read_bits(8), self:read_bits(8), self:read_bits(8)
+		if not byte_1 or not byte_2 or not byte_3 or not byte_4 then
 			return nil
-		elseif is_high_first then
-			one, two, three, four = four, three, two, one
+		elseif is_big_endian then
+			byte_1, byte_2, byte_3, byte_4 = byte_4, byte_3, byte_2, byte_1
 		end
-		return one + two * 2 ^ 8 + three * 2 ^ 16 + four * 2 ^ 24
+		return byte_1 + byte_2 * 2 ^ 8 + byte_3 * 2 ^ 16 + byte_4 * 2 ^ 24
 	end
 
-	function Decoder:trailer(emit)
+	function Decoder:read_trailer(emit)
 		--: is(emit, Function({ String }, {}))
-		self:take(self.bits % 8)
-		local sum = self:four(not self.is_gzip)
-		local total = not self.is_gzip and 0 or self:four(false)
-		if not sum or not total then
+		self:read_bits(self.bit_count % 8)
+		local expected_checksum = self:read_uint32(not self.is_gzip)
+		local expected_size = not self.is_gzip and 0 or self:read_uint32(false)
+		if not expected_checksum or not expected_size then
 			return nil
 		end
 		self:flush(emit)
-		local found = self.is_gzip and bit.bnot(self.sum) % 2 ^ 32 or self.sum_high * 65536 + self.sum
-		if sum ~= found then
+		local actual_checksum = self.is_gzip and bit.bnot(self.checksum) % 2 ^ 32 or self.checksum_high * 65536 + self.checksum
+		if expected_checksum ~= actual_checksum then
 			return "incorrect data check"
-		elseif self.is_gzip and total ~= self.total then
+		elseif self.is_gzip and expected_size ~= self.total_size then
 			return "incorrect length check"
 		end
-		self.step, self.ended = "header", true
-		return NEXT
+		self.step, self.is_finished = "header", true
+		return CONTINUE
 	end
 
 	function Decoder:push(data, emit)
 		--: is(data, String); is(emit, Function({ String }, {}))
-		if self.trouble ~= "" then
-			return nil, self.trouble
+		if self.error_message ~= "" then
+			return nil, self.error_message
 		end
-		self.input = self.input:sub(self.at) .. data
-		self.at = 1
-		while self.at <= #self.input or self.bits > 0 or not self.ended do
-			local step, at, hold, bits = self.step, self.at, self.hold, self.bits
-			if step == "header" and at <= #self.input then
-				self.ended = false
+		self.input = self.input:sub(self.input_position) .. data
+		self.input_position = 1
+		while self.input_position <= #self.input or self.bit_count > 0 or not self.is_finished do
+			local step, saved_position, saved_bit_buffer, saved_bit_count = self.step, self.input_position, self.bit_buffer, self.bit_count
+			if step == "header" and saved_position <= #self.input then
+				self.is_finished = false
 			end
-			local went
-			--: is(went, Optional(String))
+			local step_result
+			--: is(step_result, Optional(String))
 			if step == "header" then
-				went = self:header()
+				step_result = self:read_header()
 			elseif step == "block" then
-				went = self:block()
+				step_result = self:read_block_header()
 			elseif step == "stored" then
-				went = self:copy_stored(emit)
+				step_result = self:copy_stored(emit)
 			elseif step == "codes" then
-				went = self:codes(emit)
+				step_result = self:decode_symbols(emit)
 			else
-				went = self:trailer(emit)
+				step_result = self:read_trailer(emit)
 			end
-			if went == nil then
+			if step_result == nil then
 				if step ~= "stored" and step ~= "codes" then
-					self.at, self.hold, self.bits = at, hold, bits
+					self.input_position, self.bit_buffer, self.bit_count = saved_position, saved_bit_buffer, saved_bit_count
 				end
 				break
-			elseif went ~= NEXT then
-				self.trouble = "inflate: " .. went
-				return nil, self.trouble
+			elseif step_result ~= CONTINUE then
+				self.error_message = "inflate: " .. step_result
+				return nil, self.error_message
 			end
 		end
 		if self.step == "codes" or self.step == "stored" then
@@ -554,9 +554,9 @@ return function(memory)
 	end
 
 	function Decoder:finish()
-		if self.trouble ~= "" then
-			return nil, self.trouble
-		elseif not self.ended or self.at <= #self.input then
+		if self.error_message ~= "" then
+			return nil, self.error_message
+		elseif not self.is_finished or self.input_position <= #self.input then
 			return nil, "compressed data is truncated"
 		end
 		return true
@@ -567,14 +567,14 @@ return function(memory)
 		local decoder = inflate.decoder()
 		local parts = {}
 		--: is(parts, List(String))
-		local ok, why = decoder:push(data, function(part)
-			parts[#parts + 1] = part
+		local is_ok, error_message = decoder:push(data, function(chunk)
+			parts[#parts + 1] = chunk
 		end)
-		if ok then
-			ok, why = decoder:finish()
+		if is_ok then
+			is_ok, error_message = decoder:finish()
 		end
-		if not ok then
-			return nil, why
+		if not is_ok then
+			return nil, error_message
 		end
 		return table.concat(parts)
 	end

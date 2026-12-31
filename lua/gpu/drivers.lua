@@ -17,7 +17,7 @@ local paths = require("path")
 --: Bytes_ = { size = Method({}, { Number }), text = Method({ Number, Number }, { String }) }
 --: File = { size = Method({}, { Optional(Number), Optional(String) }),
 --:     bytes = Method({ Number, Number }, { Optional(Bytes_), Optional(String) }), close = Method({}, {}) }
---: Machine = { list = Function({ String }, { Optional(List(paths.Entry)), Optional(String) }),
+--: Machine = { list = Function({ String }, { Optional(List(paths.DirectoryEntry)), Optional(String) }),
 --:     realpath = Function({ String }, { Optional(String), Optional(String) }),
 --:     open = Function({ String }, { Optional(File), Optional(String) }),
 --:     getenv = Function({ String }, { Optional(String) }), architecture = String }

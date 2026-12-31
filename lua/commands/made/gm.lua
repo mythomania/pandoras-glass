@@ -2,11 +2,11 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
---: OfGm = { is = "gm", words = List(String), places = List(Place) }
+--: OfGm = { is = "gm", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGm, words.Argument)
 do
 	local command = {}
@@ -14,19 +14,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGm)
-		return { is = "gm", words = list, places = places }
+		return { is = "gm", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGm))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("gm", {  }, list)
+		return words.create_call("gm", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.adjoin()
 		--: returns(OfGm)
@@ -45,7 +45,7 @@ do
 	function command.affine(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-affine", words.text(value) }, {  })
+		return made({ "-affine", words.checked_text(value) }, {  })
 	end
 	function command.antialias()
 		--: returns(OfGm)
@@ -58,12 +58,12 @@ do
 	function command.asc_cdl(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-asc-cdl", words.text(value) }, {  })
+		return made({ "-asc-cdl", words.checked_text(value) }, {  })
 	end
 	function command.authenticate(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-authenticate", words.text(value) }, {  })
+		return made({ "-authenticate", words.checked_text(value) }, {  })
 	end
 	function command.auto_orient()
 		--: returns(OfGm)
@@ -80,57 +80,57 @@ do
 	function command.background(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-background", words.text(value) }, {  })
+		return made({ "-background", words.checked_text(value) }, {  })
 	end
 	function command.black_threshold(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-black-threshold", words.text(value) }, {  })
+		return made({ "-black-threshold", words.checked_text(value) }, {  })
 	end
 	function command.blue_primary(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-blue-primary", words.text(value) }, {  })
+		return made({ "-blue-primary", words.checked_text(value) }, {  })
 	end
 	function command.blur(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-blur", words.text(value) }, {  })
+		return made({ "-blur", words.checked_text(value) }, {  })
 	end
 	function command.border(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-border", words.text(value) }, {  })
+		return made({ "-border", words.checked_text(value) }, {  })
 	end
 	function command.bordercolor(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-bordercolor", words.text(value) }, {  })
+		return made({ "-bordercolor", words.checked_text(value) }, {  })
 	end
 	function command.borderwidth(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-borderwidth", words.text(value) }, {  })
+		return made({ "-borderwidth", words.checked_text(value) }, {  })
 	end
 	function command.box(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-box", words.text(value) }, {  })
+		return made({ "-box", words.checked_text(value) }, {  })
 	end
 	function command.channel(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-channel", words.text(value) }, {  })
+		return made({ "-channel", words.checked_text(value) }, {  })
 	end
 	function command.charcoal(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-charcoal", words.text(value) }, {  })
+		return made({ "-charcoal", words.checked_text(value) }, {  })
 	end
 	function command.chop(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-chop", words.text(value) }, {  })
+		return made({ "-chop", words.checked_text(value) }, {  })
 	end
 	function command.clip()
 		--: returns(OfGm)
@@ -143,37 +143,37 @@ do
 	function command.colorize(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-colorize", words.text(value) }, {  })
+		return made({ "-colorize", words.checked_text(value) }, {  })
 	end
 	function command.colormap(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-colormap", words.text(value) }, {  })
+		return made({ "-colormap", words.checked_text(value) }, {  })
 	end
 	function command.colors(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-colors", words.text(value) }, {  })
+		return made({ "-colors", words.checked_text(value) }, {  })
 	end
 	function command.colorspace(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-colorspace", words.text(value) }, {  })
+		return made({ "-colorspace", words.checked_text(value) }, {  })
 	end
 	function command.comment(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-comment", words.text(value) }, {  })
+		return made({ "-comment", words.checked_text(value) }, {  })
 	end
 	function command.compose(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-compose", words.text(value) }, {  })
+		return made({ "-compose", words.checked_text(value) }, {  })
 	end
 	function command.compress(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-compress", words.text(value) }, {  })
+		return made({ "-compress", words.checked_text(value) }, {  })
 	end
 	function command.contrast()
 		--: returns(OfGm)
@@ -182,7 +182,7 @@ do
 	function command.convolve(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-convolve", words.text(value) }, {  })
+		return made({ "-convolve", words.checked_text(value) }, {  })
 	end
 	function command.create_directories()
 		--: returns(OfGm)
@@ -191,17 +191,17 @@ do
 	function command.crop(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-crop", words.text(value) }, {  })
+		return made({ "-crop", words.checked_text(value) }, {  })
 	end
 	function command.cycle(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-cycle", words.text(value) }, {  })
+		return made({ "-cycle", words.checked_text(value) }, {  })
 	end
 	function command.debug(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-debug", words.text(value) }, {  })
+		return made({ "-debug", words.checked_text(value) }, {  })
 	end
 	function command.deconstruct()
 		--: returns(OfGm)
@@ -210,22 +210,22 @@ do
 	function command.define(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-define", words.text(value) }, {  })
+		return made({ "-define", words.checked_text(value) }, {  })
 	end
 	function command.delay(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-delay", words.text(value) }, {  })
+		return made({ "-delay", words.checked_text(value) }, {  })
 	end
 	function command.density(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-density", words.text(value) }, {  })
+		return made({ "-density", words.checked_text(value) }, {  })
 	end
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-depth", words.text(value) }, {  })
+		return made({ "-depth", words.checked_text(value) }, {  })
 	end
 	function command.descend()
 		--: returns(OfGm)
@@ -238,22 +238,22 @@ do
 	function command.displace(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-displace", words.text(value) }, {  })
+		return made({ "-displace", words.checked_text(value) }, {  })
 	end
 	function command.display(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-display", words.text(value) }, {  })
+		return made({ "-display", words.checked_text(value) }, {  })
 	end
 	function command.dispose(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-dispose", words.text(value) }, {  })
+		return made({ "-dispose", words.checked_text(value) }, {  })
 	end
 	function command.dissolve(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-dissolve", words.text(value) }, {  })
+		return made({ "-dissolve", words.checked_text(value) }, {  })
 	end
 	function command.dither()
 		--: returns(OfGm)
@@ -262,27 +262,27 @@ do
 	function command.draw(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-draw", words.text(value) }, {  })
+		return made({ "-draw", words.checked_text(value) }, {  })
 	end
 	function command.edge(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-edge", words.text(value) }, {  })
+		return made({ "-edge", words.checked_text(value) }, {  })
 	end
 	function command.emboss(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-emboss", words.text(value) }, {  })
+		return made({ "-emboss", words.checked_text(value) }, {  })
 	end
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-encoding", words.text(value) }, {  })
+		return made({ "-encoding", words.checked_text(value) }, {  })
 	end
 	function command.endian(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-endian", words.text(value) }, {  })
+		return made({ "-endian", words.checked_text(value) }, {  })
 	end
 	function command.enhance()
 		--: returns(OfGm)
@@ -295,7 +295,7 @@ do
 	function command.extent(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-extent", words.text(value) }, {  })
+		return made({ "-extent", words.checked_text(value) }, {  })
 	end
 	function command.quality()
 		--: returns(OfGm)
@@ -309,12 +309,12 @@ do
 	function command.fill(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-fill", words.text(value) }, {  })
+		return made({ "-fill", words.checked_text(value) }, {  })
 	end
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-filter", words.text(value) }, {  })
+		return made({ "-filter", words.checked_text(value) }, {  })
 	end
 	function command.flatten()
 		--: returns(OfGm)
@@ -331,57 +331,57 @@ do
 	function command.font(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-font", words.text(value) }, {  })
+		return made({ "-font", words.checked_text(value) }, {  })
 	end
 	function command.foreground(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-foreground", words.text(value) }, {  })
+		return made({ "-foreground", words.checked_text(value) }, {  })
 	end
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-format", words.text(value) }, {  })
+		return made({ "-format", words.checked_text(value) }, {  })
 	end
 	function command.frame(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-frame", words.text(value) }, {  })
+		return made({ "-frame", words.checked_text(value) }, {  })
 	end
 	function command.fuzz(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-fuzz", words.text(value) }, {  })
+		return made({ "-fuzz", words.checked_text(value) }, {  })
 	end
 	function command.gamma(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-gamma", words.text(value) }, {  })
+		return made({ "-gamma", words.checked_text(value) }, {  })
 	end
 	function command.gaussian(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-gaussian", words.text(value) }, {  })
+		return made({ "-gaussian", words.checked_text(value) }, {  })
 	end
 	function command.geometry(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-geometry", words.text(value) }, {  })
+		return made({ "-geometry", words.checked_text(value) }, {  })
 	end
 	function command.gravity(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-gravity", words.text(value) }, {  })
+		return made({ "-gravity", words.checked_text(value) }, {  })
 	end
 	function command.green_primary(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-green-primary", words.text(value) }, {  })
+		return made({ "-green-primary", words.checked_text(value) }, {  })
 	end
 	function command.hald_clut(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-hald-clut", words.text(value) }, {  })
+		return made({ "-hald-clut", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfGm)
@@ -390,17 +390,17 @@ do
 	function command.highlight_color(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-highlight-color", words.text(value) }, {  })
+		return made({ "-highlight-color", words.checked_text(value) }, {  })
 	end
 	function command.highlight_style(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-highlight-style", words.text(value) }, {  })
+		return made({ "-highlight-style", words.checked_text(value) }, {  })
 	end
 	function command.iconGeometry(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-iconGeometry", words.text(value) }, {  })
+		return made({ "-iconGeometry", words.checked_text(value) }, {  })
 	end
 	function command.iconic()
 		--: returns(OfGm)
@@ -413,37 +413,37 @@ do
 	function command.implode(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-implode", words.text(value) }, {  })
+		return made({ "-implode", words.checked_text(value) }, {  })
 	end
 	function command.intent(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-intent", words.text(value) }, {  })
+		return made({ "-intent", words.checked_text(value) }, {  })
 	end
 	function command.interlace(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-interlace", words.text(value) }, {  })
+		return made({ "-interlace", words.checked_text(value) }, {  })
 	end
 	function command.label(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-label", words.text(value) }, {  })
+		return made({ "-label", words.checked_text(value) }, {  })
 	end
 	function command.lat(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-lat", words.text(value) }, {  })
+		return made({ "-lat", words.checked_text(value) }, {  })
 	end
 	function command.level(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-level", words.text(value) }, {  })
+		return made({ "-level", words.checked_text(value) }, {  })
 	end
 	function command.limit(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGm)
-		return made({ "-limit", words.text(value), words.text(value_2) }, {  })
+		return made({ "-limit", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.linewidth()
 		--: returns(OfGm)
@@ -452,17 +452,17 @@ do
 	function command.list(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-list", words.text(value) }, {  })
+		return made({ "-list", words.checked_text(value) }, {  })
 	end
 	function command.log(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-log", words.text(value) }, {  })
+		return made({ "-log", words.checked_text(value) }, {  })
 	end
 	function command.loop(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-loop", words.text(value) }, {  })
+		return made({ "-loop", words.checked_text(value) }, {  })
 	end
 	function command.magnify()
 		--: returns(OfGm)
@@ -485,37 +485,37 @@ do
 	function command.mattecolor(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-mattecolor", words.text(value) }, {  })
+		return made({ "-mattecolor", words.checked_text(value) }, {  })
 	end
 	function command.maximum_error(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-maximum-error", words.text(value) }, {  })
+		return made({ "-maximum-error", words.checked_text(value) }, {  })
 	end
 	function command.median(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-median", words.text(value) }, {  })
+		return made({ "-median", words.checked_text(value) }, {  })
 	end
 	function command.metric(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-metric", words.text(value) }, {  })
+		return made({ "-metric", words.checked_text(value) }, {  })
 	end
 	function command.minify(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-minify", words.text(value) }, {  })
+		return made({ "-minify", words.checked_text(value) }, {  })
 	end
 	function command.mode(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-mode", words.text(value) }, {  })
+		return made({ "-mode", words.checked_text(value) }, {  })
 	end
 	function command.modulate(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-modulate", words.text(value) }, {  })
+		return made({ "-modulate", words.checked_text(value) }, {  })
 	end
 	function command.monitor()
 		--: returns(OfGm)
@@ -528,7 +528,7 @@ do
 	function command.morph(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-morph", words.text(value) }, {  })
+		return made({ "-morph", words.checked_text(value) }, {  })
 	end
 	function command.mosaic()
 		--: returns(OfGm)
@@ -537,7 +537,7 @@ do
 	function command.motion_blur(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-motion-blur", words.text(value) }, {  })
+		return made({ "-motion-blur", words.checked_text(value) }, {  })
 	end
 	function command.name()
 		--: returns(OfGm)
@@ -550,7 +550,7 @@ do
 	function command.noise(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-noise", words.text(value) }, {  })
+		return made({ "-noise", words.checked_text(value) }, {  })
 	end
 	function command.noop()
 		--: returns(OfGm)
@@ -563,17 +563,17 @@ do
 	function command.opaque(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-opaque", words.text(value) }, {  })
+		return made({ "-opaque", words.checked_text(value) }, {  })
 	end
 	function command.operator(value, value_2, value_3)
 		--: is(value, String); is(value_2, String); is(value_3, String)
 		--: returns(OfGm)
-		return made({ "-operator", words.text(value), words.text(value_2), words.text(value_3) }, {  })
+		return made({ "-operator", words.checked_text(value), words.checked_text(value_2), words.checked_text(value_3) }, {  })
 	end
 	function command.ordered_dither(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGm)
-		return made({ "-ordered-dither", words.text(value), words.text(value_2) }, {  })
+		return made({ "-ordered-dither", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.output_directory(value)
 		--: is(value, Place)
@@ -583,27 +583,27 @@ do
 	function command.orient(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-orient", words.text(value) }, {  })
+		return made({ "-orient", words.checked_text(value) }, {  })
 	end
 	function command.page(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-page", words.text(value) }, {  })
+		return made({ "-page", words.checked_text(value) }, {  })
 	end
 	function command.paint(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-paint", words.text(value) }, {  })
+		return made({ "-paint", words.checked_text(value) }, {  })
 	end
 	function command.pause(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-pause", words.text(value) }, {  })
+		return made({ "-pause", words.checked_text(value) }, {  })
 	end
 	function command.pen(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-pen", words.text(value) }, {  })
+		return made({ "-pen", words.checked_text(value) }, {  })
 	end
 	function command.ping()
 		--: returns(OfGm)
@@ -612,17 +612,17 @@ do
 	function command.pointsize(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-pointsize", words.text(value) }, {  })
+		return made({ "-pointsize", words.checked_text(value) }, {  })
 	end
 	function command.preview(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-preview", words.text(value) }, {  })
+		return made({ "-preview", words.checked_text(value) }, {  })
 	end
 	function command.process(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-process", words.text(value) }, {  })
+		return made({ "-process", words.checked_text(value) }, {  })
 	end
 	function command.profile(value)
 		--: is(value, Place)
@@ -640,27 +640,27 @@ do
 	function command.raise(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-raise", words.text(value) }, {  })
+		return made({ "-raise", words.checked_text(value) }, {  })
 	end
 	function command.random_threshold(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGm)
-		return made({ "-random-threshold", words.text(value), words.text(value_2) }, {  })
+		return made({ "-random-threshold", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.recolor(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-recolor", words.text(value) }, {  })
+		return made({ "-recolor", words.checked_text(value) }, {  })
 	end
 	function command.red_primary(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-red-primary", words.text(value) }, {  })
+		return made({ "-red-primary", words.checked_text(value) }, {  })
 	end
 	function command.region(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-region", words.text(value) }, {  })
+		return made({ "-region", words.checked_text(value) }, {  })
 	end
 	function command.remote()
 		--: returns(OfGm)
@@ -673,52 +673,52 @@ do
 	function command.repage(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-repage", words.text(value) }, {  })
+		return made({ "-repage", words.checked_text(value) }, {  })
 	end
 	function command.resample(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-resample", words.text(value) }, {  })
+		return made({ "-resample", words.checked_text(value) }, {  })
 	end
 	function command.resize(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-resize", words.text(value) }, {  })
+		return made({ "-resize", words.checked_text(value) }, {  })
 	end
 	function command.roll(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-roll", words.text(value) }, {  })
+		return made({ "-roll", words.checked_text(value) }, {  })
 	end
 	function command.rotate(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-rotate", words.text(value) }, {  })
+		return made({ "-rotate", words.checked_text(value) }, {  })
 	end
 	function command.sample(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-sample", words.text(value) }, {  })
+		return made({ "-sample", words.checked_text(value) }, {  })
 	end
 	function command.sampling_factor(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-sampling-factor", words.text(value) }, {  })
+		return made({ "-sampling-factor", words.checked_text(value) }, {  })
 	end
 	function command.scale(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-scale", words.text(value) }, {  })
+		return made({ "-scale", words.checked_text(value) }, {  })
 	end
 	function command.scene(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-scene", words.text(value) }, {  })
+		return made({ "-scene", words.checked_text(value) }, {  })
 	end
 	function command.scenes(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-scenes", words.text(value) }, {  })
+		return made({ "-scenes", words.checked_text(value) }, {  })
 	end
 	function command.screen()
 		--: returns(OfGm)
@@ -727,27 +727,27 @@ do
 	function command.set(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGm)
-		return made({ "-set", words.text(value), words.text(value_2) }, {  })
+		return made({ "-set", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.plus_set(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "+set", words.text(value) }, {  })
+		return made({ "+set", words.checked_text(value) }, {  })
 	end
 	function command.segment(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-segment", words.text(value) }, {  })
+		return made({ "-segment", words.checked_text(value) }, {  })
 	end
 	function command.shade(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-shade", words.text(value) }, {  })
+		return made({ "-shade", words.checked_text(value) }, {  })
 	end
 	function command.shadow(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-shadow", words.text(value) }, {  })
+		return made({ "-shadow", words.checked_text(value) }, {  })
 	end
 	function command.shared_memory()
 		--: returns(OfGm)
@@ -756,17 +756,17 @@ do
 	function command.sharpen(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-sharpen", words.text(value) }, {  })
+		return made({ "-sharpen", words.checked_text(value) }, {  })
 	end
 	function command.shave(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-shave", words.text(value) }, {  })
+		return made({ "-shave", words.checked_text(value) }, {  })
 	end
 	function command.shear(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-shear", words.text(value) }, {  })
+		return made({ "-shear", words.checked_text(value) }, {  })
 	end
 	function command.silent()
 		--: returns(OfGm)
@@ -775,27 +775,27 @@ do
 	function command.size(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-size", words.text(value) }, {  })
+		return made({ "-size", words.checked_text(value) }, {  })
 	end
 	function command.snaps(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-snaps", words.text(value) }, {  })
+		return made({ "-snaps", words.checked_text(value) }, {  })
 	end
 	function command.solarize(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-solarize", words.text(value) }, {  })
+		return made({ "-solarize", words.checked_text(value) }, {  })
 	end
 	function command.spread(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-spread", words.text(value) }, {  })
+		return made({ "-spread", words.checked_text(value) }, {  })
 	end
 	function command.stegano(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-stegano", words.text(value) }, {  })
+		return made({ "-stegano", words.checked_text(value) }, {  })
 	end
 	function command.stereo()
 		--: returns(OfGm)
@@ -808,22 +808,22 @@ do
 	function command.stroke(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-stroke", words.text(value) }, {  })
+		return made({ "-stroke", words.checked_text(value) }, {  })
 	end
 	function command.strokewidth(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-strokewidth", words.text(value) }, {  })
+		return made({ "-strokewidth", words.checked_text(value) }, {  })
 	end
 	function command.swirl(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-swirl", words.text(value) }, {  })
+		return made({ "-swirl", words.checked_text(value) }, {  })
 	end
 	function command.text_font(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-text-font", words.text(value) }, {  })
+		return made({ "-text-font", words.checked_text(value) }, {  })
 	end
 	function command.texture(value)
 		--: is(value, Place)
@@ -833,12 +833,12 @@ do
 	function command.threshold(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-threshold", words.text(value) }, {  })
+		return made({ "-threshold", words.checked_text(value) }, {  })
 	end
 	function command.thumbnail(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-thumbnail", words.text(value) }, {  })
+		return made({ "-thumbnail", words.checked_text(value) }, {  })
 	end
 	function command.tile(value)
 		--: is(value, Place)
@@ -848,7 +848,7 @@ do
 	function command.title(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-title", words.text(value) }, {  })
+		return made({ "-title", words.checked_text(value) }, {  })
 	end
 	function command.transform()
 		--: returns(OfGm)
@@ -857,12 +857,12 @@ do
 	function command.transparent(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-transparent", words.text(value) }, {  })
+		return made({ "-transparent", words.checked_text(value) }, {  })
 	end
 	function command.treedepth(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-treedepth", words.text(value) }, {  })
+		return made({ "-treedepth", words.checked_text(value) }, {  })
 	end
 	function command.trim()
 		--: returns(OfGm)
@@ -871,22 +871,22 @@ do
 	function command.type(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-type", words.text(value) }, {  })
+		return made({ "-type", words.checked_text(value) }, {  })
 	end
 	function command.update(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-update", words.text(value) }, {  })
+		return made({ "-update", words.checked_text(value) }, {  })
 	end
 	function command.units(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-units", words.text(value) }, {  })
+		return made({ "-units", words.checked_text(value) }, {  })
 	end
 	function command.unsharp(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-unsharp", words.text(value) }, {  })
+		return made({ "-unsharp", words.checked_text(value) }, {  })
 	end
 	function command.use_pixmap()
 		--: returns(OfGm)
@@ -903,42 +903,42 @@ do
 	function command.view(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-view", words.text(value) }, {  })
+		return made({ "-view", words.checked_text(value) }, {  })
 	end
 	function command.virtual_pixel(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-virtual-pixel", words.text(value) }, {  })
+		return made({ "-virtual-pixel", words.checked_text(value) }, {  })
 	end
 	function command.visual(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-visual", words.text(value) }, {  })
+		return made({ "-visual", words.checked_text(value) }, {  })
 	end
 	function command.watermark(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-watermark", words.text(value) }, {  })
+		return made({ "-watermark", words.checked_text(value) }, {  })
 	end
 	function command.wave(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-wave", words.text(value) }, {  })
+		return made({ "-wave", words.checked_text(value) }, {  })
 	end
 	function command.white_point(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-white-point", words.text(value) }, {  })
+		return made({ "-white-point", words.checked_text(value) }, {  })
 	end
 	function command.white_threshold(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-white-threshold", words.text(value) }, {  })
+		return made({ "-white-threshold", words.checked_text(value) }, {  })
 	end
 	function command.window(value)
 		--: is(value, String)
 		--: returns(OfGm)
-		return made({ "-window", words.text(value) }, {  })
+		return made({ "-window", words.checked_text(value) }, {  })
 	end
 	function command.window_group()
 		--: returns(OfGm)
@@ -952,7 +952,7 @@ do
 	M.itself = command
 end
 
---: OfGmAnimate = { is = "gm animate", words = List(String), places = List(Place) }
+--: OfGmAnimate = { is = "gm animate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmAnimate, words.Argument)
 do
 	local command = {}
@@ -960,19 +960,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmAnimate)
-		return { is = "gm animate", words = list, places = places }
+		return { is = "gm animate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmAnimate))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("gm", { "animate" }, list)
+		return words.create_call("gm", { "animate" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -982,12 +982,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.authenticate(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-authenticate", words.text(value) }, {  })
+		return made({ "-authenticate", words.checked_text(value) }, {  })
 	end
 	function command.backdrop()
 		--: returns(OfGmAnimate)
@@ -996,77 +996,77 @@ do
 	function command.background(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-background", words.text(value) }, {  })
+		return made({ "-background", words.checked_text(value) }, {  })
 	end
 	function command.bordercolor(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-bordercolor", words.text(value) }, {  })
+		return made({ "-bordercolor", words.checked_text(value) }, {  })
 	end
 	function command.borderwidth(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-borderwidth", words.text(value) }, {  })
+		return made({ "-borderwidth", words.checked_text(value) }, {  })
 	end
 	function command.chop(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-chop", words.text(value) }, {  })
+		return made({ "-chop", words.checked_text(value) }, {  })
 	end
 	function command.colormap(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-colormap", words.text(value) }, {  })
+		return made({ "-colormap", words.checked_text(value) }, {  })
 	end
 	function command.colors(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-colors", words.text(value) }, {  })
+		return made({ "-colors", words.checked_text(value) }, {  })
 	end
 	function command.colorspace(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-colorspace", words.text(value) }, {  })
+		return made({ "-colorspace", words.checked_text(value) }, {  })
 	end
 	function command.crop(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-crop", words.text(value) }, {  })
+		return made({ "-crop", words.checked_text(value) }, {  })
 	end
 	function command.debug(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-debug", words.text(value) }, {  })
+		return made({ "-debug", words.checked_text(value) }, {  })
 	end
 	function command.define(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-define", words.text(value) }, {  })
+		return made({ "-define", words.checked_text(value) }, {  })
 	end
 	function command.delay(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-delay", words.text(value) }, {  })
+		return made({ "-delay", words.checked_text(value) }, {  })
 	end
 	function command.density(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-density", words.text(value) }, {  })
+		return made({ "-density", words.checked_text(value) }, {  })
 	end
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-depth", words.text(value) }, {  })
+		return made({ "-depth", words.checked_text(value) }, {  })
 	end
 	function command.display(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-display", words.text(value) }, {  })
+		return made({ "-display", words.checked_text(value) }, {  })
 	end
 	function command.dispose(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-dispose", words.text(value) }, {  })
+		return made({ "-dispose", words.checked_text(value) }, {  })
 	end
 	function command.dither()
 		--: returns(OfGmAnimate)
@@ -1075,22 +1075,22 @@ do
 	function command.font(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-font", words.text(value) }, {  })
+		return made({ "-font", words.checked_text(value) }, {  })
 	end
 	function command.foreground(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-foreground", words.text(value) }, {  })
+		return made({ "-foreground", words.checked_text(value) }, {  })
 	end
 	function command.gamma(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-gamma", words.text(value) }, {  })
+		return made({ "-gamma", words.checked_text(value) }, {  })
 	end
 	function command.geometry(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-geometry", words.text(value) }, {  })
+		return made({ "-geometry", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfGmAnimate)
@@ -1099,7 +1099,7 @@ do
 	function command.iconGeometry(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-iconGeometry", words.text(value) }, {  })
+		return made({ "-iconGeometry", words.checked_text(value) }, {  })
 	end
 	function command.iconic()
 		--: returns(OfGmAnimate)
@@ -1108,22 +1108,22 @@ do
 	function command.interlace(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-interlace", words.text(value) }, {  })
+		return made({ "-interlace", words.checked_text(value) }, {  })
 	end
 	function command.limit(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGmAnimate)
-		return made({ "-limit", words.text(value), words.text(value_2) }, {  })
+		return made({ "-limit", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.log(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-log", words.text(value) }, {  })
+		return made({ "-log", words.checked_text(value) }, {  })
 	end
 	function command.map(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-map", words.text(value) }, {  })
+		return made({ "-map", words.checked_text(value) }, {  })
 	end
 	function command.matte()
 		--: returns(OfGmAnimate)
@@ -1132,7 +1132,7 @@ do
 	function command.mattecolor(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-mattecolor", words.text(value) }, {  })
+		return made({ "-mattecolor", words.checked_text(value) }, {  })
 	end
 	function command.monitor()
 		--: returns(OfGmAnimate)
@@ -1153,7 +1153,7 @@ do
 	function command.pause(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-pause", words.text(value) }, {  })
+		return made({ "-pause", words.checked_text(value) }, {  })
 	end
 	function command.remote()
 		--: returns(OfGmAnimate)
@@ -1162,17 +1162,17 @@ do
 	function command.rotate(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-rotate", words.text(value) }, {  })
+		return made({ "-rotate", words.checked_text(value) }, {  })
 	end
 	function command.sampling_factor(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-sampling-factor", words.text(value) }, {  })
+		return made({ "-sampling-factor", words.checked_text(value) }, {  })
 	end
 	function command.scenes(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-scenes", words.text(value) }, {  })
+		return made({ "-scenes", words.checked_text(value) }, {  })
 	end
 	function command.shared_memory()
 		--: returns(OfGmAnimate)
@@ -1181,22 +1181,22 @@ do
 	function command.size(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-size", words.text(value) }, {  })
+		return made({ "-size", words.checked_text(value) }, {  })
 	end
 	function command.text_font(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-text-font", words.text(value) }, {  })
+		return made({ "-text-font", words.checked_text(value) }, {  })
 	end
 	function command.title(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-title", words.text(value) }, {  })
+		return made({ "-title", words.checked_text(value) }, {  })
 	end
 	function command.treedepth(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-treedepth", words.text(value) }, {  })
+		return made({ "-treedepth", words.checked_text(value) }, {  })
 	end
 	function command.trim()
 		--: returns(OfGmAnimate)
@@ -1205,7 +1205,7 @@ do
 	function command.type(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-type", words.text(value) }, {  })
+		return made({ "-type", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfGmAnimate)
@@ -1218,17 +1218,17 @@ do
 	function command.visual(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-visual", words.text(value) }, {  })
+		return made({ "-visual", words.checked_text(value) }, {  })
 	end
 	function command.window(value)
 		--: is(value, String)
 		--: returns(OfGmAnimate)
-		return made({ "-window", words.text(value) }, {  })
+		return made({ "-window", words.checked_text(value) }, {  })
 	end
 	M.animate = command
 end
 
---: OfGmBatch = { is = "gm batch", words = List(String), places = List(Place) }
+--: OfGmBatch = { is = "gm batch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmBatch, words.Argument)
 do
 	local command = {}
@@ -1236,19 +1236,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmBatch)
-		return { is = "gm batch", words = list, places = places }
+		return { is = "gm batch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmBatch))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("gm", { "batch" }, list)
+		return words.create_call("gm", { "batch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGmBatch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1258,7 +1258,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGmBatch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.echo(value)
 		--: is(value, OneOf("on", "off"))
@@ -1273,7 +1273,7 @@ do
 	function command.fail(value)
 		--: is(value, String)
 		--: returns(OfGmBatch)
-		return made({ "-fail", words.text(value) }, {  })
+		return made({ "-fail", words.checked_text(value) }, {  })
 	end
 	function command.feedback(value)
 		--: is(value, OneOf("on", "off"))
@@ -1287,12 +1287,12 @@ do
 	function command.pass(value)
 		--: is(value, String)
 		--: returns(OfGmBatch)
-		return made({ "-pass", words.text(value) }, {  })
+		return made({ "-pass", words.checked_text(value) }, {  })
 	end
 	function command.prompt(value)
 		--: is(value, String)
 		--: returns(OfGmBatch)
-		return made({ "-prompt", words.text(value) }, {  })
+		return made({ "-prompt", words.checked_text(value) }, {  })
 	end
 	function command.stop_on_error(value)
 		--: is(value, OneOf("on", "off"))
@@ -1302,7 +1302,7 @@ do
 	M.batch = command
 end
 
---: OfGmBenchmark = { is = "gm benchmark", words = List(String), places = List(Place) }
+--: OfGmBenchmark = { is = "gm benchmark", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmBenchmark, words.Argument)
 do
 	local command = {}
@@ -1310,19 +1310,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmBenchmark)
-		return { is = "gm benchmark", words = list, places = places }
+		return { is = "gm benchmark", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmBenchmark))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("gm", { "benchmark" }, list)
+		return words.create_call("gm", { "benchmark" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGmBenchmark)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1332,12 +1332,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGmBenchmark)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.duration(value)
 		--: is(value, String)
 		--: returns(OfGmBenchmark)
-		return made({ "-duration", words.text(value) }, {  })
+		return made({ "-duration", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfGmBenchmark)
@@ -1346,7 +1346,7 @@ do
 	function command.iterations(value)
 		--: is(value, String)
 		--: returns(OfGmBenchmark)
-		return made({ "-iterations", words.text(value) }, {  })
+		return made({ "-iterations", words.checked_text(value) }, {  })
 	end
 	function command.rawcsv()
 		--: returns(OfGmBenchmark)
@@ -1355,12 +1355,12 @@ do
 	function command.stepthreads(value)
 		--: is(value, String)
 		--: returns(OfGmBenchmark)
-		return made({ "-stepthreads", words.text(value) }, {  })
+		return made({ "-stepthreads", words.checked_text(value) }, {  })
 	end
 	M.benchmark = command
 end
 
---: OfGmCompare = { is = "gm compare", words = List(String), places = List(Place) }
+--: OfGmCompare = { is = "gm compare", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmCompare, words.Argument)
 do
 	local command = {}
@@ -1368,19 +1368,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmCompare)
-		return { is = "gm compare", words = list, places = places }
+		return { is = "gm compare", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmCompare))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("gm", { "compare" }, list)
+		return words.create_call("gm", { "compare" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1390,12 +1390,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.authenticate(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ "-authenticate", words.text(value) }, {  })
+		return made({ "-authenticate", words.checked_text(value) }, {  })
 	end
 	function command.auto_orient()
 		--: returns(OfGmCompare)
@@ -1404,42 +1404,42 @@ do
 	function command.colorspace(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ "-colorspace", words.text(value) }, {  })
+		return made({ "-colorspace", words.checked_text(value) }, {  })
 	end
 	function command.compress(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ "-compress", words.text(value) }, {  })
+		return made({ "-compress", words.checked_text(value) }, {  })
 	end
 	function command.debug(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ "-debug", words.text(value) }, {  })
+		return made({ "-debug", words.checked_text(value) }, {  })
 	end
 	function command.define(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ "-define", words.text(value) }, {  })
+		return made({ "-define", words.checked_text(value) }, {  })
 	end
 	function command.density(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ "-density", words.text(value) }, {  })
+		return made({ "-density", words.checked_text(value) }, {  })
 	end
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ "-depth", words.text(value) }, {  })
+		return made({ "-depth", words.checked_text(value) }, {  })
 	end
 	function command.display(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ "-display", words.text(value) }, {  })
+		return made({ "-display", words.checked_text(value) }, {  })
 	end
 	function command.endian(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ "-endian", words.text(value) }, {  })
+		return made({ "-endian", words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, Place)
@@ -1453,27 +1453,27 @@ do
 	function command.highlight_color(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ "-highlight-color", words.text(value) }, {  })
+		return made({ "-highlight-color", words.checked_text(value) }, {  })
 	end
 	function command.highlight_style(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ "-highlight-style", words.text(value) }, {  })
+		return made({ "-highlight-style", words.checked_text(value) }, {  })
 	end
 	function command.interlace(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ "-interlace", words.text(value) }, {  })
+		return made({ "-interlace", words.checked_text(value) }, {  })
 	end
 	function command.limit(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGmCompare)
-		return made({ "-limit", words.text(value), words.text(value_2) }, {  })
+		return made({ "-limit", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.log(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ "-log", words.text(value) }, {  })
+		return made({ "-log", words.checked_text(value) }, {  })
 	end
 	function command.matte()
 		--: returns(OfGmCompare)
@@ -1482,12 +1482,12 @@ do
 	function command.maximum_error(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ "-maximum-error", words.text(value) }, {  })
+		return made({ "-maximum-error", words.checked_text(value) }, {  })
 	end
 	function command.metric(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ "-metric", words.text(value) }, {  })
+		return made({ "-metric", words.checked_text(value) }, {  })
 	end
 	function command.monitor()
 		--: returns(OfGmCompare)
@@ -1496,17 +1496,17 @@ do
 	function command.sampling_factor(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ "-sampling-factor", words.text(value) }, {  })
+		return made({ "-sampling-factor", words.checked_text(value) }, {  })
 	end
 	function command.size(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ "-size", words.text(value) }, {  })
+		return made({ "-size", words.checked_text(value) }, {  })
 	end
 	function command.type(value)
 		--: is(value, String)
 		--: returns(OfGmCompare)
-		return made({ "-type", words.text(value) }, {  })
+		return made({ "-type", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfGmCompare)
@@ -1519,7 +1519,7 @@ do
 	M.compare = command
 end
 
---: OfGmComposite = { is = "gm composite", words = List(String), places = List(Place) }
+--: OfGmComposite = { is = "gm composite", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmComposite, words.Argument)
 do
 	local command = {}
@@ -1527,19 +1527,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmComposite)
-		return { is = "gm composite", words = list, places = places }
+		return { is = "gm composite", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmComposite))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("gm", { "composite" }, list)
+		return words.create_call("gm", { "composite" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1549,87 +1549,87 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.authenticate(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-authenticate", words.text(value) }, {  })
+		return made({ "-authenticate", words.checked_text(value) }, {  })
 	end
 	function command.background(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-background", words.text(value) }, {  })
+		return made({ "-background", words.checked_text(value) }, {  })
 	end
 	function command.blue_primary(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-blue-primary", words.text(value) }, {  })
+		return made({ "-blue-primary", words.checked_text(value) }, {  })
 	end
 	function command.colors(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-colors", words.text(value) }, {  })
+		return made({ "-colors", words.checked_text(value) }, {  })
 	end
 	function command.colorspace(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-colorspace", words.text(value) }, {  })
+		return made({ "-colorspace", words.checked_text(value) }, {  })
 	end
 	function command.comment(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-comment", words.text(value) }, {  })
+		return made({ "-comment", words.checked_text(value) }, {  })
 	end
 	function command.compose(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-compose", words.text(value) }, {  })
+		return made({ "-compose", words.checked_text(value) }, {  })
 	end
 	function command.compress(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-compress", words.text(value) }, {  })
+		return made({ "-compress", words.checked_text(value) }, {  })
 	end
 	function command.debug(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-debug", words.text(value) }, {  })
+		return made({ "-debug", words.checked_text(value) }, {  })
 	end
 	function command.define(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-define", words.text(value) }, {  })
+		return made({ "-define", words.checked_text(value) }, {  })
 	end
 	function command.density(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-density", words.text(value) }, {  })
+		return made({ "-density", words.checked_text(value) }, {  })
 	end
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-depth", words.text(value) }, {  })
+		return made({ "-depth", words.checked_text(value) }, {  })
 	end
 	function command.displace(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-displace", words.text(value) }, {  })
+		return made({ "-displace", words.checked_text(value) }, {  })
 	end
 	function command.display(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-display", words.text(value) }, {  })
+		return made({ "-display", words.checked_text(value) }, {  })
 	end
 	function command.dispose(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-dispose", words.text(value) }, {  })
+		return made({ "-dispose", words.checked_text(value) }, {  })
 	end
 	function command.dissolve(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-dissolve", words.text(value) }, {  })
+		return made({ "-dissolve", words.checked_text(value) }, {  })
 	end
 	function command.dither()
 		--: returns(OfGmComposite)
@@ -1638,37 +1638,37 @@ do
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-encoding", words.text(value) }, {  })
+		return made({ "-encoding", words.checked_text(value) }, {  })
 	end
 	function command.endian(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-endian", words.text(value) }, {  })
+		return made({ "-endian", words.checked_text(value) }, {  })
 	end
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-filter", words.text(value) }, {  })
+		return made({ "-filter", words.checked_text(value) }, {  })
 	end
 	function command.font(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-font", words.text(value) }, {  })
+		return made({ "-font", words.checked_text(value) }, {  })
 	end
 	function command.geometry(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-geometry", words.text(value) }, {  })
+		return made({ "-geometry", words.checked_text(value) }, {  })
 	end
 	function command.gravity(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-gravity", words.text(value) }, {  })
+		return made({ "-gravity", words.checked_text(value) }, {  })
 	end
 	function command.green_primary(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-green-primary", words.text(value) }, {  })
+		return made({ "-green-primary", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfGmComposite)
@@ -1677,22 +1677,22 @@ do
 	function command.interlace(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-interlace", words.text(value) }, {  })
+		return made({ "-interlace", words.checked_text(value) }, {  })
 	end
 	function command.label(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-label", words.text(value) }, {  })
+		return made({ "-label", words.checked_text(value) }, {  })
 	end
 	function command.limit(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGmComposite)
-		return made({ "-limit", words.text(value), words.text(value_2) }, {  })
+		return made({ "-limit", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.log(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-log", words.text(value) }, {  })
+		return made({ "-log", words.checked_text(value) }, {  })
 	end
 	function command.matte()
 		--: returns(OfGmComposite)
@@ -1713,7 +1713,7 @@ do
 	function command.page(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-page", words.text(value) }, {  })
+		return made({ "-page", words.checked_text(value) }, {  })
 	end
 	function command.profile(value)
 		--: is(value, Place)
@@ -1723,17 +1723,17 @@ do
 	function command.quality(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-quality", words.text(value) }, {  })
+		return made({ "-quality", words.checked_text(value) }, {  })
 	end
 	function command.recolor(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-recolor", words.text(value) }, {  })
+		return made({ "-recolor", words.checked_text(value) }, {  })
 	end
 	function command.red_primary(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-red-primary", words.text(value) }, {  })
+		return made({ "-red-primary", words.checked_text(value) }, {  })
 	end
 	function command.render()
 		--: returns(OfGmComposite)
@@ -1742,52 +1742,52 @@ do
 	function command.repage(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-repage", words.text(value) }, {  })
+		return made({ "-repage", words.checked_text(value) }, {  })
 	end
 	function command.resize(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-resize", words.text(value) }, {  })
+		return made({ "-resize", words.checked_text(value) }, {  })
 	end
 	function command.rotate(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-rotate", words.text(value) }, {  })
+		return made({ "-rotate", words.checked_text(value) }, {  })
 	end
 	function command.sampling_factor(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-sampling-factor", words.text(value) }, {  })
+		return made({ "-sampling-factor", words.checked_text(value) }, {  })
 	end
 	function command.scene(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-scene", words.text(value) }, {  })
+		return made({ "-scene", words.checked_text(value) }, {  })
 	end
 	function command.set(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGmComposite)
-		return made({ "-set", words.text(value), words.text(value_2) }, {  })
+		return made({ "-set", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.plus_set(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "+set", words.text(value) }, {  })
+		return made({ "+set", words.checked_text(value) }, {  })
 	end
 	function command.sharpen(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-sharpen", words.text(value) }, {  })
+		return made({ "-sharpen", words.checked_text(value) }, {  })
 	end
 	function command.size(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-size", words.text(value) }, {  })
+		return made({ "-size", words.checked_text(value) }, {  })
 	end
 	function command.stegano(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-stegano", words.text(value) }, {  })
+		return made({ "-stegano", words.checked_text(value) }, {  })
 	end
 	function command.stereo()
 		--: returns(OfGmComposite)
@@ -1800,12 +1800,12 @@ do
 	function command.thumbnail(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-thumbnail", words.text(value) }, {  })
+		return made({ "-thumbnail", words.checked_text(value) }, {  })
 	end
 	function command.treedepth(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-treedepth", words.text(value) }, {  })
+		return made({ "-treedepth", words.checked_text(value) }, {  })
 	end
 	function command.trim()
 		--: returns(OfGmComposite)
@@ -1814,17 +1814,17 @@ do
 	function command.type(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-type", words.text(value) }, {  })
+		return made({ "-type", words.checked_text(value) }, {  })
 	end
 	function command.units(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-units", words.text(value) }, {  })
+		return made({ "-units", words.checked_text(value) }, {  })
 	end
 	function command.unsharp(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-unsharp", words.text(value) }, {  })
+		return made({ "-unsharp", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfGmComposite)
@@ -1837,12 +1837,12 @@ do
 	function command.watermark(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-watermark", words.text(value) }, {  })
+		return made({ "-watermark", words.checked_text(value) }, {  })
 	end
 	function command.white_point(value)
 		--: is(value, String)
 		--: returns(OfGmComposite)
-		return made({ "-white-point", words.text(value) }, {  })
+		return made({ "-white-point", words.checked_text(value) }, {  })
 	end
 	function command.write(value)
 		--: is(value, Place)
@@ -1852,7 +1852,7 @@ do
 	M.composite = command
 end
 
---: OfGmConjure = { is = "gm conjure", words = List(String), places = List(Place) }
+--: OfGmConjure = { is = "gm conjure", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmConjure, words.Argument)
 do
 	local command = {}
@@ -1860,19 +1860,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmConjure)
-		return { is = "gm conjure", words = list, places = places }
+		return { is = "gm conjure", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmConjure))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("gm", { "conjure" }, list)
+		return words.create_call("gm", { "conjure" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGmConjure)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1882,17 +1882,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGmConjure)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.debug(value)
 		--: is(value, String)
 		--: returns(OfGmConjure)
-		return made({ "-debug", words.text(value) }, {  })
+		return made({ "-debug", words.checked_text(value) }, {  })
 	end
 	function command.define(value)
 		--: is(value, String)
 		--: returns(OfGmConjure)
-		return made({ "-define", words.text(value) }, {  })
+		return made({ "-define", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfGmConjure)
@@ -1901,7 +1901,7 @@ do
 	function command.log(value)
 		--: is(value, String)
 		--: returns(OfGmConjure)
-		return made({ "-log", words.text(value) }, {  })
+		return made({ "-log", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfGmConjure)
@@ -1914,7 +1914,7 @@ do
 	M.conjure = command
 end
 
---: OfGmConvert = { is = "gm convert", words = List(String), places = List(Place) }
+--: OfGmConvert = { is = "gm convert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmConvert, words.Argument)
 do
 	local command = {}
@@ -1922,19 +1922,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmConvert)
-		return { is = "gm convert", words = list, places = places }
+		return { is = "gm convert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmConvert))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("gm", { "convert" }, list)
+		return words.create_call("gm", { "convert" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1944,7 +1944,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.adjoin()
 		--: returns(OfGmConvert)
@@ -1953,7 +1953,7 @@ do
 	function command.affine(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-affine", words.text(value) }, {  })
+		return made({ "-affine", words.checked_text(value) }, {  })
 	end
 	function command.antialias()
 		--: returns(OfGmConvert)
@@ -1966,12 +1966,12 @@ do
 	function command.asc_cdl(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-asc-cdl", words.text(value) }, {  })
+		return made({ "-asc-cdl", words.checked_text(value) }, {  })
 	end
 	function command.authenticate(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-authenticate", words.text(value) }, {  })
+		return made({ "-authenticate", words.checked_text(value) }, {  })
 	end
 	function command.auto_orient()
 		--: returns(OfGmConvert)
@@ -1984,52 +1984,52 @@ do
 	function command.background(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-background", words.text(value) }, {  })
+		return made({ "-background", words.checked_text(value) }, {  })
 	end
 	function command.black_threshold(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-black-threshold", words.text(value) }, {  })
+		return made({ "-black-threshold", words.checked_text(value) }, {  })
 	end
 	function command.blue_primary(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-blue-primary", words.text(value) }, {  })
+		return made({ "-blue-primary", words.checked_text(value) }, {  })
 	end
 	function command.blur(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-blur", words.text(value) }, {  })
+		return made({ "-blur", words.checked_text(value) }, {  })
 	end
 	function command.border(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-border", words.text(value) }, {  })
+		return made({ "-border", words.checked_text(value) }, {  })
 	end
 	function command.bordercolor(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-bordercolor", words.text(value) }, {  })
+		return made({ "-bordercolor", words.checked_text(value) }, {  })
 	end
 	function command.box(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-box", words.text(value) }, {  })
+		return made({ "-box", words.checked_text(value) }, {  })
 	end
 	function command.channel(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-channel", words.text(value) }, {  })
+		return made({ "-channel", words.checked_text(value) }, {  })
 	end
 	function command.charcoal(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-charcoal", words.text(value) }, {  })
+		return made({ "-charcoal", words.checked_text(value) }, {  })
 	end
 	function command.chop(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-chop", words.text(value) }, {  })
+		return made({ "-chop", words.checked_text(value) }, {  })
 	end
 	function command.clip()
 		--: returns(OfGmConvert)
@@ -2042,32 +2042,32 @@ do
 	function command.colorize(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-colorize", words.text(value) }, {  })
+		return made({ "-colorize", words.checked_text(value) }, {  })
 	end
 	function command.colors(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-colors", words.text(value) }, {  })
+		return made({ "-colors", words.checked_text(value) }, {  })
 	end
 	function command.colorspace(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-colorspace", words.text(value) }, {  })
+		return made({ "-colorspace", words.checked_text(value) }, {  })
 	end
 	function command.comment(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-comment", words.text(value) }, {  })
+		return made({ "-comment", words.checked_text(value) }, {  })
 	end
 	function command.compose(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-compose", words.text(value) }, {  })
+		return made({ "-compose", words.checked_text(value) }, {  })
 	end
 	function command.compress(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-compress", words.text(value) }, {  })
+		return made({ "-compress", words.checked_text(value) }, {  })
 	end
 	function command.contrast()
 		--: returns(OfGmConvert)
@@ -2076,22 +2076,22 @@ do
 	function command.convolve(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-convolve", words.text(value) }, {  })
+		return made({ "-convolve", words.checked_text(value) }, {  })
 	end
 	function command.crop(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-crop", words.text(value) }, {  })
+		return made({ "-crop", words.checked_text(value) }, {  })
 	end
 	function command.cycle(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-cycle", words.text(value) }, {  })
+		return made({ "-cycle", words.checked_text(value) }, {  })
 	end
 	function command.debug(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-debug", words.text(value) }, {  })
+		return made({ "-debug", words.checked_text(value) }, {  })
 	end
 	function command.deconstruct()
 		--: returns(OfGmConvert)
@@ -2100,22 +2100,22 @@ do
 	function command.define(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-define", words.text(value) }, {  })
+		return made({ "-define", words.checked_text(value) }, {  })
 	end
 	function command.delay(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-delay", words.text(value) }, {  })
+		return made({ "-delay", words.checked_text(value) }, {  })
 	end
 	function command.density(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-density", words.text(value) }, {  })
+		return made({ "-density", words.checked_text(value) }, {  })
 	end
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-depth", words.text(value) }, {  })
+		return made({ "-depth", words.checked_text(value) }, {  })
 	end
 	function command.despeckle()
 		--: returns(OfGmConvert)
@@ -2124,12 +2124,12 @@ do
 	function command.display(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-display", words.text(value) }, {  })
+		return made({ "-display", words.checked_text(value) }, {  })
 	end
 	function command.dispose(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-dispose", words.text(value) }, {  })
+		return made({ "-dispose", words.checked_text(value) }, {  })
 	end
 	function command.dither()
 		--: returns(OfGmConvert)
@@ -2138,27 +2138,27 @@ do
 	function command.draw(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-draw", words.text(value) }, {  })
+		return made({ "-draw", words.checked_text(value) }, {  })
 	end
 	function command.edge(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-edge", words.text(value) }, {  })
+		return made({ "-edge", words.checked_text(value) }, {  })
 	end
 	function command.emboss(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-emboss", words.text(value) }, {  })
+		return made({ "-emboss", words.checked_text(value) }, {  })
 	end
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-encoding", words.text(value) }, {  })
+		return made({ "-encoding", words.checked_text(value) }, {  })
 	end
 	function command.endian(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-endian", words.text(value) }, {  })
+		return made({ "-endian", words.checked_text(value) }, {  })
 	end
 	function command.enhance()
 		--: returns(OfGmConvert)
@@ -2171,17 +2171,17 @@ do
 	function command.extent(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-extent", words.text(value) }, {  })
+		return made({ "-extent", words.checked_text(value) }, {  })
 	end
 	function command.fill(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-fill", words.text(value) }, {  })
+		return made({ "-fill", words.checked_text(value) }, {  })
 	end
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-filter", words.text(value) }, {  })
+		return made({ "-filter", words.checked_text(value) }, {  })
 	end
 	function command.flatten()
 		--: returns(OfGmConvert)
@@ -2198,52 +2198,52 @@ do
 	function command.font(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-font", words.text(value) }, {  })
+		return made({ "-font", words.checked_text(value) }, {  })
 	end
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-format", words.text(value) }, {  })
+		return made({ "-format", words.checked_text(value) }, {  })
 	end
 	function command.frame(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-frame", words.text(value) }, {  })
+		return made({ "-frame", words.checked_text(value) }, {  })
 	end
 	function command.fuzz(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-fuzz", words.text(value) }, {  })
+		return made({ "-fuzz", words.checked_text(value) }, {  })
 	end
 	function command.gamma(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-gamma", words.text(value) }, {  })
+		return made({ "-gamma", words.checked_text(value) }, {  })
 	end
 	function command.gaussian(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-gaussian", words.text(value) }, {  })
+		return made({ "-gaussian", words.checked_text(value) }, {  })
 	end
 	function command.geometry(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-geometry", words.text(value) }, {  })
+		return made({ "-geometry", words.checked_text(value) }, {  })
 	end
 	function command.gravity(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-gravity", words.text(value) }, {  })
+		return made({ "-gravity", words.checked_text(value) }, {  })
 	end
 	function command.green_primary(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-green-primary", words.text(value) }, {  })
+		return made({ "-green-primary", words.checked_text(value) }, {  })
 	end
 	function command.hald_clut(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-hald-clut", words.text(value) }, {  })
+		return made({ "-hald-clut", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfGmConvert)
@@ -2252,52 +2252,52 @@ do
 	function command.implode(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-implode", words.text(value) }, {  })
+		return made({ "-implode", words.checked_text(value) }, {  })
 	end
 	function command.intent(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-intent", words.text(value) }, {  })
+		return made({ "-intent", words.checked_text(value) }, {  })
 	end
 	function command.interlace(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-interlace", words.text(value) }, {  })
+		return made({ "-interlace", words.checked_text(value) }, {  })
 	end
 	function command.label(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-label", words.text(value) }, {  })
+		return made({ "-label", words.checked_text(value) }, {  })
 	end
 	function command.lat(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-lat", words.text(value) }, {  })
+		return made({ "-lat", words.checked_text(value) }, {  })
 	end
 	function command.level(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-level", words.text(value) }, {  })
+		return made({ "-level", words.checked_text(value) }, {  })
 	end
 	function command.limit(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGmConvert)
-		return made({ "-limit", words.text(value), words.text(value_2) }, {  })
+		return made({ "-limit", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.list(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-list", words.text(value) }, {  })
+		return made({ "-list", words.checked_text(value) }, {  })
 	end
 	function command.log(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-log", words.text(value) }, {  })
+		return made({ "-log", words.checked_text(value) }, {  })
 	end
 	function command.loop(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-loop", words.text(value) }, {  })
+		return made({ "-loop", words.checked_text(value) }, {  })
 	end
 	function command.magnify()
 		--: returns(OfGmConvert)
@@ -2320,22 +2320,22 @@ do
 	function command.mattecolor(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-mattecolor", words.text(value) }, {  })
+		return made({ "-mattecolor", words.checked_text(value) }, {  })
 	end
 	function command.median(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-median", words.text(value) }, {  })
+		return made({ "-median", words.checked_text(value) }, {  })
 	end
 	function command.minify(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-minify", words.text(value) }, {  })
+		return made({ "-minify", words.checked_text(value) }, {  })
 	end
 	function command.modulate(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-modulate", words.text(value) }, {  })
+		return made({ "-modulate", words.checked_text(value) }, {  })
 	end
 	function command.monitor()
 		--: returns(OfGmConvert)
@@ -2348,7 +2348,7 @@ do
 	function command.morph(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-morph", words.text(value) }, {  })
+		return made({ "-morph", words.checked_text(value) }, {  })
 	end
 	function command.mosaic()
 		--: returns(OfGmConvert)
@@ -2357,7 +2357,7 @@ do
 	function command.motion_blur(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-motion-blur", words.text(value) }, {  })
+		return made({ "-motion-blur", words.checked_text(value) }, {  })
 	end
 	function command.negate()
 		--: returns(OfGmConvert)
@@ -2366,7 +2366,7 @@ do
 	function command.noise(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-noise", words.text(value) }, {  })
+		return made({ "-noise", words.checked_text(value) }, {  })
 	end
 	function command.noop()
 		--: returns(OfGmConvert)
@@ -2379,37 +2379,37 @@ do
 	function command.opaque(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-opaque", words.text(value) }, {  })
+		return made({ "-opaque", words.checked_text(value) }, {  })
 	end
 	function command.operator(value, value_2, value_3)
 		--: is(value, String); is(value_2, String); is(value_3, String)
 		--: returns(OfGmConvert)
-		return made({ "-operator", words.text(value), words.text(value_2), words.text(value_3) }, {  })
+		return made({ "-operator", words.checked_text(value), words.checked_text(value_2), words.checked_text(value_3) }, {  })
 	end
 	function command.ordered_dither(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGmConvert)
-		return made({ "-ordered-dither", words.text(value), words.text(value_2) }, {  })
+		return made({ "-ordered-dither", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.orient(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-orient", words.text(value) }, {  })
+		return made({ "-orient", words.checked_text(value) }, {  })
 	end
 	function command.page(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-page", words.text(value) }, {  })
+		return made({ "-page", words.checked_text(value) }, {  })
 	end
 	function command.paint(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-paint", words.text(value) }, {  })
+		return made({ "-paint", words.checked_text(value) }, {  })
 	end
 	function command.pen(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-pen", words.text(value) }, {  })
+		return made({ "-pen", words.checked_text(value) }, {  })
 	end
 	function command.ping()
 		--: returns(OfGmConvert)
@@ -2418,17 +2418,17 @@ do
 	function command.pointsize(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-pointsize", words.text(value) }, {  })
+		return made({ "-pointsize", words.checked_text(value) }, {  })
 	end
 	function command.preview(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-preview", words.text(value) }, {  })
+		return made({ "-preview", words.checked_text(value) }, {  })
 	end
 	function command.process(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-process", words.text(value) }, {  })
+		return made({ "-process", words.checked_text(value) }, {  })
 	end
 	function command.profile(value)
 		--: is(value, Place)
@@ -2438,32 +2438,32 @@ do
 	function command.quality(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-quality", words.text(value) }, {  })
+		return made({ "-quality", words.checked_text(value) }, {  })
 	end
 	function command.raise(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-raise", words.text(value) }, {  })
+		return made({ "-raise", words.checked_text(value) }, {  })
 	end
 	function command.random_threshold(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGmConvert)
-		return made({ "-random-threshold", words.text(value), words.text(value_2) }, {  })
+		return made({ "-random-threshold", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.recolor(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-recolor", words.text(value) }, {  })
+		return made({ "-recolor", words.checked_text(value) }, {  })
 	end
 	function command.red_primary(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-red-primary", words.text(value) }, {  })
+		return made({ "-red-primary", words.checked_text(value) }, {  })
 	end
 	function command.region(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-region", words.text(value) }, {  })
+		return made({ "-region", words.checked_text(value) }, {  })
 	end
 	function command.render()
 		--: returns(OfGmConvert)
@@ -2472,97 +2472,97 @@ do
 	function command.repage(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-repage", words.text(value) }, {  })
+		return made({ "-repage", words.checked_text(value) }, {  })
 	end
 	function command.resample(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-resample", words.text(value) }, {  })
+		return made({ "-resample", words.checked_text(value) }, {  })
 	end
 	function command.resize(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-resize", words.text(value) }, {  })
+		return made({ "-resize", words.checked_text(value) }, {  })
 	end
 	function command.roll(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-roll", words.text(value) }, {  })
+		return made({ "-roll", words.checked_text(value) }, {  })
 	end
 	function command.rotate(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-rotate", words.text(value) }, {  })
+		return made({ "-rotate", words.checked_text(value) }, {  })
 	end
 	function command.sample(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-sample", words.text(value) }, {  })
+		return made({ "-sample", words.checked_text(value) }, {  })
 	end
 	function command.sampling_factor(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-sampling-factor", words.text(value) }, {  })
+		return made({ "-sampling-factor", words.checked_text(value) }, {  })
 	end
 	function command.scale(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-scale", words.text(value) }, {  })
+		return made({ "-scale", words.checked_text(value) }, {  })
 	end
 	function command.scene(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-scene", words.text(value) }, {  })
+		return made({ "-scene", words.checked_text(value) }, {  })
 	end
 	function command.set(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGmConvert)
-		return made({ "-set", words.text(value), words.text(value_2) }, {  })
+		return made({ "-set", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.plus_set(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "+set", words.text(value) }, {  })
+		return made({ "+set", words.checked_text(value) }, {  })
 	end
 	function command.segment(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-segment", words.text(value) }, {  })
+		return made({ "-segment", words.checked_text(value) }, {  })
 	end
 	function command.shade(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-shade", words.text(value) }, {  })
+		return made({ "-shade", words.checked_text(value) }, {  })
 	end
 	function command.sharpen(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-sharpen", words.text(value) }, {  })
+		return made({ "-sharpen", words.checked_text(value) }, {  })
 	end
 	function command.shave(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-shave", words.text(value) }, {  })
+		return made({ "-shave", words.checked_text(value) }, {  })
 	end
 	function command.shear(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-shear", words.text(value) }, {  })
+		return made({ "-shear", words.checked_text(value) }, {  })
 	end
 	function command.size(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-size", words.text(value) }, {  })
+		return made({ "-size", words.checked_text(value) }, {  })
 	end
 	function command.solarize(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-solarize", words.text(value) }, {  })
+		return made({ "-solarize", words.checked_text(value) }, {  })
 	end
 	function command.spread(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-spread", words.text(value) }, {  })
+		return made({ "-spread", words.checked_text(value) }, {  })
 	end
 	function command.strip()
 		--: returns(OfGmConvert)
@@ -2571,17 +2571,17 @@ do
 	function command.stroke(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-stroke", words.text(value) }, {  })
+		return made({ "-stroke", words.checked_text(value) }, {  })
 	end
 	function command.strokewidth(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-strokewidth", words.text(value) }, {  })
+		return made({ "-strokewidth", words.checked_text(value) }, {  })
 	end
 	function command.swirl(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-swirl", words.text(value) }, {  })
+		return made({ "-swirl", words.checked_text(value) }, {  })
 	end
 	function command.texture(value)
 		--: is(value, Place)
@@ -2591,12 +2591,12 @@ do
 	function command.threshold(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-threshold", words.text(value) }, {  })
+		return made({ "-threshold", words.checked_text(value) }, {  })
 	end
 	function command.thumbnail(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-thumbnail", words.text(value) }, {  })
+		return made({ "-thumbnail", words.checked_text(value) }, {  })
 	end
 	function command.tile(value)
 		--: is(value, Place)
@@ -2610,12 +2610,12 @@ do
 	function command.transparent(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-transparent", words.text(value) }, {  })
+		return made({ "-transparent", words.checked_text(value) }, {  })
 	end
 	function command.treedepth(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-treedepth", words.text(value) }, {  })
+		return made({ "-treedepth", words.checked_text(value) }, {  })
 	end
 	function command.trim()
 		--: returns(OfGmConvert)
@@ -2624,17 +2624,17 @@ do
 	function command.type(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-type", words.text(value) }, {  })
+		return made({ "-type", words.checked_text(value) }, {  })
 	end
 	function command.units(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-units", words.text(value) }, {  })
+		return made({ "-units", words.checked_text(value) }, {  })
 	end
 	function command.unsharp(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-unsharp", words.text(value) }, {  })
+		return made({ "-unsharp", words.checked_text(value) }, {  })
 	end
 	function command.use_pixmap()
 		--: returns(OfGmConvert)
@@ -2651,27 +2651,27 @@ do
 	function command.view(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-view", words.text(value) }, {  })
+		return made({ "-view", words.checked_text(value) }, {  })
 	end
 	function command.virtual_pixel(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-virtual-pixel", words.text(value) }, {  })
+		return made({ "-virtual-pixel", words.checked_text(value) }, {  })
 	end
 	function command.wave(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-wave", words.text(value) }, {  })
+		return made({ "-wave", words.checked_text(value) }, {  })
 	end
 	function command.white_point(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-white-point", words.text(value) }, {  })
+		return made({ "-white-point", words.checked_text(value) }, {  })
 	end
 	function command.white_threshold(value)
 		--: is(value, String)
 		--: returns(OfGmConvert)
-		return made({ "-white-threshold", words.text(value) }, {  })
+		return made({ "-white-threshold", words.checked_text(value) }, {  })
 	end
 	function command.write(value)
 		--: is(value, Place)
@@ -2681,7 +2681,7 @@ do
 	M.convert = command
 end
 
---: OfGmDisplay = { is = "gm display", words = List(String), places = List(Place) }
+--: OfGmDisplay = { is = "gm display", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmDisplay, words.Argument)
 do
 	local command = {}
@@ -2689,19 +2689,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmDisplay)
-		return { is = "gm display", words = list, places = places }
+		return { is = "gm display", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmDisplay))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("gm", { "display" }, list)
+		return words.create_call("gm", { "display" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2711,7 +2711,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.colors()
 		--: returns(OfGmDisplay)
@@ -2720,7 +2720,7 @@ do
 	function command.authenticate(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-authenticate", words.text(value) }, {  })
+		return made({ "-authenticate", words.checked_text(value) }, {  })
 	end
 	function command.backdrop()
 		--: returns(OfGmDisplay)
@@ -2729,42 +2729,42 @@ do
 	function command.background(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-background", words.text(value) }, {  })
+		return made({ "-background", words.checked_text(value) }, {  })
 	end
 	function command.border(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-border", words.text(value) }, {  })
+		return made({ "-border", words.checked_text(value) }, {  })
 	end
 	function command.bordercolor(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-bordercolor", words.text(value) }, {  })
+		return made({ "-bordercolor", words.checked_text(value) }, {  })
 	end
 	function command.borderwidth(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-borderwidth", words.text(value) }, {  })
+		return made({ "-borderwidth", words.checked_text(value) }, {  })
 	end
 	function command.colormap(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-colormap", words.text(value) }, {  })
+		return made({ "-colormap", words.checked_text(value) }, {  })
 	end
 	function command.colorspace(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-colorspace", words.text(value) }, {  })
+		return made({ "-colorspace", words.checked_text(value) }, {  })
 	end
 	function command.comment(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-comment", words.text(value) }, {  })
+		return made({ "-comment", words.checked_text(value) }, {  })
 	end
 	function command.compress(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-compress", words.text(value) }, {  })
+		return made({ "-compress", words.checked_text(value) }, {  })
 	end
 	function command.contrast()
 		--: returns(OfGmDisplay)
@@ -2773,32 +2773,32 @@ do
 	function command.crop(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-crop", words.text(value) }, {  })
+		return made({ "-crop", words.checked_text(value) }, {  })
 	end
 	function command.debug(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-debug", words.text(value) }, {  })
+		return made({ "-debug", words.checked_text(value) }, {  })
 	end
 	function command.define(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-define", words.text(value) }, {  })
+		return made({ "-define", words.checked_text(value) }, {  })
 	end
 	function command.delay(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-delay", words.text(value) }, {  })
+		return made({ "-delay", words.checked_text(value) }, {  })
 	end
 	function command.density(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-density", words.text(value) }, {  })
+		return made({ "-density", words.checked_text(value) }, {  })
 	end
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-depth", words.text(value) }, {  })
+		return made({ "-depth", words.checked_text(value) }, {  })
 	end
 	function command.despeckle()
 		--: returns(OfGmDisplay)
@@ -2807,12 +2807,12 @@ do
 	function command.display(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-display", words.text(value) }, {  })
+		return made({ "-display", words.checked_text(value) }, {  })
 	end
 	function command.dispose(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-dispose", words.text(value) }, {  })
+		return made({ "-dispose", words.checked_text(value) }, {  })
 	end
 	function command.dither()
 		--: returns(OfGmDisplay)
@@ -2821,12 +2821,12 @@ do
 	function command.edge(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-edge", words.text(value) }, {  })
+		return made({ "-edge", words.checked_text(value) }, {  })
 	end
 	function command.endian(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-endian", words.text(value) }, {  })
+		return made({ "-endian", words.checked_text(value) }, {  })
 	end
 	function command.enhance()
 		--: returns(OfGmDisplay)
@@ -2835,7 +2835,7 @@ do
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-filter", words.text(value) }, {  })
+		return made({ "-filter", words.checked_text(value) }, {  })
 	end
 	function command.flip()
 		--: returns(OfGmDisplay)
@@ -2848,27 +2848,27 @@ do
 	function command.font(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-font", words.text(value) }, {  })
+		return made({ "-font", words.checked_text(value) }, {  })
 	end
 	function command.foreground(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-foreground", words.text(value) }, {  })
+		return made({ "-foreground", words.checked_text(value) }, {  })
 	end
 	function command.frame(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-frame", words.text(value) }, {  })
+		return made({ "-frame", words.checked_text(value) }, {  })
 	end
 	function command.gamma(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-gamma", words.text(value) }, {  })
+		return made({ "-gamma", words.checked_text(value) }, {  })
 	end
 	function command.geometry(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-geometry", words.text(value) }, {  })
+		return made({ "-geometry", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfGmDisplay)
@@ -2877,7 +2877,7 @@ do
 	function command.iconGeometry(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-iconGeometry", words.text(value) }, {  })
+		return made({ "-iconGeometry", words.checked_text(value) }, {  })
 	end
 	function command.iconic()
 		--: returns(OfGmDisplay)
@@ -2890,32 +2890,32 @@ do
 	function command.interlace(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-interlace", words.text(value) }, {  })
+		return made({ "-interlace", words.checked_text(value) }, {  })
 	end
 	function command.label(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-label", words.text(value) }, {  })
+		return made({ "-label", words.checked_text(value) }, {  })
 	end
 	function command.limit(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGmDisplay)
-		return made({ "-limit", words.text(value), words.text(value_2) }, {  })
+		return made({ "-limit", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.log(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-log", words.text(value) }, {  })
+		return made({ "-log", words.checked_text(value) }, {  })
 	end
 	function command.magnify(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-magnify", words.text(value) }, {  })
+		return made({ "-magnify", words.checked_text(value) }, {  })
 	end
 	function command.map(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-map", words.text(value) }, {  })
+		return made({ "-map", words.checked_text(value) }, {  })
 	end
 	function command.matte()
 		--: returns(OfGmDisplay)
@@ -2924,7 +2924,7 @@ do
 	function command.mattecolor(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-mattecolor", words.text(value) }, {  })
+		return made({ "-mattecolor", words.checked_text(value) }, {  })
 	end
 	function command.monitor()
 		--: returns(OfGmDisplay)
@@ -2949,7 +2949,7 @@ do
 	function command.page(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-page", words.text(value) }, {  })
+		return made({ "-page", words.checked_text(value) }, {  })
 	end
 	function command.plus_progress()
 		--: returns(OfGmDisplay)
@@ -2958,12 +2958,12 @@ do
 	function command.quality(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-quality", words.text(value) }, {  })
+		return made({ "-quality", words.checked_text(value) }, {  })
 	end
 	function command.raise(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-raise", words.text(value) }, {  })
+		return made({ "-raise", words.checked_text(value) }, {  })
 	end
 	function command.remote()
 		--: returns(OfGmDisplay)
@@ -2972,42 +2972,42 @@ do
 	function command.roll(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-roll", words.text(value) }, {  })
+		return made({ "-roll", words.checked_text(value) }, {  })
 	end
 	function command.rotate(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-rotate", words.text(value) }, {  })
+		return made({ "-rotate", words.checked_text(value) }, {  })
 	end
 	function command.sample(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-sample", words.text(value) }, {  })
+		return made({ "-sample", words.checked_text(value) }, {  })
 	end
 	function command.sampling_factor(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-sampling-factor", words.text(value) }, {  })
+		return made({ "-sampling-factor", words.checked_text(value) }, {  })
 	end
 	function command.scenes(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-scenes", words.text(value) }, {  })
+		return made({ "-scenes", words.checked_text(value) }, {  })
 	end
 	function command.set(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGmDisplay)
-		return made({ "-set", words.text(value), words.text(value_2) }, {  })
+		return made({ "-set", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.plus_set(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "+set", words.text(value) }, {  })
+		return made({ "+set", words.checked_text(value) }, {  })
 	end
 	function command.segment(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-segment", words.text(value) }, {  })
+		return made({ "-segment", words.checked_text(value) }, {  })
 	end
 	function command.shared_memory()
 		--: returns(OfGmDisplay)
@@ -3016,17 +3016,17 @@ do
 	function command.sharpen(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-sharpen", words.text(value) }, {  })
+		return made({ "-sharpen", words.checked_text(value) }, {  })
 	end
 	function command.size(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-size", words.text(value) }, {  })
+		return made({ "-size", words.checked_text(value) }, {  })
 	end
 	function command.text_font(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-text-font", words.text(value) }, {  })
+		return made({ "-text-font", words.checked_text(value) }, {  })
 	end
 	function command.texture(value)
 		--: is(value, Place)
@@ -3036,12 +3036,12 @@ do
 	function command.title(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-title", words.text(value) }, {  })
+		return made({ "-title", words.checked_text(value) }, {  })
 	end
 	function command.treedepth(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-treedepth", words.text(value) }, {  })
+		return made({ "-treedepth", words.checked_text(value) }, {  })
 	end
 	function command.trim()
 		--: returns(OfGmDisplay)
@@ -3050,12 +3050,12 @@ do
 	function command.type(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-type", words.text(value) }, {  })
+		return made({ "-type", words.checked_text(value) }, {  })
 	end
 	function command.update(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-update", words.text(value) }, {  })
+		return made({ "-update", words.checked_text(value) }, {  })
 	end
 	function command.use_pixmap()
 		--: returns(OfGmDisplay)
@@ -3072,12 +3072,12 @@ do
 	function command.visual(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-visual", words.text(value) }, {  })
+		return made({ "-visual", words.checked_text(value) }, {  })
 	end
 	function command.window(value)
 		--: is(value, String)
 		--: returns(OfGmDisplay)
-		return made({ "-window", words.text(value) }, {  })
+		return made({ "-window", words.checked_text(value) }, {  })
 	end
 	function command.window_group()
 		--: returns(OfGmDisplay)
@@ -3103,7 +3103,7 @@ do
 	M.display = command
 end
 
---: OfGmIdentify = { is = "gm identify", words = List(String), places = List(Place) }
+--: OfGmIdentify = { is = "gm identify", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmIdentify, words.Argument)
 do
 	local command = {}
@@ -3111,19 +3111,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmIdentify)
-		return { is = "gm identify", words = list, places = places }
+		return { is = "gm identify", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmIdentify))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("gm", { "identify" }, list)
+		return words.create_call("gm", { "identify" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGmIdentify)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3133,37 +3133,37 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGmIdentify)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.authenticate(value)
 		--: is(value, String)
 		--: returns(OfGmIdentify)
-		return made({ "-authenticate", words.text(value) }, {  })
+		return made({ "-authenticate", words.checked_text(value) }, {  })
 	end
 	function command.debug(value)
 		--: is(value, String)
 		--: returns(OfGmIdentify)
-		return made({ "-debug", words.text(value) }, {  })
+		return made({ "-debug", words.checked_text(value) }, {  })
 	end
 	function command.define(value)
 		--: is(value, String)
 		--: returns(OfGmIdentify)
-		return made({ "-define", words.text(value) }, {  })
+		return made({ "-define", words.checked_text(value) }, {  })
 	end
 	function command.density(value)
 		--: is(value, String)
 		--: returns(OfGmIdentify)
-		return made({ "-density", words.text(value) }, {  })
+		return made({ "-density", words.checked_text(value) }, {  })
 	end
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfGmIdentify)
-		return made({ "-depth", words.text(value) }, {  })
+		return made({ "-depth", words.checked_text(value) }, {  })
 	end
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfGmIdentify)
-		return made({ "-format", words.text(value) }, {  })
+		return made({ "-format", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfGmIdentify)
@@ -3172,17 +3172,17 @@ do
 	function command.interlace(value)
 		--: is(value, String)
 		--: returns(OfGmIdentify)
-		return made({ "-interlace", words.text(value) }, {  })
+		return made({ "-interlace", words.checked_text(value) }, {  })
 	end
 	function command.limit(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGmIdentify)
-		return made({ "-limit", words.text(value), words.text(value_2) }, {  })
+		return made({ "-limit", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.log(value)
 		--: is(value, String)
 		--: returns(OfGmIdentify)
-		return made({ "-log", words.text(value) }, {  })
+		return made({ "-log", words.checked_text(value) }, {  })
 	end
 	function command.ping()
 		--: returns(OfGmIdentify)
@@ -3191,12 +3191,12 @@ do
 	function command.sampling_factor(value)
 		--: is(value, String)
 		--: returns(OfGmIdentify)
-		return made({ "-sampling-factor", words.text(value) }, {  })
+		return made({ "-sampling-factor", words.checked_text(value) }, {  })
 	end
 	function command.size(value)
 		--: is(value, String)
 		--: returns(OfGmIdentify)
-		return made({ "-size", words.text(value) }, {  })
+		return made({ "-size", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfGmIdentify)
@@ -3209,7 +3209,7 @@ do
 	M.identify = command
 end
 
---: OfGmImport = { is = "gm import", words = List(String), places = List(Place) }
+--: OfGmImport = { is = "gm import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmImport, words.Argument)
 do
 	local command = {}
@@ -3217,19 +3217,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmImport)
-		return { is = "gm import", words = list, places = places }
+		return { is = "gm import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmImport))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("gm", { "import" }, list)
+		return words.create_call("gm", { "import" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3239,57 +3239,57 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.bordercolor(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-bordercolor", words.text(value) }, {  })
+		return made({ "-bordercolor", words.checked_text(value) }, {  })
 	end
 	function command.colors(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-colors", words.text(value) }, {  })
+		return made({ "-colors", words.checked_text(value) }, {  })
 	end
 	function command.colorspace(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-colorspace", words.text(value) }, {  })
+		return made({ "-colorspace", words.checked_text(value) }, {  })
 	end
 	function command.comment(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-comment", words.text(value) }, {  })
+		return made({ "-comment", words.checked_text(value) }, {  })
 	end
 	function command.crop(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-crop", words.text(value) }, {  })
+		return made({ "-crop", words.checked_text(value) }, {  })
 	end
 	function command.debug(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-debug", words.text(value) }, {  })
+		return made({ "-debug", words.checked_text(value) }, {  })
 	end
 	function command.define(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-define", words.text(value) }, {  })
+		return made({ "-define", words.checked_text(value) }, {  })
 	end
 	function command.delay(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-delay", words.text(value) }, {  })
+		return made({ "-delay", words.checked_text(value) }, {  })
 	end
 	function command.density(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-density", words.text(value) }, {  })
+		return made({ "-density", words.checked_text(value) }, {  })
 	end
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-depth", words.text(value) }, {  })
+		return made({ "-depth", words.checked_text(value) }, {  })
 	end
 	function command.descend()
 		--: returns(OfGmImport)
@@ -3298,12 +3298,12 @@ do
 	function command.display(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-display", words.text(value) }, {  })
+		return made({ "-display", words.checked_text(value) }, {  })
 	end
 	function command.dispose(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-dispose", words.text(value) }, {  })
+		return made({ "-dispose", words.checked_text(value) }, {  })
 	end
 	function command.dither()
 		--: returns(OfGmImport)
@@ -3312,12 +3312,12 @@ do
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-encoding", words.text(value) }, {  })
+		return made({ "-encoding", words.checked_text(value) }, {  })
 	end
 	function command.endian(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-endian", words.text(value) }, {  })
+		return made({ "-endian", words.checked_text(value) }, {  })
 	end
 	function command.frame()
 		--: returns(OfGmImport)
@@ -3326,7 +3326,7 @@ do
 	function command.geometry(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-geometry", words.text(value) }, {  })
+		return made({ "-geometry", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfGmImport)
@@ -3335,22 +3335,22 @@ do
 	function command.interlace(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-interlace", words.text(value) }, {  })
+		return made({ "-interlace", words.checked_text(value) }, {  })
 	end
 	function command.label(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-label", words.text(value) }, {  })
+		return made({ "-label", words.checked_text(value) }, {  })
 	end
 	function command.limit(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGmImport)
-		return made({ "-limit", words.text(value), words.text(value_2) }, {  })
+		return made({ "-limit", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.log(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-log", words.text(value) }, {  })
+		return made({ "-log", words.checked_text(value) }, {  })
 	end
 	function command.monitor()
 		--: returns(OfGmImport)
@@ -3367,12 +3367,12 @@ do
 	function command.page(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-page", words.text(value) }, {  })
+		return made({ "-page", words.checked_text(value) }, {  })
 	end
 	function command.pause(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-pause", words.text(value) }, {  })
+		return made({ "-pause", words.checked_text(value) }, {  })
 	end
 	function command.ping()
 		--: returns(OfGmImport)
@@ -3381,32 +3381,32 @@ do
 	function command.pointsize(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-pointsize", words.text(value) }, {  })
+		return made({ "-pointsize", words.checked_text(value) }, {  })
 	end
 	function command.quality(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-quality", words.text(value) }, {  })
+		return made({ "-quality", words.checked_text(value) }, {  })
 	end
 	function command.resize(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-resize", words.text(value) }, {  })
+		return made({ "-resize", words.checked_text(value) }, {  })
 	end
 	function command.rotate(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-rotate", words.text(value) }, {  })
+		return made({ "-rotate", words.checked_text(value) }, {  })
 	end
 	function command.sampling_factor(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-sampling-factor", words.text(value) }, {  })
+		return made({ "-sampling-factor", words.checked_text(value) }, {  })
 	end
 	function command.scene(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-scene", words.text(value) }, {  })
+		return made({ "-scene", words.checked_text(value) }, {  })
 	end
 	function command.screen()
 		--: returns(OfGmImport)
@@ -3415,12 +3415,12 @@ do
 	function command.set(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGmImport)
-		return made({ "-set", words.text(value), words.text(value_2) }, {  })
+		return made({ "-set", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.plus_set(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "+set", words.text(value) }, {  })
+		return made({ "+set", words.checked_text(value) }, {  })
 	end
 	function command.silent()
 		--: returns(OfGmImport)
@@ -3429,17 +3429,17 @@ do
 	function command.snaps(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-snaps", words.text(value) }, {  })
+		return made({ "-snaps", words.checked_text(value) }, {  })
 	end
 	function command.thumbnail(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-thumbnail", words.text(value) }, {  })
+		return made({ "-thumbnail", words.checked_text(value) }, {  })
 	end
 	function command.transparent(value)
 		--: is(value, String)
 		--: returns(OfGmImport)
-		return made({ "-transparent", words.text(value) }, {  })
+		return made({ "-transparent", words.checked_text(value) }, {  })
 	end
 	function command.trim()
 		--: returns(OfGmImport)
@@ -3456,7 +3456,7 @@ do
 	M.import = command
 end
 
---: OfGmMogrify = { is = "gm mogrify", words = List(String), places = List(Place) }
+--: OfGmMogrify = { is = "gm mogrify", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmMogrify, words.Argument)
 do
 	local command = {}
@@ -3464,19 +3464,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmMogrify)
-		return { is = "gm mogrify", words = list, places = places }
+		return { is = "gm mogrify", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmMogrify))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("gm", { "mogrify" }, list)
+		return words.create_call("gm", { "mogrify" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3486,12 +3486,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.affine(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-affine", words.text(value) }, {  })
+		return made({ "-affine", words.checked_text(value) }, {  })
 	end
 	function command.antialias()
 		--: returns(OfGmMogrify)
@@ -3500,12 +3500,12 @@ do
 	function command.asc_cdl(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-asc-cdl", words.text(value) }, {  })
+		return made({ "-asc-cdl", words.checked_text(value) }, {  })
 	end
 	function command.authenticate(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-authenticate", words.text(value) }, {  })
+		return made({ "-authenticate", words.checked_text(value) }, {  })
 	end
 	function command.auto_orient()
 		--: returns(OfGmMogrify)
@@ -3514,72 +3514,72 @@ do
 	function command.background(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-background", words.text(value) }, {  })
+		return made({ "-background", words.checked_text(value) }, {  })
 	end
 	function command.black_threshold(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-black-threshold", words.text(value) }, {  })
+		return made({ "-black-threshold", words.checked_text(value) }, {  })
 	end
 	function command.blue_primary(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-blue-primary", words.text(value) }, {  })
+		return made({ "-blue-primary", words.checked_text(value) }, {  })
 	end
 	function command.blur(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-blur", words.text(value) }, {  })
+		return made({ "-blur", words.checked_text(value) }, {  })
 	end
 	function command.border(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-border", words.text(value) }, {  })
+		return made({ "-border", words.checked_text(value) }, {  })
 	end
 	function command.bordercolor(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-bordercolor", words.text(value) }, {  })
+		return made({ "-bordercolor", words.checked_text(value) }, {  })
 	end
 	function command.channel(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-channel", words.text(value) }, {  })
+		return made({ "-channel", words.checked_text(value) }, {  })
 	end
 	function command.charcoal(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-charcoal", words.text(value) }, {  })
+		return made({ "-charcoal", words.checked_text(value) }, {  })
 	end
 	function command.colorize(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-colorize", words.text(value) }, {  })
+		return made({ "-colorize", words.checked_text(value) }, {  })
 	end
 	function command.colors(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-colors", words.text(value) }, {  })
+		return made({ "-colors", words.checked_text(value) }, {  })
 	end
 	function command.colorspace(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-colorspace", words.text(value) }, {  })
+		return made({ "-colorspace", words.checked_text(value) }, {  })
 	end
 	function command.comment(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-comment", words.text(value) }, {  })
+		return made({ "-comment", words.checked_text(value) }, {  })
 	end
 	function command.compose(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-compose", words.text(value) }, {  })
+		return made({ "-compose", words.checked_text(value) }, {  })
 	end
 	function command.compress(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-compress", words.text(value) }, {  })
+		return made({ "-compress", words.checked_text(value) }, {  })
 	end
 	function command.contrast()
 		--: returns(OfGmMogrify)
@@ -3588,7 +3588,7 @@ do
 	function command.convolve(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-convolve", words.text(value) }, {  })
+		return made({ "-convolve", words.checked_text(value) }, {  })
 	end
 	function command.create_directories()
 		--: returns(OfGmMogrify)
@@ -3597,37 +3597,37 @@ do
 	function command.crop(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-crop", words.text(value) }, {  })
+		return made({ "-crop", words.checked_text(value) }, {  })
 	end
 	function command.cycle(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-cycle", words.text(value) }, {  })
+		return made({ "-cycle", words.checked_text(value) }, {  })
 	end
 	function command.debug(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-debug", words.text(value) }, {  })
+		return made({ "-debug", words.checked_text(value) }, {  })
 	end
 	function command.define(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-define", words.text(value) }, {  })
+		return made({ "-define", words.checked_text(value) }, {  })
 	end
 	function command.delay(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-delay", words.text(value) }, {  })
+		return made({ "-delay", words.checked_text(value) }, {  })
 	end
 	function command.density(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-density", words.text(value) }, {  })
+		return made({ "-density", words.checked_text(value) }, {  })
 	end
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-depth", words.text(value) }, {  })
+		return made({ "-depth", words.checked_text(value) }, {  })
 	end
 	function command.despeckle()
 		--: returns(OfGmMogrify)
@@ -3636,12 +3636,12 @@ do
 	function command.display(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-display", words.text(value) }, {  })
+		return made({ "-display", words.checked_text(value) }, {  })
 	end
 	function command.dispose(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-dispose", words.text(value) }, {  })
+		return made({ "-dispose", words.checked_text(value) }, {  })
 	end
 	function command.dither()
 		--: returns(OfGmMogrify)
@@ -3650,27 +3650,27 @@ do
 	function command.draw(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-draw", words.text(value) }, {  })
+		return made({ "-draw", words.checked_text(value) }, {  })
 	end
 	function command.edge(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-edge", words.text(value) }, {  })
+		return made({ "-edge", words.checked_text(value) }, {  })
 	end
 	function command.emboss(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-emboss", words.text(value) }, {  })
+		return made({ "-emboss", words.checked_text(value) }, {  })
 	end
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-encoding", words.text(value) }, {  })
+		return made({ "-encoding", words.checked_text(value) }, {  })
 	end
 	function command.endian(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-endian", words.text(value) }, {  })
+		return made({ "-endian", words.checked_text(value) }, {  })
 	end
 	function command.enhance()
 		--: returns(OfGmMogrify)
@@ -3683,17 +3683,17 @@ do
 	function command.extent(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-extent", words.text(value) }, {  })
+		return made({ "-extent", words.checked_text(value) }, {  })
 	end
 	function command.fill(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-fill", words.text(value) }, {  })
+		return made({ "-fill", words.checked_text(value) }, {  })
 	end
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-filter", words.text(value) }, {  })
+		return made({ "-filter", words.checked_text(value) }, {  })
 	end
 	function command.flip()
 		--: returns(OfGmMogrify)
@@ -3706,52 +3706,52 @@ do
 	function command.font(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-font", words.text(value) }, {  })
+		return made({ "-font", words.checked_text(value) }, {  })
 	end
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-format", words.text(value) }, {  })
+		return made({ "-format", words.checked_text(value) }, {  })
 	end
 	function command.frame(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-frame", words.text(value) }, {  })
+		return made({ "-frame", words.checked_text(value) }, {  })
 	end
 	function command.fuzz(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-fuzz", words.text(value) }, {  })
+		return made({ "-fuzz", words.checked_text(value) }, {  })
 	end
 	function command.gamma(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-gamma", words.text(value) }, {  })
+		return made({ "-gamma", words.checked_text(value) }, {  })
 	end
 	function command.gaussian(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-gaussian", words.text(value) }, {  })
+		return made({ "-gaussian", words.checked_text(value) }, {  })
 	end
 	function command.geometry(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-geometry", words.text(value) }, {  })
+		return made({ "-geometry", words.checked_text(value) }, {  })
 	end
 	function command.gravity(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-gravity", words.text(value) }, {  })
+		return made({ "-gravity", words.checked_text(value) }, {  })
 	end
 	function command.green_primary(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-green-primary", words.text(value) }, {  })
+		return made({ "-green-primary", words.checked_text(value) }, {  })
 	end
 	function command.hald_clut(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-hald-clut", words.text(value) }, {  })
+		return made({ "-hald-clut", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfGmMogrify)
@@ -3760,32 +3760,32 @@ do
 	function command.implode(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-implode", words.text(value) }, {  })
+		return made({ "-implode", words.checked_text(value) }, {  })
 	end
 	function command.interlace(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-interlace", words.text(value) }, {  })
+		return made({ "-interlace", words.checked_text(value) }, {  })
 	end
 	function command.label(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-label", words.text(value) }, {  })
+		return made({ "-label", words.checked_text(value) }, {  })
 	end
 	function command.lat(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-lat", words.text(value) }, {  })
+		return made({ "-lat", words.checked_text(value) }, {  })
 	end
 	function command.level(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-level", words.text(value) }, {  })
+		return made({ "-level", words.checked_text(value) }, {  })
 	end
 	function command.limit(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGmMogrify)
-		return made({ "-limit", words.text(value), words.text(value_2) }, {  })
+		return made({ "-limit", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.linewidth()
 		--: returns(OfGmMogrify)
@@ -3794,17 +3794,17 @@ do
 	function command.list(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-list", words.text(value) }, {  })
+		return made({ "-list", words.checked_text(value) }, {  })
 	end
 	function command.log(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-log", words.text(value) }, {  })
+		return made({ "-log", words.checked_text(value) }, {  })
 	end
 	function command.loop(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-loop", words.text(value) }, {  })
+		return made({ "-loop", words.checked_text(value) }, {  })
 	end
 	function command.magnify()
 		--: returns(OfGmMogrify)
@@ -3827,22 +3827,22 @@ do
 	function command.mattecolor(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-mattecolor", words.text(value) }, {  })
+		return made({ "-mattecolor", words.checked_text(value) }, {  })
 	end
 	function command.median(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-median", words.text(value) }, {  })
+		return made({ "-median", words.checked_text(value) }, {  })
 	end
 	function command.minify(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-minify", words.text(value) }, {  })
+		return made({ "-minify", words.checked_text(value) }, {  })
 	end
 	function command.modulate(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-modulate", words.text(value) }, {  })
+		return made({ "-modulate", words.checked_text(value) }, {  })
 	end
 	function command.monitor()
 		--: returns(OfGmMogrify)
@@ -3855,7 +3855,7 @@ do
 	function command.motion_blur(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-motion-blur", words.text(value) }, {  })
+		return made({ "-motion-blur", words.checked_text(value) }, {  })
 	end
 	function command.negate()
 		--: returns(OfGmMogrify)
@@ -3864,7 +3864,7 @@ do
 	function command.noise(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-noise", words.text(value) }, {  })
+		return made({ "-noise", words.checked_text(value) }, {  })
 	end
 	function command.noop()
 		--: returns(OfGmMogrify)
@@ -3877,17 +3877,17 @@ do
 	function command.opaque(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-opaque", words.text(value) }, {  })
+		return made({ "-opaque", words.checked_text(value) }, {  })
 	end
 	function command.operator(value, value_2, value_3)
 		--: is(value, String); is(value_2, String); is(value_3, String)
 		--: returns(OfGmMogrify)
-		return made({ "-operator", words.text(value), words.text(value_2), words.text(value_3) }, {  })
+		return made({ "-operator", words.checked_text(value), words.checked_text(value_2), words.checked_text(value_3) }, {  })
 	end
 	function command.ordered_dither(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGmMogrify)
-		return made({ "-ordered-dither", words.text(value), words.text(value_2) }, {  })
+		return made({ "-ordered-dither", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.output_directory(value)
 		--: is(value, Place)
@@ -3897,27 +3897,27 @@ do
 	function command.orient(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-orient", words.text(value) }, {  })
+		return made({ "-orient", words.checked_text(value) }, {  })
 	end
 	function command.page(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-page", words.text(value) }, {  })
+		return made({ "-page", words.checked_text(value) }, {  })
 	end
 	function command.paint(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-paint", words.text(value) }, {  })
+		return made({ "-paint", words.checked_text(value) }, {  })
 	end
 	function command.pen(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-pen", words.text(value) }, {  })
+		return made({ "-pen", words.checked_text(value) }, {  })
 	end
 	function command.pointsize(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-pointsize", words.text(value) }, {  })
+		return made({ "-pointsize", words.checked_text(value) }, {  })
 	end
 	function command.profile(value)
 		--: is(value, Place)
@@ -3931,32 +3931,32 @@ do
 	function command.quality(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-quality", words.text(value) }, {  })
+		return made({ "-quality", words.checked_text(value) }, {  })
 	end
 	function command.raise(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-raise", words.text(value) }, {  })
+		return made({ "-raise", words.checked_text(value) }, {  })
 	end
 	function command.random_threshold(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGmMogrify)
-		return made({ "-random-threshold", words.text(value), words.text(value_2) }, {  })
+		return made({ "-random-threshold", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.recolor(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-recolor", words.text(value) }, {  })
+		return made({ "-recolor", words.checked_text(value) }, {  })
 	end
 	function command.red_primary(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-red-primary", words.text(value) }, {  })
+		return made({ "-red-primary", words.checked_text(value) }, {  })
 	end
 	function command.region(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-region", words.text(value) }, {  })
+		return made({ "-region", words.checked_text(value) }, {  })
 	end
 	function command.render()
 		--: returns(OfGmMogrify)
@@ -3965,97 +3965,97 @@ do
 	function command.repage(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-repage", words.text(value) }, {  })
+		return made({ "-repage", words.checked_text(value) }, {  })
 	end
 	function command.resample(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-resample", words.text(value) }, {  })
+		return made({ "-resample", words.checked_text(value) }, {  })
 	end
 	function command.resize(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-resize", words.text(value) }, {  })
+		return made({ "-resize", words.checked_text(value) }, {  })
 	end
 	function command.roll(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-roll", words.text(value) }, {  })
+		return made({ "-roll", words.checked_text(value) }, {  })
 	end
 	function command.rotate(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-rotate", words.text(value) }, {  })
+		return made({ "-rotate", words.checked_text(value) }, {  })
 	end
 	function command.sample(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-sample", words.text(value) }, {  })
+		return made({ "-sample", words.checked_text(value) }, {  })
 	end
 	function command.sampling_factor(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-sampling-factor", words.text(value) }, {  })
+		return made({ "-sampling-factor", words.checked_text(value) }, {  })
 	end
 	function command.scale(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-scale", words.text(value) }, {  })
+		return made({ "-scale", words.checked_text(value) }, {  })
 	end
 	function command.scene(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-scene", words.text(value) }, {  })
+		return made({ "-scene", words.checked_text(value) }, {  })
 	end
 	function command.set(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGmMogrify)
-		return made({ "-set", words.text(value), words.text(value_2) }, {  })
+		return made({ "-set", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.plus_set(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "+set", words.text(value) }, {  })
+		return made({ "+set", words.checked_text(value) }, {  })
 	end
 	function command.segment(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-segment", words.text(value) }, {  })
+		return made({ "-segment", words.checked_text(value) }, {  })
 	end
 	function command.shade(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-shade", words.text(value) }, {  })
+		return made({ "-shade", words.checked_text(value) }, {  })
 	end
 	function command.sharpen(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-sharpen", words.text(value) }, {  })
+		return made({ "-sharpen", words.checked_text(value) }, {  })
 	end
 	function command.shave(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-shave", words.text(value) }, {  })
+		return made({ "-shave", words.checked_text(value) }, {  })
 	end
 	function command.shear(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-shear", words.text(value) }, {  })
+		return made({ "-shear", words.checked_text(value) }, {  })
 	end
 	function command.size(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-size", words.text(value) }, {  })
+		return made({ "-size", words.checked_text(value) }, {  })
 	end
 	function command.solarize(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-solarize", words.text(value) }, {  })
+		return made({ "-solarize", words.checked_text(value) }, {  })
 	end
 	function command.spread(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-spread", words.text(value) }, {  })
+		return made({ "-spread", words.checked_text(value) }, {  })
 	end
 	function command.strip()
 		--: returns(OfGmMogrify)
@@ -4064,17 +4064,17 @@ do
 	function command.stroke(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-stroke", words.text(value) }, {  })
+		return made({ "-stroke", words.checked_text(value) }, {  })
 	end
 	function command.strokewidth(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-strokewidth", words.text(value) }, {  })
+		return made({ "-strokewidth", words.checked_text(value) }, {  })
 	end
 	function command.swirl(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-swirl", words.text(value) }, {  })
+		return made({ "-swirl", words.checked_text(value) }, {  })
 	end
 	function command.texture(value)
 		--: is(value, Place)
@@ -4084,12 +4084,12 @@ do
 	function command.threshold(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-threshold", words.text(value) }, {  })
+		return made({ "-threshold", words.checked_text(value) }, {  })
 	end
 	function command.thumbnail(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-thumbnail", words.text(value) }, {  })
+		return made({ "-thumbnail", words.checked_text(value) }, {  })
 	end
 	function command.tile(value)
 		--: is(value, Place)
@@ -4103,12 +4103,12 @@ do
 	function command.transparent(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-transparent", words.text(value) }, {  })
+		return made({ "-transparent", words.checked_text(value) }, {  })
 	end
 	function command.treedepth(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-treedepth", words.text(value) }, {  })
+		return made({ "-treedepth", words.checked_text(value) }, {  })
 	end
 	function command.trim()
 		--: returns(OfGmMogrify)
@@ -4117,17 +4117,17 @@ do
 	function command.type(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-type", words.text(value) }, {  })
+		return made({ "-type", words.checked_text(value) }, {  })
 	end
 	function command.units(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-units", words.text(value) }, {  })
+		return made({ "-units", words.checked_text(value) }, {  })
 	end
 	function command.unsharp(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-unsharp", words.text(value) }, {  })
+		return made({ "-unsharp", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfGmMogrify)
@@ -4140,32 +4140,32 @@ do
 	function command.view(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-view", words.text(value) }, {  })
+		return made({ "-view", words.checked_text(value) }, {  })
 	end
 	function command.virtual_pixel(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-virtual-pixel", words.text(value) }, {  })
+		return made({ "-virtual-pixel", words.checked_text(value) }, {  })
 	end
 	function command.wave(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-wave", words.text(value) }, {  })
+		return made({ "-wave", words.checked_text(value) }, {  })
 	end
 	function command.white_point(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-white-point", words.text(value) }, {  })
+		return made({ "-white-point", words.checked_text(value) }, {  })
 	end
 	function command.white_threshold(value)
 		--: is(value, String)
 		--: returns(OfGmMogrify)
-		return made({ "-white-threshold", words.text(value) }, {  })
+		return made({ "-white-threshold", words.checked_text(value) }, {  })
 	end
 	M.mogrify = command
 end
 
---: OfGmMontage = { is = "gm montage", words = List(String), places = List(Place) }
+--: OfGmMontage = { is = "gm montage", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmMontage, words.Argument)
 do
 	local command = {}
@@ -4173,19 +4173,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmMontage)
-		return { is = "gm montage", words = list, places = places }
+		return { is = "gm montage", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmMontage))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("gm", { "montage" }, list)
+		return words.create_call("gm", { "montage" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4195,7 +4195,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.colors()
 		--: returns(OfGmMontage)
@@ -4208,97 +4208,97 @@ do
 	function command.affine(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-affine", words.text(value) }, {  })
+		return made({ "-affine", words.checked_text(value) }, {  })
 	end
 	function command.authenticate(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-authenticate", words.text(value) }, {  })
+		return made({ "-authenticate", words.checked_text(value) }, {  })
 	end
 	function command.background(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-background", words.text(value) }, {  })
+		return made({ "-background", words.checked_text(value) }, {  })
 	end
 	function command.blue_primary(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-blue-primary", words.text(value) }, {  })
+		return made({ "-blue-primary", words.checked_text(value) }, {  })
 	end
 	function command.blur(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-blur", words.text(value) }, {  })
+		return made({ "-blur", words.checked_text(value) }, {  })
 	end
 	function command.bordercolor(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-bordercolor", words.text(value) }, {  })
+		return made({ "-bordercolor", words.checked_text(value) }, {  })
 	end
 	function command.borderwidth(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-borderwidth", words.text(value) }, {  })
+		return made({ "-borderwidth", words.checked_text(value) }, {  })
 	end
 	function command.chop(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-chop", words.text(value) }, {  })
+		return made({ "-chop", words.checked_text(value) }, {  })
 	end
 	function command.colorspace(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-colorspace", words.text(value) }, {  })
+		return made({ "-colorspace", words.checked_text(value) }, {  })
 	end
 	function command.comment(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-comment", words.text(value) }, {  })
+		return made({ "-comment", words.checked_text(value) }, {  })
 	end
 	function command.compose(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-compose", words.text(value) }, {  })
+		return made({ "-compose", words.checked_text(value) }, {  })
 	end
 	function command.compress(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-compress", words.text(value) }, {  })
+		return made({ "-compress", words.checked_text(value) }, {  })
 	end
 	function command.crop(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-crop", words.text(value) }, {  })
+		return made({ "-crop", words.checked_text(value) }, {  })
 	end
 	function command.debug(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-debug", words.text(value) }, {  })
+		return made({ "-debug", words.checked_text(value) }, {  })
 	end
 	function command.define(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-define", words.text(value) }, {  })
+		return made({ "-define", words.checked_text(value) }, {  })
 	end
 	function command.density(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-density", words.text(value) }, {  })
+		return made({ "-density", words.checked_text(value) }, {  })
 	end
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-depth", words.text(value) }, {  })
+		return made({ "-depth", words.checked_text(value) }, {  })
 	end
 	function command.display(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-display", words.text(value) }, {  })
+		return made({ "-display", words.checked_text(value) }, {  })
 	end
 	function command.dispose(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-dispose", words.text(value) }, {  })
+		return made({ "-dispose", words.checked_text(value) }, {  })
 	end
 	function command.dither()
 		--: returns(OfGmMontage)
@@ -4307,57 +4307,57 @@ do
 	function command.draw(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-draw", words.text(value) }, {  })
+		return made({ "-draw", words.checked_text(value) }, {  })
 	end
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-encoding", words.text(value) }, {  })
+		return made({ "-encoding", words.checked_text(value) }, {  })
 	end
 	function command.endian(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-endian", words.text(value) }, {  })
+		return made({ "-endian", words.checked_text(value) }, {  })
 	end
 	function command.fill(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-fill", words.text(value) }, {  })
+		return made({ "-fill", words.checked_text(value) }, {  })
 	end
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-filter", words.text(value) }, {  })
+		return made({ "-filter", words.checked_text(value) }, {  })
 	end
 	function command.font(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-font", words.text(value) }, {  })
+		return made({ "-font", words.checked_text(value) }, {  })
 	end
 	function command.frame(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-frame", words.text(value) }, {  })
+		return made({ "-frame", words.checked_text(value) }, {  })
 	end
 	function command.gamma(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-gamma", words.text(value) }, {  })
+		return made({ "-gamma", words.checked_text(value) }, {  })
 	end
 	function command.geometry(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-geometry", words.text(value) }, {  })
+		return made({ "-geometry", words.checked_text(value) }, {  })
 	end
 	function command.gravity(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-gravity", words.text(value) }, {  })
+		return made({ "-gravity", words.checked_text(value) }, {  })
 	end
 	function command.green_primary(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-green-primary", words.text(value) }, {  })
+		return made({ "-green-primary", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfGmMontage)
@@ -4366,22 +4366,22 @@ do
 	function command.interlace(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-interlace", words.text(value) }, {  })
+		return made({ "-interlace", words.checked_text(value) }, {  })
 	end
 	function command.label(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-label", words.text(value) }, {  })
+		return made({ "-label", words.checked_text(value) }, {  })
 	end
 	function command.limit(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGmMontage)
-		return made({ "-limit", words.text(value), words.text(value_2) }, {  })
+		return made({ "-limit", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.log(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-log", words.text(value) }, {  })
+		return made({ "-log", words.checked_text(value) }, {  })
 	end
 	function command.matte()
 		--: returns(OfGmMontage)
@@ -4390,12 +4390,12 @@ do
 	function command.mattecolor(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-mattecolor", words.text(value) }, {  })
+		return made({ "-mattecolor", words.checked_text(value) }, {  })
 	end
 	function command.mode(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-mode", words.text(value) }, {  })
+		return made({ "-mode", words.checked_text(value) }, {  })
 	end
 	function command.monitor()
 		--: returns(OfGmMontage)
@@ -4412,27 +4412,27 @@ do
 	function command.page(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-page", words.text(value) }, {  })
+		return made({ "-page", words.checked_text(value) }, {  })
 	end
 	function command.pen(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-pen", words.text(value) }, {  })
+		return made({ "-pen", words.checked_text(value) }, {  })
 	end
 	function command.pointsize(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-pointsize", words.text(value) }, {  })
+		return made({ "-pointsize", words.checked_text(value) }, {  })
 	end
 	function command.quality(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-quality", words.text(value) }, {  })
+		return made({ "-quality", words.checked_text(value) }, {  })
 	end
 	function command.red_primary(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-red-primary", words.text(value) }, {  })
+		return made({ "-red-primary", words.checked_text(value) }, {  })
 	end
 	function command.render()
 		--: returns(OfGmMontage)
@@ -4441,42 +4441,42 @@ do
 	function command.repage(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-repage", words.text(value) }, {  })
+		return made({ "-repage", words.checked_text(value) }, {  })
 	end
 	function command.resize(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-resize", words.text(value) }, {  })
+		return made({ "-resize", words.checked_text(value) }, {  })
 	end
 	function command.rotate(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-rotate", words.text(value) }, {  })
+		return made({ "-rotate", words.checked_text(value) }, {  })
 	end
 	function command.sampling_factor(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-sampling-factor", words.text(value) }, {  })
+		return made({ "-sampling-factor", words.checked_text(value) }, {  })
 	end
 	function command.scenes(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-scenes", words.text(value) }, {  })
+		return made({ "-scenes", words.checked_text(value) }, {  })
 	end
 	function command.shadow(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-shadow", words.text(value) }, {  })
+		return made({ "-shadow", words.checked_text(value) }, {  })
 	end
 	function command.sharpen(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-sharpen", words.text(value) }, {  })
+		return made({ "-sharpen", words.checked_text(value) }, {  })
 	end
 	function command.size(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-size", words.text(value) }, {  })
+		return made({ "-size", words.checked_text(value) }, {  })
 	end
 	function command.strip()
 		--: returns(OfGmMontage)
@@ -4485,12 +4485,12 @@ do
 	function command.stroke(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-stroke", words.text(value) }, {  })
+		return made({ "-stroke", words.checked_text(value) }, {  })
 	end
 	function command.strokewidth(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-strokewidth", words.text(value) }, {  })
+		return made({ "-strokewidth", words.checked_text(value) }, {  })
 	end
 	function command.texture(value)
 		--: is(value, Place)
@@ -4500,17 +4500,17 @@ do
 	function command.thumbnail(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-thumbnail", words.text(value) }, {  })
+		return made({ "-thumbnail", words.checked_text(value) }, {  })
 	end
 	function command.tile(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-tile", words.text(value) }, {  })
+		return made({ "-tile", words.checked_text(value) }, {  })
 	end
 	function command.title(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-title", words.text(value) }, {  })
+		return made({ "-title", words.checked_text(value) }, {  })
 	end
 	function command.transform()
 		--: returns(OfGmMontage)
@@ -4519,12 +4519,12 @@ do
 	function command.transparent(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-transparent", words.text(value) }, {  })
+		return made({ "-transparent", words.checked_text(value) }, {  })
 	end
 	function command.treedepth(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-treedepth", words.text(value) }, {  })
+		return made({ "-treedepth", words.checked_text(value) }, {  })
 	end
 	function command.trim()
 		--: returns(OfGmMontage)
@@ -4533,7 +4533,7 @@ do
 	function command.type(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-type", words.text(value) }, {  })
+		return made({ "-type", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfGmMontage)
@@ -4546,12 +4546,12 @@ do
 	function command.white_point(value)
 		--: is(value, String)
 		--: returns(OfGmMontage)
-		return made({ "-white-point", words.text(value) }, {  })
+		return made({ "-white-point", words.checked_text(value) }, {  })
 	end
 	M.montage = command
 end
 
---: OfGmTime = { is = "gm time", words = List(String), places = List(Place) }
+--: OfGmTime = { is = "gm time", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmTime, words.Argument)
 do
 	local command = {}
@@ -4559,19 +4559,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmTime)
-		return { is = "gm time", words = list, places = places }
+		return { is = "gm time", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmTime))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("gm", { "time" }, list)
+		return words.create_call("gm", { "time" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGmTime)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4581,12 +4581,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGmTime)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.time = command
 end
 
---: OfGmVersion = { is = "gm version", words = List(String), places = List(Place) }
+--: OfGmVersion = { is = "gm version", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfGmVersion, words.Argument)
 do
 	local command = {}
@@ -4594,19 +4594,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfGmVersion)
-		return { is = "gm version", words = list, places = places }
+		return { is = "gm version", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfGmVersion))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("gm", { "version" }, list)
+		return words.create_call("gm", { "version" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGmVersion)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4616,7 +4616,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGmVersion)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.version = command
 end

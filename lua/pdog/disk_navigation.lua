@@ -38,14 +38,14 @@ function M.parent_of(reach, at, above)
 	local place = disk.remote_location_from_address(at)
 	if place then
 		local names = place.names
-		local opened = addresses.read(place.address, true)
+		local opened = addresses.parse_address(place.address, true)
 		if #names > 1 then return (thing.split_entry_address(at)), names[#names - 1] or "", names[#names] or "" end
 		if not opened then return nil, "", "" end
 		if #names == 1 then return disk.place_at(reach, place.address), addresses.folder_name_from_address(opened), names[1] or "" end
 		-- From the folder that was opened to the one around it on the server. The folder that the login leads to has none that the address tells.
 		local up = addresses.find_parent_address(opened)
 		if not up then return nil, "", "" end
-		return disk.place_at(reach, addresses.write(up)), addresses.folder_name_from_address(up), addresses.folder_name_from_address(opened)
+		return disk.place_at(reach, addresses.text_from_address(up)), addresses.folder_name_from_address(up), addresses.folder_name_from_address(opened)
 	end
 	if not inside then return nil, "", "" end
 	local names, within = inside.names, inside.within

@@ -13,7 +13,7 @@ local function original(world, name) return { content = samples.FORMATS[name](wo
 local function read(world, reader, what) return world.value(function(told) return reader.read(what, told) end) end
 local function named(losses)
 	local all = {}
-	for i, one in ipairs(losses) do all[i] = one.what .. (one.content and ": " .. one.content:gsub("%s+", " ") or "") .. " (" .. one.why .. ")" end
+	for i, one in ipairs(losses) do all[i] = one.lost_item_description .. (one.content and ": " .. one.content:gsub("%s+", " ") or "") .. " (" .. one.reason .. ")" end
 	return table.concat(all, "\n")
 end
 
@@ -27,6 +27,6 @@ return neighbors.each(support, WRITERS, { a_new_document_says_the_same = functio
 	local after = read(world, our_reader(world), { content = written.value, format = own.format }).value
 	local lost = {}
 	for line in (named(comparing.find_data_losses(before.blocks, after.blocks)) .. "\n"):gmatch("([^\n]+)\n") do lost[#lost + 1] = line end
-	for _, line in ipairs(lost) do assert(named(written.losses):find(line:match("^(.*) %("), 1, true), "lost, and not said: " .. line .. "\nsaid: " .. named(written.losses)) end
+	for _, line in ipairs(lost) do assert(named(written.data_losses):find(line:match("^(.*) %("), 1, true), "lost, and not said: " .. line .. "\nsaid: " .. named(written.data_losses)) end
 	eq(after.title, "Made up", "title")
 end })

@@ -4,7 +4,7 @@ local results = require("results")
 local call_observer = require("call_observer")
 
 --: Place = OneOf("Notification.text", "Notification.title")
---: Notification = { title = call_observer.Content, text = call_observer.Content, urgency = notifier.Urgency, answers = List(String), shown_ms = Optional(Number) }
+--: Notification = { title = call_observer.ObservedContent, text = call_observer.ObservedContent, urgency = notifier.Urgency, answers = List(String), shown_ms = Optional(Number) }
 --: HandedOn_withdraw_notification = { does = "notifier.HandedOn.withdraw_notification", on = notifier.HandedOn, result = Optional(results.Result(results.NoValue)) }
 --: Notifier_find_abilities = { does = "notifier.Notifier.find_abilities", on = notifier.Notifier, result = Optional(results.Result(notifier.Abilities)) }
 --: Notifier_show_notification = { does = "notifier.Notifier.show_notification", on = notifier.Notifier, given = Notification, result = Optional(results.Result(notifier.Reaction)) }
@@ -33,7 +33,7 @@ end
 function texts.Urgency(value)
 	--: is(value, notifier.Urgency)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Notification(watcher)
@@ -42,7 +42,7 @@ function kinds.Notification(watcher)
 	local function create_observed_value(value)
 		--: is(value, notifier.Notification)
 		--: returns(Notification)
-		local own = { title = call_observer.content(keeps(watcher, "Notification.title")).create_observed_value(value.title), text = call_observer.content(keeps(watcher, "Notification.text")).create_observed_value(value.text), urgency = value.urgency, answers = value.answers, shown_ms = value.shown_ms } --: is(own, Notification)
+		local own = { title = call_observer.create_content_wrapper(keeps(watcher, "Notification.title")).create_observed_value(value.title), text = call_observer.create_content_wrapper(keeps(watcher, "Notification.text")).create_observed_value(value.text), urgency = value.urgency, answers = value.answers, shown_ms = value.shown_ms } --: is(own, Notification)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -50,7 +50,7 @@ end
 function texts.Notification(value)
 	--: is(value, Notification)
 	--: returns(String)
-	return call_observer.fields("Notification", call_observer.field("title", call_observer.content_text(value.title)) .. call_observer.field("text", call_observer.content_text(value.text)) .. call_observer.field("urgency", texts.Urgency(value.urgency)) .. call_observer.field("answers", call_observer.list_text(call_observer.quoted)(value.answers)) .. call_observer.field("shown_ms", call_observer.optional_text(call_observer.number_text)(value.shown_ms)))
+	return call_observer.format_record("Notification", call_observer.format_field("title", call_observer.text_from_content(value.title)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("urgency", texts.Urgency(value.urgency)) .. call_observer.format_field("answers", call_observer.create_list_formatter(call_observer.quote_text)(value.answers)) .. call_observer.format_field("shown_ms", call_observer.create_optional_formatter(call_observer.text_from_number)(value.shown_ms)))
 end
 
 function kinds.Chosen(_)
@@ -61,7 +61,7 @@ end
 function texts.Chosen(value)
 	--: is(value, notifier.Chosen)
 	--: returns(String)
-	return call_observer.fields("Chosen", call_observer.field("answer_index", call_observer.number_text(value.answer_index)))
+	return call_observer.format_record("Chosen", call_observer.format_field("answer_index", call_observer.text_from_number(value.answer_index)))
 end
 
 function kinds.Opened(_)
@@ -113,7 +113,7 @@ function kinds.HandedOn(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			discriminator = "handed on",
-			withdraw_notification = call_observer.wrap_async_function(own_withdraw_notification, call_observer.no_value, watcher.began, function(result)
+			withdraw_notification = call_observer.wrap_async_function(own_withdraw_notification, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "notifier.HandedOn.withdraw_notification", on = on(), result = result } --: is(call, HandedOn_withdraw_notification)
 				return call
 			end),
@@ -188,7 +188,7 @@ end
 function texts.Abilities(value)
 	--: is(value, notifier.Abilities)
 	--: returns(String)
-	return call_observer.fields("Abilities", call_observer.field("has_answers", call_observer.boolean_text(value.has_answers)) .. call_observer.field("says_what_became_of_it", call_observer.boolean_text(value.says_what_became_of_it)))
+	return call_observer.format_record("Abilities", call_observer.format_field("has_answers", call_observer.text_from_boolean(value.has_answers)) .. call_observer.format_field("says_what_became_of_it", call_observer.text_from_boolean(value.says_what_became_of_it)))
 end
 
 function kinds.Notifier(watcher)
@@ -270,11 +270,11 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "notifier.HandedOn.withdraw_notification" then
-		return texts.HandedOn(call.on) .. ": withdraw_notification()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.HandedOn(call.on) .. ": withdraw_notification()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "notifier.Notifier.find_abilities" then
-		return texts.Notifier(call.on) .. ": find_abilities()" .. call_observer.result_text(texts.Abilities)(call.result)
+		return texts.Notifier(call.on) .. ": find_abilities()" .. call_observer.create_result_formatter(texts.Abilities)(call.result)
 	else
-		return texts.Notifier(call.on) .. ": show_notification(" .. texts.Notification(call.given) .. ")" .. call_observer.result_text(texts.Reaction)(call.result)
+		return texts.Notifier(call.on) .. ": show_notification(" .. texts.Notification(call.given) .. ")" .. call_observer.create_result_formatter(texts.Reaction)(call.result)
 	end
 end
 

@@ -32,16 +32,16 @@ function M.newest_first(folder, pattern, deepest, told)
 				if a.changed_at_unix_seconds ~= b.changed_at_unix_seconds then return a.changed_at_unix_seconds > b.changed_at_unix_seconds end
 				return a.source.name > b.source.name
 			end)
-			return told(results.with_losses(all, losses))
+			return told(results.success_with_data_losses(all, losses))
 		end
-		steps.set_current_operation(results.list_all_with_losses(at.folder.list, function(result)
+		steps.set_current_operation(results.list_all_with_data_losses(at.folder.list, function(result)
 			--: is(result, results.Result(results.WithDataLosses(List(folders.Entry))))
 			if result.discriminator == "stopped" or result.discriminator ~= "done" and at.depth == 0 then return told(result) end
 			if result.discriminator ~= "done" then
 				losses[#losses + 1] = { lost_item_description = at.name, reason = results.error_message_from_result(result) }
 				return next_one()
 			end
-			for _, loss in ipairs(result.value.losses) do losses[#losses + 1] = loss end
+			for _, loss in ipairs(result.value.data_losses) do losses[#losses + 1] = loss end
 			for _, one in ipairs(result.value.value) do
 				local inner, file = one.discriminator == "folder" and one, one.discriminator == "file" and one
 				if inner and at.depth < deepest then left[#left + 1] = { folder = inner, depth = at.depth + 1, name = inner.name } end

@@ -41,7 +41,7 @@ local PIECE, AHEAD = 2 ^ 22, 2 ^ 16
 
 local TOO_LARGE = "Can't read this model: its JSON is too large."
 
---: ModelReaderOptions = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.Process), Optional(String) }), memory = memories.Memory, root = String,
+--: ModelReaderOptions = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), memory = memories.Memory, root = String,
 --:     schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_made = Optional(Number),
 --:     most_described = Optional(Number), most_memory = Optional(Number), max_cpu_ms = Optional(Number) }
 --: Model = { scene = scenes.Scene, read = Function({ Number, memories.Bytes }, { Boolean }), close = Function({}, {}) }
@@ -76,7 +76,7 @@ return function(opts)
 	-- The Scene that the process has written: `count` numbers and then `size` bytes. Fetches each byte once, as the process
 	-- can change them at any time. rest: called wherever the app can do something else.
 	local function take_scene(process, count, size, rest)
-		--: is(process, processes.Process)
+		--: is(process, processes.SandboxedProcess)
 		--: is(count, Number)
 		--: is(size, Number)
 		--: is(rest, Function({}, {}))
@@ -86,7 +86,7 @@ return function(opts)
 			--: is(into, memories.Bytes)
 			--: returns()
 			for done = 0, into:size() - 1, PIECE do
-				if not process:read(at + done, into:subarray(done, math.min(PIECE, into:size() - done))) then error("it's gone, or wrote less than it said", 0) end
+				if not process:read_from_shared_memory(at + done, into:subarray(done, math.min(PIECE, into:size() - done))) then error("it's gone, or wrote less than it said", 0) end
 				rest()
 			end
 		end
@@ -138,7 +138,7 @@ return function(opts)
 		--: is(file, files.File)
 		--: is(done, ModelReadCallback)
 		--: returns(Request)
-		local process = nil --: is(process, Optional(processes.Process))
+		local process = nil --: is(process, Optional(processes.SandboxedProcess))
 		local is_over = false
 		local step = function() end
 		local function leave()
@@ -182,13 +182,13 @@ return function(opts)
 		--: is(request, Request)
 
 		local function take(it, count, size)
-			--: is(it, processes.Process)
+			--: is(it, processes.SandboxedProcess)
 			--: is(count, Number)
 			--: is(size, Number)
 			--: returns()
 			local late_at, scene = 0, nil
 			--: is(scene, Optional(scenes.Scene))
-			local go_on = in_pieces(function(pause)
+			local go_on = create_step_function(function(pause)
 				scene = take_scene(it, count, size, function()
 					if now_ms() >= late_at then pause() end
 				end)
@@ -215,7 +215,7 @@ return function(opts)
 			local is_scene, count, size = answer.numbers[1] or 0, answer.numbers[2] or 0, answer.numbers[3] or 0
 			if is_scene == 0 then
 				local room = count == 0 and size >= 1 and size <= MOST_REASON and memory.Bytes(size)
-				local text = room and it:read(0, room) and room:text(0, size)
+				local text = room and it:read_from_shared_memory(0, room) and room:text(0, size)
 				if not text or text:find("%c") or not json.is_utf8(text) then return fail_process("the reader process sent invalid data") end
 				return fail(text)
 			end
@@ -225,15 +225,15 @@ return function(opts)
 			end
 			take(it, count, size)
 		end
-		--: is(answered, processes.AnswerCallback)
+		--: is(answered, processes.SandboxResponseCallback)
 
 		local size, why = file:size()
 		if not size then
 			later(function() fail("Can't read this model: " .. (why or "the file can't be read") .. ".") end)
 			return request
 		end
-		local work = { directory = opts.root .. "/lua/", module = "model_3d/sandboxed_model_reader", libraries = {}, film = file, readable = {},
-			limits = { memory = opts.most_memory or MOST_MEMORY, file = most_described + most_made }, start_ms = START_MS }
+		local work = { module_folder_path = opts.root .. "/lua/", module_name = "model_3d/sandboxed_model_reader", libraries = {}, input_file = file, readable_file_paths = {},
+			limits = { max_memory_bytes = opts.most_memory or MOST_MEMORY, max_shared_memory_bytes = most_described + most_made }, max_start_cpu_ms = START_MS }
 		--: is(work, processes.SandboxedProcessOptions)
 		local started, trouble = opts.start(work)
 		process = started
@@ -241,7 +241,7 @@ return function(opts)
 			later(function() fail("Can't read this model: " .. (trouble or "the reader process can't be started") .. ".") end)
 			return request
 		end
-		started:ask({ size, most_made, most_described }, "read", opts.max_cpu_ms or MOST_MS, answered)
+		started:send_request({ size, most_made, most_described }, "read", opts.max_cpu_ms or MOST_MS, answered)
 		return request
 	end
 

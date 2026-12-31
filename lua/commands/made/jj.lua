@@ -2,11 +2,11 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
---: OfJj = { is = "jj", words = List(String), places = List(Place) }
+--: OfJj = { is = "jj", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJj, words.Argument)
 do
 	local command = {}
@@ -14,19 +14,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJj)
-		return { is = "jj", words = list, places = places }
+		return { is = "jj", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJj))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", {  }, list)
+		return words.create_call("jj", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJj)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJj)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJj)
@@ -49,7 +49,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJj)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJj)
@@ -66,7 +66,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJj)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJj)
@@ -88,7 +88,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJj)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -98,7 +98,7 @@ do
 	M.itself = command
 end
 
---: OfJjAbandon = { is = "jj abandon", words = List(String), places = List(Place) }
+--: OfJjAbandon = { is = "jj abandon", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjAbandon, words.Argument)
 do
 	local command = {}
@@ -106,19 +106,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjAbandon)
-		return { is = "jj abandon", words = list, places = places }
+		return { is = "jj abandon", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjAbandon))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "abandon" }, list)
+		return words.create_call("jj", { "abandon" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjAbandon)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -128,7 +128,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjAbandon)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.retain_bookmarks()
 		--: returns(OfJjAbandon)
@@ -145,7 +145,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjAbandon)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjAbandon)
@@ -162,7 +162,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjAbandon)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjAbandon)
@@ -184,7 +184,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjAbandon)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -194,7 +194,7 @@ do
 	M.abandon = command
 end
 
---: OfJjAbsorb = { is = "jj absorb", words = List(String), places = List(Place) }
+--: OfJjAbsorb = { is = "jj absorb", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjAbsorb, words.Argument)
 do
 	local command = {}
@@ -202,19 +202,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjAbsorb)
-		return { is = "jj absorb", words = list, places = places }
+		return { is = "jj absorb", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjAbsorb))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "absorb" }, list)
+		return words.create_call("jj", { "absorb" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjAbsorb)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -224,17 +224,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjAbsorb)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.from(value)
 		--: is(value, String)
 		--: returns(OfJjAbsorb)
-		return made({ "--from", words.text(value) }, {  })
+		return made({ "--from", words.checked_text(value) }, {  })
 	end
 	function command.into(value)
 		--: is(value, String)
 		--: returns(OfJjAbsorb)
-		return made({ "--into", words.text(value) }, {  })
+		return made({ "--into", words.checked_text(value) }, {  })
 	end
 	function command.interactive()
 		--: returns(OfJjAbsorb)
@@ -243,7 +243,7 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfJjAbsorb)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjAbsorb)
@@ -252,7 +252,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjAbsorb)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjAbsorb)
@@ -269,7 +269,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjAbsorb)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjAbsorb)
@@ -291,7 +291,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjAbsorb)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -301,7 +301,7 @@ do
 	M.absorb = command
 end
 
---: OfJjArrange = { is = "jj arrange", words = List(String), places = List(Place) }
+--: OfJjArrange = { is = "jj arrange", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjArrange, words.Argument)
 do
 	local command = {}
@@ -309,19 +309,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjArrange)
-		return { is = "jj arrange", words = list, places = places }
+		return { is = "jj arrange", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjArrange))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "arrange" }, list)
+		return words.create_call("jj", { "arrange" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjArrange)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -331,7 +331,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjArrange)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjArrange)
@@ -340,7 +340,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjArrange)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjArrange)
@@ -357,7 +357,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjArrange)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjArrange)
@@ -379,7 +379,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjArrange)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -389,7 +389,7 @@ do
 	M.arrange = command
 end
 
---: OfJjBisect = { is = "jj bisect", words = List(String), places = List(Place) }
+--: OfJjBisect = { is = "jj bisect", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBisect, words.Argument)
 do
 	local command = {}
@@ -397,19 +397,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBisect)
-		return { is = "jj bisect", words = list, places = places }
+		return { is = "jj bisect", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBisect))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "bisect" }, list)
+		return words.create_call("jj", { "bisect" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjBisect)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -419,7 +419,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjBisect)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjBisect)
@@ -428,7 +428,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjBisect)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjBisect)
@@ -445,7 +445,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjBisect)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjBisect)
@@ -467,7 +467,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjBisect)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -477,7 +477,7 @@ do
 	M.bisect = command
 end
 
---: OfJjBisectRun = { is = "jj bisect run", words = List(String), places = List(Place) }
+--: OfJjBisectRun = { is = "jj bisect run", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBisectRun, words.Argument)
 do
 	local command = {}
@@ -485,19 +485,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBisectRun)
-		return { is = "jj bisect run", words = list, places = places }
+		return { is = "jj bisect run", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBisectRun))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "bisect", "run" }, list)
+		return words.create_call("jj", { "bisect", "run" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjBisectRun)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -507,7 +507,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjBisectRun)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.range()
 		--: returns(OfJjBisectRun)
@@ -516,7 +516,7 @@ do
 	function command.range_(value)
 		--: is(value, String)
 		--: returns(OfJjBisectRun)
-		return made({ "--range", words.text(value) }, {  })
+		return made({ "--range", words.checked_text(value) }, {  })
 	end
 	function command.find_good()
 		--: returns(OfJjBisectRun)
@@ -533,7 +533,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjBisectRun)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjBisectRun)
@@ -550,7 +550,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjBisectRun)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjBisectRun)
@@ -572,7 +572,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjBisectRun)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -582,7 +582,7 @@ do
 	M.bisect_run = command
 end
 
---: OfJjBookmark = { is = "jj bookmark", words = List(String), places = List(Place) }
+--: OfJjBookmark = { is = "jj bookmark", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmark, words.Argument)
 do
 	local command = {}
@@ -590,19 +590,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmark)
-		return { is = "jj bookmark", words = list, places = places }
+		return { is = "jj bookmark", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmark))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "bookmark" }, list)
+		return words.create_call("jj", { "bookmark" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjBookmark)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -612,7 +612,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjBookmark)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjBookmark)
@@ -621,7 +621,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjBookmark)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjBookmark)
@@ -638,7 +638,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjBookmark)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjBookmark)
@@ -660,7 +660,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjBookmark)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -670,7 +670,7 @@ do
 	M.bookmark = command
 end
 
---: OfJjBookmarkAdvance = { is = "jj bookmark advance", words = List(String), places = List(Place) }
+--: OfJjBookmarkAdvance = { is = "jj bookmark advance", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkAdvance, words.Argument)
 do
 	local command = {}
@@ -678,19 +678,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkAdvance)
-		return { is = "jj bookmark advance", words = list, places = places }
+		return { is = "jj bookmark advance", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkAdvance))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "bookmark", "advance" }, list)
+		return words.create_call("jj", { "bookmark", "advance" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkAdvance)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -700,12 +700,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkAdvance)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.to(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkAdvance)
-		return made({ "--to", words.text(value) }, {  })
+		return made({ "--to", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjBookmarkAdvance)
@@ -714,7 +714,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkAdvance)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjBookmarkAdvance)
@@ -731,7 +731,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkAdvance)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjBookmarkAdvance)
@@ -753,7 +753,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkAdvance)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -763,7 +763,7 @@ do
 	M.bookmark_advance = command
 end
 
---: OfJjBookmarkCreate = { is = "jj bookmark create", words = List(String), places = List(Place) }
+--: OfJjBookmarkCreate = { is = "jj bookmark create", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkCreate, words.Argument)
 do
 	local command = {}
@@ -771,19 +771,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkCreate)
-		return { is = "jj bookmark create", words = list, places = places }
+		return { is = "jj bookmark create", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkCreate))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "bookmark", "create" }, list)
+		return words.create_call("jj", { "bookmark", "create" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkCreate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -793,12 +793,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkCreate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkCreate)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjBookmarkCreate)
@@ -807,7 +807,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkCreate)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjBookmarkCreate)
@@ -824,7 +824,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkCreate)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjBookmarkCreate)
@@ -846,7 +846,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkCreate)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -856,7 +856,7 @@ do
 	M.bookmark_create = command
 end
 
---: OfJjBookmarkDelete = { is = "jj bookmark delete", words = List(String), places = List(Place) }
+--: OfJjBookmarkDelete = { is = "jj bookmark delete", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkDelete, words.Argument)
 do
 	local command = {}
@@ -864,19 +864,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkDelete)
-		return { is = "jj bookmark delete", words = list, places = places }
+		return { is = "jj bookmark delete", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkDelete))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "bookmark", "delete" }, list)
+		return words.create_call("jj", { "bookmark", "delete" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkDelete)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -886,7 +886,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkDelete)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjBookmarkDelete)
@@ -895,7 +895,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkDelete)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjBookmarkDelete)
@@ -912,7 +912,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkDelete)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjBookmarkDelete)
@@ -934,7 +934,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkDelete)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -944,7 +944,7 @@ do
 	M.bookmark_delete = command
 end
 
---: OfJjBookmarkForget = { is = "jj bookmark forget", words = List(String), places = List(Place) }
+--: OfJjBookmarkForget = { is = "jj bookmark forget", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkForget, words.Argument)
 do
 	local command = {}
@@ -952,19 +952,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkForget)
-		return { is = "jj bookmark forget", words = list, places = places }
+		return { is = "jj bookmark forget", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkForget))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "bookmark", "forget" }, list)
+		return words.create_call("jj", { "bookmark", "forget" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkForget)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -974,7 +974,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkForget)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.include_remotes()
 		--: returns(OfJjBookmarkForget)
@@ -987,7 +987,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkForget)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjBookmarkForget)
@@ -1004,7 +1004,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkForget)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjBookmarkForget)
@@ -1026,7 +1026,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkForget)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -1036,7 +1036,7 @@ do
 	M.bookmark_forget = command
 end
 
---: OfJjBookmarkList = { is = "jj bookmark list", words = List(String), places = List(Place) }
+--: OfJjBookmarkList = { is = "jj bookmark list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkList, words.Argument)
 do
 	local command = {}
@@ -1044,19 +1044,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkList)
-		return { is = "jj bookmark list", words = list, places = places }
+		return { is = "jj bookmark list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkList))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "bookmark", "list" }, list)
+		return words.create_call("jj", { "bookmark", "list" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkList)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1066,7 +1066,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkList)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all_remotes()
 		--: returns(OfJjBookmarkList)
@@ -1075,7 +1075,7 @@ do
 	function command.remote(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkList)
-		return made({ "--remote", words.text(value) }, {  })
+		return made({ "--remote", words.checked_text(value) }, {  })
 	end
 	function command.tracked()
 		--: returns(OfJjBookmarkList)
@@ -1088,12 +1088,12 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkList)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkList)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.sort(value)
 		--: is(value, OneOf("name", "name-", "author-name", "author-name-", "author-email", "author-email-", "author-date", "author-date-", "committer-name", "committer-name-", "committer-email", "committer-email-", "committer-date", "committer-date-"))
@@ -1107,7 +1107,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkList)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjBookmarkList)
@@ -1124,7 +1124,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkList)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjBookmarkList)
@@ -1146,7 +1146,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkList)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -1156,7 +1156,7 @@ do
 	M.bookmark_list = command
 end
 
---: OfJjBookmarkMove = { is = "jj bookmark move", words = List(String), places = List(Place) }
+--: OfJjBookmarkMove = { is = "jj bookmark move", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkMove, words.Argument)
 do
 	local command = {}
@@ -1164,19 +1164,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkMove)
-		return { is = "jj bookmark move", words = list, places = places }
+		return { is = "jj bookmark move", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkMove))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "bookmark", "move" }, list)
+		return words.create_call("jj", { "bookmark", "move" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkMove)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1186,17 +1186,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkMove)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.from(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkMove)
-		return made({ "--from", words.text(value) }, {  })
+		return made({ "--from", words.checked_text(value) }, {  })
 	end
 	function command.to(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkMove)
-		return made({ "--to", words.text(value) }, {  })
+		return made({ "--to", words.checked_text(value) }, {  })
 	end
 	function command.allow_backwards()
 		--: returns(OfJjBookmarkMove)
@@ -1209,7 +1209,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkMove)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjBookmarkMove)
@@ -1226,7 +1226,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkMove)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjBookmarkMove)
@@ -1248,7 +1248,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkMove)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -1258,7 +1258,7 @@ do
 	M.bookmark_move = command
 end
 
---: OfJjBookmarkRename = { is = "jj bookmark rename", words = List(String), places = List(Place) }
+--: OfJjBookmarkRename = { is = "jj bookmark rename", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkRename, words.Argument)
 do
 	local command = {}
@@ -1266,19 +1266,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkRename)
-		return { is = "jj bookmark rename", words = list, places = places }
+		return { is = "jj bookmark rename", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkRename))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "bookmark", "rename" }, list)
+		return words.create_call("jj", { "bookmark", "rename" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkRename)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1288,7 +1288,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkRename)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.overwrite_existing()
 		--: returns(OfJjBookmarkRename)
@@ -1301,7 +1301,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkRename)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjBookmarkRename)
@@ -1318,7 +1318,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkRename)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjBookmarkRename)
@@ -1340,7 +1340,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkRename)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -1350,7 +1350,7 @@ do
 	M.bookmark_rename = command
 end
 
---: OfJjBookmarkSet = { is = "jj bookmark set", words = List(String), places = List(Place) }
+--: OfJjBookmarkSet = { is = "jj bookmark set", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkSet, words.Argument)
 do
 	local command = {}
@@ -1358,19 +1358,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkSet)
-		return { is = "jj bookmark set", words = list, places = places }
+		return { is = "jj bookmark set", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkSet))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "bookmark", "set" }, list)
+		return words.create_call("jj", { "bookmark", "set" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkSet)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1380,12 +1380,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkSet)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkSet)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.allow_backwards()
 		--: returns(OfJjBookmarkSet)
@@ -1398,7 +1398,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkSet)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjBookmarkSet)
@@ -1415,7 +1415,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkSet)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjBookmarkSet)
@@ -1437,7 +1437,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkSet)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -1447,7 +1447,7 @@ do
 	M.bookmark_set = command
 end
 
---: OfJjBookmarkTrack = { is = "jj bookmark track", words = List(String), places = List(Place) }
+--: OfJjBookmarkTrack = { is = "jj bookmark track", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkTrack, words.Argument)
 do
 	local command = {}
@@ -1455,19 +1455,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkTrack)
-		return { is = "jj bookmark track", words = list, places = places }
+		return { is = "jj bookmark track", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkTrack))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "bookmark", "track" }, list)
+		return words.create_call("jj", { "bookmark", "track" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkTrack)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1477,12 +1477,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkTrack)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.remote(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkTrack)
-		return made({ "--remote", words.text(value) }, {  })
+		return made({ "--remote", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjBookmarkTrack)
@@ -1491,7 +1491,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkTrack)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjBookmarkTrack)
@@ -1508,7 +1508,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkTrack)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjBookmarkTrack)
@@ -1530,7 +1530,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkTrack)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -1540,7 +1540,7 @@ do
 	M.bookmark_track = command
 end
 
---: OfJjBookmarkUntrack = { is = "jj bookmark untrack", words = List(String), places = List(Place) }
+--: OfJjBookmarkUntrack = { is = "jj bookmark untrack", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjBookmarkUntrack, words.Argument)
 do
 	local command = {}
@@ -1548,19 +1548,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjBookmarkUntrack)
-		return { is = "jj bookmark untrack", words = list, places = places }
+		return { is = "jj bookmark untrack", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjBookmarkUntrack))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "bookmark", "untrack" }, list)
+		return words.create_call("jj", { "bookmark", "untrack" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkUntrack)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1570,12 +1570,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkUntrack)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.remote(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkUntrack)
-		return made({ "--remote", words.text(value) }, {  })
+		return made({ "--remote", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjBookmarkUntrack)
@@ -1584,7 +1584,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkUntrack)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjBookmarkUntrack)
@@ -1601,7 +1601,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkUntrack)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjBookmarkUntrack)
@@ -1623,7 +1623,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjBookmarkUntrack)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -1633,7 +1633,7 @@ do
 	M.bookmark_untrack = command
 end
 
---: OfJjCommit = { is = "jj commit", words = List(String), places = List(Place) }
+--: OfJjCommit = { is = "jj commit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjCommit, words.Argument)
 do
 	local command = {}
@@ -1641,19 +1641,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjCommit)
-		return { is = "jj commit", words = list, places = places }
+		return { is = "jj commit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjCommit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "commit" }, list)
+		return words.create_call("jj", { "commit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjCommit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1663,7 +1663,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjCommit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.interactive()
 		--: returns(OfJjCommit)
@@ -1672,12 +1672,12 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfJjCommit)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfJjCommit)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.editor()
 		--: returns(OfJjCommit)
@@ -1690,7 +1690,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjCommit)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjCommit)
@@ -1707,7 +1707,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjCommit)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjCommit)
@@ -1729,7 +1729,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjCommit)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -1739,7 +1739,7 @@ do
 	M.commit = command
 end
 
---: OfJjConfig = { is = "jj config", words = List(String), places = List(Place) }
+--: OfJjConfig = { is = "jj config", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjConfig, words.Argument)
 do
 	local command = {}
@@ -1747,19 +1747,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjConfig)
-		return { is = "jj config", words = list, places = places }
+		return { is = "jj config", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjConfig))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "config" }, list)
+		return words.create_call("jj", { "config" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjConfig)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1769,7 +1769,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjConfig)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjConfig)
@@ -1778,7 +1778,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjConfig)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjConfig)
@@ -1795,7 +1795,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjConfig)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjConfig)
@@ -1817,7 +1817,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjConfig)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -1827,7 +1827,7 @@ do
 	M.config = command
 end
 
---: OfJjConfigEdit = { is = "jj config edit", words = List(String), places = List(Place) }
+--: OfJjConfigEdit = { is = "jj config edit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjConfigEdit, words.Argument)
 do
 	local command = {}
@@ -1835,19 +1835,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjConfigEdit)
-		return { is = "jj config edit", words = list, places = places }
+		return { is = "jj config edit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjConfigEdit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "config", "edit" }, list)
+		return words.create_call("jj", { "config", "edit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjConfigEdit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1857,7 +1857,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjConfigEdit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.user()
 		--: returns(OfJjConfigEdit)
@@ -1883,7 +1883,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjConfigEdit)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjConfigEdit)
@@ -1900,7 +1900,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjConfigEdit)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjConfigEdit)
@@ -1922,7 +1922,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjConfigEdit)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -1932,7 +1932,7 @@ do
 	M.config_edit = command
 end
 
---: OfJjConfigGc = { is = "jj config gc", words = List(String), places = List(Place) }
+--: OfJjConfigGc = { is = "jj config gc", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjConfigGc, words.Argument)
 do
 	local command = {}
@@ -1940,19 +1940,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjConfigGc)
-		return { is = "jj config gc", words = list, places = places }
+		return { is = "jj config gc", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjConfigGc))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "config", "gc" }, list)
+		return words.create_call("jj", { "config", "gc" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjConfigGc)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1962,7 +1962,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjConfigGc)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjConfigGc)
@@ -1971,7 +1971,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjConfigGc)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjConfigGc)
@@ -1988,7 +1988,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjConfigGc)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjConfigGc)
@@ -2010,7 +2010,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjConfigGc)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -2020,7 +2020,7 @@ do
 	M.config_gc = command
 end
 
---: OfJjConfigGet = { is = "jj config get", words = List(String), places = List(Place) }
+--: OfJjConfigGet = { is = "jj config get", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjConfigGet, words.Argument)
 do
 	local command = {}
@@ -2028,19 +2028,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjConfigGet)
-		return { is = "jj config get", words = list, places = places }
+		return { is = "jj config get", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjConfigGet))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "config", "get" }, list)
+		return words.create_call("jj", { "config", "get" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjConfigGet)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2050,7 +2050,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjConfigGet)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjConfigGet)
@@ -2059,7 +2059,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjConfigGet)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjConfigGet)
@@ -2076,7 +2076,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjConfigGet)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjConfigGet)
@@ -2098,7 +2098,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjConfigGet)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -2108,7 +2108,7 @@ do
 	M.config_get = command
 end
 
---: OfJjConfigList = { is = "jj config list", words = List(String), places = List(Place) }
+--: OfJjConfigList = { is = "jj config list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjConfigList, words.Argument)
 do
 	local command = {}
@@ -2116,19 +2116,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjConfigList)
-		return { is = "jj config list", words = list, places = places }
+		return { is = "jj config list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjConfigList))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "config", "list" }, list)
+		return words.create_call("jj", { "config", "list" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjConfigList)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2138,7 +2138,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjConfigList)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.include_defaults()
 		--: returns(OfJjConfigList)
@@ -2163,7 +2163,7 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfJjConfigList)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjConfigList)
@@ -2172,7 +2172,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjConfigList)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjConfigList)
@@ -2189,7 +2189,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjConfigList)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjConfigList)
@@ -2211,7 +2211,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjConfigList)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -2221,7 +2221,7 @@ do
 	M.config_list = command
 end
 
---: OfJjConfigPath = { is = "jj config path", words = List(String), places = List(Place) }
+--: OfJjConfigPath = { is = "jj config path", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjConfigPath, words.Argument)
 do
 	local command = {}
@@ -2229,19 +2229,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjConfigPath)
-		return { is = "jj config path", words = list, places = places }
+		return { is = "jj config path", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjConfigPath))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "config", "path" }, list)
+		return words.create_call("jj", { "config", "path" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjConfigPath)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2251,7 +2251,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjConfigPath)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.user()
 		--: returns(OfJjConfigPath)
@@ -2272,7 +2272,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjConfigPath)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjConfigPath)
@@ -2289,7 +2289,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjConfigPath)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjConfigPath)
@@ -2311,7 +2311,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjConfigPath)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -2321,7 +2321,7 @@ do
 	M.config_path = command
 end
 
---: OfJjConfigSet = { is = "jj config set", words = List(String), places = List(Place) }
+--: OfJjConfigSet = { is = "jj config set", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjConfigSet, words.Argument)
 do
 	local command = {}
@@ -2329,19 +2329,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjConfigSet)
-		return { is = "jj config set", words = list, places = places }
+		return { is = "jj config set", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjConfigSet))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "config", "set" }, list)
+		return words.create_call("jj", { "config", "set" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjConfigSet)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2351,7 +2351,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjConfigSet)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.user()
 		--: returns(OfJjConfigSet)
@@ -2377,7 +2377,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjConfigSet)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjConfigSet)
@@ -2394,7 +2394,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjConfigSet)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjConfigSet)
@@ -2416,7 +2416,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjConfigSet)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -2426,7 +2426,7 @@ do
 	M.config_set = command
 end
 
---: OfJjConfigUnset = { is = "jj config unset", words = List(String), places = List(Place) }
+--: OfJjConfigUnset = { is = "jj config unset", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjConfigUnset, words.Argument)
 do
 	local command = {}
@@ -2434,19 +2434,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjConfigUnset)
-		return { is = "jj config unset", words = list, places = places }
+		return { is = "jj config unset", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjConfigUnset))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "config", "unset" }, list)
+		return words.create_call("jj", { "config", "unset" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjConfigUnset)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2456,7 +2456,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjConfigUnset)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.user()
 		--: returns(OfJjConfigUnset)
@@ -2482,7 +2482,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjConfigUnset)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjConfigUnset)
@@ -2499,7 +2499,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjConfigUnset)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjConfigUnset)
@@ -2521,7 +2521,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjConfigUnset)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -2531,7 +2531,7 @@ do
 	M.config_unset = command
 end
 
---: OfJjConverge = { is = "jj converge", words = List(String), places = List(Place) }
+--: OfJjConverge = { is = "jj converge", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjConverge, words.Argument)
 do
 	local command = {}
@@ -2539,19 +2539,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjConverge)
-		return { is = "jj converge", words = list, places = places }
+		return { is = "jj converge", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjConverge))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "converge" }, list)
+		return words.create_call("jj", { "converge" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjConverge)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2561,12 +2561,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjConverge)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjConverge)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.no_interactive()
 		--: returns(OfJjConverge)
@@ -2579,7 +2579,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjConverge)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjConverge)
@@ -2596,7 +2596,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjConverge)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjConverge)
@@ -2618,7 +2618,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjConverge)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -2628,7 +2628,7 @@ do
 	M.converge = command
 end
 
---: OfJjDescribe = { is = "jj describe", words = List(String), places = List(Place) }
+--: OfJjDescribe = { is = "jj describe", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjDescribe, words.Argument)
 do
 	local command = {}
@@ -2636,19 +2636,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjDescribe)
-		return { is = "jj describe", words = list, places = places }
+		return { is = "jj describe", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjDescribe))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "describe" }, list)
+		return words.create_call("jj", { "describe" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjDescribe)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2658,12 +2658,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjDescribe)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfJjDescribe)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.stdin()
 		--: returns(OfJjDescribe)
@@ -2680,7 +2680,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjDescribe)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjDescribe)
@@ -2697,7 +2697,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjDescribe)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjDescribe)
@@ -2719,7 +2719,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjDescribe)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -2729,7 +2729,7 @@ do
 	M.describe = command
 end
 
---: OfJjDiff = { is = "jj diff", words = List(String), places = List(Place) }
+--: OfJjDiff = { is = "jj diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjDiff, words.Argument)
 do
 	local command = {}
@@ -2737,19 +2737,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjDiff)
-		return { is = "jj diff", words = list, places = places }
+		return { is = "jj diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjDiff))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "diff" }, list)
+		return words.create_call("jj", { "diff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjDiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2759,22 +2759,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjDiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revisions(value)
 		--: is(value, String)
 		--: returns(OfJjDiff)
-		return made({ "--revisions", words.text(value) }, {  })
+		return made({ "--revisions", words.checked_text(value) }, {  })
 	end
 	function command.from(value)
 		--: is(value, String)
 		--: returns(OfJjDiff)
-		return made({ "--from", words.text(value) }, {  })
+		return made({ "--from", words.checked_text(value) }, {  })
 	end
 	function command.to(value)
 		--: is(value, String)
 		--: returns(OfJjDiff)
-		return made({ "--to", words.text(value) }, {  })
+		return made({ "--to", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjDiff)
@@ -2783,7 +2783,7 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfJjDiff)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.summary()
 		--: returns(OfJjDiff)
@@ -2804,7 +2804,7 @@ do
 	function command.e(value)
 		--: is(value, String)
 		--: returns(OfJjDiff)
-		return made({ "-e" .. words.text(value) }, {  })
+		return made({ "-e" .. words.checked_text(value) }, {  })
 	end
 	function command.git()
 		--: returns(OfJjDiff)
@@ -2817,12 +2817,12 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfJjDiff)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.context(value)
 		--: is(value, String)
 		--: returns(OfJjDiff)
-		return made({ "--context", words.text(value) }, {  })
+		return made({ "--context", words.checked_text(value) }, {  })
 	end
 	function command.ignore_all_space()
 		--: returns(OfJjDiff)
@@ -2835,7 +2835,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjDiff)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjDiff)
@@ -2852,7 +2852,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjDiff)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjDiff)
@@ -2874,7 +2874,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjDiff)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -2884,7 +2884,7 @@ do
 	M.diff = command
 end
 
---: OfJjDiffedit = { is = "jj diffedit", words = List(String), places = List(Place) }
+--: OfJjDiffedit = { is = "jj diffedit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjDiffedit, words.Argument)
 do
 	local command = {}
@@ -2892,19 +2892,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjDiffedit)
-		return { is = "jj diffedit", words = list, places = places }
+		return { is = "jj diffedit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjDiffedit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "diffedit" }, list)
+		return words.create_call("jj", { "diffedit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjDiffedit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2914,27 +2914,27 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjDiffedit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjDiffedit)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.from(value)
 		--: is(value, String)
 		--: returns(OfJjDiffedit)
-		return made({ "--from", words.text(value) }, {  })
+		return made({ "--from", words.checked_text(value) }, {  })
 	end
 	function command.to(value)
 		--: is(value, String)
 		--: returns(OfJjDiffedit)
-		return made({ "--to", words.text(value) }, {  })
+		return made({ "--to", words.checked_text(value) }, {  })
 	end
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfJjDiffedit)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.restore_descendants()
 		--: returns(OfJjDiffedit)
@@ -2947,7 +2947,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjDiffedit)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjDiffedit)
@@ -2964,7 +2964,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjDiffedit)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjDiffedit)
@@ -2986,7 +2986,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjDiffedit)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -2996,7 +2996,7 @@ do
 	M.diffedit = command
 end
 
---: OfJjDuplicate = { is = "jj duplicate", words = List(String), places = List(Place) }
+--: OfJjDuplicate = { is = "jj duplicate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjDuplicate, words.Argument)
 do
 	local command = {}
@@ -3004,19 +3004,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjDuplicate)
-		return { is = "jj duplicate", words = list, places = places }
+		return { is = "jj duplicate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjDuplicate))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "duplicate" }, list)
+		return words.create_call("jj", { "duplicate" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjDuplicate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3026,22 +3026,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjDuplicate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.onto(value)
 		--: is(value, String)
 		--: returns(OfJjDuplicate)
-		return made({ "--onto", words.text(value) }, {  })
+		return made({ "--onto", words.checked_text(value) }, {  })
 	end
 	function command.insert_after(value)
 		--: is(value, String)
 		--: returns(OfJjDuplicate)
-		return made({ "--insert-after", words.text(value) }, {  })
+		return made({ "--insert-after", words.checked_text(value) }, {  })
 	end
 	function command.insert_before(value)
 		--: is(value, String)
 		--: returns(OfJjDuplicate)
-		return made({ "--insert-before", words.text(value) }, {  })
+		return made({ "--insert-before", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjDuplicate)
@@ -3050,7 +3050,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjDuplicate)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjDuplicate)
@@ -3067,7 +3067,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjDuplicate)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjDuplicate)
@@ -3089,7 +3089,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjDuplicate)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -3099,7 +3099,7 @@ do
 	M.duplicate = command
 end
 
---: OfJjEdit = { is = "jj edit", words = List(String), places = List(Place) }
+--: OfJjEdit = { is = "jj edit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjEdit, words.Argument)
 do
 	local command = {}
@@ -3107,19 +3107,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjEdit)
-		return { is = "jj edit", words = list, places = places }
+		return { is = "jj edit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjEdit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "edit" }, list)
+		return words.create_call("jj", { "edit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjEdit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3129,7 +3129,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjEdit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjEdit)
@@ -3138,7 +3138,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjEdit)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjEdit)
@@ -3155,7 +3155,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjEdit)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjEdit)
@@ -3177,7 +3177,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjEdit)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -3187,7 +3187,7 @@ do
 	M.edit = command
 end
 
---: OfJjEvolog = { is = "jj evolog", words = List(String), places = List(Place) }
+--: OfJjEvolog = { is = "jj evolog", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjEvolog, words.Argument)
 do
 	local command = {}
@@ -3195,19 +3195,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjEvolog)
-		return { is = "jj evolog", words = list, places = places }
+		return { is = "jj evolog", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjEvolog))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "evolog" }, list)
+		return words.create_call("jj", { "evolog" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjEvolog)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3217,17 +3217,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjEvolog)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revisions(value)
 		--: is(value, String)
 		--: returns(OfJjEvolog)
-		return made({ "--revisions", words.text(value) }, {  })
+		return made({ "--revisions", words.checked_text(value) }, {  })
 	end
 	function command.limit(value)
 		--: is(value, String)
 		--: returns(OfJjEvolog)
-		return made({ "--limit", words.text(value) }, {  })
+		return made({ "--limit", words.checked_text(value) }, {  })
 	end
 	function command.reversed()
 		--: returns(OfJjEvolog)
@@ -3240,7 +3240,7 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfJjEvolog)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.patch()
 		--: returns(OfJjEvolog)
@@ -3269,7 +3269,7 @@ do
 	function command.e(value)
 		--: is(value, String)
 		--: returns(OfJjEvolog)
-		return made({ "-e" .. words.text(value) }, {  })
+		return made({ "-e" .. words.checked_text(value) }, {  })
 	end
 	function command.git()
 		--: returns(OfJjEvolog)
@@ -3282,12 +3282,12 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfJjEvolog)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.context(value)
 		--: is(value, String)
 		--: returns(OfJjEvolog)
-		return made({ "--context", words.text(value) }, {  })
+		return made({ "--context", words.checked_text(value) }, {  })
 	end
 	function command.ignore_all_space()
 		--: returns(OfJjEvolog)
@@ -3300,7 +3300,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjEvolog)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjEvolog)
@@ -3317,7 +3317,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjEvolog)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjEvolog)
@@ -3339,7 +3339,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjEvolog)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -3349,7 +3349,7 @@ do
 	M.evolog = command
 end
 
---: OfJjFile = { is = "jj file", words = List(String), places = List(Place) }
+--: OfJjFile = { is = "jj file", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFile, words.Argument)
 do
 	local command = {}
@@ -3357,19 +3357,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFile)
-		return { is = "jj file", words = list, places = places }
+		return { is = "jj file", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFile))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "file" }, list)
+		return words.create_call("jj", { "file" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjFile)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3379,7 +3379,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjFile)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjFile)
@@ -3388,7 +3388,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjFile)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjFile)
@@ -3405,7 +3405,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjFile)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjFile)
@@ -3427,7 +3427,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjFile)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -3437,7 +3437,7 @@ do
 	M.file = command
 end
 
---: OfJjFileAnnotate = { is = "jj file annotate", words = List(String), places = List(Place) }
+--: OfJjFileAnnotate = { is = "jj file annotate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFileAnnotate, words.Argument)
 do
 	local command = {}
@@ -3445,19 +3445,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFileAnnotate)
-		return { is = "jj file annotate", words = list, places = places }
+		return { is = "jj file annotate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFileAnnotate))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "file", "annotate" }, list)
+		return words.create_call("jj", { "file", "annotate" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjFileAnnotate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3467,17 +3467,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjFileAnnotate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjFileAnnotate)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfJjFileAnnotate)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjFileAnnotate)
@@ -3486,7 +3486,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjFileAnnotate)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjFileAnnotate)
@@ -3503,7 +3503,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjFileAnnotate)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjFileAnnotate)
@@ -3525,7 +3525,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjFileAnnotate)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -3535,7 +3535,7 @@ do
 	M.file_annotate = command
 end
 
---: OfJjFileChmod = { is = "jj file chmod", words = List(String), places = List(Place) }
+--: OfJjFileChmod = { is = "jj file chmod", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFileChmod, words.Argument)
 do
 	local command = {}
@@ -3543,19 +3543,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFileChmod)
-		return { is = "jj file chmod", words = list, places = places }
+		return { is = "jj file chmod", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFileChmod))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "file", "chmod" }, list)
+		return words.create_call("jj", { "file", "chmod" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjFileChmod)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3565,12 +3565,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjFileChmod)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjFileChmod)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjFileChmod)
@@ -3579,7 +3579,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjFileChmod)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjFileChmod)
@@ -3596,7 +3596,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjFileChmod)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjFileChmod)
@@ -3618,7 +3618,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjFileChmod)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -3628,7 +3628,7 @@ do
 	M.file_chmod = command
 end
 
---: OfJjFileDelete = { is = "jj file delete", words = List(String), places = List(Place) }
+--: OfJjFileDelete = { is = "jj file delete", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFileDelete, words.Argument)
 do
 	local command = {}
@@ -3636,19 +3636,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFileDelete)
-		return { is = "jj file delete", words = list, places = places }
+		return { is = "jj file delete", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFileDelete))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "file", "delete" }, list)
+		return words.create_call("jj", { "file", "delete" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjFileDelete)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3658,12 +3658,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjFileDelete)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjFileDelete)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.restore_descendants()
 		--: returns(OfJjFileDelete)
@@ -3676,7 +3676,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjFileDelete)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjFileDelete)
@@ -3693,7 +3693,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjFileDelete)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjFileDelete)
@@ -3715,7 +3715,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjFileDelete)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -3725,7 +3725,7 @@ do
 	M.file_delete = command
 end
 
---: OfJjFileEdit = { is = "jj file edit", words = List(String), places = List(Place) }
+--: OfJjFileEdit = { is = "jj file edit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFileEdit, words.Argument)
 do
 	local command = {}
@@ -3733,19 +3733,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFileEdit)
-		return { is = "jj file edit", words = list, places = places }
+		return { is = "jj file edit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFileEdit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "file", "edit" }, list)
+		return words.create_call("jj", { "file", "edit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjFileEdit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3755,12 +3755,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjFileEdit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjFileEdit)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.restore_descendants()
 		--: returns(OfJjFileEdit)
@@ -3773,7 +3773,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjFileEdit)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjFileEdit)
@@ -3790,7 +3790,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjFileEdit)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjFileEdit)
@@ -3812,7 +3812,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjFileEdit)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -3822,7 +3822,7 @@ do
 	M.file_edit = command
 end
 
---: OfJjFileList = { is = "jj file list", words = List(String), places = List(Place) }
+--: OfJjFileList = { is = "jj file list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFileList, words.Argument)
 do
 	local command = {}
@@ -3830,19 +3830,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFileList)
-		return { is = "jj file list", words = list, places = places }
+		return { is = "jj file list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFileList))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "file", "list" }, list)
+		return words.create_call("jj", { "file", "list" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjFileList)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3852,17 +3852,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjFileList)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjFileList)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfJjFileList)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjFileList)
@@ -3871,7 +3871,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjFileList)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjFileList)
@@ -3888,7 +3888,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjFileList)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjFileList)
@@ -3910,7 +3910,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjFileList)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -3920,7 +3920,7 @@ do
 	M.file_list = command
 end
 
---: OfJjFileSearch = { is = "jj file search", words = List(String), places = List(Place) }
+--: OfJjFileSearch = { is = "jj file search", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFileSearch, words.Argument)
 do
 	local command = {}
@@ -3928,19 +3928,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFileSearch)
-		return { is = "jj file search", words = list, places = places }
+		return { is = "jj file search", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFileSearch))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "file", "search" }, list)
+		return words.create_call("jj", { "file", "search" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjFileSearch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3950,7 +3950,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjFileSearch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.pattern()
 		--: returns(OfJjFileSearch)
@@ -3959,12 +3959,12 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjFileSearch)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.pattern_(value)
 		--: is(value, String)
 		--: returns(OfJjFileSearch)
-		return made({ "--pattern", words.text(value) }, {  })
+		return made({ "--pattern", words.checked_text(value) }, {  })
 	end
 	function command.name_only()
 		--: returns(OfJjFileSearch)
@@ -3989,7 +3989,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjFileSearch)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjFileSearch)
@@ -4006,7 +4006,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjFileSearch)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjFileSearch)
@@ -4028,7 +4028,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjFileSearch)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -4038,7 +4038,7 @@ do
 	M.file_search = command
 end
 
---: OfJjFileShow = { is = "jj file show", words = List(String), places = List(Place) }
+--: OfJjFileShow = { is = "jj file show", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFileShow, words.Argument)
 do
 	local command = {}
@@ -4046,19 +4046,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFileShow)
-		return { is = "jj file show", words = list, places = places }
+		return { is = "jj file show", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFileShow))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "file", "show" }, list)
+		return words.create_call("jj", { "file", "show" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjFileShow)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4068,17 +4068,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjFileShow)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjFileShow)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfJjFileShow)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjFileShow)
@@ -4087,7 +4087,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjFileShow)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjFileShow)
@@ -4104,7 +4104,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjFileShow)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjFileShow)
@@ -4126,7 +4126,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjFileShow)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -4136,7 +4136,7 @@ do
 	M.file_show = command
 end
 
---: OfJjFileTrack = { is = "jj file track", words = List(String), places = List(Place) }
+--: OfJjFileTrack = { is = "jj file track", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFileTrack, words.Argument)
 do
 	local command = {}
@@ -4144,19 +4144,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFileTrack)
-		return { is = "jj file track", words = list, places = places }
+		return { is = "jj file track", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFileTrack))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "file", "track" }, list)
+		return words.create_call("jj", { "file", "track" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjFileTrack)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4166,7 +4166,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjFileTrack)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.include_ignored()
 		--: returns(OfJjFileTrack)
@@ -4179,7 +4179,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjFileTrack)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjFileTrack)
@@ -4196,7 +4196,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjFileTrack)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjFileTrack)
@@ -4218,7 +4218,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjFileTrack)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -4228,7 +4228,7 @@ do
 	M.file_track = command
 end
 
---: OfJjFileUntrack = { is = "jj file untrack", words = List(String), places = List(Place) }
+--: OfJjFileUntrack = { is = "jj file untrack", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFileUntrack, words.Argument)
 do
 	local command = {}
@@ -4236,19 +4236,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFileUntrack)
-		return { is = "jj file untrack", words = list, places = places }
+		return { is = "jj file untrack", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFileUntrack))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "file", "untrack" }, list)
+		return words.create_call("jj", { "file", "untrack" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjFileUntrack)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4258,7 +4258,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjFileUntrack)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjFileUntrack)
@@ -4267,7 +4267,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjFileUntrack)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjFileUntrack)
@@ -4284,7 +4284,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjFileUntrack)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjFileUntrack)
@@ -4306,7 +4306,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjFileUntrack)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -4316,7 +4316,7 @@ do
 	M.file_untrack = command
 end
 
---: OfJjFix = { is = "jj fix", words = List(String), places = List(Place) }
+--: OfJjFix = { is = "jj fix", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjFix, words.Argument)
 do
 	local command = {}
@@ -4324,19 +4324,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjFix)
-		return { is = "jj fix", words = list, places = places }
+		return { is = "jj fix", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjFix))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "fix" }, list)
+		return words.create_call("jj", { "fix" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjFix)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4346,12 +4346,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjFix)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.source(value)
 		--: is(value, String)
 		--: returns(OfJjFix)
-		return made({ "--source", words.text(value) }, {  })
+		return made({ "--source", words.checked_text(value) }, {  })
 	end
 	function command.include_unchanged_files()
 		--: returns(OfJjFix)
@@ -4368,7 +4368,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjFix)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjFix)
@@ -4385,7 +4385,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjFix)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjFix)
@@ -4407,7 +4407,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjFix)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -4417,7 +4417,7 @@ do
 	M.fix = command
 end
 
---: OfJjGerrit = { is = "jj gerrit", words = List(String), places = List(Place) }
+--: OfJjGerrit = { is = "jj gerrit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGerrit, words.Argument)
 do
 	local command = {}
@@ -4425,19 +4425,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGerrit)
-		return { is = "jj gerrit", words = list, places = places }
+		return { is = "jj gerrit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGerrit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "gerrit" }, list)
+		return words.create_call("jj", { "gerrit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGerrit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4447,7 +4447,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGerrit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjGerrit)
@@ -4456,7 +4456,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGerrit)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGerrit)
@@ -4473,7 +4473,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGerrit)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGerrit)
@@ -4495,7 +4495,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGerrit)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -4505,7 +4505,7 @@ do
 	M.gerrit = command
 end
 
---: OfJjGerritUpload = { is = "jj gerrit upload", words = List(String), places = List(Place) }
+--: OfJjGerritUpload = { is = "jj gerrit upload", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGerritUpload, words.Argument)
 do
 	local command = {}
@@ -4513,19 +4513,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGerritUpload)
-		return { is = "jj gerrit upload", words = list, places = places }
+		return { is = "jj gerrit upload", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGerritUpload))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "gerrit", "upload" }, list)
+		return words.create_call("jj", { "gerrit", "upload" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4535,22 +4535,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.remote_branch(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ "--remote-branch", words.text(value) }, {  })
+		return made({ "--remote-branch", words.checked_text(value) }, {  })
 	end
 	function command.remote(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ "--remote", words.text(value) }, {  })
+		return made({ "--remote", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfJjGerritUpload)
@@ -4559,32 +4559,32 @@ do
 	function command.reviewer(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ "--reviewer", words.text(value) }, {  })
+		return made({ "--reviewer", words.checked_text(value) }, {  })
 	end
 	function command.cc(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ "--cc", words.text(value) }, {  })
+		return made({ "--cc", words.checked_text(value) }, {  })
 	end
 	function command.label(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ "--label", words.text(value) }, {  })
+		return made({ "--label", words.checked_text(value) }, {  })
 	end
 	function command.topic(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ "--topic", words.text(value) }, {  })
+		return made({ "--topic", words.checked_text(value) }, {  })
 	end
 	function command.hashtag(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ "--hashtag", words.text(value) }, {  })
+		return made({ "--hashtag", words.checked_text(value) }, {  })
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.edit()
 		--: returns(OfJjGerritUpload)
@@ -4617,7 +4617,7 @@ do
 	function command.notify(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ "--notify", words.text(value) }, {  })
+		return made({ "--notify", words.checked_text(value) }, {  })
 	end
 	function command.submit()
 		--: returns(OfJjGerritUpload)
@@ -4638,22 +4638,22 @@ do
 	function command.deadline(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ "--deadline", words.text(value) }, {  })
+		return made({ "--deadline", words.checked_text(value) }, {  })
 	end
 	function command.custom(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ "--custom", words.text(value) }, {  })
+		return made({ "--custom", words.checked_text(value) }, {  })
 	end
 	function command.option(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ "--option", words.text(value) }, {  })
+		return made({ "--option", words.checked_text(value) }, {  })
 	end
 	function command.trace(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ "--trace", words.text(value) }, {  })
+		return made({ "--trace", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjGerritUpload)
@@ -4662,7 +4662,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGerritUpload)
@@ -4679,7 +4679,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGerritUpload)
@@ -4701,7 +4701,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGerritUpload)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -4711,7 +4711,7 @@ do
 	M.gerrit_upload = command
 end
 
---: OfJjGit = { is = "jj git", words = List(String), places = List(Place) }
+--: OfJjGit = { is = "jj git", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGit, words.Argument)
 do
 	local command = {}
@@ -4719,19 +4719,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGit)
-		return { is = "jj git", words = list, places = places }
+		return { is = "jj git", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "git" }, list)
+		return words.create_call("jj", { "git" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4741,7 +4741,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjGit)
@@ -4750,7 +4750,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGit)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGit)
@@ -4767,7 +4767,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGit)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGit)
@@ -4789,7 +4789,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGit)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -4799,7 +4799,7 @@ do
 	M.git = command
 end
 
---: OfJjGitClone = { is = "jj git clone", words = List(String), places = List(Place) }
+--: OfJjGitClone = { is = "jj git clone", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitClone, words.Argument)
 do
 	local command = {}
@@ -4807,19 +4807,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitClone)
-		return { is = "jj git clone", words = list, places = places }
+		return { is = "jj git clone", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitClone))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "git", "clone" }, list)
+		return words.create_call("jj", { "git", "clone" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGitClone)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4829,12 +4829,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGitClone)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.remote(value)
 		--: is(value, String)
 		--: returns(OfJjGitClone)
-		return made({ "--remote", words.text(value) }, {  })
+		return made({ "--remote", words.checked_text(value) }, {  })
 	end
 	function command.colocate()
 		--: returns(OfJjGitClone)
@@ -4847,17 +4847,17 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfJjGitClone)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfJjGitClone)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.tag(value)
 		--: is(value, String)
 		--: returns(OfJjGitClone)
-		return made({ "--tag", words.text(value) }, {  })
+		return made({ "--tag", words.checked_text(value) }, {  })
 	end
 	function command.object_hash(value)
 		--: is(value, OneOf("sha1", "sha256"))
@@ -4871,7 +4871,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGitClone)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGitClone)
@@ -4888,7 +4888,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGitClone)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGitClone)
@@ -4910,7 +4910,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGitClone)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -4920,7 +4920,7 @@ do
 	M.git_clone = command
 end
 
---: OfJjGitColocation = { is = "jj git colocation", words = List(String), places = List(Place) }
+--: OfJjGitColocation = { is = "jj git colocation", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitColocation, words.Argument)
 do
 	local command = {}
@@ -4928,19 +4928,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitColocation)
-		return { is = "jj git colocation", words = list, places = places }
+		return { is = "jj git colocation", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitColocation))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "git", "colocation" }, list)
+		return words.create_call("jj", { "git", "colocation" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocation)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4950,7 +4950,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocation)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjGitColocation)
@@ -4959,7 +4959,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocation)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGitColocation)
@@ -4976,7 +4976,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocation)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGitColocation)
@@ -4998,7 +4998,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocation)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -5008,7 +5008,7 @@ do
 	M.git_colocation = command
 end
 
---: OfJjGitColocationDisable = { is = "jj git colocation disable", words = List(String), places = List(Place) }
+--: OfJjGitColocationDisable = { is = "jj git colocation disable", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitColocationDisable, words.Argument)
 do
 	local command = {}
@@ -5016,19 +5016,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitColocationDisable)
-		return { is = "jj git colocation disable", words = list, places = places }
+		return { is = "jj git colocation disable", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitColocationDisable))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "git", "colocation", "disable" }, list)
+		return words.create_call("jj", { "git", "colocation", "disable" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocationDisable)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5038,7 +5038,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocationDisable)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjGitColocationDisable)
@@ -5047,7 +5047,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocationDisable)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGitColocationDisable)
@@ -5064,7 +5064,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocationDisable)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGitColocationDisable)
@@ -5086,7 +5086,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocationDisable)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -5096,7 +5096,7 @@ do
 	M.git_colocation_disable = command
 end
 
---: OfJjGitColocationEnable = { is = "jj git colocation enable", words = List(String), places = List(Place) }
+--: OfJjGitColocationEnable = { is = "jj git colocation enable", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitColocationEnable, words.Argument)
 do
 	local command = {}
@@ -5104,19 +5104,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitColocationEnable)
-		return { is = "jj git colocation enable", words = list, places = places }
+		return { is = "jj git colocation enable", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitColocationEnable))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "git", "colocation", "enable" }, list)
+		return words.create_call("jj", { "git", "colocation", "enable" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocationEnable)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5126,7 +5126,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocationEnable)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjGitColocationEnable)
@@ -5135,7 +5135,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocationEnable)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGitColocationEnable)
@@ -5152,7 +5152,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocationEnable)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGitColocationEnable)
@@ -5174,7 +5174,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocationEnable)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -5184,7 +5184,7 @@ do
 	M.git_colocation_enable = command
 end
 
---: OfJjGitColocationStatus = { is = "jj git colocation status", words = List(String), places = List(Place) }
+--: OfJjGitColocationStatus = { is = "jj git colocation status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitColocationStatus, words.Argument)
 do
 	local command = {}
@@ -5192,19 +5192,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitColocationStatus)
-		return { is = "jj git colocation status", words = list, places = places }
+		return { is = "jj git colocation status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitColocationStatus))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "git", "colocation", "status" }, list)
+		return words.create_call("jj", { "git", "colocation", "status" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocationStatus)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5214,7 +5214,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocationStatus)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjGitColocationStatus)
@@ -5223,7 +5223,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocationStatus)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGitColocationStatus)
@@ -5240,7 +5240,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocationStatus)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGitColocationStatus)
@@ -5262,7 +5262,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGitColocationStatus)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -5272,7 +5272,7 @@ do
 	M.git_colocation_status = command
 end
 
---: OfJjGitExport = { is = "jj git export", words = List(String), places = List(Place) }
+--: OfJjGitExport = { is = "jj git export", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitExport, words.Argument)
 do
 	local command = {}
@@ -5280,19 +5280,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitExport)
-		return { is = "jj git export", words = list, places = places }
+		return { is = "jj git export", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitExport))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "git", "export" }, list)
+		return words.create_call("jj", { "git", "export" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGitExport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5302,7 +5302,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGitExport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjGitExport)
@@ -5311,7 +5311,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGitExport)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGitExport)
@@ -5328,7 +5328,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGitExport)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGitExport)
@@ -5350,7 +5350,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGitExport)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -5360,7 +5360,7 @@ do
 	M.git_export = command
 end
 
---: OfJjGitFetch = { is = "jj git fetch", words = List(String), places = List(Place) }
+--: OfJjGitFetch = { is = "jj git fetch", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitFetch, words.Argument)
 do
 	local command = {}
@@ -5368,19 +5368,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitFetch)
-		return { is = "jj git fetch", words = list, places = places }
+		return { is = "jj git fetch", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitFetch))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "git", "fetch" }, list)
+		return words.create_call("jj", { "git", "fetch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGitFetch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5390,17 +5390,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGitFetch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfJjGitFetch)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.tag(value)
 		--: is(value, String)
 		--: returns(OfJjGitFetch)
-		return made({ "--tag", words.text(value) }, {  })
+		return made({ "--tag", words.checked_text(value) }, {  })
 	end
 	function command.tracked()
 		--: returns(OfJjGitFetch)
@@ -5409,7 +5409,7 @@ do
 	function command.remote(value)
 		--: is(value, String)
 		--: returns(OfJjGitFetch)
-		return made({ "--remote", words.text(value) }, {  })
+		return made({ "--remote", words.checked_text(value) }, {  })
 	end
 	function command.all_remotes()
 		--: returns(OfJjGitFetch)
@@ -5422,7 +5422,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGitFetch)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGitFetch)
@@ -5439,7 +5439,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGitFetch)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGitFetch)
@@ -5461,7 +5461,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGitFetch)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -5471,7 +5471,7 @@ do
 	M.git_fetch = command
 end
 
---: OfJjGitImport = { is = "jj git import", words = List(String), places = List(Place) }
+--: OfJjGitImport = { is = "jj git import", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitImport, words.Argument)
 do
 	local command = {}
@@ -5479,19 +5479,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitImport)
-		return { is = "jj git import", words = list, places = places }
+		return { is = "jj git import", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitImport))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "git", "import" }, list)
+		return words.create_call("jj", { "git", "import" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGitImport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5501,7 +5501,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGitImport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjGitImport)
@@ -5510,7 +5510,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGitImport)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGitImport)
@@ -5527,7 +5527,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGitImport)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGitImport)
@@ -5549,7 +5549,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGitImport)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -5559,7 +5559,7 @@ do
 	M.git_import = command
 end
 
---: OfJjGitInit = { is = "jj git init", words = List(String), places = List(Place) }
+--: OfJjGitInit = { is = "jj git init", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitInit, words.Argument)
 do
 	local command = {}
@@ -5567,19 +5567,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitInit)
-		return { is = "jj git init", words = list, places = places }
+		return { is = "jj git init", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitInit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "git", "init" }, list)
+		return words.create_call("jj", { "git", "init" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGitInit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5589,7 +5589,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGitInit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.colocate()
 		--: returns(OfJjGitInit)
@@ -5607,7 +5607,7 @@ do
 	function command.git_repo(value)
 		--: is(value, String)
 		--: returns(OfJjGitInit)
-		return made({ "--git-repo", words.text(value) }, {  })
+		return made({ "--git-repo", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjGitInit)
@@ -5616,7 +5616,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGitInit)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGitInit)
@@ -5633,7 +5633,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGitInit)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGitInit)
@@ -5655,7 +5655,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGitInit)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -5665,7 +5665,7 @@ do
 	M.git_init = command
 end
 
---: OfJjGitPush = { is = "jj git push", words = List(String), places = List(Place) }
+--: OfJjGitPush = { is = "jj git push", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitPush, words.Argument)
 do
 	local command = {}
@@ -5673,19 +5673,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitPush)
-		return { is = "jj git push", words = list, places = places }
+		return { is = "jj git push", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitPush))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "git", "push" }, list)
+		return words.create_call("jj", { "git", "push" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGitPush)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5695,22 +5695,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGitPush)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.remote(value)
 		--: is(value, String)
 		--: returns(OfJjGitPush)
-		return made({ "--remote", words.text(value) }, {  })
+		return made({ "--remote", words.checked_text(value) }, {  })
 	end
 	function command.bookmark(value)
 		--: is(value, String)
 		--: returns(OfJjGitPush)
-		return made({ "--bookmark", words.text(value) }, {  })
+		return made({ "--bookmark", words.checked_text(value) }, {  })
 	end
 	function command.tag(value)
 		--: is(value, String)
 		--: returns(OfJjGitPush)
-		return made({ "--tag", words.text(value) }, {  })
+		return made({ "--tag", words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfJjGitPush)
@@ -5739,17 +5739,17 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjGitPush)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.change(value)
 		--: is(value, String)
 		--: returns(OfJjGitPush)
-		return made({ "--change", words.text(value) }, {  })
+		return made({ "--change", words.checked_text(value) }, {  })
 	end
 	function command.named(value)
 		--: is(value, String)
 		--: returns(OfJjGitPush)
-		return made({ "--named", words.text(value) }, {  })
+		return made({ "--named", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfJjGitPush)
@@ -5758,7 +5758,7 @@ do
 	function command.option(value)
 		--: is(value, String)
 		--: returns(OfJjGitPush)
-		return made({ "--option", words.text(value) }, {  })
+		return made({ "--option", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjGitPush)
@@ -5767,7 +5767,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGitPush)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGitPush)
@@ -5784,7 +5784,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGitPush)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGitPush)
@@ -5806,7 +5806,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGitPush)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -5816,7 +5816,7 @@ do
 	M.git_push = command
 end
 
---: OfJjGitRemote = { is = "jj git remote", words = List(String), places = List(Place) }
+--: OfJjGitRemote = { is = "jj git remote", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitRemote, words.Argument)
 do
 	local command = {}
@@ -5824,19 +5824,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitRemote)
-		return { is = "jj git remote", words = list, places = places }
+		return { is = "jj git remote", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitRemote))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "git", "remote" }, list)
+		return words.create_call("jj", { "git", "remote" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemote)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5846,7 +5846,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemote)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjGitRemote)
@@ -5855,7 +5855,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemote)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGitRemote)
@@ -5872,7 +5872,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemote)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGitRemote)
@@ -5894,7 +5894,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemote)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -5904,7 +5904,7 @@ do
 	M.git_remote = command
 end
 
---: OfJjGitRemoteAdd = { is = "jj git remote add", words = List(String), places = List(Place) }
+--: OfJjGitRemoteAdd = { is = "jj git remote add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitRemoteAdd, words.Argument)
 do
 	local command = {}
@@ -5912,19 +5912,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitRemoteAdd)
-		return { is = "jj git remote add", words = list, places = places }
+		return { is = "jj git remote add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitRemoteAdd))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "git", "remote", "add" }, list)
+		return words.create_call("jj", { "git", "remote", "add" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteAdd)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5934,12 +5934,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteAdd)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.push_url(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteAdd)
-		return made({ "--push-url", words.text(value) }, {  })
+		return made({ "--push-url", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjGitRemoteAdd)
@@ -5948,7 +5948,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteAdd)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGitRemoteAdd)
@@ -5965,7 +5965,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteAdd)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGitRemoteAdd)
@@ -5987,7 +5987,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteAdd)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -5997,7 +5997,7 @@ do
 	M.git_remote_add = command
 end
 
---: OfJjGitRemoteList = { is = "jj git remote list", words = List(String), places = List(Place) }
+--: OfJjGitRemoteList = { is = "jj git remote list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitRemoteList, words.Argument)
 do
 	local command = {}
@@ -6005,19 +6005,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitRemoteList)
-		return { is = "jj git remote list", words = list, places = places }
+		return { is = "jj git remote list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitRemoteList))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "git", "remote", "list" }, list)
+		return words.create_call("jj", { "git", "remote", "list" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteList)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6027,7 +6027,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteList)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjGitRemoteList)
@@ -6036,7 +6036,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteList)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGitRemoteList)
@@ -6053,7 +6053,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteList)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGitRemoteList)
@@ -6075,7 +6075,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteList)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -6085,7 +6085,7 @@ do
 	M.git_remote_list = command
 end
 
---: OfJjGitRemoteRemove = { is = "jj git remote remove", words = List(String), places = List(Place) }
+--: OfJjGitRemoteRemove = { is = "jj git remote remove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitRemoteRemove, words.Argument)
 do
 	local command = {}
@@ -6093,19 +6093,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitRemoteRemove)
-		return { is = "jj git remote remove", words = list, places = places }
+		return { is = "jj git remote remove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitRemoteRemove))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "git", "remote", "remove" }, list)
+		return words.create_call("jj", { "git", "remote", "remove" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteRemove)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6115,7 +6115,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteRemove)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjGitRemoteRemove)
@@ -6124,7 +6124,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteRemove)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGitRemoteRemove)
@@ -6141,7 +6141,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteRemove)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGitRemoteRemove)
@@ -6163,7 +6163,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteRemove)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -6173,7 +6173,7 @@ do
 	M.git_remote_remove = command
 end
 
---: OfJjGitRemoteRename = { is = "jj git remote rename", words = List(String), places = List(Place) }
+--: OfJjGitRemoteRename = { is = "jj git remote rename", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitRemoteRename, words.Argument)
 do
 	local command = {}
@@ -6181,19 +6181,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitRemoteRename)
-		return { is = "jj git remote rename", words = list, places = places }
+		return { is = "jj git remote rename", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitRemoteRename))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "git", "remote", "rename" }, list)
+		return words.create_call("jj", { "git", "remote", "rename" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteRename)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6203,7 +6203,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteRename)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjGitRemoteRename)
@@ -6212,7 +6212,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteRename)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGitRemoteRename)
@@ -6229,7 +6229,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteRename)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGitRemoteRename)
@@ -6251,7 +6251,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteRename)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -6261,7 +6261,7 @@ do
 	M.git_remote_rename = command
 end
 
---: OfJjGitRemoteSetUrl = { is = "jj git remote set-url", words = List(String), places = List(Place) }
+--: OfJjGitRemoteSetUrl = { is = "jj git remote set-url", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitRemoteSetUrl, words.Argument)
 do
 	local command = {}
@@ -6269,19 +6269,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitRemoteSetUrl)
-		return { is = "jj git remote set-url", words = list, places = places }
+		return { is = "jj git remote set-url", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitRemoteSetUrl))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "git", "remote", "set-url" }, list)
+		return words.create_call("jj", { "git", "remote", "set-url" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteSetUrl)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6291,17 +6291,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteSetUrl)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.push(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteSetUrl)
-		return made({ "--push", words.text(value) }, {  })
+		return made({ "--push", words.checked_text(value) }, {  })
 	end
 	function command.fetch(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteSetUrl)
-		return made({ "--fetch", words.text(value) }, {  })
+		return made({ "--fetch", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjGitRemoteSetUrl)
@@ -6310,7 +6310,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteSetUrl)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGitRemoteSetUrl)
@@ -6327,7 +6327,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteSetUrl)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGitRemoteSetUrl)
@@ -6349,7 +6349,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGitRemoteSetUrl)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -6359,7 +6359,7 @@ do
 	M.git_remote_set_url = command
 end
 
---: OfJjGitRoot = { is = "jj git root", words = List(String), places = List(Place) }
+--: OfJjGitRoot = { is = "jj git root", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjGitRoot, words.Argument)
 do
 	local command = {}
@@ -6367,19 +6367,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjGitRoot)
-		return { is = "jj git root", words = list, places = places }
+		return { is = "jj git root", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjGitRoot))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "git", "root" }, list)
+		return words.create_call("jj", { "git", "root" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjGitRoot)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6389,7 +6389,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjGitRoot)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjGitRoot)
@@ -6398,7 +6398,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjGitRoot)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjGitRoot)
@@ -6415,7 +6415,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjGitRoot)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjGitRoot)
@@ -6437,7 +6437,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjGitRoot)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -6447,7 +6447,7 @@ do
 	M.git_root = command
 end
 
---: OfJjInterdiff = { is = "jj interdiff", words = List(String), places = List(Place) }
+--: OfJjInterdiff = { is = "jj interdiff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjInterdiff, words.Argument)
 do
 	local command = {}
@@ -6455,19 +6455,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjInterdiff)
-		return { is = "jj interdiff", words = list, places = places }
+		return { is = "jj interdiff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjInterdiff))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "interdiff" }, list)
+		return words.create_call("jj", { "interdiff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjInterdiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6477,17 +6477,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjInterdiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.from(value)
 		--: is(value, String)
 		--: returns(OfJjInterdiff)
-		return made({ "--from", words.text(value) }, {  })
+		return made({ "--from", words.checked_text(value) }, {  })
 	end
 	function command.to(value)
 		--: is(value, String)
 		--: returns(OfJjInterdiff)
-		return made({ "--to", words.text(value) }, {  })
+		return made({ "--to", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjInterdiff)
@@ -6512,7 +6512,7 @@ do
 	function command.e(value)
 		--: is(value, String)
 		--: returns(OfJjInterdiff)
-		return made({ "-e" .. words.text(value) }, {  })
+		return made({ "-e" .. words.checked_text(value) }, {  })
 	end
 	function command.git()
 		--: returns(OfJjInterdiff)
@@ -6525,12 +6525,12 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfJjInterdiff)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.context(value)
 		--: is(value, String)
 		--: returns(OfJjInterdiff)
-		return made({ "--context", words.text(value) }, {  })
+		return made({ "--context", words.checked_text(value) }, {  })
 	end
 	function command.ignore_all_space()
 		--: returns(OfJjInterdiff)
@@ -6543,7 +6543,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjInterdiff)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjInterdiff)
@@ -6560,7 +6560,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjInterdiff)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjInterdiff)
@@ -6582,7 +6582,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjInterdiff)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -6592,7 +6592,7 @@ do
 	M.interdiff = command
 end
 
---: OfJjLog = { is = "jj log", words = List(String), places = List(Place) }
+--: OfJjLog = { is = "jj log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjLog, words.Argument)
 do
 	local command = {}
@@ -6600,19 +6600,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjLog)
-		return { is = "jj log", words = list, places = places }
+		return { is = "jj log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjLog))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "log" }, list)
+		return words.create_call("jj", { "log" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjLog)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6622,17 +6622,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjLog)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjLog)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.limit(value)
 		--: is(value, String)
 		--: returns(OfJjLog)
-		return made({ "--limit", words.text(value) }, {  })
+		return made({ "--limit", words.checked_text(value) }, {  })
 	end
 	function command.reversed()
 		--: returns(OfJjLog)
@@ -6645,7 +6645,7 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfJjLog)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.patch()
 		--: returns(OfJjLog)
@@ -6678,7 +6678,7 @@ do
 	function command.e(value)
 		--: is(value, String)
 		--: returns(OfJjLog)
-		return made({ "-e" .. words.text(value) }, {  })
+		return made({ "-e" .. words.checked_text(value) }, {  })
 	end
 	function command.git()
 		--: returns(OfJjLog)
@@ -6691,12 +6691,12 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfJjLog)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.context(value)
 		--: is(value, String)
 		--: returns(OfJjLog)
-		return made({ "--context", words.text(value) }, {  })
+		return made({ "--context", words.checked_text(value) }, {  })
 	end
 	function command.ignore_all_space()
 		--: returns(OfJjLog)
@@ -6709,7 +6709,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjLog)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjLog)
@@ -6726,7 +6726,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjLog)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjLog)
@@ -6748,7 +6748,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjLog)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -6758,7 +6758,7 @@ do
 	M.log = command
 end
 
---: OfJjMetaedit = { is = "jj metaedit", words = List(String), places = List(Place) }
+--: OfJjMetaedit = { is = "jj metaedit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjMetaedit, words.Argument)
 do
 	local command = {}
@@ -6766,19 +6766,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjMetaedit)
-		return { is = "jj metaedit", words = list, places = places }
+		return { is = "jj metaedit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjMetaedit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "metaedit" }, list)
+		return words.create_call("jj", { "metaedit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjMetaedit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6788,7 +6788,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjMetaedit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.update_change_id()
 		--: returns(OfJjMetaedit)
@@ -6797,7 +6797,7 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfJjMetaedit)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.update_author_timestamp()
 		--: returns(OfJjMetaedit)
@@ -6810,12 +6810,12 @@ do
 	function command.author(value)
 		--: is(value, String)
 		--: returns(OfJjMetaedit)
-		return made({ "--author", words.text(value) }, {  })
+		return made({ "--author", words.checked_text(value) }, {  })
 	end
 	function command.author_timestamp(value)
 		--: is(value, String)
 		--: returns(OfJjMetaedit)
-		return made({ "--author-timestamp", words.text(value) }, {  })
+		return made({ "--author-timestamp", words.checked_text(value) }, {  })
 	end
 	function command.force_rewrite()
 		--: returns(OfJjMetaedit)
@@ -6828,7 +6828,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjMetaedit)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjMetaedit)
@@ -6845,7 +6845,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjMetaedit)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjMetaedit)
@@ -6867,7 +6867,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjMetaedit)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -6877,7 +6877,7 @@ do
 	M.metaedit = command
 end
 
---: OfJjNew = { is = "jj new", words = List(String), places = List(Place) }
+--: OfJjNew = { is = "jj new", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjNew, words.Argument)
 do
 	local command = {}
@@ -6885,19 +6885,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjNew)
-		return { is = "jj new", words = list, places = places }
+		return { is = "jj new", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjNew))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "new" }, list)
+		return words.create_call("jj", { "new" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjNew)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6907,12 +6907,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjNew)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfJjNew)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.no_edit()
 		--: returns(OfJjNew)
@@ -6921,12 +6921,12 @@ do
 	function command.insert_after(value)
 		--: is(value, String)
 		--: returns(OfJjNew)
-		return made({ "--insert-after", words.text(value) }, {  })
+		return made({ "--insert-after", words.checked_text(value) }, {  })
 	end
 	function command.insert_before(value)
 		--: is(value, String)
 		--: returns(OfJjNew)
-		return made({ "--insert-before", words.text(value) }, {  })
+		return made({ "--insert-before", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjNew)
@@ -6935,7 +6935,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjNew)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjNew)
@@ -6952,7 +6952,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjNew)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjNew)
@@ -6974,7 +6974,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjNew)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -6984,7 +6984,7 @@ do
 	M.new = command
 end
 
---: OfJjNext = { is = "jj next", words = List(String), places = List(Place) }
+--: OfJjNext = { is = "jj next", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjNext, words.Argument)
 do
 	local command = {}
@@ -6992,19 +6992,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjNext)
-		return { is = "jj next", words = list, places = places }
+		return { is = "jj next", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjNext))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "next" }, list)
+		return words.create_call("jj", { "next" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjNext)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7014,7 +7014,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjNext)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.edit()
 		--: returns(OfJjNext)
@@ -7035,7 +7035,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjNext)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjNext)
@@ -7052,7 +7052,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjNext)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjNext)
@@ -7074,7 +7074,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjNext)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -7084,7 +7084,7 @@ do
 	M.next = command
 end
 
---: OfJjOperation = { is = "jj operation", words = List(String), places = List(Place) }
+--: OfJjOperation = { is = "jj operation", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjOperation, words.Argument)
 do
 	local command = {}
@@ -7092,19 +7092,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjOperation)
-		return { is = "jj operation", words = list, places = places }
+		return { is = "jj operation", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjOperation))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "operation" }, list)
+		return words.create_call("jj", { "operation" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjOperation)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7114,7 +7114,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjOperation)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjOperation)
@@ -7123,7 +7123,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjOperation)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjOperation)
@@ -7140,7 +7140,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjOperation)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjOperation)
@@ -7162,7 +7162,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjOperation)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -7172,7 +7172,7 @@ do
 	M.operation = command
 end
 
---: OfJjOperationAbandon = { is = "jj operation abandon", words = List(String), places = List(Place) }
+--: OfJjOperationAbandon = { is = "jj operation abandon", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjOperationAbandon, words.Argument)
 do
 	local command = {}
@@ -7180,19 +7180,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjOperationAbandon)
-		return { is = "jj operation abandon", words = list, places = places }
+		return { is = "jj operation abandon", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjOperationAbandon))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "operation", "abandon" }, list)
+		return words.create_call("jj", { "operation", "abandon" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjOperationAbandon)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7202,7 +7202,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjOperationAbandon)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjOperationAbandon)
@@ -7211,7 +7211,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjOperationAbandon)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjOperationAbandon)
@@ -7228,7 +7228,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjOperationAbandon)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjOperationAbandon)
@@ -7250,7 +7250,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjOperationAbandon)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -7260,7 +7260,7 @@ do
 	M.operation_abandon = command
 end
 
---: OfJjOperationDiff = { is = "jj operation diff", words = List(String), places = List(Place) }
+--: OfJjOperationDiff = { is = "jj operation diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjOperationDiff, words.Argument)
 do
 	local command = {}
@@ -7268,19 +7268,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjOperationDiff)
-		return { is = "jj operation diff", words = list, places = places }
+		return { is = "jj operation diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjOperationDiff))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "operation", "diff" }, list)
+		return words.create_call("jj", { "operation", "diff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjOperationDiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7290,22 +7290,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjOperationDiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.operation(value)
 		--: is(value, String)
 		--: returns(OfJjOperationDiff)
-		return made({ "--operation", words.text(value) }, {  })
+		return made({ "--operation", words.checked_text(value) }, {  })
 	end
 	function command.from(value)
 		--: is(value, String)
 		--: returns(OfJjOperationDiff)
-		return made({ "--from", words.text(value) }, {  })
+		return made({ "--from", words.checked_text(value) }, {  })
 	end
 	function command.to(value)
 		--: is(value, String)
 		--: returns(OfJjOperationDiff)
-		return made({ "--to", words.text(value) }, {  })
+		return made({ "--to", words.checked_text(value) }, {  })
 	end
 	function command.no_graph()
 		--: returns(OfJjOperationDiff)
@@ -7338,7 +7338,7 @@ do
 	function command.e(value)
 		--: is(value, String)
 		--: returns(OfJjOperationDiff)
-		return made({ "-e" .. words.text(value) }, {  })
+		return made({ "-e" .. words.checked_text(value) }, {  })
 	end
 	function command.git()
 		--: returns(OfJjOperationDiff)
@@ -7351,12 +7351,12 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfJjOperationDiff)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.context(value)
 		--: is(value, String)
 		--: returns(OfJjOperationDiff)
-		return made({ "--context", words.text(value) }, {  })
+		return made({ "--context", words.checked_text(value) }, {  })
 	end
 	function command.ignore_all_space()
 		--: returns(OfJjOperationDiff)
@@ -7369,12 +7369,12 @@ do
 	function command.show_changes_in(value)
 		--: is(value, String)
 		--: returns(OfJjOperationDiff)
-		return made({ "--show-changes-in", words.text(value) }, {  })
+		return made({ "--show-changes-in", words.checked_text(value) }, {  })
 	end
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjOperationDiff)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjOperationDiff)
@@ -7391,7 +7391,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjOperationDiff)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjOperationDiff)
@@ -7413,7 +7413,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjOperationDiff)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -7423,7 +7423,7 @@ do
 	M.operation_diff = command
 end
 
---: OfJjOperationIntegrate = { is = "jj operation integrate", words = List(String), places = List(Place) }
+--: OfJjOperationIntegrate = { is = "jj operation integrate", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjOperationIntegrate, words.Argument)
 do
 	local command = {}
@@ -7431,19 +7431,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjOperationIntegrate)
-		return { is = "jj operation integrate", words = list, places = places }
+		return { is = "jj operation integrate", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjOperationIntegrate))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "operation", "integrate" }, list)
+		return words.create_call("jj", { "operation", "integrate" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjOperationIntegrate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7453,7 +7453,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjOperationIntegrate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjOperationIntegrate)
@@ -7462,7 +7462,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjOperationIntegrate)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjOperationIntegrate)
@@ -7479,7 +7479,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjOperationIntegrate)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjOperationIntegrate)
@@ -7501,7 +7501,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjOperationIntegrate)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -7511,7 +7511,7 @@ do
 	M.operation_integrate = command
 end
 
---: OfJjOperationLog = { is = "jj operation log", words = List(String), places = List(Place) }
+--: OfJjOperationLog = { is = "jj operation log", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjOperationLog, words.Argument)
 do
 	local command = {}
@@ -7519,19 +7519,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjOperationLog)
-		return { is = "jj operation log", words = list, places = places }
+		return { is = "jj operation log", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjOperationLog))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "operation", "log" }, list)
+		return words.create_call("jj", { "operation", "log" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjOperationLog)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7541,12 +7541,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjOperationLog)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.limit(value)
 		--: is(value, String)
 		--: returns(OfJjOperationLog)
-		return made({ "--limit", words.text(value) }, {  })
+		return made({ "--limit", words.checked_text(value) }, {  })
 	end
 	function command.reversed()
 		--: returns(OfJjOperationLog)
@@ -7559,7 +7559,7 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfJjOperationLog)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.op_diff()
 		--: returns(OfJjOperationLog)
@@ -7592,7 +7592,7 @@ do
 	function command.e(value)
 		--: is(value, String)
 		--: returns(OfJjOperationLog)
-		return made({ "-e" .. words.text(value) }, {  })
+		return made({ "-e" .. words.checked_text(value) }, {  })
 	end
 	function command.git()
 		--: returns(OfJjOperationLog)
@@ -7605,12 +7605,12 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfJjOperationLog)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.context(value)
 		--: is(value, String)
 		--: returns(OfJjOperationLog)
-		return made({ "--context", words.text(value) }, {  })
+		return made({ "--context", words.checked_text(value) }, {  })
 	end
 	function command.ignore_all_space()
 		--: returns(OfJjOperationLog)
@@ -7623,12 +7623,12 @@ do
 	function command.show_changes_in(value)
 		--: is(value, String)
 		--: returns(OfJjOperationLog)
-		return made({ "--show-changes-in", words.text(value) }, {  })
+		return made({ "--show-changes-in", words.checked_text(value) }, {  })
 	end
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjOperationLog)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjOperationLog)
@@ -7645,7 +7645,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjOperationLog)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjOperationLog)
@@ -7667,7 +7667,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjOperationLog)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -7677,7 +7677,7 @@ do
 	M.operation_log = command
 end
 
---: OfJjOperationRestore = { is = "jj operation restore", words = List(String), places = List(Place) }
+--: OfJjOperationRestore = { is = "jj operation restore", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjOperationRestore, words.Argument)
 do
 	local command = {}
@@ -7685,19 +7685,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjOperationRestore)
-		return { is = "jj operation restore", words = list, places = places }
+		return { is = "jj operation restore", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjOperationRestore))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "operation", "restore" }, list)
+		return words.create_call("jj", { "operation", "restore" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjOperationRestore)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7707,12 +7707,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjOperationRestore)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.what(value)
 		--: is(value, String)
 		--: returns(OfJjOperationRestore)
-		return made({ "--what", words.text(value) }, {  })
+		return made({ "--what", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjOperationRestore)
@@ -7721,7 +7721,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjOperationRestore)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjOperationRestore)
@@ -7738,7 +7738,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjOperationRestore)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjOperationRestore)
@@ -7760,7 +7760,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjOperationRestore)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -7770,7 +7770,7 @@ do
 	M.operation_restore = command
 end
 
---: OfJjOperationRevert = { is = "jj operation revert", words = List(String), places = List(Place) }
+--: OfJjOperationRevert = { is = "jj operation revert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjOperationRevert, words.Argument)
 do
 	local command = {}
@@ -7778,19 +7778,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjOperationRevert)
-		return { is = "jj operation revert", words = list, places = places }
+		return { is = "jj operation revert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjOperationRevert))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "operation", "revert" }, list)
+		return words.create_call("jj", { "operation", "revert" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjOperationRevert)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7800,12 +7800,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjOperationRevert)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.what(value)
 		--: is(value, String)
 		--: returns(OfJjOperationRevert)
-		return made({ "--what", words.text(value) }, {  })
+		return made({ "--what", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjOperationRevert)
@@ -7814,7 +7814,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjOperationRevert)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjOperationRevert)
@@ -7831,7 +7831,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjOperationRevert)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjOperationRevert)
@@ -7853,7 +7853,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjOperationRevert)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -7863,7 +7863,7 @@ do
 	M.operation_revert = command
 end
 
---: OfJjOperationShow = { is = "jj operation show", words = List(String), places = List(Place) }
+--: OfJjOperationShow = { is = "jj operation show", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjOperationShow, words.Argument)
 do
 	local command = {}
@@ -7871,19 +7871,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjOperationShow)
-		return { is = "jj operation show", words = list, places = places }
+		return { is = "jj operation show", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjOperationShow))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "operation", "show" }, list)
+		return words.create_call("jj", { "operation", "show" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjOperationShow)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7893,7 +7893,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjOperationShow)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.no_graph()
 		--: returns(OfJjOperationShow)
@@ -7902,7 +7902,7 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfJjOperationShow)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.patch()
 		--: returns(OfJjOperationShow)
@@ -7935,7 +7935,7 @@ do
 	function command.e(value)
 		--: is(value, String)
 		--: returns(OfJjOperationShow)
-		return made({ "-e" .. words.text(value) }, {  })
+		return made({ "-e" .. words.checked_text(value) }, {  })
 	end
 	function command.git()
 		--: returns(OfJjOperationShow)
@@ -7948,12 +7948,12 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfJjOperationShow)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.context(value)
 		--: is(value, String)
 		--: returns(OfJjOperationShow)
-		return made({ "--context", words.text(value) }, {  })
+		return made({ "--context", words.checked_text(value) }, {  })
 	end
 	function command.ignore_all_space()
 		--: returns(OfJjOperationShow)
@@ -7966,12 +7966,12 @@ do
 	function command.show_changes_in(value)
 		--: is(value, String)
 		--: returns(OfJjOperationShow)
-		return made({ "--show-changes-in", words.text(value) }, {  })
+		return made({ "--show-changes-in", words.checked_text(value) }, {  })
 	end
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjOperationShow)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjOperationShow)
@@ -7988,7 +7988,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjOperationShow)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjOperationShow)
@@ -8010,7 +8010,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjOperationShow)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -8020,7 +8020,7 @@ do
 	M.operation_show = command
 end
 
---: OfJjParallelize = { is = "jj parallelize", words = List(String), places = List(Place) }
+--: OfJjParallelize = { is = "jj parallelize", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjParallelize, words.Argument)
 do
 	local command = {}
@@ -8028,19 +8028,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjParallelize)
-		return { is = "jj parallelize", words = list, places = places }
+		return { is = "jj parallelize", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjParallelize))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "parallelize" }, list)
+		return words.create_call("jj", { "parallelize" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjParallelize)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8050,7 +8050,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjParallelize)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjParallelize)
@@ -8059,7 +8059,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjParallelize)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjParallelize)
@@ -8076,7 +8076,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjParallelize)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjParallelize)
@@ -8098,7 +8098,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjParallelize)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -8108,7 +8108,7 @@ do
 	M.parallelize = command
 end
 
---: OfJjPrev = { is = "jj prev", words = List(String), places = List(Place) }
+--: OfJjPrev = { is = "jj prev", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjPrev, words.Argument)
 do
 	local command = {}
@@ -8116,19 +8116,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjPrev)
-		return { is = "jj prev", words = list, places = places }
+		return { is = "jj prev", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjPrev))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "prev" }, list)
+		return words.create_call("jj", { "prev" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjPrev)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8138,7 +8138,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjPrev)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.edit()
 		--: returns(OfJjPrev)
@@ -8159,7 +8159,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjPrev)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjPrev)
@@ -8176,7 +8176,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjPrev)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjPrev)
@@ -8198,7 +8198,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjPrev)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -8208,7 +8208,7 @@ do
 	M.prev = command
 end
 
---: OfJjRebase = { is = "jj rebase", words = List(String), places = List(Place) }
+--: OfJjRebase = { is = "jj rebase", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjRebase, words.Argument)
 do
 	local command = {}
@@ -8216,19 +8216,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjRebase)
-		return { is = "jj rebase", words = list, places = places }
+		return { is = "jj rebase", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjRebase))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "rebase" }, list)
+		return words.create_call("jj", { "rebase" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjRebase)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8238,37 +8238,37 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjRebase)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfJjRebase)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.source(value)
 		--: is(value, String)
 		--: returns(OfJjRebase)
-		return made({ "--source", words.text(value) }, {  })
+		return made({ "--source", words.checked_text(value) }, {  })
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjRebase)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.onto(value)
 		--: is(value, String)
 		--: returns(OfJjRebase)
-		return made({ "--onto", words.text(value) }, {  })
+		return made({ "--onto", words.checked_text(value) }, {  })
 	end
 	function command.insert_after(value)
 		--: is(value, String)
 		--: returns(OfJjRebase)
-		return made({ "--insert-after", words.text(value) }, {  })
+		return made({ "--insert-after", words.checked_text(value) }, {  })
 	end
 	function command.insert_before(value)
 		--: is(value, String)
 		--: returns(OfJjRebase)
-		return made({ "--insert-before", words.text(value) }, {  })
+		return made({ "--insert-before", words.checked_text(value) }, {  })
 	end
 	function command.skip_emptied()
 		--: returns(OfJjRebase)
@@ -8289,7 +8289,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjRebase)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjRebase)
@@ -8306,7 +8306,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjRebase)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjRebase)
@@ -8328,7 +8328,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjRebase)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -8338,7 +8338,7 @@ do
 	M.rebase = command
 end
 
---: OfJjRedo = { is = "jj redo", words = List(String), places = List(Place) }
+--: OfJjRedo = { is = "jj redo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjRedo, words.Argument)
 do
 	local command = {}
@@ -8346,19 +8346,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjRedo)
-		return { is = "jj redo", words = list, places = places }
+		return { is = "jj redo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjRedo))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "redo" }, list)
+		return words.create_call("jj", { "redo" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjRedo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8368,7 +8368,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjRedo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.allow_cross_workspace()
 		--: returns(OfJjRedo)
@@ -8381,7 +8381,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjRedo)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjRedo)
@@ -8398,7 +8398,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjRedo)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjRedo)
@@ -8420,7 +8420,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjRedo)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -8430,7 +8430,7 @@ do
 	M.redo = command
 end
 
---: OfJjResolve = { is = "jj resolve", words = List(String), places = List(Place) }
+--: OfJjResolve = { is = "jj resolve", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjResolve, words.Argument)
 do
 	local command = {}
@@ -8438,19 +8438,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjResolve)
-		return { is = "jj resolve", words = list, places = places }
+		return { is = "jj resolve", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjResolve))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "resolve" }, list)
+		return words.create_call("jj", { "resolve" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjResolve)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8460,12 +8460,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjResolve)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjResolve)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.list()
 		--: returns(OfJjResolve)
@@ -8474,7 +8474,7 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfJjResolve)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjResolve)
@@ -8483,7 +8483,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjResolve)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjResolve)
@@ -8500,7 +8500,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjResolve)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjResolve)
@@ -8522,7 +8522,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjResolve)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -8532,7 +8532,7 @@ do
 	M.resolve = command
 end
 
---: OfJjRestore = { is = "jj restore", words = List(String), places = List(Place) }
+--: OfJjRestore = { is = "jj restore", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjRestore, words.Argument)
 do
 	local command = {}
@@ -8540,19 +8540,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjRestore)
-		return { is = "jj restore", words = list, places = places }
+		return { is = "jj restore", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjRestore))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "restore" }, list)
+		return words.create_call("jj", { "restore" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjRestore)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8562,22 +8562,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjRestore)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.from(value)
 		--: is(value, String)
 		--: returns(OfJjRestore)
-		return made({ "--from", words.text(value) }, {  })
+		return made({ "--from", words.checked_text(value) }, {  })
 	end
 	function command.into(value)
 		--: is(value, String)
 		--: returns(OfJjRestore)
-		return made({ "--into", words.text(value) }, {  })
+		return made({ "--into", words.checked_text(value) }, {  })
 	end
 	function command.changes_in(value)
 		--: is(value, String)
 		--: returns(OfJjRestore)
-		return made({ "--changes-in", words.text(value) }, {  })
+		return made({ "--changes-in", words.checked_text(value) }, {  })
 	end
 	function command.interactive()
 		--: returns(OfJjRestore)
@@ -8586,7 +8586,7 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfJjRestore)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.restore_descendants()
 		--: returns(OfJjRestore)
@@ -8599,7 +8599,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjRestore)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjRestore)
@@ -8616,7 +8616,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjRestore)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjRestore)
@@ -8638,7 +8638,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjRestore)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -8648,7 +8648,7 @@ do
 	M.restore = command
 end
 
---: OfJjRevert = { is = "jj revert", words = List(String), places = List(Place) }
+--: OfJjRevert = { is = "jj revert", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjRevert, words.Argument)
 do
 	local command = {}
@@ -8656,19 +8656,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjRevert)
-		return { is = "jj revert", words = list, places = places }
+		return { is = "jj revert", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjRevert))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "revert" }, list)
+		return words.create_call("jj", { "revert" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjRevert)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8678,7 +8678,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjRevert)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision()
 		--: returns(OfJjRevert)
@@ -8687,22 +8687,22 @@ do
 	function command.revision_(value)
 		--: is(value, String)
 		--: returns(OfJjRevert)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.onto(value)
 		--: is(value, String)
 		--: returns(OfJjRevert)
-		return made({ "--onto", words.text(value) }, {  })
+		return made({ "--onto", words.checked_text(value) }, {  })
 	end
 	function command.insert_after(value)
 		--: is(value, String)
 		--: returns(OfJjRevert)
-		return made({ "--insert-after", words.text(value) }, {  })
+		return made({ "--insert-after", words.checked_text(value) }, {  })
 	end
 	function command.insert_before(value)
 		--: is(value, String)
 		--: returns(OfJjRevert)
-		return made({ "--insert-before", words.text(value) }, {  })
+		return made({ "--insert-before", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjRevert)
@@ -8711,7 +8711,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjRevert)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjRevert)
@@ -8728,7 +8728,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjRevert)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjRevert)
@@ -8750,7 +8750,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjRevert)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -8760,7 +8760,7 @@ do
 	M.revert = command
 end
 
---: OfJjRoot = { is = "jj root", words = List(String), places = List(Place) }
+--: OfJjRoot = { is = "jj root", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjRoot, words.Argument)
 do
 	local command = {}
@@ -8768,19 +8768,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjRoot)
-		return { is = "jj root", words = list, places = places }
+		return { is = "jj root", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjRoot))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "root" }, list)
+		return words.create_call("jj", { "root" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjRoot)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8790,7 +8790,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjRoot)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjRoot)
@@ -8799,7 +8799,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjRoot)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjRoot)
@@ -8816,7 +8816,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjRoot)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjRoot)
@@ -8838,7 +8838,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjRoot)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -8848,7 +8848,7 @@ do
 	M.root = command
 end
 
---: OfJjRun = { is = "jj run", words = List(String), places = List(Place) }
+--: OfJjRun = { is = "jj run", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjRun, words.Argument)
 do
 	local command = {}
@@ -8856,19 +8856,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjRun)
-		return { is = "jj run", words = list, places = places }
+		return { is = "jj run", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjRun))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "run" }, list)
+		return words.create_call("jj", { "run" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjRun)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8878,17 +8878,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjRun)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjRun)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.jobs(value)
 		--: is(value, String)
 		--: returns(OfJjRun)
-		return made({ "--jobs", words.text(value) }, {  })
+		return made({ "--jobs", words.checked_text(value) }, {  })
 	end
 	function command.root()
 		--: returns(OfJjRun)
@@ -8917,7 +8917,7 @@ do
 	function command.sparse_patterns(value)
 		--: is(value, String)
 		--: returns(OfJjRun)
-		return made({ "--sparse-patterns", words.text(value) }, {  })
+		return made({ "--sparse-patterns", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjRun)
@@ -8926,7 +8926,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjRun)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjRun)
@@ -8943,7 +8943,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjRun)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjRun)
@@ -8965,7 +8965,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjRun)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -8975,7 +8975,7 @@ do
 	M.run = command
 end
 
---: OfJjShow = { is = "jj show", words = List(String), places = List(Place) }
+--: OfJjShow = { is = "jj show", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjShow, words.Argument)
 do
 	local command = {}
@@ -8983,19 +8983,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjShow)
-		return { is = "jj show", words = list, places = places }
+		return { is = "jj show", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjShow))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "show" }, list)
+		return words.create_call("jj", { "show" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjShow)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9005,7 +9005,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjShow)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.reversed()
 		--: returns(OfJjShow)
@@ -9014,7 +9014,7 @@ do
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfJjShow)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjShow)
@@ -9039,7 +9039,7 @@ do
 	function command.e(value)
 		--: is(value, String)
 		--: returns(OfJjShow)
-		return made({ "-e" .. words.text(value) }, {  })
+		return made({ "-e" .. words.checked_text(value) }, {  })
 	end
 	function command.git()
 		--: returns(OfJjShow)
@@ -9052,12 +9052,12 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfJjShow)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.context(value)
 		--: is(value, String)
 		--: returns(OfJjShow)
-		return made({ "--context", words.text(value) }, {  })
+		return made({ "--context", words.checked_text(value) }, {  })
 	end
 	function command.ignore_all_space()
 		--: returns(OfJjShow)
@@ -9074,7 +9074,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjShow)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjShow)
@@ -9091,7 +9091,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjShow)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjShow)
@@ -9113,7 +9113,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjShow)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -9123,7 +9123,7 @@ do
 	M.show = command
 end
 
---: OfJjSign = { is = "jj sign", words = List(String), places = List(Place) }
+--: OfJjSign = { is = "jj sign", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjSign, words.Argument)
 do
 	local command = {}
@@ -9131,19 +9131,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjSign)
-		return { is = "jj sign", words = list, places = places }
+		return { is = "jj sign", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjSign))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "sign" }, list)
+		return words.create_call("jj", { "sign" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjSign)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9153,17 +9153,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjSign)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjSign)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.key(value)
 		--: is(value, String)
 		--: returns(OfJjSign)
-		return made({ "--key", words.text(value) }, {  })
+		return made({ "--key", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjSign)
@@ -9172,7 +9172,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjSign)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjSign)
@@ -9189,7 +9189,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjSign)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjSign)
@@ -9211,7 +9211,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjSign)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -9221,7 +9221,7 @@ do
 	M.sign = command
 end
 
---: OfJjSimplifyParents = { is = "jj simplify-parents", words = List(String), places = List(Place) }
+--: OfJjSimplifyParents = { is = "jj simplify-parents", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjSimplifyParents, words.Argument)
 do
 	local command = {}
@@ -9229,19 +9229,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjSimplifyParents)
-		return { is = "jj simplify-parents", words = list, places = places }
+		return { is = "jj simplify-parents", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjSimplifyParents))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "simplify-parents" }, list)
+		return words.create_call("jj", { "simplify-parents" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjSimplifyParents)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9251,17 +9251,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjSimplifyParents)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.source(value)
 		--: is(value, String)
 		--: returns(OfJjSimplifyParents)
-		return made({ "--source", words.text(value) }, {  })
+		return made({ "--source", words.checked_text(value) }, {  })
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjSimplifyParents)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjSimplifyParents)
@@ -9270,7 +9270,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjSimplifyParents)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjSimplifyParents)
@@ -9287,7 +9287,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjSimplifyParents)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjSimplifyParents)
@@ -9309,7 +9309,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjSimplifyParents)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -9319,7 +9319,7 @@ do
 	M.simplify_parents = command
 end
 
---: OfJjSparse = { is = "jj sparse", words = List(String), places = List(Place) }
+--: OfJjSparse = { is = "jj sparse", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjSparse, words.Argument)
 do
 	local command = {}
@@ -9327,19 +9327,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjSparse)
-		return { is = "jj sparse", words = list, places = places }
+		return { is = "jj sparse", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjSparse))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "sparse" }, list)
+		return words.create_call("jj", { "sparse" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjSparse)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9349,7 +9349,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjSparse)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjSparse)
@@ -9358,7 +9358,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjSparse)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjSparse)
@@ -9375,7 +9375,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjSparse)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjSparse)
@@ -9397,7 +9397,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjSparse)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -9407,7 +9407,7 @@ do
 	M.sparse = command
 end
 
---: OfJjSparseEdit = { is = "jj sparse edit", words = List(String), places = List(Place) }
+--: OfJjSparseEdit = { is = "jj sparse edit", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjSparseEdit, words.Argument)
 do
 	local command = {}
@@ -9415,19 +9415,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjSparseEdit)
-		return { is = "jj sparse edit", words = list, places = places }
+		return { is = "jj sparse edit", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjSparseEdit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "sparse", "edit" }, list)
+		return words.create_call("jj", { "sparse", "edit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjSparseEdit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9437,7 +9437,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjSparseEdit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjSparseEdit)
@@ -9446,7 +9446,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjSparseEdit)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjSparseEdit)
@@ -9463,7 +9463,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjSparseEdit)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjSparseEdit)
@@ -9485,7 +9485,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjSparseEdit)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -9495,7 +9495,7 @@ do
 	M.sparse_edit = command
 end
 
---: OfJjSparseList = { is = "jj sparse list", words = List(String), places = List(Place) }
+--: OfJjSparseList = { is = "jj sparse list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjSparseList, words.Argument)
 do
 	local command = {}
@@ -9503,19 +9503,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjSparseList)
-		return { is = "jj sparse list", words = list, places = places }
+		return { is = "jj sparse list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjSparseList))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "sparse", "list" }, list)
+		return words.create_call("jj", { "sparse", "list" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjSparseList)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9525,7 +9525,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjSparseList)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjSparseList)
@@ -9534,7 +9534,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjSparseList)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjSparseList)
@@ -9551,7 +9551,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjSparseList)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjSparseList)
@@ -9573,7 +9573,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjSparseList)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -9583,7 +9583,7 @@ do
 	M.sparse_list = command
 end
 
---: OfJjSparseReset = { is = "jj sparse reset", words = List(String), places = List(Place) }
+--: OfJjSparseReset = { is = "jj sparse reset", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjSparseReset, words.Argument)
 do
 	local command = {}
@@ -9591,19 +9591,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjSparseReset)
-		return { is = "jj sparse reset", words = list, places = places }
+		return { is = "jj sparse reset", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjSparseReset))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "sparse", "reset" }, list)
+		return words.create_call("jj", { "sparse", "reset" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjSparseReset)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9613,7 +9613,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjSparseReset)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjSparseReset)
@@ -9622,7 +9622,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjSparseReset)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjSparseReset)
@@ -9639,7 +9639,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjSparseReset)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjSparseReset)
@@ -9661,7 +9661,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjSparseReset)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -9671,7 +9671,7 @@ do
 	M.sparse_reset = command
 end
 
---: OfJjSparseSet = { is = "jj sparse set", words = List(String), places = List(Place) }
+--: OfJjSparseSet = { is = "jj sparse set", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjSparseSet, words.Argument)
 do
 	local command = {}
@@ -9679,19 +9679,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjSparseSet)
-		return { is = "jj sparse set", words = list, places = places }
+		return { is = "jj sparse set", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjSparseSet))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "sparse", "set" }, list)
+		return words.create_call("jj", { "sparse", "set" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjSparseSet)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9701,17 +9701,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjSparseSet)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.add(value)
 		--: is(value, String)
 		--: returns(OfJjSparseSet)
-		return made({ "--add", words.text(value) }, {  })
+		return made({ "--add", words.checked_text(value) }, {  })
 	end
 	function command.remove(value)
 		--: is(value, String)
 		--: returns(OfJjSparseSet)
-		return made({ "--remove", words.text(value) }, {  })
+		return made({ "--remove", words.checked_text(value) }, {  })
 	end
 	function command.clear()
 		--: returns(OfJjSparseSet)
@@ -9724,7 +9724,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjSparseSet)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjSparseSet)
@@ -9741,7 +9741,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjSparseSet)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjSparseSet)
@@ -9763,7 +9763,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjSparseSet)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -9773,7 +9773,7 @@ do
 	M.sparse_set = command
 end
 
---: OfJjSplit = { is = "jj split", words = List(String), places = List(Place) }
+--: OfJjSplit = { is = "jj split", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjSplit, words.Argument)
 do
 	local command = {}
@@ -9781,19 +9781,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjSplit)
-		return { is = "jj split", words = list, places = places }
+		return { is = "jj split", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjSplit))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "split" }, list)
+		return words.create_call("jj", { "split" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjSplit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9803,7 +9803,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjSplit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.interactive()
 		--: returns(OfJjSplit)
@@ -9812,32 +9812,32 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfJjSplit)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjSplit)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.onto(value)
 		--: is(value, String)
 		--: returns(OfJjSplit)
-		return made({ "--onto", words.text(value) }, {  })
+		return made({ "--onto", words.checked_text(value) }, {  })
 	end
 	function command.insert_after(value)
 		--: is(value, String)
 		--: returns(OfJjSplit)
-		return made({ "--insert-after", words.text(value) }, {  })
+		return made({ "--insert-after", words.checked_text(value) }, {  })
 	end
 	function command.insert_before(value)
 		--: is(value, String)
 		--: returns(OfJjSplit)
-		return made({ "--insert-before", words.text(value) }, {  })
+		return made({ "--insert-before", words.checked_text(value) }, {  })
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfJjSplit)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.editor()
 		--: returns(OfJjSplit)
@@ -9854,7 +9854,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjSplit)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjSplit)
@@ -9871,7 +9871,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjSplit)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjSplit)
@@ -9893,7 +9893,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjSplit)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -9903,7 +9903,7 @@ do
 	M.split = command
 end
 
---: OfJjSquash = { is = "jj squash", words = List(String), places = List(Place) }
+--: OfJjSquash = { is = "jj squash", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjSquash, words.Argument)
 do
 	local command = {}
@@ -9911,19 +9911,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjSquash)
-		return { is = "jj squash", words = list, places = places }
+		return { is = "jj squash", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjSquash))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "squash" }, list)
+		return words.create_call("jj", { "squash" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjSquash)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9933,42 +9933,42 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjSquash)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjSquash)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.from(value)
 		--: is(value, String)
 		--: returns(OfJjSquash)
-		return made({ "--from", words.text(value) }, {  })
+		return made({ "--from", words.checked_text(value) }, {  })
 	end
 	function command.into(value)
 		--: is(value, String)
 		--: returns(OfJjSquash)
-		return made({ "--into", words.text(value) }, {  })
+		return made({ "--into", words.checked_text(value) }, {  })
 	end
 	function command.onto(value)
 		--: is(value, String)
 		--: returns(OfJjSquash)
-		return made({ "--onto", words.text(value) }, {  })
+		return made({ "--onto", words.checked_text(value) }, {  })
 	end
 	function command.insert_after(value)
 		--: is(value, String)
 		--: returns(OfJjSquash)
-		return made({ "--insert-after", words.text(value) }, {  })
+		return made({ "--insert-after", words.checked_text(value) }, {  })
 	end
 	function command.insert_before(value)
 		--: is(value, String)
 		--: returns(OfJjSquash)
-		return made({ "--insert-before", words.text(value) }, {  })
+		return made({ "--insert-before", words.checked_text(value) }, {  })
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfJjSquash)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.use_destination_message()
 		--: returns(OfJjSquash)
@@ -9985,7 +9985,7 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfJjSquash)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.keep_emptied()
 		--: returns(OfJjSquash)
@@ -9998,7 +9998,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjSquash)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjSquash)
@@ -10015,7 +10015,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjSquash)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjSquash)
@@ -10037,7 +10037,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjSquash)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -10047,7 +10047,7 @@ do
 	M.squash = command
 end
 
---: OfJjStatus = { is = "jj status", words = List(String), places = List(Place) }
+--: OfJjStatus = { is = "jj status", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjStatus, words.Argument)
 do
 	local command = {}
@@ -10055,19 +10055,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjStatus)
-		return { is = "jj status", words = list, places = places }
+		return { is = "jj status", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjStatus))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "status" }, list)
+		return words.create_call("jj", { "status" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjStatus)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -10077,7 +10077,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjStatus)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjStatus)
@@ -10086,7 +10086,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjStatus)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjStatus)
@@ -10103,7 +10103,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjStatus)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjStatus)
@@ -10125,7 +10125,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjStatus)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -10135,7 +10135,7 @@ do
 	M.status = command
 end
 
---: OfJjTag = { is = "jj tag", words = List(String), places = List(Place) }
+--: OfJjTag = { is = "jj tag", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjTag, words.Argument)
 do
 	local command = {}
@@ -10143,19 +10143,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjTag)
-		return { is = "jj tag", words = list, places = places }
+		return { is = "jj tag", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjTag))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "tag" }, list)
+		return words.create_call("jj", { "tag" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjTag)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -10165,7 +10165,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjTag)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjTag)
@@ -10174,7 +10174,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjTag)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjTag)
@@ -10191,7 +10191,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjTag)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjTag)
@@ -10213,7 +10213,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjTag)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -10223,7 +10223,7 @@ do
 	M.tag = command
 end
 
---: OfJjTagDelete = { is = "jj tag delete", words = List(String), places = List(Place) }
+--: OfJjTagDelete = { is = "jj tag delete", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjTagDelete, words.Argument)
 do
 	local command = {}
@@ -10231,19 +10231,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjTagDelete)
-		return { is = "jj tag delete", words = list, places = places }
+		return { is = "jj tag delete", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjTagDelete))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "tag", "delete" }, list)
+		return words.create_call("jj", { "tag", "delete" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjTagDelete)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -10253,7 +10253,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjTagDelete)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjTagDelete)
@@ -10262,7 +10262,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjTagDelete)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjTagDelete)
@@ -10279,7 +10279,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjTagDelete)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjTagDelete)
@@ -10301,7 +10301,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjTagDelete)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -10311,7 +10311,7 @@ do
 	M.tag_delete = command
 end
 
---: OfJjTagList = { is = "jj tag list", words = List(String), places = List(Place) }
+--: OfJjTagList = { is = "jj tag list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjTagList, words.Argument)
 do
 	local command = {}
@@ -10319,19 +10319,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjTagList)
-		return { is = "jj tag list", words = list, places = places }
+		return { is = "jj tag list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjTagList))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "tag", "list" }, list)
+		return words.create_call("jj", { "tag", "list" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjTagList)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -10341,7 +10341,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjTagList)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all_remotes()
 		--: returns(OfJjTagList)
@@ -10350,7 +10350,7 @@ do
 	function command.remote(value)
 		--: is(value, String)
 		--: returns(OfJjTagList)
-		return made({ "--remote", words.text(value) }, {  })
+		return made({ "--remote", words.checked_text(value) }, {  })
 	end
 	function command.tracked()
 		--: returns(OfJjTagList)
@@ -10363,12 +10363,12 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjTagList)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfJjTagList)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.sort(value)
 		--: is(value, OneOf("name", "name-", "author-name", "author-name-", "author-email", "author-email-", "author-date", "author-date-", "committer-name", "committer-name-", "committer-email", "committer-email-", "committer-date", "committer-date-"))
@@ -10382,7 +10382,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjTagList)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjTagList)
@@ -10399,7 +10399,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjTagList)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjTagList)
@@ -10421,7 +10421,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjTagList)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -10431,7 +10431,7 @@ do
 	M.tag_list = command
 end
 
---: OfJjTagSet = { is = "jj tag set", words = List(String), places = List(Place) }
+--: OfJjTagSet = { is = "jj tag set", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjTagSet, words.Argument)
 do
 	local command = {}
@@ -10439,19 +10439,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjTagSet)
-		return { is = "jj tag set", words = list, places = places }
+		return { is = "jj tag set", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjTagSet))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "tag", "set" }, list)
+		return words.create_call("jj", { "tag", "set" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjTagSet)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -10461,12 +10461,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjTagSet)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjTagSet)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.allow_move()
 		--: returns(OfJjTagSet)
@@ -10479,7 +10479,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjTagSet)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjTagSet)
@@ -10496,7 +10496,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjTagSet)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjTagSet)
@@ -10518,7 +10518,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjTagSet)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -10528,7 +10528,7 @@ do
 	M.tag_set = command
 end
 
---: OfJjTagTrack = { is = "jj tag track", words = List(String), places = List(Place) }
+--: OfJjTagTrack = { is = "jj tag track", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjTagTrack, words.Argument)
 do
 	local command = {}
@@ -10536,19 +10536,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjTagTrack)
-		return { is = "jj tag track", words = list, places = places }
+		return { is = "jj tag track", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjTagTrack))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "tag", "track" }, list)
+		return words.create_call("jj", { "tag", "track" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjTagTrack)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -10558,12 +10558,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjTagTrack)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.remote(value)
 		--: is(value, String)
 		--: returns(OfJjTagTrack)
-		return made({ "--remote", words.text(value) }, {  })
+		return made({ "--remote", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjTagTrack)
@@ -10572,7 +10572,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjTagTrack)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjTagTrack)
@@ -10589,7 +10589,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjTagTrack)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjTagTrack)
@@ -10611,7 +10611,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjTagTrack)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -10621,7 +10621,7 @@ do
 	M.tag_track = command
 end
 
---: OfJjTagUntrack = { is = "jj tag untrack", words = List(String), places = List(Place) }
+--: OfJjTagUntrack = { is = "jj tag untrack", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjTagUntrack, words.Argument)
 do
 	local command = {}
@@ -10629,19 +10629,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjTagUntrack)
-		return { is = "jj tag untrack", words = list, places = places }
+		return { is = "jj tag untrack", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjTagUntrack))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "tag", "untrack" }, list)
+		return words.create_call("jj", { "tag", "untrack" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjTagUntrack)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -10651,12 +10651,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjTagUntrack)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.remote(value)
 		--: is(value, String)
 		--: returns(OfJjTagUntrack)
-		return made({ "--remote", words.text(value) }, {  })
+		return made({ "--remote", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjTagUntrack)
@@ -10665,7 +10665,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjTagUntrack)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjTagUntrack)
@@ -10682,7 +10682,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjTagUntrack)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjTagUntrack)
@@ -10704,7 +10704,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjTagUntrack)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -10714,7 +10714,7 @@ do
 	M.tag_untrack = command
 end
 
---: OfJjUndo = { is = "jj undo", words = List(String), places = List(Place) }
+--: OfJjUndo = { is = "jj undo", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUndo, words.Argument)
 do
 	local command = {}
@@ -10722,19 +10722,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUndo)
-		return { is = "jj undo", words = list, places = places }
+		return { is = "jj undo", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUndo))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "undo" }, list)
+		return words.create_call("jj", { "undo" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjUndo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -10744,7 +10744,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjUndo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.allow_cross_workspace()
 		--: returns(OfJjUndo)
@@ -10757,7 +10757,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjUndo)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjUndo)
@@ -10774,7 +10774,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjUndo)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjUndo)
@@ -10796,7 +10796,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjUndo)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -10806,7 +10806,7 @@ do
 	M.undo = command
 end
 
---: OfJjUnsign = { is = "jj unsign", words = List(String), places = List(Place) }
+--: OfJjUnsign = { is = "jj unsign", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUnsign, words.Argument)
 do
 	local command = {}
@@ -10814,19 +10814,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUnsign)
-		return { is = "jj unsign", words = list, places = places }
+		return { is = "jj unsign", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUnsign))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "unsign" }, list)
+		return words.create_call("jj", { "unsign" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjUnsign)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -10836,12 +10836,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjUnsign)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjUnsign)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjUnsign)
@@ -10850,7 +10850,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjUnsign)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjUnsign)
@@ -10867,7 +10867,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjUnsign)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjUnsign)
@@ -10889,7 +10889,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjUnsign)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -10899,7 +10899,7 @@ do
 	M.unsign = command
 end
 
---: OfJjUtil = { is = "jj util", words = List(String), places = List(Place) }
+--: OfJjUtil = { is = "jj util", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtil, words.Argument)
 do
 	local command = {}
@@ -10907,19 +10907,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtil)
-		return { is = "jj util", words = list, places = places }
+		return { is = "jj util", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtil))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "util" }, list)
+		return words.create_call("jj", { "util" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjUtil)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -10929,7 +10929,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjUtil)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjUtil)
@@ -10938,7 +10938,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjUtil)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjUtil)
@@ -10955,7 +10955,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjUtil)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjUtil)
@@ -10977,7 +10977,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjUtil)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -10987,7 +10987,7 @@ do
 	M.util = command
 end
 
---: OfJjUtilBackend = { is = "jj util backend", words = List(String), places = List(Place) }
+--: OfJjUtilBackend = { is = "jj util backend", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilBackend, words.Argument)
 do
 	local command = {}
@@ -10995,19 +10995,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilBackend)
-		return { is = "jj util backend", words = list, places = places }
+		return { is = "jj util backend", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilBackend))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "util", "backend" }, list)
+		return words.create_call("jj", { "util", "backend" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjUtilBackend)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11017,7 +11017,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjUtilBackend)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjUtilBackend)
@@ -11026,7 +11026,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjUtilBackend)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjUtilBackend)
@@ -11043,7 +11043,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjUtilBackend)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjUtilBackend)
@@ -11065,7 +11065,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjUtilBackend)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -11075,7 +11075,7 @@ do
 	M.util_backend = command
 end
 
---: OfJjUtilBackendName = { is = "jj util backend name", words = List(String), places = List(Place) }
+--: OfJjUtilBackendName = { is = "jj util backend name", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilBackendName, words.Argument)
 do
 	local command = {}
@@ -11083,19 +11083,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilBackendName)
-		return { is = "jj util backend name", words = list, places = places }
+		return { is = "jj util backend name", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilBackendName))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "util", "backend", "name" }, list)
+		return words.create_call("jj", { "util", "backend", "name" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjUtilBackendName)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11105,7 +11105,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjUtilBackendName)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjUtilBackendName)
@@ -11114,7 +11114,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjUtilBackendName)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjUtilBackendName)
@@ -11131,7 +11131,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjUtilBackendName)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjUtilBackendName)
@@ -11153,7 +11153,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjUtilBackendName)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -11163,7 +11163,7 @@ do
 	M.util_backend_name = command
 end
 
---: OfJjUtilCompletion = { is = "jj util completion", words = List(String), places = List(Place) }
+--: OfJjUtilCompletion = { is = "jj util completion", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilCompletion, words.Argument)
 do
 	local command = {}
@@ -11171,19 +11171,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilCompletion)
-		return { is = "jj util completion", words = list, places = places }
+		return { is = "jj util completion", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilCompletion))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "util", "completion" }, list)
+		return words.create_call("jj", { "util", "completion" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjUtilCompletion)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11193,7 +11193,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjUtilCompletion)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjUtilCompletion)
@@ -11202,7 +11202,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjUtilCompletion)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjUtilCompletion)
@@ -11219,7 +11219,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjUtilCompletion)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjUtilCompletion)
@@ -11241,7 +11241,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjUtilCompletion)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -11251,7 +11251,7 @@ do
 	M.util_completion = command
 end
 
---: OfJjUtilConfigSchema = { is = "jj util config-schema", words = List(String), places = List(Place) }
+--: OfJjUtilConfigSchema = { is = "jj util config-schema", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilConfigSchema, words.Argument)
 do
 	local command = {}
@@ -11259,19 +11259,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilConfigSchema)
-		return { is = "jj util config-schema", words = list, places = places }
+		return { is = "jj util config-schema", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilConfigSchema))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "util", "config-schema" }, list)
+		return words.create_call("jj", { "util", "config-schema" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjUtilConfigSchema)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11281,7 +11281,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjUtilConfigSchema)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjUtilConfigSchema)
@@ -11290,7 +11290,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjUtilConfigSchema)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjUtilConfigSchema)
@@ -11307,7 +11307,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjUtilConfigSchema)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjUtilConfigSchema)
@@ -11329,7 +11329,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjUtilConfigSchema)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -11339,7 +11339,7 @@ do
 	M.util_config_schema = command
 end
 
---: OfJjUtilDiff = { is = "jj util diff", words = List(String), places = List(Place) }
+--: OfJjUtilDiff = { is = "jj util diff", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilDiff, words.Argument)
 do
 	local command = {}
@@ -11347,19 +11347,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilDiff)
-		return { is = "jj util diff", words = list, places = places }
+		return { is = "jj util diff", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilDiff))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "util", "diff" }, list)
+		return words.create_call("jj", { "util", "diff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjUtilDiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11369,7 +11369,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjUtilDiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjUtilDiff)
@@ -11386,12 +11386,12 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfJjUtilDiff)
-		return made({ "--tool", words.text(value) }, {  })
+		return made({ "--tool", words.checked_text(value) }, {  })
 	end
 	function command.context(value)
 		--: is(value, String)
 		--: returns(OfJjUtilDiff)
-		return made({ "--context", words.text(value) }, {  })
+		return made({ "--context", words.checked_text(value) }, {  })
 	end
 	function command.ignore_all_space()
 		--: returns(OfJjUtilDiff)
@@ -11404,7 +11404,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjUtilDiff)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjUtilDiff)
@@ -11421,7 +11421,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjUtilDiff)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjUtilDiff)
@@ -11443,7 +11443,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjUtilDiff)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -11453,7 +11453,7 @@ do
 	M.util_diff = command
 end
 
---: OfJjUtilExec = { is = "jj util exec", words = List(String), places = List(Place) }
+--: OfJjUtilExec = { is = "jj util exec", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilExec, words.Argument)
 do
 	local command = {}
@@ -11461,19 +11461,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilExec)
-		return { is = "jj util exec", words = list, places = places }
+		return { is = "jj util exec", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilExec))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "util", "exec" }, list)
+		return words.create_call("jj", { "util", "exec" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjUtilExec)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11483,7 +11483,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjUtilExec)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjUtilExec)
@@ -11492,7 +11492,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjUtilExec)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjUtilExec)
@@ -11509,7 +11509,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjUtilExec)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjUtilExec)
@@ -11531,7 +11531,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjUtilExec)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -11541,7 +11541,7 @@ do
 	M.util_exec = command
 end
 
---: OfJjUtilGc = { is = "jj util gc", words = List(String), places = List(Place) }
+--: OfJjUtilGc = { is = "jj util gc", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilGc, words.Argument)
 do
 	local command = {}
@@ -11549,19 +11549,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilGc)
-		return { is = "jj util gc", words = list, places = places }
+		return { is = "jj util gc", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilGc))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "util", "gc" }, list)
+		return words.create_call("jj", { "util", "gc" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjUtilGc)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11571,12 +11571,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjUtilGc)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.expire(value)
 		--: is(value, String)
 		--: returns(OfJjUtilGc)
-		return made({ "--expire", words.text(value) }, {  })
+		return made({ "--expire", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjUtilGc)
@@ -11585,7 +11585,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjUtilGc)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjUtilGc)
@@ -11602,7 +11602,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjUtilGc)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjUtilGc)
@@ -11624,7 +11624,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjUtilGc)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -11634,7 +11634,7 @@ do
 	M.util_gc = command
 end
 
---: OfJjUtilInstallManPages = { is = "jj util install-man-pages", words = List(String), places = List(Place) }
+--: OfJjUtilInstallManPages = { is = "jj util install-man-pages", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilInstallManPages, words.Argument)
 do
 	local command = {}
@@ -11642,19 +11642,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilInstallManPages)
-		return { is = "jj util install-man-pages", words = list, places = places }
+		return { is = "jj util install-man-pages", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilInstallManPages))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "util", "install-man-pages" }, list)
+		return words.create_call("jj", { "util", "install-man-pages" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjUtilInstallManPages)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11664,7 +11664,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjUtilInstallManPages)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjUtilInstallManPages)
@@ -11673,7 +11673,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjUtilInstallManPages)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjUtilInstallManPages)
@@ -11690,7 +11690,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjUtilInstallManPages)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjUtilInstallManPages)
@@ -11712,7 +11712,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjUtilInstallManPages)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -11722,7 +11722,7 @@ do
 	M.util_install_man_pages = command
 end
 
---: OfJjUtilMarkdownHelp = { is = "jj util markdown-help", words = List(String), places = List(Place) }
+--: OfJjUtilMarkdownHelp = { is = "jj util markdown-help", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilMarkdownHelp, words.Argument)
 do
 	local command = {}
@@ -11730,19 +11730,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilMarkdownHelp)
-		return { is = "jj util markdown-help", words = list, places = places }
+		return { is = "jj util markdown-help", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilMarkdownHelp))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "util", "markdown-help" }, list)
+		return words.create_call("jj", { "util", "markdown-help" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjUtilMarkdownHelp)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11752,7 +11752,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjUtilMarkdownHelp)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjUtilMarkdownHelp)
@@ -11761,7 +11761,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjUtilMarkdownHelp)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjUtilMarkdownHelp)
@@ -11778,7 +11778,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjUtilMarkdownHelp)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjUtilMarkdownHelp)
@@ -11800,7 +11800,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjUtilMarkdownHelp)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -11810,7 +11810,7 @@ do
 	M.util_markdown_help = command
 end
 
---: OfJjUtilSnapshot = { is = "jj util snapshot", words = List(String), places = List(Place) }
+--: OfJjUtilSnapshot = { is = "jj util snapshot", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilSnapshot, words.Argument)
 do
 	local command = {}
@@ -11818,19 +11818,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilSnapshot)
-		return { is = "jj util snapshot", words = list, places = places }
+		return { is = "jj util snapshot", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilSnapshot))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "util", "snapshot" }, list)
+		return words.create_call("jj", { "util", "snapshot" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjUtilSnapshot)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11840,7 +11840,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjUtilSnapshot)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjUtilSnapshot)
@@ -11849,7 +11849,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjUtilSnapshot)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjUtilSnapshot)
@@ -11866,7 +11866,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjUtilSnapshot)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjUtilSnapshot)
@@ -11888,7 +11888,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjUtilSnapshot)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -11898,7 +11898,7 @@ do
 	M.util_snapshot = command
 end
 
---: OfJjUtilSnapshotFi = { is = "jj util snapshot fi", words = List(String), places = List(Place) }
+--: OfJjUtilSnapshotFi = { is = "jj util snapshot fi", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjUtilSnapshotFi, words.Argument)
 do
 	local command = {}
@@ -11906,19 +11906,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjUtilSnapshotFi)
-		return { is = "jj util snapshot fi", words = list, places = places }
+		return { is = "jj util snapshot fi", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjUtilSnapshotFi))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "util", "snapshot", "fi" }, list)
+		return words.create_call("jj", { "util", "snapshot", "fi" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjUtilSnapshotFi)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11928,17 +11928,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjUtilSnapshotFi)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.r(value)
 		--: is(value, String)
 		--: returns(OfJjUtilSnapshotFi)
-		return made({ "-r" .. words.text(value) }, {  })
+		return made({ "-r" .. words.checked_text(value) }, {  })
 	end
 	function command.o(value)
 		--: is(value, String)
 		--: returns(OfJjUtilSnapshotFi)
-		return made({ "-o" .. words.text(value) }, {  })
+		return made({ "-o" .. words.checked_text(value) }, {  })
 	end
 	function command.G()
 		--: returns(OfJjUtilSnapshotFi)
@@ -11947,17 +11947,17 @@ do
 	function command.n(value)
 		--: is(value, String)
 		--: returns(OfJjUtilSnapshotFi)
-		return made({ "-n", words.text(value) }, {  })
+		return made({ "-n", words.checked_text(value) }, {  })
 	end
 	function command.T(value)
 		--: is(value, String)
 		--: returns(OfJjUtilSnapshotFi)
-		return made({ "-T", words.text(value) }, {  })
+		return made({ "-T", words.checked_text(value) }, {  })
 	end
 	M.util_snapshot_fi = command
 end
 
---: OfJjVersion = { is = "jj version", words = List(String), places = List(Place) }
+--: OfJjVersion = { is = "jj version", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjVersion, words.Argument)
 do
 	local command = {}
@@ -11965,19 +11965,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjVersion)
-		return { is = "jj version", words = list, places = places }
+		return { is = "jj version", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjVersion))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "version" }, list)
+		return words.create_call("jj", { "version" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjVersion)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11987,7 +11987,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjVersion)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjVersion)
@@ -11996,7 +11996,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjVersion)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjVersion)
@@ -12013,7 +12013,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjVersion)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjVersion)
@@ -12035,7 +12035,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjVersion)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -12045,7 +12045,7 @@ do
 	M.version = command
 end
 
---: OfJjWorkspace = { is = "jj workspace", words = List(String), places = List(Place) }
+--: OfJjWorkspace = { is = "jj workspace", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjWorkspace, words.Argument)
 do
 	local command = {}
@@ -12053,19 +12053,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjWorkspace)
-		return { is = "jj workspace", words = list, places = places }
+		return { is = "jj workspace", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjWorkspace))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "workspace" }, list)
+		return words.create_call("jj", { "workspace" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspace)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12075,7 +12075,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspace)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjWorkspace)
@@ -12084,7 +12084,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspace)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjWorkspace)
@@ -12101,7 +12101,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspace)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjWorkspace)
@@ -12123,7 +12123,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspace)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -12133,7 +12133,7 @@ do
 	M.workspace = command
 end
 
---: OfJjWorkspaceAdd = { is = "jj workspace add", words = List(String), places = List(Place) }
+--: OfJjWorkspaceAdd = { is = "jj workspace add", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjWorkspaceAdd, words.Argument)
 do
 	local command = {}
@@ -12141,19 +12141,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjWorkspaceAdd)
-		return { is = "jj workspace add", words = list, places = places }
+		return { is = "jj workspace add", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjWorkspaceAdd))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "workspace", "add" }, list)
+		return words.create_call("jj", { "workspace", "add" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceAdd)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12163,22 +12163,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceAdd)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceAdd)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceAdd)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceAdd)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.colocate()
 		--: returns(OfJjWorkspaceAdd)
@@ -12191,7 +12191,7 @@ do
 	function command.sparse_patterns(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceAdd)
-		return made({ "--sparse-patterns", words.text(value) }, {  })
+		return made({ "--sparse-patterns", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjWorkspaceAdd)
@@ -12200,7 +12200,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceAdd)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjWorkspaceAdd)
@@ -12217,7 +12217,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceAdd)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjWorkspaceAdd)
@@ -12239,7 +12239,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceAdd)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -12249,7 +12249,7 @@ do
 	M.workspace_add = command
 end
 
---: OfJjWorkspaceForget = { is = "jj workspace forget", words = List(String), places = List(Place) }
+--: OfJjWorkspaceForget = { is = "jj workspace forget", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjWorkspaceForget, words.Argument)
 do
 	local command = {}
@@ -12257,19 +12257,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjWorkspaceForget)
-		return { is = "jj workspace forget", words = list, places = places }
+		return { is = "jj workspace forget", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjWorkspaceForget))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "workspace", "forget" }, list)
+		return words.create_call("jj", { "workspace", "forget" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceForget)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12279,7 +12279,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceForget)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjWorkspaceForget)
@@ -12288,7 +12288,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceForget)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjWorkspaceForget)
@@ -12305,7 +12305,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceForget)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjWorkspaceForget)
@@ -12327,7 +12327,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceForget)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -12337,7 +12337,7 @@ do
 	M.workspace_forget = command
 end
 
---: OfJjWorkspaceList = { is = "jj workspace list", words = List(String), places = List(Place) }
+--: OfJjWorkspaceList = { is = "jj workspace list", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjWorkspaceList, words.Argument)
 do
 	local command = {}
@@ -12345,19 +12345,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjWorkspaceList)
-		return { is = "jj workspace list", words = list, places = places }
+		return { is = "jj workspace list", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjWorkspaceList))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "workspace", "list" }, list)
+		return words.create_call("jj", { "workspace", "list" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceList)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12367,12 +12367,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceList)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.template(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceList)
-		return made({ "--template", words.text(value) }, {  })
+		return made({ "--template", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjWorkspaceList)
@@ -12381,7 +12381,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceList)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjWorkspaceList)
@@ -12398,7 +12398,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceList)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjWorkspaceList)
@@ -12420,7 +12420,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceList)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -12430,7 +12430,7 @@ do
 	M.workspace_list = command
 end
 
---: OfJjWorkspaceRemove = { is = "jj workspace remove", words = List(String), places = List(Place) }
+--: OfJjWorkspaceRemove = { is = "jj workspace remove", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjWorkspaceRemove, words.Argument)
 do
 	local command = {}
@@ -12438,19 +12438,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjWorkspaceRemove)
-		return { is = "jj workspace remove", words = list, places = places }
+		return { is = "jj workspace remove", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjWorkspaceRemove))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "workspace", "remove" }, list)
+		return words.create_call("jj", { "workspace", "remove" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceRemove)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12460,7 +12460,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceRemove)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjWorkspaceRemove)
@@ -12469,7 +12469,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceRemove)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjWorkspaceRemove)
@@ -12486,7 +12486,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceRemove)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjWorkspaceRemove)
@@ -12508,7 +12508,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceRemove)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -12518,7 +12518,7 @@ do
 	M.workspace_remove = command
 end
 
---: OfJjWorkspaceRename = { is = "jj workspace rename", words = List(String), places = List(Place) }
+--: OfJjWorkspaceRename = { is = "jj workspace rename", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjWorkspaceRename, words.Argument)
 do
 	local command = {}
@@ -12526,19 +12526,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjWorkspaceRename)
-		return { is = "jj workspace rename", words = list, places = places }
+		return { is = "jj workspace rename", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjWorkspaceRename))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "workspace", "rename" }, list)
+		return words.create_call("jj", { "workspace", "rename" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceRename)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12548,7 +12548,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceRename)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjWorkspaceRename)
@@ -12557,7 +12557,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceRename)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjWorkspaceRename)
@@ -12574,7 +12574,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceRename)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjWorkspaceRename)
@@ -12596,7 +12596,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceRename)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -12606,7 +12606,7 @@ do
 	M.workspace_rename = command
 end
 
---: OfJjWorkspaceRoot = { is = "jj workspace root", words = List(String), places = List(Place) }
+--: OfJjWorkspaceRoot = { is = "jj workspace root", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjWorkspaceRoot, words.Argument)
 do
 	local command = {}
@@ -12614,19 +12614,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjWorkspaceRoot)
-		return { is = "jj workspace root", words = list, places = places }
+		return { is = "jj workspace root", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjWorkspaceRoot))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "workspace", "root" }, list)
+		return words.create_call("jj", { "workspace", "root" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceRoot)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12636,12 +12636,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceRoot)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceRoot)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfJjWorkspaceRoot)
@@ -12650,7 +12650,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceRoot)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjWorkspaceRoot)
@@ -12667,7 +12667,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceRoot)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjWorkspaceRoot)
@@ -12689,7 +12689,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceRoot)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)
@@ -12699,7 +12699,7 @@ do
 	M.workspace_root = command
 end
 
---: OfJjWorkspaceUpdateStale = { is = "jj workspace update-stale", words = List(String), places = List(Place) }
+--: OfJjWorkspaceUpdateStale = { is = "jj workspace update-stale", words = List(String), required_path_capabilities = List(Place) }
 --: extends(OfJjWorkspaceUpdateStale, words.Argument)
 do
 	local command = {}
@@ -12707,19 +12707,19 @@ do
 		--: is(list, List(String))
 		--: is(places, List(Place))
 		--: returns(OfJjWorkspaceUpdateStale)
-		return { is = "jj workspace update-stale", words = list, places = places }
+		return { is = "jj workspace update-stale", words = list, required_path_capabilities = places }
 	end
 	function command.call(arguments)
 		--: is(arguments, List(OfJjWorkspaceUpdateStale))
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("jj", { "workspace", "update-stale" }, list)
+		return words.create_call("jj", { "workspace", "update-stale" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceUpdateStale)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12729,7 +12729,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceUpdateStale)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfJjWorkspaceUpdateStale)
@@ -12738,7 +12738,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceUpdateStale)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ignore_working_copy()
 		--: returns(OfJjWorkspaceUpdateStale)
@@ -12755,7 +12755,7 @@ do
 	function command.at_operation(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceUpdateStale)
-		return made({ "--at-operation", words.text(value) }, {  })
+		return made({ "--at-operation", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfJjWorkspaceUpdateStale)
@@ -12777,7 +12777,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfJjWorkspaceUpdateStale)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.config_file(value)
 		--: is(value, Place)

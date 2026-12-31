@@ -29,7 +29,7 @@ return function(kept, tools)
 	--: is(kept, kept_programs.KeptPrograms); is(tools, results.EventLoop)
 	local programs = {}
 	--: is(programs, Map(String, KeptProgram))
-	kept.follow_programs({ started = function() end, interrupted = function() end, on_event = function(list)
+	kept.follow_programs({ on_started = function() end, on_interrupted = function() end, on_event = function(list)
 		programs = {}
 		for _, one in ipairs(list) do programs[one.kept_id] = one end
 	end })
@@ -76,7 +76,7 @@ return function(kept, tools)
 			local function go_on()
 				--: returns()
 				pausing[id] = nil
-				following = program.follow_happenings(heard, { started = function() end, interrupted = function() end, on_event = function(happening)
+				following = program.follow_happenings(heard, { on_started = function() end, on_interrupted = function() end, on_event = function(happening)
 					if happening.discriminator == "message" then
 						heard = happening.message_number
 						say(id, { is = "message", number = happening.message_number, from = happening.stands_from, by = happening.written_by, at = happening.told_at_unix_seconds }, happening.message_text)
@@ -130,7 +130,7 @@ return function(kept, tools)
 			-- Without a number, nobody could be answered.
 			if not asked or not id or not does then return end
 			if does == "follow list" then
-				running[id] = kept.follow_programs({ started = function() end, interrupted = function() end, on_event = function(list)
+				running[id] = kept.follow_programs({ on_started = function() end, on_interrupted = function() end, on_event = function(list)
 					local all = {}
 					--: is(all, List(json.Json))
 					for i, one in ipairs(list) do all[i] = described(one) end

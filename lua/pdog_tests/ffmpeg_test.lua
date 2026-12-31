@@ -19,11 +19,11 @@ local SMALL = support.root .. "/data/tests/film/small.mkv"
 -- from the start.
 local function ask(path, text, numbers, bytes)
 	local film = assert(support.files.open(path))
-	local process = assert(start({ directory = support.root .. "/lua/pdog_tests/", module = "film/read", libraries = { "ffmpeg" }, film = film, readable = {},
-		limits = { memory = 2 ^ 30, file = 2 ^ 24 }, start_ms = 20000 }))
+	local process = assert(start({ module_folder_path = support.root .. "/lua/pdog_tests/", module_name = "film/read", libraries = { "ffmpeg" }, input_file = film, readable_file_paths = {},
+		limits = { max_memory_bytes = 2 ^ 30, max_shared_memory_bytes = 2 ^ 24 }, max_start_cpu_ms = 20000 }))
 	film:close()
 	local answer, why, is_done
-	process:ask(numbers or {}, text, 20000, function(...)
+	process:send_request(numbers or {}, text, 20000, function(...)
 		answer, why = ...
 		is_done = true
 	end)
@@ -33,7 +33,7 @@ local function ask(path, text, numbers, bytes)
 		idle:recv(16, 50)
 	end
 	local room = bytes and memory.Bytes(bytes)
-	if answer and room then assert(process:read(0, room), answer.numbers[1] .. " are there") end
+	if answer and room then assert(process:read_from_shared_memory(0, room), answer.numbers[1] .. " are there") end
 	process:close()
 	return answer, why, room
 end

@@ -52,8 +52,8 @@ end
 
 local function text(name, value)
 	--: is(name, String); is(value, String)
-	--: returns(property.Text)
-	local own = { discriminator = "text", name = name, text = value } --: is(own, property.Text)
+	--: returns(property.TextProperty)
+	local own = { discriminator = "text", name = name, text = value } --: is(own, property.TextProperty)
 	return own
 end
 
@@ -75,7 +75,7 @@ function M.listing(options)
 	local tools, views = options.tools, options.graph
 	local known = {} --: is(known, Map(String, Known))
 	local is_listed = false
-	local followers = {} --: is(followers, List(results.Follower(Changes)))
+	local followers = {} --: is(followers, List(results.EventListener(Changes)))
 	local following = nil --: is(following, Optional(Running))
 
 	local function disconnect(members, name)
@@ -260,18 +260,18 @@ function M.listing(options)
 			running.cancel()
 			told({ discriminator = "stopped" })
 		end }
-	end, follow_changes = function(follower)
-		--: is(follower, results.Follower(Changes))
+	end, subscribe_to_changes = function(follower)
+		--: is(follower, results.EventListener(Changes))
 		followers[#followers + 1] = follower
-		follower.started({ can_have_missed_events = false })
+		follower.on_started({ can_have_missed_events = false })
 		if not following then
-			following = views.follow({ started = function(gap)
+			following = views.follow({ on_started = function(gap)
 				if not gap.can_have_missed_events then return end
 				for _, one in ipairs({ unpack(followers) }) do
-					one.interrupted("the sound server was away")
-					one.started({ can_have_missed_events = true })
+					one.on_interrupted("the sound server was away")
+					one.on_started({ can_have_missed_events = true })
 				end
-			end, interrupted = function() end, on_event = function()
+			end, on_interrupted = function() end, on_event = function()
 				look(function() end)
 			end })
 		end

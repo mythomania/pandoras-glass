@@ -38,10 +38,10 @@ function M.new(support)
 	local dial = require("linux.tcp_client")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, read_file = function(path) return (support.files.read_file(path)) end, random = random })
 	local world = { tools = tools, c = c, memory = memory, program = require("linux.stdio_stream")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms }), sockets = sockets }
 
-	-- What a log has of all that is wrapped with this watcher: the entries of watching.entries, but no content.
+	-- What a log has of all that is wrapped with this watcher: call_observer.CallLogEntry, but no content.
 	world.log = {}
 	local function note(entry) world.log[#world.log + 1] = entry end
-	world.watcher = { began = require("call_observer").entries(tools, note) }
+	world.watcher = { began = require("call_observer").create_call_log_callback(tools, note) }
 	-- All texts in these entries, however deep, for what must not be there.
 	function world.texts_in_log()
 		local found, seen = {}, {}
@@ -168,9 +168,9 @@ function M.new(support)
 		function own.start()
 			ended = nil
 			local list = {}
-			for i, one in ipairs(arguments) do list[i] = words.raw(one) end
+			for i, one in ipairs(arguments) do list[i] = words.create_raw_argument(one) end
 			local function hear(bytes) said = (said .. bytes):sub(-4000) end
-			run = assert(program:run(words.call(program.name, {}, list), { directory = place, environment = environment }, { output = hear, on_stderr = hear, on_exit = function(ending) ended = ending end }))
+			run = assert(program:run(words.create_call(program.name, {}, list), { process_working_directory = place, environment = environment }, { on_output = hear, on_stderr = hear, on_exit = function(ending) ended = ending end }))
 			local is_there, is_asking = false, false
 			world.run(function()
 				if ended then error(program.name .. " ended: " .. said) end

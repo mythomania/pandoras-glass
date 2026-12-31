@@ -23,7 +23,7 @@ local out = arg[2] or root .. "lua/text/language_data.lua"
 -- The value at the end of these fields.
 local function load_json(name, ...)
 	local file = assert(io.open(folder .. "/" .. name, "rb"))
-	local value = assert(json.read(file:read("*a")))
+	local value = assert(json.parse(file:read("*a")))
 	file:close()
 	for _, field in ipairs({ ... }) do value = value.fields[field] end
 	return value.fields or value

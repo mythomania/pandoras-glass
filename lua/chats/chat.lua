@@ -45,7 +45,7 @@ local M = {}
 --: TakenBack = { discriminator = "reaction taken back", message = Message, reaction = Reaction }
 --: Happening = OneOf(Said, Edited, Removed, Reacted, TakenBack)
 --: Person = { name = String, shown_name = Optional(String), is_me = Boolean }
---: Chat = { can_have_lines = Boolean, send_text = Function({ results.Content(String), results.ResultCallback(Message) }, { Running }), send_file = Optional(Function({ NewFile, results.ResultCallback(Message) }, { Running })), list_people = results.ReadOnly(Function({ results.ResultCallback(List(Person)) }, { Running })), follow_messages = results.ReadOnly(Function({ results.Follower(Happening) }, { Running })), list_messages = Optional(results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Message)) }, { Running }))), find_one = Optional(results.ReadOnly(Function({ String, results.ResultCallback(Optional(Message)) }, { Running }))) }
+--: Chat = { can_have_lines = Boolean, send_text = Function({ results.Content(String), results.ResultCallback(Message) }, { Running }), send_file = Optional(Function({ NewFile, results.ResultCallback(Message) }, { Running })), list_people = results.ReadOnly(Function({ results.ResultCallback(List(Person)) }, { Running })), follow_messages = results.ReadOnly(Function({ results.EventListener(Happening) }, { Running })), list_messages = Optional(results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Message)) }, { Running }))), find_one = Optional(results.ReadOnly(Function({ String, results.ResultCallback(Optional(Message)) }, { Running }))) }
 
 --: Several = { sent = List(Message), unclear = Optional(String), not_sent = List(String), why = Optional(String) }
 

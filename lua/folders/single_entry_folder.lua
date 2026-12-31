@@ -1,30 +1,29 @@
--- A folder in which only one entry of another one can be seen, for whoever may reach that and nothing else.
---
---   single(folder, name) -> a folder.Folder that only reads. The entry itself can do all that it can in its own folder
+-- Creates a read-only folder that shows a single entry of another folder, for access that is limited to this entry. The entry itself
+-- supports all operations that it supports in its own folder.
 local folders = require("folders.folder")
 local results = require("results")
 
-local function single(folder, name)
-	--: is(folder, folders.Folder); is(name, String)
+local function create_single_entry_folder(folder, visible_name)
+	--: is(folder, folders.Folder); is(visible_name, String)
 	--: returns(folders.Folder)
-	local follow_folder = folder.follow_changes
-	return { list = function(told)
-		return folder.find_one(name, function(result)
-			if result.discriminator ~= "done" then return told(result) end
-			local all = {} --: is(all, List(folders.Entry))
-			all[1] = result.value
-			told(results.list_page_result(all))
+	local follow_folder_changes = folder.subscribe_to_changes
+	return { list = function(callback)
+		return folder.find_one(visible_name, function(entry_result)
+			if entry_result.discriminator ~= "done" then return callback(entry_result) end
+			local entries = {} --: is(entries, List(folders.Entry))
+			entries[1] = entry_result.value
+			callback(results.list_page_result(entries))
 		end)
-	end, find_one = function(asked, told)
-		if asked ~= name then return folder.find_one(name, function(result) told(result.discriminator == "done" and results.success(nil) or result) end) end
-		return folder.find_one(name, told)
-	end, follow_changes = follow_folder and function(follower)
-		--: is(follower, results.Follower(String))
+	end, find_one = function(requested_name, callback)
+		if requested_name ~= visible_name then return folder.find_one(visible_name, function(entry_result) callback(entry_result.discriminator == "done" and results.success(nil) or entry_result) end) end
+		return folder.find_one(visible_name, callback)
+	end, subscribe_to_changes = follow_folder_changes and function(listener)
+		--: is(listener, results.EventListener(String))
 		-- The names of other entries stay private.
-		return follow_folder({ started = follower.started, interrupted = follower.interrupted, on_event = function(changed_name)
-			if changed_name == name then follower.on_event(changed_name) end
+		return follow_folder_changes({ on_started = listener.on_started, on_interrupted = listener.on_interrupted, on_event = function(changed_name)
+			if changed_name == visible_name then listener.on_event(changed_name) end
 		end })
 	end or nil }
 end
 
-return single
+return create_single_entry_folder
