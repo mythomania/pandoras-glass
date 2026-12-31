@@ -411,13 +411,13 @@ local function create_change_entry(scope, change_number)
 	local encoded_addresses = change.encoded_addresses
 	return { change_number = change_number, changed_at_unix_seconds = change.made_at_unix_seconds, author = { program = change.program_name, version = change.program_version }, description = decode_description(scope, change_number),
 		list_changed_object_ids = function()
-			local ids, seen = {}, {}
+			local ids, known_objects = {}, {}
 			--: is(ids, List(String))
-			--: is(seen, Map(Number, Boolean))
+			--: is(known_objects, Map(Number, Boolean))
 			record_encoding.for_each_address(encoded_addresses, function(object_number)
 				--: is(object_number, Number)
-				if seen[object_number] then return end
-				seen[object_number] = true
+				if known_objects[object_number] then return end
+				known_objects[object_number] = true
 				local id = scope.database:get_object_id(object_number)
 				if is_object_accessible(scope, id) then ids[#ids + 1] = id end
 			end)
@@ -431,14 +431,14 @@ local function list_changes_to_objects(scope, ids, before_change, max_count)
 	--: is(ids, List(String))
 	--: is(before_change, Number); is(max_count, Number)
 	--: returns(List(ChangeEntry))
-	local database, seen, change_numbers, entries = scope.database, {}, {}, {}
-	--: is(seen, Map(Number, Boolean))
+	local database, known_changes, change_numbers, entries = scope.database, {}, {}, {}
+	--: is(known_changes, Map(Number, Boolean))
 	--: is(change_numbers, List(Number))
 	--: is(entries, List(ChangeEntry))
 	local function add_change(change_number)
 		--: is(change_number, Optional(Number))
 		--: returns()
-		if change_number and change_number < before_change and not seen[change_number] then change_numbers[#change_numbers + 1], seen[change_number] = change_number, true end
+		if change_number and change_number < before_change and not known_changes[change_number] then change_numbers[#change_numbers + 1], known_changes[change_number] = change_number, true end
 	end
 	for _, id in ipairs(ids) do
 		database.changes:record_read(id)
@@ -464,8 +464,8 @@ local function list_object_tree_ids(scope, root_id)
 	--: is(scope, AccessScope)
 	--: is(root_id, String)
 	--: returns(List(String))
-	local database, ids, seen = scope.database, { root_id }, { [root_id] = true }
-	--: is(seen, Map(String, Boolean))
+	local database, ids, known_ids = scope.database, { root_id }, { [root_id] = true }
+	--: is(known_ids, Map(String, Boolean))
 	local parent_field, index = database:find_name_number("of"), 1
 	while ids[index] do
 		local id = ids[index] or ""
@@ -474,7 +474,7 @@ local function list_object_tree_ids(scope, root_id)
 		for _, child_number in ipairs(object_number and parent_field and database:list_linking_objects(parent_field, object_number, 0, 2 ^ 31) or {}) do
 			local child_id = database:get_object_id(child_number)
 			local value = database:get_effective_value(child_number, parent_field or 0, 0, nil)
-			if not seen[child_id] and value and record_encoding.decode_link(value) == object_number then ids[#ids + 1], seen[child_id] = child_id, true end
+			if not known_ids[child_id] and value and record_encoding.decode_link(value) == object_number then ids[#ids + 1], known_ids[child_id] = child_id, true end
 		end
 		index = index + 1
 	end
@@ -813,22 +813,22 @@ local function revert_change(scope, change_number, encoded_addresses, result)
 		--: is(value, String); is(written_by, Number)
 		--: returns(Boolean)
 		if written_by == change_number then return true end
-		local value_then, written_by_then = database:get_statement_value(address.thing, address.field, address.source, address.item, change_number)
+		local value_then, written_by_then = database:get_statement_value(address.object_number, address.field, address.source, address.item, change_number)
 		return value_then ~= nil and value_then == value and written_by_then ~= nil and database:find_original_change(address, value, written_by) == database:find_original_change(address, value_then, written_by_then)
 	end
 	local function is_unchanged_since(address)
 		--: is(address, record_encoding.StatementAddress)
 		--: returns(Boolean)
-		local value, written_by = database:get_statement_value(address.thing, address.field, address.source, address.item, nil)
+		local value, written_by = database:get_statement_value(address.object_number, address.field, address.source, address.item, nil)
 		if value and written_by then return is_change_statement(address, value, written_by) end
-		return database:get_statement_value(address.thing, address.field, address.source, address.item, change_number) == nil
+		return database:get_statement_value(address.object_number, address.field, address.source, address.item, change_number) == nil
 	end
 	-- Reads the current statement and the one before the change.
 	local function read_undo_target(address)
 		--: is(address, record_encoding.StatementAddress)
 		--: returns(UndoTarget)
-		local current_value, current_change = database:get_statement_value(address.thing, address.field, address.source, address.item, nil)
-		local previous_value, previous_change = database:get_statement_value(address.thing, address.field, address.source, address.item, change_number - 1)
+		local current_value, current_change = database:get_statement_value(address.object_number, address.field, address.source, address.item, nil)
+		local previous_value, previous_change = database:get_statement_value(address.object_number, address.field, address.source, address.item, change_number - 1)
 		local target = { current_value = current_value, current_change = current_change, is_unchanged_since = is_unchanged_since(address), reverted_value = previous_value, reverted_value_change = previous_change }
 		--: is(target, UndoTarget)
 		return target
@@ -841,7 +841,7 @@ local function revert_change(scope, change_number, encoded_addresses, result)
 	local function get_statement_key(address)
 		--: is(address, record_encoding.StatementAddress)
 		--: returns(Number)
-		return address.source * 2 ^ 32 + address.thing
+		return address.source * 2 ^ 32 + address.object_number
 	end
 	-- Computed before anything is reverted, because the objects can depend on each other.
 	-- unreverted_reasons: Why nothing of an object is reverted. created_objects: Exist only since the change. present_objects: Exist and
@@ -873,7 +873,7 @@ local function revert_change(scope, change_number, encoded_addresses, result)
 			end
 		end
 		if item_number ~= 0 or field_number ~= parent_field and field_number ~= deleted_field or unreverted_reasons[object_number] then return end
-		local address = { thing = object_number, field = field_number, source = source_number, item = item_number }
+		local address = { object_number = object_number, field = field_number, source = source_number, item = item_number }
 		--: is(address, record_encoding.StatementAddress)
 		local target = read_undo_target(address)
 		local targets = field_number == parent_field and parent_targets or deletion_targets
@@ -912,7 +912,7 @@ local function revert_change(scope, change_number, encoded_addresses, result)
 	local fates = determine_object_fates(scope, created_objects, function(address, value, written_by)
 		if written_by == change_number then return true end
 		-- What was added to an object since can be older than that change.
-		local _, written_by_then = database:get_statement_value(address.thing, address.field, address.source, address.item, change_number)
+		local _, written_by_then = database:get_statement_value(address.object_number, address.field, address.source, address.item, change_number)
 		return written_by_then == change_number and is_change_statement(address, value, written_by)
 	end)
 	-- A removed statement no longer has a change that wrote it.
@@ -932,7 +932,7 @@ local function revert_change(scope, change_number, encoded_addresses, result)
 		end
 		if fates[object_number] == "keep" then return note_unreverted(object_number, field_number, "changed") end
 		if fates[object_number] then return end
-		local address = { thing = object_number, field = field_number, source = source_number, item = item_number }
+		local address = { object_number = object_number, field = field_number, source = source_number, item = item_number }
 		--: is(address, record_encoding.StatementAddress)
 		local known_target = item_number == 0 and (field_number == parent_field and parent_targets[get_statement_key(address)] or field_number == deleted_field and deletion_targets[get_statement_key(address)]) or nil
 		if known_target then
@@ -1271,7 +1271,7 @@ local function create_object_query(scope, query)
 	for _, condition in ipairs(property.case_fold_conditions(query.conditions or {})) do
 		if includes_parts and needs_whole_tree(condition) then whole_tree_conditions[#whole_tree_conditions + 1], has_unindexed_conditions = condition, true else
 			conditions[#conditions + 1] = condition
-			-- Creating cursors already queries the index of the whole store. For a smaller store, even the time that takes would reveal something.
+			-- Creating cursors already queries the index of the whole store. For a smaller store, even the time would reveal something.
 			if not root_id and database.property_index:create_condition_cursors(condition)[1] then indexed_conditions[#indexed_conditions + 1] = { condition = condition, condition_number = #conditions } else has_unindexed_conditions = true end
 		end
 	end
@@ -1313,17 +1313,17 @@ local function create_object_query(scope, query)
 		for i = 1, requirement_count do if i ~= met_requirement and not object_meets_requirement(object_number, i, as_of_change) then missing_requirements[#missing_requirements + 1] = i end end
 		if #missing_requirements == 0 and #whole_tree_conditions == 0 then return always_matches end
 		if not includes_parts then return never_matches end
-		local tree_numbers, seen, tree_index, last_child, tree_properties = { object_number }, { [object_number] = true }, 1, 0, {}
+		local tree_numbers, known_objects, tree_index, last_child, tree_properties = { object_number }, { [object_number] = true }, 1, 0, {}
 		--: is(tree_properties, List(property.Property))
 		if #whole_tree_conditions > 0 then for i, own_property in ipairs(database:get_searchable_properties(object_number, as_of_change)) do tree_properties[i] = own_property end end
 		if not parent_field then return #missing_requirements == 0 and property.matches_case_folded_conditions(tree_properties, whole_tree_conditions) == true and always_matches or never_matches end
 		--: is(tree_numbers, List(Number))
-		--: is(seen, Map(Number, Boolean))
+		--: is(known_objects, Map(Number, Boolean))
 		local function check_child(child_number)
 			--: is(child_number, Number)
 			--: returns()
-			if seen[child_number] or database:get_parent(child_number, as_of_change) ~= tree_numbers[tree_index] or database:is_deleted(child_number, as_of_change) then return end
-			tree_numbers[#tree_numbers + 1], seen[child_number] = child_number, true
+			if known_objects[child_number] or database:get_parent(child_number, as_of_change) ~= tree_numbers[tree_index] or database:is_deleted(child_number, as_of_change) then return end
+			tree_numbers[#tree_numbers + 1], known_objects[child_number] = child_number, true
 			for i = #missing_requirements, 1, -1 do if object_meets_requirement(child_number, missing_requirements[i] or 0, as_of_change) then table.remove(missing_requirements, i) end end
 			if #whole_tree_conditions > 0 then for _, child_property in ipairs(database:get_searchable_properties(child_number, as_of_change)) do tree_properties[#tree_properties + 1] = child_property end end
 		end
@@ -1416,12 +1416,12 @@ function create_store(scope)
 			}
 		end,
 		restore_objects = function(change_number)
-			local object_numbers, seen = {}, {}
+			local object_numbers, known_objects = {}, {}
 			--: is(object_numbers, List(Number))
-			--: is(seen, Map(Number, Boolean))
+			--: is(known_objects, Map(Number, Boolean))
 			database:for_each_changed_object(change_number, 2 ^ 53, 2 ^ 31, function(object_number)
 				--: is(object_number, Number)
-				if not seen[object_number] then object_numbers[#object_numbers + 1], seen[object_number] = object_number, true end
+				if not known_objects[object_number] then object_numbers[#object_numbers + 1], known_objects[object_number] = object_number, true end
 			end)
 			for _, object_number in ipairs(object_numbers) do
 				local id = database:get_object_id(object_number)
@@ -1468,7 +1468,7 @@ function M.open(options)
 		--: returns()
 		local refusal = earlier_error or not files and "this store was opened without its contents" or nil
 		if not files or refusal then
-			import_jobs[#import_jobs + 1] = { step = function() return true, nil, nil, refusal end, done = function(_, _, why) on_complete(nil, why) end }
+			import_jobs[#import_jobs + 1] = { step = function() return true, nil, nil, refusal end, done = function(_, _, import_error) on_complete(nil, import_error) end }
 			return schedule_processing()
 		end
 		pending_import_count = pending_import_count + 1
@@ -1485,7 +1485,7 @@ function M.open(options)
 		end
 		database.changes:notify_readers("taking")
 		if not store_worker or not store_worker.is_running() then return store_in_this_process() end
-		store_worker.store_content(name, path, function(is_done, digest, size, why) if is_done then finish(digest, size, why) else store_in_this_process() end end)
+		store_worker.store_content(name, path, function(is_done, digest, size, import_error) if is_done then finish(digest, size, import_error) else store_in_this_process() end end)
 	end
 	local shared_state = { now_ms = options.now_ms, object_lists = query_results.create_object_lists(database, options.memory, options.now_ms, schedule_processing, notify_pending_work), queued_changes = queued_changes, schedule_processing = schedule_processing, notify_database_work = notify_pending_work, log = options.log,
 		content_storage = files, queue_content = queue_content }

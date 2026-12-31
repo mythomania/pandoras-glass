@@ -1024,7 +1024,7 @@ lua/pdog/font_views.lua Named: names
 lua/pdog/font_views.lua Letters: text path left top width height
 lua/pdog/font_views.lua FontViews: describe names letters
 lua/pdog/graph_view.lua Reader: kind_of read
-lua/pdog/graph_view.lua Options: around graph name wrote
+lua/pdog/graph_view.lua Options: around graph name
 lua/pdog/graph_view.lua Line: key node part index
 lua/pdog/graph_view.lua GraphView: page large plane ask search
 lua/pdog/external_drop.lua Dropped: given spot
@@ -4091,12 +4091,13 @@ lua/object_store/query_results.lua ListBuildJob: step
 lua/object_store/query_results.lua SortedObjectStream: advance
 lua/object_store/query_results.lua NamedObjectList: object_list
 lua/object_store/query_results.lua ObjectListSnapshot: object_list
-lua/object_store/query_results.lua -: add streams one stream
+lua/object_store/query_results.lua -: add streams stream
 lua/object_store/store_worker_tasks.lua StoreWorkerTaskOptions: library memory path contents random_bytes now_unix_seconds now_ms
 lua/object_store/open_store.lua OpenStoreOptions: start_worker_process memory library schedule files random_bytes now_unix_seconds now_ms log
 lua/object_store/store_database.lua StoreDatabaseOptions: library memory path random_bytes now_unix_seconds now_ms
 lua/object_store/store_database.lua NewChange: encoded_description program_name program_version undo_name
-lua/object_store/store_database.lua StoredChange: change_number made_at_unix_seconds encoded_description program_name program_version
+lua/object_store/store_database.lua ChangedAddresses: change_number
+lua/object_store/store_database.lua StoredChange: made_at_unix_seconds encoded_description program_name program_version
 lua/object_store/store_database.lua ChangeOrigin: undone_change
 lua/object_store/store_database.lua ActiveChange: change_number undo_name undone_change
 lua/object_store/store_database.lua ListRow: table value
@@ -4105,10 +4106,9 @@ lua/object_store/store_database.lua SortedPosition: object_number
 lua/object_store/store_database.lua SortOrder: field
 lua/object_store/store_database.lua SearchableObject: object_number properties
 lua/object_store/store_database.lua ConnectionState: database
-lua/object_store/store_database.lua -: n wrote
 lua/object_store/ordered_keys.lua OrderedKeys: count key_at index_of
-lua/object_store/record_encoding.lua EncodedStatement: field source made steps bytes
-lua/object_store/record_encoding.lua StatementAddress: thing field source item
+lua/object_store/record_encoding.lua EncodedStatement: field source
+lua/object_store/record_encoding.lua StatementAddress: object_number field source item
 lua/object_store/fragment_selectors.lua Area: x y width height
 lua/object_store/fragment_selectors.lua TextPosition: from to before after
 lua/object_store/fragment_selectors.lua FragmentSelector: field area from to

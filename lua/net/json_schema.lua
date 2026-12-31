@@ -13,6 +13,8 @@ local M = {}
 --: Gap = { schema_path = String, problem = String }
 --: Fields = Map(String, Json)
 --: JsonSchemaDocuments = { document_url = String, find_document = Function({ String }, { Optional(Json) }), unchecked_keywords = Set(String) }
+--: JsonSchemaReader = { referenced_types = types.NamedTypes, read_type = Function({ Json, String }, { Type }),
+--:     read_referenced_types = Function({}, {}), resolve_reference = Function({ Json }, { Optional(Json) }) }
 
 function M.fields_from_json(value)
 	--: is(value, Optional(Json))
@@ -51,7 +53,7 @@ function M.list_sorted_names(fields)
 	return names
 end
 
-function M.resolve_json_pointer(document, pointer)
+local function resolve_json_pointer(document, pointer)
 	--: is(document, Json)
 	--: is(pointer, String)
 	--: returns(Optional(Json))
@@ -89,18 +91,18 @@ local VALUE_KEYWORDS = { default = true, enum = true, const = true, examples = t
 -- gaps: The list to which the reader adds what it doesn't understand.
 -- documents: For JSON Schema that can refer to other documents. The reader then also resolves "$id" and anchors, and sets
 -- documents.unchecked_keywords for each keyword that the types can't express. nil if document stands for itself, as in OpenAPI.
--- Returns a reader. read_type(schema_value, schema_path) returns the DataType; schema_path is only used in gaps. named_types has the types
--- that references lead to. It is incomplete until read_referenced_types() has been called. Their names are the last part of the reference,
--- or the whole reference if that part is already taken.
+-- Returns a reader. read_type(schema_value, schema_path) returns the DataType; schema_path is only used in gaps. referenced_types has
+-- the types that references lead to. It is incomplete until read_referenced_types() has been called. Their names are the last part of the
+-- reference, or the whole reference if that part is already taken.
 function M.create_type_reader(document, gaps, documents)
 	--: is(document, Json)
 	--: is(gaps, List(Gap))
 	--: is(documents, Optional(JsonSchemaDocuments))
-	local named_types, pointer_by_name, pending_pointers = {}, {}, {}
-	--: is(named_types, types.NamedTypes)
+	--: returns(JsonSchemaReader)
+	local referenced_types, pointer_by_name, pending_pointers = {}, {}, {}
+	--: is(referenced_types, types.NamedTypes)
 	--: is(pointer_by_name, Map(String, String))
 	--: is(pending_pointers, List(String))
-	local reader = { names = named_types }
 
 	local function add_gap(schema_path, problem)
 		--: is(schema_path, String); is(problem, String)
@@ -178,7 +180,7 @@ function M.create_type_reader(document, gaps, documents)
 			index_urls(target_document, url)
 		end
 		local target = nil --: is(target, Optional(Json))
-		if fragment == "" then target = target_document elseif fragment:sub(1, 1) == "/" then target = M.resolve_json_pointer(target_document, "#" .. fragment) else target = value_by_anchor[url .. "#" .. fragment] end
+		if fragment == "" then target = target_document elseif fragment:sub(1, 1) == "/" then target = resolve_json_pointer(target_document, "#" .. fragment) else target = value_by_anchor[url .. "#" .. fragment] end
 		if target == nil then return nil, url .. "#" .. fragment end
 		local pointer = url .. "#" .. fragment
 		value_by_pointer[pointer] = target
@@ -385,7 +387,7 @@ function M.create_type_reader(document, gaps, documents)
 				add_gap(schema_path, "a reference to another document: " .. reference)
 				return types.create_any_type("it's described in " .. reference)
 			end
-			if M.resolve_json_pointer(document, reference) == nil then
+			if resolve_json_pointer(document, reference) == nil then
 				add_gap(schema_path, "a reference to nothing: " .. reference)
 				return types.create_any_type("a reference to nothing: " .. reference)
 			end
@@ -440,19 +442,19 @@ function M.create_type_reader(document, gaps, documents)
 		end
 		return result
 	end
-	reader.read_type = read_type
 
-	function reader.read_referenced_types()
+	local function read_referenced_types()
+		--: returns()
 		while #pending_pointers > 0 do
 			local pointer = table.remove(pending_pointers) or ""
 			local value = value_by_pointer[pointer]
-			if value == nil then value = M.resolve_json_pointer(document, pointer == "#/itself" and "#" or pointer) end
+			if value == nil then value = resolve_json_pointer(document, pointer == "#/itself" and "#" or pointer) end
 			local name = name_by_pointer[pointer] or pointer
-			if value ~= nil then named_types[name] = read_type(value, name) end
+			if value ~= nil then referenced_types[name] = read_type(value, name) end
 		end
 	end
 
-	function reader.resolve_reference(value)
+	local function resolve_reference(value)
 		--: is(value, Json)
 		--: returns(Optional(Json))
 		for _ = 1, 16 do
@@ -460,14 +462,14 @@ function M.create_type_reader(document, gaps, documents)
 			local reference = fields and text_of(fields["$ref"])
 			if not reference then return value end
 			if reference:sub(1, 1) ~= "#" then return nil end
-			local target = M.resolve_json_pointer(document, reference)
+			local target = resolve_json_pointer(document, reference)
 			if target == nil then return nil end
 			value = target
 		end
 		return nil
 	end
 
-	return reader
+	return { referenced_types = referenced_types, read_type = read_type, read_referenced_types = read_referenced_types, resolve_reference = resolve_reference }
 end
 
 return M

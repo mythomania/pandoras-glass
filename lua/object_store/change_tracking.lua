@@ -61,9 +61,9 @@ function M.track_reads(reader, callback)
 	reader.is_invalidated = false
 	local previous_reader = current_reader
 	current_reader = reader
-	local worked, result_or_error = pcall(callback)
+	local has_succeeded, result_or_error = pcall(callback)
 	current_reader = previous_reader
-	if not worked then return nil, result_or_error end
+	if not has_succeeded then return nil, result_or_error end
 	return result_or_error, nil
 end
 
@@ -73,9 +73,9 @@ function M.run_untracked(callback)
 	--: returns(T)
 	local previous_reader = current_reader
 	current_reader = nil
-	local worked, result_or_error = pcall(callback)
+	local has_succeeded, result_or_error = pcall(callback)
 	current_reader = previous_reader
-	if not worked then error(result_or_error, 0) end
+	if not has_succeeded then error(result_or_error, 0) end
 	if result_or_error == nil then error("nothing was returned", 0) end
 	return result_or_error
 end

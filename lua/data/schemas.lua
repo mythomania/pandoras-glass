@@ -148,7 +148,7 @@ function M.new(o)
 			end })
 			parts[#parts + 1] = reader.read_type(document, "")
 			reader.read_referenced_types()
-			for name, one in pairs(reader.names) do names[name] = one end
+			for name, one in pairs(reader.referenced_types) do names[name] = one end
 		end
 		for word in pairs(unchecked) do out.unchecked[#out.unchecked + 1] = word end
 		table.sort(out.unchecked)

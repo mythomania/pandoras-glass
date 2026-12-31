@@ -37,8 +37,8 @@ return function(options)
 		local function send_message(text)
 			--: is(text, String)
 			--: returns()
-			local own = link
-			if own then own:send(messages.encode_message(text)) end
+			local open_link = link
+			if open_link then open_link:send(messages.encode_message(text)) end
 		end
 		-- was_notified: the worker was notified less than MIN_NOTIFY_INTERVAL_MS ago. has_new_work: there was more work since then.
 		local was_notified, has_new_work = false, false
@@ -57,30 +57,30 @@ return function(options)
 			if not is_running then return end
 			is_running = false
 			options.schedule(notify_worker, nil)
-			local own = link
-			if own then own:close() end
+			local open_link = link
+			if open_link then open_link:close() end
 			local pending_sync_callbacks = sync_callbacks
 			sync_callbacks = {}
 			local pending_content_callbacks = content_callbacks
 			content_callbacks = {}
-			for _, done in ipairs(pending_sync_callbacks) do done(false) end
-			for _, done in ipairs(pending_content_callbacks) do done(false, nil, nil, nil) end
+			for _, callback in ipairs(pending_sync_callbacks) do callback(false) end
+			for _, callback in ipairs(pending_content_callbacks) do callback(false, nil, nil, nil) end
 		end
 		local worker_error = nil
 		--: is(worker_error, Optional(String))
 		local decode_messages = messages.create_message_decoder()
 		link = streams.create_link(stream, { on_data = function(data)
 			for _, message in ipairs(decode_messages(data)) do
-				local kind, rest = message:sub(1, 1), message:sub(2)
-				if kind == "e" then worker_error = rest end
-				if kind == "s" then
-					local done = table.remove(sync_callbacks, 1)
-					if done then done(true) end
+				local message_type, message_content = message:sub(1, 1), message:sub(2)
+				if message_type == "e" then worker_error = message_content end
+				if message_type == "s" then
+					local callback = table.remove(sync_callbacks, 1)
+					if callback then callback(true) end
 				end
-				if kind == "c" or kind == "x" then
-					local done = table.remove(content_callbacks, 1)
-					if done and kind == "c" then done(true, rest:sub(1, 32), tonumber((rest:sub(33))), nil) end
-					if done and kind == "x" then done(true, nil, nil, rest) end
+				if message_type == "c" or message_type == "x" then
+					local callback = table.remove(content_callbacks, 1)
+					if callback and message_type == "c" then callback(true, message_content:sub(1, 32), tonumber((message_content:sub(33))), nil) end
+					if callback and message_type == "x" then callback(true, nil, nil, message_content) end
 				end
 			end
 			on_worker_message()
@@ -93,12 +93,12 @@ return function(options)
 				if not is_running then return end
 				has_new_work = true
 				if not was_notified then notify_worker() end
-			end, sync = function(done)
-				sync_callbacks[#sync_callbacks + 1] = done
+			end, sync = function(callback)
+				sync_callbacks[#sync_callbacks + 1] = callback
 				send_message("s")
-			end, store_content = function(name, from, done)
-				content_callbacks[#content_callbacks + 1] = done
-				send_message("c" .. name .. (from and "\0" .. from or ""))
+			end, store_content = function(name, source_path, callback)
+				content_callbacks[#content_callbacks + 1] = callback
+				send_message("c" .. name .. (source_path and "\0" .. source_path or ""))
 			end, is_running = function() return is_running end, close = stop_worker }
 		--: is(store_worker, object_store.StoreWorker)
 		return store_worker

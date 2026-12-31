@@ -23,7 +23,6 @@ local M = {}
 --: HttpClientDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { ContentDecoder }) }
 
 local DEFAULT_IDLE_TIMEOUT_MS = 60000
-M.DEFAULT_IDLE_TIMEOUT_MS = DEFAULT_IDLE_TIMEOUT_MS
 -- The maximum size of a response head, and of a line in a chunked body.
 local MAX_HEAD_BYTES, MAX_CHUNK_LINE_BYTES = 262144, 4096
 

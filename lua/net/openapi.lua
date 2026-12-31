@@ -285,7 +285,7 @@ function M.service_from_document(document)
 		local request_body = route.request_body
 		-- "*/*" leaves the format open. Bytes and texts are sent as they are, and anything else as JSON.
 		if request_body and request_body.media_type:find("*", 1, true) then
-			local discriminator = types.flatten_type(request_body.data_type, reader.names).discriminator
+			local discriminator = types.flatten_type(request_body.data_type, reader.referenced_types).discriminator
 			request_body.media_type = (discriminator == "bytes" or discriminator == "text") and "application/octet-stream" or "application/json"
 		end
 	end
@@ -323,7 +323,7 @@ function M.service_from_document(document)
 		security_schemes[name] = { name = name, discriminator = discriminator, parameter_name = text_of(scheme_fields.name) or "", scheme_description = text_of(scheme_fields.description) or scheme_type }
 	end
 	local info = fields_of(document_fields.info) or NO_FIELDS
-	return { service_description = { name = text_of(info.title) or "", description = text_of(info.description) or "", operations = operations, named_types = reader.names, gaps = gaps },
+	return { service_description = { name = text_of(info.title) or "", description = text_of(info.description) or "", operations = operations, named_types = reader.referenced_types, gaps = gaps },
 		routes = routes_by_operation, server_urls = server_urls, security_schemes = security_schemes }
 end
 

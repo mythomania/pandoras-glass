@@ -86,10 +86,10 @@ function M.run_until_closed(options)
 		local messages = options.wait_for_messages(wait_ms)
 		if not messages then break end
 		for _, message in ipairs(messages) do
-			local kind = message:sub(1, 1)
-			if kind == "s" then pending_sync_count = pending_sync_count + 1 end
-			if kind == "t" then has_unsorted, has_erased_contents = true, true end
-			if kind == "c" then
+			local message_type = message:sub(1, 1)
+			if message_type == "s" then pending_sync_count = pending_sync_count + 1 end
+			if message_type == "t" then has_unsorted, has_erased_contents = true, true end
+			if message_type == "c" then
 				local name, path = message:match("^c([^%z]*)%z?(.*)$")
 				if name then content_steps[#content_steps + 1] = options.contents:create_store_step_function(name, path ~= "" and path or nil) end
 			end

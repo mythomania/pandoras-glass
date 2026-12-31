@@ -148,19 +148,19 @@ function M.find_text_range(text, selector, quote)
 	if best_start and (#quote >= MIN_UNAMBIGUOUS_QUOTE_BYTES or best_match_bytes >= math.min(MIN_MATCHING_CONTEXT_BYTES, #context_before + #context_after)) then return best_start, best_start + #quote - 1, false end
 	-- The quote doesn't occur anymore. Look for its context, in case the quoted text itself was edited.
 	if #context_before < MIN_MATCHING_CONTEXT_BYTES or #context_after < MIN_MATCHING_CONTEXT_BYTES then return nil end
-	local nearest_distance, first, last = nil, 0, 0
+	local nearest_distance, nearest_start, nearest_end = nil, 0, 0
 	--: is(nearest_distance, Optional(Number))
 	search_start = 1
 	while true do
 		local context_start = text:find(context_before, search_start, true)
 		if not context_start then break end
-		local from = context_start + #context_before
-		local context_after_start = text:find(context_after, from, true)
-		local context_distance = math.abs(from - original_start)
-		if context_after_start and context_after_start > from and context_after_start - from <= 2 * #quote + CONTEXT_BYTES and (not nearest_distance or context_distance < nearest_distance) then nearest_distance, first, last = context_distance, from, context_after_start - 1 end
+		local quote_start = context_start + #context_before
+		local context_after_start = text:find(context_after, quote_start, true)
+		local context_distance = math.abs(quote_start - original_start)
+		if context_after_start and context_after_start > quote_start and context_after_start - quote_start <= 2 * #quote + CONTEXT_BYTES and (not nearest_distance or context_distance < nearest_distance) then nearest_distance, nearest_start, nearest_end = context_distance, quote_start, context_after_start - 1 end
 		search_start = context_start + 1
 	end
-	if nearest_distance then return first, last, true end
+	if nearest_distance then return nearest_start, nearest_end, true end
 	return nil
 end
 

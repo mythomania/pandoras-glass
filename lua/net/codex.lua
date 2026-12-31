@@ -27,7 +27,7 @@ function M.service_from_description(document)
 		else error("a request of Codex that can't be read", 0) end
 	end
 	reader.read_referenced_types()
-	return { name = "codex", description = "", operations = operations, named_types = reader.names, gaps = gaps }
+	return { name = "codex", description = "", operations = operations, named_types = reader.referenced_types, gaps = gaps }
 end
 
 return M

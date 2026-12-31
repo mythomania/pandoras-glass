@@ -158,21 +158,21 @@ local function move_keys(self, keys)
 		--: is(b, String)
 		return comes_before(sort_texts[a] or "", a, sort_texts[b] or "", b)
 	end)
-	local all, next_insertion = {}, 1
-	--: is(all, List(String))
+	local sorted_keys, next_insertion = {}, 1
+	--: is(sorted_keys, List(String))
 	for _, key in ipairs(self.all_keys) do
 		if not is_moved[key] then
-			local text, other = sort_texts[key] or "", keys_to_insert[next_insertion]
-			while other and comes_before(sort_texts[other] or "", other, text, key) do
-				all[#all + 1] = other
+			local sort_text, key_to_insert = sort_texts[key] or "", keys_to_insert[next_insertion]
+			while key_to_insert and comes_before(sort_texts[key_to_insert] or "", key_to_insert, sort_text, key) do
+				sorted_keys[#sorted_keys + 1] = key_to_insert
 				next_insertion = next_insertion + 1
-				other = keys_to_insert[next_insertion]
+				key_to_insert = keys_to_insert[next_insertion]
 			end
-			all[#all + 1] = key
+			sorted_keys[#sorted_keys + 1] = key
 		end
 	end
-	for i = next_insertion, #keys_to_insert do all[#all + 1] = keys_to_insert[i] end
-	self.all_keys = all
+	for i = next_insertion, #keys_to_insert do sorted_keys[#sorted_keys + 1] = keys_to_insert[i] end
+	self.all_keys = sorted_keys
 	for _, filter in pairs(self.filters) do filter.is_stale = true end
 end
 

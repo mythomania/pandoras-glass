@@ -30,8 +30,8 @@ local BYTES_TYPE, NULL_TYPE, SIZE_TYPE = { discriminator = "bytes" }, { discrimi
 --: is(BYTES_TYPE, types.DataType); is(NULL_TYPE, types.DataType); is(SIZE_TYPE, types.DataType)
 local NO_VALUES, JSON_NULL = {}, { discriminator = "null" }
 --: is(NO_VALUES, packets.FieldValues); is(JSON_NULL, Json)
--- The effect of repeating a request (net.service, Operation). "non_idempotent": The second time fails or does something else. A handle can't be used
--- after closing it.
+-- The effect of repeating a request (net.service, Operation). "non_idempotent": The second time fails or does something else. A handle can't be
+-- used after closing it.
 local EFFECTS = { open = "non_idempotent", close = "idempotent", read = "read_only", write = "idempotent", lstat = "read_only", fstat = "read_only", stat = "read_only", setstat = "idempotent", fsetstat = "idempotent", opendir = "read_only", readdir = "non_idempotent",
 	remove = "idempotent", mkdir = "idempotent", rmdir = "idempotent", realpath = "read_only", rename = "non_idempotent", readlink = "read_only", symlink = "idempotent" }
 --: is(EFFECTS, Map(String, OneOf("read_only", "idempotent", "non_idempotent", "unknown")))

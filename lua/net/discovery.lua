@@ -112,7 +112,7 @@ function M.service_from_document(document)
 	end
 	collect_operations(document_fields)
 	reader.read_referenced_types()
-	return { service_description = { name = text_of(document_fields.title) or text_of(document_fields.name) or "", description = text_of(document_fields.description) or "", operations = operations, named_types = reader.names, gaps = gaps }, routes = routes_by_operation,
+	return { service_description = { name = text_of(document_fields.title) or text_of(document_fields.name) or "", description = text_of(document_fields.description) or "", operations = operations, named_types = reader.referenced_types, gaps = gaps }, routes = routes_by_operation,
 		base_url = (text_of(document_fields.rootUrl) or "") .. (text_of(document_fields.servicePath) or ""), security_schemes = { oauth2 = { name = "oauth2", discriminator = "bearer", parameter_name = "", scheme_description = "an access token" } } }
 end
 

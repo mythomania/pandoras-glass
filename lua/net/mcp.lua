@@ -144,9 +144,9 @@ local function service_from_lists(server_info, instructions, items_by_list)
 				if named_type.discriminator == "named" then return { discriminator = "named", name = name .. "." .. named_type.name } end
 				return named_type
 			end
-			for type_name, named_type in pairs(reader.names) do names[name .. "." .. type_name] = named_type end
+			for type_name, named_type in pairs(reader.referenced_types) do names[name .. "." .. type_name] = named_type end
 			local renamed = types.map_type(schema_type, add_tool_prefix)
-			for type_name in pairs(reader.names) do
+			for type_name in pairs(reader.referenced_types) do
 				local named_type = names[name .. "." .. type_name]
 				if named_type then names[name .. "." .. type_name] = types.map_type(named_type, add_tool_prefix) end
 			end

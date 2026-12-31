@@ -146,7 +146,7 @@ function M.format_command(protocol, name, arguments)
 	return text
 end
 
-function M.parse_message(line)
+local function parse_message(line)
 	--: is(line, String)
 	--: returns(IrcMessage)
 	-- "@tags" are newer than the RFC and are ignored.
@@ -233,7 +233,7 @@ local function create_session_opener(event_loop, connector, protocol, user, on_e
 		local function handle_line(line)
 			--: is(line, String)
 			--: returns()
-			local message = M.parse_message(line)
+			local message = parse_message(line)
 			local command, parameters = message.command, message.parameters
 			if command == "PING" then return send_line("PONG :" .. (parameters[1] or "")) end
 			local last = parameters[#parameters] or ""

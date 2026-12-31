@@ -12,10 +12,10 @@ local M = {}
 local byte, char, floor, sub = string.byte, string.char, math.floor, string.sub
 
 --: PlainPropertyValue = OneOf(String, Number, Boolean)
--- steps: the number of differences to apply to get from a complete value to this one
---: EncodedStatement = { field = Number, source = Number, made = Number, steps = Number, bytes = String }
+-- difference_count: the number of differences to apply to get from a complete value to this one
+--: EncodedStatement = { field = Number, source = Number, written_by_change = Number, difference_count = Number, encoded_value = String }
 -- item: the number of the object that is in a set, or 0 for a single value
---: StatementAddress = { thing = Number, field = Number, source = Number, item = Number }
+--: StatementAddress = { object_number = Number, field = Number, source = Number, item = Number }
 
 -- Shorter values are never stored as a difference.
 local MIN_DIFFERENCE_SOURCE_BYTES = 64
@@ -155,7 +155,7 @@ function M.decode_record(record)
 		made, start = decode_leb128(record, start)
 		steps, start = decode_leb128(record, start)
 		size, start = decode_leb128(record, start)
-		statements[#statements + 1] = { field = field, source = source, made = made, steps = steps, bytes = sub(record, start, start + size - 1) }
+		statements[#statements + 1] = { field = field, source = source, written_by_change = made, difference_count = steps, encoded_value = sub(record, start, start + size - 1) }
 		start = start + size
 	end
 	return statements
@@ -167,8 +167,8 @@ function M.encode_record(statements)
 	local parts = {}
 	--: is(parts, List(String))
 	for _, statement in ipairs(statements) do
-		parts[#parts + 1] = encode_leb128(statement.field) .. encode_leb128(statement.source) .. encode_leb128(statement.made) .. encode_leb128(statement.steps) .. encode_leb128(#statement.bytes)
-		parts[#parts + 1] = statement.bytes
+		parts[#parts + 1] = encode_leb128(statement.field) .. encode_leb128(statement.source) .. encode_leb128(statement.written_by_change) .. encode_leb128(statement.difference_count) .. encode_leb128(#statement.encoded_value)
+		parts[#parts + 1] = statement.encoded_value
 	end
 	return table.concat(parts)
 end
@@ -179,7 +179,7 @@ function M.encode_address(address, previous_object_number)
 	--: is(address, StatementAddress)
 	--: is(previous_object_number, Number)
 	--: returns(String)
-	local start = address.thing ~= previous_object_number and "\0" .. encode_leb128(address.thing) or ""
+	local start = address.object_number ~= previous_object_number and "\0" .. encode_leb128(address.object_number) or ""
 	return start .. encode_leb128(address.field + 1) .. encode_leb128(address.source) .. encode_leb128(address.item)
 end
 

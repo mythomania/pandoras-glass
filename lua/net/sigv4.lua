@@ -32,7 +32,7 @@ function M.hmac_sha256(key, message)
 end
 
 -- Returns the UTC date and time in the ISO 8601 basic format, such as "20130524" and "20130524T000000Z".
-function M.format_basic_date_and_time(unix_seconds)
+local function format_basic_date_and_time(unix_seconds)
 	--: is(unix_seconds, Number)
 	--: returns(String, String)
 	local unix_day, second_of_day = math.floor(unix_seconds / 86400), math.floor(unix_seconds % 86400)
@@ -55,7 +55,7 @@ function M.create_request_signer(keys, now_unix_seconds)
 	return function(request, security_requirements)
 		--: is(request, http.ClientRequest)
 		--: is(security_requirements, List(List(String)))
-		local date, date_time = M.format_basic_date_and_time(now_unix_seconds())
+		local date, date_time = format_basic_date_and_time(now_unix_seconds())
 		local body_digest = hash.hex_from_bytes(hash.sha256(request.body))
 		local added_headers = { { "X-Amz-Date", date_time }, { "X-Amz-Content-Sha256", body_digest } }
 		--: is(added_headers, List(http.HeaderField))
