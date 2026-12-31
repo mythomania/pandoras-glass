@@ -72,7 +72,7 @@ Lists.__index = Lists
 --: Before = { list = Found, shown = Things, order = Number, job = Optional(Job), version = Number, is_partial = Boolean }
 
 function M.new(kept, memory, now_ms, later, tidy)
-	--: is(kept, kept_things.Kept)
+	--: is(kept, kept_things.StoreDatabase)
 	--: is(memory, memories.Memory)
 	--: is(now_ms, Function({}, { Number }))
 	--: is(later, Function({}, {}))
@@ -203,7 +203,7 @@ end
 
 -- The things of a kind, from the table that has them sorted.
 local function stored(kept, kind, field)
-	--: is(kept, kept_things.Kept)
+	--: is(kept, kept_things.StoreDatabase)
 	--: is(kind, Number); is(field, Number)
 	--: returns(Stream)
 	local page, at, last = {}, 1, nil
@@ -214,7 +214,7 @@ local function stored(kept, kind, field)
 		if at <= #page or is_end then return end
 		local next_page = {}
 		--: is(next_page, List(Sorted))
-		kept:in_order(kind, field, last, math.ceil(AMOUNTS.rows / 4), function(thing, by)
+		kept:for_each_sorted_object(kind, field, last, math.ceil(AMOUNTS.rows / 4), function(thing, by)
 			local one = { thing = thing, by = by() }
 			--: is(one, Sorted)
 			next_page[#next_page + 1] = one
@@ -326,7 +326,7 @@ local function read_all(self, kinds, order)
 		--: is(last, Optional(Sorted))
 		return job(self, order, function()
 			local count = 0
-			kept:in_order(kind, order, last, AMOUNTS.rows, function(thing, by)
+			kept:for_each_sorted_object(kind, order, last, AMOUNTS.rows, function(thing, by)
 				count = count + 1
 				add(memory, into, thing)
 				if count == AMOUNTS.rows then last = { thing = thing, by = by() } end
@@ -372,7 +372,7 @@ local function choose(self, base, order)
 	--: is(order, Number)
 	--: returns(Job)
 	local kept, memory, wanted = self.lists.kept, self.lists.memory, self.wanted
-	local into, size = none(memory), kept:newest() + 1
+	local into, size = none(memory), kept:get_max_object_number() + 1
 	local gather, sets = {}, {}
 	--: is(gather, List(Function({}, { Boolean })))
 	--: is(sets, List(memories.Bytes))
@@ -396,9 +396,9 @@ local function choose(self, base, order)
 		return #list == AMOUNTS.rows and list[AMOUNTS.rows] or nil
 	end
 	for _, link in ipairs(wanted.links) do
-		local name, target = kept:name(link.field), kept:find(link.id)
+		local name, target = kept:find_name_number(link.field), kept:find_object_number(link.id)
 		if not name or not target then return job(self, order, function() return true end, into) end
-		fill(function(after, set) return mark(set, kept:linking(name, target, after, AMOUNTS.rows)) end)
+		fill(function(after, set) return mark(set, kept:list_linking_objects(name, target, after, AMOUNTS.rows)) end)
 	end
 	local unread, numbers = nil, {}
 	--: is(unread, Optional(memories.Bytes)); is(numbers, List(Number))
@@ -419,7 +419,7 @@ local function choose(self, base, order)
 		local set, last = memory.Bytes(size), 0
 		unread = set
 		table.insert(gather, 1, function()
-			local reached = mark(set, kept:unread(last, AMOUNTS.rows))
+			local reached = mark(set, kept:list_unindexed_objects(last, AMOUNTS.rows))
 			last = reached or last
 			return reached == nil
 		end)
@@ -445,7 +445,7 @@ local function choose(self, base, order)
 					if not on then set:set(thing, 0) end
 					while on and on < size and set:get(on) ~= 2 do
 						set:set(on, 2)
-						on = not kept:is_gone(on, nil) and kept:on(on, nil) or nil
+						on = not kept:is_deleted(on, nil) and kept:get_parent(on, nil) or nil
 					end
 				end
 			end
@@ -529,16 +529,16 @@ local function shortest(self, base, order)
 	--: is(self, Found); is(base, Found); is(order, Number)
 	--: returns(Job)
 	local kept, memory, wanted = self.lists.kept, self.lists.memory, self.wanted
-	local into, sort, most = none(memory), sorter(), math.max(FEW, kept:newest() * PART)
+	local into, sort, most = none(memory), sorter(), math.max(FEW, kept:get_max_object_number() * PART)
 	-- more(count) -> the next things, and whether that was all. number: which link or condition it's from
 	--: Way = { more = Function({ Number }, { List(Number), Boolean }), given = List(Number), number = Number }
 	local ways, unread = {}, {}
 	--: is(ways, List(Way)); is(unread, List(Number))
 	for i, link in ipairs(wanted.links) do
-		local name, target, last = kept:name(link.field), kept:find(link.id), 0
+		local name, target, last = kept:find_name_number(link.field), kept:find_object_number(link.id), 0
 		if not name or not target then return job(self, order, function() return true end, into) end
 		ways[#ways + 1] = { more = function(count)
-			local some = kept:linking(name, target, last, count)
+			local some = kept:list_linking_objects(name, target, last, count)
 			last = some[#some] or last
 			return some, #some < count
 		end, given = {}, number = i }
@@ -567,7 +567,7 @@ local function shortest(self, base, order)
 	return job(self, order, function()
 		if finish then return finish() end
 		if not are_unread_known then
-			local some = kept:unread(last_unread, AMOUNTS.rows)
+			local some = kept:list_unindexed_objects(last_unread, AMOUNTS.rows)
 			for _, thing in ipairs(some) do unread[#unread + 1] = thing end
 			last_unread, are_unread_known = some[#some] or last_unread, #some < AMOUNTS.rows
 			if #unread > most then return give_up() end
@@ -599,7 +599,7 @@ local function shortest(self, base, order)
 				try = is_in == nil and step or nil
 				if try then return false end
 				read = read + 1
-				if is_in then sort.add({ thing = thing, by = kept:sorted_by(thing, order, nil) }) end
+				if is_in then sort.add({ thing = thing, by = kept:get_sort_key(thing, order, nil) }) end
 				continue
 			end
 			at = at + 1
@@ -611,12 +611,12 @@ local function shortest(self, base, order)
 			if looked[given] then continue end
 			looked[given] = true
 			if not wanted.with_parts then all[#all + 1] = given
-			elseif not kept:is_gone(given, nil) and wanted.meets(given, way.number, nil) then
+			elseif not kept:is_deleted(given, nil) and wanted.meets(given, way.number, nil) then
 				local on = given
 				--: is(on, Optional(Number))
 				while on and not known[on] do
 					all[#all + 1], known[on] = on, true
-					on = not kept:is_gone(on, nil) and kept:on(on, nil) or nil
+					on = not kept:is_deleted(on, nil) and kept:get_parent(on, nil) or nil
 				end
 			end
 		end
@@ -632,7 +632,7 @@ local function walk(self, root, order)
 	--: is(order, Number)
 	--: returns(Job)
 	local kept, memory, trying = self.lists.kept, self.lists.memory, self.wanted.trying
-	local into, sort, of, top = none(memory), sorter(), kept:name("of"), kept:find(root)
+	local into, sort, of, top = none(memory), sorter(), kept:find_name_number("of"), kept:find_object_number(root)
 	if not top then return job(self, order, function() return true end, into) end
 	local found, known, at, read, last = { top }, { [top] = true }, 1, 0, 0
 	--: is(known, Map(Number, Boolean))
@@ -650,12 +650,12 @@ local function walk(self, root, order)
 			try = is_in == nil and step or nil
 			if try then return false end
 			read = read + 1
-			if is_in then sort.add({ thing = thing, by = kept:sorted_by(thing, order, nil) }) end
+			if is_in then sort.add({ thing = thing, by = kept:get_sort_key(thing, order, nil) }) end
 		end
 		local thing = found[at]
 		if read < #found then return false end
 		if thing and of then
-			local parts = kept:linking(of, thing, last, AMOUNTS.read)
+			local parts = kept:list_linking_objects(of, thing, last, AMOUNTS.read)
 			for _, part in ipairs(parts) do
 				if not known[part] and self.wanted.can_reach(part) then found[#found + 1], known[part] = part, true end
 			end
@@ -690,10 +690,10 @@ local function look_back(self, now, change, order)
 	local function climb(thing)
 		--: is(thing, Number)
 		--: returns()
-		for _, on in ipairs({ kept:on(thing, change) or 0, kept:on(thing, last) or 0 }) do
+		for _, on in ipairs({ kept:get_parent(thing, change) or 0, kept:get_parent(thing, last) or 0 }) do
 			if on ~= 0 and not marked[on] then changed[#changed + 1], marked[on] = on, true end
 		end
-		local on = kept:on(thing, change)
+		local on = kept:get_parent(thing, change)
 		if not on then return end
 		local list = parts_then[on] or {}
 		list[#list + 1] = thing
@@ -703,7 +703,7 @@ local function look_back(self, now, change, order)
 	local function by_of(thing)
 		--: is(thing, Number)
 		--: returns(rows.SqliteValue)
-		return kept:sorted_by(thing, order, last)
+		return kept:get_sort_key(thing, order, last)
 	end
 	return job(self, order, function()
 		if part == 1 then
@@ -717,7 +717,7 @@ local function look_back(self, now, change, order)
 			order, last, part, from = now.order, kept.seen, 2, change
 			known_until = last
 		elseif part == 2 then
-			local reached = kept:changed_since(from, known_until, AMOUNTS.read, function(thing)
+			local reached = kept:for_each_changed_object(from, known_until, AMOUNTS.read, function(thing)
 				--: is(thing, Number)
 				if not marked[thing] then changed[#changed + 1], marked[thing] = thing, true end
 			end)
@@ -741,13 +741,13 @@ local function look_back(self, now, change, order)
 				try = is_in == nil and step or nil
 				if try then return false end
 				-- What was moved away since, by whomever, wasn't found on it now nor among what was on it then.
-				local newest = not is_in and wanted.with_parts and kept:last() or known_until
+				local newest = not is_in and wanted.with_parts and kept:get_last_change_number() or known_until
 				if newest > known_until then
 					part, from, known_until = 2, known_until, newest
 					return false
 				end
 				read = read + 1
-				if is_in then sort.add({ thing = thing, by = kept:sorted_by(thing, order, change) }) end
+				if is_in then sort.add({ thing = thing, by = kept:get_sort_key(thing, order, change) }) end
 			end
 			if read == #changed then stream, part, from = merged(sort.streams()), 5, 0 end
 		else
@@ -779,7 +779,7 @@ local function wanted_order(self)
 	--: is(self, Found)
 	--: returns(Number)
 	local kept, order = self.lists.kept, self.wanted.order
-	return order and kept:name(order) or kept:name("title") or 0
+	return order and kept:find_name_number(order) or kept:find_name_number("title") or 0
 end
 
 -- The kinds that a list can have, and by what they can be sorted now. Has them sorted as they should be, if they aren't.
@@ -791,23 +791,23 @@ local function sorting(self)
 	--: is(kinds, List(Number))
 	if wanted.root then return kinds, order end
 	if wanted.kind then
-		local kind = kept:name(wanted.kind)
-		if kind and #kept:fields(kind) > 0 then kinds[1] = kind end
+		local kind = kept:find_name_number(wanted.kind)
+		if kind and #kept:list_sort_fields(kind) > 0 then kinds[1] = kind end
 	else
-		kinds = kept:kinds()
+		kinds = kept:list_object_types()
 	end
 	local is_sorted = true
 	for _, kind in ipairs(kinds) do
 		if not kept:is_sorted(kind, order) then
 			if not kept:is_being_sorted(kind, order) then
-				kept:sort(kind, order)
+				kept:request_order(kind, order)
 				self.lists.tidy()
 				self.lists.later()
 			end
 			is_sorted = kept:is_sorted(kind, order) and is_sorted
 		end
 	end
-	return kinds, is_sorted and order or kept:name("title") or 0
+	return kinds, is_sorted and order or kept:find_name_number("title") or 0
 end
 
 -- Whether it's all of it, in the order that's wanted. Nothing notes that, so nothing can be noted wrongly.
@@ -842,7 +842,7 @@ local function by_now(self)
 	local kept, order = self.lists.kept, self.order
 	return function(thing)
 		--: is(thing, Number)
-		return kept:sorted_by(thing, order, nil)
+		return kept:get_sort_key(thing, order, nil)
 	end
 end
 
@@ -860,7 +860,7 @@ local function changed_after(self, version)
 		local thing = found_thing
 		while thing and not few[thing] and count <= AMOUNTS.few do
 			few[thing], count = true, count + 1
-			thing = with_parts and kept:on(thing, nil) or nil
+			thing = with_parts and kept:get_parent(thing, nil) or nil
 		end
 	end
 	local keys = kept.changes:list_changed_keys_since(version)
@@ -870,10 +870,10 @@ local function changed_after(self, version)
 		if key:find("/", 1, true) then
 			if key:sub(1, 6) == "parts/" then
 				if self.wanted.root then return nil end
-				if with_parts then add_one(kept:find(key:sub(7))) end
+				if with_parts then add_one(kept:find_object_number(key:sub(7))) end
 			end
 		else
-			add_one(kept:find(key))
+			add_one(kept:find_object_number(key))
 		end
 		if count > AMOUNTS.few then return nil end
 	end
@@ -896,7 +896,7 @@ local function put_right(self, few)
 			if most <= 0 then return false end
 			is_in = step(AMOUNTS.read)
 		end
-		if is_in then fitting[#fitting + 1] = { thing = thing, by = self.lists.kept:sorted_by(thing, self.order, nil) } end
+		if is_in then fitting[#fitting + 1] = { thing = thing, by = self.lists.kept:get_sort_key(thing, self.order, nil) } end
 	end
 	take_out(self.shown, few, 0)
 	put_in(self.lists.memory, self.shown, fitting, by_now(self))
@@ -923,7 +923,7 @@ local function finish(self, job)
 	if few and put_right(self, few) then
 		self.version = kept.changes.version
 	else
-		each_once(lists.memory, self.shown, kept:newest())
+		each_once(lists.memory, self.shown, kept:get_max_object_number())
 		self.version = job.version
 		begin(self)
 	end
@@ -1057,8 +1057,8 @@ function base_of(lists, wanted)
 	local kind = wanted.kind
 	local all = { kind = kind, order = wanted.order, links = {}, with_parts = false, leading = {}, has_more = false, root = nil,
 		trying = function(thing, at)
-			local own = kept:kind(thing, at)
-			local is_in = not kept:is_gone(thing, at) and (not kind or own ~= 0 and own == kept:name(kind)) and kept:was_there(thing, at)
+			local own = kept:get_object_type(thing, at)
+			local is_in = not kept:is_deleted(thing, at) and (not kind or own ~= 0 and own == kept:find_name_number(kind)) and kept:had_statements(thing, at)
 			return function() return is_in end
 		end, meets = function() return true end, can_reach = function() return true end }
 	--: is(all, Wanted)
@@ -1084,7 +1084,7 @@ local function source(self)
 	local function by(thing)
 		--: is(thing, Number)
 		--: returns(rows.SqliteValue)
-		return kept:sorted_by(thing, self.order, self.change)
+		return kept:get_sort_key(thing, self.order, self.change)
 	end
 	local list = { count = function()
 			now()
@@ -1092,10 +1092,10 @@ local function source(self)
 		end, key_at = function(i)
 			now()
 			if i < 1 or i > self.shown.count then return nil end
-			return kept:id(self.shown.things:get(i - 1))
+			return kept:get_object_id(self.shown.things:get(i - 1))
 		end, index_of = function(id)
 			now()
-			local thing = kept:find(id)
+			local thing = kept:find_object_number(id)
 			local can_reach = thing ~= nil and self.wanted.can_reach(thing)
 			local things = self.shown.things
 			if can_reach then for i = 0, self.shown.count - 1 do if things:get(i) == thing then return i + 1, true end end end
@@ -1105,7 +1105,7 @@ local function source(self)
 			return place_for(self.shown, { thing = thing, by = by(thing) }, by) + 1, false
 		end, name = function(id)
 			now()
-			local thing = kept:find(id)
+			local thing = kept:find_object_number(id)
 			if not thing or not self.wanted.can_reach(thing) then return "" end
 			local shown = by(thing)
 			return type(shown) == "string" and shown or type(shown) == "number" and tostring(shown) or ""
@@ -1114,7 +1114,7 @@ local function source(self)
 			return is_done(self)
 		end, ids = function()
 			now()
-			return kept:ids_of(self.shown.things, self.shown.count)
+			return kept:list_object_ids(self.shown.things, self.shown.count)
 		end }
 	--: is(list, Result)
 	return list

@@ -219,7 +219,7 @@ function T.what_nothing_names_goes_after_a_day_and_what_was_ever_named_stays()
 		assert(files.replace_file(directory .. "/things-contents/notes.txt", "not ours"))
 		store.change({ "x" }, function() page.set_content("image", nil) end)
 		store.change({ "x" }, function() page.delete() end)
-		local tables = assert(kept.open({ library = support.sqlite, memory = memory, path = directory .. "/things", random_bytes = random, now_unix_seconds = clock }))
+		local tables = assert(kept.open_store_database({ library = support.sqlite, memory = memory, path = directory .. "/things", random_bytes = random, now_unix_seconds = clock }))
 		local now = files.stat(directory .. "/things").mtime
 		local function sweep(days)
 			local own = contents.open_content_files({ files = files, memory = memory, directory = directory .. "/things-contents", random_bytes = random, now_unix_seconds = function() return now + days * 86400 end })

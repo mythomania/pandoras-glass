@@ -33,11 +33,11 @@ local M = {}
 
 --: local Statement = packed.EncodedStatement
 --: local Address = packed.StatementAddress
---: Options = { library = c_sqlite.Library, memory = memories.Memory, path = String, random_bytes = Function({ Number }, { String }), now_unix_seconds = Function({}, { Number }),
+--: StoreDatabaseOptions = { library = c_sqlite.Library, memory = memories.Memory, path = String, random_bytes = Function({ Number }, { String }), now_unix_seconds = Function({}, { Number }),
 --:     now_ms = Function({}, { Number }), is_helped = Optional(Boolean) }
 -- What is known of a change before it's stored, some of it only once f has run. says: packed. doing: whose undo it belongs to, "" for none
---: Making = { says = String, program = String, version = String, doing = String }
---: Changed = { n = Number, time = Number, says = String, program = String, version = String, wrote = String }
+--: NewChange = { says = String, program = String, version = String, doing = String }
+--: StoredChange = { n = Number, time = Number, says = String, program = String, version = String, wrote = String }
 -- Who made a change, as far as undo has to know. doing: 0 for none
 --: Maker = { doing = Number, undoes = Number }
 -- doing: as in Making. undoes: the change that this one takes back, 0 for none. last: the thing of the address before. first: things from here on didn't exist before this change.
@@ -221,22 +221,22 @@ local MUCH = 50000
 M.AMOUNTS = { things = 200 }
 local AMOUNTS = M.AMOUNTS
 local FILING_MS = 10
-local Kept = {}
-Kept.__index = Kept
+local StoreDatabase = {}
+StoreDatabase.__index = StoreDatabase
 
 local function forget(self)
-	--: is(self, Kept)
+	--: is(self, StoreDatabase)
 	--: returns()
 	self.records, self.changed_at, self.remembered, self.ids, self.numbers, self.names, self.texts, self.makers, self.made = {}, {}, 0, {}, {}, {}, {}, {}, 0
 end
 
 local function read_orders(self)
-	--: is(self, Kept)
+	--: is(self, StoreDatabase)
 	--: returns()
 	local orders, unmade = {}, {}
 	--: is(orders, Map(Number, List(Number)))
 	--: is(unmade, List(Order))
-	local query, all = self:query("orders"), {}
+	local query, all = self:get_prepared_statement("orders"), {}
 	--: is(all, List(Number))
 	query:for_each_row({}, function()
 		for i = 1, 3 do all[#all + 1] = query:get_number(i) or 0 end
@@ -252,9 +252,9 @@ local function read_orders(self)
 	if now ~= self.orders_read then self.orders, self.unmade, self.orders_read = orders, unmade, now end
 end
 
-function M.open(options)
-	--: is(options, Options)
-	--: returns(Optional(Kept), Optional(String))
+function M.open_store_database(options)
+	--: is(options, StoreDatabaseOptions)
+	--: returns(Optional(StoreDatabase), Optional(String))
 	local database, why = rows.open_database(options.library, options.path)
 	if not database then return nil, why end
 	local db, version = database, 0
@@ -323,7 +323,7 @@ function M.open(options)
 	-- records: what was read lately, by thing; changed_at: the last change to each of those. waiting: those that this change has written to, not stored yet; before: their rows in
 	-- `sorted` and `links` until then, and items: which addresses in sets they have; written: the fields that were written to. seen: the last change that `changes` was told of. orders: by kind
 	local own = nil
-	--: is(own, Optional(Kept))
+	--: is(own, Optional(StoreDatabase))
 	local values = by_value.create_property_index({ query_from_sql = function(sql)
 		local kept = own or error("not open yet", 0)
 		local known = kept.queries[sql]
@@ -334,14 +334,14 @@ function M.open(options)
 	end, get_name_id = function(name, is_new)
 		local kept = own
 		if not kept then return nil end
-		if is_new then return kept:add_name(name) end
-		return kept:name(name)
-	end, list_name_ids = function() return own and own:all_names() or {} end, now_ms = options.now_ms })
+		if is_new then return kept:ensure_name_number(name) end
+		return kept:find_name_number(name)
+	end, list_name_ids = function() return own and own:list_name_numbers() or {} end, now_ms = options.now_ms })
 	local self = setmetatable({ values = values, database = db, random = options.random_bytes, clock = options.now_unix_seconds, memory = options.memory, queries = queries,
 		changes = changes.create_change_log(), records = records, changed_at = changed_at, items = items, written = written, remembered = 0, waiting = waiting, waits = 0, before = before, ids = ids, numbers = numbers,
 		names = names, texts = texts, orders = orders, current = nil, seen = 0, place = 0, unmade = unmade, wished = wished, folded = nil,
 		is_helped = options.is_helped == true, most_log = MOST_LOG_PAGES, makers = makers, made = 0, orders_read = nil, library = options.library, path = options.path,
-		now_ms = options.now_ms, going = nil, spare = nil }, Kept)
+		now_ms = options.now_ms, going = nil, spare = nil }, StoreDatabase)
 	--: is(self.orders_read, Optional(String))
 	--: is(self.going, Optional(Going))
 	--: is(self.spare, Optional(Side))
@@ -353,19 +353,19 @@ function M.open(options)
 	local place = db:prepare("select place from store")
 	place:read_first_row({})
 	self.place = place:get_number(1) or 0
-	self.seen = self:last()
+	self.seen = self:get_last_change_number()
 	read_orders(self)
 	-- Else, now and then, a change would wait for the disk, twice.
 	if options.is_helped then db:execute(("pragma wal_autocheckpoint = %d"):format(LOG_PAGES)) end
 	return self
 end
 
-function Kept:close()
+function StoreDatabase:close()
 	self.database:close()
 	if self.spare then self.spare.database:close() end
 end
 
-function Kept:query(name)
+function StoreDatabase:get_prepared_statement(name)
 	--: is(name, String)
 	--: returns(rows.PreparedStatement)
 	local query = self.queries[name]
@@ -373,16 +373,16 @@ function Kept:query(name)
 	return query
 end
 
-function Kept:last()
-	local last = self:query("last")
+function StoreDatabase:get_last_change_number()
+	local last = self:get_prepared_statement("last")
 	last:read_first_row({})
 	return last:get_number(1) or 0
 end
 
 -- Everything until now survives a power cut from here on. False: another process is writing, and nothing was done.
-function Kept:settle()
+function StoreDatabase:sync_to_disk()
 	self.database:execute("pragma synchronous = full")
-	local worked, is_done = pcall(function() return self.database:run_transaction(function() self:query("settle"):execute({}) end) end)
+	local worked, is_done = pcall(function() return self.database:run_transaction(function() self:get_prepared_statement("settle"):execute({}) end) end)
 	self.database:execute("pragma synchronous = normal")
 	if not worked then error(is_done, 0) end
 	return is_done
@@ -390,8 +390,8 @@ end
 
 -- Brings the log into the file and waits for the disk -> how many pages the log has, and whether all of it was. For who helps others:
 -- nobody has to wait for this, but it can take long.
-function Kept:store_log()
-	local query = self:query("store_log")
+function StoreDatabase:checkpoint_log()
+	local query = self:get_prepared_statement("store_log")
 	query:read_first_row({})
 	local pages, stored = query:get_number(2) or 0, query:get_number(3) or 0
 	return pages, query:get_number(1) == 0 and pages == stored
@@ -399,33 +399,33 @@ end
 
 -- Names and things --------------------------------------------------------------------------------------------------------
 
-function Kept:name(text)
+function StoreDatabase:find_name_number(text)
 	--: is(text, String)
 	--: returns(Optional(Number))
 	local known = self.names[text]
 	if known then return known end
-	local query = self:query("name")
+	local query = self:get_prepared_statement("name")
 	if not query:read_first_row({ text }) then return nil end
 	local n = query:get_number(1) or 0
 	self.names[text], self.texts[n] = n, text
 	return n
 end
 
-function Kept:add_name(text)
+function StoreDatabase:ensure_name_number(text)
 	--: is(text, String)
 	--: returns(Number)
 	if not packed.is_utf8(text) then error("not a name: it isn't UTF-8", 0) end
-	local known = self:name(text)
+	local known = self:find_name_number(text)
 	if known then return known end
-	local query = self:query("add_name")
+	local query = self:get_prepared_statement("add_name")
 	query:read_first_row({ text })
 	local n = query:get_number(1) or 0
 	self.names[text], self.texts[n] = n, text
 	return n
 end
 
-function Kept:all_names()
-	local all, query = {}, self:query("names")
+function StoreDatabase:list_name_numbers()
+	local all, query = {}, self:get_prepared_statement("names")
 	--: is(all, List(Number))
 	query:for_each_row({}, function()
 		all[#all + 1] = query:get_number(1) or 0
@@ -434,12 +434,12 @@ function Kept:all_names()
 	return all
 end
 
-function Kept:text(n)
+function StoreDatabase:get_name(n)
 	--: is(n, Number)
 	--: returns(String)
 	local known = self.texts[n]
 	if known then return known end
-	local query = self:query("text")
+	local query = self:get_prepared_statement("text")
 	query:read_first_row({ n })
 	local text = query:get_text_or_blob(1) or ""
 	self.names[text], self.texts[n] = n, text
@@ -447,18 +447,18 @@ function Kept:text(n)
 end
 
 -- Nothing is a person's program.
-function Kept:program(n)
+function StoreDatabase:get_program_name(n)
 	--: is(n, Number)
 	--: returns(String)
-	return n == 0 and "" or self:text(n)
+	return n == 0 and "" or self:get_name(n)
 end
 
-function Kept:find(id)
+function StoreDatabase:find_object_number(id)
 	--: is(id, String)
 	--: returns(Optional(Number))
 	local known = self.numbers[id]
 	if known then return known end
-	local query = self:query("find")
+	local query = self:get_prepared_statement("find")
 	if not query:read_first_row({ id }) then return nil end
 	local n = query:get_number(1) or 0
 	self.numbers[id], self.ids[n] = n, id
@@ -466,24 +466,24 @@ function Kept:find(id)
 end
 
 -- Also one that nothing is said about yet, because something links to it.
-function Kept:add(id)
+function StoreDatabase:ensure_object_number(id)
 	--: is(id, String)
 	--: returns(Number)
-	local known = self:find(id)
+	local known = self:find_object_number(id)
 	if known then return known end
-	local query = self:query("add_thing")
+	local query = self:get_prepared_statement("add_thing")
 	query:read_first_row({ id })
 	local n = query:get_number(1) or 0
 	self.numbers[id], self.ids[n] = n, id
 	return n
 end
 
-function Kept:id(thing)
+function StoreDatabase:get_object_id(thing)
 	--: is(thing, Number)
 	--: returns(String)
 	local known = self.ids[thing]
 	if known then return known end
-	local query = self:query("thing")
+	local query = self:get_prepared_statement("thing")
 	query:read_first_row({ thing })
 	local id = query:get_text_or_blob(1) or ""
 	self.numbers[id], self.ids[thing] = thing, id
@@ -491,11 +491,11 @@ function Kept:id(thing)
 end
 
 -- The ids of many things, in their order.
-function Kept:ids_of(things, count)
+function StoreDatabase:list_object_ids(things, count)
 	--: is(things, memories.UInt32s)
 	--: is(count, Number)
 	--: returns(List(String))
-	local ids, places, query, first, last = {}, {}, self:query("ids"), math.huge, 0
+	local ids, places, query, first, last = {}, {}, self:get_prepared_statement("ids"), math.huge, 0
 	--: is(ids, List(String))
 	--: is(places, Map(Number, Number))
 	for i = 0, count - 1 do
@@ -505,7 +505,7 @@ function Kept:ids_of(things, count)
 	end
 	-- One after the other as they lie in the table is much faster than each by itself, unless most there are others.
 	if last - first > count * 8 then
-		for i = 1, count do ids[i] = self:id(things:get(i - 1)) end
+		for i = 1, count do ids[i] = self:get_object_id(things:get(i - 1)) end
 		return ids
 	end
 	query:for_each_row({ first, last }, function()
@@ -517,29 +517,29 @@ function Kept:ids_of(things, count)
 end
 
 -- Whether anything was ever said about it.
-function Kept:is_known(thing)
+function StoreDatabase:was_ever_changed(thing)
 	--: is(thing, Number)
 	--: returns(Boolean)
-	self:statements(thing)
+	self:get_statements(thing)
 	return self.waiting[thing] ~= nil or self.changed_at[thing] ~= nil
 end
 
 -- What is said now --------------------------------------------------------------------------------------------------------
 
 -- Whether nobody has mentioned it before this change.
-function Kept:is_new(thing)
+function StoreDatabase:is_new_in_change(thing)
 	--: is(thing, Number)
 	--: returns(Boolean)
 	local current = self.current
-	return current ~= nil and thing >= current.first and not self:is_known(thing)
+	return current ~= nil and thing >= current.first and not self:was_ever_changed(thing)
 end
 
-function Kept:statements(thing)
+function StoreDatabase:get_statements(thing)
 	--: is(thing, Number)
 	--: returns(List(Statement))
 	local known = self.waiting[thing] or self.records[thing]
 	if known then return known end
-	local query = self:query("thing")
+	local query = self:get_prepared_statement("thing")
 	local is_there = query:read_first_row({ thing })
 	local list, id = packed.decode_record(is_there and query:get_text_or_blob(3) or ""), is_there and query:get_text_or_blob(1)
 	if self.remembered >= REMEMBERED then self.records, self.changed_at, self.remembered, self.ids, self.numbers = {}, {}, 0, {}, {} end
@@ -550,36 +550,36 @@ function Kept:statements(thing)
 end
 
 local function statement(self, thing, field, source)
-	--: is(self, Kept)
+	--: is(self, StoreDatabase)
 	--: is(thing, Number); is(field, Number); is(source, Number)
 	--: returns(Optional(Statement), Optional(Number))
-	for i, one in ipairs(self:statements(thing)) do
+	for i, one in ipairs(self:get_statements(thing)) do
 		if one.field == field and one.source == source then return one, i end
 	end
 	return nil
 end
 
 local function whole(self, thing, one)
-	--: is(self, Kept)
+	--: is(self, StoreDatabase)
 	--: is(thing, Number)
 	--: is(one, Statement)
 	--: returns(String)
 	if one.bytes ~= "o" then return one.bytes end
-	local query = self:query("long")
+	local query = self:get_prepared_statement("long")
 	query:read_first_row({ thing, one.field, one.source })
 	return query:get_text_or_blob(1) or packed.ENCODED_NULL
 end
 
 -- -> value, made, how many differences lead back from it
 local function present(self, thing, field, source, item)
-	--: is(self, Kept)
+	--: is(self, StoreDatabase)
 	--: is(thing, Number); is(field, Number); is(source, Number); is(item, Number)
 	--: returns(Optional(String), Optional(Number), Optional(Number))
 	if item == 0 then
 		local one = statement(self, thing, field, source)
 		if one then return whole(self, thing, one), one.made, one.steps end
 	else
-		local query = self:query("item")
+		local query = self:get_prepared_statement("item")
 		if query:read_first_row({ thing, field, source, item }) then return query:get_text_or_blob(2), query:get_number(1), 0 end
 	end
 	return nil
@@ -587,7 +587,7 @@ end
 
 -- History -----------------------------------------------------------------------------------------------------------------
 
-function Kept:valid(thing, field, source, item, at)
+function StoreDatabase:get_statement_value(thing, field, source, item, at)
 	--: is(thing, Number); is(field, Number); is(source, Number); is(item, Number)
 	--: is(at, Optional(Number))
 	--: returns(Optional(String), Optional(Number))
@@ -602,7 +602,7 @@ function Kept:valid(thing, field, source, item, at)
 	--: is(differences, List(String))
 	--: is(made_then, Optional(Number))
 	-- The first that ended later is the one, if it had begun. If it's a difference, those after it are needed up to a whole one.
-	local query, is_whole, is_there = self:query("after"), false, true
+	local query, is_whole, is_there = self:get_prepared_statement("after"), false, true
 	query:for_each_row({ thing, field, source, item, wanted }, function()
 		local value = query:get_text_or_blob(3) or ""
 		if not made_then then
@@ -629,7 +629,7 @@ function Kept:valid(thing, field, source, item, at)
 end
 
 -- All that was ever said about a thing: each address once. field: only of that one.
-function Kept:addresses(thing, field)
+function StoreDatabase:list_statement_addresses(thing, field)
 	--: is(thing, Number)
 	--: is(field, Optional(Number))
 	--: returns(List(Address))
@@ -644,14 +644,14 @@ function Kept:addresses(thing, field)
 		known[key] = true
 		list[#list + 1] = { thing = thing, field = f, source = source, item = item }
 	end
-	for _, one in ipairs(self:statements(thing)) do add(one.field, one.source, 0) end
-	local items = self:query(field and "items" or "all_items")
+	for _, one in ipairs(self:get_statements(thing)) do add(one.field, one.source, 0) end
+	local items = self:get_prepared_statement(field and "items" or "all_items")
 	items:for_each_row(field and { thing, field } or { thing }, function()
 		add(items:get_number(1) or 0, items:get_number(2) or 0, items:get_number(3) or 0)
 		return false
 	end)
 	-- From one address to the next, not over all that a long history has of each.
-	local query, f, source, item = self:query("next_past"), field or 0, -1, 0
+	local query, f, source, item = self:get_prepared_statement("next_past"), field or 0, -1, 0
 	while query:read_first_row({ thing, f, source, item }) do
 		f, source, item = query:get_number(1) or 0, query:get_number(2) or 0, query:get_number(3) or 0
 		if field and f ~= field then break end
@@ -661,14 +661,14 @@ function Kept:addresses(thing, field)
 end
 
 -- When what was said at an address began, the last first: at most `most` changes before `before`.
-function Kept:began(address, before, most)
+function StoreDatabase:list_statement_periods(address, before, most)
 	--: is(address, Address)
 	--: is(before, Number); is(most, Number)
 	local list = {}
 	--: is(list, List({ made = Number, ended = Optional(Number) }))
 	local thing, field, source, item = address.thing, address.field, address.source, address.item
 	-- The one that was so then may have begun before it.
-	local after = self:query("after")
+	local after = self:get_prepared_statement("after")
 	if after:read_first_row({ thing, field, source, item, before - 1 }) then
 		local made = after:get_number(1) or 0
 		if made < before then list[1] = { made = made, ended = after:get_number(2) } end
@@ -676,7 +676,7 @@ function Kept:began(address, before, most)
 		local _, made = present(self, thing, field, source, item)
 		if made and made < before then list[1] = { made = made, ended = nil } end
 	end
-	local query = self:query("before")
+	local query = self:get_prepared_statement("before")
 	query:for_each_row({ thing, field, source, item, before, most }, function()
 		list[#list + 1] = { made = query:get_number(1) or 0, ended = query:get_number(2) }
 		return #list >= most
@@ -685,16 +685,16 @@ function Kept:began(address, before, most)
 end
 
 -- Whose word counts: a person's, else that of the program that wrote last.
-function Kept:heard(thing, field, item, at)
+function StoreDatabase:get_effective_value(thing, field, item, at)
 	--: is(thing, Number); is(field, Number); is(item, Number)
 	--: is(at, Optional(Number))
 	--: returns(Optional(String), Number, Number)
 	local value, made, by = nil, -1, 0
 	--: is(value, Optional(String))
-	local own, own_made = self:valid(thing, field, 0, item, at)
+	local own, own_made = self:get_statement_value(thing, field, 0, item, at)
 	if own and own_made then return own, own_made, 0 end
 	if not at and item == 0 then
-		for _, one in ipairs(self:statements(thing)) do
+		for _, one in ipairs(self:get_statements(thing)) do
 			if one.field == field and one.source ~= 0 and one.made > made then value, made, by = whole(self, thing, one), one.made, one.source end
 		end
 		return value, made, by
@@ -702,15 +702,15 @@ function Kept:heard(thing, field, item, at)
 	local function hear(source)
 		--: is(source, Number)
 		--: returns()
-		local other, when = self:valid(thing, field, source, item, at)
+		local other, when = self:get_statement_value(thing, field, source, item, at)
 		if other and when and when > made then value, made, by = other, when, source end
 	end
 	if at then
-		for _, one in ipairs(self:addresses(thing, field)) do
+		for _, one in ipairs(self:list_statement_addresses(thing, field)) do
 			if one.item == item and one.source ~= 0 then hear(one.source) end
 		end
 	else
-		local items = self:query("items")
+		local items = self:get_prepared_statement("items")
 		local sources = {}
 		--: is(sources, List(Number))
 		items:for_each_row({ thing, field }, function()
@@ -723,7 +723,7 @@ function Kept:heard(thing, field, item, at)
 end
 
 -- The things in a set, in no order, each with its place among them.
-function Kept:in_set(thing, field, at)
+function StoreDatabase:list_set_items(thing, field, at)
 	--: is(thing, Number); is(field, Number)
 	--: is(at, Optional(Number))
 	local list, known = {}, {}
@@ -732,9 +732,9 @@ function Kept:in_set(thing, field, at)
 	local items = {}
 	--: is(items, List(Number))
 	if at then
-		for _, one in ipairs(self:addresses(thing, field)) do items[#items + 1] = one.item end
+		for _, one in ipairs(self:list_statement_addresses(thing, field)) do items[#items + 1] = one.item end
 	else
-		local query = self:query("items")
+		local query = self:get_prepared_statement("items")
 		query:for_each_row({ thing, field }, function()
 			items[#items + 1] = query:get_number(3) or 0
 			return false
@@ -743,7 +743,7 @@ function Kept:in_set(thing, field, at)
 	for _, item in ipairs(items) do
 		if item ~= 0 and not known[item] then
 			known[item] = true
-			local value = self:heard(thing, field, item, at)
+			local value = self:get_effective_value(thing, field, item, at)
 			local place = value and packed.decode_plain_value(value)
 			if type(place) == "string" then list[#list + 1] = { item = item, place = place } end
 		end
@@ -753,27 +753,27 @@ end
 
 -- Lists and links -----------------------------------------------------------------------------------------------------------
 
-function Kept:is_gone(thing, at)
+function StoreDatabase:is_deleted(thing, at)
 	--: is(thing, Number)
 	--: is(at, Optional(Number))
 	--: returns(Boolean)
-	local gone = self:name("gone")
-	return gone ~= nil and (self:heard(thing, gone, 0, at)) == "t"
+	local gone = self:find_name_number("gone")
+	return gone ~= nil and (self:get_effective_value(thing, gone, 0, at)) == "t"
 end
 
 -- 0 for none
-function Kept:kind(thing, at)
+function StoreDatabase:get_object_type(thing, at)
 	--: is(thing, Number)
 	--: is(at, Optional(Number))
 	--: returns(Number)
-	local field = self:name("kind")
-	local value = field and self:heard(thing, field, 0, at)
+	local field = self:find_name_number("kind")
+	local value = field and self:get_effective_value(thing, field, 0, at)
 	local kind = value and packed.decode_plain_value(value)
-	return type(kind) == "string" and self:name(kind) or 0
+	return type(kind) == "string" and self:find_name_number(kind) or 0
 end
 
 -- At most so many bytes of a text, and whole characters.
-local function beginning(text, most)
+local function truncate_text(text, most)
 	--: is(text, String)
 	--: is(most, Number)
 	--: returns(String)
@@ -781,17 +781,17 @@ local function beginning(text, most)
 	return text:sub(1, most)
 end
 
-M.beginning = beginning
+M.truncate_text = truncate_text
 
 -- What a thing is sorted by: numbers, then texts, for which small letters, accents and so on don't count, then those without.
-function Kept:sorted_by(thing, field, at)
+function StoreDatabase:get_sort_key(thing, field, at)
 	--: is(thing, Number); is(field, Number)
 	--: is(at, Optional(Number))
 	--: returns(rows.SqliteValue)
-	local value = self:heard(thing, field, 0, at)
+	local value = self:get_effective_value(thing, field, 0, at)
 	local plain = value and packed.decode_plain_value(value)
 	if type(plain) == "number" then return plain end
-	if type(plain) == "string" then return fold(beginning(plain, SORTED_BY)) end
+	if type(plain) == "string" then return fold(truncate_text(plain, SORTED_BY)) end
 	return rows.blob_from_bytes("")
 end
 
@@ -815,24 +815,24 @@ end
 
 -- Forgets what the change has written until now and isn't stored.
 local function drop_waiting(self)
-	--: is(self, Kept)
+	--: is(self, StoreDatabase)
 	--: returns()
 	self.waiting, self.before, self.items, self.written, self.waits = {}, {}, {}, {}, 0
 end
 
 -- The rows that `sorted` and `links` should have of a thing. Only inside of a change.
 local function rows_of(self, thing)
-	--: is(self, Kept)
+	--: is(self, StoreDatabase)
 	--: is(thing, Number)
 	--: returns(Rows)
 	local found = {}
 	--: is(found, Rows)
-	local list = self:statements(thing)
+	local list = self:get_statements(thing)
 	local items = self.items[thing]
 	if not items then
 		local all = {}
 		--: is(all, List(Item))
-		local query = self:query("all_items")
+		local query = self:get_prepared_statement("all_items")
 		query:for_each_row({ thing }, function()
 			all[#all + 1] = { field = query:get_number(1) or 0, item = query:get_number(3) or 0 }
 			return false
@@ -847,18 +847,18 @@ local function rows_of(self, thing)
 		found["l" .. field .. " " .. target] = { table = "links", a = field, b = target, value = nil }
 	end
 	for _, one in ipairs(list) do
-		local target = packed.decode_link(one.bytes) and self:heard(thing, one.field, 0, nil)
+		local target = packed.decode_link(one.bytes) and self:get_effective_value(thing, one.field, 0, nil)
 		target = target and packed.decode_link(target)
 		if target then add_link(one.field, target) end
 	end
 	for _, one in ipairs(items) do
-		local value = self:heard(thing, one.field, one.item, nil)
+		local value = self:get_effective_value(thing, one.field, one.item, nil)
 		if value and value ~= packed.ENCODED_NULL then add_link(one.field, one.item) end
 	end
-	if self:is_gone(thing, nil) then return found end
-	local kind = self:kind(thing, nil)
+	if self:is_deleted(thing, nil) then return found end
+	local kind = self:get_object_type(thing, nil)
 	for _, field in ipairs(self.orders[kind] or {}) do
-		local value = self:sorted_by(thing, field, nil)
+		local value = self:get_sort_key(thing, field, nil)
 		local key = type(value) == "number" and ("n%.17g"):format(value) or type(value) == "string" and "s" .. value or ""
 		found["s" .. kind .. " " .. field .. " " .. key] = { table = "sorted", a = kind, b = field, value = value }
 	end
@@ -866,11 +866,11 @@ local function rows_of(self, thing)
 end
 
 local function add_order(self, kind, field, is_made)
-	--: is(self, Kept)
+	--: is(self, StoreDatabase)
 	--: is(kind, Number); is(field, Number)
 	--: is(is_made, Boolean)
 	--: returns()
-	self:query("add_order"):execute({ kind, field, is_made and 1 or 0 })
+	self:get_prepared_statement("add_order"):execute({ kind, field, is_made and 1 or 0 })
 	-- If the change comes to nothing, the table is as it was read, but this isn't.
 	self.orders_read = "unknown"
 	local order = { kind = kind, field = field }
@@ -883,7 +883,7 @@ end
 
 -- Stores what the change has written until now.
 local function flush(self, n)
-	--: is(self, Kept)
+	--: is(self, StoreDatabase)
 	--: is(n, Number)
 	--: returns()
 	local things = {}
@@ -892,24 +892,24 @@ local function flush(self, n)
 	-- As they lie in the tables: that's three times as fast.
 	table.sort(things)
 	for _, thing in ipairs(things) do
-		self:pause()
-		local list = self:statements(thing)
-		self:query("keep_record"):execute({ rows.blob_from_bytes(packed.encode_record(list)), n, thing })
+		self:pause_if_due()
+		local list = self:get_statements(thing)
+		self:get_prepared_statement("keep_record"):execute({ rows.blob_from_bytes(packed.encode_record(list)), n, thing })
 		-- By its title everything can be found, so each kind is sorted by that as soon as there's one.
-		local kind = self:kind(thing, nil)
-		if not self.orders[kind] then add_order(self, kind, self:add_name("title"), true) end
-		self:query("add_unread"):execute({ thing })
+		local kind = self:get_object_type(thing, nil)
+		if not self.orders[kind] then add_order(self, kind, self:ensure_name_number("title"), true) end
+		self:get_prepared_statement("add_unread"):execute({ thing })
 		if self.folded and self.folded.thing == thing then self.folded = nil end
 		local before, after = self.before[thing] or {}, rows_of(self, thing)
 		for key, row in pairs(before) do
 			if not after[key] then
-				self:query("drop_" .. row.table):execute(row.value and { row.a, row.b, row.value, thing } or { row.a, row.b, thing })
+				self:get_prepared_statement("drop_" .. row.table):execute(row.value and { row.a, row.b, row.value, thing } or { row.a, row.b, thing })
 			end
 		end
 		for key, row in pairs(after) do
 			-- What is still being sorted may not have the row that it should have.
 			if not before[key] or row.table == "sorted" and not self:is_sorted(row.a, row.b) then
-				self:query("add_" .. row.table):execute(row.value and { row.a, row.b, row.value, thing } or { row.a, row.b, thing })
+				self:get_prepared_statement("add_" .. row.table):execute(row.value and { row.a, row.b, row.value, thing } or { row.a, row.b, thing })
 			end
 		end
 	end
@@ -917,13 +917,13 @@ local function flush(self, n)
 end
 
 -- What was put until now is found from here on, also in the middle of a change.
-function Kept:flush() if self.current then flush(self, self.current.n) end end
+function StoreDatabase:flush() if self.current then flush(self, self.current.n) end end
 
 -- What is still being sorted.
-function Kept:unsorted() return self.unmade end
+function StoreDatabase:list_unsorted_orders() return self.unmade end
 
 -- What the things of a kind are sorted by, or being sorted by.
-function Kept:fields(kind)
+function StoreDatabase:list_sort_fields(kind)
 	--: is(kind, Number)
 	--: returns(List(Number))
 	local none = {}
@@ -931,7 +931,7 @@ function Kept:fields(kind)
 	return self.orders[kind] or none
 end
 
-function Kept:is_being_sorted(kind, field)
+function StoreDatabase:is_being_sorted(kind, field)
 	--: is(kind, Number); is(field, Number)
 	--: returns(Boolean)
 	for _, one in ipairs(self.unmade) do if one.kind == kind and one.field == field then return true end end
@@ -939,13 +939,13 @@ function Kept:is_being_sorted(kind, field)
 end
 
 -- The largest number that a thing has.
-function Kept:newest()
-	local query = self:query("newest")
+function StoreDatabase:get_max_object_number()
+	local query = self:get_prepared_statement("newest")
 	query:read_first_row({})
 	return query:get_number(1) or 0
 end
 
-function Kept:is_sorted(kind, field)
+function StoreDatabase:is_sorted(kind, field)
 	--: is(kind, Number); is(field, Number)
 	--: returns(Boolean)
 	local is_there = false
@@ -955,7 +955,7 @@ function Kept:is_sorted(kind, field)
 end
 
 -- All kinds that there ever were.
-function Kept:kinds()
+function StoreDatabase:list_object_types()
 	local kinds = {}
 	--: is(kinds, List(Number))
 	for kind in pairs(self.orders) do kinds[#kinds + 1] = kind end
@@ -965,7 +965,7 @@ end
 
 -- A change that doesn't wait for another process. -> whether it was done
 local function at_once(self, f)
-	--: is(self, Kept)
+	--: is(self, StoreDatabase)
 	--: is(f, Function({}, {}))
 	--: returns(Boolean)
 	self.database:set_busy_timeout_ms(0)
@@ -976,7 +976,7 @@ local function at_once(self, f)
 end
 
 -- Has the things of a kind sorted by a field from now on, which `tidy` does. If another process is writing, `has_orders` does it later.
-function Kept:sort(kind, field)
+function StoreDatabase:request_order(kind, field)
 	--: is(kind, Number); is(field, Number)
 	--: returns()
 	-- `has_orders` is at it.
@@ -984,7 +984,7 @@ function Kept:sort(kind, field)
 	local function add()
 		read_orders(self)
 		for _, one in ipairs(self.orders[kind] or {}) do if one == field then return end end
-		local title = self:add_name("title")
+		local title = self:ensure_name_number("title")
 		-- Nothing is of this kind yet, and what comes later has to be found by its title, too.
 		if not self.orders[kind] then add_order(self, kind, title, true) end
 		if field ~= title then add_order(self, kind, field, false) end
@@ -998,23 +998,23 @@ end
 
 -- Whether all that should be sorted is. As long as it isn't, whoever waits for that has to ask again: another process may be the one that
 -- sorts, and none has to say when it's done.
-function Kept:has_orders()
+function StoreDatabase:retry_requested_orders()
 	if self.current then return false end
 	local wished = self.wished
 	self.wished = {}
-	for _, one in ipairs(wished) do self:sort(one.kind, one.field) end
+	for _, one in ipairs(wished) do self:request_order(one.kind, one.field) end
 	if self.unmade[1] then read_orders(self) end
 	return self.wished[1] == nil and self.unmade[1] == nil
 end
 
 -- The next things of a kind in the order of a field, at most `most`: f(thing, by). after: nil for the first ones, else the last one before.
 -- Asked again and again, nothing stays open, so changes can be made in between.
-function Kept:in_order(kind, field, after, most, f)
+function StoreDatabase:for_each_sorted_object(kind, field, after, most, f)
 	--: is(kind, Number); is(field, Number); is(most, Number)
 	--: is(after, Optional(Sorted))
 	--: is(f, Function({ Number, Function({}, { rows.SqliteValue }) }, {}))
 	--: returns()
-	local query = self:query(after and "next_sorted" or "first_sorted")
+	local query = self:get_prepared_statement(after and "next_sorted" or "first_sorted")
 	local function by()
 		--: returns(rows.SqliteValue)
 		return query:get_number(2) or query:is_blob(2) and rows.blob_from_bytes("") or query:get_text_or_blob(2) or ""
@@ -1026,24 +1026,24 @@ function Kept:in_order(kind, field, after, most, f)
 end
 
 -- The thing that this one is a part of.
-function Kept:on(thing, at)
+function StoreDatabase:get_parent(thing, at)
 	--: is(thing, Number)
 	--: is(at, Optional(Number))
 	--: returns(Optional(Number))
-	local of = self:name("of")
-	local value = of and self:heard(thing, of, 0, at)
+	local of = self:find_name_number("of")
+	local value = of and self:get_effective_value(thing, of, 0, at)
 	return value and packed.decode_link(value) or nil
 end
 
 -- What leads to a thing through a field: at most `most` things with larger numbers than `after`, by their numbers.
-function Kept:linking(field, target, after, most)
+function StoreDatabase:list_linking_objects(field, target, after, most)
 	--: is(field, Number); is(target, Number); is(after, Number); is(most, Number)
 	--: returns(List(Number))
 	local list = {}
 	--: is(list, List(Number))
 	-- What this change has written so far isn't in the tables yet.
 	if self.written[field] then self:flush() end
-	local query = self:query("linking")
+	local query = self:get_prepared_statement("linking")
 	query:for_each_row({ field, target, after, most }, function()
 		list[#list + 1] = query:get_number(1) or 0
 		return false
@@ -1055,9 +1055,9 @@ end
 
 -- What a thing says and somebody could look for.
 local function said(self, thing, at)
-	--: is(self, Kept); is(thing, Number); is(at, Optional(Number))
+	--: is(self, StoreDatabase); is(thing, Number); is(at, Optional(Number))
 	--: returns(List(property.Property))
-	local all, seen, kind, where = {}, {}, self:name("kind"), self:name("where")
+	local all, seen, kind, where = {}, {}, self:find_name_number("kind"), self:find_name_number("where")
 	--: is(all, List(property.Property))
 	--: is(seen, Map(Number, Boolean))
 	local function add(field)
@@ -1066,10 +1066,10 @@ local function said(self, thing, at)
 		-- Nobody looks for a kind or a place by typing.
 		if seen[field] or field == kind or field == where then return end
 		seen[field] = true
-		local value = self:heard(thing, field, 0, at)
+		local value = self:get_effective_value(thing, field, 0, at)
 		local plain = value and packed.decode_plain_value(value)
 		if plain == nil then return end
-		local name = self:text(field)
+		local name = self:get_name(field)
 		if type(plain) == "string" then all[#all + 1] = { discriminator = "text", name = name, text = plain }
 		elseif type(plain) == "boolean" then all[#all + 1] = { discriminator = "yes or no", name = name, is_true = plain }
 		else
@@ -1079,40 +1079,40 @@ local function said(self, thing, at)
 		end
 	end
 	if at then
-		for _, one in ipairs(self:addresses(thing, nil)) do if one.item == 0 then add(one.field) end end
+		for _, one in ipairs(self:list_statement_addresses(thing, nil)) do if one.item == 0 then add(one.field) end end
 	else
-		for _, one in ipairs(self:statements(thing)) do add(one.field) end
+		for _, one in ipairs(self:get_statements(thing)) do add(one.field) end
 	end
 	return all
 end
 
 -- What somebody could find a thing by, after a change or now, for property.fits_folded.
-function Kept:says(thing, at)
+function StoreDatabase:get_searchable_properties(thing, at)
 	--: is(thing, Number); is(at, Optional(Number))
 	--: returns(List(property.Property))
 	if at or self.current then return property.case_fold_properties(said(self, thing, at)) end
 	local known = self.folded
 	if known and known.thing == thing then return known.properties end
-	local properties = not self:is_unread(thing) and self.values:read_record(thing) or property.case_fold_properties(said(self, thing, nil))
+	local properties = not self:is_unindexed(thing) and self.values:read_record(thing) or property.case_fold_properties(said(self, thing, nil))
 	local folded = { thing = thing, properties = properties }
 	--: is(folded, Folded)
 	self.folded = folded
 	return properties
 end
 
-function Kept:is_unread(thing)
+function StoreDatabase:is_unindexed(thing)
 	--: is(thing, Number)
 	--: returns(Boolean)
-	return self:query("is_unread"):read_first_row({ thing })
+	return self:get_prepared_statement("is_unread"):read_first_row({ thing })
 end
 
 -- At most `most` things with larger numbers than `after` that aren't filed as they are now.
-function Kept:unread(after, most)
+function StoreDatabase:list_unindexed_objects(after, most)
 	--: is(after, Number); is(most, Number)
 	--: returns(List(Number))
 	local list = {}
 	--: is(list, List(Number))
-	local query = self:query("unread_after")
+	local query = self:get_prepared_statement("unread_after")
 	query:for_each_row({ after, most }, function()
 		list[#list + 1] = query:get_number(1) or 0
 		return false
@@ -1122,40 +1122,40 @@ end
 
 -- Sorts some more things of a kind by a field.
 local function sort_some(self, kind, field)
-	--: is(self, Kept)
+	--: is(self, StoreDatabase)
 	--: is(kind, Number); is(field, Number)
 	--: returns()
-	local order, things, last = self:query("order"), {}, nil
+	local order, things, last = self:get_prepared_statement("order"), {}, nil
 	--: is(things, List(Number))
 	--: is(last, Optional(Sorted))
 	if not order:read_first_row({ kind, field }) then return end
 	local thing = order:get_number(2)
 	if thing then last = { thing = thing, by = order:get_number(1) or order:is_blob(1) and rows.blob_from_bytes("") or order:get_text_or_blob(1) or "" } end
-	self:in_order(kind, self:name("title") or 0, last, AMOUNTS.things, function(one, by)
+	self:for_each_sorted_object(kind, self:find_name_number("title") or 0, last, AMOUNTS.things, function(one, by)
 		things[#things + 1] = one
 		last = { thing = one, by = by() }
 	end)
-	for _, one in ipairs(things) do self:query("add_sorted"):execute({ kind, field, self:sorted_by(one, field, nil), one }) end
+	for _, one in ipairs(things) do self:get_prepared_statement("add_sorted"):execute({ kind, field, self:get_sort_key(one, field, nil), one }) end
 	local reached = last
 	if reached and #things == AMOUNTS.things then
-		self:query("order_until"):execute({ reached.by, reached.thing, kind, field })
+		self:get_prepared_statement("order_until"):execute({ reached.by, reached.thing, kind, field })
 	else
-		self:query("order_made"):execute({ kind, field })
+		self:get_prepared_statement("order_made"):execute({ kind, field })
 		read_orders(self)
 	end
 end
 
 -- -> whether there may be more, and whether nothing was done. If another process is writing, nothing is done: who writes for a person comes first.
-function Kept:tidy()
+function StoreDatabase:process_pending_work()
 	if self.current then return false, false end
 	-- Another process may have asked for a list by another field, which is no change that `notice` sees.
 	read_orders(self)
 	local next_order = self.unmade[1]
-	local query = self:query("next_unread")
+	local query = self:get_prepared_statement("next_unread")
 	if not next_order and not query:read_first_row({ 1 }) then return false, false end
 	local is_done = at_once(self, function()
 		-- It may be of what another process has written since.
-		self:notice()
+		self:detect_external_changes()
 		-- What was sorted there is no change that `notice` sees.
 		read_orders(self)
 		local order = self.unmade[1]
@@ -1168,8 +1168,8 @@ function Kept:tidy()
 		end)
 		for i, thing in ipairs(things) do
 			if i > 1 and self.now_ms() >= until_ms then break end
-			self.values:set_properties(thing, not self:is_gone(thing, nil) and said(self, thing, nil) or nil)
-			self:query("drop_unread"):execute({ thing })
+			self.values:set_properties(thing, not self:is_deleted(thing, nil) and said(self, thing, nil) or nil)
+			self:get_prepared_statement("drop_unread"):execute({ thing })
 		end
 	end)
 	return true, not is_done
@@ -1179,34 +1179,34 @@ end
 
 -- Tells `changes` of what one change wrote.
 local function tell(self, n, wrote)
-	--: is(self, Kept)
+	--: is(self, StoreDatabase)
 	--: is(n, Number)
 	--: is(wrote, String)
 	--: returns()
-	local of, last = self:name("of"), 0
+	local of, last = self:find_name_number("of"), 0
 	packed.for_each_address(wrote, function(thing, field, source)
 		--: is(thing, Number); is(field, Number); is(source, Number)
 		if thing ~= last then
 			last = thing
-			self.changes:record_change(self:id(thing))
+			self.changes:record_change(self:get_object_id(thing))
 		end
 		if field ~= of then return end
 		for _, at in ipairs({ n - 1, n }) do
-			local value = self:valid(thing, field, source, 0, at)
+			local value = self:get_statement_value(thing, field, source, 0, at)
 			local target = value and packed.decode_link(value)
-			if target then self.changes:record_change("parts/" .. self:id(target)) end
+			if target then self.changes:record_change("parts/" .. self:get_object_id(target)) end
 		end
 	end)
 end
 
-function Kept:notice()
+function StoreDatabase:detect_external_changes()
 	-- What was sorted there is no change.
 	if self.unmade[1] then read_orders(self) end
-	local last = self:last()
+	local last = self:get_last_change_number()
 	if last == self.seen then return false end
 	local new = {}
 	--: is(new, List({ n = Number, wrote = String }))
-	local query = self:query("wrote_since")
+	local query = self:get_prepared_statement("wrote_since")
 	query:for_each_row({ self.seen, last, 2 ^ 31 }, function()
 		new[#new + 1] = { n = query:get_number(1) or 0, wrote = query:get_text_or_blob(2) or "" }
 		return false
@@ -1229,14 +1229,14 @@ end
 
 -- Keeps the log from filling the disk, however fast somebody writes and however slow the disk is.
 local function shorten_log(self)
-	--: is(self, Kept)
+	--: is(self, StoreDatabase)
 	--: returns()
-	local length = self:query("log_length")
+	local length = self:get_prepared_statement("log_length")
 	length:read_first_row({})
 	local pages = length:get_number(2) or 0
 	if pages < self.most_log then return end
 	self.database:set_busy_timeout_ms(OPENING_MS)
-	local all = self:query("store_all_log")
+	local all = self:get_prepared_statement("store_all_log")
 	all:read_first_row({})
 	self.database:set_busy_timeout_ms(WAIT_MS)
 	-- If somebody reads it all the time, or the disk is that slow, not every change from now on has to wait for that.
@@ -1245,7 +1245,7 @@ end
 
 -- The connection that is used, with all that belongs to it.
 local function side_of(self)
-	--: is(self, Kept)
+	--: is(self, StoreDatabase)
 	--: returns(Side)
 	return { database = self.database, queries = self.queries, records = self.records, changed_at = self.changed_at, remembered = self.remembered,
 		waiting = self.waiting, before = self.before, items = self.items, written = self.written, waits = self.waits, ids = self.ids, numbers = self.numbers,
@@ -1254,7 +1254,7 @@ local function side_of(self)
 end
 
 local function use(self, side)
-	--: is(self, Kept)
+	--: is(self, StoreDatabase)
 	--: is(side, Side)
 	--: returns()
 	self.database, self.queries, self.records, self.changed_at, self.remembered = side.database, side.queries, side.records, side.changed_at, side.remembered
@@ -1265,7 +1265,7 @@ end
 
 -- From here on, what is read is as it was before the change that stands still. -> false: there's no other connection for that
 local function step_aside(self, going)
-	--: is(self, Kept)
+	--: is(self, StoreDatabase)
 	--: is(going, Going)
 	--: returns(Boolean)
 	local own, spare = side_of(self), self.spare
@@ -1299,7 +1299,7 @@ local function step_aside(self, going)
 end
 
 -- Goes on with the change that isn't done, for about so long. -> whether it's stored now; an error if it failed
-function Kept:go_on(ms)
+function StoreDatabase:continue_change(ms)
 	--: is(ms, Number)
 	--: returns(Boolean)
 	local going = self.going
@@ -1320,13 +1320,13 @@ function Kept:go_on(ms)
 end
 
 -- A change that takes long can stand still here for a while. Everybody else goes on, and sees nothing of it.
-function Kept:pause()
+function StoreDatabase:pause_if_due()
 	local going = self.going
 	if going and self.current and self.now_ms() >= going.until_ms then going.pause() end
 end
 
 -- How many values the change that is under way has written, and of how many, if that's known; nil if there is none.
-function Kept:progress()
+function StoreDatabase:get_change_progress()
 	--: returns(Optional(Number), Optional(Number))
 	local going = self.going
 	if not going then return nil end
@@ -1334,7 +1334,7 @@ function Kept:progress()
 end
 
 -- Whoever writes knows how many values it will be.
-function Kept:expect(count)
+function StoreDatabase:set_expected_value_count(count)
 	--: is(count, Number)
 	--: returns()
 	if self.going then self.going.of = count end
@@ -1342,8 +1342,8 @@ end
 
 -- is_again: it waited its turn already, so if another process still writes, that's said at once. ms: for how long f may run before it stands
 -- still, nil: until it's done
-function Kept:change(making, f, is_again, ms)
-	--: is(making, Making)
+function StoreDatabase:make_change(making, f, is_again, ms)
+	--: is(making, NewChange)
 	--: is(f, Function({}, {}))
 	--: is(is_again, Optional(Boolean))
 	--: is(ms, Optional(Number))
@@ -1357,14 +1357,14 @@ function Kept:change(making, f, is_again, ms)
 		local worked, is_done_or_why = pcall(function()
 			return database:run_transaction(function()
 				-- Nobody else can write any more, so what f reads is what there is.
-				self:notice()
+				self:detect_external_changes()
 				read_orders(self)
-				n = self:last() + 1
+				n = self:get_last_change_number() + 1
 				local parts, chunks, led = {}, {}, {}
 				--: is(parts, List(String))
 				--: is(chunks, List(String))
 				--: is(led, Map(String, Number))
-				local newest = self:query("newest")
+				local newest = self:get_prepared_statement("newest")
 				newest:read_first_row({})
 				local current = { n = n, doing = making.doing, undoes = 0, wrote = parts, chunks = chunks, last = 0, first = (newest:get_number(1) or 0) + 1, steps = led }
 				--: is(current, Current)
@@ -1373,11 +1373,11 @@ function Kept:change(making, f, is_again, ms)
 				flush(self, n)
 				wrote = table.concat(current.chunks) .. table.concat(current.wrote)
 				if wrote == "" then return end
-				local doing = making.doing ~= "" and self:add_name(making.doing) or nil
-				if doing then self:query("no_forth"):execute({ doing }) end
-				self:query("add_change"):execute({ n, self.place, n, self.clock(), making.program == "" and 0 or self:add_name(making.program),
-					self:add_name(making.version), rows.blob_from_bytes(making.says), doing or rows.NULL, rows.blob_from_bytes(wrote), current.undoes })
-				self:query("advance"):execute({ n })
+				local doing = making.doing ~= "" and self:ensure_name_number(making.doing) or nil
+				if doing then self:get_prepared_statement("no_forth"):execute({ doing }) end
+				self:get_prepared_statement("add_change"):execute({ n, self.place, n, self.clock(), making.program == "" and 0 or self:ensure_name_number(making.program),
+					self:ensure_name_number(making.version), rows.blob_from_bytes(making.says), doing or rows.NULL, rows.blob_from_bytes(wrote), current.undoes })
+				self:get_prepared_statement("advance"):execute({ n })
 			end)
 		end)
 		if worked then is_done = is_done_or_why else why = is_done_or_why end
@@ -1414,17 +1414,17 @@ function Kept:change(making, f, is_again, ms)
 		run()
 	end)
 	self.going = going
-	return self:go_on(ms or math.huge)
+	return self:continue_change(ms or math.huge)
 end
 
 -- Who made a change. What takes back another has no undo of its own.
 local function maker_of(self, n)
-	--: is(self, Kept)
+	--: is(self, StoreDatabase)
 	--: is(n, Number)
 	--: returns(Maker)
 	local known = self.makers[n]
 	if known then return known end
-	local query = self:query("maker")
+	local query = self:get_prepared_statement("maker")
 	query:read_first_row({ n })
 	local maker = { doing = query:get_number(1) or 0, undoes = query:get_number(2) or 0 }
 	--: is(maker, Maker)
@@ -1435,7 +1435,7 @@ end
 
 -- Whose word a value is that was written by the change `made`: whoever takes something back says again what somebody said before, and doesn't
 -- mean it themselves. -> the number of that change
-function Kept:whose(address, value, made)
+function StoreDatabase:find_original_change(address, value, made)
 	--: is(address, Address)
 	--: is(value, String); is(made, Number)
 	--: returns(Number)
@@ -1444,7 +1444,7 @@ function Kept:whose(address, value, made)
 		local current = self.current
 		local undoes = current and by == current.n and current.undoes or maker_of(self, by).undoes
 		if undoes == 0 then return by end
-		local before, when = self:valid(address.thing, address.field, address.source, address.item, undoes - 1)
+		local before, when = self:get_statement_value(address.thing, address.field, address.source, address.item, undoes - 1)
 		if before ~= value or not when then return by end
 		by = when
 	end
@@ -1452,53 +1452,53 @@ end
 
 -- Whether somebody else can take back what is said here already, so that whoever says the same has to be noted, too.
 local function is_others(self, address, value, made)
-	--: is(self, Kept)
+	--: is(self, StoreDatabase)
 	--: is(address, Address)
 	--: is(value, String); is(made, Number)
 	--: returns(Boolean)
 	local current = self.current
 	if not current or current.doing == "" or made == current.n then return false end
-	local doing = maker_of(self, self:whose(address, value, made)).doing
-	return doing ~= 0 and doing ~= self:name(current.doing)
+	local doing = maker_of(self, self:find_original_change(address, value, made)).doing
+	return doing ~= 0 and doing ~= self:find_name_number(current.doing)
 end
 
 -- is_new: it's noted as said now also if the same was said before.
-function Kept:put(thing, field, source, item, value, is_new)
+function StoreDatabase:write_statement(thing, field, source, item, value, is_new)
 	--: is(thing, Number); is(field, Number); is(source, Number); is(item, Number)
 	--: is(value, Optional(String))
 	--: is(is_new, Optional(Boolean))
 	--: returns()
 	local current = self.current
 	if not current then error("nothing is written outside of a change", 0) end
-	self:pause()
+	self:pause_if_due()
 	if self.going then self.going.wrote = self.going.wrote + 1 end
 	local n = current.n
 	local old, made, steps = present(self, thing, field, source, item)
 	if old == value and (not old or not made or made == n
 		or not is_new and not is_others(self, { thing = thing, field = field, source = source, item = item }, old, made)) then return end
 	-- Kinds are looked up by their numbers.
-	local kind = value and field == self:name("kind") and packed.decode_plain_value(value)
-	if type(kind) == "string" then self:add_name(kind) end
+	local kind = value and field == self:find_name_number("kind") and packed.decode_plain_value(value)
+	if type(kind) == "string" then self:ensure_name_number(kind) end
 	if value then
 		local content, size = packed.decode_content_reference(value)
 		if content then
-			self:query("add_content"):execute({ rows.blob_from_bytes(content), size })
-			self:query("add_use"):execute({ rows.blob_from_bytes(content), thing })
+			self:get_prepared_statement("add_content"):execute({ rows.blob_from_bytes(content), size })
+			self:get_prepared_statement("add_use"):execute({ rows.blob_from_bytes(content), thing })
 		end
 	end
 	if self.waits >= WAITING and not self.waiting[thing] then flush(self, n) end
 	local is_first = false
 	--: is(is_first, Boolean)
 	if not self.waiting[thing] then
-		self:statements(thing)
+		self:get_statements(thing)
 		is_first = self.changed_at[thing] ~= n
 		-- Of what is new, nothing is in any table yet.
-		local is_unknown = thing >= current.first and not self:is_known(thing)
+		local is_unknown = thing >= current.first and not self:was_ever_changed(thing)
 		local none, nothing = {}, {}
 		--: is(none, List(Statement))
 		--: is(nothing, Rows)
 		self.before[thing] = is_unknown and nothing or rows_of(self, thing)
-		self.waiting[thing], self.waits = is_unknown and none or self:statements(thing), self.waits + 1
+		self.waiting[thing], self.waits = is_unknown and none or self:get_statements(thing), self.waits + 1
 		-- From here on it's only that one.
 		if self.records[thing] then self.records[thing], self.remembered = nil, self.remembered - 1 end
 	end
@@ -1511,12 +1511,12 @@ function Kept:put(thing, field, source, item, value, is_new)
 	--: is(was_here, Boolean)
 	if made == n or not made and not is_first then
 		-- Maybe this change has written here before. What was there until then may be kept as a difference from what goes now.
-		local query = self:query("after")
+		local query = self:get_prepared_statement("after")
 		old, made, steps, was_here = nil, nil, 0, true
 		if query:read_first_row({ thing, field, source, item, n - 1 }) then
 			steps = current.steps[address]
-			old, made = self:valid(thing, field, source, item, n - 1)
-			self:query("drop_past"):execute({ thing, field, source, item, n })
+			old, made = self:get_statement_value(thing, field, source, item, n - 1)
+			self:get_prepared_statement("drop_past"):execute({ thing, field, source, item, n })
 		end
 	end
 	local led, began = 0, n
@@ -1527,26 +1527,26 @@ function Kept:put(thing, field, source, item, value, is_new)
 		if (steps or 0) > 0 then current.steps[address] = steps end
 		local difference = value and item == 0 and (steps or 0) < STEPS and packed.encode_difference(old, value) or nil
 		if difference then led = (steps or 0) + 1 end
-		self:query("keep_past"):execute({ thing, field, source, item, n, made, rows.blob_from_bytes(difference or old) })
+		self:get_prepared_statement("keep_past"):execute({ thing, field, source, item, n, made, rows.blob_from_bytes(difference or old) })
 	end
 	self.written[field] = true
 	if item ~= 0 then
 		self.items[thing] = nil
 		if value then
-			self:query("keep_item"):execute({ thing, field, source, item, began, rows.blob_from_bytes(value) })
+			self:get_prepared_statement("keep_item"):execute({ thing, field, source, item, began, rows.blob_from_bytes(value) })
 		else
-			self:query("drop_item"):execute({ thing, field, source, item })
+			self:get_prepared_statement("drop_item"):execute({ thing, field, source, item })
 		end
 		return
 	end
 	local list = self.waiting[thing] or {}
 	local one, at = statement(self, thing, field, source)
-	if one and one.bytes == "o" and not (value and #value > SHORT) then self:query("drop_long"):execute({ thing, field, source }) end
+	if one and one.bytes == "o" and not (value and #value > SHORT) then self:get_prepared_statement("drop_long"):execute({ thing, field, source }) end
 	if not value then
 		if at then table.remove(list, at) end
 		return
 	end
-	if #value > SHORT then self:query("keep_long"):execute({ thing, field, source, rows.blob_from_bytes(value) }) end
+	if #value > SHORT then self:get_prepared_statement("keep_long"):execute({ thing, field, source, rows.blob_from_bytes(value) }) end
 	local new = { field = field, source = source, made = began, steps = led, bytes = #value > SHORT and "o" or value }
 	--: is(new, Statement)
 	list[at or #list + 1] = new
@@ -1556,96 +1556,96 @@ end
 
 -- Removes all that was ever said about a thing, by anybody, with its history and the contents that nothing else ever named. It can't be taken back. Only inside of a change.
 -- The thing keeps its number: other things may link to it, and past changes name it.
-function Kept:erase(thing)
+function StoreDatabase:erase_object(thing)
 	--: is(thing, Number)
 	--: returns()
 	local current = self.current
 	if not current then error("nothing is erased outside of a change", 0) end
 	self:flush()
-	self:pause()
+	self:pause_if_due()
 	for _, row in pairs(rows_of(self, thing)) do
-		self:query("drop_" .. row.table):execute(row.value and { row.a, row.b, row.value, thing } or { row.a, row.b, thing })
+		self:get_prepared_statement("drop_" .. row.table):execute(row.value and { row.a, row.b, row.value, thing } or { row.a, row.b, thing })
 	end
 	self.items[thing] = nil
-	local hashes, uses = {}, self:query("uses_of")
+	local hashes, uses = {}, self:get_prepared_statement("uses_of")
 	--: is(hashes, List(String))
 	uses:for_each_row({ thing }, function()
 		hashes[#hashes + 1] = uses:get_text_or_blob(1) or ""
 		return false
 	end)
 	self.values:set_properties(thing, nil)
-	for _, name in ipairs({ "drop_uses", "drop_unread", "erase_record", "erase_long", "erase_items", "erase_past", "restart_orders" }) do self:query(name):execute({ thing }) end
+	for _, name in ipairs({ "drop_uses", "drop_unread", "erase_record", "erase_long", "erase_items", "erase_past", "restart_orders" }) do self:get_prepared_statement(name):execute({ thing }) end
 	for _, hashed in ipairs(hashes) do
-		if not self:query("is_used"):read_first_row({ rows.blob_from_bytes(hashed) }) then
-			self:query("drop_content"):execute({ rows.blob_from_bytes(hashed) })
-			self:query("add_dropped"):execute({ rows.blob_from_bytes(hashed), self.clock() })
+		if not self:get_prepared_statement("is_used"):read_first_row({ rows.blob_from_bytes(hashed) }) then
+			self:get_prepared_statement("drop_content"):execute({ rows.blob_from_bytes(hashed) })
+			self:get_prepared_statement("add_dropped"):execute({ rows.blob_from_bytes(hashed), self.clock() })
 		end
 	end
-	self:query("set_erased"):execute({ 1 })
+	self:get_prepared_statement("set_erased"):execute({ 1 })
 	if self.records[thing] then self.records[thing], self.remembered = nil, self.remembered - 1 end
 	self.changed_at[thing] = nil
 	if self.folded and self.folded.thing == thing then self.folded = nil end
 	-- That something happened to it is a change like any other, so everybody who shows it hears of it.
-	current.wrote[#current.wrote + 1] = packed.encode_address({ thing = thing, field = self:add_name("gone"), source = 0, item = 0 }, current.last)
+	current.wrote[#current.wrote + 1] = packed.encode_address({ thing = thing, field = self:ensure_name_number("gone"), source = 0, item = 0 }, current.last)
 	current.last = thing
 end
 
 -- What is left to do after erasing, a piece at a time: remove(hash, time) for each content that nobody names any more, erased at that time; then the log is emptied. -> whether there is more to do, and
 -- whether nothing was done as another process is in the way
-function Kept:finish_erasing(remove)
+function StoreDatabase:finish_erasing(remove)
 	--: is(remove, Function({ String, Number }, {}))
 	--: returns(Boolean, Boolean)
 	if self.current or self.going then return false, false end
-	local query = self:query("next_dropped")
+	local query = self:get_prepared_statement("next_dropped")
 	if query:read_first_row({}) then
 		local hashed, time = query:get_text_or_blob(1) or "", query:get_number(2) or 0
 		return true, not at_once(self, function()
-			if not self:is_content(hashed) then remove(hashed, time) end
-			self:query("drop_dropped"):execute({ rows.blob_from_bytes(hashed) })
+			if not self:is_known_content(hashed) then remove(hashed, time) end
+			self:get_prepared_statement("drop_dropped"):execute({ rows.blob_from_bytes(hashed) })
 		end)
 	end
-	local erased = self:query("has_erased")
+	local erased = self:get_prepared_statement("has_erased")
 	if not erased:read_first_row({}) or erased:get_number(1) == 0 then return false, false end
-	local emptied = self:query("empty_log")
+	local emptied = self:get_prepared_statement("empty_log")
 	self.database:set_busy_timeout_ms(0)
 	emptied:read_first_row({})
 	local is_locked = emptied:get_number(1) ~= 0
 	self.database:set_busy_timeout_ms(WAIT_MS)
 	-- What is erased while this waits its turn sets it again.
-	if is_locked or not at_once(self, function() self:query("set_erased"):execute({ 0 }) end) then return true, true end
+	if is_locked or not at_once(self, function() self:get_prepared_statement("set_erased"):execute({ 0 }) end) then return true, true end
 	return false, false
 end
 
 -- Whether a change ever named it. Whoever wants to be sure for longer has to ask inside of a change.
-function Kept:is_content(hash)
+function StoreDatabase:is_known_content(hash)
 	--: is(hash, String)
 	--: returns(Boolean)
-	return self:query("is_content"):read_first_row({ rows.blob_from_bytes(hash) })
+	return self:get_prepared_statement("is_content"):read_first_row({ rows.blob_from_bytes(hash) })
 end
 
 -- f runs while nobody else can write, but it isn't a change: for what is kept outside of the tables. -> false: another process is writing
-function Kept:alone(f)
+function StoreDatabase:run_exclusively(f)
 	--: is(f, Function({}, {}))
 	--: returns(Boolean)
 	return at_once(self, f)
 end
 
-function Kept:changed(n)
+function StoreDatabase:get_change(n)
 	--: is(n, Number)
-	--: returns(Optional(Changed))
-	local query = self:query("change")
+	--: returns(Optional(StoredChange))
+	local query = self:get_prepared_statement("change")
 	if not query:read_first_row({ n }) then return nil end
 	local time, says, program, version, wrote = query:get_number(1) or 0, query:get_text_or_blob(2) or "", query:get_number(3) or 0, query:get_number(4) or 0, query:get_text_or_blob(5) or ""
-	return { n = n, time = time, says = says, program = self:program(program), version = self:text(version), wrote = wrote }
+	return { n = n, time = time, says = says, program = self:get_program_name(program), version = self:get_name(version), wrote = wrote }
 end
 
 -- What each of at most `most` changes after n wrote to, until the change `last`: f(thing), a thing maybe several times. -> the last of them,
 -- nil if there was none
-function Kept:changed_since(n, last, most, f)
+function StoreDatabase:for_each_changed_object(n, last, most, f)
 	--: is(n, Number); is(last, Number); is(most, Number)
 	--: is(f, Function({ Number }, {}))
 	--: returns(Optional(Number))
-	local query, found = self:query("wrote_since"), nil
+	local query, found = self:get_prepared_statement("wrote_since"), nil
 	--: is(found, Optional(Number))
 	query:for_each_row({ n, last, most }, function()
 		found = query:get_number(1)
@@ -1659,69 +1659,69 @@ function Kept:changed_since(n, last, most, f)
 end
 
 -- The last change until a time, 0 for none.
-function Kept:moment(time)
+function StoreDatabase:find_last_change_until(time)
 	--: is(time, Number)
 	--: returns(Number)
-	local query = self:query("until_time")
+	local query = self:get_prepared_statement("until_time")
 	return query:read_first_row({ time }) and query:get_number(1) or 0
 end
 
 -- Whether anything was said about it then, or is now.
-function Kept:was_there(thing, at)
+function StoreDatabase:had_statements(thing, at)
 	--: is(thing, Number)
 	--: is(at, Optional(Number))
 	--: returns(Boolean)
-	for _, one in ipairs(self:statements(thing)) do if not at or one.made <= at then return true end end
-	for _, one in ipairs(self:addresses(thing, nil)) do if self:valid(thing, one.field, one.source, one.item, at) then return true end end
+	for _, one in ipairs(self:get_statements(thing)) do if not at or one.made <= at then return true end end
+	for _, one in ipairs(self:list_statement_addresses(thing, nil)) do if self:get_statement_value(thing, one.field, one.source, one.item, at) then return true end end
 	return false
 end
 
 -- The change that undo (or, if forth, doing it again) is about next.
-function Kept:step(doing, forth)
+function StoreDatabase:find_next_undo_step(doing, forth)
 	--: is(doing, String)
 	--: is(forth, Boolean)
 	--: returns(Optional(Number))
-	local name = self:name(doing)
-	local query = self:query(forth and "forth" or "back")
+	local name = self:find_name_number(doing)
+	local query = self:get_prepared_statement(forth and "forth" or "back")
 	if not name or not query:read_first_row({ name }) then return nil end
 	return query:get_number(1)
 end
 
 -- The change that took back the change n, 0 for none.
-function Kept:undone_by(n)
+function StoreDatabase:get_undoing_change(n)
 	--: is(n, Number)
 	--: returns(Number)
-	local query = self:query("undone_by")
+	local query = self:get_prepared_statement("undone_by")
 	return query:read_first_row({ n }) and query:get_number(1) or 0
 end
 
 -- Says that this change takes back the change n. Before anything is put.
-function Kept:undoes(n)
+function StoreDatabase:set_undone_change(n)
 	--: is(n, Number)
 	--: returns()
 	if self.current then self.current.undoes = n end
 end
 
 -- Whether this change is the one with that number.
-function Kept:is_now(n)
+function StoreDatabase:is_current_change(n)
 	--: is(n, Number)
 	--: returns(Boolean)
 	return self.current ~= nil and self.current.n == n
 end
 
 -- Whether this change has written anything.
-function Kept:has_written()
+function StoreDatabase:has_written()
 	local current = self.current
 	return current ~= nil and (current.wrote[1] ~= nil or current.chunks[1] ~= nil)
 end
 
 -- Whose change undo (or, if forth, doing it again) would be about next, of all names for which fits(doing) says so; and the change that
 -- did it, or that took it back.
-function Kept:last_doing(fits, forth)
+function StoreDatabase:find_last_undo_name(fits, forth)
 	--: is(fits, Function({ String }, { Boolean }))
 	--: is(forth, Boolean)
 	--: returns(Optional(String), Optional(Number))
-	local query, known, found, change = self:query(forth and "all_forth" or "all_back"), {}, nil, nil
+	local query, known, found, change = self:get_prepared_statement(forth and "all_forth" or "all_back"), {}, nil, nil
 	--: is(known, Map(Number, Boolean))
 	--: is(found, Optional(String))
 	--: is(change, Optional(Number))
@@ -1729,7 +1729,7 @@ function Kept:last_doing(fits, forth)
 		local name = query:get_number(1) or 0
 		if known[name] then return false end
 		known[name] = true
-		local text = self:text(name)
+		local text = self:get_name(name)
 		if fits(text) then found, change = text, query:get_number(2) end
 		return found ~= nil
 	end)
@@ -1738,14 +1738,14 @@ end
 
 -- What can be done about the change n from here on: "again", as this change takes it back; "back", as it was done again; "nothing". Only
 -- inside of a change.
-function Kept:mark(n, what)
+function StoreDatabase:set_undo_state(n, what)
 	--: is(n, Number)
 	--: is(what, String)
 	--: returns()
 	local current = self.current
-	self:query("mark"):execute({ what == "again" and 1 or what == "back" and 0 or 2, what == "again" and current and current.n or 0, n })
+	self:get_prepared_statement("mark"):execute({ what == "again" and 1 or what == "back" and 0 or 2, what == "again" and current and current.n or 0, n })
 end
 
-M.Kept = Kept
+M.StoreDatabase = StoreDatabase
 
 return M

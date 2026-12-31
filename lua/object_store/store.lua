@@ -33,7 +33,7 @@ local M = {}
 -- written into a String isn't
 --: Word = OneOf(String, { thing = String, field = String, after = Boolean })
 -- What one handed-out record may do. root: the thing that a smaller store is about. at: the change after which it's read; nil for now
---: Scope = { kept = kept_things.Kept, shared = Shared, issued = Issued, author = Author, root = Optional(String), at = Optional(Number) }
+--: Scope = { kept = kept_things.StoreDatabase, shared = Shared, issued = Issued, author = Author, root = Optional(String), at = Optional(Number) }
 -- The things and words that were handed out here and what each stands for, as anybody can make a table that looks like one, or change it.
 --: Given = { scope = Scope, id = String }
 --: Meant = { thing = String, field = String, after = Boolean }
@@ -132,7 +132,7 @@ local M = {}
 --: Waiting = { run = Function({ Boolean, Number }, { Boolean }), ended = CompletionCallback }
 -- What all that is handed out by one keeper shares. queue: the changes that wait, the first one first
 -- done: tells that something was written
---: Shared = { kept = kept_things.Kept, now_ms = Function({}, { Number }), lists = found.Lists, queue = List(Waiting), later = Function({}, {}), tidy = Function({}, {}), log = Function({ String }, {}),
+--: Shared = { kept = kept_things.StoreDatabase, now_ms = Function({}, { Number }), lists = found.Lists, queue = List(Waiting), later = Function({}, {}), tidy = Function({}, {}), log = Function({ String }, {}),
 --:     contents = Optional(contents_of_stores.ContentFiles), take = Function({ String, Optional(String), Function({ Optional(Content), Optional(String) }, {}), Optional(String) }, {}) }
 
 local PERSON = { program = "", version = "" }
@@ -160,7 +160,7 @@ local function source_of(scope)
 	--: is(scope, Scope)
 	--: returns(Optional(Number))
 	if scope.author.program == "" then return 0 end
-	return scope.kept:name(scope.author.program)
+	return scope.kept:find_name_number(scope.author.program)
 end
 
 local function inside(scope, id)
@@ -170,9 +170,9 @@ local function inside(scope, id)
 	local root = scope.root
 	if not root or id == root then return true end
 	local kept = scope.kept
-	local thing, top = kept:find(id), kept:find(root)
+	local thing, top = kept:find_object_number(id), kept:find_object_number(root)
 	for _ = 1, DEEP do
-		thing = thing and kept:on(thing, nil)
+		thing = thing and kept:get_parent(thing, nil)
 		if not thing then return false end
 		if thing == top then return true end
 	end
@@ -186,12 +186,12 @@ local function read(scope, id, field)
 	--: returns(Optional(String))
 	local kept = scope.kept
 	-- Whoever changes much reads much first.
-	kept:pause()
+	kept:pause_if_due()
 	kept.changes:record_read(id)
 	if field ~= "title" and not inside(scope, id) then error("only the title of this can be read here", 0) end
-	local thing, name = kept:find(id), kept:name(field)
+	local thing, name = kept:find_object_number(id), kept:find_name_number(field)
 	if not thing or not name then return nil end
-	return (kept:heard(thing, name, 0, scope.at))
+	return (kept:get_effective_value(thing, name, 0, scope.at))
 end
 
 local function plain(scope, id, field)
@@ -234,7 +234,7 @@ local function linked_id(scope, value)
 	--: is(value, Optional(String))
 	--: returns(Optional(String))
 	local thing = value and packed.decode_link(value)
-	return thing and scope.kept:id(thing)
+	return thing and scope.kept:get_object_id(thing)
 end
 
 local function content_of(scope, value)
@@ -264,10 +264,10 @@ local function links(scope, id, field)
 	local kept, ids, places = scope.kept, {}, {}
 	--: is(ids, List(String))
 	--: is(places, Map(String, String))
-	local thing, name = kept:find(id), kept:name(field)
+	local thing, name = kept:find_object_number(id), kept:find_name_number(field)
 	if not thing or not name then return ids end
-	for _, one in ipairs(kept:in_set(thing, name, scope.at)) do
-		local item = kept:id(one.item)
+	for _, one in ipairs(kept:list_set_items(thing, name, scope.at)) do
+		local item = kept:get_object_id(one.item)
 		ids[#ids + 1], places[item] = item, one.place
 	end
 	table.sort(ids, function(a, b)
@@ -290,19 +290,19 @@ local function parts(scope, id, with_deleted)
 	--: is(ids, List(String))
 	--: is(known, Map(Number, Boolean))
 	kept.changes:record_read("parts/" .. id)
-	local thing, of = kept:find(id), kept:name("of")
+	local thing, of = kept:find_object_number(id), kept:find_name_number("of")
 	if not thing or not of then return ids end
 	local function add(part)
 		--: is(part, Number)
 		--: returns()
 		if known[part] then return end
 		known[part] = true
-		local value = kept:heard(part, of, 0, at)
-		if value and packed.decode_link(value) == thing and (with_deleted or not kept:is_gone(part, at)) then ids[#ids + 1] = kept:id(part) end
+		local value = kept:get_effective_value(part, of, 0, at)
+		if value and packed.decode_link(value) == thing and (with_deleted or not kept:is_deleted(part, at)) then ids[#ids + 1] = kept:get_object_id(part) end
 	end
-	for _, part in ipairs(kept:linking(of, thing, 0, 2 ^ 31)) do add(part) end
+	for _, part in ipairs(kept:list_linking_objects(of, thing, 0, 2 ^ 31)) do add(part) end
 	-- What was on it then and isn't any more has changed since.
-	if at then kept:changed_since(at, 2 ^ 53, 2 ^ 31, add) end
+	if at then kept:for_each_changed_object(at, 2 ^ 53, 2 ^ 31, add) end
 	table.sort(ids)
 	return ids
 end
@@ -323,7 +323,7 @@ local function pack_words(scope, says)
 		else
 			local meant = scope.issued.words[word]
 			if not meant then error("words come from the `before` and `after` of a thing", 0) end
-			out[i] = (meant.after and "\2" or "\1") .. packed.encode_leb128(kept:add(meant.thing)) .. packed.encode_leb128(kept:add_name(meant.field))
+			out[i] = (meant.after and "\2" or "\1") .. packed.encode_leb128(kept:ensure_object_number(meant.thing)) .. packed.encode_leb128(kept:ensure_name_number(meant.field))
 		end
 	end
 	return table.concat(out)
@@ -334,7 +334,7 @@ local function short(value)
 	--: is(value, String)
 	--: returns(String)
 	-- As a character has at most 4 bytes, that's enough to see whether there are more.
-	local text = kept_things.beginning(value, QUOTED * 8):gsub("%s+", " ")
+	local text = kept_things.truncate_text(value, QUOTED * 8):gsub("%s+", " ")
 	local at, count = 1, 0
 	while at <= #text do
 		if count == QUOTED then return text:sub(1, at - 1) .. "…" end
@@ -350,7 +350,7 @@ local function words_of(scope, n)
 	--: returns(Optional(String))
 	local kept, said = scope.kept, {}
 	--: is(said, List(String))
-	local change = kept:changed(n)
+	local change = kept:get_change(n)
 	if not change then return nil end
 	-- A program reads what it said itself, as others say more than it may know.
 	if scope.author.program ~= "" and change.program ~= scope.author.program then return nil end
@@ -369,7 +369,7 @@ local function words_of(scope, n)
 			local value = nil
 			--: is(value, Optional(String))
 			-- What was in reach when it was written may not be any more.
-			if kept:text(field) == "title" or inside(scope, kept:id(thing)) then value = kept:heard(thing, field, 0, kind == 2 and n or n - 1) end
+			if kept:get_name(field) == "title" or inside(scope, kept:get_object_id(thing)) then value = kept:get_effective_value(thing, field, 0, kind == 2 and n or n - 1) end
 			local shown = value and packed.decode_plain_value(value)
 			said[#said + 1] = shown ~= nil and short(tostring(shown)) or "…"
 		end
@@ -383,7 +383,7 @@ local function entry_of(scope, n)
 	--: is(scope, Scope)
 	--: is(n, Number)
 	--: returns(Optional(Entry))
-	local change = scope.kept:changed(n)
+	local change = scope.kept:get_change(n)
 	if not change then return nil end
 	local wrote = change.wrote
 	return { change = n, time = change.time, author = { program = change.program, version = change.version }, says = words_of(scope, n),
@@ -395,7 +395,7 @@ local function entry_of(scope, n)
 				--: is(thing, Number)
 				if known[thing] then return end
 				known[thing] = true
-				local id = scope.kept:id(thing)
+				local id = scope.kept:get_object_id(thing)
 				if inside(scope, id) then ids[#ids + 1] = id end
 			end)
 			return ids
@@ -419,9 +419,9 @@ local function log_of(scope, ids, before, most)
 	end
 	for _, id in ipairs(ids) do
 		kept.changes:record_read(id)
-		local thing = kept:find(id)
-		for _, address in ipairs(thing and kept:addresses(thing, nil) or {}) do
-			for _, one in ipairs(kept:began(address, before, most)) do
+		local thing = kept:find_object_number(id)
+		for _, address in ipairs(thing and kept:list_statement_addresses(thing, nil) or {}) do
+			for _, one in ipairs(kept:list_statement_periods(address, before, most)) do
 				add(one.made)
 				add(one.ended)
 			end
@@ -443,14 +443,14 @@ local function all_inside(scope, root)
 	--: returns(List(String))
 	local kept, ids, known = scope.kept, { root }, { [root] = true }
 	--: is(known, Map(String, Boolean))
-	local of, i = kept:name("of"), 1
+	local of, i = kept:find_name_number("of"), 1
 	while ids[i] do
 		local id = ids[i] or ""
 		kept.changes:record_read("parts/" .. id)
-		local thing = kept:find(id)
-		for _, part in ipairs(thing and of and kept:linking(of, thing, 0, 2 ^ 31) or {}) do
-			local other = kept:id(part)
-			local value = kept:heard(part, of or 0, 0, nil)
+		local thing = kept:find_object_number(id)
+		for _, part in ipairs(thing and of and kept:list_linking_objects(of, thing, 0, 2 ^ 31) or {}) do
+			local other = kept:get_object_id(part)
+			local value = kept:get_effective_value(part, of or 0, 0, nil)
 			if not known[other] and value and packed.decode_link(value) == thing then ids[#ids + 1], known[other] = other, true end
 		end
 		i = i + 1
@@ -464,7 +464,7 @@ local function log_of_store(scope, before, most)
 	--: returns(List(Entry))
 	if scope.root then return log_of(scope, all_inside(scope, scope.root), before, most) end
 	scope.kept.changes:record_read("*")
-	local list, n = {}, math.min(before - 1, scope.kept:last())
+	local list, n = {}, math.min(before - 1, scope.kept:get_last_change_number())
 	--: is(list, List(Entry))
 	while n > 0 and #list < most do
 		list[#list + 1] = entry_of(scope, n)
@@ -482,13 +482,13 @@ local function was(scope, id, field, before, most)
 	local kept, all, list = scope.kept, {}, {}
 	--: is(all, List(Was))
 	--: is(list, List(Was))
-	local thing, name = kept:find(id), kept:name(field)
+	local thing, name = kept:find_object_number(id), kept:find_name_number(field)
 	if not thing or not name then return list end
-	for _, address in ipairs(kept:addresses(thing, name)) do
+	for _, address in ipairs(kept:list_statement_addresses(thing, name)) do
 		if address.item == 0 then
-			for _, one in ipairs(kept:began(address, before, most)) do
-				local made, change = one.made, kept:changed(one.made)
-				local function value() return (kept:valid(thing, name, address.source, 0, made)) end
+			for _, one in ipairs(kept:list_statement_periods(address, before, most)) do
+				local made, change = one.made, kept:get_change(one.made)
+				local function value() return (kept:get_statement_value(thing, name, address.source, 0, made)) end
 				if change then
 					local entry = { value = function()
 							local bytes = value()
@@ -514,14 +514,14 @@ end
 
 -- Who is changing something in each open store.
 local writing = weak_map()
---: is(writing, Map(kept_things.Kept, Author))
+--: is(writing, Map(kept_things.StoreDatabase, Author))
 
 -- Whether something was there and isn't any more: deleted, or what made it was taken back.
 local function is_lost(kept, thing)
-	--: is(kept, kept_things.Kept)
+	--: is(kept, kept_things.StoreDatabase)
 	--: is(thing, Number)
 	--: returns(Boolean)
-	return kept:is_gone(thing, nil) or kept:is_known(thing) and not kept:was_there(thing, nil)
+	return kept:is_deleted(thing, nil) or kept:was_ever_changed(thing) and not kept:had_statements(thing, nil)
 end
 
 local function write(scope, id, field, item, value)
@@ -534,21 +534,21 @@ local function write(scope, id, field, item, value)
 	local author = writing[kept]
 	if not author then error("nothing is written outside of a change", 0) end
 	if author ~= scope.author then error("this change belongs to a different author", 0) end
-	local thing = kept:add(id)
-	local source = scope.author.program == "" and 0 or kept:add_name(scope.author.program)
+	local thing = kept:ensure_object_number(id)
+	local source = scope.author.program == "" and 0 or kept:ensure_name_number(scope.author.program)
 	if root and not inside(scope, id) then
 		-- Neither what others said something about nor what they only link to until now.
-		if not kept:is_new(thing) then error("this can't be changed here", 0) end
-		if is_lost(kept, kept:add(root)) then error("what this would be on is deleted", 0) end
+		if not kept:is_new_in_change(thing) then error("this can't be changed here", 0) end
+		if is_lost(kept, kept:ensure_object_number(root)) then error("what this would be on is deleted", 0) end
 		-- What is made in a smaller store belongs to its thing.
-		kept:put(thing, kept:add_name("of"), source, 0, packed.encode_link(kept:add(root)))
+		kept:write_statement(thing, kept:ensure_name_number("of"), source, 0, packed.encode_link(kept:ensure_object_number(root)))
 	end
 	-- Else a program could move what is in a smaller store to somewhere else, or something else into it.
 	if root and field == "of" then
 		local to = value and packed.decode_link(value)
-		if id == root or item or not to or not inside(scope, kept:id(to)) then error("this can't be moved out of here", 0) end
+		if id == root or item or not to or not inside(scope, kept:get_object_id(to)) then error("this can't be moved out of here", 0) end
 	end
-	kept:put(thing, kept:add_name(field), source, item and kept:add(item) or 0, value)
+	kept:write_statement(thing, kept:ensure_name_number(field), source, item and kept:ensure_object_number(item) or 0, value)
 end
 
 -- With all that is on it, but not again what is deleted already: so `restore` knows what went at once.
@@ -559,10 +559,10 @@ local function delete(scope, id)
 	local kept, went = scope.kept, nil
 	--: is(went, Optional(Number))
 	for i, other in ipairs(all_inside(scope, id)) do
-		local thing, gone = kept:find(other), kept:name("gone")
+		local thing, gone = kept:find_object_number(other), kept:find_name_number("gone")
 		local value, when = nil, 0
 		--: is(value, Optional(String))
-		if thing and gone then value, when = kept:heard(thing, gone, 0, nil) end
+		if thing and gone then value, when = kept:get_effective_value(thing, gone, 0, nil) end
 		if i == 1 and value == "t" then went = when end
 		-- Who deletes what is deleted already says it of all that went with it, or not all of it would come back.
 		if i == 1 or value ~= "t" or when == went then write(scope, other, "gone", nil, packed.encode_value(true)) end
@@ -574,20 +574,20 @@ local function restore(scope, id)
 	--: is(id, String)
 	--: returns()
 	if flag(scope, id, "gone") ~= true then return end
-	local kept, thing, gone, source = scope.kept, scope.kept:find(id), scope.kept:name("gone"), source_of(scope)
+	local kept, thing, gone, source = scope.kept, scope.kept:find_object_number(id), scope.kept:find_name_number("gone"), source_of(scope)
 	if not thing or not gone then return end
-	local _, made = kept:heard(thing, gone, 0, nil)
-	local on, all, is_circle = kept:on(thing, nil), all_inside(scope, id), false
+	local _, made = kept:get_effective_value(thing, gone, 0, nil)
+	local on, all, is_circle = kept:get_parent(thing, nil), all_inside(scope, id), false
 	-- Things can be on each other in a circle, and then come back together.
-	for _, other in ipairs(all) do is_circle = is_circle or kept:find(other) == on end
+	for _, other in ipairs(all) do is_circle = is_circle or kept:find_object_number(other) == on end
 	if on and not is_circle and is_lost(kept, on) then error("what this is on is deleted", 0) end
 	for _, other in ipairs(all) do
-		local part = kept:find(other) or 0
-		local value, when = kept:heard(part, gone, 0, nil)
+		local part = kept:find_object_number(other) or 0
+		local value, when = kept:get_effective_value(part, gone, 0, nil)
 		if value == "t" and when == made then
-			if source and kept:valid(part, gone, source, 0, nil) then write(scope, other, "gone", nil, nil) end
+			if source and kept:get_statement_value(part, gone, source, 0, nil) then write(scope, other, "gone", nil, nil) end
 			-- Somebody else said it.
-			if kept:is_gone(part, nil) then write(scope, other, "gone", nil, packed.ENCODED_NULL) end
+			if kept:is_deleted(part, nil) then write(scope, other, "gone", nil, packed.ENCODED_NULL) end
 		end
 	end
 end
@@ -631,7 +631,7 @@ local function perform(scope, doing, says, f, ended)
 	local kept, shared = scope.kept, scope.shared
 	if writing[kept] then error("a change inside of a change", 0) end
 	local making = { says = "", program = scope.author.program, version = scope.author.version, doing = doing }
-	--: is(making, kept_things.Making)
+	--: is(making, kept_things.NewChange)
 	local is_begun = false
 	-- -> "done", "waiting", or nil and why it failed
 	local function try(is_again, ms)
@@ -642,9 +642,9 @@ local function perform(scope, doing, says, f, ended)
 			local is_done
 			if is_begun then
 				writing[kept] = scope.author
-				is_done = kept:go_on(ms)
+				is_done = kept:continue_change(ms)
 			else
-				is_done = kept:change(making, function()
+				is_done = kept:make_change(making, function()
 					writing[kept], is_begun = scope.author, true
 					f()
 					making.says = says()
@@ -699,15 +699,15 @@ local function fates_of(scope, made, is_ours)
 	--: returns(Fates)
 	local kept, source, fates = scope.kept, source_of(scope), {}
 	--: is(fates, Fates)
-	local of = kept:name("of")
+	local of = kept:find_name_number("of")
 	-- What others said about this one thing.
 	local function said_of(thing)
 		--: is(thing, Number)
 		--: returns(Optional(String))
 		local found_fate = nil
 		--: is(found_fate, Optional(String))
-		for _, address in ipairs(kept:addresses(thing, nil)) do
-			local value, when = kept:valid(thing, address.field, address.source, address.item, nil)
+		for _, address in ipairs(kept:list_statement_addresses(thing, nil)) do
+			local value, when = kept:get_statement_value(thing, address.field, address.source, address.item, nil)
 			if value and when and not is_ours(address, value, when) then
 				if address.source == 0 or address.source == source then return "keep" end
 				found_fate = "delete"
@@ -721,20 +721,20 @@ local function fates_of(scope, made, is_ours)
 		--: returns(Number)
 		local thing = from
 		for _ = 1, DEEP do
-			local on = kept:on(thing, nil)
+			local on = kept:get_parent(thing, nil)
 			if not on or not made[on] or on == from then break end
 			thing = on
 		end
 		return thing
 	end
 	for thing in pairs(made) do
-		kept:pause()
+		kept:pause_if_due()
 		local fate, top = said_of(thing), top_of(thing)
-		for _, part in ipairs(of and kept:linking(of, thing, 0, 2 ^ 31) or {}) do
-			if not made[part] and kept:on(part, nil) == thing then
+		for _, part in ipairs(of and kept:list_linking_objects(of, thing, 0, 2 ^ 31) or {}) do
+			if not made[part] and kept:get_parent(part, nil) == thing then
 				fate = fate or "delete"
-				for _, other in ipairs(all_inside(scope, kept:id(part))) do
-					if said_of(kept:find(other) or 0) == "keep" then fate = "keep" end
+				for _, other in ipairs(all_inside(scope, kept:get_object_id(part))) do
+					if said_of(kept:find_object_number(other) or 0) == "keep" then fate = "keep" end
 				end
 			end
 		end
@@ -757,13 +757,13 @@ local function take_back(scope, n, wrote, back)
 	--: is(back, Back)
 	--: returns()
 	local kept = scope.kept
-	local of, gone = kept:name("of"), kept:name("gone")
+	local of, gone = kept:find_name_number("of"), kept:find_name_number("gone")
 	local known = {}
 	--: is(known, Map(String, Boolean))
 	local function note_changed(thing)
 		--: is(thing, Number)
 		--: returns()
-		local id = kept:id(thing)
+		local id = kept:get_object_id(thing)
 		if known[id] then return end
 		known[id], back.changed[#back.changed + 1] = true, id
 	end
@@ -771,10 +771,10 @@ local function take_back(scope, n, wrote, back)
 		--: is(thing, Number); is(field, Number)
 		--: is(why, String)
 		--: returns()
-		local id = kept:id(thing)
+		local id = kept:get_object_id(thing)
 		local key = id .. field .. why
 		if known[key] then return end
-		local one = { id = id, field = kept:text(field), why = why }
+		local one = { id = id, field = kept:get_name(field), why = why }
 		--: is(one, Left)
 		known[key], back.left[#back.left + 1] = true, one
 	end
@@ -784,22 +784,22 @@ local function take_back(scope, n, wrote, back)
 		--: is(value, String); is(made, Number)
 		--: returns(Boolean)
 		if made == n then return true end
-		local then_, when = kept:valid(address.thing, address.field, address.source, address.item, n)
-		return then_ ~= nil and then_ == value and when ~= nil and kept:whose(address, value, made) == kept:whose(address, then_, when)
+		local then_, when = kept:get_statement_value(address.thing, address.field, address.source, address.item, n)
+		return then_ ~= nil and then_ == value and when ~= nil and kept:find_original_change(address, value, made) == kept:find_original_change(address, then_, when)
 	end
 	local function is_as_left(address)
 		--: is(address, packed.StatementAddress)
 		--: returns(Boolean)
-		local value, made = kept:valid(address.thing, address.field, address.source, address.item, nil)
+		local value, made = kept:get_statement_value(address.thing, address.field, address.source, address.item, nil)
 		if value and made then return is_ours(address, value, made) end
-		return kept:valid(address.thing, address.field, address.source, address.item, n) == nil
+		return kept:get_statement_value(address.thing, address.field, address.source, address.item, n) == nil
 	end
 	-- What is said there now, whether that's as this change left it, and what was said before it: a value and when it was written.
 	local function look(address)
 		--: is(address, packed.StatementAddress)
 		--: returns(There)
-		local value, when = kept:valid(address.thing, address.field, address.source, address.item, nil)
-		local wanted, wanted_when = kept:valid(address.thing, address.field, address.source, address.item, n - 1)
+		local value, when = kept:get_statement_value(address.thing, address.field, address.source, address.item, nil)
+		local wanted, wanted_when = kept:get_statement_value(address.thing, address.field, address.source, address.item, n - 1)
 		local found_there = { value = value, when = when, is_as_left = is_as_left(address), wanted = wanted, wanted_when = wanted_when }
 		--: is(found_there, There)
 		return found_there
@@ -826,14 +826,14 @@ local function take_back(scope, n, wrote, back)
 	--: is(seen, Map(Number, Boolean))
 	packed.for_each_address(wrote, function(thing, field, source, item)
 		--: is(thing, Number); is(field, Number); is(source, Number); is(item, Number)
-		kept:pause()
+		kept:pause_if_due()
 		count = count + 1
 		if not seen[thing] then
 			seen[thing] = true
-			local was_there = kept:was_there(thing, n - 1)
-			local is_there = kept:was_there(thing, nil)
-			here[thing] = is_there and not kept:is_gone(thing, nil)
-			if is_there and not inside(scope, kept:id(thing)) then
+			local was_there = kept:had_statements(thing, n - 1)
+			local is_there = kept:had_statements(thing, nil)
+			here[thing] = is_there and not kept:is_deleted(thing, nil)
+			if is_there and not inside(scope, kept:get_object_id(thing)) then
 				fixed[thing] = "elsewhere"
 			elseif here[thing] and not was_there then
 				made[thing] = true
@@ -857,7 +857,7 @@ local function take_back(scope, n, wrote, back)
 			goes[thing] = true
 		end
 	end)
-	kept:expect(count)
+	kept:set_expected_value_count(count)
 	-- Whether a thing will be there and not deleted. depth: things can be on each other in a circle
 	local function will_be(thing, depth)
 		--: is(thing, Number); is(depth, Number)
@@ -866,11 +866,11 @@ local function take_back(scope, n, wrote, back)
 		if is_here == nil then is_here = not is_lost(kept, thing) end
 		if goes[thing] or fixed[thing] == "deleted" or not (is_here or returns[thing]) then return false end
 		if not returns[thing] or depth > DEEP then return true end
-		local on = moves[thing] or kept:on(thing, nil) or 0
+		local on = moves[thing] or kept:get_parent(thing, nil) or 0
 		return on == 0 or will_be(on, depth + 1)
 	end
 	for thing in pairs(seen) do
-		kept:pause()
+		kept:pause_if_due()
 		local on = moves[thing] or 0
 		-- What is deleted stays as it is, and nothing comes back to where it would be on something deleted.
 		if not fixed[thing] and (not here[thing] and not returns[thing] or returns[thing] and not will_be(thing, 0)
@@ -881,7 +881,7 @@ local function take_back(scope, n, wrote, back)
 	local fates = fates_of(scope, made, function(address, value, when)
 		if when == n then return true end
 		-- What was put on something since may be older than that change.
-		local _, then_ = kept:valid(address.thing, address.field, address.source, address.item, n)
+		local _, then_ = kept:get_statement_value(address.thing, address.field, address.source, address.item, n)
 		return then_ == n and is_ours(address, value, when)
 	end)
 	-- What nothing is said about any more doesn't tell by which change.
@@ -912,22 +912,22 @@ local function take_back(scope, n, wrote, back)
 		end
 		local there = known_there or look(address)
 		local value, when, wanted = there.value, there.when, there.wanted
-		if when and kept:is_now(when) or not value and unsaid[packed.encode_address(address, 0)] then return end
+		if when and kept:is_current_change(when) or not value and unsaid[packed.encode_address(address, 0)] then return end
 		if not there.is_as_left then return note_left(thing, field, value == wanted and "already" or "changed") end
 		if value == wanted and when == there.wanted_when then return end
-		local before = kept:heard(thing, field, item, nil)
-		kept:put(thing, field, source, item, wanted, true)
+		local before = kept:get_effective_value(thing, field, item, nil)
+		kept:write_statement(thing, field, source, item, wanted, true)
 		if not wanted then unsaid[packed.encode_address(address, 0)] = true end
-		if before ~= (kept:heard(thing, field, item, nil)) then note_changed(thing) else note_left(thing, field, "said") end
+		if before ~= (kept:get_effective_value(thing, field, item, nil)) then note_changed(thing) else note_left(thing, field, "said") end
 	end)
 	for thing, fate in pairs(fates) do
-		if fate == "delete" and not kept:is_gone(thing, nil) then
-			local on = kept:on(thing, nil)
+		if fate == "delete" and not kept:is_deleted(thing, nil) then
+			local on = kept:get_parent(thing, nil)
 			if not on or not made[on] then
-				for _, other in ipairs(all_inside(scope, kept:id(thing))) do
-					if not kept:is_gone(kept:find(other) or 0, nil) then note_changed(kept:find(other) or 0) end
+				for _, other in ipairs(all_inside(scope, kept:get_object_id(thing))) do
+					if not kept:is_deleted(kept:find_object_number(other) or 0, nil) then note_changed(kept:find_object_number(other) or 0) end
 				end
-				delete(scope, kept:id(thing))
+				delete(scope, kept:get_object_id(thing))
 			end
 		end
 	end
@@ -951,16 +951,16 @@ local function step(scope, doing, forth, ended)
 		return "\0" .. packed.encode_leb128(#start) .. start .. "\3" .. packed.encode_leb128(target)
 	end, function()
 		-- Asked only here, as another process may have done something until now.
-		target = kept:step(doing, forth) or 0
-		local n = forth and kept:undone_by(target) or target
-		local change = kept:changed(n)
+		target = kept:find_next_undo_step(doing, forth) or 0
+		local n = forth and kept:get_undoing_change(target) or target
+		local change = kept:get_change(n)
 		if not change then return end
-		kept:undoes(n)
+		kept:set_undone_change(n)
 		take_back(scope, n, change.wrote, back)
 		-- With nothing to take back, the next step is about something else, or nobody could ever get past this.
 		local has_written = kept:has_written()
-		if has_written then back.change = kept:last() + 1 end
-		kept:mark(target, not has_written and "nothing" or forth and "back" or "again")
+		if has_written then back.change = kept:get_last_change_number() + 1 end
+		kept:set_undo_state(target, not has_written and "nothing" or forth and "back" or "again")
 	end, function(why)
 		kept.changes:record_change("doing/" .. doing)
 		kept.changes:record_change("doing/any")
@@ -980,33 +980,33 @@ local function put_back(scope, id, change, only)
 	--: is(only, Optional(String))
 	--: returns()
 	local kept, source, is_person = scope.kept, source_of(scope), scope.author.program == ""
-	local thing, field, of = kept:find(id), only and kept:name(only), kept:name("of")
-	if thing and kept:is_known(thing) and not inside(scope, id) then error("this can't be changed here", 0) end
+	local thing, field, of = kept:find_object_number(id), only and kept:find_name_number(only), kept:find_name_number("of")
+	if thing and kept:was_ever_changed(thing) and not inside(scope, id) then error("this can't be changed here", 0) end
 	if not thing or not source or only and not field then return end
 	-- As it says all that it said, it can be restored.
-	if is_person and not only and not kept:was_there(thing, change) then
-		if kept:was_there(thing, nil) and not kept:is_gone(thing, nil) then delete(scope, id) end
+	if is_person and not only and not kept:had_statements(thing, change) then
+		if kept:had_statements(thing, nil) and not kept:is_deleted(thing, nil) then delete(scope, id) end
 		return
 	end
-	local addresses = kept:addresses(thing, field)
+	local addresses = kept:list_statement_addresses(thing, field)
 	local function say(one, value)
 		--: is(one, packed.StatementAddress)
 		--: is(value, Optional(String))
 		--: returns()
-		write(scope, id, kept:text(one.field), one.item ~= 0 and kept:id(one.item) or nil, value)
+		write(scope, id, kept:get_name(one.field), one.item ~= 0 and kept:get_object_id(one.item) or nil, value)
 	end
 	for _, one in ipairs(addresses) do
 		-- What is in a smaller store stays in it.
 		if one.source == source and not (scope.root and one.field == of) then
-			local value = kept:valid(thing, one.field, source, one.item, change)
-			if value ~= kept:valid(thing, one.field, source, one.item, nil) then say(one, value) end
+			local value = kept:get_statement_value(thing, one.field, source, one.item, change)
+			if value ~= kept:get_statement_value(thing, one.field, source, one.item, nil) then say(one, value) end
 		end
 	end
 	if not is_person then return end
 	for _, one in ipairs(addresses) do
 		if one.source ~= 0 and not (scope.root and one.field == of) then
-			local value = kept:heard(thing, one.field, one.item, change)
-			if value ~= (kept:heard(thing, one.field, one.item, nil)) then say(one, value or packed.ENCODED_NULL) end
+			local value = kept:get_effective_value(thing, one.field, one.item, change)
+			if value ~= (kept:get_effective_value(thing, one.field, one.item, nil)) then say(one, value or packed.ENCODED_NULL) end
 		end
 	end
 end
@@ -1063,7 +1063,7 @@ local function doing_of(scope, about, name)
 		says = function()
 			kept.changes:record_read("doing/" .. doing)
 			kept.changes:record_read("doing/*")
-			local back, forth = kept:step(doing, false), kept:step(doing, true)
+			local back, forth = kept:find_next_undo_step(doing, false), kept:find_next_undo_step(doing, true)
 			return back and words_of(scope, back), forth and words_of(scope, forth)
 		end,
 		step = function(forth, ended) return step(scope, doing, forth, ended) end,
@@ -1086,8 +1086,8 @@ local function doings_of(scope, name)
 		--: is(forth, Boolean)
 		--: returns(Optional(String))
 		kept.changes:record_read("doing/any")
-		local doing, change = kept:last_doing(fits, forth)
-		local _, newest = kept:last_doing(fits, false)
+		local doing, change = kept:find_last_undo_name(fits, forth)
+		local _, newest = kept:find_last_undo_name(fits, false)
 		-- After something new, nobody means what was taken back before that.
 		if forth and change and newest and newest > change then return nil end
 		return doing
@@ -1095,7 +1095,7 @@ local function doings_of(scope, name)
 	return {
 		says = function()
 			local back, forth = last(false), last(true)
-			local n, other = back and kept:step(back, false), forth and kept:step(forth, true)
+			local n, other = back and kept:find_next_undo_step(back, false), forth and kept:find_next_undo_step(forth, true)
 			return n and words_of(scope, n), other and words_of(scope, other)
 		end,
 		step = function(forth, ended)
@@ -1122,7 +1122,7 @@ function thing_of(scope, id)
 		--: is(field, String)
 		--: is(after, Boolean)
 		-- What can't be read now can't be read through words either.
-		if field ~= "title" and scope.kept:find(id) and scope.kept:is_known(scope.kept:find(id) or 0) and not inside(scope, id) then
+		if field ~= "title" and scope.kept:find_object_number(id) and scope.kept:was_ever_changed(scope.kept:find_object_number(id) or 0) and not inside(scope, id) then
 			error("only the title of this can be read here", 0)
 		end
 		local one = { thing = id, field = field, after = after }
@@ -1147,12 +1147,12 @@ function thing_of(scope, id)
 			read(scope, id, field)
 			local kept, all = scope.kept, {}
 			--: is(all, List(Said))
-			local thing, name = kept:find(id), kept:name(field)
+			local thing, name = kept:find_object_number(id), kept:find_name_number(field)
 			if not thing or not name then return all end
-			for _, one in ipairs(kept:statements(thing)) do
+			for _, one in ipairs(kept:get_statements(thing)) do
 				local value, made = nil, nil
-				if one.field == name then value, made = kept:valid(thing, name, one.source, 0, nil) end
-				local change = made and kept:changed(made)
+				if one.field == name then value, made = kept:get_statement_value(thing, name, one.source, 0, nil) end
+				local change = made and kept:get_change(made)
 				if value and change then
 					all[#all + 1] = { value = packed.decode_plain_value(value), link = linked_id(scope, value), content = content_of(scope, value), author = { program = change.program, version = change.version } }
 				end
@@ -1171,15 +1171,15 @@ function thing_of(scope, id)
 		set_link = function(field, thing)
 			local to = thing and linkable(scope, thing)
 			local kept = scope.kept
-			if to and field == "of" and is_lost(kept, kept:add(to)) then error("what this would be on is deleted", 0) end
-			write(scope, id, field, nil, to and packed.encode_link(scope.kept:add(to)) or packed.ENCODED_NULL)
+			if to and field == "of" and is_lost(kept, kept:ensure_object_number(to)) then error("what this would be on is deleted", 0) end
+			write(scope, id, field, nil, to and packed.encode_link(scope.kept:ensure_object_number(to)) or packed.ENCODED_NULL)
 		end,
 		set_content = function(field, content)
 			if not content then return write(scope, id, field, nil, packed.ENCODED_NULL) end
 			local named, kept, contents = scope.issued.contents[content], scope.kept, scope.shared.contents
 			if not named or not contents then error("this is no content of this store", 0) end
 			-- What nothing names isn't kept forever. In a change nobody can take it away any more.
-			if not kept:is_content(named.hash) and not contents:has_content(named.hash) then error("this content no longer exists, because it was never used", 0) end
+			if not kept:is_known_content(named.hash) and not contents:has_content(named.hash) then error("this content no longer exists, because it was never used", 0) end
 			write(scope, id, field, nil, packed.encode_content_reference(named.hash, named.size))
 		end,
 		unsay = function(field) write(scope, id, field, nil, nil) end,
@@ -1246,13 +1246,13 @@ local function asked(scope, query)
 		--: returns(Boolean)
 		local link = links[i]
 		if not link then
-			return property.matches_case_folded_conditions(kept:says(thing, at), { conditions[i - #links] }) == true
+			return property.matches_case_folded_conditions(kept:get_searchable_properties(thing, at), { conditions[i - #links] }) == true
 		end
-		local name, to = kept:name(link.field), kept:find(link.id)
+		local name, to = kept:find_name_number(link.field), kept:find_object_number(link.id)
 		if not name or not to then return false end
-		local single = kept:heard(thing, name, 0, at)
+		local single = kept:get_effective_value(thing, name, 0, at)
 		if single and packed.decode_link(single) == to then return true end
-		local item = kept:heard(thing, name, to, at)
+		local item = kept:get_effective_value(thing, name, to, at)
 		return item ~= nil and item ~= packed.ENCODED_NULL
 	end
 	local count = #links + #conditions
@@ -1265,35 +1265,35 @@ local function asked(scope, query)
 		--: is(at, Optional(Number))
 		--: is(parts_then, Optional(Map(Number, List(Number))))
 		--: returns(found.Try)
-		if kept:is_gone(thing, at) or root and not inside(scope, kept:id(thing)) then return never end
+		if kept:is_deleted(thing, at) or root and not inside(scope, kept:get_object_id(thing)) then return never end
 		if kind then
-			local own = kept:kind(thing, at)
-			if own == 0 or own ~= kept:name(kind) then return never end
+			local own = kept:get_object_type(thing, at)
+			if own == 0 or own ~= kept:find_name_number(kind) then return never end
 		end
-		if count + #of_all == 0 then return kept:was_there(thing, at) and always or never end
-		local missing, of = {}, kept:name("of")
+		if count + #of_all == 0 then return kept:had_statements(thing, at) and always or never end
+		local missing, of = {}, kept:find_name_number("of")
 		--: is(missing, List(Number))
 		for i = 1, count do if i ~= met and not meets(thing, i, at) then missing[#missing + 1] = i end end
 		if #missing == 0 and #of_all == 0 then return always end
 		if not with_parts then return never end
 		local all, known, next_, last, together = { thing }, { [thing] = true }, 1, 0, {}
 		--: is(together, List(property.Property))
-		if #of_all > 0 then for i, one in ipairs(kept:says(thing, at)) do together[i] = one end end
+		if #of_all > 0 then for i, one in ipairs(kept:get_searchable_properties(thing, at)) do together[i] = one end end
 		if not of then return #missing == 0 and property.matches_case_folded_conditions(together, of_all) == true and always or never end
 		--: is(all, List(Number))
 		--: is(known, Map(Number, Boolean))
 		local function look_at(part)
 			--: is(part, Number)
 			--: returns()
-			if known[part] or kept:on(part, at) ~= all[next_] or kept:is_gone(part, at) then return end
+			if known[part] or kept:get_parent(part, at) ~= all[next_] or kept:is_deleted(part, at) then return end
 			all[#all + 1], known[part] = part, true
 			for i = #missing, 1, -1 do if meets(part, missing[i] or 0, at) then table.remove(missing, i) end end
-			if #of_all > 0 then for _, one in ipairs(kept:says(part, at)) do together[#together + 1] = one end end
+			if #of_all > 0 then for _, one in ipairs(kept:get_searchable_properties(part, at)) do together[#together + 1] = one end end
 		end
 		return function(most)
 			local whole = all[next_]
 			if not whole then return false end
-			local found_parts = kept:linking(of, whole, last, most)
+			local found_parts = kept:list_linking_objects(of, whole, last, most)
 			for _, part in ipairs(found_parts) do look_at(part) end
 			local reached = found_parts[most]
 			if reached then
@@ -1308,7 +1308,7 @@ local function asked(scope, query)
 		end
 	end
 	return { kind = kind, order = query.order, links = links, with_parts = with_parts, leading = leading, has_more = has_more, root = root, trying = trying, meets = meets,
-		can_reach = function(thing) return inside(scope, kept:id(thing)) end }
+		can_reach = function(thing) return inside(scope, kept:get_object_id(thing)) end }
 end
 
 function store_of(scope)
@@ -1318,8 +1318,8 @@ function store_of(scope)
 	local function is_here(id)
 		--: is(id, String)
 		--: returns(Boolean)
-		local thing = kept:find(id)
-		return thing ~= nil and kept:is_known(thing) and inside(scope, id)
+		local thing = kept:find_object_number(id)
+		return thing ~= nil and kept:was_ever_changed(thing) and inside(scope, id)
 	end
 	return {
 		find_object = function(id) return is_here(id) and thing_of(scope, id) or nil end,
@@ -1370,7 +1370,7 @@ function store_of(scope)
 			return store_of({ kept = kept, shared = scope.shared, issued = scope.issued, author = scope.author, root = id, at = nil })
 		end,
 		log = function(before, most) return log_of_store(scope, before or 2 ^ 53, most or MOST) end,
-		moment = function(time) return kept:moment(time) end,
+		moment = function(time) return kept:find_last_change_until(time) end,
 		at = function(change)
 			local past = scope_at(scope, change)
 			return {
@@ -1382,12 +1382,12 @@ function store_of(scope)
 			local things, known = {}, {}
 			--: is(things, List(Number))
 			--: is(known, Map(Number, Boolean))
-			kept:changed_since(change, 2 ^ 53, 2 ^ 31, function(thing)
+			kept:for_each_changed_object(change, 2 ^ 53, 2 ^ 31, function(thing)
 				--: is(thing, Number)
 				if not known[thing] then things[#things + 1], known[thing] = thing, true end
 			end)
 			for _, thing in ipairs(things) do
-				local id = kept:id(thing)
+				local id = kept:get_object_id(thing)
 				if inside(scope, id) then put_back(scope, id, change, nil) end
 			end
 		end,
@@ -1397,7 +1397,7 @@ end
 function M.open(options)
 	--: is(options, StoreOptions)
 	--: returns(Optional(StoreManager), Optional(String))
-	local opened, why = kept_things.open({ library = options.library, memory = options.memory, path = options.path, random_bytes = options.random_bytes, now_unix_seconds = options.now_unix_seconds,
+	local opened, why = kept_things.open_store_database({ library = options.library, memory = options.memory, path = options.path, random_bytes = options.random_bytes, now_unix_seconds = options.now_unix_seconds,
 		now_ms = options.now_ms, is_helped = options.store_worker ~= nil })
 	if not opened then return nil, why end
 	local kept, things, words, named = opened, weak_map(), weak_map(), weak_map()
@@ -1465,7 +1465,7 @@ function M.open(options)
 			-- A copy, so that nobody can change afterwards who is speaking.
 			return store_of({ kept = kept, shared = shared, issued = issued, author = { program = author.program, version = author.version }, root = given and given.id, at = nil })
 		end,
-		notice = function() return kept:notice() end,
+		notice = function() return kept:detect_external_changes() end,
 		erase = function(list, says, ended)
 			--: is(list, List(StoredObject)); is(says, List(Word)); is(ended, Optional(CompletionCallback))
 			local scope = { kept = kept, shared = shared, issued = issued, author = PERSON, root = nil, at = nil }
@@ -1479,8 +1479,8 @@ function M.open(options)
 			return perform(scope, "", function() return pack_words(scope, says) end, function()
 				for _, id in ipairs(ids) do
 					for _, other in ipairs(all_inside(scope, id)) do
-						local thing = kept:find(other)
-						if thing then kept:erase(thing) end
+						local thing = kept:find_object_number(other)
+						if thing then kept:erase_object(thing) end
 					end
 				end
 			end, ended)
@@ -1505,7 +1505,7 @@ function M.open(options)
 				kept.changes:notify_readers("waiting")
 			end
 			-- Lists that wait for being sorted.
-			local has_orders = kept:has_orders()
+			local has_orders = kept:retry_requested_orders()
 			if not has_orders and helper then helper.notify_pending_work() end
 			-- Each gets its share.
 			local more, is_locked = shared.lists:work(is_going and 0 or ms), false
@@ -1526,8 +1526,8 @@ function M.open(options)
 						if contents then contents:remove_erased_content(named, time) end
 					end)
 				end
-				if not more then repeat more, is_locked = kept:tidy() until not more or is_locked or options.now_ms() - from >= ms end
-				if settling[1] and kept:settle() then
+				if not more then repeat more, is_locked = kept:process_pending_work() until not more or is_locked or options.now_ms() - from >= ms end
+				if settling[1] and kept:sync_to_disk() then
 					local done = settling
 					settling = {}
 					for _, one in ipairs(done) do one() end
@@ -1537,14 +1537,14 @@ function M.open(options)
 			end
 			-- What is sorted now can be shown so.
 			if more or is_going or jobs[1] or shared.lists:work(0) then return 0 end
-			return (is_locked or not is_free or not kept:has_orders()) and AGAIN_MS or nil
+			return (is_locked or not is_free or not kept:retry_requested_orders()) and AGAIN_MS or nil
 		end,
 		waiting = function()
 			kept.changes:record_read("waiting")
-			return #queue, kept:progress()
+			return #queue, kept:get_change_progress()
 		end,
 		settle = function(done)
-			if not is_helped() and not kept.going and kept:settle() then return true end
+			if not is_helped() and not kept.going and kept:sync_to_disk() then return true end
 			local function wait()
 				settling[#settling + 1] = done
 				later()

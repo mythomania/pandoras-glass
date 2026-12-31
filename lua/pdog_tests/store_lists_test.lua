@@ -364,18 +364,21 @@ function T.a_smaller_store_looks_for_words_only_in_itself()
 		local page, _, mark, diary = manga(keeper)
 		local ocr = keeper.for_program(OCR, page)
 		finish(keeper)
-		local Kept = require("object_store.store_database").Kept
-		local asked, was = 0, { Kept.matching, Kept.in_order, Kept.unread }
-		Kept.matching = function(...) asked = asked + 1 return was[1](...) end
-		Kept.in_order = function(...) asked = asked + 1 return was[2](...) end
-		Kept.unread = function(...) asked = asked + 1 return was[3](...) end
+		local StoreDatabase = require("object_store.store_database").StoreDatabase
+		local call_counts, originals = {}, {}
+		for name, class in pairs({ for_each_sorted_object = StoreDatabase, list_unindexed_objects = StoreDatabase }) do
+			local original = assert(class[name], name)
+			call_counts[name], originals[name] = 0, { class = class, method = original }
+			class[name] = function(...) call_counts[name] = call_counts[name] + 1 return original(...) end
+		end
 		local ok, why = pcall(function()
 			eq(ocr.find_objects({ conditions = text_has("chapter") }).count(), 1) eq(ocr.find_objects({ conditions = text_has("secret") }).count(), 0) eq(ocr.find_objects({ conditions = text_has("sword") }).count(), 0)
 			eq(ocr.find_objects({ object_type = "part", order = "size" }).key_at(1), mark.id)
-			eq(asked, 0)
-			eq(store.find_objects({ conditions = text_has("secret") }).key_at(1), diary.id) assert(asked > 0)
+			for name, count in pairs(call_counts) do eq(count, 0, name) end
+			eq(store.find_objects({ conditions = text_has("secret") }).key_at(1), diary.id)
+			assert(call_counts.for_each_sorted_object + call_counts.list_unindexed_objects > 0)
 		end)
-		Kept.matching, Kept.in_order, Kept.unread = was[1], was[2], was[3]
+		for name, one in pairs(originals) do one.class[name] = one.method end
 		if not ok then error(why, 0) end
 	end)
 end

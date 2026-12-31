@@ -25,7 +25,7 @@ local CONTENT_STEP_MS = 20
 function M.run_until_closed(options)
 	--: is(options, StoreWorkerTaskOptions)
 	--: returns()
-	local opened, open_error = store_database.open({ library = options.library, memory = options.memory, path = options.path, random_bytes = options.random_bytes, now_unix_seconds = options.now_unix_seconds,
+	local opened, open_error = store_database.open_store_database({ library = options.library, memory = options.memory, path = options.path, random_bytes = options.random_bytes, now_unix_seconds = options.now_unix_seconds,
 		now_ms = options.now_ms, is_helped = true })
 	if not opened then error(open_error or "", 0) end
 	local database, now_ms = opened, options.now_ms
@@ -49,10 +49,10 @@ function M.run_until_closed(options)
 	end
 	local function checkpoint()
 		--: returns(Boolean)
-		local pages, is_complete = database:store_log()
+		local pages, is_complete = database:checkpoint_log()
 		last_checkpoint_ms = now_ms()
 		-- The next process that writes restarts the log, which waits for the disk. So this process writes something.
-		return pages < MIN_CHECKPOINT_PAGES or not is_complete or database:settle()
+		return pages < MIN_CHECKPOINT_PAGES or not is_complete or database:sync_to_disk()
 	end
 	while true do
 		store_pending_content()
@@ -60,9 +60,9 @@ function M.run_until_closed(options)
 		--: is(is_locked, Boolean)
 		if pending_sync_count > 0 then
 			-- Other processes can write while the log is moved into the file. After that, syncing blocks them only briefly.
-			database:store_log()
+			database:checkpoint_log()
 			local answered_count = pending_sync_count
-			if database:settle() then
+			if database:sync_to_disk() then
 				pending_sync_count = 0
 				for _ = 1, answered_count do options.send_message("s") end
 			else
@@ -72,10 +72,10 @@ function M.run_until_closed(options)
 			has_erased_contents, is_locked = database:finish_erasing(function(named, time) options.contents:remove_erased_content(named, time) end)
 		elseif has_unsorted then
 			if now_ms() - last_checkpoint_ms > MAX_CHECKPOINT_INTERVAL_MS then checkpoint() end
-			local unsorted_count = #database:unsorted()
-			has_unsorted, is_locked = database:tidy()
+			local unsorted_count = #database:list_unsorted_orders()
+			has_unsorted, is_locked = database:process_pending_work()
 			-- Only shortens the wait: whoever needs the order asks for it again anyway.
-			if #database:unsorted() < unsorted_count then options.send_message("t") end
+			if #database:list_unsorted_orders() < unsorted_count then options.send_message("t") end
 		elseif cleanup_step and not content_steps[1] then
 			if not cleanup_step() then cleanup_step = nil end
 		else

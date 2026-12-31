@@ -200,7 +200,7 @@ end
 -- Returns a function that removes old files that no change refers to, which processes leave when they are interrupted. Each call does a
 -- small part of the work and returns whether there is more.
 function ContentFiles:create_cleanup_step_function(database)
-	--: is(database, store_database.Kept)
+	--: is(database, store_database.StoreDatabase)
 	--: returns(Function({}, { Boolean }))
 	local directory_entries, entry_index = self.files.list(self.directory) or {}, 0
 	return function()
@@ -210,12 +210,12 @@ function ContentFiles:create_cleanup_step_function(database)
 			if not directory_entry then return false end
 			local content_hash = hash_from_file_name(directory_entry.name)
 			-- Files with other names don't belong to the store.
-			if directory_entry.name:match("^new%-%x+$") or content_hash and not database:is_content(content_hash) then
+			if directory_entry.name:match("^new%-%x+$") or content_hash and not database:is_known_content(content_hash) then
 				local file_path = path_in_directory(self, directory_entry.name)
 				-- Checks again while no other process can write: one could have just referred to the content, or stored it again.
-				database:alone(function()
+				database:run_exclusively(function()
 					local stat = self.files.stat(file_path)
-					if stat and stat.mtime < self.clock() - MIN_UNUSED_AGE_SECONDS and not (content_hash and database:is_content(content_hash)) then self.files.remove(file_path) end
+					if stat and stat.mtime < self.clock() - MIN_UNUSED_AGE_SECONDS and not (content_hash and database:is_known_content(content_hash)) then self.files.remove(file_path) end
 				end)
 			end
 		end

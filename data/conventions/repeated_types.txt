@@ -854,7 +854,7 @@ lua/text/piece_tree.lua: Measured Base
 lua/text/source_edits.lua: Edit Piece
 lua/text/system_fonts.lua: Record Directory Files Options Fresh
 lua/object_store/query_results.lua: Result Link Leading Wanted Things Job Stream Base Before Way
-lua/object_store/store_database.lua: Options Making Changed Maker Current Row Item Order Side Going
+lua/object_store/store_database.lua: Maker Current Row Item Order Side Going
 lua/object_store/fragment_selectors.lua: Area
 lua/object_store/store.lua: Author Plain Word Scope Given Meant Content Named Look Said Entry Left Back Doing Then Store Waiting Shared There
 lua/ui/item_queries.lua: Step All Next Among Answers Asked Question Now
