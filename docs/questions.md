@@ -693,8 +693,8 @@ The user said: "can be popups on compositors that arent wrong right". The adapte
 - **The other way is a part of the window** (a subsurface), and only for a floating window that draws its own frame: sway cuts it off at the edge of any other window. A tiled window on sway keeps popups, which are drawn over a floating window that lies on it. Open: whether its controls should be inside the window there instead; that is the choice of inside or outside that the user is still thinking about.
 - **Everything beside or over a window that has no grab goes that way**, not only the controls: tips, notices, panels such as the filter's. Menus stay popups.
 - **The setting** is `controls_beside_windows` under `desktop`, with `by_desktop`, `popups` and `part_of_window`. `part_of_window` does something only where the desktop says where windows are, and was tried on sway only; on Hyprland it changes nothing, as a part outside of a window gets no pointer there.
-- **They're fitted to the workspace**, not the whole screen as sway fits popups: a part of a window is under sway's bar.
-- **A move that no event tells of** (a key binding of sway while the pointer rests in the window) is seen within a second only if a control was pushed in by an edge before; one that moves towards an edge that way stays cut off until the pointer or the focus enters or leaves.
+- **They're fitted to the workspace**, or to those of all monitors that the window lies on, not the whole screen as sway fits popups: a part of a window is under sway's bar.
+- **A move that no event tells of** (a key binding of sway while the pointer rests in the window) is seen within a second only if a control was pushed in by an edge before or the window lies on several monitors; one that moves towards an edge that way stays cut off until the pointer or the focus enters or leaves.
 
 ## Keys in hover texts
 

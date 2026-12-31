@@ -4337,7 +4337,7 @@ lua/ui/accessibility_tree.lua DrawnCellReference: table_cells column_count colum
 lua/ui/accessibility_tree.lua InnerControlReference: node
 lua/ui/menu.lua MenuItem: state_names key name run list_submenu_items checked_state is_disabled has_separator_above
 lua/ui/menu.lua MenuOptions: name list_items timer_queue is_right_to_left item_query_queue
-lua/ui/attached_popup.lua AttachedPopupPlacement: anchor_rect anchor gravity offset_x offset_y constraint_adjustments is_pointer_transparent
+lua/ui/attached_popup.lua AttachedPopupPlacement: anchor_rect anchor gravity offset_x offset_y constraint_adjustments is_pointer_transparent can_span_monitors
 lua/ui/attached_popup.lua AttachedPopupOptions: copy_text window user_preferences now_ms ui_state create_content placement set_cursor on_pointer_event
 lua/ui/page.lua HtmlPageOptions: language is_right_to_left get_picture_resource get_document_url
 lua/ui/palette.lua ItemThumbnail: image text
@@ -4620,7 +4620,7 @@ lua/window/window_role.lua PinnedWindow: discriminator level edges gaps width he
 lua/window/popup.lua Rect: x y w h
 lua/window/popup.lua RoundedRect: x y w h corner_radius_px
 lua/window/popup.lua Margin: top right bottom left
-lua/window/popup.lua PopupPlacement: rect w h anchor gravity dx dy constraint_adjustments grab margin is_pointer_transparent
+lua/window/popup.lua PopupPlacement: rect w h anchor gravity dx dy constraint_adjustments grab margin is_pointer_transparent can_span_monitors
 lua/window/popup.lua Popup: w h scale margin can_draw_frame present_frame open_popup move set_background_blur close
 lua/window/data_exchange.lua DataSource: types types_to_store
 lua/window/data_exchange.lua PressedModifiers: ctrl shift alt super

@@ -9,7 +9,8 @@
 --     placer.prepare(place): sets the target before the window is shown
 --     placer.put(done, told): moves the window there once it's shown. told(workspace): it's on a workspace that isn't visible; nil: it's visible
 --     placer.reshape(within, cannot): as in window.window; rest(): the zoom has ended
---     placer.around(told): told(room): the room of the window's screen from the window's top left corner, if the window floats and isn't fullscreen; told(nil) otherwise, or if it can't be read
+--     placer.around(told): told(work_areas): those of the screens that the window lies on, from the window's top left corner, if the window
+--     floats and isn't fullscreen; told(nil) otherwise, or if it can't be read
 --     placer.go_to(): switches to the window's workspace and focuses it
 --
 -- put() never changes which workspace is visible.
@@ -30,7 +31,8 @@ local M = {}
 -- box: nil: the desktop decides. workspace: nil: unchanged. is_new: it doesn't exist yet, and should be on screen `on`. floats, is_sticky: nil: unchanged
 --: To = { box = Optional(Box), workspace = Optional(String), is_new = Boolean, on = Optional(Screen), floats = Optional(Boolean), is_sticky = Optional(Boolean) }
 -- name: identifies the desktop. keeps_press, popups_above, set_hidden: as in window.desktop_window_positions.
--- popups_over_windows: a window's popups are drawn above all windows, also when the window is behind another one. What belongs beside such a window is made a part of it instead (wayland.popup's attach).
+-- popups_over_windows: a window's popups are drawn above all windows, also when the window is behind another one. What belongs beside such
+-- a window is made a part of it instead (wayland.popup's set_surroundings).
 --: Desktop = {
 --:   name = String,
 --:   keeps_press = Boolean,
@@ -49,7 +51,7 @@ local M = {}
 --:   reshape = Function({ windows.WindowRectCallback, Function({}, {}) }, {}),
 --:   rest = Function({}, {}),
 --:   go_to = Function({}, {}),
---:   around = Function({ Function({ Optional(Box) }, {}) }, {}),
+--:   around = Function({ Function({ Optional(List(Box)) }, {}) }, {}),
 --: }
 
 -- Zero width space and zero width non-joiner.
@@ -189,11 +191,10 @@ function M.window(desktop, mark, found)
 		look(function(own, seen)
 			--: is(own, Optional(Shown)); is(seen, Optional(Seen))
 			if not own or not seen or not own.floats or own.is_full then return told(nil) end
-			for _, s in ipairs(seen.screens) do
-				local work = s.work_area
-				if is_on(own, s) then return told({ x = work.x - own.x, y = work.y - own.y, w = work.w, h = work.h }) end
-			end
-			told(nil)
+			local own_screen = nil --: is(own_screen, Optional(Screen))
+			for _, s in ipairs(seen.screens) do if is_on(own, s) then own_screen = s end end
+			local work_areas = placed.list_covered_work_areas(own, seen.screens, own_screen)
+			told(#work_areas > 0 and work_areas or nil)
 		end)
 	end }
 end

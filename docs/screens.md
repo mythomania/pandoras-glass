@@ -594,7 +594,7 @@ so that it is behind whatever the window is behind. The popup is the same object
 - **Only without a grab and without a margin:** menus stay popups, as only a popup can have a grab.
 - **The window fits them to the screen**, as no compositor does that for parts of a window: it asks the desktop where the window is
   (`around` of the placer), and applies the place's flips and slides itself, to the room that panels leave. It asks when the window is
-  shown and after the events that a move causes, and once a second while one of them isn't where its place asks.
+  shown, after the events that a move causes and several times after each, and once a second while one of them isn't where its place asks.
   Whether the window floats is the desktop's answer, too; until the first one, and after a change, what is open is closed and comes again
   in the other kind.
 - **The window says its extent** (`xdg_surface.set_window_geometry`), else sway takes the parts for the window and resizes it to them.
@@ -602,6 +602,31 @@ so that it is behind whatever the window is behind. The popup is the same object
   windows are (untried anywhere but sway).
 
 **Tried** in a hidden sway 1.12 and Hyprland 0.57.2 (program.md, "Controls next to the thing").
+
+### Across several monitors
+
+**If a window lies on several monitors, its bars go across the border as it does,** and stop only where no monitor that it lies on continues.
+
+- **Compositors can't do this.** xdg-shell leaves it to them what a popup is fitted to, and each takes one monitor: Hyprland 0.57.2 the one with the window's top left corner, without
+  what panels reserve and 4 pixels less on each side (`CPopup::reposition`, `CXDGPositionerRules::getPosition`), sway 1.12 the one of the window's workspace
+  (`popup_unconstrain`), KWin 6.3 the one that the window belongs to, Mutter 48 the one of the anchor rectangle. But they only move what may be moved: without `constraint_adjustment`, a
+  popup is where its positioner says, also on another monitor.
+- **So the window fits its popups itself, but only then** (`fitted_to_monitors` in `wayland/popup.lua`): it asks the desktop where it is, and sends a position without
+  adjustments. On a single monitor, the compositor fits them, as it knows best where the window is at the moment. Parts of the window (above) follow the same rules.
+- **Bars, and the marking menu,** may lie across monitors (`can_span_monitors`). Bars belong along the window; the marking menu's entries are in directions from the
+  pointer, so it has to stay there. They go where all of them can be seen: at a step between monitors of different heights, a row that crosses it keeps to the
+  lower edge, and at a gap, a row goes on beyond it, as each control is a popup of its own. A row is pulled in as a whole at an outer edge.
+- **Tips, menus, panels and previews** stay on one monitor, that of their anchor: the button, the pointer or the caret. They are read as a whole, and nothing is lost by moving them a little.
+- **Bars can be as wide as these monitors together** (`get_available_popup_size`), as a row of buttons is as wide as its window.
+- **Which monitors:** sway, KWin and Mutter tell a surface of all that it's on, so the window only asks for its position if there are several. Hyprland tells it only of the one it
+  belongs to, so there it asks whenever there is more than one monitor. While the window moves, or may, it asks every 120 ms; while bars are shown across a border, once a second.
+- **A window that is only near a border** isn't on the other monitor, so its bars stay on its own.
+- **Not possible** where the desktop doesn't report the positions of windows (GNOME without the extension, other compositors): there, one monitor counts as before. Tiled windows
+  don't lie across monitors. On Windows, popups are fitted to one monitor.
+- **The scale** of a popup is what the compositor says for it; the other monitor shows it enlarged or reduced, as with the window.
+
+**Tried** in a hidden sway 1.12, as itself and with a stand-in for Hyprland's sockets: monitors side by side, above each other, three in a row, with a step, a gap and different scales,
+and a window that is moved across a border. What Hyprland, KWin and Mutter do is only known from their source.
 
 ### Pinned to the screen
 

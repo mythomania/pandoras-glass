@@ -444,9 +444,6 @@ might as well think carefully about it".
 - **Where a window opens that a command opened** (`bin/pdog PATH`): "why doesnt it open on the workspace the cursor is on/under the cursor". Hyprland places it, probably by
   the `HL_INITIAL_WORKSPACE_TOKEN` that the command inherited. The assistant's proposal, not answered yet: what is newly opened appears at the cursor where the desktop
   allows it, and restored windows go back to their places.
-- **Bars beside a window that lies across two monitors:** "window bars shouldn't hit workspace edges if the window doesnt". The bar stops at the border between the monitors
-  and should go across it as the window does. Probably because `slide_x` and `slide_y` of a popup keep it on one monitor (not tried). It should only be stopped where
-  nothing is beyond the edge. After the cleanup of `lua/ui`.
 - **The whole API on the command line:** "ideally we should expose our entire api via cli no?", "ideally we could autogenerate help, hopefully our cli isnt manual commands".
   It is manual: `lua/pdog/startup/single_instance.lua` matches each option by hand, `pdog do` only has actions that need no window, and opening a file that is open says
   nothing of only bringing its window to the front. Not even a second window of the same file can be opened from there. It should be "intuitive for llms".

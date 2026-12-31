@@ -15,7 +15,8 @@
 --       cursor_image(shape, scale) -> image or nil (wayland.cursor_theme)
 --       hyprland: wayland.hyprland_ipc, or nil on other compositors
 --       desktop: for other desktops that provide window positions (wayland.window_positions); or nil
---       attaches() -> whether what is beside a window is to be a part of it where the desktop allows that, and no popup (wayland.popup's attach)
+--       attaches() -> whether what is beside a window is to be a part of it where the desktop allows that, and no popup (wayland.popup's
+--       set_surroundings)
 --       input_method(callbacks) -> an input method (input.input_method)
 --         for a compositor without text-input-v3
 --       app_id: the program's id, which also names the shared memory in /proc/<pid>/fd
@@ -108,8 +109,10 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 
 -- The delay between events that can mean that the window was moved and requesting its position (ms), and the maximum time that tell_place() waits for the answer.
 local PLACE_MS, TELL_MS = 400, 250
--- The delay between such events and asking for the room around the window (ms): short, as what comes beside the window on hover waits for the answer.
-local AROUND_MS = 20
+-- The delay between such events and asking for the monitors around the window (ms): short, as what comes beside the window on hover waits
+-- for the answer.
+-- CARRIED_MS: the interval while the program itself moves the window.
+local AROUND_MS, CARRIED_MS = 20, 120
 -- Mutter ignores a move that began with a press on a popup, and nothing says so: the pointer's moves just keep coming, here for so long after the request.
 local REFUSED_MS = 300
 -- How often the position of the pointer is checked while it's passed to a window behind this one (ms).
@@ -238,8 +241,9 @@ local function setup(conn, system, opts, where)
 		-- shaped_at: when to end a zoom if there are no further steps.
 		shaped_at = nil,
 		place = place, place_at = nil, to_place = false,
-		-- around_at: when to ask for the room around it again. extent: the window geometry that was sent last, as "w h"; nil: none was, so the compositor takes all of its surfaces for it.
-		around_at = nil, extent = nil,
+		-- around_at: when to ask for the monitors around it again. asked_around: the placer that was asked and hasn't answered yet. extent:
+		-- the window geometry that was sent last, as "w h"; nil: none was, so the compositor takes all of its surfaces for it.
+		around_at = nil, asked_around = nil, extent = nil,
 		-- shifting: the gaps for the next frame. committed: those of the last one. origin: those that pointer positions are relative to.
 		tag = nil, shifting = nil, committed = nil, origin = nil,
 		-- placer: reads and sets its position; mark: appended to its title until the placer has found it.
@@ -384,7 +388,7 @@ function Window:hear_surface()
 		elseif what == "showing" then
 			-- Already handled above.
 		elseif what == "shown" then
-			if not self.is_shown and self.placer and self.system.attaches() then self.around_at = self.system.now_ms() end
+			if not self.is_shown and self:needs_surroundings() then self.around_at = self.system.now_ms() end
 			self.is_shown = true
 			local shown = ("%d %d"):format(surface.shown_w or 0, surface.shown_h or 0)
 			self.popups:shown(shown ~= self.shown_size)
@@ -473,11 +477,13 @@ end
 -- For compositors that don't remember positions but can report them. None of them reports every move, so it's requested after events that a move causes: the pointer or the keyboard focus enters or leaves, or the size changes.
 function Window:may_have_moved()
 	self.popups:may_be_misplaced()
-	if self.placer and self.system.attaches() then self.around_at = self.around_at or self.system.now_ms() + AROUND_MS end
+	-- Also when it isn't across several monitors any more.
+	if self:needs_surroundings() or self.popups.surroundings then self.around_at = self.around_at or self.system.now_ms() + AROUND_MS end
 	if self.placer and self.opts.session and not self.remembered and not self.to_place then self.place_at = self.system.now_ms() + PLACE_MS end
 end
 
--- Says that the window is its own surface only. Without that, a compositor takes the parts beside it (wayland.popup's attach) for the window as well, and sway resizes a floating window to that.
+-- Says that the window is its own surface only. Without that, a compositor takes the parts beside it (wayland.popup's set_surroundings) for
+-- the window as well, and sway resizes a floating window to that.
 function Window:tell_extent()
 	local surface, xdg_surface = self.surface, self.xdg_surface
 	local extent = ("%d %d"):format(surface.logical_w, surface.logical_h)
@@ -486,20 +492,51 @@ function Window:tell_extent()
 	self.conn:send(xdg_surface, 3, u32(0) .. u32(0) .. u32(surface.logical_w) .. u32(surface.logical_h)) -- set_window_geometry
 end
 
--- Asks the desktop whether what is beside the window can be a part of it now, and for the room of the screen, which that needs. Only for a window that draws its own frame: sway cuts
--- the parts of a window that it frames, and of a tiled one, off at the window's edge (1.12, view_center_and_clip_surface in sway/tree/view.c).
+-- Returns whether what is beside the window can be a part of it. Only for a window that draws its own frame: sway cuts the parts of a
+-- window that it frames, and of a tiled one, off at the window's edge (1.12, view_center_and_clip_surface in sway/tree/view.c). Never on
+-- Hyprland: it draws a floating window's popups with it (0.57.2, renderWorkspaceWindows), and gives the pointer outside of a window only to
+-- its popups.
+function Window:can_attach()
+	--: returns(Boolean)
+	return self.system.attaches() and not self.own and self.uses_client_side_decorations
+end
+
+-- Returns whether popups depend on which monitors the window lies on, and the desktop can tell.
+function Window:needs_surroundings()
+	--: returns(Boolean)
+	if not self.placer or self.window_role.discriminator ~= "ordinary" then return false end
+	if self:can_attach() then return true end
+	-- Hyprland 0.57.2 only reports the monitor that the window belongs to (CWindow::updateSurfaceScaleTransformDetails). Others report all
+	-- that it lies on.
+	local count = 0
+	for _ in pairs(self.own and self.outputs or self.surface.entered) do count = count + 1 end
+	return count > 1
+end
+
+-- Asks the desktop for the monitors that the window lies on, for its popups.
 function Window:look_around()
-	local own, wants = self.placer, self.system.attaches
+	local own = self.placer
 	self.around_at = nil
 	if not own or not self.is_shown then return end
-	if not wants() or not self.uses_client_side_decorations or self.window_role.discriminator ~= "ordinary" then return self.popups:attach(nil) end
-	own.around(function(room)
-		--: is(room, Optional(placed.WindowBox))
-		if own ~= self.placer or not self.xdg_surface then return end
-		local around = nil --: is(around, Optional(window_popups.Rect))
-		if room and wants() and self.uses_client_side_decorations then around = { x = room.x, y = room.y, w = room.w, h = room.h } end
-		if around then self:tell_extent() end
-		self.popups:attach(around)
+	if not self:needs_surroundings() then return self.popups:set_surroundings(nil) end
+	if self.asked_around == own then
+		self.around_at = self.system.now_ms() + AROUND_MS
+		return
+	end
+	self.asked_around = own
+	own.around(function(work_areas)
+		--: is(work_areas, Optional(List(placed.WindowBox)))
+		if own ~= self.placer then return end
+		self.asked_around = nil
+		if not self.xdg_surface then return end
+		local surroundings = nil --: is(surroundings, Optional(popups.PopupSurroundings))
+		if work_areas and self:needs_surroundings() then
+			local areas = {} --: is(areas, List(window_popups.Rect))
+			for i, area in ipairs(work_areas) do areas[i] = { x = area.x, y = area.y, w = area.w, h = area.h } end
+			surroundings = { work_areas = areas, is_attaching = self:can_attach() }
+			if surroundings.is_attaching then self:tell_extent() end
+		end
+		self.popups:set_surroundings(surroundings)
 	end)
 end
 
@@ -713,7 +750,7 @@ function Window:leave_place(w, h)
 	--: is(w, Number); is(h, Number)
 	--: returns()
 	self.popups:close(true)
-	self.popups:attach(nil)
+	self.popups:set_surroundings(nil)
 	self.extent = nil
 	if self.blurred then self.blurred:leave() end
 	if self:pointed() then push(self.queue, { discriminator = "pointer_leave" }) end
@@ -917,6 +954,13 @@ function Window:get_available_size()
 	end end
 	if not extent then return nil, nil end
 	return floor(extent.w * MOST), floor(extent.h * MOST)
+end
+
+function Window:get_available_popup_size(can_span_monitors)
+	--: is(can_span_monitors, Boolean)
+	--: returns(Optional(Number), Optional(Number))
+	local w, h = self:get_available_size()
+	return can_span_monitors and self.popups:get_spanned_width() or w, h
 end
 
 function Window:remove_output(global)
@@ -1262,7 +1306,10 @@ function Window:pointer_moved(m, o, time)
 	push(self.queue, { discriminator = "pointer_move", x = x, y = y, time_ms = time, popup = on.popup, origin = self.origin })
 	if not on.popup and self.holds == 0 then self:look_through(self.pointer_x, self.pointer_y) end
 	local carrying = self.carrying
-	if carrying then carrying.step() end
+	if carrying then
+		carrying.step()
+		if self:needs_surroundings() then self.around_at = self.around_at or self.system.now_ms() + CARRIED_MS end
+	end
 end
 
 function Window:pointer_event(seat, opcode, m)
