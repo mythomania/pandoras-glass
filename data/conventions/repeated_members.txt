@@ -476,6 +476,7 @@ lua/commands/process_runner.lua Program: path name run
 lua/commands/process_runner.lua ProgramOpener: open
 lua/commands/argument_list.lua Argument: words
 lua/commands/argument_list.lua Call: program arguments
+lua/commands/path_capabilities.lua PathCapability: path access
 lua/worker_process.lua DiskFolders: get_folder close
 lua/worker_process.lua WorkerContext: memory files random_bytes now_ms now_unix_seconds wait schedule
 lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden

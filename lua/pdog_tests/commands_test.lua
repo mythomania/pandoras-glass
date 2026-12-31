@@ -237,10 +237,26 @@ function T.a_program_that_is_missing_or_not_given()
 	local stranger = require("commands.path_capabilities")().issue_capability("/etc", "read")
 	_, _, second = done(program, words.create_call("plain", {}, { { words = { "x" }, required_path_capabilities = { stranger } } }), { process_working_directory = place })
 	eq(second, "not_allowed")
+	-- One that was changed or made up by whoever holds another. cat really starts, so only the capability can be what is refused.
+	local cat = open(commands, "cat", "CAT")
+	local function refusal_of(given)
+		local _, _, reason = done(cat, words.create_call("cat", {}, { { words = { "/dev/null" }, required_path_capabilities = { given } } }), { process_working_directory = place })
+		return reason
+	end
+	eq(refusal_of(place) ~= "not_allowed", true)
+	local made_up = { path = "/etc", root_path = "/etc", access = "write" }
+	local reachable = rawget(place, "issued_capabilities")
+	if reachable then reachable[made_up] = true end
+	eq(refusal_of(made_up), "not_allowed", "made up")
+	local changed = assert(place.create_child("plain"))
+	changed.root_path = "/etc"
+	eq(refusal_of(changed), "not_allowed", "changed")
+	eq(assert(changed.create_child("x")).root_path, place.root_path)
+	eq(getmetatable(place), nil)
 	_, _, second = done(program, words.create_call("other", {}, {}), { process_working_directory = place })
 	eq(second, "wrong")
-	eq(place:create_child("../up"), nil)
-	eq(place:create_child("/etc"), nil)
+	eq(place.create_child("../up"), nil)
+	eq(place.create_child("/etc"), nil)
 end
 
 function T.much_in_both_directions_and_nothing_waits()

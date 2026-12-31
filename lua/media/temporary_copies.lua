@@ -39,7 +39,7 @@ function M.copy(copies, file, told)
 		steps.set_current_operation(add(name, function(added)
 			if added.discriminator == "failed" and tries < MOST_TRIES and not steps.is_canceled() then return make() end
 			if added.discriminator ~= "done" then return told(added) end
-			local own, place, is_removed = added.value, copies.place:create_restricted_child(name, "read"), false
+			local own, place, is_removed = added.value, copies.place.create_restricted_child(name, "read"), false
 			local function remove(next_)
 				--: is(next_, Function({}, {}))
 				--: returns()

@@ -61,7 +61,7 @@ return function(o)
 		while root ~= "" and root ~= home and not has_any(root, checker.settings_files) do root = root:match("^(.*)/[^/]*$") or "" end
 		if root == "" or root == home and folder ~= home then root = folder end
 		local given = commands.create_path_capability(root, "read")
-		return root == folder and given or given:create_child(folder:sub(#root + 2))
+		return root == folder and given or given.create_child(folder:sub(#root + 2))
 	end
 	-- The person's own settings for a checker that are there.
 	local function settings_of(commands, checker)

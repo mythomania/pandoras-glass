@@ -124,11 +124,13 @@ return function(opts)
 	end
 
 	-- What bubblewrap is given so that the program sees only what it was handed.
-	local function shut(wall, program, call, how)
+	-- handed: the capabilities that were checked, first that of the working directory.
+	local function shut(wall, program, call, how, handed)
 		--: is(wall, Wall)
 		--: is(program, String)
 		--: is(call, Call)
 		--: is(how, How)
+		--: is(handed, List(Place))
 		--: returns(List(String))
 		local list = { "bwrap", "--unshare-all", "--die-with-parent", "--proc", "/proc", "--dev", "/dev" }
 		local function add(...)
@@ -140,11 +142,9 @@ return function(opts)
 		if how.allows_network then add("--share-net") end
 		for _, at in ipairs(wall.reads) do add("--ro-bind-try", at, at) end
 		local bound = {} --: is(bound, Map(String, String))
-		local wanted = { how.process_working_directory } --: is(wanted, List(Place))
-		for _, place in ipairs(call.path_capabilities) do wanted[#wanted + 1] = place end
 		-- What may be written to comes last, as the later one counts.
 		for _, access in ipairs({ "read", "write" }) do
-			for _, place in ipairs(wanted) do
+			for _, place in ipairs(handed) do
 				if place.access == access and bound[place.root_path] ~= access then
 					add(access == "read" and "--ro-bind" or "--bind", place.root_path, place.root_path)
 					bound[place.root_path] = access
@@ -263,7 +263,7 @@ return function(opts)
 		end
 		local wall, limits, start, arguments = opts.shut_in, how.resource_limits, self.path, { self.name }
 		--: is(arguments, List(String))
-		if wall then start, arguments = wall.path, shut(wall, self.path, call, how)
+		if wall then start, arguments = wall.path, shut(wall, self.path, call, how, handed)
 		elseif limits then
 			start, arguments = SHELL, limited(limits)
 			arguments[#arguments + 1] = self.path

@@ -103,7 +103,7 @@ return function(options)
 	local function read_game_folder(operation_sequence, folder_entry, on_error, continuation)
 		--: is(operation_sequence, results.OperationSequence); is(folder_entry, folders.Entry); is(on_error, Function({ results.ErrorResult }, {})); is(continuation, Function({ Optional(games.LibraryEntry) }, {}))
 		--: returns()
-		local game_path_capability = folder_entry.discriminator == "folder" and options.games_folder_capability:create_child(folder_entry.name)
+		local game_path_capability = folder_entry.discriminator == "folder" and options.games_folder_capability.create_child(folder_entry.name)
 		if folder_entry.discriminator ~= "folder" or not game_path_capability then return continuation(nil) end
 		operation_sequence.set_current_operation(query_run_game(game_path_capability, nil, function(result)
 			if result.discriminator ~= "done" then return on_error(result) end

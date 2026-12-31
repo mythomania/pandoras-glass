@@ -28,7 +28,7 @@ function M.with_files(work, files, steps, told, start)
 			-- Another program may have one of that name.
 			if added.discriminator == "failed" and tries < 100 then return begin() end
 			if added.discriminator ~= "done" then return told(added) end
-			local own, place = added.value, work.place:create_child(name)
+			local own, place = added.value, work.place.create_child(name)
 			local function finish(result)
 				--: is(result, results.Result(T))
 				--: returns()

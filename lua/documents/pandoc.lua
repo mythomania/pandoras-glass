@@ -302,13 +302,13 @@ function M.converter(options)
 				--: is(folder, folders.Folder); is(place, places.PathCapability); is(finish, Function({ results.Result(results.WithDataLosses(converters.Converted)) }, {}))
 				local both, losses = {}, {}
 				--: is(both, List(made_pandoc.OfPandoc)); is(losses, List(results.DataLoss))
-				local entries, style = place:create_child("entries.bib"), place:create_child("style.csl")
+				local entries, style = place.create_child("entries.bib"), place.create_child("style.csl")
 				if citing and entries then
 					both[1], both[2] = pandoc.citeproc(), pandoc.bibliography(entries)
 					if citing.style and style then both[3] = pandoc.csl(style) end
 				end
 				-- A PDF is made of Typst, where a citation of something that isn't in a list of what is cited is an error: so it stays the text that it is.
-				local pdf_place = target_id == "pdf" and place:create_child("made.pdf") or nil
+				local pdf_place = target_id == "pdf" and place.create_child("made.pdf") or nil
 				local arguments = { pandoc.sandbox(nil), pandoc.from(from), pandoc.to(target_id == "pdf" and "typst-citations" or to), pandoc.standalone(), pandoc.wrap("none"), pdf_place and pandoc.output(pdf_place) or pandoc.raw("--output=-"), pandoc.track_changes(source_id == "docx" and KEEPS_SUGGESTIONS[target_id] and "all" or "accept") }
 				--: is(arguments, List(made_pandoc.OfPandoc))
 				for _, one in ipairs(both) do arguments[#arguments + 1] = one end
@@ -324,7 +324,7 @@ function M.converter(options)
 					-- One that is in Typst itself: without a name Typst fails.
 					arguments[#arguments + 1] = pandoc.variable("mainfont:Libertinus Serif")
 				end
-				local look_place = look and place:create_child("look." .. look.format.file_extension)
+				local look_place = look and place.create_child("look." .. look.format.file_extension)
 				if look and look_place then
 					if look.format.name == M.TEMPLATE.name then arguments[#arguments + 1] = pandoc.template(look_place.path)
 					elseif look.format.file_extension == "css" then arguments[#arguments + 1] = pandoc.include_in_header(look_place.path)
@@ -395,7 +395,7 @@ function M.converter(options)
 						convert(json.serialize(whole))
 					end)
 					end
-					local media = place:create_child("media")
+					local media = place.create_child("media")
 					if not HOLDS_PICTURES[source_id] or not media then return from_tree(text) end
 					-- Shut in, it doesn't hand the pictures in a document to Typst.
 					local taking_out = { pandoc.sandbox(nil), pandoc.from(from), pandoc.to("json"), pandoc.track_changes("accept"), pandoc.extract_media(media) }

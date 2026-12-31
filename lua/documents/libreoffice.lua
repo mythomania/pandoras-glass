@@ -61,7 +61,7 @@ local function converter(options, sources, targets, how, known_losses)
 			files[source_name] = original.content
 			working.with_files(options.work, files, steps, done, function(folder, place, finish)
 				--: is(folder, folders.Folder); is(place, places.PathCapability); is(finish, Function({ results.Result(results.WithDataLosses(converters.Converted)) }, {}))
-				local source, made_in = place:create_child(source_name), place:create_child("made")
+				local source, made_in = place.create_child(source_name), place.create_child("made")
 				if not source or not made_in then return finish(results.failed("this place can't be given to a program")) end
 				local call = soffice.call({ how, soffice.headless(), soffice.norestore(), soffice.nolockcheck(), soffice.env_UserInstallation("file://" .. place.path .. "/settings"), soffice.convert_to_(FILTERS[format.file_extension] or format.file_extension), soffice.outdir(), soffice.path(made_in), soffice.path(source) })
 				-- Its graphics are calculated without the graphics card.
