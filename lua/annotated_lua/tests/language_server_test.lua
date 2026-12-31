@@ -477,7 +477,7 @@ end
 local function through_lsp(files)
 	-- path: "" or one that ends in "/"
 	local function folder_at(path)
-		return { discriminator = "folder", find_one = function(name, told)
+		return { discriminator = "folder", find_entry_by_name = function(name, told)
 			local own = path .. name
 			local content = files[own] or own == LIBRARY.path and LIBRARY.source or nil
 			local is_folder = LIBRARY.path:sub(1, #own + 1) == own .. "/"
