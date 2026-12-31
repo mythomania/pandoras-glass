@@ -148,7 +148,7 @@ function M.new(text_field, timer_queue)
 	local function find(text)
 		--: is(text, String)
 		--: returns()
-		local worn = text_field.worn
+		local worn = text_field.styled_editor
 		if worn then worn.editor.search_match_provider = text ~= "" and mark or nil end
 		if text ~= sought then goes = text ~= "" end
 		search_for(text)

@@ -1,4 +1,4 @@
-// Draws the tokens of text fields (mark_tokens in page/ui/text_field.js) as boxes, with a second box around the name of each. In a window,
+// Draws the tokens of text fields (set_token_reader in page/ui/text_field.js) as boxes, with a second box around the name of each. In a window,
 // lua/ui/element_tree.lua draws them. A page can't draw between a field and its text, so an element with the same, invisible text covers
 // the field and has the boxes. These have the color of the text and are mostly transparent, so they look the same as behind it.
 import { keep_as_guest, lay_over, places_in, put_behind } from "./colored.js";

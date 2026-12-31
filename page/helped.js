@@ -261,7 +261,7 @@ class HelpedField {
 	}
 
 	#draw() {
-		const text = this.#text, over = this.#over, by_kind = code_colors.problems(this.#helping.colors().ink);
+		const text = this.#text, over = this.#over, by_kind = code_colors.get_problem_colors(this.#helping.colors().text_color);
 		/** @type {(string | Node)[]} */
 		const pieces = [];
 		let at = 0;
@@ -271,7 +271,7 @@ class HelpedField {
 			const mark = document.createElement("span");
 			mark.textContent = text.slice(from, to);
 			mark.style.textDecorationStyle = LINES.get(one.kind) ?? "wavy";
-			mark.style.textDecorationColor = looks.hex(by_kind.get(one.kind) ?? 0xffff0000);
+			mark.style.textDecorationColor = looks.format_hex_color(by_kind.get(one.kind) ?? 0xffff0000);
 			pieces.push(text.slice(at, from), mark);
 			at = to;
 		}
@@ -318,18 +318,18 @@ class HelpedField {
 	/** @param {Popup} popup */
 	#show(popup) {
 		this.#popup = popup;
-		const el = this.#popup_node, node = this.#node, colors = this.#helping.colors(), by_kind = code_colors.problems(colors.ink), { text_halo: halo } = colors;
-		el.style.background = looks.hex(colors.fill);
-		el.style.borderColor = looks.hex(colors.line);
-		el.style.color = looks.hex(colors.ink);
+		const el = this.#popup_node, node = this.#node, colors = this.#helping.colors(), by_kind = code_colors.get_problem_colors(colors.text_color), { text_halo: halo } = colors;
+		el.style.background = looks.format_hex_color(colors.background_color);
+		el.style.borderColor = looks.format_hex_color(colors.border_color);
+		el.style.color = looks.format_hex_color(colors.text_color);
 		el.style.borderRadius = `${colors.corner_radius_px}px`;
-		const glow = halo && halo.width_em > 0 ? `0 0 ${halo.width_em * 1.5}em ${looks.hex(halo.color)}` : "";
+		const glow = halo && halo.width_em > 0 ? `0 0 ${halo.width_em * 1.5}em ${looks.format_hex_color(halo.color)}` : "";
 		el.style.textShadow = glow && [glow, glow, glow, glow].join(", ");
 		el.dir = "auto";
 		const said = popup.found.map(({ kind, message }) => {
 			const line = document.createElement("p");
 			line.textContent = `${KINDS.get(kind) ?? "Error"}: ${message}`;
-			line.style.color = looks.hex(by_kind.get(kind) ?? colors.ink);
+			line.style.color = looks.format_hex_color(by_kind.get(kind) ?? colors.text_color);
 			return line;
 		});
 		const list = document.createElement("div");
@@ -343,7 +343,7 @@ class HelpedField {
 			option.ariaSelected = String(is_active);
 			option.textContent = label;
 			if (is_active) {
-				option.style.background = looks.hex(colors.active);
+				option.style.background = looks.format_hex_color(colors.active_background_color);
 				if (about.length > 0) {
 					const more = document.createElement("div");
 					more.append(...described(about));

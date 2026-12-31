@@ -656,7 +656,7 @@ function M.new(options)
 		local text_style = derive_text_style(surroundings.inherited_text_style, rule)
 		local style = styler.get_layout_text_style(text_style, page_element.font_family, page_element.tab_width, page_element.should_indent_wrapped_lines)
 		local ed = text_field_renderer.prepare_editor(field, style)
-		if several and not field.edited_text.password then field.finds = function(how) open_field_search(page_element.accessible_name, field, how) end end
+		if several and not field.edited_text.password then field.open_search = function(how) open_field_search(page_element.accessible_name, field, how) end end
 		local selection, selection_line = style_sheets.compute_selection_colors(text_style.text_color.value, text_style.text_halo and text_style.text_halo.color)
 		if rule.selected_text_background_color then selection, selection_line = rule.selected_text_background_color.value, rule.selected_text_outline_color and rule.selected_text_outline_color.value or nil end
 		-- For lines that aren't wrapped.

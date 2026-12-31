@@ -120,7 +120,7 @@ function M.new(options, saved_state, linked_field)
 	--: is(outline, Optional(ReadOutlineFunction))
 	local tokens = nil --: is(tokens, Optional(editor.Tokens))
 	local new = setmetatable({ edited_text = on, linked_fields = together, read_outline = outline, help = help, token_provider = tokens, comparison = comparison, change_marks = marks, cancel_change_marking = stop_marking, code_options = code, folding = folding, edit_revision = 0, live_highlighting = coloring, stop_following_edits = unfollow, highlight_revision = 0, changes = change_tracking.new(), on_text_changed = options.on_text_changed, last_recorded_content = on.content,
-		is_focus_requested = false, sought = false, worn = worn, finds = finds, try_begin_editing = opens, initial_scroll_position = begins }, Field)
+		is_focus_requested = false, is_caret_reveal_requested = false, styled_editor = worn, open_search = finds, try_begin_editing = opens, initial_scroll_position = begins }, Field)
 	together = new.linked_fields
 	if other_field and #together == 0 then together[1] = other_field end
 	if other_field then together[#together + 1] = new end
@@ -143,7 +143,7 @@ end
 
 function Field:find_scroll_position()
 	--: returns(Optional(virtualized_layout.Top))
-	local parts = self.worn and self.worn.editor.virtualized_layout
+	local parts = self.styled_editor and self.styled_editor.editor.virtualized_layout
 	if parts then return parts:top() end
 	return self.initial_scroll_position
 end
@@ -172,8 +172,8 @@ end
 
 function Field:reveal_caret()
 	--: returns()
-	local worn = self.worn
-	if worn then worn.editor.wants_sight = true else self.sought = true end
+	local worn = self.styled_editor
+	if worn then worn.editor.wants_sight = true else self.is_caret_reveal_requested = true end
 	self:record_change()
 end
 
@@ -269,7 +269,7 @@ end
 function Field:set_editable(is_editable)
 	--: is(is_editable, Boolean)
 	--: returns()
-	local on, help, worn = self.edited_text, self.help, self.worn
+	local on, help, worn = self.edited_text, self.help, self.styled_editor
 	if on.can_change == is_editable then return end
 	if not is_editable then
 		if help then help:close_popup() end

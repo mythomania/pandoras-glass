@@ -27,7 +27,7 @@ local M = {}
 function M.get_editor(text_field)
 	--: is(text_field, text_fields.Field)
 	--: returns(editor.Editor)
-	local known = text_field.worn
+	local known = text_field.styled_editor
 	if not known then error("nobody has said yet what this field looks like", 0) end
 	return known.editor
 end
@@ -36,14 +36,14 @@ function M.prepare_editor(text_field, text_style)
 	--: is(text_field, text_fields.Field)
 	--: is(text_style, text_layout.TextStyle)
 	--: returns(editor.Editor)
-	local known = text_field.worn
+	local known = text_field.styled_editor
 	if not known then
 		local ed = editor.new(text_field.edited_text, text_style)
 		ed:compare(text_field.comparison)
 		ed.differs = text_field.change_marks
 		ed:fold_with(text_field.folding)
 		ed.help, ed.coloring, ed.emphasis, ed.pairs, ed.tokens = text_field.help, text_field.live_highlighting, code_colors.EMPHASIS_BY_NAME, text_field.code_options ~= nil and text_field.edited_text.can_change, text_field.token_provider
-		text_field.worn, ed.wants_sight, text_field.sought = { text_style = text_style, editor = ed }, text_field.sought, false
+		text_field.styled_editor, ed.wants_sight, text_field.is_caret_reveal_requested = { text_style = text_style, editor = ed }, text_field.is_caret_reveal_requested, false
 		local begins, parts = text_field.initial_scroll_position, ed.virtualized_layout
 		if begins and parts then parts:begin_at(begins) end
 		return ed
@@ -121,7 +121,7 @@ function M.list_available_commands(text_field)
 		local label = command.label
 		if label and is_command_available(command, text_field) then
 			actions[#actions + 1] = { id = command.id, label = label, run = function()
-				local known = text_field.worn
+				local known = text_field.styled_editor
 				if known and is_command_available(command, text_field) and command.run(known.editor, text_field, nil) then text_field:record_change() end
 			end }
 		end

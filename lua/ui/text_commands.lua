@@ -121,7 +121,7 @@ local function add_search_command(id, label, key, how, changes)
 	--: is(id, String); is(label, String); is(key, String); is(how, String); is(changes, Boolean)
 	--: returns()
 	add_command(id, label, { key }, { requires_multiline_text = true, requires_editable_text = changes }, function(_, one)
-		local open = one.finds
+		local open = one.open_search
 		if not open then return false end
 		open(how)
 		return true
