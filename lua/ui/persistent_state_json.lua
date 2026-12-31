@@ -145,29 +145,29 @@ end
 M.read_edits = read_edits
 
 function M.write(saved)
-	--: is(saved, keeping.UiStateSnapshot)
+	--: is(saved, keeping.SavedUiState)
 	--: returns(Json)
 	local by_choice, by_place, by_field, by_focus, by_plane = {}, {}, {}, {}, {}
 	--: is(by_choice, Fields); is(by_place, Fields); is(by_field, Fields); is(by_focus, Fields); is(by_plane, Fields)
-	for name, one in pairs(saved.choices) do
-		local own, many, but = { keys = texts(one.keys) }, one.many, one.but --: is(own, Fields)
-		if one.active then own.active = one.active end
-		if one.from then own.from = one.from end
+	for name, one in pairs(saved.list_selections) do
+		local own, many, but = { keys = texts(one.selected_keys) }, one.many, one.but --: is(own, Fields)
+		if one.active_key then own.active = one.active_key end
+		if one.range_start_key then own.from = one.range_start_key end
 		if many then own.many = object({ name = many.name, count = many.count }) end
 		if but then own.but = texts(but) end
 		by_choice[name] = object(own)
 	end
 	for name, one in pairs(saved.scroll_positions) do
-		local own = { index = one.index, offset = one.offset } --: is(own, Fields)
-		if one.key then own.key = one.key end
-		if one.x then own.x = one.x end
+		local own = { index = one.item_index, offset = one.item_offset_px } --: is(own, Fields)
+		if one.item_key then own.key = one.item_key end
+		if one.horizontal_offset_px then own.x = one.horizontal_offset_px end
 		by_place[name] = object(own)
 	end
-	for name, one in pairs(saved.fields) do
+	for name, one in pairs(saved.text_fields) do
 		by_field[name] = object({ text = fields.get_version_text(one.content), anchor = one.anchor, caret = one.caret, affinity = one.affinity, done = write_edits(one.undo_stack), undone = write_edits(one.redo_stack) })
 	end
-	for name, one in pairs(saved.focus) do by_focus[name] = object({ path = one.path, by_key = one.is_focused_by_keyboard }) end
-	for name, one in pairs(saved.planes or {}) do
+	for name, one in pairs(saved.focus_by_scope) do by_focus[name] = object({ path = one.path, by_key = one.is_focused_by_keyboard }) end
+	for name, one in pairs(saved.plane_views or {}) do
 		local own = { scale = one.scale } --: is(own, Fields)
 		if one.fits then own.fits = one.fits end
 		by_plane[name] = object(own)
@@ -194,32 +194,32 @@ end
 
 function M.read(value)
 	--: is(value, Json)
-	--: returns(keeping.UiStateSnapshot)
+	--: returns(keeping.SavedUiState)
 	return {
-		choices = each(value, "choices", function(own)
+		list_selections = each(value, "choices", function(own)
 			local many, some = nil, nil --: is(many, Optional(choices.Many)); is(some, Optional(List(String)))
 			if own.many ~= nil then
 				local f = values.expect_fields(own.many)
 				many = { name = values.expect_text(f.name), count = values.expect_number(f.count) }
 			end
 			if own.but ~= nil then some = read_texts(own.but) end
-			local one = { keys = read_texts(own.keys), many = many, but = some, active = text_or_nil(own.active), from = text_or_nil(own.from) } --: is(one, choices.Saved)
+			local one = { selected_keys = read_texts(own.keys), many = many, but = some, active_key = text_or_nil(own.active), range_start_key = text_or_nil(own.from) } --: is(one, choices.SavedListSelection)
 			return one
 		end),
 		scroll_positions = each(value, "places", function(own)
-			local one = { key = text_or_nil(own.key), index = values.expect_number(own.index), offset = values.expect_number(own.offset), x = number_or_nil(own.x) } --: is(one, places.ScrollAnchor)
+			local one = { item_key = text_or_nil(own.key), item_index = values.expect_number(own.index), item_offset_px = values.expect_number(own.offset), horizontal_offset_px = number_or_nil(own.x) } --: is(one, places.ScrollAnchor)
 			return one
 		end),
-		fields = each(value, "fields", function(own)
+		text_fields = each(value, "fields", function(own)
 			local one = { content = fields.version(values.expect_text(own.text)), anchor = values.expect_number(own.anchor), caret = values.expect_number(own.caret), affinity = values.expect_text(own.affinity), undo_stack = read_edits(own.done), redo_stack = read_edits(own.undone) }
 			--: is(one, fields.SavedFieldState)
 			return one
 		end),
-		focus = each(value, "focus", function(own)
-			local one = { path = values.expect_text(own.path), is_focused_by_keyboard = values.expect_boolean(own.by_key) } --: is(one, keeping.Focus)
+		focus_by_scope = each(value, "focus", function(own)
+			local one = { path = values.expect_text(own.path), is_focused_by_keyboard = values.expect_boolean(own.by_key) } --: is(one, keeping.SavedFocus)
 			return one
 		end),
-		planes = each(value, "planes", function(own)
+		plane_views = each(value, "planes", function(own)
 			local one = { fits = text_or_nil(own.fits), scale = values.expect_number(own.scale) } --: is(one, planes.Saved)
 			return one
 		end),

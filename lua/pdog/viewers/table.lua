@@ -246,7 +246,7 @@ return function(o)
 			local encoding = encoded.new({ around = around, language = o.coloring.language, saved = own })
 			local in_utf8 = encoded_file.new({ tools = tools, look = file.look, encoding = encoding, begins = begins.discriminator == "done" and begins.value or "" })
 			if kind == "csv" then file.look = in_utf8.look end
-			local drafts = drafted.new({ tools = tools, look = file.look, field = around.kept:field("draft", { text = "", multiline = true, can_change = false, now_ms = tools.now_ms }) })
+			local drafts = drafted.new({ tools = tools, look = file.look, field = around.kept:get_text_field("draft", { text = "", multiline = true, can_change = false, now_ms = tools.now_ms }) })
 			local look = kind == "csv" and drafts.look or file.look
 			local inner = tables_of(kind, around.resource.name, look, around.get_address)
 			if not inner then return told(nil) end

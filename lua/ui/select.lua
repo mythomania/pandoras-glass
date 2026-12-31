@@ -18,7 +18,7 @@ local huge = math.huge
 
 -- asked: ui.item_queries for source. value() -> the key of the selected item; set(key): called when another one is selected. disabled(): whether the control is disabled.
 --: Options = {
---:   disabled = Optional(Function({}, { Boolean })), name = String, source = controls.Source, asked = asking.Asked,
+--:   disabled = Optional(Function({}, { Boolean })), name = String, source = controls.Source, asked = asking.ItemQueries,
 --:   value = Function({}, { Optional(String) }), set = Function({ String }, {}),
 --: }
 
@@ -81,7 +81,7 @@ local function jump(self, e)
 	--: is(e, controls.Key)
 	--: returns(Boolean)
 	local asked, key, typed = self.o.asked, e.key, type_ahead.typed_text_from_key_event(e)
-	if typed == " " and not self.ahead:going(e.time) then typed = nil end
+	if typed == " " and not self.ahead:is_typing(e.time) then typed = nil end
 	if key ~= "home" and key ~= "end" and not typed then return false end
 	if not self.open then show(self) end
 	local function to(found)
@@ -89,11 +89,11 @@ local function jump(self, e)
 		--: returns()
 		go(self, found)
 	end
-	if key == "home" then asked.step(nil, 1, to)
-	elseif key == "end" then asked.step(nil, huge, to)
+	if key == "home" then asked.find_key_at_delta(nil, 1, to)
+	elseif key == "end" then asked.find_key_at_delta(nil, huge, to)
 	elseif typed then
-		local text, later = self.ahead:add(typed, e.time)
-		asked.next(text, self.active, later, to)
+		local text, later = self.ahead:add_typed_text(typed, e.time)
+		asked.find_next_by_name_prefix(text, self.active, later, to)
 	end
 	return true
 end
@@ -110,7 +110,7 @@ function Select:is()
 			if e.key ~= "enter" and e.text ~= " " and e.key ~= "down" and e.key ~= "up" then return false end
 			if e.is_repeat then return true end
 			show(self)
-			if e.key == "up" then self.o.asked.step(nil, 1, function(found) go(self, found) end) end
+			if e.key == "up" then self.o.asked.find_key_at_delta(nil, 1, function(found) go(self, found) end) end
 			return true
 		end,
 	}
@@ -141,7 +141,7 @@ function Select:list()
 			elseif e.key == "enter" or e.text == " " or e.key == "up" and e.alt then
 				if not e.is_repeat then take(self, active) end
 			elseif by then
-				o.asked.step(active, by, function(found) go(self, found) end)
+				o.asked.find_key_at_delta(active, by, function(found) go(self, found) end)
 			else return false end
 			return true
 		end,

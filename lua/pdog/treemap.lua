@@ -46,7 +46,7 @@ local M = {}
 --: Options = {
 --:   areas = Areas,
 --:   plane = planes.Plane,
---:   choice = choices.Choice,
+--:   choice = choices.ListSelection,
 --:   list = lists.ListBox,
 --:   rule = Function({ String }, { looks.Rule }),
 --:   label = String,
@@ -252,10 +252,10 @@ function M.new(o)
 	end
 	local function target()
 		--: returns(Optional(String))
-		local active = choice.active
+		local active = choice.active_key
 		if active and choice:is_key_selected(active) and is_below(active, root) then return active end
 		local first = nil --: is(first, Optional(String))
-		for key in pairs(choice:get_selected_keys()) do if is_below(key, root) and (not first or key < first) then first = key end end
+		for key in pairs(choice:get_individually_selected_keys()) do if is_below(key, root) and (not first or key < first) then first = key end end
 		if first then return first end
 		local held, at = pin, pointer
 		if held then return held.key end
@@ -284,12 +284,12 @@ function M.new(o)
 		if at.button ~= "left" then return end
 		local key = over
 		if not key or key == root then
-			choice:choose({})
+			choice:set_selected_keys({})
 		elseif at.ctrl then
-			choice:toggle(key)
+			choice:toggle_key(key)
 		else
-			choice:select_only({ key })
-			choice:activate(key)
+			choice:set_selected_keys_and_activate_first({ key })
+			choice:set_active_key(key)
 			if at.count == 2 then o.open(key) end
 		end
 		o.changed()

@@ -46,7 +46,7 @@ local ACROSS = 60
 local SELECTED, FOUND, EDGE = 0x663584E4, 0x66F5C211, 0x30000000
 
 --: Screen = { w = Number, h = Number, density = Number }
---: Options = { document = pdfs.Document, ui_state = kept_of.Kept, name = Function({}, { String }), screen = Function({}, { Screen }), follow = Function({ String }, {}), copy = Function({ selections.DataSource }, {}), show_message = Function({ String }, {}) }
+--: Options = { document = pdfs.Document, ui_state = kept_of.UiState, name = Function({}, { String }), screen = Function({}, { Screen }), follow = Function({ String }, {}), copy = Function({ selections.DataSource }, {}), show_message = Function({ String }, {}) }
 -- The tiles of a page at one size, by their number, row by row from 0.
 --: Layer = { w = Number, h = Number, tiles = Map(Number, pixel_images.PixelImage), used = Number }
 --: Wanted = { layer = Layer, first = Number, last = Number, top = Number, bottom = Number }
@@ -84,7 +84,7 @@ function M.new(options)
 		from = nil, to = nil, start = nil, timer = nil, asks = false, own = nil, is = nil, searched = nil, marks = 0, sizes = 0 }, View)
 	--: is(self.own_scale, Optional(Number)); is(self.from, Optional(Point)); is(self.to, Optional(Point)); is(self.start, Optional(Point)); is(self.timer, Optional(timers.Timer)); is(self.own, Optional(elements.Element)); is(self.is, Optional(controls.ControlProperties)); is(self.searched, Optional(searching.Searched)); is(self.origin, Optional(Point)); is(self.seeks, Optional(Point)); is(self.has_fixed_size, Optional(Boolean))
 	local place = options.ui_state:get_scroll_position("pdf")
-	if not place.key and place.index == 1 and place.offset == 0 then place:set({ key = nil, index = 1, offset = MARGIN, x = nil }) end
+	if not place.item_key and place.item_index == 1 and place.item_offset_px == 0 then place:set_scroll_anchor({ item_key = nil, item_index = 1, item_offset_px = MARGIN, horizontal_offset_px = nil }) end
 	self.searched = searched(self)
 	self.document.set_change_callback(function()
 		self.sizes = self.sizes + 1
@@ -98,7 +98,7 @@ end
 
 local function place_of(self)
 	--: is(self, View)
-	--: returns(places.Place)
+	--: returns(places.ScrollPosition)
 	return self.options.ui_state:get_scroll_position("pdf")
 end
 
@@ -157,14 +157,14 @@ function View:page()
 	self.changes:read("sizes")
 	-- The one that a line a third below the top goes through.
 	for page, spot in pairs(self.spots) do if spot.y <= self.h / 3 and spot.y + spot.h + GAP > self.h / 3 then return page end end
-	return max(1, min(self.document.count, place.key and page_of(place.key) or place.index))
+	return max(1, min(self.document.count, place.item_key and page_of(place.item_key) or place.item_index))
 end
 
 local function move(self, page, offset, x)
 	--: is(self, View); is(page, Number); is(offset, Number); is(x, Optional(Number))
 	--: returns()
 	local place = place_of(self)
-	place:set({ key = key_of(page), index = page, offset = offset, x = x or place.x })
+	place:set_scroll_anchor({ item_key = key_of(page), item_index = page, item_offset_px = offset, horizontal_offset_px = x or place.horizontal_offset_px })
 	place.changes:record_change("")
 	self.changes:record_change("")
 end
@@ -234,7 +234,7 @@ local function pump_later(self)
 	--: returns()
 	if self.is_due or self.is_busy or self.is_closed then return end
 	self.is_due = true
-	self.options.ui_state:timers():schedule_after(0, function()
+	self.options.ui_state:get_timer_queue():schedule_after(0, function()
 		self.is_due = false
 		pump(self)
 	end)
@@ -453,7 +453,7 @@ function View:offered()
 			local function go_on(at)
 				--: is(at, Number)
 				--: returns()
-				self.options.ui_state:timers():schedule_after(0, function() next_page(at) end)
+				self.options.ui_state:get_timer_queue():schedule_after(0, function() next_page(at) end)
 			end
 			if (page > first.page or first.letter == 0) and (page < last.page or last.letter == huge) then
 				-- Whole pages, whose text is there without where each letter is, which is many times faster.
@@ -496,7 +496,7 @@ local function drag(self, page, d)
 	--: returns()
 	local timer = self.timer
 	if timer then
-		self.options.ui_state:timers():cancel_timer(timer)
+		self.options.ui_state:get_timer_queue():cancel_timer(timer)
 		self.timer = nil
 	end
 	if d.device == "touch" then return end
@@ -520,13 +520,13 @@ local function drag(self, page, d)
 		if beyond == 0 then return end
 		local place = place_of(self)
 		local at = place:get_scroll_anchor()
-		at.offset = at.offset - beyond * STEP_PART
-		place:set(at)
+		at.item_offset_px = at.item_offset_px - beyond * STEP_PART
+		place:set_scroll_anchor(at)
 		place.changes:record_change("")
 		extend()
-		self.timer = self.options.ui_state:timers():schedule_after(STEP_MS, go_on)
+		self.timer = self.options.ui_state:get_timer_queue():schedule_after(STEP_MS, go_on)
 	end
-	if y < 0 or y > self.h then self.timer = self.options.ui_state:timers():schedule_after(STEP_MS, go_on) end
+	if y < 0 or y > self.h then self.timer = self.options.ui_state:get_timer_queue():schedule_after(STEP_MS, go_on) end
 end
 
 local function follow(self, link)
@@ -621,7 +621,7 @@ local function look_later(self)
 	--: returns()
 	if self.looking or self.is_closed then return end
 	self.looking = true
-	self.options.ui_state:timers():schedule_after(0, function()
+	self.options.ui_state:get_timer_queue():schedule_after(0, function()
 		self.looking = false
 		look(self)
 	end)
@@ -924,8 +924,8 @@ function View:element(key)
 		if (e.key == "left" or e.key == "right") and not e.shift and self.wide > self.w then
 			local place = place_of(self)
 			local at = place:get_scroll_anchor()
-			at.x = max(self.w - self.wide, min(0, (at.x or 0) + (e.key == "left" and ACROSS or -ACROSS)))
-			place:set(at)
+			at.horizontal_offset_px = max(self.w - self.wide, min(0, (at.horizontal_offset_px or 0) + (e.key == "left" and ACROSS or -ACROSS)))
+			place:set_scroll_anchor(at)
 			place.changes:record_change("")
 			return true
 		end

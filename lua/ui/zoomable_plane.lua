@@ -136,7 +136,7 @@ function M.new(saved)
 	--: is(plane.moved, Optional(Point))
 	--: is(plane.held, Optional(Point))
 	--: is(plane.sight, Optional(Area))
-	--: is(plane.choice, Optional(choices.Choice))
+	--: is(plane.choice, Optional(choices.ListSelection))
 	--: is(plane.pressed_mark_key, Optional(String))
 	--: is(plane.giving, Optional(Giving)); is(plane.hand, Optional(PlaneTool)); is(plane.pointer, Optional(String))
 	--: is(plane.told, Optional(Function({ Optional(Number), Optional(Number) }, {})))
@@ -710,7 +710,7 @@ function Plane:follow(on)
 	local list = on.list
 	if not list then return end
 	local choice, pressed = list.list_options.choice, self.pressed_mark_key
-	local active, asked = choice:the_active()
+	local active, asked = choice:get_active_key()
 	if self.choice == choice and self.followed == asked then return end
 	local is_new = self.choice ~= choice
 	self.choice, self.followed, self.pressed_mark_key = choice, asked, nil

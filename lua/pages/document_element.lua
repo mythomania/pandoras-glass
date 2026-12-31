@@ -33,7 +33,7 @@ local STEP_MS, STEP_PART = 30, 0.2
 local MOST_CELLS = 400
 
 --: Screen = { w = Number, h = Number, density = Number }
---: Options = { name = Function({}, { String }), ui_state = kept.Kept, scroll_position_key = String, screen = Function({}, { Screen }), ring = Number, borrowed = Optional(borrowing.Borrowed) }
+--: Options = { name = Function({}, { String }), ui_state = kept.UiState, scroll_position_key = String, screen = Function({}, { Screen }), ring = Number, borrowed = Optional(borrowing.Borrowed) }
 --: Spot = { y = Number, h = Number }
 -- Something in a piece that somebody who can't see it is told of, with where it is.
 --: Arranged = { of = Optional(viewings.Piece), made = Map(String, elements.LayoutManager) }
@@ -93,9 +93,9 @@ end
 local function move(self, key, index, offset)
 	--: is(self, Part); is(key, Optional(String)); is(index, Number); is(offset, Number)
 	--: returns()
-	local place, at = self.options.ui_state:get_scroll_position(self.options.scroll_position_key), { key = key, index = index, offset = offset, x = nil }
+	local place, at = self.options.ui_state:get_scroll_position(self.options.scroll_position_key), { item_key = key, item_index = index, item_offset_px = offset, horizontal_offset_px = nil }
 	--: is(at, places.ScrollAnchor)
-	place:set(at)
+	place:set_scroll_anchor(at)
 	place.changes:record_change("")
 end
 
@@ -123,7 +123,7 @@ local function stop_timer(self)
 	--: returns()
 	local timer = self.timer
 	if timer then
-		self.options.ui_state:timers():cancel_timer(timer)
+		self.options.ui_state:get_timer_queue():cancel_timer(timer)
 		self.timer = nil
 	end
 end
@@ -146,8 +146,8 @@ local function scroll(self, by)
 	--: returns()
 	local place = self.options.ui_state:get_scroll_position(self.options.scroll_position_key)
 	local at = place:get_scroll_anchor()
-	at.offset = at.offset - by
-	place:set(at)
+	at.item_offset_px = at.item_offset_px - by
+	place:set_scroll_anchor(at)
 	place.changes:record_change("")
 end
 
@@ -176,9 +176,9 @@ local function drag(self, key, d)
 		if beyond == 0 then return end
 		scroll(self, beyond * STEP_PART)
 		extend()
-		self.timer = self.options.ui_state:timers():schedule_after(STEP_MS, go_on)
+		self.timer = self.options.ui_state:get_timer_queue():schedule_after(STEP_MS, go_on)
 	end
-	if y < 0 or y > self.h then self.timer = self.options.ui_state:timers():schedule_after(STEP_MS, go_on) end
+	if y < 0 or y > self.h then self.timer = self.options.ui_state:get_timer_queue():schedule_after(STEP_MS, go_on) end
 end
 
 local function follow(self, lead)
@@ -253,7 +253,7 @@ local function here(self)
 	--: is(point, viewings.Point)
 	if viewing:begins() then return point end
 	local place = self.options.ui_state:get_scroll_position(self.options.scroll_position_key)
-	local keys, first = viewing:keys(), place.key and viewing:index_of(place.key) or 1
+	local keys, first = viewing:keys(), place.item_key and viewing:index_of(place.item_key) or 1
 	for i = first, #keys do
 		local key = keys[i] or ""
 		if viewing:has_text(key) then
@@ -277,7 +277,7 @@ local function look(self)
 		local key = viewing:next(0, from)
 		if key then self:show(key) end
 	end
-	if not is_done then self.looking = self.options.ui_state:timers():schedule_after(0, function() look(self) end) end
+	if not is_done then self.looking = self.options.ui_state:get_timer_queue():schedule_after(0, function() look(self) end) end
 end
 
 function searched(self)
@@ -303,7 +303,7 @@ function searched(self)
 		self.origin, self.seeks = origin, origin
 		self.viewing:find(text, true)
 		local looking = self.looking
-		if looking then self.options.ui_state:timers():cancel_timer(looking) end
+		if looking then self.options.ui_state:get_timer_queue():cancel_timer(looking) end
 		look(self)
 	end
 	return { set_search_text = find, move_by_matches = function(by)
@@ -318,12 +318,12 @@ function searched(self)
 		if other ~= before then
 			-- An engine has taken over, or is gone.
 			before = other
-			self.options.ui_state:timers():schedule_after(0, function() find(wanted) end)
+			self.options.ui_state:get_timer_queue():schedule_after(0, function() find(wanted) end)
 		end
 		if other then return other.state() end
 		local count, at, is_done = self.viewing:found_now()
 		-- The document has changed since.
-		if not is_done and not self.looking then self.looking = self.options.ui_state:timers():schedule_after(0, function() look(self) end) end
+		if not is_done and not self.looking then self.looking = self.options.ui_state:get_timer_queue():schedule_after(0, function() look(self) end) end
 		return { count = count, current_match_index = at, is_complete = is_done, current_match_text = at and self.viewing:around_found(at) or "" }
 	end }
 end

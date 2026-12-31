@@ -319,7 +319,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		end)
 	end
 	local can_write = around.viewed_part.can.replace == true
-	local on = kept:field("text", { content = s.given, multiline = true, can_change = can_write, now_ms = around.now_ms, on_text_changed = function()
+	local on = kept:get_text_field("text", { content = s.given, multiline = true, can_change = can_write, now_ms = around.now_ms, on_text_changed = function()
 		noted:record_change("unsaved")
 		local applying, first = s.applying, file.views[1]
 		if applying and first and first.field == field then applying.changed() end

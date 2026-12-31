@@ -52,7 +52,7 @@ local floor, max, min = math.floor, math.max, math.min
 --: Options = {
 --:   person = elements.Person, colors = markings.Colors, is_panel_open = Boolean, press = Function({}, {}), sign = Optional(String),
 --:   button_content = Optional(String), on_hint_changed = Optional(Function({ Optional(String) }, {})), room = Optional(Number),
---:   max_panel_size = Optional(Most), bar = Optional(bars.Bar),
+--:   max_panel_size = Optional(Most), bar = Optional(bars.ScrollBarState),
 --: }
 --: extends(Options, markings.ButtonAppearance)
 
@@ -382,9 +382,9 @@ function M.panel(own, o)
 	if not most or not bar then return { discriminator = "group", key = "panel", arrange = PANEL, children = { back, all } } end
 	local pale = colors.secondary_text_color
 	local shown = elements.create_part("bar", function()
-		local from, to = bar:shows()
+		local from, to = bar:get_visible_range()
 		return { discriminator = "drawing", w = THUMB, h = 0, draw = thumb, args = { from, to, pale }, is = behaviors.scroll_bar({ name = own.label, bar = bar, least = LEAST_THUMB, track = function(at)
-			bar:scroll_to(at)
+			bar:scroll_to_fraction(at)
 			return true
 		end }) }
 	end)

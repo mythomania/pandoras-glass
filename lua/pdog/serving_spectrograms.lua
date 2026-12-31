@@ -42,10 +42,10 @@ function M.new(o)
 	local now_ms, wake = o.tools.now_ms, o.tools.schedule
 	local clock = timers.new()
 	local function run()
-		local next_ms = clock:run(now_ms())
+		local next_ms = clock:run_due_timers(now_ms())
 		if next_ms then wake(run, now_ms() + next_ms) end
 	end
-	clock.added = function() wake(run, 0) end
+	clock.on_timer_added = function() wake(run, 0) end
 	local open, opening = {}, {} --: is(open, Map(String, Open)); is(opening, Map(String, List(Heard)))
 	local function close_old()
 		local now, soonest = now_ms(), nil --: is(soonest, Optional(Number))

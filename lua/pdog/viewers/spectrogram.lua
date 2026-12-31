@@ -100,7 +100,7 @@ return function(o)
 				if film then film:close() end
 				return told(nil)
 			end
-			local all = around.kept:timers()
+			local all = around.kept:get_timer_queue()
 			local of = o.tiles.of(film, track, ceil(seconds * sound.rate), all)
 			local width, height = of.width, of.height
 			local seen = changes.new()

@@ -159,7 +159,7 @@ return function(o)
 		around.begins(function(begins)
 			-- Some picture formats use the containers of films.
 			if begins.discriminator ~= "done" or not recognized.is(begins.value, "film") or recognized.is(begins.value, "picture") then return told(nil) end
-			local noted, all, now_ms, last_kept = changes.new(), around.kept:timers(), around.now_ms, kept_of(around.saved_state)
+			local noted, all, now_ms, last_kept = changes.new(), around.kept:get_timer_queue(), around.now_ms, kept_of(around.saved_state)
 			-- Without it, the user has just opened the film, and it plays.
 			local volumes = o.volumes
 			local state = last_kept or { at = 0, volume = volumes and volumes.first() or 1, is_muted = false, speed = 1, sound = 0, text = nil } --: is(state, Kept)

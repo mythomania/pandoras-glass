@@ -1,38 +1,38 @@
 -- The scroll position of a view. Get one from ui.persistent_state. The view keeps it up to date. Views that share a Place scroll
 -- together; otherwise they are independent.
-local changes = require("object_store.change_tracking")
+local change_tracking = require("object_store.change_tracking")
 
 local M = {}
 
 -- The item with this key starts at offset from the start of the view. index: its last known index. x: the horizontal scroll position, from
 -- the side where reading starts, for views that scroll horizontally.
---: ScrollAnchor = { key = Optional(String), index = Number, offset = Number, x = Optional(Number) }
+--: ScrollAnchor = { item_key = Optional(String), item_index = Number, item_offset_px = Number, horizontal_offset_px = Optional(Number) }
 
-local Place = {}
-Place.__index = Place
+local ScrollPosition = {}
+ScrollPosition.__index = ScrollPosition
 
 -- changes: "" is written after scrolling.
-function M.new(at)
-	--: is(at, Optional(ScrollAnchor))
-	--: returns(Place)
-	return setmetatable({ key = at and at.key, index = at and at.index or 1, offset = at and at.offset or 0, x = at and at.x,
-		changes = changes.new() }, Place)
+function M.new(anchor)
+	--: is(anchor, Optional(ScrollAnchor))
+	--: returns(ScrollPosition)
+	return setmetatable({ item_key = anchor and anchor.item_key, item_index = anchor and anchor.item_index or 1, item_offset_px = anchor and anchor.item_offset_px or 0, horizontal_offset_px = anchor and anchor.horizontal_offset_px,
+		changes = change_tracking.new() }, ScrollPosition)
 end
 
-function Place:set(at)
-	--: is(at, ScrollAnchor)
+function ScrollPosition:set_scroll_anchor(anchor)
+	--: is(anchor, ScrollAnchor)
 	--: returns()
-	self.key, self.index, self.offset, self.x = at.key, at.index, at.offset, at.x
+	self.item_key, self.item_index, self.item_offset_px, self.horizontal_offset_px = anchor.item_key, anchor.item_index, anchor.item_offset_px, anchor.horizontal_offset_px
 end
 
-function Place:get_scroll_anchor()
-	local at = { key = self.key, index = self.index, offset = self.offset, x = self.x }
-	--: is(at, ScrollAnchor)
-	return at
+function ScrollPosition:get_scroll_anchor()
+	local anchor = { item_key = self.item_key, item_index = self.item_index, item_offset_px = self.item_offset_px, horizontal_offset_px = self.horizontal_offset_px }
+	--: is(anchor, ScrollAnchor)
+	return anchor
 end
 
-function Place:at_start() return self.index <= 1 and self.offset >= 0 and (self.x or 0) >= 0 end
+function ScrollPosition:is_at_start() return self.item_index <= 1 and self.item_offset_px >= 0 and (self.horizontal_offset_px or 0) >= 0 end
 
-M.Place = Place
+M.Place = ScrollPosition
 
 return M

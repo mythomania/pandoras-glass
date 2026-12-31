@@ -847,8 +847,8 @@ local function bar_value(is)
 	--: returns(Number)
 	local bar = is.bar
 	if not bar then return tonumber(is.value or "") or 0 end
-	local free = 1 - (bar.to - bar.from)
-	return free > 0 and bar.from / free or 0
+	local free = 1 - (bar.visible_end - bar.visible_start)
+	return free > 0 and bar.visible_start / free or 0
 end
 
 -- The type and value of a property.
@@ -1037,7 +1037,7 @@ local function serve(self, call)
 				self.number = value
 				answered = { "", {} }
 			elseif bar and name == "CurrentValue" and value then
-				bar:scroll_to(value * (1 - (bar.to - bar.from)))
+				bar:scroll_to_fraction(value * (1 - (bar.visible_end - bar.visible_start)))
 				answered = { "", {} }
 			end
 		end

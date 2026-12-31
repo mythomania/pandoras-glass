@@ -92,7 +92,7 @@ end
 -- thumb there; before: whether that is before the thumb. Returns whether the pointer holds the center of the thumb
 -- from now on. across: it's horizontal.
 --: BarOptions = {
---:   across = Optional(Boolean), name = String, bar = bars.Bar, least = Number, track = Function({ Number, Boolean }, { Boolean }),
+--:   across = Optional(Boolean), name = String, bar = bars.ScrollBarState, least = Number, track = Function({ Number, Boolean }, { Boolean }),
 --: }
 
 function M.scroll_bar(o)
@@ -102,19 +102,19 @@ function M.scroll_bar(o)
 	return {
 		role = "scrollbar", name = o.name, bar = bar, should_preserve_focus = true, across = o.across,
 		drag = function(d)
-			local from, to = bar.from, bar.to
+			local from, to = bar.visible_start, bar.visible_end
 			local seen = to - from
 			if seen >= 1 or d.is_end then return end
 			local at, long = o.across and d.x or d.y, o.across and d.w or d.h
 			local start, size = bars.compute_thumb_extent(from, to, long, o.least)
 			local free = max(1e-9, long - size)
 			if d.start then
-				bar.held = nil
-				if at >= start and at < start + size then bar.held = at - start
-				elseif o.track(max(0, min((at - size / 2) / free, 1)) * (1 - seen), at < start) then bar.held = size / 2 end
+				bar.grab_offset_px = nil
+				if at >= start and at < start + size then bar.grab_offset_px = at - start
+				elseif o.track(max(0, min((at - size / 2) / free, 1)) * (1 - seen), at < start) then bar.grab_offset_px = size / 2 end
 			else
-				local held = bar.held
-				if held then bar:scroll_to(max(0, min((at - held) / free, 1)) * (1 - seen)) end
+				local held = bar.grab_offset_px
+				if held then bar:scroll_to_fraction(max(0, min((at - held) / free, 1)) * (1 - seen)) end
 			end
 		end,
 	}

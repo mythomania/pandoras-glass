@@ -42,7 +42,7 @@ local M = {}
 --:   texts = Function({ browsers.AbortSignal }, { Function({ List(Written) }, {}) }), select_again = Function({ Element, Field }, {}), note = Function({ Element, Field }, {}), take_focus = Function({ Element, Field }, {}), typed = Function({ Element, Field }, {}) }
 --: extends(Native, matching.Native)
 --: extends(Native, planes.Native)
---: Options = { root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.Kept, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Optional(filling_css.Pictures), drawn = Function({ String }, { Optional(drawns.Surface) }), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})), keep_still = Optional(Function({ Boolean }, {})),
+--: Options = { root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.UiState, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Optional(filling_css.Pictures), drawn = Function({ String }, { Optional(drawns.Surface) }), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})), keep_still = Optional(Function({ Boolean }, {})),
 --:   bound = Optional(Function({ controls.Key }, { Boolean })) }
 --: Showing = { keep = Function({}, {}), settle = Function({}, {}), open_menu = Function({ String, Number, Number }, {}) }
 -- A table on the page. shows, active, asked: as it was described last. first: the first line that was seen before that.
@@ -104,7 +104,7 @@ function M.new(browser, native, o)
 	--: returns(Showing)
 	local document, root, prefix, signal, kept = browser.document, o.root, o.prefix, o.signal, o.kept
 	local matcher, port, look_after = matching.new(browser, native), ports.new(browser, root, signal), place_shown.new(browser)
-	local origin, asking, timers, is_rtl = matcher.origin, kept:get_item_queries(), kept:timers(), document.dir == "rtl"
+	local origin, asking, timers, is_rtl = matcher.origin, kept:get_item_query_queue(), kept:get_timer_queue(), document.dir == "rtl"
 	local function options_of(is_unseen)
 		--: is(is_unseen, Boolean)
 		--: returns(markup.MarkupOptions)
@@ -116,7 +116,7 @@ function M.new(browser, native, o)
 	local options, unseen, tables = options_of(false), options_of(true), {} --: is(tables, Map(String, Shown))
 	local now, is_due, is_updating, is_by_key, timer = nil, false, false, false, nil --: is(now, Optional(things.Page)); is(timer, Optional(browsers.Timer))
 	-- What had the focus when it was kept, until it's there or the person goes elsewhere. A line can take a while to come.
-	local wanted = kept:focus() --: is(wanted, Optional(keeping.Focus))
+	local wanted = kept:get_focus() --: is(wanted, Optional(keeping.SavedFocus))
 	-- What had the focus before a field asked for it.
 	local before_field = nil --: is(before_field, Optional(Element))
 	local update, settle = function() end, function() end --: is(update, Function({}, {})); is(settle, Function({}, {}))
@@ -181,16 +181,16 @@ function M.new(browser, native, o)
 		--: is(id, String); is(shows, Optional(String))
 		--: returns(Optional(rows.Place))
 		local at = kept:get_scroll_position(place_name(id, shows))
-		local key = at.key
-		if not key or at.index <= 1 then return nil end
-		return { id = key, index = at.index, top = at.offset, first = at.index }
+		local key = at.item_key
+		if not key or at.item_index <= 1 then return nil end
+		return { id = key, index = at.item_index, top = at.item_offset_px, first = at.item_index }
 	end
 	-- One that was left at its beginning begins there again, whatever is first by then.
 	local function keep_place(id, shows, place)
 		--: is(id, String); is(shows, Optional(String)); is(place, Optional(rows.Place))
 		--: returns()
 		local name = place_name(id, shows)
-		if place and place.index > 1 then kept:get_scroll_position(name):set({ key = place.id, index = place.index, offset = place.top, x = nil }) else kept:get_scroll_position(name):set({ key = nil, index = 1, offset = 0, x = nil }) end
+		if place and place.index > 1 then kept:get_scroll_position(name):set_scroll_anchor({ item_key = place.id, item_index = place.index, item_offset_px = place.top, horizontal_offset_px = nil }) else kept:get_scroll_position(name):set_scroll_anchor({ item_key = nil, item_index = 1, item_offset_px = 0, horizontal_offset_px = nil }) end
 		kept:release_scroll_position(name)
 	end
 
@@ -380,7 +380,7 @@ function M.new(browser, native, o)
 	settle = function()
 		tell_still()
 		browser.clearTimeout(timer)
-		local wait = timers:run(browser.performance.now())
+		local wait = timers:run_due_timers(browser.performance.now())
 		if wait then timer = browser.setTimeout(done, wait) end
 		asking:process_queries()
 		-- A menu that closes gives the focus back.
@@ -388,7 +388,7 @@ function M.new(browser, native, o)
 	end
 	-- Drawing can set a timer, and so can an answer of the computer, without anything being pressed. One that is set while they run is seen to there.
 	local is_new_timer = false
-	timers.added = function()
+	timers.on_timer_added = function()
 		if is_new_timer then return end
 		is_new_timer = true
 		browser.queueMicrotask(function()

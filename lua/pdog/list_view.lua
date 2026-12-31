@@ -64,7 +64,7 @@ local M = {}
 -- key: the name for its state in `kept`. size: of the letters. high: the height. Both in logical pixels
 --: Small = {
 --:   person = elements.Person,
---:   kept = keeping.Kept,
+--:   kept = keeping.UiState,
 --:   key = String,
 --:   size = Number,
 --:   height_px = Number,
@@ -239,7 +239,7 @@ function M.new(o, around, feed)
 		for _, one in ipairs(kind.parts) do if one.id == sort.by and one.of then is_read = true end end
 		return order.stays(key, feed.stays_at_beginning == true or is_read)
 	end } --: is(source, controls.Source)
-	local choice = kept:choice("all")
+	local choice = kept:get_list_selection("all")
 	local list = nil --: is(list, Optional(lists.ListBox))
 	-- From so many on, a few stand for all of them (way.Many). Making that many takes about 40 ms.
 	local MANY = 200
@@ -250,7 +250,7 @@ function M.new(o, around, feed)
 		local keys = list and list:list_selected_keys() or {}
 		if is_squared then
 			keys = {}
-			for key in pairs(choice:get_selected_keys()) do keys[#keys + 1] = key end
+			for key in pairs(choice:get_individually_selected_keys()) do keys[#keys + 1] = key end
 			table.sort(keys)
 		end
 		local is_known = last_version == version and #keys == #last_keys
@@ -276,7 +276,7 @@ function M.new(o, around, feed)
 		last_version, last_keys, last_chosen, last_marks = version, names, out, marks
 		return out
 	end
-	local made = lists.new({ name = around.resource.name, source = source, source_queries = kept:get_item_queries():create_queries_for_source(source), choice = choice, frames = function(how) return around.drag_of("content:" .. how .. "drag", { "select area" }) ~= nil end, should_open_on_press = around.opens, on_modified_press = function(key, p)
+	local made = lists.new({ name = around.resource.name, source = source, source_queries = kept:get_item_query_queue():create_queries_for_source(source), choice = choice, frames = function(how) return around.drag_of("content:" .. how .. "drag", { "select area" }) ~= nil end, should_open_on_press = around.opens, on_modified_press = function(key, p)
 		local id, one = around.drag_of(bindings.of_press(p), nil), thing_at(key)
 		if not id or not one then return false end
 		around.run(id, { one })
@@ -303,8 +303,8 @@ function M.new(o, around, feed)
 		if was_squares and wanted.as ~= "squares" then
 			-- What was chosen inside other things isn't in the list.
 			local still = {} --: is(still, List(String))
-			for key in pairs(choice:get_selected_keys()) do if has.thing(key) then still[#still + 1] = key end end
-			choice:choose(still)
+			for key in pairs(choice:get_individually_selected_keys()) do if has.thing(key) then still[#still + 1] = key end end
+			choice:set_selected_keys(still)
 		end
 		if (wanted.as or kind.layout.as) ~= "list" then return end
 		local all = {} --: is(all, List(Number))
@@ -368,12 +368,12 @@ function M.new(o, around, feed)
 		if now or not areas or not by then return now end
 		local root, written, name = type(saved) == "table" and saved.discriminator == "object" and saved.fields.squares_root or nil, around.written, by.name
 		local new = nil --: is(new, Optional(squares.Squares))
-		new = squares.new({ areas = areas, plane = kept:plane("squares"), choice = choice, list = made, rule = rule, label = around.resource.name, root = type(root) == "string" and root or nil,
+		new = squares.new({ areas = areas, plane = kept:get_plane_view("squares"), choice = choice, list = made, rule = rule, label = around.resource.name, root = type(root) == "string" and root or nil,
 			written = function(size) return written and written(name, size) or tostring(size) end, letter = SQUARE_LETTER * around.person.style(16).size,
 			changed = function()
 				local at = new and new.pointed()
 				if at then find_deep(at, nil) end
-				for key in pairs(choice:get_selected_keys()) do find_deep(key, nil) end
+				for key in pairs(choice:get_individually_selected_keys()) do find_deep(key, nil) end
 				noted:record_change("page")
 			end, open = function(key) find_deep(key, function(one) around.run("open", { one }) end) end, size = function()
 				local w, h, size = 0, 0, around.window_size
@@ -537,7 +537,7 @@ function M.new(o, around, feed)
 	local function choice_now()
 		--: returns(String)
 		local all = {} --: is(all, List(String))
-		for key in pairs(choice:get_selected_keys()) do all[#all + 1] = key end
+		for key in pairs(choice:get_individually_selected_keys()) do all[#all + 1] = key end
 		table.sort(all)
 		return table.concat(all, "/")
 	end
@@ -561,8 +561,8 @@ function M.new(o, around, feed)
 		names = seen
 		table.sort(names, function(a, b) return (at[a] or 0) < (at[b] or 0) end)
 		local first = names[1]
-		choice:choose(names)
-		if first then choice:activate(first) end
+		choice:set_selected_keys(names)
+		if first then choice:set_active_key(first) end
 		made:ask()
 		if brought_told then brought_told() end
 	end
@@ -597,7 +597,7 @@ function M.new(o, around, feed)
 		-- What isn't shown can't stay chosen. Those that stay, in the order they had.
 		local still, at = {}, {} --: is(still, List(String)); is(at, Map(String, Number))
 		if is_chosen then
-			for key in pairs(choice:get_selected_keys()) do
+			for key in pairs(choice:get_individually_selected_keys()) do
 				if order.has(key) then still[#still + 1], at[key] = key, order.index_of(key) end
 			end
 			table.sort(still, function(a, b) return (at[a] or 0) < (at[b] or 0) end)
@@ -607,9 +607,9 @@ function M.new(o, around, feed)
 		if is_chosen then
 			local left = {} --: is(left, List(String))
 			for _, key in ipairs(still) do if order.has(key) then left[#left + 1] = key end end
-			choice:choose(left)
+			choice:set_selected_keys(left)
 			local first = left[1]
-			if first then choice:activate(first) end
+			if first then choice:set_active_key(first) end
 		end
 		stays_due = is_chosen
 		noted:record_change("all")
@@ -707,8 +707,8 @@ function M.new(o, around, feed)
 			if first then around.show_message(count == 1 and "“" .. has.supply.name(first) .. "” is hidden by the filter" or count .. " new items are hidden by the filter") end
 		end
 		-- It went while the window was closed, so its place isn't known. As the active one it would scroll to the beginning.
-		local active = choice.active
-		if is_first and active and not is_there(active) then choice:activate(nil) end
+		local active = choice.active_key
+		if is_first and active and not is_there(active) then choice:set_active_key(nil) end
 		is_first = false
 		choose_brought()
 	end
@@ -716,7 +716,7 @@ function M.new(o, around, feed)
 	-- Sorting and filtering ----------------------------------------------------------------------------------------
 
 	-- Not among the texts of the thing, which are kept with it.
-	local words = keeping.new(nil):field("words", { text = filter.text, now_ms = around.now_ms, on_text_changed = function(text)
+	local words = keeping.new(nil):get_text_field("words", { text = filter.text, now_ms = around.now_ms, on_text_changed = function(text)
 		local now = text()
 		if (filter.text or "") == now then return end
 		filter.text = now ~= "" and now or nil
@@ -1132,7 +1132,7 @@ function M.new(o, around, feed)
 		-- The settings were changed elsewhere, such as for all lists of this kind.
 		if not is_first and not is_due and not is_same(sort, said_now().sort) then
 			is_due = true
-			kept:timers():schedule_after(0, function()
+			kept:get_timer_queue():schedule_after(0, function()
 				is_due = false
 				arrange(true)
 			end)
@@ -1236,7 +1236,7 @@ function M.new(o, around, feed)
 			local wide = layout and layout.preview == "true" and json.parse(layout.preview_wide or kind.layout.preview_wide or "") or nil
 			return type(wide) == "number" and wide or nil
 		end, set_wide = function(wide) change_layout(function(new) new.preview_wide = tostring(wide) end) end, several = several } or nil,
-		things = { list_selected_resources = function() return searching and {} or chosen() end, has = function(one) return choice:is_key_selected(key_of(one)) end, choose = function(one) choice:select_only({ key_of(one) }) end, came = function(names, told)
+		things = { list_selected_resources = function() return searching and {} or chosen() end, has = function(one) return choice:is_key_selected(key_of(one)) end, choose = function(one) choice:set_selected_keys_and_activate_first({ key_of(one) }) end, came = function(names, told)
 			-- It can take two listings until all of them are included.
 			brought, chosen_then, waits, brought_told = names, choice_now(), 2, told
 			choose_brought()
@@ -1247,7 +1247,7 @@ function M.new(o, around, feed)
 			stays_due = false
 			noted:record_change("all")
 			if held_key then noted:record_change("entry " .. held_key) end
-		end, renamed = function(from, to) if choice:is_key_selected(from) then choice:select_only({ to }) end end, over = function(paths)
+		end, renamed = function(from, to) if choice:is_key_selected(from) then choice:set_selected_keys_and_activate_first({ to }) end end, over = function(paths)
 			local now = nil --: is(now, Optional(String))
 			if searching then paths = nil end
 			if paths then

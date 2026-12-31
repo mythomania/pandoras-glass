@@ -324,7 +324,7 @@ function M.plane(plane, w, h, across, path, on)
 	--: is(plane, planes.Plane)
 	--: is(w, Number)
 	--: is(h, Number)
-	--: is(across, bars.Bar)
+	--: is(across, bars.ScrollBarState)
 	--: is(path, String)
 	--: is(on, Function({}, { planes.On }))
 	--: returns(elements.ScrollingLayout)
@@ -332,10 +332,10 @@ function M.plane(plane, w, h, across, path, on)
 		plane.changes:read("wanted")
 		plane:follow(on())
 		across.changes:read("wanted")
-		local all, x, from = { w = room.w, h = room.h or 0 }, room.x or 0, across.requested_scroll_position
+		local all, x, from = { w = room.w, h = room.h or 0 }, room.x or 0, across.requested_visible_start
 		--: is(all, planes.ViewSize)
 		local wide, high = plane:size(w, h, all)
-		if from then x, across.requested_scroll_position = room.rtl and room.w - wide + from * wide or -from * wide, nil end
+		if from then x, across.requested_visible_start = room.rtl and room.w - wide + from * wide or -from * wide, nil end
 		local left, top
 		left, top, room.x = plane:update_layout(w, h, all, room.rtl, x, offset)
 		-- put() may have changed the scale.
@@ -343,7 +343,7 @@ function M.plane(plane, w, h, across, path, on)
 		local child = items.get_child(1)
 		child:measure(wide, high)
 		child:set_position(left, top)
-		across:set(path, max(0, -left) / wide, min(wide, room.w - left) / wide)
+		across:set_visible_range(path, max(0, -left) / wide, min(wide, room.w - left) / wide)
 		return 1, top
 	end, find_item_delta_for_key = function() return nil end }
 end

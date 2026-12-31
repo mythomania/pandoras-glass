@@ -46,11 +46,11 @@ local max, min, huge = math.max, math.min, math.huge
 -- A document: its element, which if the second argument says so is only as high as what is in it, and the bar that it shows where it is with. pages.document_element's Part is one.
 -- searched: what Ctrl+F looks through, unless a button or the menu of the page has these keys; nil: it can't be searched. is_still: it's as large as it says and never scrolls, so it has no bar.
 --: DocumentView = {
---:   element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched),
+--:   element = Method({ String, Boolean }, { elements.Element }), bar = bars.ScrollBarState, searched = Optional(searching.Searched),
 --:   has_fixed_size = Optional(Boolean),
 --: }
 --: Options = {
---:   find_large_image = Optional(Function({ String }, { Optional(LargeImage) })), person = elements.Person, ui_state = keeping.Kept,
+--:   find_large_image = Optional(Function({ String }, { Optional(LargeImage) })), person = elements.Person, ui_state = keeping.UiState,
 --:   page = Function({}, { things.Page }), pictures = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })),
 --:   documents = Optional(Function({ String }, { DocumentView })), open = Optional(Function({ String }, {})),
 --: }
@@ -65,14 +65,14 @@ local max, min, huge = math.max, math.min, math.huge
 -- when it was described last.
 --: Table = {
 --:   el = things.Table, columns = String, rule = looks.Rule, dress = Dress, ink = Ink, near = Optional(Near), sign = String,
---:   bar = bars.Bar, view = Function({ String }, { elements.Element }), thumb = Function({ String }, { elements.Element }),
+--:   bar = bars.ScrollBarState, view = Function({ String }, { elements.Element }), thumb = Function({ String }, { elements.Element }),
 --:   menu = menus.Menu, sheet = elements.Element, asked = Optional(String), shown = Optional(Number),
 --: }
 -- And of a menu, by the place of what it belongs to; items: as they are now.
 --: Menu = { menu = menus.Menu, items = Function({}, { List(things.Item) }) }
 -- option: makes the element of one that can be chosen; it is another function if anything that it says may be different.
 --: Choosing = {
---:   el = things.Choose, select = selects.Select, radios = radios.Radios, bar = bars.Bar,
+--:   el = things.Choose, select = selects.Select, radios = radios.RadioGroup, bar = bars.ScrollBarState,
 --:   option = Function({ String }, { elements.Element }), dress = Dress, ink = Ink, near = Near, value = Optional(String),
 --: }
 
@@ -83,7 +83,7 @@ local max, min, huge = math.max, math.min, math.huge
 -- What is kept of a plane; el: as it was described last. dress, ink, sign: what else its marks were made with, as for a table. arranged: for the places that `places` says.
 --: Plane = {
 --:   el = things.Plane, dress = Dress, ink = Ink, sign = String, near = Near, places = String, arranged = elements.LayoutManager,
---:   across = bars.Bar, fill = elements.ScrollingLayout, size = dresses.Size, make = Function({ String }, { elements.Element }),
+--:   across = bars.ScrollBarState, fill = elements.ScrollingLayout, size = dresses.Size, make = Function({ String }, { elements.Element }),
 --: }
 
 -- How small the thumb of a scroll bar gets, logical pixels.
@@ -301,8 +301,8 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Function({ String }, { elements.Element }))
-	local person, rtl, asking = o.person, o.person.rtl, o.ui_state:get_item_queries()
-	local dresser = dresses.new({ person = person, state = o.ui_state:state(), pictures = o.pictures })
+	local person, rtl, asking = o.person, o.person.rtl, o.ui_state:get_item_query_queue()
+	local dresser = dresses.new({ person = person, state = o.ui_state:get_interaction_state(), pictures = o.pictures })
 	local em, wear, met, inked, rule_of, box, text_in = dresser.em, dresser.wear, dresser.met, dresser.inked, dresser.rule, dresser.box, dresser.text
 	local tables, fills, beside, opened, choosing, viewing, lines, signs, images, planes, unders = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
 	--: is(unders, Map(String, Under))
@@ -312,7 +312,7 @@ function M.new(o)
 	--: is(beside, Map(looks.Rule, elements.LayoutManager))
 	--: is(opened, Map(String, Menu))
 	--: is(choosing, Map(String, Choosing))
-	--: is(viewing, Map(String, bars.Bar))
+	--: is(viewing, Map(String, bars.ScrollBarState))
 	--: is(lines, Map(String, elements.LayoutManager))
 	--: is(signs, Map(String, elements.Draw))
 	--: is(images, Map(String, Image))
@@ -467,7 +467,7 @@ function M.new(o)
 
 	local function bar_of(path)
 		--: is(path, String)
-		--: returns(bars.Bar)
+		--: returns(bars.ScrollBarState)
 		local bar = viewing[path] or bars.new()
 		viewing[path] = bar
 		return bar
@@ -480,7 +480,7 @@ function M.new(o)
 	local function thumb_of(name, bar, ink, path, across)
 		--: is(across, Optional(Boolean))
 		--: is(name, String)
-		--: is(bar, bars.Bar)
+		--: is(bar, bars.ScrollBarState)
 		--: is(ink, Ink)
 		--: is(path, String)
 		--: returns(elements.Element)
@@ -489,10 +489,10 @@ function M.new(o)
 		if known then return elements.create_part(across and "across" or "bar", known) end
 		local function make()
 			--: returns(elements.Element)
-			local from, to = bar:shows()
+			local from, to = bar:get_visible_range()
 			return { discriminator = "drawing", draw = across and draw_across or draw_thumb, args = { from, to, ink.color.value, ink.halo and ink.halo.color or 0 }, w = across and 0 or BAR, h = across and BAR or 0,
 				is = behaviors.scroll_bar({ across = across, name = name, bar = bar, least = THUMB, track = function(at)
-					bar:scroll_to(at)
+					bar:scroll_to_fraction(at)
 					return true
 				end }) }
 		end
@@ -543,7 +543,7 @@ function M.new(o)
 				local one = opened[path]
 				return items_of(one and one.items() or {})
 			end
-			known = { menu = menus.new({ name = name, item_queries = asking, timers = o.ui_state:timers(), rtl = rtl, items = now }), items = items }
+			known = { menu = menus.new({ name = name, item_queries = asking, timers = o.ui_state:get_timer_queue(), rtl = rtl, items = now }), items = items }
 			--: is(known, Menu)
 		end
 		known.items, known.menu.o.name = items, name
@@ -632,7 +632,7 @@ function M.new(o)
 		--: returns(searching.Searched)
 		local known = field_searches[field]
 		if known then return known end
-		local new = field_search.new(field, o.ui_state:timers()) --: is(new, searching.Searched)
+		local new = field_search.new(field, o.ui_state:get_timer_queue()) --: is(new, searching.Searched)
 		field_searches[field] = new
 		return new
 	end
@@ -849,8 +849,8 @@ function M.new(o)
 		end
 		kept.el, kept.select.o.name = el, el.label
 		if spread then
-			local o = { name = el.label, source = source, value = el.value, set = el.set, disabled = el.off, rtl = rtl }
-			--: is(o, radios.Options)
+			local o = { name = el.label, source = source, selected_key = el.value, on_value_changed = el.set, disabled = el.off, is_right_to_left = rtl }
+			--: is(o, radios.RadioGroupOptions)
 			local children, names = {}, {}
 			--: is(children, List(elements.Element))
 			--: is(names, List(String))
@@ -859,10 +859,10 @@ function M.new(o)
 				if key then
 					local chosen = el.value == key
 					children[#children + 1], names[#names + 1] = check_of(dress, inside, { key = key, text = source.name(key), look = nil, states = { "one" }, mark = chosen and "dot" or nil,
-						chosen = chosen, off = el.off or false, is = kept.radios:radio(o, key) }), "check"
+						chosen = chosen, off = el.off or false, is = kept.radios:get_radio_control(o, key) }), "check"
 				end
 			end
-			return box(worn, mask, may, inside.ink, { key = el.key, is = kept.radios:is(o), names = names, start = true, children = children })
+			return box(worn, mask, may, inside.ink, { key = el.key, is = kept.radios:get_group_control(o), names = names, start = true, children = children })
 		end
 		local ink, select = inside.ink, kept.select
 		local shows = { discriminator = "text", text = el.value and source.name(el.value) or "", style = dresser.style(ink, el.value and source.letters and source.letters(el.value) or nil), color = ink.color.value, halo = ink.halo, wide = true, is_single_line = true }
@@ -1101,7 +1101,7 @@ function M.new(o)
 	local function open_search(mode)
 		--: is(mode, String)
 		--: returns(Boolean)
-		local found, at = searchable(o.page()), o.ui_state:state().focused_path
+		local found, at = searchable(o.page()), o.ui_state:get_interaction_state().focused_path
 		local one = found[1]
 		for _, el in ipairs(found) do
 			for path, name in pairs(named) do if name == el.document and at and texts.starts(at, path .. "/") then one = el end end
@@ -1180,7 +1180,7 @@ function M.new(o)
 			local choice, menu = list.list_options.choice, kept.menu
 			is.context = function(p)
 				-- As file managers do: beside what is chosen, it is about the one under the pointer.
-				if not choice:is_key_selected(id) then choice:select_only({ id }) end
+				if not choice:is_key_selected(id) then choice:set_selected_keys_and_activate_first({ id }) end
 				kept.asked = id
 				menu:show_at(p.x, p.y)
 			end
@@ -1220,7 +1220,7 @@ function M.new(o)
 		local bar = kept and kept.bar or bars.new()
 		local scrolled = false
 		if not is_main and not el.list then
-			local from, to = bar:shows()
+			local from, to = bar:get_visible_range()
 			scrolled = to - from < 1
 		end
 		local names = {}
@@ -1333,7 +1333,7 @@ function M.new(o)
 		end
 		local bar, stops = bar_of(path), false
 		for _, child in ipairs(el.children) do stops = stops or takes_keys(child) end
-		local from, to = bar:shows()
+		local from, to = bar:get_visible_range()
 		if not stops and not is and to - from < 1 then is = { role = "group", name = el.label } end
 		if not stops and is and to - from < 1 then is.focusable, is.scrolls = true, bar end
 		local children, names = children_of(dress, { ink = ink, path = path .. "/all/all", near = near }, el.children)

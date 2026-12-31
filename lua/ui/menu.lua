@@ -30,7 +30,7 @@ local REST_MS = 250
 --:   line = Optional(Boolean),
 --: }
 -- asking, timers: the ones of the UI.
---: Options = { name = String, items = Function({}, { List(Item) }), item_queries = asking.Asking, timers = timers.Timers, rtl = Boolean }
+--: Options = { name = String, items = Function({}, { List(Item) }), item_queries = asking.ItemQueryQueue, timers = timers.TimerQueue, rtl = Boolean }
 
 local Menu = {}
 Menu.__index = Menu
@@ -270,7 +270,7 @@ local function key_down(self, e)
 	elseif key == "home" or key == "end" then
 		local to = items[key == "home" and 1 or count]
 		go(self, to and to.key)
-	elseif item and (key == "enter" or e.text == " " and not self.ahead:going(e.time)) then
+	elseif item and (key == "enter" or e.text == " " and not self.ahead:is_typing(e.time)) then
 		if not e.is_repeat then choose(self, item, e.text == " " and item.checked_state ~= nil, "keyboard") end
 	elseif item and key == into and item.items then choose(self, item, false, "keyboard")
 	elseif typed then
@@ -285,8 +285,8 @@ local function key_down(self, e)
 				return found and found.name or ""
 			end }
 		--: is(source, controls.Source)
-		local text, later = self.ahead:add(typed, e.time)
-		self.o.item_queries:create_queries_for_source(source).next(text, self.active, later, function(found)
+		local text, later = self.ahead:add_typed_text(typed, e.time)
+		self.o.item_queries:create_queries_for_source(source).find_next_by_name_prefix(text, self.active, later, function(found)
 			if found and self.open then go(self, found) end
 		end)
 	end

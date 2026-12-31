@@ -220,7 +220,7 @@ function CHECKS.sizes(world, source, eq)
 	own.trial.ui:resize(500, 200, 1)
 	own.trial:settle()
 	eq(differing(before, pixels(own)), 0, "as before")
-	local again = shown(world, source, { h = 200, w = 500, kept = keeping.new(own.kept:create_snapshot()) })
+	local again = shown(world, source, { h = 200, w = 500, kept = keeping.new(own.kept:create_saved_state()) })
 	eq(differing(before, pixels(again)), 0, "as before, after a restart")
 end
 
@@ -426,7 +426,7 @@ function CHECKS.scrolled(world, source, eq)
 	local w, all = 500, pixels(whole)
 	for step = 1, 6 do
 		local place = part.kept:get_scroll_position("bulbs")
-		local top = whole.part.spots[place.key].y - place.offset
+		local top = whole.part.spots[place.item_key].y - place.item_offset_px
 		local own, count = pixels(part), 0
 		for i, one in ipairs(own) do if one ~= all[i + top * w] then count = count + 1 end end
 		eq(count, 0, "different pixels after step " .. step)

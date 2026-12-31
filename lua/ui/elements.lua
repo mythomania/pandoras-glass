@@ -85,7 +85,7 @@ local M = {}
 --:   text = String, marks = Optional(List(colorer.HighlightedRange)), style = layouts.TextStyle, color = Number,
 --:   editor = Optional(editor.Editor), stamp = Optional(Number), colors = Optional(Map(String, Number)), colored = Optional(Number),
 --:   numbers = Optional(Number), selection = Optional(Number), selection_line = Optional(Number), caret = Optional(Number),
---:   across = Optional(bars.Bar), wide = Optional(Boolean), is_single_line = Optional(Boolean), halo = Optional(display.Halo),
+--:   across = Optional(bars.ScrollBarState), wide = Optional(Boolean), is_single_line = Optional(Boolean), halo = Optional(display.Halo),
 --: }
 -- draw(list, w, h, args, status): called again only if draw, args, the size or the status changed, so draw must not be a function created in the part. w, h: 0 for all available space.
 -- ground: it's the background of what stands on it, a rectangle with corners of that radius. In a popup, what lies behind it is changed as the look says (backdrop.backdrop_renderer).
@@ -124,7 +124,7 @@ local M = {}
 --: View = {
 --:   discriminator = "view", single_element = Optional(Element), grows = Optional(Boolean), ends = Optional(Boolean),
 --:   holds = Optional(looks.Sheet), key = Optional(String), is = Optional(controls.ControlProperties),
---:   scroll_position = Optional(place.Place), bar = Optional(bars.Bar), waiting = Optional(Function({ String }, { Element })),
+--:   scroll_position = Optional(place.ScrollPosition), bar = Optional(bars.ScrollBarState), waiting = Optional(Function({ String }, { Element })),
 --:   source = controls.Source, item = Function({ String }, { Element }), fill = ScrollingLayout,
 --: }
 -- make(given): called again only if make or given changed, or something that it read.
@@ -134,8 +134,8 @@ local M = {}
 --   stroke(how): as its ui.persistent_state's, for a stroke that is made in it.
 --: NestedUiContext = {
 --:   stroke = Optional(Function({ String }, {})), part_path = Optional(String), is_quiet = Boolean,
---:   place = Function({ String }, { place.Place }), let_go = Function({ String }, {}), state = states.State, timers = timers.Timers,
---:   asking = asking.Asking,
+--:   place = Function({ String }, { place.ScrollPosition }), let_go = Function({ String }, {}), state = states.InteractionState, timers = timers.TimerQueue,
+--:   asking = asking.ItemQueryQueue,
 --: }
 --: Part = {
 --:   guest = Optional(NestedUiContext), discriminator = "part", is_page = Optional(Boolean), key = Optional(String),
@@ -164,7 +164,7 @@ function M.create_single_element_view(el, fill, bar, grows, holds)
 	--: is(holds, Optional(looks.Sheet))
 	--: is(el, Element)
 	--: is(fill, ScrollingLayout)
-	--: is(bar, bars.Bar)
+	--: is(bar, bars.ScrollBarState)
 	--: is(grows, Boolean)
 	--: returns(Element)
 	return { discriminator = "view", key = "all", single_element = el, source = ONE, item = nothing, fill = fill, bar = bar, grows = grows, holds = holds }

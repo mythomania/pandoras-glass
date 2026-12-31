@@ -75,7 +75,7 @@ function M.open(o, path)
 				if not its then return "Nothing" end
 				local now = sharing.settings()
 				return o.shown(its) .. (sharings.may_change(now, gives, device.is_connection_private) and ", can view and change it" or sharings.wants_change(gives) and ", can only view it (connection not encrypted)" or ", can only view it")
-			end, access_description = changes and ("The device can view and change “%s: save, add, rename, move and trash files."):format(whole) or ("The device can view “%s. It can't change anything."):format(whole), copy_to_clipboard = function(text) o.windows:copy(text) end, timers = kept:timers(), memory = o.memory })
+			end, access_description = changes and ("The device can view and change “%s: save, add, rename, move and trash files."):format(whole) or ("The device can view “%s. It can't change anything."):format(whole), copy_to_clipboard = function(text) o.windows:copy(text) end, timers = kept:get_timer_queue(), memory = o.memory })
 		end
 		return view
 	end

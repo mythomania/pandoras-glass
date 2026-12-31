@@ -240,7 +240,7 @@ return function(o)
 			local first, last = before[id], nil --: is(last, Optional(String))
 			local text = type(first) == "string" and first or id == "exclude" and EXCLUDED or ""
 			last = text
-			typed[id] = kept:field(id, { text = text, now_ms = around.now_ms, on_text_changed = function(read)
+			typed[id] = kept:get_text_field(id, { text = text, now_ms = around.now_ms, on_text_changed = function(read)
 				local now = read()
 				if now == last then return end
 				last = now

@@ -140,7 +140,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				opened = all
 			end
 			local function hint() around.show_message(around.is_derived and "View only" or "View only. " .. (around.key("edit") or around.label("edit")) .. ": edit") end
-			local structure = structures.new({ field = text.field, language = spoken, description = around.applied and around.applied.description, choice = around.kept:choice("all"), query_queue = around.kept:get_item_queries(), name = around.resource.name, now_ms = around.now_ms, schedule = tools.schedule, show_message = around.show_message, key = around.key, opened = opened, only_looked = hint, is_derived = around.is_derived })
+			local structure = structures.new({ field = text.field, language = spoken, description = around.applied and around.applied.description, choice = around.kept:get_list_selection("all"), query_queue = around.kept:get_item_query_queue(), name = around.resource.name, now_ms = around.now_ms, schedule = tools.schedule, show_message = around.show_message, key = around.key, opened = opened, only_looked = hint, is_derived = around.is_derived })
 			local list = structure.list
 			local searched = nil --: is(searched, Optional(fields.Field))
 

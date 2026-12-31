@@ -193,7 +193,7 @@ return function(o)
 								text = got.value
 								-- Another piece is read from its beginning.
 								local place = around.kept:get_scoped_state("chat"):get_scroll_position("document")
-								place:set({ key = nil, index = 1, offset = 0, x = nil })
+								place:set_scroll_anchor({ item_key = nil, item_index = 1, item_offset_px = 0, horizontal_offset_px = nil })
 								place.changes:record_change("")
 								local reload = view.reload
 								if reload then reload(function(why) if why then around.show_message(why) end end) end

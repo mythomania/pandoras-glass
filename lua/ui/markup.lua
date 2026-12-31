@@ -360,7 +360,7 @@ local function row_of(on, el, id, index)
 			if at then all:add("aria-level", ("%d"):format(at.level)):add("aria-posinset", ("%d"):format(at.index)):add("aria-setsize", ("%d"):format(at.count)) end
 			if is_open ~= nil then all:add("aria-expanded", is_open and "true" or "false") end
 		end
-		all:add("aria-selected", list.list_options.choice:is_key_selected(id) and "true" or "false"):add("tabindex", list.list_options.choice.active == id and "0" or "-1")
+		all:add("aria-selected", list.list_options.choice:is_key_selected(id) and "true" or "false"):add("tabindex", list.list_options.choice.active_key == id and "0" or "-1")
 	end
 	return element("tr", all.list, cells, { discriminator = "row", table = el, id = id, id_prefix = before })
 end
@@ -378,7 +378,7 @@ local function table_of(on, el)
 		local id = el.source.key_at(i)
 		if id then
 			rows[#rows + 1] = row_of(on, el, id, i)
-			reached = reached or list ~= nil and list.list_options.choice.active == id
+			reached = reached or list ~= nil and list.list_options.choice.active_key == id
 		end
 	end
 	local all = attributes():add("id", own):add("class", class(el.style_rule, el.states)):add("role", list and (list.list_options.level and "treegrid" or "grid") or nil):add("aria-label", el.name)

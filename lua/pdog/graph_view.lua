@@ -102,7 +102,7 @@ function M.new(o)
 	--: is(o, Options)
 	--: returns(GraphView)
 	local graph, around, noted = o.graph, o.around, changes.new()
-	local plane, choice = around.kept:plane("graph"), around.kept:choice("graph")
+	local plane, choice = around.kept:get_plane_view("graph"), around.kept:get_list_selection("graph")
 	local open, lines, index_of = {}, {}, {} --: is(open, Set(graphs.Node)); is(lines, List(Line)); is(index_of, Map(String, Number))
 	local searched = nil --: is(searched, Optional(fields.Field))
 	-- By node and port: "i1" or "o1".
@@ -148,7 +148,7 @@ function M.new(o)
 		noted:record_change("lines")
 	end
 	-- What was open when it was saved.
-	local active = choice.active
+	local active = choice.active_key
 	local first = active and graph.nodes[tonumber(active:match("^n(%d+)")) or 0]
 	if first and active and active:find("/", 1, true) then open[first] = true end
 	update()
@@ -169,7 +169,7 @@ function M.new(o)
 	local function go_to(node, key)
 		--: is(node, graphs.Node); is(key, Optional(String))
 		--: returns()
-		choice:select_only({ key or "n" .. node.index })
+		choice:set_selected_keys_and_activate_first({ key or "n" .. node.index })
 		plane:bring({ x = node.x, y = node.y, w = node.w, h = node.h })
 	end
 	-- Opens it so that as much as possible of what is in it is visible: a view scrolls to its active line, so first the last one is that, and then the node.
@@ -187,10 +187,10 @@ function M.new(o)
 				if not below or below.node ~= node then break end
 				last, line = last + 1, below
 			end
-			if choice.active ~= key or not line or line.key == key then return end
+			if choice.active_key ~= key or not line or line.key == key then return end
 			local below = line.key
-			choice:activate(below)
-			around.timers:schedule_after(0, function() if choice.active == below then choice:activate(key) end end)
+			choice:set_active_key(below)
+			around.timers:schedule_after(0, function() if choice.active_key == below then choice:set_active_key(key) end end)
 		end)
 	end
 	local function has_more(node)
@@ -234,13 +234,13 @@ function M.new(o)
 			end
 		end
 		if #out == 0 then return nil, "" end
-		local count = choice.count
+		local count = choice.selected_count
 		return table.concat(out, "\n"), count > 1 and count .. " entries" or said or ""
 	end
 
 	local list = nil --: is(list, Optional(lists.ListBox))
 	local function ask() if list then list:ask() end end
-	list = lists.new({ name = "Nodes", source = source, source_queries = around.kept:get_item_queries():create_queries_for_source(source), choice = choice, open = function(keys)
+	list = lists.new({ name = "Nodes", source = source, source_queries = around.kept:get_item_query_queue():create_queries_for_source(source), choice = choice, open = function(keys)
 		local line = line_of(keys[1])
 		if not line then return end
 		if not line.part then
@@ -250,12 +250,12 @@ function M.new(o)
 		local link = line.part ~= "value" and links_of(line)[1]
 		if link then go_to(line.part == "input" and link.source_node or link.target_node, nil) end
 	end, on_key_before_list = function(e)
-		local line = line_of(choice.active)
+		local line = line_of(choice.active_key)
 		if not line or e.ctrl or e.shift or e.alt then return false end
 		if e.key == "right" and not line.part and has_more(line.node) then
 			if not open[line.node] then open_whole(line.node) else
 				local below = lines[(index_of[line.key] or 0) + 1]
-				if below then choice:select_only({ below.key }) end
+				if below then choice:set_selected_keys_and_activate_first({ below.key }) end
 			end
 		elseif e.key == "left" then
 			if line.part then go_to(line.node, nil) else toggle(line.node, false) end
@@ -291,7 +291,7 @@ function M.new(o)
 		--: returns()
 		wanted = wanted:lower()
 		if wanted == "" then return end
-		local now = line_of(choice.active)
+		local now = line_of(choice.active_key)
 		local count, from = #graph.nodes, now and now.node.index or 1
 		-- Where in the first node to go on: 0: at the node itself, then its values.
 		local after = now and (now.part == "value" and now.index or now.part and #now.node.values or 0) or -1
@@ -384,8 +384,8 @@ function M.new(o)
 		if not colors then return nil end
 		local own = drawing or drawings.new(graph, { style = function(size) return around.person.style(size) end, colors = colors })
 		drawing = own
-		choice:the_active()
-		local key = choice.active
+		choice:get_active_key()
+		local key = choice.active_key
 		local node = key and graph.nodes[tonumber(key:match("^n(%d+)")) or 0]
 		if not large or large_of ~= node then large, large_of = own:showing(node), node end
 		return large

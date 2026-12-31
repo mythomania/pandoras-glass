@@ -140,7 +140,7 @@ local function start(self, source)
 			if is_over() then return end
 			self.image, self.stamp = image, self.stamp + 1
 			local own = self.view
-			if own then self.bar:set("", own.place() * (1 - THUMB), own.place() * (1 - THUMB) + THUMB) end
+			if own then self.bar:set_visible_range("", own.place() * (1 - THUMB), own.place() * (1 - THUMB) + THUMB) end
 			self.changes:record_change("")
 		end,
 		asked_for = function(wish)
@@ -245,9 +245,9 @@ function Borrowed:element()
 	if self.shown ~= source and self.w > 0 and self.h > 0 then start(self, source) end
 	local view, image = self.view, self.image
 	if not view or not image then return nil end
-	local from = self.bar.requested_scroll_position
+	local from = self.bar.requested_visible_start
 	if from then
-		self.bar.requested_scroll_position = nil
+		self.bar.requested_visible_start = nil
 		view.go(math.min(1, from / (1 - THUMB)))
 	end
 	local children = {}

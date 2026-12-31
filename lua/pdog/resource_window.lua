@@ -459,15 +459,15 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		for _, one in ipairs(program.viewers) do if one.id == as and one.on_demand_options then return one.on_demand_options.title(name) end end
 		return name
 	end
-	local before = given and kept_json.read(given) or { choices = {}, scroll_positions = {}, fields = {}, focus = {} } --: is(before, keeping.UiStateSnapshot)
-	for name, one in pairs(before.fields) do
+	local before = given and kept_json.read(given) or { list_selections = {}, scroll_positions = {}, text_fields = {}, focus_by_scope = {} } --: is(before, keeping.SavedUiState)
+	for name, one in pairs(before.text_fields) do
 		-- Earlier versions kept texts with the window.
 		if not typed_before[name] then
 			typed_before[name] = one
 			program.adopt(first.address, name, one)
 		end
 	end
-	before.fields = typed_before
+	before.text_fields = typed_before
 	local kept, beside_kept = keeping.new(before), keeping.new(nil)
 	local view, view_way, own, opened = nil, nil, nil, nil
 	-- What nests things in this window's view, once its options are made.
@@ -525,8 +525,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		noted:record_change("said")
 		local before, words = said_timer, 0
 		for _ in text:gmatch("%S+") do words = words + 1 end
-		if before then kept:timers():cancel_timer(before) end
-		said_timer = kept:timers():schedule_after(text:match("…$") and PROGRESS_MS or math.max(SAID_MS, words * SAID_WORD_MS), function()
+		if before then kept:get_timer_queue():cancel_timer(before) end
+		said_timer = kept:get_timer_queue():schedule_after(text:match("…$") and PROGRESS_MS or math.max(SAID_MS, words * SAID_WORD_MS), function()
 			said = ""
 			noted:record_change("said")
 		end)
@@ -537,8 +537,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		is_copied = true
 		noted:record_change("copied")
 		local before = copied_timer
-		if before then kept:timers():cancel_timer(before) end
-		copied_timer = kept:timers():schedule_after(COPIED_MS, function()
+		if before then kept:get_timer_queue():cancel_timer(before) end
+		copied_timer = kept:get_timer_queue():schedule_after(COPIED_MS, function()
 			is_copied = false
 			noted:record_change("copied")
 		end)
@@ -610,13 +610,13 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local last = list[#list]
 		if not last then return end
 		is_stepping, stepping = true, last
-		local waiting = kept:timers():schedule_after(STEPPING_MS, function()
+		local waiting = kept:get_timer_queue():schedule_after(STEPPING_MS, function()
 			local key = last.stop and bindings.find_command_key_label(program.bindings, "cancel")
 			say((is_forth and "Redoing: " or "Undoing: ") .. last.text .. "…" .. (key and " To stop, press " .. key .. "." or ""))
 		end)
 		local go = is_forth and last.forth or last.back
 		go(function(why)
-			kept:timers():cancel_timer(waiting)
+			kept:get_timer_queue():cancel_timer(waiting)
 			is_stepping, stepping, failed = false, nil, nil
 			if why == way.STOPPED then
 				more = {}
@@ -688,8 +688,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local _, old_name = thing.split_entry_address(type(first_one) == "string" and first_one or "")
 		local proposes = param.get_initial_text
 		local begins = proposes and proposes(asking.arguments) or person and person.begins_with == "name" and old_name or ""
-		beside_kept:forget("typed")
-		local field = beside_kept:field("typed", { text = begins, now_ms = program.now_ms, password = param.value_type == "password" or nil })
+		beside_kept:discard_state("typed")
+		local field = beside_kept:get_text_field("typed", { text = begins, now_ms = program.now_ms, password = param.value_type == "password" or nil })
 		-- What comes after the last dot says what it is, and is rarely what somebody wants to change. "photos.tar.gz" is a "photos.tar" that was packed once more.
 		local stem = begins:match("^(.+)%.tar%.[^.]+$") or begins:match("^(.+)%.[^.]+$") or begins
 		field:select(0, texts.size(stem))
@@ -716,8 +716,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	local function ask_text_at(label, text, at, got, typing, is_secret)
 		--: is(label, String); is(text, String); is(at, Optional(presentations.Box)); is(got, Function({ String }, {})); is(typing, Optional(Function({ Optional(String) }, {}))); is(is_secret, Optional(Boolean))
 		--: returns()
-		beside_kept:forget("typed")
-		local field = beside_kept:field("typed", { text = text, now_ms = program.now_ms, password = is_secret or nil, on_text_changed = typing and function(read)
+		beside_kept:discard_state("typed")
+		local field = beside_kept:get_text_field("typed", { text = text, now_ms = program.now_ms, password = is_secret or nil, on_text_changed = typing and function(read)
 			--: is(read, Function({}, { String }))
 			typing(read())
 		end or nil })
@@ -742,8 +742,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	local function show_text(label, text)
 		--: is(label, String); is(text, String)
 		--: returns()
-		beside_kept:forget("typed")
-		local field = beside_kept:field("typed", { text = text, now_ms = program.now_ms })
+		beside_kept:discard_state("typed")
+		local field = beside_kept:get_text_field("typed", { text = text, now_ms = program.now_ms })
 		field:select(0, texts.size(text))
 		field:ask()
 		local new = { at = nil, is_wide = true, label = label, field = field, got = function() end } --: is(new, Typed)
@@ -1766,7 +1766,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				is_offering = false
 			elseif tries < OFFER_TRIES then
 				last = box
-				kept:timers():schedule_after(OFFER_MS, look)
+				kept:get_timer_queue():schedule_after(OFFER_MS, look)
 			end
 		end
 		look()
@@ -2168,8 +2168,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if placing and not now and type(into) == "string" then
 			local field = place_field
 			if not field or place_of ~= placing then
-				beside_kept:forget("place")
-				local new = beside_kept:field("place", { text = placing.name, now_ms = program.now_ms })
+				beside_kept:discard_state("place")
+				local new = beside_kept:get_text_field("place", { text = placing.name, now_ms = program.now_ms })
 				-- What comes after the last dot says what it is, and is rarely what somebody wants to change.
 				new:select(0, texts.size(placing.name:match("^(.+)%.[^.]+$") or placing.name))
 				new:ask()
@@ -2278,7 +2278,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		--: is(hear, results.ResultCallback(Boolean))
 		--: returns(results.ResultCallback(Boolean))
 		local is_ended = false
-		kept:timers():schedule_after(SAVING_MS, function()
+		kept:get_timer_queue():schedule_after(SAVING_MS, function()
 			if is_ended then return end
 			is_saving = true
 			noted:record_change("saving")
@@ -2418,7 +2418,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if window then window.request_activation() end
 		end, view = new.serialize_state, serialize_state = function()
 			-- What is typed is written down by itself (pdog.edited_texts).
-			local out, spots = new.serialize_state(), kept:create_snapshot(true)
+			local out, spots = new.serialize_state(), kept:create_saved_state(true)
 			local fields_out = { at = mine.address, kept = kept_json.write(spots) } --: is(fields_out, Map(String, Json))
 			if out ~= nil then fields_out.view = out end
 			if as then fields_out.as = as end
@@ -2844,7 +2844,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local frame = { move_and_resize = function(within, cannot)
 			local one = opened
 			if one then one.move_and_resize(within, cannot) else cannot() end
-		end, schedule_after = function(ms, f) kept:timers():schedule_after(ms, f) end } --: is(frame, planes.Frame)
+		end, schedule_after = function(ms, f) kept:get_timer_queue():schedule_after(ms, f) end } --: is(frame, planes.Frame)
 		local function make_room(w, h)
 			--: is(w, Number); is(h, Number)
 			--: returns(Function({}, {}))
@@ -2888,7 +2888,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local function click(p)
 			--: is(p, pressing.PressEvent)
 			--: returns()
-			local all, waiting = kept:timers(), click_timer
+			local all, waiting = kept:get_timer_queue(), click_timer
 			if waiting then all:cancel_timer(waiting) end
 			click_timer = nil
 			local event = { x = nil, y = nil, is_button_pressed = false, control_id = nil } --: is(event, bindings.Event)
@@ -2907,7 +2907,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local follow_link = program.follow_link
 		local compared_at, against = against_at, nil --: is(against, Optional(way.Against))
 		if compared_at then against = { name = against_name, follow = function(hear) return follow_text(compared_at, against_name, hear) end } end
-		by.open({ against = against, is_draft = program.is_draft(mine.address), follow_link = follow_link and function(address) follow_link(mine.address, address, say) end or nil, color_dialog = program.color_dialog, pick_color = program.pick_color, ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, w = at.w, h = at.h } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:timers(), click = click, press = function(input) return press(input, false, { x = nil, y = nil, is_button_pressed = false, control_id = nil }) end, refuse = function(why)
+		by.open({ against = against, is_draft = program.is_draft(mine.address), follow_link = follow_link and function(address) follow_link(mine.address, address, say) end or nil, color_dialog = program.color_dialog, pick_color = program.pick_color, ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, w = at.w, h = at.h } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:get_timer_queue(), click = click, press = function(input) return press(input, false, { x = nil, y = nil, is_button_pressed = false, control_id = nil }) end, refuse = function(why)
 			refused = why
 			noted:record_change("refused")
 		end, drag_of = function(input, among)

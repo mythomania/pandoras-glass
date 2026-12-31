@@ -44,7 +44,7 @@ function M.open(o, asked)
 	local function finish() over(false) end
 	local kept = keeping.new(nil)
 	local wanted, now_ms = asked.field, o.now_ms
-	local field = wanted and now_ms and kept:field("answer", { password = wanted.is_password, now_ms = now_ms }) or nil
+	local field = wanted and now_ms and kept:get_text_field("answer", { password = wanted.is_password, now_ms = now_ms }) or nil
 	-- Typing goes there from the start.
 	if field then field:ask() end
 	local function agree()

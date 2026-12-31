@@ -134,7 +134,7 @@ local M = {}
 --:   min_h = Optional(Number), bare = Optional(Boolean),
 --:   wrap_in_border = Optional(Function({ elements.Element, Boolean, Boolean }, { elements.Element })),
 --:   get_blur_corner_radius_px = Optional(Function({ Boolean, Boolean }, { Optional(Number) })), floats = Optional(Boolean),
---:   menu = Optional(Menu), passing = Optional(DataTransferCallbacks), title = String, person = elements.Person, ui_state = keeping.Kept,
+--:   menu = Optional(Menu), passing = Optional(DataTransferCallbacks), title = String, person = elements.Person, ui_state = keeping.UiState,
 --:   root = Function({ String }, { elements.Element }),
 --:   frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}),
 --:   on_events_handled = Optional(Function({}, {})), on_closed = Function({ Optional(String) }, {}), log = Function({ String }, {}),

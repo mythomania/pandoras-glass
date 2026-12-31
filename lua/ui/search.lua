@@ -41,7 +41,7 @@ local LOOK = looks.sheet({ search = { layout = { discriminator = "across", gap_r
 local CHECKS = { { id = "case", text = "Match case" }, { id = "word", text = "Whole words" }, { id = "pattern", text = "Regular expression" } }
 
 function M.new(kept)
-	--: is(kept, keeping.Kept)
+	--: is(kept, keeping.UiState)
 	--: returns(Search)
 	local self = setmetatable({ kept = kept, changes = changes.new(), name = "", searched = nil, back = nil, mode = "find", returns = nil, said = "" }, Search)
 	--: is(self.searched, Optional(Searched)); is(self.back, Optional(String)); is(self.returns, Optional(Function({}, {})))
@@ -60,13 +60,13 @@ local function field_of(self)
 		end
 	end }
 	--: is(options, fields.Options)
-	return self.kept:field("\0search", options)
+	return self.kept:get_text_field("\0search", options)
 end
 
 local function replacement_of(self)
 	--: is(self, Search)
 	local options = { now_ms = clock } --: is(options, fields.Options)
-	return self.kept:field("\0replace", options)
+	return self.kept:get_text_field("\0replace", options)
 end
 
 local function line_of(self)
@@ -75,7 +75,7 @@ local function line_of(self)
 		local editing = self.searched and self.searched.editing
 		if editing and self.mode == "line" and text() ~= "" then editing.go_to_line(text()) end
 	end } --: is(options, fields.Options)
-	return self.kept:field("\0line", options)
+	return self.kept:get_text_field("\0line", options)
 end
 
 function Search:open(name, searched, mode)
@@ -85,7 +85,7 @@ function Search:open(name, searched, mode)
 	local wanted = editing and mode or "find"
 	self.name, self.mode, self.said = name, wanted, ""
 	if before ~= searched then
-		if before then before.set_search_text("") else self.back = self.kept:state().focused_path end
+		if before then before.set_search_text("") else self.back = self.kept:get_interaction_state().focused_path end
 		self.searched = searched
 	end
 	self.changes:record_change("")
@@ -116,7 +116,7 @@ function Search:close()
 	self.searched, self.returns = nil, nil
 	searched.set_search_text("")
 	local back = self.back
-	if back then self.kept:state():ask(back) end
+	if back then self.kept:get_interaction_state():request_focus(back) end
 	self.changes:record_change("")
 end
 

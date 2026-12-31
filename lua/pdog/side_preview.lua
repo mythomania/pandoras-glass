@@ -86,7 +86,7 @@ local EMPTY = { discriminator = "group", arrange = FULL, children = {} } --: is(
 return function(o)
 	--: is(o, presentations.SidePreviewContext)
 	local options, side, noted = o.main_window_options, o.preview_panel, changes.new()
-	local all_timers = options.ui_state:timers()
+	local all_timers = options.ui_state:get_timer_queue()
 	local dragged = nil --: is(dragged, Optional(Number))
 	-- currents: those that are shown, in the order of what is chosen. currents_at: their addresses, each followed by a line break.
 	local currents, currents_at = {}, "" --: is(currents, List(Current))

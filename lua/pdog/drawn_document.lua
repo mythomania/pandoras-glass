@@ -237,7 +237,7 @@ return function(o)
 			for i, one in ipairs(viewing:headings()) do out[i] = { level = one.level, name = one.name, id = one.id } end
 			return out
 		end, go = function(id) part:scroll_to_element_id(id) end, place = function(told)
-			local at, now = around.kept:get_scroll_position(kept_place).key, document
+			local at, now = around.kept:get_scroll_position(kept_place).item_key, document
 			local block = viewing:block_at(at or viewing:keys()[1] or "")
 			local find = now and now.find_in_source
 			if not block or not find or block.text == "" then return end

@@ -128,7 +128,7 @@ function T.a_wheel_with_ctrl_and_shift()
 	local comp = support.compositor.new({ globals = { wl_seat = 8 } })
 	local kept, picture = keeping.new(nil), { pixels = support.memory.UInt32s(1), width = 1, height = 1 }
 	--: is(picture, pixel_images.PixelImage)
-	local plane = kept:plane("map")
+	local plane = kept:get_plane_view("map")
 	local model = { area = function() return "" end, give = function() end, list = plane_page.list(kept), plane = plane, turned = function() return 0 end, turn = function() end, w = 1200, h = 1800 }
 	--: is(model, plane_page.Model)
 	local function wheel(axis, steps)
@@ -147,11 +147,11 @@ function T.a_wheel_with_ctrl_and_shift()
 	local before, place = 0, kept:get_scroll_position("/map/all")
 	local function x()
 		--: returns(Number)
-		return place:get_scroll_anchor().x or 0
+		return place:get_scroll_anchor().horizontal_offset_px or 0
 	end
 	local function y()
 		--: returns(Number)
-		return place:get_scroll_anchor().offset
+		return place:get_scroll_anchor().item_offset_px
 	end
 	local was_x, was_y = 0, 0
 	local steps = {
@@ -217,11 +217,11 @@ end
 function T.who_has_the_focus_when_a_window_opens()
 	--: returns()
 	local function focus(prepare, opens)
-		--: is(prepare, Function({ keeping.Kept, planes.Plane }, {}))
+		--: is(prepare, Function({ keeping.UiState, planes.Plane }, {}))
 		--: is(opens, Boolean)
 		--: returns(String)
 		local kept = keeping.new(nil)
-		local plane, list, clock = kept:plane("map"), plane_page.list(kept), { now = 0 }
+		local plane, list, clock = kept:get_plane_view("map"), plane_page.list(kept), { now = 0 }
 		--: is(clock, trials.Clock)
 		local model = { area = function() return "" end, give = function() end, list = list, plane = plane, turned = function() return 0 end, turn = function() end, w = 1200, h = 1800 }
 		--: is(model, plane_page.Model)
@@ -239,13 +239,13 @@ function T.who_has_the_focus_when_a_window_opens()
 	assert(focus(nothing, true) == "/map/all", focus(nothing, true))
 	assert(focus(nothing, false) == "nobody", "a browser gives it to nobody")
 	local function before(kept)
-		--: is(kept, keeping.Kept)
+		--: is(kept, keeping.UiState)
 		--: returns()
 		kept:set_focus("/actions/whole", false)
 	end
 	assert(focus(before, true) == "/actions/whole", "as it was")
 	local function asks(kept, plane)
-		--: is(kept, keeping.Kept)
+		--: is(kept, keeping.UiState)
 		--: is(plane, planes.Plane)
 		--: returns()
 		before(kept)

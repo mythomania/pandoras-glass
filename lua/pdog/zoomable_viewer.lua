@@ -28,7 +28,7 @@ local M = {}
 function M.new(around, id, fill_behind)
 	--: is(around, way.ViewerContext); is(id, String); is(fill_behind, Optional(FillBehind))
 	--: returns(OnPlane)
-	local plane = around.kept:plane("picture")
+	local plane = around.kept:get_plane_view("picture")
 	if plane.fits == "whole" then plane:fit("all") end
 	plane:grows_with(around.frame)
 	local background, wanted = nil, nil --: is(background, Optional(fillings.BackgroundImage)); is(wanted, Optional(seens.Background))

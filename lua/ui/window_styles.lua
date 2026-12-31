@@ -30,7 +30,7 @@ local M = {}
 local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, math.rad
 
 --: Options = {
---:   person = elements.Person, state = states.State, pictures = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })),
+--:   person = elements.Person, state = states.InteractionState, pictures = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })),
 --: }
 
 -- What is passed on to what is inside.
@@ -46,7 +46,7 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 -- see to it by itself, and nothing is described anew when the pointer moves.
 --: Condition = { when = looks.ConditionalStyle, fluid = Boolean }
 -- names: of the rules of what is in it. more: what else its place depends on. bar: of what scrolls; size: of what scrolls both ways (Across).
---: Box = { names = List(String), more = String, bar = Optional(bars.Bar), size = Optional(Size), arrange = elements.LayoutManager }
+--: Box = { names = List(String), more = String, bar = Optional(bars.ScrollBarState), size = Optional(Size), arrange = elements.LayoutManager }
 -- A rule with the conditions that are met. boxes: its arrangements, one for each row of names. bare: how wide it is with nothing in
 -- it, logical pixels; least: how narrow it can be, if it says so.
 --: Now = {
@@ -87,7 +87,7 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 --: Across = { thumb = elements.Element, size = Size, lies_over = Optional(Boolean) }
 --: Scrolled = {
 --:   across = Optional(Across), below = Optional(elements.Element), key = Optional(String), is = Optional(controls.ControlProperties),
---:   view = elements.Element, bar = bars.Bar, thumb = elements.Element, one = Optional(Boolean), own = Optional(List(Number)),
+--:   view = elements.Element, bar = bars.ScrollBarState, thumb = elements.Element, one = Optional(Boolean), own = Optional(List(Number)),
 --:   most = Optional(Number), high = Optional(Number), over = Optional(elements.Element), sides = Boolean, within = Optional(Boolean),
 --:   above = Optional(elements.Above), ring = Optional(Boolean), alone = Optional(Boolean),
 --: }
@@ -332,7 +332,7 @@ end
 -- a desktop. children: the plate if there is one, the view, the bar, what is in front.
 local function around_view(rule, bar, o, d)
 	--: is(rule, looks.Rule)
-	--: is(bar, bars.Bar)
+	--: is(bar, bars.ScrollBarState)
 	--: is(o, Shape)
 	--: is(d, Scrolled)
 	--: returns(elements.LayoutManager)
@@ -363,10 +363,10 @@ local function around_view(rule, bar, o, d)
 				--: returns(Boolean)
 				local _, high_ = view:measure(with_bar and inside - BAR or inside, limit)
 				h = high_
-				return bar.to - bar.from < 1 and inside > BAR
+				return bar.visible_end - bar.visible_start < 1 and inside > BAR
 			end
 			-- First as it was the last time: in another width a text has another height, and a view at its end would be scrolled to the end of that.
-			local before_ = bar.to - bar.from < 1 and inside > BAR
+			local before_ = bar.visible_end - bar.visible_start < 1 and inside > BAR
 			local scrolls = tries(before_)
 			if scrolls ~= before_ then
 				local still = tries(scrolls)
@@ -942,10 +942,10 @@ function M.new(o)
 		--: returns(Boolean)
 		if w.is_selected_or_checked and not on.chosen or w.open and not on.open or w.is_disabled and not on.off or w.state and not has(on.states, w.state) then return false end
 		if not pointer then return true end
-		if w.hovered and not state:hovered(on.path) or w.pressed and not state:pressed(on.path) then return false end
+		if w.hovered and not state:is_hovered(on.path) or w.pressed and not state:is_pressed(on.path) then return false end
 		if not w.active then return true end
 		if HOLDS[on.kind] then return state:has_focus_within(on.path) end
-		local active, by_key = state:active(on.path)
+		local active, by_key = state:is_focused(on.path)
 		return active and (by_key or ALWAYS[on.kind] == true)
 	end
 	local function so(w, near, pointer)
@@ -953,7 +953,7 @@ function M.new(o)
 		--: is(near, Near)
 		--: is(pointer, Boolean)
 		--: returns(Boolean)
-		if w.page_width_below_rem and not state:below(w.page_width_below_rem * em) or w.above and state:below(w.above * em) or w.dark and not person.dark
+		if w.page_width_below_rem and not state:is_narrower_than(w.page_width_below_rem * em) or w.above and state:is_narrower_than(w.above * em) or w.dark and not person.dark
 			or w.still and not person.prefers_reduced_motion or w.no_hover and not person.no_hover then return false end
 		if not w.ancestor_style_name then return so_of(w, near, pointer) end
 		local above, met = near.above, false
@@ -990,7 +990,7 @@ function M.new(o)
 		--: is(now, Now)
 		--: is(names, List(String))
 		--: is(more, String)
-		--: is(bar, Optional(bars.Bar))
+		--: is(bar, Optional(bars.ScrollBarState))
 		--: is(make, Function({}, { elements.LayoutManager }))
 		--: is(size, Optional(Size))
 		--: returns(elements.LayoutManager)

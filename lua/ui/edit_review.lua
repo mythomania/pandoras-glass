@@ -40,7 +40,7 @@ local M = {}
 local MOST, MOST_BEFORE = 200, 60
 
 --: Options = {
---:   set = edit_set.EditSet, now_ms = Function({}, { Number }), ui_state = keeping.Kept, name = Function({ String }, { String }),
+--:   set = edit_set.EditSet, now_ms = Function({}, { Number }), ui_state = keeping.UiState, name = Function({ String }, { String }),
 --:   colors = Function({ Number, Function({}, { String }) }, { Optional(colorers.HighlightingSession) }),
 --:   code = Function({ Number }, { Optional(fields.Code) }), proposes = Optional(Boolean), open = Optional(Function({ Number }, {})),
 --: }
@@ -123,7 +123,7 @@ function M.new(o)
 	}
 	--: is(source, controls.Source)
 	local list = nil --: is(list, Optional(lists.ListBox))
-	list = lists.new({ name = o.set.title, source = source, source_queries = o.ui_state:get_item_queries():create_queries_for_source(source), choice = choice, open = function(open)
+	list = lists.new({ name = o.set.title, source = source, source_queries = o.ui_state:get_item_query_queue():create_queries_for_source(source), choice = choice, open = function(open)
 		for _, key in ipairs(open) do
 			local row = self.rows[key]
 			local entry, open_one = row and row.entry, o.open
@@ -177,7 +177,7 @@ function Review:follow()
 	if not reader then return end
 	changes.track_reads(reader, function()
 		choice.changes:read("active")
-		active = choice.active
+		active = choice.active_key
 	end)
 	if active and active ~= self.previewed then
 		self.previewed = active
@@ -231,14 +231,14 @@ function Review:propose(so)
 	self.proposes = so
 	-- The preview is made anew, as it's another kind of text.
 	self:close()
-	self:preview(self.choice.active)
+	self:preview(self.choice.active_key)
 	self.noted:record_change("proposes")
 end
 
 function Review:active()
 	--: returns(Optional(Number))
 	self.choice.changes:read("active")
-	local active = self.choice.active
+	local active = self.choice.active_key
 	local row = active and self.rows[active]
 	return row and row.entry
 end
@@ -291,8 +291,8 @@ function Review:show(key)
 	--: returns()
 	if not key or not self.rows[key] then return end
 	self.previewed = nil
-	self.choice:choose({ key })
-	self.choice:activate(key)
+	self.choice:set_selected_keys({ key })
+	self.choice:set_active_key(key)
 end
 
 -- Shows the text of this row, or the one that is shown already, with the entries that are chosen.

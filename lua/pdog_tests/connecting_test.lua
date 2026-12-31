@@ -89,7 +89,7 @@ local function start(origin)
 		get_content = function() return nil end, create_shared_objects = function() return none end, page_build_id = "1" }) or error("nothing is handed out", 0)
 	local kept, person = keeping.new(nil), persons.new(support.style(16).fonts, 1, false)
 	local view = connecting.new({ hosted_site = handing, access_description = "Whoever is connected can see and change your songs.", copy_to_clipboard = function(text) copied[#copied + 1] = text end,
-		timers = kept:timers(), memory = support.memory })
+		timers = kept:get_timer_queue(), memory = support.memory })
 	local look = looks.sheet({ page = { layout = { discriminator = "down", gap_rem = 0.5 } }, scan = { layout = { discriminator = "down", gap_rem = 0.5 } }, device = { layout = { discriminator = "across", gap_rem = 0.5 } } })
 	local function page()
 		local group = { discriminator = "group", key = "all", children = view:create_elements(look) }

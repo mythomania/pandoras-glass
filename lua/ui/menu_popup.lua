@@ -136,7 +136,7 @@ end
 
 function Popped:is_drawn() return self.gone or not (self.ui.hub.stale and self.popup:can_draw_frame()) end
 
-function Popped:next_ms() return self.kept:timers():run(self.now_ms()) end
+function Popped:next_ms() return self.kept:get_timer_queue():run_due_timers(self.now_ms()) end
 
 function Popped:close()
 	self.ui:close()

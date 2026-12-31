@@ -41,7 +41,7 @@ local DESTRUCTIVE = { "destructive" } --: is(DESTRUCTIVE, List(String))
 --: Options = {
 --:   key_button = Optional(Function({ Item }, { Optional(Function({}, {})) })), add_key = Optional(String),
 --:   hint = Optional(Function({ Item }, { Optional(String) })), get_details_override = Optional(Function({ Item }, { Optional(String) })),
---:   ui_state = keeping.Kept, now_ms = Function({}, { Number }), label = String, get_style_sheet = Function({}, { looks.Sheet }),
+--:   ui_state = keeping.UiState, now_ms = Function({}, { Number }), label = String, get_style_sheet = Function({}, { looks.Sheet }),
 --:   blank = pixel_images.PixelImage, help = String, get_no_results_message = Function({ String }, { String }),
 --:   status = Optional(Function({}, { Optional(String) })), ask = SearchFunction, close = Function({}, {}),
 --:   tokens = Optional(Function({ String }, { List(editors.Token) })),
@@ -88,10 +88,10 @@ function M.new(o)
 		local item = item_of(key)
 		return item and item.label or key
 	end } --: is(source, controls.Source)
-	local choice = kept:choice("all")
+	local choice = kept:get_list_selection("all")
 	local function active()
 		--: returns(Optional(Item))
-		return item_of(choice.active) or order[1]
+		return item_of(choice.active_key) or order[1]
 	end
 	local function pick(item)
 		--: is(item, Optional(Item))
@@ -110,7 +110,7 @@ function M.new(o)
 		run(where)
 		return true
 	end
-	local list = lists.new({ name = o.label, source = source, source_queries = kept:get_item_queries():create_queries_for_source(source), choice = choice, opens_at_once = true, open = function(keys) pick(item_of(keys[1])) end })
+	local list = lists.new({ name = o.label, source = source, source_queries = kept:get_item_query_queue():create_queries_for_source(source), choice = choice, opens_at_once = true, open = function(keys) pick(item_of(keys[1])) end })
 	local function stop()
 		token = token + 1
 		local before = running
@@ -150,7 +150,7 @@ function M.new(o)
 				for i = math.min(at, known_at or at), #order do by_key[(order[i] or item).key] = i end
 			end
 			local first = order[1]
-			if first and not has_moved then choice:select_only({ first.key }) end
+			if first and not has_moved then choice:set_selected_keys_and_activate_first({ first.key }) end
 			noted:record_change("all")
 			-- With none yet, an Enter still waits.
 			is_current = #order > 0
@@ -164,7 +164,7 @@ function M.new(o)
 			local others = waiting
 			others[#others + 1] = run
 			if timer then return end
-			timer = kept:timers():schedule_after(PAUSE, function()
+			timer = kept:get_timer_queue():schedule_after(PAUSE, function()
 				timer, waiting = nil, {}
 				for _, one in ipairs(others) do if mine == token then one() end end
 			end)
@@ -172,9 +172,9 @@ function M.new(o)
 		if mine == token then running = new end
 	end
 	local own = nil --: is(own, Optional(fields.Field))
-	local field = kept:field("words", { now_ms = o.now_ms, on_text_changed = function(text)
+	local field = kept:get_text_field("words", { now_ms = o.now_ms, on_text_changed = function(text)
 		local before = timer
-		if before then kept:timers():cancel_timer(before) end
+		if before then kept:get_timer_queue():cancel_timer(before) end
 		timer, waiting = nil, {}
 		is_current, is_run = false, false
 		ask(text(), true)
@@ -187,10 +187,10 @@ function M.new(o)
 		--: is(by, Number)
 		--: returns()
 		if #order == 0 then return end
-		local at = by_key[choice.active or ""] or 0
+		local at = by_key[choice.active_key or ""] or 0
 		local item = order[(at - 1 + by) % #order + 1]
 		has_moved = true
-		if item then choice:select_only({ item.key }) end
+		if item then choice:set_selected_keys_and_activate_first({ item.key }) end
 	end
 	local function small_of(key)
 		--: is(key, String)

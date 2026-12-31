@@ -22,7 +22,7 @@ local way = require("pdog.viewer")
 local M = {}
 
 -- own_scale: the one that the person has chosen; nil: as wide as the window.
---: Shown = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), has_fixed_size = Optional(Boolean), changes = changes.Changes, ask = Method({}, {}), zoom = Method({ Optional(Number) }, {}), own_scale = Optional(Number), set_scale = Method({ Optional(Number) }, {}),
+--: Shown = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.ScrollBarState, searched = Optional(searching.Searched), has_fixed_size = Optional(Boolean), changes = changes.Changes, ask = Method({}, {}), zoom = Method({ Optional(Number) }, {}), own_scale = Optional(Number), set_scale = Method({ Optional(Number) }, {}),
 --:     page = Method({}, { Number }), go = Method({ Number, Number }, {}), follow_target = Method({ pdfs.Target }, {}), close = Method({}, {}) }
 --: extends(Shown, shown.DocumentView)
 --: Opened = { document = pdfs.Document, shown = Shown }
@@ -126,7 +126,7 @@ function M.new(opener)
 				say("fetching", "Downloading…")
 				button("stop", "Cancel", opener.stop)
 			elseif needs_password then
-				local field = around.kept:field("pdf password", { password = true, now_ms = around.now_ms })
+				local field = around.kept:get_text_field("pdf password", { password = true, now_ms = around.now_ms })
 				local function try()
 					local password = field:text()
 					-- If it's wrong, the next one replaces it.

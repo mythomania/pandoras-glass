@@ -145,7 +145,7 @@ function M.new(dependencies)
 		--: is(context, way.ViewerContext); is(folder_address, String); is(show_files_action, String); is(callback, Function({ Optional(way.View) }, {}))
 		--: returns()
 		local change_log, is_closed, load_count = changes.new(), false, 0
-		local plane = context.kept:plane("keyboard")
+		local plane = context.kept:get_plane_view("keyboard")
 		local pack, open_error_message, icon = nil, nil, nil --: is(pack, Optional(mechvibes_pack.KeySoundPack)); is(open_error_message, Optional(String)); is(icon, Optional(pixel_images.PixelImage))
 		local decoded_pack, player = nil, nil --: is(decoded_pack, Optional(decoded_sounds.DecodedSounds)); is(player, Optional(typed_sounds.KeySoundPlayer))
 		local drawn_keys, plane_height = {}, 0 --: is(drawn_keys, List(DrawnKey))
@@ -380,7 +380,7 @@ function M.new(dependencies)
 					-- This platform reports no key releases.
 					if player then player.release_keys_silently() end
 				end
-				local focused_element = context.kept:focus()
+				local focused_element = context.kept:get_focus()
 				return not (focused_element and focused_element.path:find("files", 1, true) and (key_name == "enter" or key_name == "space"))
 			end, close = function(close_callback)
 				if not is_closed then

@@ -49,7 +49,7 @@ local UNANSWERED_MS = 300
 --: Pointer = Function({ String, Number, Number, windows.WindowEvent }, { Boolean })
 --: Options = {
 --:   backdrop = Function({}, { List(kinds.Effect) }), copy_text = Function({ String, String }, {}), win = windows.Window,
---:   person = elements.Person, now_ms = Function({}, { Number }), ui_state = keeping.Kept,
+--:   person = elements.Person, now_ms = Function({}, { Number }), ui_state = keeping.UiState,
 --:   root = Function({ String }, { elements.Element }), placement = AttachedPopupPlacement, cursor = Function({ String }, {}),
 --:   pointer = Optional(Pointer),
 --: }

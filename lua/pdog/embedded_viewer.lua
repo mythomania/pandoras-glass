@@ -61,7 +61,7 @@ function M.new(o)
 		if is_over then return nil, "it isn't wanted any more" end
 		local view = options.view
 		local new = elements.create_part(key, shown.new({ person = options.person or o.person, ui_state = options.ui_state, page = options.page, find_large_image = view.find_large_image, pictures = view.pictures, documents = view.documents }))
-		local own = options.ui_state:guest(o.is_quiet)
+		local own = options.ui_state:create_nested_ui_context(o.is_quiet)
 		new.guest = own
 		given, guest, element = options, own, new
 		noted:record_change("element")

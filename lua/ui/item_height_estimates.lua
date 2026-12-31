@@ -11,78 +11,78 @@ local M = {}
 
 local floor, max, min = math.floor, math.max, math.min
 
-local Heights = {}
-Heights.__index = Heights
+local ItemHeightEstimates = {}
+ItemHeightEstimates.__index = ItemHeightEstimates
 
 -- at: the height of each known item by its index. sums, knowns: the heights and how many are known, summed over ranges of indexes so that the sum up to any index takes few steps
 -- (a binary indexed tree; what isn't there is 0). logs, n: the sum of the logarithms of the known heights, and how many there are.
 function M.new()
-	return setmetatable({ count = 0, at = {}, sums = {}, knowns = {}, logs = 0, n = 0 }, Heights)
+	return setmetatable({ item_count = 0, heights_by_index = {}, height_sums = {}, known_counts = {}, log_height_sum = 0, known_count = 0 }, ItemHeightEstimates)
 end
 
 -- Less than a pixel counts as one: the logarithm of nothing is no number.
-local function log_of(high)
-	--: is(high, Number)
+local function log_height(height)
+	--: is(height, Number)
 	--: returns(Number)
-	return math.log(max(1, high))
+	return math.log(max(1, height))
 end
 
 -- The largest power of two that divides i: the range of indexes that ends at i is this long.
-local function range_at(i)
-	--: is(i, Number)
+local function tree_range_length(index)
+	--: is(index, Number)
 	--: returns(Number)
-	local size = 1
-	while i % (size * 2) == 0 do size = size * 2 end
-	return size
+	local length = 1
+	while index % (length * 2) == 0 do length = length * 2 end
+	return length
 end
 
-function Heights:note(count, i, high)
-	--: is(count, Number)
-	--: is(i, Number)
-	--: is(high, Number)
+function ItemHeightEstimates:set_item_height(item_count, index, height)
+	--: is(item_count, Number)
+	--: is(index, Number)
+	--: is(height, Number)
 	--: returns()
-	if count ~= self.count then self.count, self.at, self.sums, self.knowns, self.logs, self.n = count, {}, {}, {}, 0, 0 end
-	local before = self.at[i]
-	if before == high then return end
-	local more = high - (before or 0)
-	self.at[i], self.logs = high, self.logs + log_of(high) - (before and log_of(before) or 0)
-	if not before then self.n = self.n + 1 end
-	local sums, knowns, j = self.sums, self.knowns, i
-	while j <= count do
-		sums[j] = (sums[j] or 0) + more
-		if not before then knowns[j] = (knowns[j] or 0) + 1 end
-		j = j + range_at(j)
+	if item_count ~= self.item_count then self.item_count, self.heights_by_index, self.height_sums, self.known_counts, self.log_height_sum, self.known_count = item_count, {}, {}, {}, 0, 0 end
+	local previous_height = self.heights_by_index[index]
+	if previous_height == height then return end
+	local height_delta = height - (previous_height or 0)
+	self.heights_by_index[index], self.log_height_sum = height, self.log_height_sum + log_height(height) - (previous_height and log_height(previous_height) or 0)
+	if not previous_height then self.known_count = self.known_count + 1 end
+	local height_sums, known_counts, tree_index = self.height_sums, self.known_counts, index
+	while tree_index <= item_count do
+		height_sums[tree_index] = (height_sums[tree_index] or 0) + height_delta
+		if not previous_height then known_counts[tree_index] = (known_counts[tree_index] or 0) + 1 end
+		tree_index = tree_index + tree_range_length(tree_index)
 	end
 end
 
-function Heights:before(i)
-	--: is(i, Number)
+function ItemHeightEstimates:estimate_height_before(index)
+	--: is(index, Number)
 	--: returns(Optional(Number))
-	if self.n == 0 then return nil end
-	local sums, knowns, sum, known, j = self.sums, self.knowns, 0, 0, min(i - 1, self.count)
-	while j > 0 do
-		sum, known = sum + (sums[j] or 0), known + (knowns[j] or 0)
-		j = j - range_at(j)
+	if self.known_count == 0 then return nil end
+	local height_sums, known_counts, height_sum, known_count, tree_index = self.height_sums, self.known_counts, 0, 0, min(index - 1, self.item_count)
+	while tree_index > 0 do
+		height_sum, known_count = height_sum + (height_sums[tree_index] or 0), known_count + (known_counts[tree_index] or 0)
+		tree_index = tree_index - tree_range_length(tree_index)
 	end
-	return sum + (max(0, min(i - 1, self.count)) - known) * math.exp(self.logs / self.n)
+	return height_sum + (max(0, min(index - 1, self.item_count)) - known_count) * math.exp(self.log_height_sum / self.known_count)
 end
 
-function Heights:whole()
-	return self:before(self.count + 1)
+function ItemHeightEstimates:estimate_total_height()
+	return self:estimate_height_before(self.item_count + 1)
 end
 
-function Heights:index_at(far)
-	--: is(far, Number)
-	if self.n == 0 or self.count == 0 then return nil, nil end
+function ItemHeightEstimates:find_item_at_height(distance)
+	--: is(distance, Number)
+	if self.known_count == 0 or self.item_count == 0 then return nil, nil end
 	-- before(i) never falls as i grows.
-	local low, high = 1, self.count
+	local low, high = 1, self.item_count
 	while low < high do
 		local middle = floor((low + high + 1) / 2)
-		if (self:before(middle) or 0) <= far then low = middle else high = middle - 1 end
+		if (self:estimate_height_before(middle) or 0) <= distance then low = middle else high = middle - 1 end
 	end
-	return low, max(0, far - (self:before(low) or 0))
+	return low, max(0, distance - (self:estimate_height_before(low) or 0))
 end
 
-M.Heights = Heights
+M.Heights = ItemHeightEstimates
 
 return M

@@ -21,7 +21,7 @@ local M = {}
 
 --: local Element = browsers.Element
 --: local Thing = things.PageElement
---: Options = { browser = browsers.Window, matcher = matching.Matcher, root = Element, signal = browsers.AbortSignal, asking = asking.Asking, timers = timers.Timers, page = Function({}, { things.Page }), options = markup.MarkupOptions, is_busy = Function({}, { Boolean }), settle = Function({}, {}), other = Optional(Function({ Number, Number }, {})) }
+--: Options = { browser = browsers.Window, matcher = matching.Matcher, root = Element, signal = browsers.AbortSignal, asking = asking.ItemQueryQueue, timers = timers.TimerQueue, page = Function({}, { things.Page }), options = markup.MarkupOptions, is_busy = Function({}, { Boolean }), settle = Function({}, {}), other = Optional(Function({ Number, Number }, {})) }
 --: Opened = { menu = menus.Menu, owner = Thing }
 --: Menus = { update = Function({}, {}), is_any = Function({}, { Boolean }), is_open = Function({}, { Boolean }), menu_at = Function({ Element }, { Optional(menus.Menu) }), item_at = Function({ Optional(browsers.EventTarget) }, { Optional(controls.ControlProperties) }), open = Function({ Thing, String, String, Optional(Number), Optional(Number) }, {}),
 --:   button_key = Function({ Thing, String, String, controls.Key }, { Boolean }), left_from = Function({ Optional(Element) }, { Optional(String) }), pressed = Function({ browsers.PointerEvent }, { Boolean }), is_held = Function({}, { Boolean }) }
@@ -199,7 +199,7 @@ function M.new(o)
 				local all, id, before = from.table, from.id, from.id_prefix
 				local list, whole = all.list, node.closest("table")
 				if list and all.menu then
-					return { node = node, choose = function() if not list.list_options.choice:is_key_selected(id) then list.list_options.choice:select_only({ id }) end end, open = function() open(all, whole and whole.id or "", before, x, y) end }
+					return { node = node, choose = function() if not list.list_options.choice:is_key_selected(id) then list.list_options.choice:set_selected_keys_and_activate_first({ id }) end end, open = function() open(all, whole and whole.id or "", before, x, y) end }
 				end
 			elseif from.discriminator == "thing" then
 				local thing, before = from.page_element, from.id_prefix --: is(thing, Thing)

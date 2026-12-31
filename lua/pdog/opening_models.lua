@@ -60,7 +60,7 @@ return function(o)
 		local path = o.path_of(around.get_address()) or around.get_address()
 		o.opening.open(file_of(around.resource_client, around.types, around.get_address(), around.viewed_part), false, function(model, why)
 			if not model then return told(nil, why or "Can't read this model.") end
-			local frames, frame, noted, timers = {}, 0, changes.new(), around.kept:timers() --: is(frames, List(pixel_images.PixelImage))
+			local frames, frame, noted, timers = {}, 0, changes.new(), around.kept:get_timer_queue() --: is(frames, List(pixel_images.PixelImage))
 			local function show(done)
 				--: is(done, Function({ Optional(model_way.ModelRenderer), Optional(String) }, {}))
 				--: returns()

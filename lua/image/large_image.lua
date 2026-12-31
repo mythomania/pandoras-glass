@@ -110,7 +110,7 @@ end
 -- tiles.
 function M.create_view(image_source, timer_queue)
 	--: is(image_source, ImageSource)
-	--: is(timer_queue, timers.Timers)
+	--: is(timer_queue, timers.TimerQueue)
 	--: returns(LargeImageView)
 	local uncropped_source, crop_rectangle, crop_origin = image_source, { x = 0, y = 0, width = image_source.width, height = image_source.height }, crop_origins[image_source]
 	--: is(crop_rectangle, image_orientation.ImageRectangle)

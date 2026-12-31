@@ -26,7 +26,7 @@ local way = require("pdog.viewer")
 local M = {}
 
 --: local Json = json.Json
---: FontPreview = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), has_fixed_size = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), get_error_message = Method({}, { Optional(String) }) }
+--: FontPreview = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.ScrollBarState, searched = Optional(searching.Searched), has_fixed_size = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), get_error_message = Method({}, { Optional(String) }) }
 --: extends(FontPreview, shown.DocumentView)
 --: Hears = { set_axis = Function({ String, Number }, {}) }
 --: Opened = {
@@ -111,7 +111,7 @@ function M.new(opener, installing)
 			changed()
 		end
 
-		local field = around.kept:field("sample", { now_ms = around.now_ms, on_text_changed = function(read)
+		local field = around.kept:get_text_field("sample", { now_ms = around.now_ms, on_text_changed = function(read)
 			local now = opened
 			if now then now.font_preview:set_text(read()) end
 		end })

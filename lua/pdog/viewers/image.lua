@@ -52,7 +52,7 @@ local way = require("pdog.viewer")
 --: Replace = Function({ Function({ Optional(Replace), String }, {}) }, {})
 --: New = { content = way.Content, read = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_png = Boolean, format = Optional(String), data_loss_message = Optional(String), replace = Optional(Replace) }
 -- problem: what of the file isn't shown as it is meant, a sentence, or nil. shows_preview: it's only a small preview of the image, so `problem` stays in sight
---: OpenedImage = { shows_preview = Optional(Boolean), problem = Optional(String), width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), formats = Function({}, { List(String) }), start_display = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), fill = Function({ Optional(Part), List(boards.Item), String, Boolean, timers.Timers }, { fillings.BackgroundImage }), reload = Function({ way.ViewerContext, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.ImageFormatOptions), List(boards.Item), Number, Function({ Optional(New), Optional(String) }, {}) }, {}), create_copy_without_metadata = Optional(Function({ Optional(Part), List(boards.Item), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
+--: OpenedImage = { shows_preview = Optional(Boolean), problem = Optional(String), width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), formats = Function({}, { List(String) }), start_display = Function({ Optional(Part), timers.TimerQueue, Function({}, {}) }, { Showing }), fill = Function({ Optional(Part), List(boards.Item), String, Boolean, timers.TimerQueue }, { fillings.BackgroundImage }), reload = Function({ way.ViewerContext, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.ImageFormatOptions), List(boards.Item), Number, Function({ Optional(New), Optional(String) }, {}) }, {}), create_copy_without_metadata = Optional(Function({ Optional(Part), List(boards.Item), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
 --: Opener = { keeps_small = Optional(Function({ String, String }, { Boolean })), fill_behind = on_plane.FillBehind, open_viewed_image = Function({ way.ViewerContext, Function({ Optional(OpenedImage) }, {}) }, {}), of_content = Function({ String, Function({ Optional(OpenedImage) }, {}) }, {}), create_thumbnail = Optional(Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {})) }
 --: extends(drawings.DrawingTool, way.Tool)
 --: Draw = { palette = List(color_choosers.NamedColor), new_id = Function({}, { String }) }
@@ -149,7 +149,7 @@ return function(o)
 					--: returns()
 					local before = showing
 					part, solid_number = new, solid_number + 1
-					showing = picture.start_display(not is_cropping and is_cropped() and part or nil, kept:timers(), function() noted:record_change("") end)
+					showing = picture.start_display(not is_cropping and is_cropped() and part or nil, kept:get_timer_queue(), function() noted:record_change("") end)
 					if before then before.stop() end
 					if is_cropping then ask_area() end
 					noted:record_change("")
@@ -460,7 +460,7 @@ return function(o)
 					if last and last.picture ~= picture and filled then filled.release() end
 					if not last or last.picture ~= picture or last.part ~= part or last.shapes ~= shapes or last.is_mirrored ~= is_mirrored then
 						filled_with = { picture = picture, part = part, shapes = shapes, is_mirrored = is_mirrored }
-						local new = picture.fill(is_cropped() and part or nil, shapes, now, not is_changed() and nine_patch.is_nine_patch_file_name(around.resource.name), kept:timers())
+						local new = picture.fill(is_cropped() and part or nil, shapes, now, not is_changed() and nine_patch.is_nine_patch_file_name(around.resource.name), kept:get_timer_queue())
 						if coming then coming.release() end
 						coming = new
 					end

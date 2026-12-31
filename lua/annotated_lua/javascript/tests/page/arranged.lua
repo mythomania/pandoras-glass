@@ -116,10 +116,10 @@ function M.run(seed, count, line)
 
 		local from = roll(1000) / 1001
 		local start, size = bars.compute_thumb_extent(from, math.min(1, from + roll(50) / 100), roll(300), 20)
-		local place = places.new(roll(2) == 1 and { key = nil, index = roll(3), offset = roll(3) - 2 } or nil)
+		local place = places.new(roll(2) == 1 and { item_key = nil, item_index = roll(3), item_offset_px = roll(3) - 2 } or nil)
 		local at = place:get_scroll_anchor()
-		line(table.concat({ ("%d"):format(step), shown(w), shown(h), shown(start), shown(size), place:at_start() and "start" or "on the way",
-			shown(at.index), shown(at.offset), table.concat(said, " ") }, "|"))
+		line(table.concat({ ("%d"):format(step), shown(w), shown(h), shown(start), shown(size), place:is_at_start() and "start" or "on the way",
+			shown(at.item_index), shown(at.item_offset_px), table.concat(said, " ") }, "|"))
 	end
 end
 

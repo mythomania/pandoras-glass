@@ -633,7 +633,7 @@ lua/disks/disk_usage.lua DiskUsageEntry: key is_folder bytes files unknown small
 lua/disks/disk_usage.lua Node: name depth is_folder is_open bytes files unknown smaller_count smaller_bytes kept
 lua/disks/disk_usage.lua DiskUsageAccumulator: fail list_entries files bytes
 lua/disks/disk_usage.lua ListedItem: name is_folder bytes
-lua/disks/disk_usage.lua State: entries files bytes error_message
+lua/disks/disk_usage.lua State: entries files bytes error_message is_finished
 lua/disks/disk_usage.lua Within: key all at
 lua/disks/udisks.lua FileSystemSpace: size free available
 lua/disks/udisks.lua Options: event_loop bus user_id get_folder open_image
@@ -3300,7 +3300,7 @@ lua/image/metadata/in_jpeg.lua JpegSegment: marker data_position end_position
 lua/image/metadata/in_png.lua PngChunkPosition: chunk_type start_position byte_count
 lua/image/metadata/in_png.lua -: read_metadata remove_metadata
 lua/image/metadata/in_webp.lua WebpChunk: chunk_type start_position byte_count
-lua/image/metadata/interpreting.lua MetadataInterpretation: found_metadata pixel_metadata content_labels sections properties
+lua/image/metadata/interpreting.lua MetadataInterpretation: found_metadata pixel_metadata content_labels sections properties text_fields
 lua/image/metadata/interpreting.lua InterpretedMetadata: sections content_labels properties
 lua/image/metadata/image_metadata.lua ImageMetadata: container found_metadata pixel_metadata sections content_labels
 lua/image/metadata/image_metadata.lua ImageMetadataReaderOptions: memory open
@@ -4226,9 +4226,9 @@ lua/times/recurrence.lua RecurrenceRule: unit months weekdays hours minutes seco
 lua/times/time_zones.lua TimeZone: name
 lua/times/time_zones.lua TransitionRule: month nth weekday
 lua/times/time_zones.lua Observance: offset_seconds
-lua/ui/item_queries.lua Answers: step between all next among
-lua/ui/item_queries.lua Asked: step between all next among turn act
-lua/ui/item_queries.lua Now: step between all next among
+lua/ui/item_queries.lua ItemQueryFunctions: find_key_at_delta list_keys_between get_all_items find_next_by_name_prefix list_existing_keys
+lua/ui/item_queries.lua ItemQueries: find_key_at_delta list_keys_between get_all_items find_next_by_name_prefix list_existing_keys
+lua/ui/item_queries.lua ImmediateItemQueries: find_key_at_delta list_keys_between find_next_by_name_prefix list_existing_keys
 lua/ui/atspi.lua Role: number name
 lua/ui/atspi.lua Known: name value states children count
 lua/ui/atspi.lua Typed: id content caret anchor
@@ -4257,8 +4257,8 @@ lua/ui/input_bindings.lua Bound: by_id in_text
 lua/ui/buttons.lua Button: description is_destructive id label hint is_checked sign
 lua/ui/buttons.lua Options: label buttons person colors run on_hint_changed room fits
 lua/ui/choice.lua Many: name count
-lua/ui/choice.lua Some: keys many but
-lua/ui/choice.lua Saved: keys many but active from
+lua/ui/choice.lua SelectedItems: selected_keys many but
+lua/ui/choice.lua SavedListSelection: selected_keys many but active_key
 lua/ui/chooser.lua Choice: is_destructive color id label secondary_text is_checked sign hint
 lua/ui/chooser.lua Group: label discriminator choices
 lua/ui/chooser.lua Chooser: color id label is_kept clear field fill groups pick
@@ -4348,7 +4348,7 @@ lua/ui/grid.lua Cut: id area
 lua/ui/grid.lua Copied: text values
 lua/ui/grid.lua Answered: order conditions
 lua/ui/grid.lua Waits: part
-lua/ui/grid.lua Saved: top below
+lua/ui/grid.lua Saved: top below active_key
 lua/ui/grid.lua Moved: from
 lua/ui/grid_shown.lua Colors: background_color
 lua/ui/grid_shown.lua Small: size height_px corner_radius_px
@@ -4372,9 +4372,9 @@ lua/ui/input.lua Framing: path x y boxes has timer
 lua/ui/input.lua Painting: path so within rest x y was order stroke
 lua/ui/input.lua Gesture: how x y paths over count was at is_loose
 lua/ui/input.lua Row: path x y w h
-lua/ui/persistent_state.lua Focus: path is_focused_by_keyboard
-lua/ui/persistent_state.lua UiStateSnapshot: choices fields focus planes
-lua/ui/persistent_state.lua Store: planes waiting asking timers saved choices places fields focus states heard
+lua/ui/persistent_state.lua SavedFocus: path is_focused_by_keyboard
+lua/ui/persistent_state.lua SavedUiState: list_selections text_fields focus_by_scope plane_views scroll_positions
+lua/ui/persistent_state.lua UiStateStore: plane_views list_selections scroll_positions text_fields focus_by_scope
 lua/ui/layouts/wrapping_row.lua Across: discriminator gap_rem
 lua/ui/layouts/wrapping_row.lua Line: first last high
 lua/ui/layouts/column.lua Down: discriminator gap_rem
@@ -4434,7 +4434,6 @@ lua/ui/palette.lua Item: is_destructive replaces is_first rank is_last key label
 lua/ui/palette.lua Options: hint ui_state now_ms label blank help status ask close tokens
 lua/ui/palette.lua Palette: page pictures commands active items text set_text select_all caret replace
 lua/ui/user_preferences.lua Chosen: fonts size
-lua/ui/scroll_position.lua ScrollAnchor: key index offset x
 lua/ui/zoomable_plane.lua ViewSize: w h
 lua/ui/zoomable_plane.lua Saved: fits scale
 lua/ui/zoomable_plane.lua Point: x y
@@ -4452,7 +4451,7 @@ lua/ui/zoomable_plane.lua Frame: move_and_resize
 lua/ui/zoomable_plane.lua Next: scale left top w h is_whole
 lua/ui/zoomable_plane.lua Zooming: factor x y fits
 lua/ui/menu_popup.lua Options: win person now_ms look name items place
-lua/ui/radios.lua Options: name source value set disabled rtl
+lua/ui/radios.lua RadioGroupOptions: name source disabled
 lua/ui/search.lua State: count is_complete wrong
 lua/ui/search.lua Editing: options check begins leaves selected replace
 lua/ui/search.lua Searched: state
@@ -4498,7 +4497,7 @@ lua/ui/page_description.lua Plane: discriminator key style_rule states w h pictu
 lua/ui/page_description.lua Document: discriminator key style_rule states document label
 lua/ui/page_description.lua Dialog: discriminator key style_rule states name open close children
 lua/ui/page_description.lua Page: menu title top main
-lua/ui/timer.lua Timer: due at order place is_over run
+lua/ui/timer.lua Timer: is_finished callback delay_ms
 lua/ui/toolbar.lua Tip: text picture
 lua/ui/toolbar.lua Wave: pairs count share columns
 lua/ui/toolbar.lua Button: discriminator id sign label min_toolbar_width_px

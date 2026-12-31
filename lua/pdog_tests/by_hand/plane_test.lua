@@ -248,14 +248,14 @@ local MAP = { pixels = support.memory.UInt32s(12 * 18), width = 12, height = 18 
 --: is(MAP, pixel_images.PixelImage)
 for i = 0, 12 * 18 - 1 do MAP.pixels:set(i, 0xff000000 + i * 0x010307) end
 
---: Used = { area = Function({}, { String }), trial = trials.Trial, plane = planes.Plane, kept = keeping.Kept, last = Function({}, { String }), percent = Function({}, { Number }), rtl = Boolean }
+--: Used = { area = Function({}, { String }), trial = trials.Trial, plane = planes.Plane, kept = keeping.UiState, last = Function({}, { String }), percent = Function({}, { Number }), rtl = Boolean }
 local function start(rtl, saved)
 	--: is(rtl, Boolean)
-	--: is(saved, Optional(keeping.UiStateSnapshot))
+	--: is(saved, Optional(keeping.SavedUiState))
 	--: returns(Used)
 	local person, kept, clock, noted, turned = persons.new(support.style(16).fonts, 1, rtl), keeping.new(saved), { now = 0 }, changes.new(), 0
 	--: is(clock, trials.Clock)
-	local plane = kept:plane("map")
+	local plane = kept:get_plane_view("map")
 	local list = plane_page.list(kept)
 	local area, give = plane_page.areas(plane, noted)
 	local model = { area = area, give = give, list = list, plane = plane, w = 1200, h = 1800, turned = function()
@@ -306,7 +306,7 @@ local function step(used, line)
 	for one in rest:gmatch("%-?%d+") do n[#n + 1] = tonumber(one) or 0 end
 	local view = t:need("group", "Map")
 	local x, y = view.sx + (n[1] or 0), view.sy + (n[2] or 0)
-	if does == "again" then return start(used.rtl, support.through_text(used.kept:create_snapshot()))
+	if does == "again" then return start(used.rtl, support.through_text(used.kept:create_saved_state()))
 	elseif does == "size" then
 		t.ui:resize(n[1] or W, n[2] or H, 1)
 		t:settle()
@@ -400,7 +400,7 @@ local function write_page(directory)
 	directory.write("same.css", ('@font-face { font-family: Same; src: url(letters.ttf); } html { font-family: Same; line-height: 1.485; } figure::-webkit-scrollbar { width: %dpx; height: %dpx; }'):format(BAR, BAR))
 	for name, rtl in pairs({ plane = false, plane_rtl = true }) do
 		local kept = keeping.new(nil)
-		local page = plane_page.page({ plane = kept:plane("map"), w = 1200, h = 1800, turned = function() return 0 end, turn = function() end, list = plane_page.list(kept), area = function() return "" end, give = function() end })
+		local page = plane_page.page({ plane = kept:get_plane_view("map"), w = 1200, h = 1800, turned = function() return 0 end, turn = function() end, list = plane_page.list(kept), area = function() return "" end, give = function() end })
 		directory.write("plane.css", pages.css(page))
 		directory.write(name .. ".html", pages.html(page, { language = "en", rtl = rtl, rows = 1, styles = { "base.css", "plane.css", "same.css" }, scripts = { "plane_program.js" },
 			pictures = function() return { address = "map.bmp", w = 12, h = 18 } end }))
@@ -577,7 +577,7 @@ end
 -- As a picture's is only known when it was opened.
 function M.a_plane_that_gets_another_size()
 	local person, kept, noted, w, h = persons.new(support.style(16).fonts, 1, false), keeping.new(nil), changes.new(), 210, 297
-	local plane = kept:plane("map")
+	local plane = kept:get_plane_view("map")
 	local list, area, give = plane_page.list(kept), plane_page.areas(plane, noted)
 	local root = shown.new({ person = person, ui_state = kept, page = function()
 		noted:read("size")

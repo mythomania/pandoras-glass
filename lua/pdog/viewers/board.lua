@@ -158,7 +158,7 @@ function M.new(o)
 		end
 		-- What undoes each step.
 		local undoes = weak.create() --: is(undoes, weak.WeakTable(List(Edit), List(Edit)))
-		local plane, painter = around.kept:plane("board"), drawn.new(function(size) return around.person.style(size) end, around.now_ms)
+		local plane, painter = around.kept:get_plane_view("board"), drawn.new(function(size) return around.person.style(size) end, around.now_ms)
 		local pictures, there = o.opener.pictures(changed), board_files.new(around, o.find_parent_folder_address, changed)
 		-- worn, on: what `look` was made for: the look of the window, and the background of the board.
 		local look, worn, on = nil, nil, nil --: is(look, Optional(drawn.BoardRenderOptions)); is(worn, Optional(seens.Document)); is(on, Optional(String))

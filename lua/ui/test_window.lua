@@ -27,7 +27,7 @@ local M = {}
 -- clock: { now }, for programs that need a clock before the trial exists; their now_ms reads it.
 --: Clock = { now = Number }
 --: Options = {
---:   person = elements.Person, glyphs = images.M, memory = memory.Memory, kept = keeping.Kept,
+--:   person = elements.Person, glyphs = images.M, memory = memory.Memory, kept = keeping.UiState,
 --:   root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Optional(Number), clock = Clock,
 --:   came = Optional(Function({}, { Boolean })), opens = Optional(Boolean),
 --: }
@@ -58,7 +58,7 @@ end
 local function show(self)
 	--: is(self, Trial)
 	--: returns()
-	self.ui.hub.kept:timers():run(self.clock.now)
+	self.ui.hub.kept:get_timer_queue():run_due_timers(self.clock.now)
 	local function draw()
 		local list, changed = self.ui:frame()
 		if list then partial_redraw.redraw_rectangles(self.surface, list, changed, self.ui.hub.scale, self.glyphs, false) end

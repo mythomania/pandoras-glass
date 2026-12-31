@@ -638,7 +638,7 @@ local function begin_stroke(self, gesture, path)
 	local set = is and is.set
 	if not path or not node or not is or not set or node.path ~= node.name then return false end
 	local kept = hub.kept
-	local stroke = function(how) kept:stroke(how) end --: is(stroke, Function({ String }, {}))
+	local stroke = function(how) kept:set_stroke_phase(how) end --: is(stroke, Function({ String }, {}))
 	local around = node --: is(around, Optional(tree.Node))
 	while around do
 		local guest = hub.guests[around.path]
@@ -766,7 +766,7 @@ local function end_frame(self, framing)
 	--: is(self, Input); is(framing, Framing)
 	--: returns()
 	local node, timer = node_of(self, framing.path), framing.timer
-	if timer then self.ui.hub.kept:timers():cancel_timer(timer) end
+	if timer then self.ui.hub.kept:get_timer_queue():cancel_timer(timer) end
 	framing.timer = nil
 	if node then tree.show_frame(node, nil, 0, 0, 0, 0) end
 end
@@ -796,7 +796,7 @@ local function frame_to(self, framing)
 	frame.chosen(keys, false)
 	local beyond = y < node.sy + FRAME_EDGE and y - node.sy - FRAME_EDGE or y > node.sy + node.h - FRAME_EDGE and y - node.sy - node.h + FRAME_EDGE or 0
 	if beyond ~= 0 and not framing.timer then
-		framing.timer = self.ui.hub.kept:timers():schedule_after(FRAME_EVERY, function()
+		framing.timer = self.ui.hub.kept:get_timer_queue():schedule_after(FRAME_EVERY, function()
 			framing.timer = nil
 			if self.ui:scroll(framing.path, max(-60, min(60, beyond / 2))) then frame_to(self, framing) end
 		end)
@@ -1003,7 +1003,7 @@ function Input:wheel(x, y, dy, dx, ctrl)
 		end
 		local is = node.el.is
 		local bar = is and is.bar
-		local view = node.el.discriminator == "view" and node.path or bar and bar.view
+		local view = node.el.discriminator == "view" and node.path or bar and bar.view_path
 		if view and self.ui:scroll(view, dy, dx) then
 			self.scroll_path, self.scroll_at = view, now
 			return true
@@ -1232,7 +1232,7 @@ local function hand_on(self, e)
 			return now and steps(now, e.key, self.ui.hub.person.rtl, active)
 		end or nil
 		if key and is and not is.disabled and key(e) then return true end
-		local view = node.el.discriminator == "view" and node or node_of(self, is and is.scrolls and is.scrolls.view)
+		local view = node.el.discriminator == "view" and node or node_of(self, is and is.scrolls and is.scrolls.view_path)
 		if view and not e.ctrl and not e.alt and not e.super then
 			-- As in browsers, keys that no element handles scroll the view.
 			local by = SCROLLS[e.key or ""]

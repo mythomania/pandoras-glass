@@ -51,7 +51,7 @@ function M.areas(plane, noted)
 end
 
 function M.list(kept)
-	--: is(kept, keeping.Kept)
+	--: is(kept, keeping.UiState)
 	--: returns(lists.ListBox)
 	local source = { count = function() return #M.MARKS end, key_at = function(i)
 		local mark = M.MARKS[i]
@@ -63,7 +63,7 @@ function M.list(kept)
 		return nil, false
 	end, name = function(key) return key end }
 	--: is(source, controls.Source)
-	return lists.new({ name = "Marks", source = source, source_queries = kept:get_item_queries():create_queries_for_source(source), choice = kept:choice("marks"), open = function() end })
+	return lists.new({ name = "Marks", source = source, source_queries = kept:get_item_query_queue():create_queries_for_source(source), choice = kept:get_list_selection("marks"), open = function() end })
 end
 
 local NAME = {}

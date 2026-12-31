@@ -146,14 +146,14 @@ function M.run(seed, count, line)
 			else menu:show_menu(roll(2) == 1) end
 		end
 		asks:process_queries()
-		local next_ms, inner, open = later:run(now), menu, ""
+		local next_ms, inner, open = later:run_due_timers(now), menu, ""
 		for _ = 1, 9 do
 			local sub = items[#items]
 			if inner:opened() and sub then inner, open = inner:get_submenu(sub), open .. "/" .. (inner.active or "-") end
 		end
-		local saved = choice:out()
-		local parts = { tostring(step), taken, said, table.concat(saved.keys, ","), saved.active or "-", saved.from or "-",
-			("%d"):format(choice.count), sorted(list:list_selected_keys()), text_of(list:is()), text_of(list:option(ids[1] or "nothing")), value or "-",
+		local saved = choice:create_saved_state()
+		local parts = { tostring(step), taken, said, table.concat(saved.selected_keys, ","), saved.active_key or "-", saved.range_start_key or "-",
+			("%d"):format(choice.selected_count), sorted(list:list_selected_keys()), text_of(list:is()), text_of(list:option(ids[1] or "nothing")), value or "-",
 			text_of(select:is()), text_of(select:list()), menu:opened() and "menu" or "-", open, ("%d"):format(next_ms or -1),
 			sorted(choice.changes:since(before[1] or 0)), sorted(select.changes:since(before[2] or 0)),
 			sorted(menu.changes:since(before[3] or 0)) }

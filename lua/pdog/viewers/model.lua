@@ -130,7 +130,7 @@ function M.new(o)
 				if why then around.refuse(why) end
 				return told(nil)
 			end
-			local noted, timers = changes.new(), around.kept:timers()
+			local noted, timers = changes.new(), around.kept:get_timer_queue()
 			local showing, trouble, is_closed = nil, nil, false
 			--: is(showing, Optional(ModelRenderer)); is(trouble, Optional(String))
 			-- standing: which of the file's cameras the view is from, 0 for none.

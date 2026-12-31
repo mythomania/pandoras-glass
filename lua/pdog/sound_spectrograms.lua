@@ -106,7 +106,7 @@ local SIZE, BINS = spectrogram.SIZE, spectrogram.BINS
 --:   close = Function({}, {}),
 --: }
 --: Service = {
---:   of = Function({ films.Film, Number, Number, timers.Timers }, { Spectrogram }),
+--:   of = Function({ films.Film, Number, Number, timers.TimerQueue }, { Spectrogram }),
 --: }
 
 local Asked = {}
@@ -153,7 +153,7 @@ function M.new(o)
 	local reader = spectrogram.reader()
 
 	local function of(film, track, samples, clock)
-		--: is(film, films.Film); is(track, Number); is(samples, Number); is(clock, timers.Timers)
+		--: is(film, films.Film); is(track, Number); is(samples, Number); is(clock, timers.TimerQueue)
 		--: returns(Spectrogram)
 		local sound = film.sounds[track]
 		local rate, channels = sound and sound.rate or 44100, sound and sound.channels or 1

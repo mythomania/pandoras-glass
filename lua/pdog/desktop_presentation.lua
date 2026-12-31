@@ -338,7 +338,7 @@ local function open_window(o, options, over, is_added)
 		if open_id ~= id then
 			-- A panel opens at its top, as a menu does: where the one before it was scrolled to is kept with the window (ui.persistent_state) and would be taken up again.
 			scrolled.bar = bars.new()
-			scrolled.bar:scroll_to(0)
+			scrolled.bar:scroll_to_fraction(0)
 		end
 		open_id = id
 		if panel and panel_of ~= id then

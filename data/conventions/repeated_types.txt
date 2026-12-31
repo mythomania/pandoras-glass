@@ -300,7 +300,7 @@ lua/pdog/sound_spectrograms.lua: Options Step Heard Piece Making Wanted Kept Ser
 lua/pdog/sound_voices.lua: Options
 lua/pdog/palette_sources.lua: Entry SearchFunction Asked Source Use Uses State Chosen
 lua/pdog/treemap.lua: Area Areas Options Laid Rect
-lua/pdog/startup/action_results.lua: Options Answers One
+lua/pdog/startup/action_results.lua: Options One
 lua/pdog/startup/global_shortcuts.lua: Options
 lua/pdog/startup/archive_readers.lua: Tools
 lua/pdog/startup/question_dependencies.lua: Options
@@ -581,7 +581,7 @@ lua/media/ffmpeg_opener.lua: Options Arguments
 lua/media/ffmpeg_painter.lua: Arguments Work
 lua/media/ffmpeg_saver.lua: Options Arguments Pass Kind
 lua/media/live_video.lua: Options Wanted
-lua/media/videos.lua: Line Between Texts Track Chapter About
+lua/media/videos.lua: Line Texts Track Chapter About
 lua/media/media_analysis.lua: Silence Inside Pair
 lua/media/formula_text.lua: Language
 lua/media/formulas.lua: Channel Across Down Sum Difference Formula
@@ -656,7 +656,7 @@ lua/net/rnc.lua: Start Token Pattern Found
 lua/net/routes.lua: Place Reply Route Sign Options
 lua/net/rpc.lua: Done
 lua/net/rpc_connection.lua: Tools Begin Options
-lua/net/schema.lua: Fields Among
+lua/net/schema.lua: Fields
 lua/net/service.lua: Arguments Operation Service Answer Wrong Hearing Call There Away Changed Connection
 lua/net/sftp.lua: Reply Then Question Session Opened Job
 lua/net/sigv4.lua: Keys
@@ -880,7 +880,7 @@ lua/terminals/cell_rows.lua: Placed Row Line
 lua/terminals/screen.lua: Event Colors Options Input Saved Side Act Known
 lua/terminals/server.lua: Options Known
 lua/terminals/starting.lua: Size Command ExitStatus
-lua/terminals/terminal.lua: Numbered Exact Color Look Mark Part Stretch Character Named Key Button Point Size Picture Row Line Cursor ExitStatus Progress Screen Seen Focus Happening Typed History Variable
+lua/terminals/terminal.lua: Numbered Exact Color Look Mark Part Stretch Character Named Key Button Point Size Picture Row Line Cursor ExitStatus Progress Screen Seen Happening Typed History Variable
 lua/terminals/tmux.lua: Options Listing Answered Asked Pane Listener
 lua/terminals/terminal_automation.lua: Found Cell
 lua/terminals/protocol.lua: Sent Got
@@ -922,12 +922,11 @@ lua/object_store/lua_table_text.lua: Value
 lua/object_store/sqlite_database.lua: Value Column
 lua/object_store/text_sorted_keys.lua: Search
 lua/object_store/store.lua: Author Plain Word Scope Given Meant Content Named Look Said Entry Left Back Doing Then Store Options Waiting Shared There
-lua/ui/item_queries.lua: Step Between All Next Among Answers Asked Question Now
 lua/ui/atspi.lua: States Known Typed Chosen Window Object Values Answered Shown Property
 lua/ui/adjacent_controls.lua: Box Control Told Open Options One Pressed
 lua/ui/input_bindings.lua: Binding Event Command Holding Bound
 lua/ui/buttons.lua: Button Options
-lua/ui/choice.lua: Many Some Saved
+lua/ui/choice.lua: Many
 lua/ui/chooser.lua: Choice Group Options
 lua/ui/code_colors.lua: Group Changed Marks
 lua/ui/color_chooser.lua: Dialog Options
@@ -947,7 +946,6 @@ lua/ui/grid_shown.lua: Colors Small Options Region Box Laid Sides Areas
 lua/ui/help_popup.lua: Options Read
 lua/ui/highlight.lua: Highlight
 lua/ui/input.lua: How Held Row
-lua/ui/persistent_state.lua: Focus Store Heard
 lua/ui/persistent_state_json.lua: Fields
 lua/ui/layouts/wrapping_row.lua: Across Line
 lua/ui/layouts/column.lua: Down
@@ -967,12 +965,10 @@ lua/ui/palette.lua: Item SearchFunction Options
 lua/ui/user_preferences.lua: Chosen
 lua/ui/zoomable_plane.lua: Saved Point Area Step Grid On WindowRectCallback Frame Next
 lua/ui/menu_popup.lua: Options
-lua/ui/radios.lua: Options
 lua/ui/search.lua: State
 lua/ui/select.lua: Options
 lua/ui/window_renderer.lua: Options Around Table Menu Image Under Plane Pressed Checking
 lua/ui/icons.lua: Sign
-lua/ui/interaction_state.lua: Names
 lua/ui/styles.lua: Has Condition Sheet Use
 lua/ui/tab_strip.lua: Tab Options
 lua/ui/text_commands.lua: Run Command Move

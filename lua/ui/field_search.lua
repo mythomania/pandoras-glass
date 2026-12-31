@@ -22,7 +22,7 @@ local MOST_PARTS = 200
 
 
 function M.new(field, timers)
-	--: is(field, fields.Field); is(timers, timers_of.Timers)
+	--: is(field, fields.Field); is(timers, timers_of.TimerQueue)
 	--: returns(search.Searched)
 	local options = { case = false, word = false, pattern = false } --: is(options, Map(String, Boolean))
 	local on, sought, start = field.edited_text, "", 0

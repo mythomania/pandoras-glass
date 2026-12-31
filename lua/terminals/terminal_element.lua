@@ -49,7 +49,7 @@ local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, ma
 --: WouldRunLines = { discriminator = "would run lines", text = results.Content(String), paste_anyway = Function({}, {}) }
 --: DidNotArrive = { discriminator = "did not arrive", error_message = String }
 --: Said = OneOf(terminals.Rang, terminals.Notified, terminals.CommandEnded, terminals.WantsToCopy, Ended, Waits, WantsToOpen, WouldRunLines, DidNotArrive)
---: Options = { style = drawing.Style, colors = drawing.Colors, ui_state = keeping.Kept, picture = Optional(Function({ terminals.PictureData }, { Optional(pixel_images.PixelImage) })), on_event = Function({ Said }, {}) }
+--: Options = { style = drawing.Style, colors = drawing.Colors, ui_state = keeping.UiState, picture = Optional(Function({ terminals.PictureData }, { Optional(pixel_images.PixelImage) })), on_event = Function({ Said }, {}) }
 --: State = { title = String, directory = String, waits_for = Optional(terminals.Awaited), progress = Optional(terminals.Progress), ending = Optional(terminals.ExitStatus), trouble = Optional(String) }
 -- row: 1 is the first of the screen, 0 the last that scrolled away. column: how many are before it
 --: Place = { row = Number, column = Number }
@@ -139,7 +139,7 @@ local function tell_bar(self)
 	local first, screen = first_live(self), self.shown
 	local all = #self.above + (screen and #screen.rows or 0)
 	local from = #self.above + first - 1 - self.up
-	self.bar:set("", max(0, from / max(1, all)), min(1, (from + self.room_rows) / max(1, all)))
+	self.bar:set_visible_range("", max(0, from / max(1, all)), min(1, (from + self.room_rows) / max(1, all)))
 end
 
 local function show(self, screen)
@@ -285,13 +285,13 @@ local function has_room(self, w, h)
 	local high = max(1, ceil(h / self.drawn.cell_height - 0.001))
 	-- Everything that follows from it is done after the UI has been arranged.
 	local before = self.sizing
-	if before then self.options.ui_state:timers():cancel_timer(before) end
-	self.sizing = self.options.ui_state:timers():schedule_after(is_first and 0 or SIZE_MS, function()
+	if before then self.options.ui_state:get_timer_queue():cancel_timer(before) end
+	self.sizing = self.options.ui_state:get_timer_queue():schedule_after(is_first and 0 or SIZE_MS, function()
 		self.sizing = nil
 		if is_first or self.is_used then ask_size(self) end
 	end)
 	if high ~= self.room_rows then
-		self.options.ui_state:timers():schedule_after(0, function()
+		self.options.ui_state:get_timer_queue():schedule_after(0, function()
 			self.room_rows = high
 			tell_bar(self)
 			self.changes:record_change("")
@@ -424,7 +424,7 @@ local function stop_drag(self)
 	--: is(self, Part)
 	--: returns()
 	local timer = self.dragging
-	if timer then self.options.ui_state:timers():cancel_timer(timer) end
+	if timer then self.options.ui_state:get_timer_queue():cancel_timer(timer) end
 	self.dragging = nil
 end
 
@@ -438,7 +438,7 @@ local function extend(self, x, y)
 	select(self, start, edge_at(self, place_at(self, x, y)))
 	local by = y < 0 and 1 or y > self.h and -1 or 0
 	if by ~= 0 and (by > 0 or self.up > 0) then
-		self.dragging = self.options.ui_state:timers():schedule_after(DRAG_MS, function()
+		self.dragging = self.options.ui_state:get_timer_queue():schedule_after(DRAG_MS, function()
 			self.dragging = nil
 			scroll(self, by)
 			extend(self, x, y)
@@ -860,7 +860,7 @@ function Part:close()
 	local following, fetching, sizing = self.following, self.fetching, self.sizing
 	if following then following.cancel() end
 	if fetching then fetching.cancel() end
-	if sizing then self.options.ui_state:timers():cancel_timer(sizing) end
+	if sizing then self.options.ui_state:get_timer_queue():cancel_timer(sizing) end
 	stop_drag(self)
 	self.following, self.fetching, self.sizing = nil, nil, nil
 end
@@ -992,9 +992,9 @@ local function make(self)
 	--: returns(elements.Element)
 	self.changes:read("")
 	self.bar.changes:read("wanted")
-	local screen, drawn, wanted = self.shown, self.drawn, self.bar.requested_scroll_position
+	local screen, drawn, wanted = self.shown, self.drawn, self.bar.requested_visible_start
 	if wanted then
-		self.bar.requested_scroll_position = nil
+		self.bar.requested_visible_start = nil
 		local all = #self.above + (screen and #screen.rows or 0)
 		scroll_to(self, #self.above + first_live(self) - 1 - floor(wanted * all + 0.5))
 		screen = self.shown

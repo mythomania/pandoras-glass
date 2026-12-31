@@ -47,7 +47,7 @@ Node.__index = Node
 -- opens: the window has just been opened, so an element in it gets the focus, and shows it, as if the user had pressed Tab.
 -- clear: the window is transparent where nothing is drawn.
 --: Options = {
---:   opens = Optional(Boolean), person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }),
+--:   opens = Optional(Boolean), person = elements.Person, kept = keeping.UiState, root = Function({ String }, { elements.Element }),
 --:   w = Number, h = Number, scale = Number,
 --: }
 
@@ -64,11 +64,11 @@ Node.__index = Node
 --   page: the path of the part that has the page: how much room that has is what a look's `below` and `above` mean.
 --: Hub = {
 --:   page = Optional(String), guests = Map(String, elements.NestedUiContext), opens = Boolean, is_anew = Boolean, sized = Number,
---:   wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node),
+--:   wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.UiState, waiting = List(Node),
 --:   unfilled = List(Node), by_path = Map(String, Node), damage = List(region.PixelBounds), spoiled = Number, stale = Boolean,
 --:   scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String),
 --:   came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String),
---:   made = Number, longs = Set(Node), child = Function({ Node }, { elements.Child }), state = states.State,
+--:   made = Number, longs = Set(Node), child = Function({ Node }, { elements.Child }), state = states.InteractionState,
 --: }
 
 -- State of views.
@@ -78,9 +78,9 @@ Node.__index = Node
 --   sheet, sized: elements.View's holds, and hub.sized, at the time when it got its height. over, under: as in elements.Room. is_moved: it's being placed so that its content stays in place, even beyond its beginning or end. has_gone: it's being filled because it was scrolled.
 --   past_end: somebody scrolled a text further than its estimated end; it stays at the end while the lines there turn out higher.
 --: Seen = {
---:   framed = Optional(Framed), high = heights.Heights, wide = Number, past_end = Boolean, sheet = Optional(looks.Sheet), sized = Number,
+--:   framed = Optional(Framed), high = heights.ItemHeightEstimates, wide = Number, past_end = Boolean, sheet = Optional(looks.Sheet), sized = Number,
 --:   over = Number, under = Number, is_moved = Boolean, has_gone = Boolean, items = Map(String, Node), at = place.ScrollAnchor,
---:   place = place.Place, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number,
+--:   place = place.ScrollPosition, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number,
 --:   due = Boolean, filling = Boolean, reveal = Optional(String),
 --: }
 
@@ -484,7 +484,7 @@ end
 -- before: the state of the view when it used a different place.
 local function new_seen(node, at, before)
 	--: is(node, Node)
-	--: is(at, place.Place)
+	--: is(at, place.ScrollPosition)
 	--: is(before, Optional(Seen))
 	--: returns()
 	local items = before and before.items or {}
@@ -883,7 +883,7 @@ end
 -- few high items among many low ones don't change how large the part is while it moves. Items at the same height form a row, and each of them counts as an equal part of it, so
 -- this works for any arrangement that scrolls vertically.
 local function extent(known, shown, first, count, h)
-	--: is(known, heights.Heights)
+	--: is(known, heights.ItemHeightEstimates)
 	--: is(shown, List(Node))
 	--: is(first, Number)
 	--: is(count, Number)
@@ -895,13 +895,13 @@ local function extent(known, shown, first, count, h)
 	local from, y, high = 1, top.y, 0
 	for n, child in ipairs(shown) do
 		if child.y ~= y then
-			for i = from, n - 1 do known:note(count, first + i - 1, (child.y - y) / (n - from)) end
+			for i = from, n - 1 do known:set_item_height(count, first + i - 1, (child.y - y) / (n - from)) end
 			from, y, high = n, child.y, 0
 		end
 		high = max(high, child.h)
 	end
-	for i = from, #shown do known:note(count, first + i - 1, high / (#shown - from + 1)) end
-	local above, whole = known:before(first), known:whole()
+	for i = from, #shown do known:set_item_height(count, first + i - 1, high / (#shown - from + 1)) end
+	local above, whole = known:estimate_height_before(first), known:estimate_total_height()
 	local is_start, is_end = first == 1 and top.y >= 0, first + #shown - 1 == count and bottom.y + bottom.h <= h + 1e-6
 	if above and whole and whole > 0 then
 		if is_start and is_end then return 0, 1 end
@@ -953,20 +953,20 @@ local function fill_items(node, seen, el)
 	end
 	local items = { count = count, get_child = function(i) return hub.child(at_index(i)) end }
 	--: is(items, elements.Items)
-	local room = { w = node.w, h = node.h, rtl = hub.person.rtl, x = at.x, over = seen.is_moved and huge or seen.over, under = seen.is_moved and huge or seen.under }
+	local room = { w = node.w, h = node.h, rtl = hub.person.rtl, x = at.horizontal_offset_px, over = seen.is_moved and huge or seen.over, under = seen.is_moved and huge or seen.under }
 	--: is(room, elements.AvailableSpace)
 	-- If the item at the scroll position no longer exists, the one that replaced it goes to the same position.
-	local index, stays = at.index, source.find_scroll_anchor
+	local index, stays = at.item_index, source.find_scroll_anchor
 	if stays then
-		local other, is_start = stays(at.key or "")
+		local other, is_start = stays(at.item_key or "")
 		local there = other and seen.items[other]
-		if is_start then at = { key = nil, index = 1, offset = huge, x = at.x }
-		elseif other then at = { key = other, index = index, offset = there and there.y > -huge and there.y < huge and there.y or at.offset, x = at.x } end
-		index = at.index
+		if is_start then at = { item_key = nil, item_index = 1, item_offset_px = huge, horizontal_offset_px = at.horizontal_offset_px }
+		elseif other then at = { item_key = other, item_index = index, item_offset_px = there and there.y > -huge and there.y < huge and there.y or at.item_offset_px, horizontal_offset_px = at.horizontal_offset_px } end
+		index = at.item_index
 	end
 	-- Until its new index is known, use the old one.
-	if at.key then index = source.index_of(at.key) or index end
-	local first, offset = el.fill.fill(items, room, max(1, min(index, count)), at.offset)
+	if at.item_key then index = source.index_of(at.item_key) or index end
+	local first, offset = el.fill.fill(items, room, max(1, min(index, count)), at.item_offset_px)
 	local shown, i = no_nodes(), first
 	while true do
 		local child = nodes[i]
@@ -1005,12 +1005,12 @@ local function fill_items(node, seen, el)
 		-- If several are side by side, prefer the previous one, so that switching to fewer columns and back restores the position.
 		local is_whole = child.y > -1 and child.y + child.h < node.h + 1
 		if is_whole and is and is.active == child.key then hold, is_active = n, true
-		elseif not is_active and (is_whole and on_it == child.key or line and child.key == at.key and child.y == line.y) then hold = n end
+		elseif not is_active and (is_whole and on_it == child.key or line and child.key == at.item_key and child.y == line.y) then hold = n end
 	end
 	local held = shown[hold]
 	-- Without a key, the index is used.
-	seen.at = { key = held and held.key:sub(1, 1) ~= ABSENT and held.key or nil, index = first + hold - 1, offset = held and held.y or offset, x = room.x }
-	spot:set(seen.at)
+	seen.at = { item_key = held and held.key:sub(1, 1) ~= ABSENT and held.key or nil, item_index = first + hold - 1, item_offset_px = held and held.y or offset, horizontal_offset_px = room.x }
+	spot:set_scroll_anchor(seen.at)
 	if focused then
 		local other = seen.items[focused]
 		if not other or other.pass ~= pass then
@@ -1026,7 +1026,7 @@ local function fill_items(node, seen, el)
 		bar.changes:read("wanted")
 		-- Another width wraps the items anew.
 		if seen.wide ~= node.w then seen.high, seen.wide = heights.new(), node.w end
-		bar:set(node.path, extent(seen.high, shown, first, count, node.h))
+		bar:set_visible_range(node.path, extent(seen.high, shown, first, count, node.h))
 	end
 	for key, child in pairs(seen.items) do
 		if child.pass ~= pass then
@@ -1060,12 +1060,12 @@ local function go_to(node, seen, key, index, offset, x)
 	--: is(offset, Number)
 	--: is(x, Optional(Number))
 	--: returns()
-	local at = { key = key, index = index, offset = offset, x = x or seen.at.x }
+	local at = { item_key = key, item_index = index, item_offset_px = offset, horizontal_offset_px = x or seen.at.horizontal_offset_px }
 	--: is(at, place.ScrollAnchor)
 	local spot = seen.place
 	-- It's filled right here, so its own notification can be skipped.
 	seen.at, seen.due, seen.has_gone, seen.past_end = at, true, true, false
-	spot:set(at)
+	spot:set_scroll_anchor(at)
 	spot.changes:record_change("")
 	seen.version = spot.changes.version
 	fill(node)
@@ -1105,8 +1105,8 @@ local function begin_at(node, from)
 	--: returns()
 	local el, seen = node.el, node.seen
 	if el.discriminator ~= "view" or not seen or seen.count == 0 then return end
-	local whole = seen.high:whole()
-	local at, inside = seen.high:index_at(from * (whole or 0))
+	local whole = seen.high:estimate_total_height()
+	local at, inside = seen.high:find_item_at_height(from * (whole or 0))
 	if from > 0 and whole and at and inside then
 		-- As extent measures it. Whether this is the end shows when it's filled.
 		return go_to(node, seen, el.source.key_at(at), at, -inside)
@@ -1197,7 +1197,7 @@ function Node:measure(w, h)
 				if has_caret(self) then self.hub.show = self.hub.focus end
 				self.h, seen.is_moved = new_h, true
 				local at = seen.at
-				go_to(self, seen, at.key, at.index, at.offset - by)
+				go_to(self, seen, at.item_key, at.item_index, at.item_offset_px - by)
 				seen.is_moved = false
 			elseif seen.sheet ~= holds or seen.sized ~= self.hub.sized then seen.over, seen.under = 0, 0 end
 			seen.sheet, seen.sized = holds, self.hub.sized
@@ -1255,13 +1255,13 @@ function M.new(o)
 	--: is(o, Options)
 	--: returns(UI)
 	local kept = o.kept
-	local focus = kept:focus()
+	local focus = kept:get_focus()
 	local guests = {} --: is(guests, Map(String, elements.NestedUiContext))
 	local hub = { guests = guests, opens = o.opens == true, is_anew = false, sized = 0, wholes = 0, tops = {}, opened = nil, person = o.person, kept = kept, waiting = {}, unfilled = {}, by_path = {}, damage = {}, spoiled = 0, stale = true,
 		scale = o.scale, focus = focus and focus.path, by_key = focus ~= nil and focus.is_focused_by_keyboard, active = true, hovered = nil, pressed = nil, came_from = {},
-		errors = {}, twins = {}, wants = nil, show = nil, made = 0, longs = {}, child = as_child, state = kept:state() }
+		errors = {}, twins = {}, wants = nil, show = nil, made = 0, longs = {}, child = as_child, state = kept:get_interaction_state() }
 	--: is(hub, Hub)
-	hub.state:resize(o.w)
+	hub.state:set_width(o.w)
 	local root = node_for(hub, nil, nil, "", elements.create_part("", o.root))
 	return setmetatable({ hub = hub, root = root, w = o.w, h = o.h }, UI)
 end
@@ -1277,7 +1277,7 @@ function UI:resize(w, h, scale)
 	local by_w = w - self.w
 	self.w, self.h, hub.scale, hub.stale = w, h, scale, true
 	-- What is beside the page keeps its width until it has been arranged again.
-	hub.state:resize(hub.state.w + by_w)
+	hub.state:set_width(hub.state.width + by_w)
 	hub.damage = { { 0, 0, ceil(w * scale), ceil(h * scale) } }
 end
 
@@ -1307,9 +1307,9 @@ end
 local function around(hub, path)
 	--: is(hub, Hub)
 	--: is(path, Optional(String))
-	--: returns(states.Names)
+	--: returns(states.PathSet)
 	local names, node = {}, path and hub.by_path[path]
-	--: is(names, states.Names)
+	--: is(names, states.PathSet)
 	while node do
 		names[node.name] = true
 		if above_of(node.el) then break end
@@ -1320,10 +1320,10 @@ end
 
 -- Those of the names that are in the part at this path, from there on.
 local function names_in(names, at)
-	--: is(names, states.Names)
+	--: is(names, states.PathSet)
 	--: is(at, String)
-	--: returns(states.Names)
-	local out = {} --: is(out, states.Names)
+	--: returns(states.PathSet)
+	local out = {} --: is(out, states.PathSet)
 	for name in pairs(names) do if texts.starts(name, at .. "/") then out[name:sub(#at + 1)] = true end end
 	return out
 end
@@ -1337,8 +1337,8 @@ function UI:point(hovered, pressed, over, held)
 	--: returns()
 	local hub = self.hub
 	local names_over, names_held = around(hub, over), around(hub, held)
-	hub.state:point(names_over, names_held)
-	for at, guest in pairs(hub.guests) do guest.state:point(names_in(names_over, at), names_in(names_held, at)) end
+	hub.state:set_hovered_and_pressed(names_over, names_held)
+	for at, guest in pairs(hub.guests) do guest.state:set_hovered_and_pressed(names_in(names_over, at), names_in(names_held, at)) end
 	if hub.hovered ~= hovered then
 		restate(hub, hub.hovered)
 		restate(hub, hovered)
@@ -1374,9 +1374,9 @@ local function tell_focus(hub)
 	local is = node and node.el.is
 	local name = node and node.name
 	if name and node and node.seen and is and is.active then name = name .. "/" .. step(is.active) end
-	hub.state:go(name, hub.by_key)
+	hub.state:set_focused_path(name, hub.by_key)
 	for at, guest in pairs(hub.guests) do
-		guest.state:go(name and texts.starts(name, at .. "/") and name:sub(#at + 1) or nil, hub.by_key)
+		guest.state:set_focused_path(name and texts.starts(name, at .. "/") and name:sub(#at + 1) or nil, hub.by_key)
 	end
 end
 
@@ -1450,7 +1450,7 @@ local function show(node, y, h)
 			-- After a jump into another part, what is around it is seen, too.
 			if abs(by) > above.h / 2 and h < above.h then by = (above.h - h) / 2 - y end
 			if by ~= 0 then
-				go_to(above, seen, seen.at.key, seen.at.index, seen.at.offset + by)
+				go_to(above, seen, seen.at.item_key, seen.at.item_index, seen.at.item_offset_px + by)
 				y = y + by
 			end
 		end
@@ -1488,16 +1488,16 @@ local function follow_across(node, on)
 	local bar = node.el.discriminator == "text" and node.el.across
 	if not bar then return end
 	local wide, room = wide_of(node, on)
-	local wanted, across = bar.requested_scroll_position, typing_of(node).across
-	bar.requested_scroll_position = nil
-	if not across then return bar:set(node.path, 0, 1) end
+	local wanted, across = bar.requested_visible_start, typing_of(node).across
+	bar.requested_visible_start = nil
+	if not across then return bar:set_visible_range(node.path, 0, 1) end
 	-- Lines that were wider can be gone.
 	wide = max(wide, across + room)
 	if wanted then
 		slide_to(node, on, wanted * wide)
 		across = typing_of(node).across or 0
 	end
-	bar:set(node.path, across / wide, (across + room) / wide)
+	bar:set_visible_range(node.path, across / wide, (across + room) / wide)
 end
 
 -- So that the caret is visible, with some letters beside it.
@@ -1598,10 +1598,10 @@ local function show_longs(hub)
 				unfit(node)
 				-- If the view keeps a different item in place, this one's position doesn't need correction.
 				if view and seen and seen.past_end then
-					go_to(view, seen, seen.at.key, seen.at.index, -huge)
+					go_to(view, seen, seen.at.item_key, seen.at.item_index, -huge)
 					seen.past_end = true
-				elseif view and seen and by ~= 0 and (seen.at.key == item.key or seen.count == 1) then
-					go_to(view, seen, seen.at.key, seen.at.index, seen.at.offset - by)
+				elseif view and seen and by ~= 0 and (seen.at.item_key == item.key or seen.count == 1) then
+					go_to(view, seen, seen.at.item_key, seen.at.item_index, seen.at.item_offset_px - by)
 				end
 			end
 		end
@@ -1707,7 +1707,7 @@ local ROUNDS = 10
 
 -- Processes requests that were made while handling an event (ui.item_queries). For ui.input, and other code that dispatches presses.
 function UI:answer()
-	self.hub.kept:get_item_queries():process_queries()
+	self.hub.kept:get_item_query_queue():process_queries()
 	for _, guest in pairs(self.hub.guests) do guest.asking:process_queries() end
 end
 
@@ -1715,10 +1715,10 @@ end
 function UI:run_timers(now)
 	--: is(now, Number)
 	--: returns(Optional(Number))
-	local least, all = self.hub.kept:timers():run(now), {} --: is(all, List(elements.NestedUiContext))
+	local least, all = self.hub.kept:get_timer_queue():run_due_timers(now), {} --: is(all, List(elements.NestedUiContext))
 	for _, guest in pairs(self.hub.guests) do all[#all + 1] = guest end
 	for _, guest in ipairs(all) do
-		local next_ms = guest.timers:run(now)
+		local next_ms = guest.timers:run_due_timers(now)
 		if next_ms and (not least or next_ms < least) then least = next_ms end
 	end
 	return least
@@ -1729,12 +1729,12 @@ local function ask_guests(hub)
 	--: is(hub, Hub)
 	--: returns()
 	local page = hub.page and hub.by_path[hub.page]
-	if page and page.w ~= hub.state.w then hub.state:resize(page.w) end
+	if page and page.w ~= hub.state.width then hub.state:set_width(page.w) end
 	for at, guest in pairs(hub.guests) do
 		local node, state = hub.by_path[at], guest.state
-		if node and state.w ~= node.w then state:resize(node.w) end
-		local wants = state.wanted
-		state.wanted = nil
+		if node and state.width ~= node.w then state:set_width(node.w) end
+		local wants = state.requested_focus_path
+		state.requested_focus_path = nil
 		-- "": the first element in the guest that can have the focus.
 		if wants == "" then
 			local inside = {} --: is(inside, List(String))
@@ -1773,8 +1773,8 @@ function UI:update()
 			if seen and node.parent and node.given_w >= 0 then
 				local el = node.el
 				local bar = el.discriminator == "view" and el.bar or nil
-				local from = bar and bar.requested_scroll_position
-				if bar then bar.requested_scroll_position = nil end
+				local from = bar and bar.requested_visible_start
+				if bar then bar.requested_visible_start = nil end
 				if from then
 					seen.count = el.discriminator == "view" and el.source.count() or 0
 					begin_at(node, from)
@@ -1785,8 +1785,8 @@ function UI:update()
 			end
 		end
 		ask_guests(hub)
-		local wants, focus = hub.wants or hub.state.wanted, hub.focus
-		hub.wants, hub.state.wanted = nil, nil
+		local wants, focus = hub.wants or hub.state.requested_focus_path, hub.focus
+		hub.wants, hub.state.requested_focus_path = nil, nil
 		if wants and hub.by_path[wants] then
 			self:set_focus(wants, hub.by_key)
 		elseif focus and not hub.by_path[focus] then
@@ -2494,16 +2494,16 @@ function UI:scroll(path, dy, dx)
 	local node = self.hub.by_path[path]
 	local seen = node and node.seen
 	if not node or not seen then return false end
-	local key, offset, x = seen.at.key, seen.at.offset, seen.at.x
-	go_to(node, seen, key, seen.at.index, offset - dy, x and x - (dx or 0) * (self.hub.person.rtl and -1 or 1))
-	seen.past_end = dy > 0 and node.el.discriminator == "view" and node.el.single_element ~= nil and seen.at.offset > offset - dy + 0.5
+	local key, offset, x = seen.at.item_key, seen.at.item_offset_px, seen.at.horizontal_offset_px
+	go_to(node, seen, key, seen.at.item_index, offset - dy, x and x - (dx or 0) * (self.hub.person.rtl and -1 or 1))
+	seen.past_end = dy > 0 and node.el.discriminator == "view" and node.el.single_element ~= nil and seen.at.item_offset_px > offset - dy + 0.5
 	if dx and dx ~= 0 then
 		for long in pairs(self.hub.longs) do
 			local on = self.hub.by_path[long.path] == long and lies_inside(long, node) and long_editor(long.el)
 			if on and slide_to(long, on, (typing_of(long).across or 0) + dx) then return true end
 		end
 	end
-	return seen.at.key ~= key or seen.at.offset ~= offset or seen.at.x ~= x
+	return seen.at.item_key ~= key or seen.at.item_offset_px ~= offset or seen.at.horizontal_offset_px ~= x
 end
 
 function UI:show(path)

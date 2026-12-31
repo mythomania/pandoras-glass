@@ -47,7 +47,7 @@ local abs = math.abs
 -- size: of its letters. high: of all of it, round: its corners; logical pixels
 --: Small = { size = Number, height_px = Number, corner_radius_px = Number }
 --: Options = {
---:   person = elements.Person, ui_state = keeping.Kept, colors = Function({}, { Colors }), name = String,
+--:   person = elements.Person, ui_state = keeping.UiState, colors = Function({}, { Colors }), name = String,
 --:   thumbnail_options = Optional(Small), size = Optional(Number),
 --: }
 -- A part of the grid that is drawn at once: some of the columns and rows. what: "names", "numbers", "corner" or "cells". dx, dy: the position of its content in the grid's scrolling area, from the first column and below the names
@@ -715,7 +715,7 @@ local function has_room(self, w, h)
 	self.new_w, self.new_h = w, h
 	-- Updating immediately would interfere with the current layout pass.
 	if self.sizing then return end
-	self.sizing = self.options.ui_state:timers():schedule_after(0, function()
+	self.sizing = self.options.ui_state:get_timer_queue():schedule_after(0, function()
 		self.sizing, self.w, self.h = nil, self.new_w, self.new_h
 		tell_room(self)
 		self.grid.changes:record_change("")
@@ -910,7 +910,7 @@ local function stop_drag(self)
 	--: is(self, Shown)
 	--: returns()
 	local timer = self.dragging
-	if timer then self.options.ui_state:timers():cancel_timer(timer) end
+	if timer then self.options.ui_state:get_timer_queue():cancel_timer(timer) end
 	self.dragging = nil
 end
 
@@ -928,7 +928,7 @@ local function extend(self)
 	if area and area.is_rows then right = 0 end
 	if down ~= 0 or right ~= 0 then
 		self.grid:move(down, right)
-		self.dragging = self.options.ui_state:timers():schedule_after(DRAG_MS, function() extend(self) end)
+		self.dragging = self.options.ui_state:get_timer_queue():schedule_after(DRAG_MS, function() extend(self) end)
 	end
 	local row, column = self.grid:at((max(m.head, min(y, self.h - 1)) - m.head) / m.line, (max(self.gutter, min(x, self.w - 1)) - self.gutter) / m.letter)
 	self.grid:drag(row, column)
@@ -1198,18 +1198,18 @@ local function make(self)
 	bar.changes:read("wanted")
 	across.changes:read("wanted")
 	self.colors = colors
-	local down, right = bar.requested_scroll_position, across.requested_scroll_position
-	bar.requested_scroll_position, across.requested_scroll_position = nil, nil
+	local down, right = bar.requested_visible_start, across.requested_visible_start
+	bar.requested_visible_start, across.requested_visible_start = nil, nil
 	if down then grid:go(down) end
-	if right then grid:go_across(self.is_rtl and 1 - right - (across.to - across.from) or right) end
+	if right then grid:go_across(self.is_rtl and 1 - right - (across.visible_end - across.visible_start) or right) end
 	lay_out(self)
 	-- The row numbers may have become wider.
 	if self.w > 0 then tell_room(self) end
 	local from, to = grid:shows()
-	bar:set("grid", self.options.thumbnail_options and 0 or from, self.options.thumbnail_options and 1 or to)
+	bar:set_visible_range("grid", self.options.thumbnail_options and 0 or from, self.options.thumbnail_options and 1 or to)
 	from, to = grid:shows_across()
 	if self.is_rtl then from, to = 1 - to, 1 - from end
-	across:set("grid", from, to)
+	across:set_visible_range("grid", from, to)
 	local children, m, seen = {}, self.measures, self.seen
 	--: is(children, List(elements.Element))
 	for i, _ in ipairs(self.regions) do
@@ -1224,7 +1224,7 @@ local function make(self)
 	if not said and #grid.lines == 0 and grid.is_busy and not self.options.thumbnail_options then said = "Loading…" end
 	if said then children[#children + 1] = { discriminator = "text", key = "said", text = said, style = m.style, color = thin(colors.ink, 0.6), wide = true } end
 	children[#children + 1] = { discriminator = "drawing", key = "across", w = 0, h = dresses.BAR, draw = draw_across, args = { from, self.options.thumbnail_options and from + 1 or to, colors.ink }, is = to - from < 1 and not self.options.thumbnail_options and behaviors.scroll_bar({ name = self.options.name, bar = across, least = THUMB, across = true, track = function(at)
-		across:scroll_to(at)
+		across:scroll_to_fraction(at)
 		return true
 	end }) or nil }
 	-- The layout is only computed again if the arrangement is a different table.

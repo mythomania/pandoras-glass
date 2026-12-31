@@ -63,7 +63,7 @@ end
 -- What a person does, and to which thing: hover, press (and hold), click or focus. path: its name in the window; id: in the page. so: what
 -- else they want.
 --: Act = { does = String, path = String, id = String }
---: Case = { name = String, page = Function({ keeping.Kept }, { things.Page }), act = Optional(Act), so = Optional(String), sizes = List(Number), high = Optional(Number), painted = Optional(Boolean), some = Optional(Number), weighted = Optional(Boolean), said = Optional(Boolean), also = Optional(Function({ List(Seen), Boolean }, {})) }
+--: Case = { name = String, page = Function({ keeping.UiState }, { things.Page }), act = Optional(Act), so = Optional(String), sizes = List(Number), high = Optional(Number), painted = Optional(Boolean), some = Optional(Number), weighted = Optional(Boolean), said = Optional(Boolean), also = Optional(Function({ List(Seen), Boolean }, {})) }
 -- A box, a picture or a line of text. rgb: of its fill, border and ring, or of the text.
 -- tight: a line that hardly fits. room: how wide a line can be there.
 --: Seen = { kind = String, name = String, numbers = List(Number), colors = List(String), tight = Optional(Boolean), room = Optional(Number) }
@@ -239,7 +239,7 @@ local function window(case, page, kept, w, rtl, scale)
 	--: is(scale, Number)
 	--: is(case, Case)
 	--: is(page, things.Page)
-	--: is(kept, keeping.Kept)
+	--: is(kept, keeping.UiState)
 	--: is(w, Number)
 	--: is(rtl, Boolean)
 	--: returns(List(Seen), raster.Surface, Number, Number, Boolean, tree.UI)
@@ -814,14 +814,14 @@ end
 -- Everything there is, once or twice. row_look, cells: the rules of the table.
 local function sample(sheet, kept)
 	--: is(sheet, looks.Sheet)
-	--: is(kept, keeping.Kept)
+	--: is(kept, keeping.UiState)
 	--: returns(things.Page)
-	local source, choice = count_source({ "one", "two", "three" }), kept:choice("rows")
-	choice:select_only({ "two" })
-	local list = lists.new({ name = "Rows", source = source, source_queries = kept:get_item_queries():create_queries_for_source(source), choice = choice, open = nothing })
+	local source, choice = count_source({ "one", "two", "three" }), kept:get_list_selection("rows")
+	choice:set_selected_keys_and_activate_first({ "two" })
+	local list = lists.new({ name = "Rows", source = source, source_queries = kept:get_item_query_queue():create_queries_for_source(source), choice = choice, open = nothing })
 	local first, second = looks.merge_rules(sheet.first, nil), looks.merge_rules(sheet.second, nil)
 	first.name, second.name = "first", "second"
-	local field = kept:field("name", { text = "Some words", now_ms = function() return 0 end })
+	local field = kept:get_text_field("name", { text = "Some words", now_ms = function() return 0 end })
 	return { title = "Sample", style_sheet = sheet, top = {
 		{ discriminator = "heading", key = "heading", text = "What there is" },
 		{ discriminator = "text", key = "text", style_rule = sheet.words, text = "A text of several words, which needs more than one line on a small screen, and a mountain" },
@@ -850,14 +850,14 @@ end
 -- The other kinds, once or twice. With them, the page of a window is asked for again after a dialog was opened.
 local function others(sheet, kept)
 	--: is(sheet, looks.Sheet)
-	--: is(kept, keeping.Kept)
+	--: is(kept, keeping.UiState)
 	--: returns(things.Page)
 	local few = count_source({ "Alpha", "Beta", "Gamma" })
 	local cell, last = looks.merge_rules(sheet.first, nil), looks.merge_rules(sheet.second, nil)
 	cell.name, last.name = "first", "second"
 	local spread = looks.merge_rules(sheet.beside, nil)
 	spread.name, spread.spread = "beside", true
-	local long = kept:field("long", { text = "Some words\nand more", now_ms = function() return 0 end, multiline = true })
+	local long = kept:get_text_field("long", { text = "Some words\nand more", now_ms = function() return 0 end, multiline = true })
 	local function items()
 		--: returns(List(things.Item))
 		return { { key = "new", text = "New", press = nothing }, { key = "off", text = "Not now", is_disabled = true, press = nothing },
@@ -867,9 +867,9 @@ local function others(sheet, kept)
 	local dialog = { discriminator = "dialog", key = "ask", style_rule = sheet.ask, name = "Really?", open = false, close = nothing, children = {
 		{ discriminator = "text", key = "asked", text = "Something is asked here" }, { discriminator = "button", key = "yes", text = "Yes", press = nothing, closes = "ask" } } }
 	--: is(dialog, things.Dialog)
-	local choice = kept:choice("spots")
-	choice:select_only({ "two" })
-	local spots = lists.new({ name = "Spots", source = few, source_queries = kept:get_item_queries():create_queries_for_source(few), choice = choice, open = nothing })
+	local choice = kept:get_list_selection("spots")
+	choice:set_selected_keys_and_activate_first({ "two" })
+	local spots = lists.new({ name = "Spots", source = few, source_queries = kept:get_item_query_queue():create_queries_for_source(few), choice = choice, open = nothing })
 	return { title = "Others", style_sheet = sheet, top = {
 		{ discriminator = "group", key = "bar", style_rule = sheet.bar, children = {
 			{ discriminator = "button", key = "menu", style_rule = sheet.push, text = "Menu", menu = items },
@@ -890,7 +890,7 @@ local function others(sheet, kept)
 		{ discriminator = "unfold", key = "unfold", style_rule = sheet.more, text = "Unfold it", open = true, set = nothing, inside = { discriminator = "text", key = "hidden", style_rule = sheet.inner, text = "What is inside" } },
 		{ discriminator = "unfold", key = "folded", text = "Folded", open = false, set = nothing, inside = { discriminator = "text", key = "unseen", text = "Not seen" } },
 		{ discriminator = "field", key = "long", style_rule = sheet.area, label = "Words", field = long },
-		{ discriminator = "plane", key = "map", style_rule = sheet.map, label = "Map", w = 400, h = 240, picture = "cat", plane = kept:plane("map"), list = spots,
+		{ discriminator = "plane", key = "map", style_rule = sheet.map, label = "Map", w = 400, h = 240, picture = "cat", plane = kept:get_plane_view("map"), list = spots,
 			marks = { { key = "one", style_rule = sheet.spot, x = 20, y = 30, w = 120, h = 90 }, { key = "two", x = 201, y = 101, w = 99, h = 77 } } },
 		{ discriminator = "table", key = "small", name = "Small", style_rule = sheet.rows, row_look = sheet.line, columns = { { name = "What" }, { name = "Which" } }, source = few,
 			row = function(id) return { { style_rule = cell, text = id }, { style_rule = last, page_element = { discriminator = "check", key = "each", text = "It is", checked_state = id == "Beta" and "true" or "false", set = nothing } } } end },
@@ -1130,7 +1130,7 @@ local function focus_cases()
 	local function add(name, act, page)
 		--: is(name, String)
 		--: is(act, Act)
-		--: is(page, Function({ looks.Sheet, keeping.Kept }, { things.Page }))
+		--: is(page, Function({ looks.Sheet, keeping.UiState }, { things.Page }))
 		--: returns()
 		for _, how in ipairs({ "nothing about it", "another ring", "its own" }) do
 			local sheet = page == others and plain_others() or plain()
@@ -1385,7 +1385,7 @@ end
 -- What there is to do something to.
 -- fields: whether there are fields and tiles in groups. How wide those would like to be is another matter in Firefox than in
 -- Chromium, whom the window follows (ui.page's BASE; ui.layouts.tile_grid).
---: Made = { fields = Boolean, sheet = looks.Sheet, targets = List(Act), count = Number, kept = keeping.Kept }
+--: Made = { fields = Boolean, sheet = looks.Sheet, targets = List(Act), count = Number, kept = keeping.UiState }
 
 local function name_for(made, kind)
 	--: is(made, Made)
@@ -1470,7 +1470,7 @@ local function any_thing(made, path, around, deep)
 		made.targets[#made.targets + 1] = { does = what, path = path .. "/" .. key .. "/field", id = key }
 	end
 	return { discriminator = "field", key = key, style_rule = rule, states = states, label = key,
-		field = made.kept:field(key, { text = "abc", now_ms = function() return 0 end }) }
+		field = made.kept:get_text_field(key, { text = "abc", now_ms = function() return 0 end }) }
 end
 
 -- What is as wide as a field.
@@ -1537,7 +1537,7 @@ function any_other(made, path, around, deep)
 		if deep < 3 then like_a_field(rule) end
 		targets(path .. "/all/all/field")
 		return { discriminator = "field", key = key, style_rule = rule, states = states, label = key,
-			field = made.kept:field(key, { text = "abc\ndef", now_ms = function() return 0 end, multiline = true }) }
+			field = made.kept:get_text_field(key, { text = "abc\ndef", now_ms = function() return 0 end, multiline = true }) }
 	elseif kind == "unfold" then
 		local inner = { key, "unfold" }
 		--: is(inner, List(String))
@@ -1560,7 +1560,7 @@ function any_other(made, path, around, deep)
 			marks[i] = { key = name, style_rule = own, states = maybe(0.3) and { "warm" } or nil, x = random(0, w - 4), y = random(0, w / 5), w = random(1, w / 4), h = random(1, w / 4) }
 			for _, what in ipairs({ "hover", "press" }) do made.targets[#made.targets + 1] = { does = what, path = path .. "/all/all/" .. name, id = key .. "/" .. name } end
 		end
-		return { discriminator = "plane", key = key, style_rule = rule, states = states, label = key, w = w, h = w * 3 / 5, picture = maybe(0.7) and "cat" or nil, plane = made.kept:plane(key), marks = marks }
+		return { discriminator = "plane", key = key, style_rule = rule, states = states, label = key, w = w, h = w * 3 / 5, picture = maybe(0.7) and "cat" or nil, plane = made.kept:get_plane_view(key), marks = marks }
 	elseif kind == "picture" then return { discriminator = "picture", key = key, style_rule = rule, states = states, picture = "cat", label = key } end
 	targets(path)
 	return { discriminator = "button", key = key, style_rule = rule, states = states, text = some(3), picture = picture and "cat" or nil,
@@ -1593,10 +1593,10 @@ local function any_table(made)
 	local source, list = count_source(keys), nil
 	--: is(list, Optional(lists.ListBox))
 	if maybe(0.7) then
-		local choice = made.kept:choice("rows")
-		choice:select_only({ keys[random(#keys)] })
-		list = lists.new({ name = "Rows", source = source, source_queries = made.kept:get_item_queries():create_queries_for_source(source), choice = choice, open = nothing })
-		made.targets[#made.targets + 1] = { does = "focus", path = "/main-table/rows", id = choice.active or "" }
+		local choice = made.kept:get_list_selection("rows")
+		choice:set_selected_keys_and_activate_first({ keys[random(#keys)] })
+		list = lists.new({ name = "Rows", source = source, source_queries = made.kept:get_item_query_queue():create_queries_for_source(source), choice = choice, open = nothing })
+		made.targets[#made.targets + 1] = { does = "focus", path = "/main-table/rows", id = choice.active_key or "" }
 	end
 	made.targets[#made.targets + 1] = { does = "hover", path = "/main-table/rows/" .. (keys[1] or ""), id = "" }
 	local columns = {}
@@ -1618,7 +1618,7 @@ local function random_case(kind, seed)
 	--: returns(Case)
 	-- The same for each window, which has a `kept` of its own.
 	local function make(kept)
-		--: is(kept, keeping.Kept)
+		--: is(kept, keeping.UiState)
 		--: returns(things.Page, List(Act))
 		seeded(seed)
 		for_firefox = kind == "firefox"
@@ -1679,7 +1679,7 @@ local function arrow_cases()
 		looks.sheet(sheet)
 		return { title = "Arrow", style_sheet = sheet, top = { { discriminator = "group", key = "beside", style_rule = sheet.beside, children = {
 			{ discriminator = "button", key = "push", style_rule = sheet.push, text = "sunrises", menu = function() return { { key = "one", text = "One", press = nothing } } end },
-			{ discriminator = "field", key = "field", style_rule = sheet.name, label = "Name", field = kept:field("name", { text = "", now_ms = function() return 0 end }) },
+			{ discriminator = "field", key = "field", style_rule = sheet.name, label = "Name", field = kept:get_text_field("name", { text = "", now_ms = function() return 0 end }) },
 		} } }, main = { discriminator = "text", key = "main", text = "Main" } }
 	end } }
 end
@@ -1784,7 +1784,7 @@ local function paint_cases()
 	for name, own in pairs({ ["a look of its own"] = ITS, ["no look"] = false }) do
 		local sheet = looks.sheet({ page = { fill = color(0xe0e8f0) }, plane = { fill = color(0xc8d8f8) }, mark = { line = RED, fill = color(0xf0c8a8) }, draft = own or nil })
 		cases[#cases + 1] = { name = "an area with " .. name, sizes = { 480 }, high = 500, painted = true, page = function(kept)
-			local plane = kept:plane("map")
+			local plane = kept:get_plane_view("map")
 			plane:give(nothing, { x = 60, y = 50, w = 120, h = 77 })
 			-- There is no focus here.
 			plane.is_focus_requested = false
@@ -1863,8 +1863,8 @@ local function side_cases()
 						{ discriminator = "button", key = "press", text = ("Press %d"):format(i), press = nothing } } }
 				end
 				all.sidebar = { discriminator = "group", key = "beside", style_rule = sheet.beside, children = children }
-				if main == "plane" then all.main = { discriminator = "plane", key = "map", label = "Map", w = 400, h = 640, picture = "cat", plane = kept:plane("map") }
-				else all.main = { discriminator = "field", key = "writing", label = "Writing", field = kept:field("writing", { text = ("Many more words. "):rep(4), multiline = true, now_ms = function() return 0 end }) } end
+				if main == "plane" then all.main = { discriminator = "plane", key = "map", label = "Map", w = 400, h = 640, picture = "cat", plane = kept:get_plane_view("map") }
+				else all.main = { discriminator = "field", key = "writing", label = "Writing", field = kept:get_text_field("writing", { text = ("Many more words. "):rep(4), multiline = true, now_ms = function() return 0 end }) } end
 				return all
 			end }
 		end
@@ -1894,7 +1894,7 @@ local function drawn_case(kind, seed)
 	--: returns(Case)
 	local case = random_case(kind, seed)
 	local function make(kept)
-		--: is(kept, keeping.Kept)
+		--: is(kept, keeping.UiState)
 		--: returns(things.Page)
 		local page = case.page(kept)
 		local sheet, names = page.style_sheet, {}

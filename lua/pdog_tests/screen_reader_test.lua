@@ -73,7 +73,7 @@ local NAMES = { "Ada", "Bert", "Cleo", "Dora", "Emil", "Fay", "Gus", "Hal", "Ida
 --: Texts = { status = String, alert = String, done = String }
 -- A field, a button, a disabled button and a list of people of which three fit in, or a table of them. says: with a status and an alert
 -- before it.
---: Shown = { trial = trials.Trial, loop = Loop, reader = atspi.Reader, choice = choices.Choice, heard = List(String), pressed = List(String), field = fields.Field, said = things_changes.Changes, texts = Texts }
+--: Shown = { trial = trials.Trial, loop = Loop, reader = atspi.Reader, choice = choices.ListSelection, heard = List(String), pressed = List(String), field = fields.Field, said = things_changes.Changes, texts = Texts }
 local function start(listening, password, as_table, says)
 	--: is(says, Optional(Boolean))
 	--: is(listening, Boolean)
@@ -95,11 +95,11 @@ local function start(listening, password, as_table, says)
 	--: is(source, controls.Source)
 	local clock = { now = 0 }
 	--: is(clock, trials.Clock)
-	local list = lists.new({ name = "People", source = source, source_queries = kept:get_item_queries():create_queries_for_source(source), choice = choice,
+	local list = lists.new({ name = "People", source = source, source_queries = kept:get_item_query_queue():create_queries_for_source(source), choice = choice,
 		open = function() end })
 	local said, texts = things_changes.new(), { status = "", alert = "", done = "" }
 	--: is(texts, Texts)
-	local field = kept:field("find", { password = password, now_ms = function() return clock.now end })
+	local field = kept:get_text_field("find", { password = password, now_ms = function() return clock.now end })
 	local function button(name, disabled)
 		--: is(name, String)
 		--: is(disabled, Boolean)
@@ -335,7 +335,7 @@ function T.what_is_chosen()
 	eq(call(shown, LIST, "Selection.DeselectChild", { 10 }), "true")
 	eq(get(shown, LIST, "Selection", "NSelectedChildren"), "1")
 	eq(call(shown, LIST, "Selection.SelectAll", {}), "true")
-	eq(shown.choice.count, 12)
+	eq(shown.choice.selected_count, 12)
 end
 
 function T.text_by_characters_words_and_lines()

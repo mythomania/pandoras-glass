@@ -63,7 +63,7 @@ function M.new(grid, around)
 		return nil
 	end
 
-	local wanted = typed_here:field("columns", { now_ms = around.now_ms, on_text_changed = function() grid.changes:record_change("") end })
+	local wanted = typed_here:get_text_field("columns", { now_ms = around.now_ms, on_text_changed = function() grid.changes:record_change("") end })
 	local function sorted_by()
 		--: returns(Optional(Number), Boolean)
 		local first = grid.order[1]
@@ -97,7 +97,7 @@ function M.new(grid, around)
 		if new and not is_in then out[#out + 1] = new end
 		grid:set_filter_conditions(out)
 	end
-	local contains = typed_here:field("contains", { now_ms = around.now_ms, on_text_changed = function(text)
+	local contains = typed_here:get_text_field("contains", { now_ms = around.now_ms, on_text_changed = function(text)
 		local now = text()
 		local index = filtered()
 		local one = grid.table.columns[index]

@@ -261,7 +261,7 @@ return function(o, of)
 		local laid = sound_connections.layout_graph({ things = {}, lines = {}, kept = {} }, {}, {})
 		local order = {} --: is(order, List(String))
 		local places = {} --: is(places, Map(String, Number))
-		local plane, choice = kept:plane("sounds"), kept:choice("sounds")
+		local plane, choice = kept:get_plane_view("sounds"), kept:get_list_selection("sounds")
 		local held = nil --: is(held, Optional(Held))
 		-- Whether the keys were used since the pointer was last pressed: then it's shown what they are on.
 		local uses_keys = false
@@ -449,8 +449,8 @@ return function(o, of)
 					took(now)
 					local tile = laid.of_thing[chosen]
 					if tile then
-						choice:select_only({ tile })
-						choice:activate(tile)
+						choice:set_selected_keys_and_activate_first({ tile })
+						choice:set_active_key(tile)
 					end
 					-- It is done: there is a graph.
 					if result.discriminator == "done" then look_kept(result.value.value) else end
@@ -634,15 +634,15 @@ return function(o, of)
 			if not gives or not takes_ then return end
 			local key = "line\n" .. giver.key .. "\n" .. taker.key
 			carry_out({ text = ("connect “%s” to “%s”"):format(name_of(gives), name_of(takes_)), cut = {}, made = { pair_of(gives, takes_) }, forgotten = {}, remembered = {} }, function()
-				choice:select_only({ key })
-				choice:activate(key)
+				choice:set_selected_keys_and_activate_first({ key })
+				choice:set_active_key(key)
 			end)
 		end
 		local function go_to(key)
 			--: is(key, String)
 			--: returns()
-			choice:select_only({ key })
-			choice:activate(key)
+			choice:set_selected_keys_and_activate_first({ key })
+			choice:set_active_key(key)
 			local line, tile = laid.line_by_key[key], laid.by_key[key]
 			local x0, y0, x1, y1 = nil, nil, nil, nil --: is(x0, Optional(Number)); is(y0, Optional(Number)); is(x1, Optional(Number)); is(y1, Optional(Number))
 			if line then x0, y0, x1, y1 = ends_of(line) end
@@ -694,7 +694,7 @@ return function(o, of)
 		local function move_keys(name)
 			--: is(name, String)
 			--: returns()
-			local active = choice:the_active()
+			local active = choice:get_active_key()
 			local tile, line = active and laid.by_key[active] or nil, active and laid.line_by_key[active] or nil
 			local first, last = laid.tiles[1], laid.tiles[#laid.tiles]
 			if name == "home" or name == "end" or not tile and not line then
@@ -754,7 +754,7 @@ return function(o, of)
 				return true
 			end
 			if name == "enter" then
-				local active = choice:the_active()
+				local active = choice:get_active_key()
 				local tile = active and laid.by_key[active] or nil
 				local all = tile and targets_of(tile) or {}
 				local first = all[1]
@@ -772,8 +772,8 @@ return function(o, of)
 				return true
 			end
 			if name == "escape" then
-				if choice.count == 0 then return false end
-				choice:choose({})
+				if choice.selected_count == 0 then return false end
+				choice:set_selected_keys({})
 				-- Nothing is chosen, so the keys are on nothing.
 				uses_keys = false
 				changed()
@@ -794,12 +794,12 @@ return function(o, of)
 			local key = tile and tile.key or line and line.key or nil
 			if not key then
 				held = nil
-				choice:choose({})
+				choice:set_selected_keys({})
 				return changed()
 			end
-			if at_.ctrl then choice:toggle(key) else
-				choice:select_only({ key })
-				choice:activate(key)
+			if at_.ctrl then choice:toggle_key(key) else
+				choice:set_selected_keys_and_activate_first({ key })
+				choice:set_active_key(key)
 			end
 			held = { discriminator = tile and "tile" or "line", key = key, is_from = along < END, x = at_.x, y = at_.y, now_x = at_.x, now_y = at_.y, is_moved = false, over = nil, by_keys = false }
 			-- The middle of a line holds neither end.
@@ -848,7 +848,7 @@ return function(o, of)
 			local tile = laid.by_key[key]
 			return tile and tile.title or key
 		end } --: is(source, controls.Source)
-		local list = lists.new({ name = "Sound connections", source = source, source_queries = kept:get_item_queries():create_queries_for_source(source), choice = choice, open = function() end })
+		local list = lists.new({ name = "Sound connections", source = source, source_queries = kept:get_item_query_queue():create_queries_for_source(source), choice = choice, open = function() end })
 
 		local function rules_now()
 			--: returns(looks.Sheet, seens.Document)
@@ -875,7 +875,7 @@ return function(o, of)
 			local scale = w / max(1, laid.w)
 			local now, moves = levels_now()
 			local chosen = {} --: is(chosen, Set(String))
-			for key in pairs(choice:get_selected_keys()) do chosen[key] = true end
+			for key in pairs(choice:get_individually_selected_keys()) do chosen[key] = true end
 			local path, holding = sound_connections.on_path(laid, chosen), held
 			if holding and not holding.is_moved then holding = nil end
 			local time = around.now_ms()
@@ -893,7 +893,7 @@ return function(o, of)
 				local loud = line.is_busy and heard(now[line.from] or 0) or 0
 				local faint = path and not path[key] and 0.25 or 1
 				local wide, color = (chosen[key] and THIN + 1.5 or THIN) * scale, chosen[key] and document.accent or document.ink
-				if uses_keys and not (holding and holding.by_keys) and choice:is_active(key) then list_:stroke(points, wide + HALO * scale, thin(document.ink, 0.3)) end
+				if uses_keys and not (holding and holding.by_keys) and choice:is_key_active(key) then list_:stroke(points, wide + HALO * scale, thin(document.ink, 0.3)) end
 				if #line.pairs == 0 then
 					for from = 0, long, (DASH + DASH_ROOM) * scale do
 						local dash = part(points, from, min(long, from + DASH * scale))
@@ -951,7 +951,7 @@ return function(o, of)
 				local x, y, wide, high = tile.x * scale, tile.y * scale, tile.w * scale, tile.h * scale
 				list_:round_rect(x, y, wide, high, 8 * scale, thin(document.raised, faint), scale, thin(document.line, faint))
 				-- Where the keys are: a band around the tile, wider than the outline of the tiles that could take a connection.
-				if uses_keys and (holding and holding.by_keys and holding.over == tile.key or not (holding and holding.by_keys) and choice:is_active(tile.key)) then
+				if uses_keys and (holding and holding.by_keys and holding.over == tile.key or not (holding and holding.by_keys) and choice:is_key_active(tile.key)) then
 					list_:round_rect(x - KEYS_BAND * scale, y - KEYS_BAND * scale, wide + 2 * KEYS_BAND * scale, high + 2 * KEYS_BAND * scale, (8 + KEYS_BAND) * scale, 0, KEYS_BAND * scale, document.accent)
 				end
 				-- A place of a program has no picture: the program's is above it.
@@ -1015,7 +1015,7 @@ return function(o, of)
 				return { title = "Sound connections", style_sheet = document.sheet, top = {}, main = { discriminator = "text", key = "trouble", text = "Can't show sound connections: " .. (why:gsub("%.$", "")) .. "." } }
 			end
 			local chosen = {} --: is(chosen, Set(String))
-			for key in pairs(choice:get_selected_keys()) do chosen[key] = true end
+			for key in pairs(choice:get_individually_selected_keys()) do chosen[key] = true end
 			local path, holding = sound_connections.on_path(laid, chosen), held
 			if holding and not holding.is_moved then holding = nil end
 			local marks = {} --: is(marks, List(planes.PlaneMark))
@@ -1034,7 +1034,7 @@ return function(o, of)
 				if path and not path[tile.key] then states[#states + 1] = DIM end
 				if sound_connections.is_absent(tile.key) then states[#states + 1] = ABSENT end
 				if holding and takes(tile, holding) and tile.key ~= holding.key then states[#states + 1] = TARGET end
-				if uses_keys and (holding and holding.by_keys and holding.over == tile.key or not (holding and holding.by_keys) and choice:is_active(tile.key)) then states[#states + 1] = KEYS end
+				if uses_keys and (holding and holding.by_keys and holding.over == tile.key or not (holding and holding.by_keys) and choice:is_key_active(tile.key)) then states[#states + 1] = KEYS end
 				if tile.thing.is_busy then states[#states + 1] = BUSY end
 				marks[#marks + 1] = { key = tile.key, style_rule = tile.group and sheet.sound_place or sheet.sound_tile, states = states, x = tile.x, y = tile.y, w = tile.w, h = tile.h, text = tile.title }
 				local small = tile.small

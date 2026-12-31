@@ -24,7 +24,7 @@ local M = {}
 --: local PointerEvent = browsers.PointerEvent
 --: DrawOver = Function({ Element, planes.PlaneOverlay, Number, Number, Optional(controls.Box) }, {})
 --: Native = { draw_over = DrawOver, coalesced = Function({ PointerEvent }, { List(PointerEvent) }) }
---: Options = { browser = browsers.Window, native = Native, matcher = matching.Matcher, root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.Kept, soon = Function({}, {}), settle = Function({}, {}), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), pictures = Optional(filling_css.Pictures) }
+--: Options = { browser = browsers.Window, native = Native, matcher = matching.Matcher, root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.UiState, soon = Function({}, {}), settle = Function({}, {}), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), pictures = Optional(filling_css.Pictures) }
 --: At = { node = Element, el = things.Plane }
 --: Planes = { at = Function({ Optional(browsers.EventTarget) }, { Optional(At) }), has_way = Function({ Element, String }, { Boolean }), key = Function({ At, controls.Key }, { Boolean }), press = Function({ At, browsers.MouseEvent, controls.PressEvent }, {}), update = Function({}, {}), keep = Function({}, {}) }
 -- at: where it was when it was as wide as that. drawn: which version of what lies over it was drawn, and how large. seen: the part that was drawn, of what is drawn only where it's seen.
@@ -110,7 +110,7 @@ function M.new(o)
 		local box, around = on.getBoundingClientRect(), node.getBoundingClientRect()
 		local left = around.left + node.clientLeft
 		local x = document.dir == "rtl" and left + node.clientWidth - box.right or box.left - left
-		return { key = nil, index = 1, offset = box.top - around.top - node.clientTop, x = x }
+		return { item_key = nil, item_index = 1, item_offset_px = box.top - around.top - node.clientTop, horizontal_offset_px = x }
 	end
 
 	-- What lies over the picture, and the pointer of the tool in use, which a finger would scroll away from, as from an area that is being drawn.
@@ -177,7 +177,7 @@ function M.new(o)
 		-- Its bars take up room, and are there as long as it is so large. To the fraction, which clientWidth hasn't.
 		local box, is_rtl = node.getBoundingClientRect(), document.dir == "rtl"
 		local room = { w = box.width - node.offsetWidth + node.clientWidth, h = box.height - node.offsetHeight + node.clientHeight } --: is(room, planes.ViewSize)
-		local _, top, start = plane:update_layout(el.w, el.h, room, is_rtl, where.x or 0, where.offset)
+		local _, top, start = plane:update_layout(el.w, el.h, room, is_rtl, where.horizontal_offset_px or 0, where.item_offset_px)
 		-- With a part of it fitted, the rest has bars, whose room the units of the style (cqw, cqh) don't leave out.
 		local scale = plane.displayed_scale
 		if plane.fitted_area and plane.fits and scale then node.style.setProperty("--wide", tostring(el.w * scale) .. "px") end
@@ -393,7 +393,7 @@ function M.new(o)
 			local on = one.node.firstElementChild
 			if on and one.node.isConnected then
 				local name = name_of(one.node)
-				o.kept:get_scroll_position(name):set(place_of(one.node, on))
+				o.kept:get_scroll_position(name):set_scroll_anchor(place_of(one.node, on))
 				o.kept:release_scroll_position(name)
 			end
 		end

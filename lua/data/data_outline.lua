@@ -37,7 +37,7 @@ local M = {}
 --: local Entry = language.Entry
 --: local Doc = language.Doc
 --: local Edit = language.Edit
---: Options = { field = fields.Field, language = language.Language, description = Optional(descriptions.Description), choice = choices.Choice, query_queue = asking.Asking, name = String, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Number }, {}), show_message = Function({ String }, {}), key = Function({ String }, { Optional(String) }), opened = Optional(List(String)), only_looked = Function({}, {}), is_derived = Optional(Boolean) }
+--: Options = { field = fields.Field, language = language.Language, description = Optional(descriptions.Description), choice = choices.ListSelection, query_queue = asking.ItemQueryQueue, name = String, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Number }, {}), show_message = Function({ String }, {}), key = Function({ String }, { Optional(String) }), opened = Optional(List(String)), only_looked = Function({}, {}), is_derived = Optional(Boolean) }
 -- count: how many are beside it, with it. over: the line of what it's in, by its number, or 0. is_open: nil if it can't be. in_at, in_key: of what it is in. type, about, why: from the description. unset: it isn't in the file; names: what is missing below in_at, down to it;
 -- holds: what counts instead, if that is known.
 --: Unset = { names = List(String), default_text = Optional(String) }
@@ -439,7 +439,7 @@ function M.new(o)
 
 	local function active()
 		--: returns(Optional(Line))
-		local key = choice.active
+		local key = choice.active_key
 		local line = key and line_of(key) or nil
 		if line then return line end
 		local there = key and key_at(math.min((source.index_of(key)) or 1, source.count()))
@@ -463,7 +463,7 @@ function M.new(o)
 		--: is(key, Optional(String))
 		--: returns()
 		if not key or not line_of(key) then return end
-		choice:select_only({ key })
+		choice:set_selected_keys_and_activate_first({ key })
 	end
 	local function value_of(one)
 		--: is(one, Entry)
@@ -533,7 +533,7 @@ function M.new(o)
 		typing = { key = key, edited_part = what, field = own, entry = entry, new = new, unset = unset }
 		noted:record_change("typing")
 		again()
-		choice:select_only({ key })
+		choice:set_selected_keys_and_activate_first({ key })
 	end
 	local function toggle(line, is_open)
 		--: is(line, Line); is(is_open, Boolean)
@@ -667,7 +667,7 @@ function M.new(o)
 		local new, text = now.new, now.field:text()
 		if how == "escape" then
 			stop_typing()
-			if new then choice:activate(key_at(math.min(last_index, source.count()))) end
+			if new then choice:set_active_key(key_at(math.min(last_index, source.count()))) end
 			return ask_list()
 		end
 		if new and now.edited_part == "name" then
@@ -936,7 +936,7 @@ function M.new(o)
 	local function find_line(wanted)
 		--: is(wanted, String)
 		--: returns(Boolean)
-		local all, now, from = all_lines(), choice.active, 0
+		local all, now, from = all_lines(), choice.active_key, 0
 		for i, line in ipairs(all) do if line.entry.key == now then from = i end end
 		for i = 1, #all do
 			local at = (from + i - 1) % #all + 1
@@ -1025,7 +1025,7 @@ function M.new(o)
 		return line and is_real(line) and line.entry or nil
 	end, chosen = chosen, path = function()
 		up_to_date()
-		choice:the_active()
+		choice:get_active_key()
 		local line = active()
 		if not line or line.entry.key == NEW then return "" end
 		if line.unset then return (line.entry.key:sub(#UNSET + 2):gsub("/", ".")) end

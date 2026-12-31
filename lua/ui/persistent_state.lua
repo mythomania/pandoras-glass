@@ -18,249 +18,249 @@
 --
 -- To show the same state in another UI, use the same names. It then shares the selection and position.
 -- For a second, independent view, use kept:under("second"). Only the program can know which one is wanted.
-local asking = require("ui.item_queries")
-local choices = require("ui.choice")
+local item_queries = require("ui.item_queries")
+local list_selections = require("ui.choice")
 
 local edits = require("text.edit")
 local elements = require("ui.elements")
-local fields = require("ui.text_field")
-local planes = require("ui.zoomable_plane")
-local spots = require("ui.scroll_position")
-local states = require("ui.interaction_state")
-local texts = require("unicode.text_operations")
-local timers = require("ui.timer")
+local text_fields = require("ui.text_field")
+local plane_views = require("ui.zoomable_plane")
+local scroll_positions = require("ui.scroll_position")
+local interaction_states = require("ui.interaction_state")
+local text_operations = require("unicode.text_operations")
+local timer_queues = require("ui.timer")
 
 local M = {}
 
 -- The path of the focused element; by_key: it got the focus by Tab, so a focus indicator is shown.
---: Focus = { path = String, is_focused_by_keyboard = Boolean }
---: UiStateSnapshot = {
---:   choices = Map(String, choices.Saved), scroll_positions = Map(String, spots.ScrollAnchor),
---:   fields = Map(String, fields.SavedFieldState), focus = Map(String, Focus), planes = Optional(Map(String, planes.Saved)),
+--: SavedFocus = { path = String, is_focused_by_keyboard = Boolean }
+--: SavedUiState = {
+--:   list_selections = Map(String, list_selections.SavedListSelection), scroll_positions = Map(String, scroll_positions.ScrollAnchor),
+--:   text_fields = Map(String, text_fields.SavedFieldState), focus_by_scope = Map(String, SavedFocus), plane_views = Optional(Map(String, plane_views.Saved)),
 --: }
 
 -- saved: loaded state that hasn't been used yet.
 -- waiting: the same for planes.
---: Store = {
---:   planes = Map(String, planes.Plane), waiting = Map(String, planes.Saved), asking = asking.Asking, timers = timers.Timers,
---:   saved = UiStateSnapshot, choices = Map(String, choices.Choice), places = Map(String, spots.Place), fields = Map(String, fields.Field),
---:   focus = Map(String, Focus), states = Map(String, states.State), heard = Optional(Heard),
+--: UiStateStore = {
+--:   plane_views = Map(String, plane_views.Plane), unused_saved_plane_views = Map(String, plane_views.Saved), item_query_queue = item_queries.ItemQueryQueue, timer_queue = timer_queues.TimerQueue,
+--:   unused_saved_state = SavedUiState, list_selections = Map(String, list_selections.ListSelection), scroll_positions = Map(String, scroll_positions.ScrollPosition), text_fields = Map(String, text_fields.Field),
+--:   focus_by_scope = Map(String, SavedFocus), interaction_states = Map(String, interaction_states.InteractionState), on_field_edited = Optional(FieldEditCallback),
 --: }
---: Heard = Function({ String, String, edits.Edit, fields.Field }, {})
+--: FieldEditCallback = Function({ String, String, edits.Edit, text_fields.Field }, {})
 
-local Kept = {}
-Kept.__index = Kept
+local UiState = {}
+UiState.__index = UiState
 
-local function empty()
+local function create_empty_saved_state()
 	local by_choice, by_place, by_field, by_focus = {}, {}, {}, {}
-	--: is(by_choice, Map(String, choices.Saved))
-	--: is(by_place, Map(String, spots.ScrollAnchor))
-	--: is(by_field, Map(String, fields.SavedFieldState))
-	--: is(by_focus, Map(String, Focus))
-	local saved = { choices = by_choice, scroll_positions = by_place, fields = by_field, focus = by_focus }
-	--: is(saved, UiStateSnapshot)
+	--: is(by_choice, Map(String, list_selections.SavedListSelection))
+	--: is(by_place, Map(String, scroll_positions.ScrollAnchor))
+	--: is(by_field, Map(String, text_fields.SavedFieldState))
+	--: is(by_focus, Map(String, SavedFocus))
+	local saved = { list_selections = by_choice, scroll_positions = by_place, text_fields = by_field, focus_by_scope = by_focus }
+	--: is(saved, SavedUiState)
 	return saved
 end
 
 function M.new(saved)
-	--: is(saved, Optional(UiStateSnapshot))
-	--: returns(Kept)
-	local waiting, by_choice, by_place, by_field, by_focus, by_window, by_plane, of_planes = empty(), {}, {}, {}, {}, {}, {}, {}
-	--: is(by_plane, Map(String, planes.Plane))
-	--: is(of_planes, Map(String, planes.Saved))
-	--: is(by_window, Map(String, states.State))
-	--: is(by_choice, Map(String, choices.Choice))
-	--: is(by_place, Map(String, spots.Place))
-	--: is(by_field, Map(String, fields.Field))
-	--: is(by_focus, Map(String, Focus))
+	--: is(saved, Optional(SavedUiState))
+	--: returns(UiState)
+	local waiting, by_choice, by_place, by_field, by_focus, by_window, by_plane, of_planes = create_empty_saved_state(), {}, {}, {}, {}, {}, {}, {}
+	--: is(by_plane, Map(String, plane_views.Plane))
+	--: is(of_planes, Map(String, plane_views.Saved))
+	--: is(by_window, Map(String, interaction_states.InteractionState))
+	--: is(by_choice, Map(String, list_selections.ListSelection))
+	--: is(by_place, Map(String, scroll_positions.ScrollPosition))
+	--: is(by_field, Map(String, text_fields.Field))
+	--: is(by_focus, Map(String, SavedFocus))
 	if saved then
-		for name, value in pairs(saved.choices) do waiting.choices[name] = value end
+		for name, value in pairs(saved.list_selections) do waiting.list_selections[name] = value end
 		for name, value in pairs(saved.scroll_positions) do waiting.scroll_positions[name] = value end
-		for name, value in pairs(saved.fields) do waiting.fields[name] = value end
-		for name, value in pairs(saved.focus) do by_focus[name] = value end
-		for name, value in pairs(saved.planes or {}) do of_planes[name] = value end
+		for name, value in pairs(saved.text_fields) do waiting.text_fields[name] = value end
+		for name, value in pairs(saved.focus_by_scope) do by_focus[name] = value end
+		for name, value in pairs(saved.plane_views or {}) do of_planes[name] = value end
 	end
-	local store = { planes = by_plane, waiting = of_planes, asking = asking.new(), timers = timers.new(), saved = waiting, choices = by_choice, places = by_place, fields = by_field, focus = by_focus, states = by_window }
-	--: is(store, Store)
-	return setmetatable({ store = store, inside = "" }, Kept)
+	local store = { plane_views = by_plane, unused_saved_plane_views = of_planes, item_query_queue = item_queries.new(), timer_queue = timer_queues.new(), unused_saved_state = waiting, list_selections = by_choice, scroll_positions = by_place, text_fields = by_field, focus_by_scope = by_focus, interaction_states = by_window }
+	--: is(store, UiStateStore)
+	return setmetatable({ store = store, name_prefix = "" }, UiState)
 end
 
-function Kept:get_scoped_state(name)
+function UiState:get_scoped_state(name)
 	--: is(name, String)
-	--: returns(Kept)
-	return setmetatable({ store = self.store, inside = self.inside .. name .. "/" }, Kept)
+	--: returns(UiState)
+	return setmetatable({ store = self.store, name_prefix = self.name_prefix .. name .. "/" }, UiState)
 end
 
-function Kept:choice(name)
+function UiState:get_list_selection(name)
 	--: is(name, String)
-	--: returns(choices.Choice)
+	--: returns(list_selections.ListSelection)
 	local store = self.store
-	name = self.inside .. name
-	local choice = store.choices[name]
-	if not choice then
-		choice = choices.new(store.saved.choices[name])
-		store.choices[name], store.saved.choices[name] = choice, nil
+	name = self.name_prefix .. name
+	local list_selection = store.list_selections[name]
+	if not list_selection then
+		list_selection = list_selections.new(store.unused_saved_state.list_selections[name])
+		store.list_selections[name], store.unused_saved_state.list_selections[name] = list_selection, nil
 	end
-	return choice
+	return list_selection
 end
 
-function Kept:get_scroll_position(name)
+function UiState:get_scroll_position(name)
 	--: is(name, String)
-	--: returns(spots.Place)
+	--: returns(scroll_positions.ScrollPosition)
 	local store = self.store
-	name = self.inside .. name
-	local place = store.places[name]
-	if not place then
-		place = spots.new(store.saved.scroll_positions[name])
-		store.places[name], store.saved.scroll_positions[name] = place, nil
+	name = self.name_prefix .. name
+	local scroll_position = store.scroll_positions[name]
+	if not scroll_position then
+		scroll_position = scroll_positions.new(store.unused_saved_state.scroll_positions[name])
+		store.scroll_positions[name], store.unused_saved_state.scroll_positions[name] = scroll_position, nil
 	end
-	return place
+	return scroll_position
 end
 
 -- Has to be called when a view is removed. Its position is only kept if it isn't at the start.
-function Kept:release_scroll_position(name)
+function UiState:release_scroll_position(name)
 	--: is(name, String)
 	--: returns()
-	name = self.inside .. name
-	local place = self.store.places[name]
-	if place and place:at_start() then self.store.places[name] = nil end
+	name = self.name_prefix .. name
+	local scroll_position = self.store.scroll_positions[name]
+	if scroll_position and scroll_position:is_at_start() then self.store.scroll_positions[name] = nil end
 end
 
-function Kept:plane(name)
+function UiState:get_plane_view(name)
 	--: is(name, String)
-	--: returns(planes.Plane)
+	--: returns(plane_views.Plane)
 	local store = self.store
-	name = self.inside .. name
-	local plane = store.planes[name]
-	if not plane then
-		plane = planes.new(store.waiting[name])
-		store.planes[name], store.waiting[name] = plane, nil
+	name = self.name_prefix .. name
+	local plane_view = store.plane_views[name]
+	if not plane_view then
+		plane_view = plane_views.new(store.unused_saved_plane_views[name])
+		store.plane_views[name], store.unused_saved_plane_views[name] = plane_view, nil
 	end
-	return plane
+	return plane_view
 end
 
 -- options.text is only used if there's no stored text. The callbacks of the last caller are used, so that a field
 -- can be continued in another UI.
-function Kept:field(name, options, beside)
-	--: is(beside, Optional(fields.Field))
+function UiState:get_text_field(name, options, linked_field)
+	--: is(linked_field, Optional(text_fields.Field))
 	--: is(name, String)
-	--: is(options, fields.Options)
-	--: returns(fields.Field)
+	--: is(options, text_fields.Options)
+	--: returns(text_fields.Field)
 	local store = self.store
-	name = self.inside .. name
-	local field = store.fields[name]
+	name = self.name_prefix .. name
+	local field = store.text_fields[name]
 	if not field then
-		field = fields.new(options, not beside and store.saved.fields[name] or nil, beside)
+		field = text_fields.new(options, not linked_field and store.unused_saved_state.text_fields[name] or nil, linked_field)
 		if not options.password then
-			local own = field
-			own.edited_text.on_edit_history_changed = function(how, edit)
-				local heard = store.heard
-				if heard then heard(name, how, edit, own) end
+			local new_field = field
+			new_field.edited_text.on_edit_history_changed = function(edit_event, edit)
+				local on_field_edited = store.on_field_edited
+				if on_field_edited then on_field_edited(name, edit_event, edit, new_field) end
 			end
 		end
-		store.fields[name], store.saved.fields[name] = field, nil
+		store.text_fields[name], store.unused_saved_state.text_fields[name] = field, nil
 	else
 		field:adopt(options)
 	end
 	return field
 end
 
-function Kept:set_field_edit_callback(heard)
-	--: is(heard, Heard)
+function UiState:set_field_edit_callback(on_field_edited)
+	--: is(on_field_edited, FieldEditCallback)
 	--: returns()
-	self.store.heard = heard
+	self.store.on_field_edited = on_field_edited
 end
 
-function Kept:stroke(how)
-	--: is(how, String)
+function UiState:set_stroke_phase(phase)
+	--: is(phase, String)
 	--: returns()
-	for _, field in pairs(self.store.fields) do field.edited_text:together(how == "begins", how == "gives up") end
+	for _, field in pairs(self.store.text_fields) do field.edited_text:together(phase == "begins", phase == "gives up") end
 end
 
-function Kept:state()
-	local all = self.store.states
-	local state = all[self.inside] or states.new()
-	all[self.inside] = state
+function UiState:get_interaction_state()
+	local states_by_path = self.store.interaction_states
+	local state = states_by_path[self.name_prefix] or interaction_states.new()
+	states_by_path[self.name_prefix] = state
 	return state
 end
 
-function Kept:get_item_queries() return self.store.asking end
+function UiState:get_item_query_queue() return self.store.item_query_queue end
 
-function Kept:timers() return self.store.timers end
+function UiState:get_timer_queue() return self.store.timer_queue end
 
-function Kept:guest(is_quiet)
+function UiState:create_nested_ui_context(is_quiet)
 	--: is(is_quiet, Boolean)
 	--: returns(elements.NestedUiContext)
-	local own = self
-	return { stroke = function(how) own:stroke(how) end, part_path = nil, is_quiet = is_quiet, place = function(name) return own:get_scroll_position(name) end, let_go = function(name) own:release_scroll_position(name) end, state = own:state(), timers = own:timers(), asking = own:get_item_queries() }
+	local ui_state = self
+	return { stroke = function(how) ui_state:set_stroke_phase(how) end, part_path = nil, is_quiet = is_quiet, place = function(name) return ui_state:get_scroll_position(name) end, let_go = function(name) ui_state:release_scroll_position(name) end, state = ui_state:get_interaction_state(), timers = ui_state:get_timer_queue(), asking = ui_state:get_item_query_queue() }
 end
 
 -- The focus, or nil.
-function Kept:focus() return self.store.focus[self.inside] end
+function UiState:get_focus() return self.store.focus_by_scope[self.name_prefix] end
 
-function Kept:set_focus(path, by_key)
+function UiState:set_focus(path, is_by_keyboard)
 	--: is(path, Optional(String))
-	--: is(by_key, Boolean)
+	--: is(is_by_keyboard, Boolean)
 	--: returns()
-	local focus = path and { path = path, is_focused_by_keyboard = by_key } or nil
-	--: is(focus, Optional(Focus))
-	self.store.focus[self.inside] = focus
+	local focus = path and { path = path, is_focused_by_keyboard = is_by_keyboard } or nil
+	--: is(focus, Optional(SavedFocus))
+	self.store.focus_by_scope[self.name_prefix] = focus
 end
 
-local function forget_in(map, name)
+local function remove_entries_inside(entries_by_name, name)
 	--: is(name, String)
 	--: returns()
-	local gone = {}
-	--: is(gone, List(String))
-	for other in pairs(map) do
-		if other == name or texts.starts(other, name .. "/") then gone[#gone + 1] = other end
+	local removed_names = {}
+	--: is(removed_names, List(String))
+	for entry_name in pairs(entries_by_name) do
+		if entry_name == name or text_operations.starts(entry_name, name .. "/") then removed_names[#removed_names + 1] = entry_name end
 	end
-	for _, other in ipairs(gone) do map[other] = nil end
+	for _, entry_name in ipairs(removed_names) do entries_by_name[entry_name] = nil end
 end
 
-function Kept:forget(name)
+function UiState:discard_state(name)
 	--: is(name, String)
 	--: returns()
-	name = self.inside .. name
+	name = self.name_prefix .. name
 	local store = self.store
-	forget_in(store.choices, name)
-	forget_in(store.places, name)
-	forget_in(store.fields, name)
-	forget_in(store.focus, name)
-	forget_in(store.states, name)
-	forget_in(store.planes, name)
-	forget_in(store.waiting, name)
-	forget_in(store.saved.choices, name)
-	forget_in(store.saved.scroll_positions, name)
-	forget_in(store.saved.fields, name)
+	remove_entries_inside(store.list_selections, name)
+	remove_entries_inside(store.scroll_positions, name)
+	remove_entries_inside(store.text_fields, name)
+	remove_entries_inside(store.focus_by_scope, name)
+	remove_entries_inside(store.interaction_states, name)
+	remove_entries_inside(store.plane_views, name)
+	remove_entries_inside(store.unused_saved_plane_views, name)
+	remove_entries_inside(store.unused_saved_state.list_selections, name)
+	remove_entries_inside(store.unused_saved_state.scroll_positions, name)
+	remove_entries_inside(store.unused_saved_state.text_fields, name)
 end
 
-function Kept:create_snapshot(is_without_fields)
+function UiState:create_saved_state(is_without_fields)
 	--: is(is_without_fields, Optional(Boolean))
-	--: returns(UiStateSnapshot)
-	local store, out, seen, any = self.store, empty(), {}, false
-	--: is(seen, Map(String, planes.Saved))
-	for name, value in pairs(store.waiting) do seen[name], any = value, true end
-	for name, plane in pairs(store.planes) do
+	--: returns(SavedUiState)
+	local store, out, seen, any = self.store, create_empty_saved_state(), {}, false
+	--: is(seen, Map(String, plane_views.Saved))
+	for name, value in pairs(store.unused_saved_plane_views) do seen[name], any = value, true end
+	for name, plane in pairs(store.plane_views) do
 		if plane.fits ~= "whole" then seen[name], any = plane:out(), true end
 	end
-	if any then out.planes = seen end
-	for name, value in pairs(store.saved.choices) do out.choices[name] = value end
-	for name, value in pairs(store.saved.scroll_positions) do out.scroll_positions[name] = value end
+	if any then out.plane_views = seen end
+	for name, value in pairs(store.unused_saved_state.list_selections) do out.list_selections[name] = value end
+	for name, value in pairs(store.unused_saved_state.scroll_positions) do out.scroll_positions[name] = value end
 	if not is_without_fields then
-		for name, value in pairs(store.saved.fields) do out.fields[name] = value end
-		for name, field in pairs(store.fields) do out.fields[name] = field:out() end
+		for name, value in pairs(store.unused_saved_state.text_fields) do out.text_fields[name] = value end
+		for name, field in pairs(store.text_fields) do out.text_fields[name] = field:out() end
 	end
-	for name, choice in pairs(store.choices) do
-		if choice.active or choice.count > 0 then out.choices[name] = choice:out() end
+	for name, choice in pairs(store.list_selections) do
+		if choice.active_key or choice.selected_count > 0 then out.list_selections[name] = choice:create_saved_state() end
 	end
-	for name, place in pairs(store.places) do
-		if not place:at_start() then out.scroll_positions[name] = place:get_scroll_anchor() end
+	for name, place in pairs(store.scroll_positions) do
+		if not place:is_at_start() then out.scroll_positions[name] = place:get_scroll_anchor() end
 	end
-	for name, focus in pairs(store.focus) do out.focus[name] = { path = focus.path, is_focused_by_keyboard = focus.is_focused_by_keyboard } end
+	for name, focus in pairs(store.focus_by_scope) do out.focus_by_scope[name] = { path = focus.path, is_focused_by_keyboard = focus.is_focused_by_keyboard } end
 	return out
 end
 
-M.Kept = Kept
+M.Kept = UiState
 
 return M

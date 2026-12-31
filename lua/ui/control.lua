@@ -90,7 +90,7 @@ local M = {}
 --:   is_focus_requested = Optional(Boolean), reveals = Optional(Boolean), should_preserve_focus = Optional(Boolean),
 --:   press = Optional(Function({ PressEvent }, {})), context = Optional(Function({ PressEvent }, {})),
 --:   entered = Optional(Function({ Pointer }, {})), on_pointer_leave = Optional(Function({}, {})), drag = Optional(Function({ Drag }, {})),
---:   can_drag = Optional(Function({}, { Boolean })), bar = Optional(bars.Bar), scrolls = Optional(bars.Bar),
+--:   can_drag = Optional(Function({}, { Boolean })), bar = Optional(bars.ScrollBarState), scrolls = Optional(bars.ScrollBarState),
 --:   key = Optional(Function({ Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })),
 --:   paste = Optional(Function({ String }, {})), offers = Optional(Function({ Boolean }, { Optional(selections.DataSource) })),
 --:   takes = Optional(Function({ selections.DataOffer }, {})), edit = Optional(field.Field),
