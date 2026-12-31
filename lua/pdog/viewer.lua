@@ -119,7 +119,7 @@ M.STOPPED = "It was stopped."
 -- offers_name: it added one new item, and nobody has chosen its name yet.
 --: Change = { offers_name = Optional(Boolean), text = String, stop = Optional(Function({}, {})), brought = Optional(Function({ Boolean }, { List(Brought) })), kept = Optional(Function({}, { Json })), back = Function({ Function({ Optional(String) }, {}) }, {}), forth = Function({ Function({ Optional(String) }, {}) }, {}) }
 -- is_shaped: it has transparent parts, and so its own shape. way: the Way that made it, once known.
--- table: the first rows, for ui.grid_shown. drawn(options): draws it itself; text has the same without its look. size: of usual text, high: of all of it, logical pixels. seen(): how its Way looks.
+-- table: the first rows, for ui.grid_view. drawn(options): draws it itself; text has the same without its look. size: of usual text, high: of all of it, logical pixels. seen(): how its Way looks.
 --: Drawing = { person = elements.UserPreferences, size = Number, height_px = Number, get_theme = Function({}, { seens.Theme }) }
 -- count: of a folder, how many items it has that aren't hidden.
 --: Thumbnail = { count = Optional(Number), table = Optional(tables.Table), create_renderer = Optional(Function({ Drawing }, { shown.DocumentView })), picture = Optional(pixel_images.PixelImage), text = Optional(String), is_shaped = Optional(Boolean), way = Optional(String) }

@@ -1,4 +1,4 @@
--- Provides the accessible objects of windows (ui.meaning) over AT-SPI, the protocol of screen readers on Linux, which uses a D-Bus
+-- Provides the accessible objects of windows (ui.accessibility_tree) over AT-SPI, the protocol of screen readers on Linux, which uses a D-Bus
 -- connection of its own. The interfaces are described in the `xml` folder of at-spi2-core. Roles and states are mapped as in the Core
 -- Accessibility API Mappings of the W3C.
 --
@@ -11,7 +11,7 @@ local text_edit = require("text.edit")
 local editor = require("text.editor")
 local controls = require("ui.control")
 local text_fields = require("ui.text_field")
-local accessibility_trees = require("ui.meaning")
+local accessibility_trees = require("ui.accessibility_tree")
 local text_segmentation = require("unicode.segment")
 local element_trees = require("ui.element_tree")
 local text_field_renderer = require("ui.text_field_renderer")

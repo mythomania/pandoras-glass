@@ -922,10 +922,10 @@ lua/object_store/store.lua: Author Plain Word Scope Given Meant Content Named Lo
 lua/ui/atspi.lua: Values MethodReply Property
 lua/ui/input_bindings.lua: Binding Command
 lua/ui/control.lua: Box Key
-lua/ui/desktop_stillness.lua: Source
+lua/ui/desktop_reduced_motion.lua: Source
 lua/ui/elements.lua: Element GroupElement LayoutChildren TextElement
 lua/ui/field_help.lua: Key
-lua/ui/grid_shown.lua: Colors
+lua/ui/grid_view.lua: Colors
 lua/ui/highlight.lua: Highlight
 lua/ui/persistent_state_json.lua: Fields
 lua/ui/layouts/grid_areas.lua: Track

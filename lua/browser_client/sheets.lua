@@ -5,7 +5,7 @@ local browsers = require("web.browser")
 local controls = require("ui.control")
 local filling_css = require("ui.object_fit_css")
 local looks = require("ui.style_sheets")
-local styles = require("ui.styles")
+local styles = require("ui.style_sheet_css")
 local things = require("ui.page_description")
 local weak = require("web.weak_map")
 

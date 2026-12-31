@@ -13,7 +13,7 @@
 --   own:set_how(how): compares anew
 --   own:base_replaced(from, to, text): the bytes from `from` to before `to` of the base have just become this text (as text.edit's follow tells it)
 --   own:in_base(at): the place in the base that corresponds to the one at the byte `at`
---   own.swap(): goes on with the base being edited instead, or nil if that can't be; set by whoever has both (ui.compared)
+--   own.swap(): goes on with the base being edited instead, or nil if that can't be; set by whoever has both (ui.field_comparison)
 --   own:folds() -> the unchanged Runs that needn't be shown: { from, to, lines }, whole lines. Some lines stay beside each change, and so does the line of each caret
 --   own:unfold(from): shows the run that begins there, for good
 --   own:close(). own.closed(): called then, if somebody has set it

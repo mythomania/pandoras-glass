@@ -1,4 +1,4 @@
--- What a screen reader is told (ui.meaning, ui.atspi), over a connection (input.dbus) whose sender is its own receiver.
+-- What a screen reader is told (ui.accessibility_tree, ui.atspi), over a connection (input.dbus) whose sender is its own receiver.
 local handed = require("pdog_tests.handed")
 local arrange = require("ui.layout_functions")
 local atspi = require("ui.atspi")
@@ -8,14 +8,14 @@ local controls = require("ui.control")
 local elements = require("ui.elements")
 local fields = require("ui.text_field")
 local grids = require("ui.grid")
-local shown_grids = require("ui.grid_shown")
+local shown_grids = require("ui.grid_view")
 local results = require("results")
 local tables = require("tables.table")
 local images = require("text.glyphs")
 local keeping = require("ui.persistent_state")
 local layouts = require("text.layout")
 local lists = require("ui.list")
-local meanings = require("ui.meaning")
+local meanings = require("ui.accessibility_tree")
 local memory = require("bind.memory")
 local sockets = require("linux.sockets")
 local things_changes = require("object_store.change_tracking")
@@ -426,7 +426,7 @@ function T.nothing_is_told_while_nobody_listens()
 	eq(told(shown), "")
 end
 
--- A table that draws its cells itself (ui.grid_shown).
+-- A table that draws its cells itself (ui.grid_view).
 function T.cells_that_are_only_drawn()
 	--: returns()
 	local values = {}

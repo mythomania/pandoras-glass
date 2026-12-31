@@ -15,9 +15,9 @@ local effects = require("backdrop.effects")
 local highlights = require("ui.highlight")
 local kinds = require("backdrop.effect_interface")
 local lay_types = require("ui.layouts.layout_interface")
-local lays = require("ui.lays")
+local lays = require("ui.layout_styles")
 local looks = require("ui.style_sheets")
-local grid_shown = require("ui.grid_shown")
+local grid_shown = require("ui.grid_view")
 local markings = require("ui.marking_menu")
 
 local M = {}

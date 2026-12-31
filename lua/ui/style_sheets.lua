@@ -8,7 +8,7 @@
 local blend_modes = require("draw.blend")
 local highlight = require("ui.highlight")
 local object_fit = require("ui.object_fit")
-local layout_styles = require("ui.lays")
+local layout_styles = require("ui.layout_styles")
 local text_operations = require("unicode.text_operations")
 
 local M = {}

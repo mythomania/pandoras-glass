@@ -22,7 +22,7 @@ local texts = require("unicode.text_operations")
 local things = require("ui.page_description")
 local toolbars = require("ui.toolbar")
 
--- The class that browser_client.audio_element_player looks for, and ui.styles draws.
+-- The class that browser_client.audio_element_player looks for, and ui.style_sheet_css draws.
 local LEVELS = "bar_levels"
 local weak = require("web.weak_map")
 

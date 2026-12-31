@@ -107,7 +107,7 @@ Searching with Ctrl+F (`ui/search.lua`) covers documents and every editable text
 
 ## Accessibility
 
-`ui/meaning.lua` derives an accessibility tree from the same description, and `ui/atspi.lua` provides it over AT-SPI. It's built only when a screen reader asks, so it costs nothing otherwise. It includes list items that aren't visible: item 50,000 can be read, selected and scrolled to.
+`ui/accessibility_tree.lua` derives an accessibility tree from the same description, and `ui/atspi.lua` provides it over AT-SPI. It's built only when a screen reader asks, so it costs nothing otherwise. It includes list items that aren't visible: item 50,000 can be read, selected and scrolled to.
 
 A list whose items contain several cells must be a table (`list_box:get_grid_control()`, `list_box:get_row_control(key)`), since a list box option can't contain controls. Drawings say nothing by themselves, so give them a name, or a text alternative for charts. Tested with libatspi and with Orca's log; braille and Orca's own keys are untested.
 

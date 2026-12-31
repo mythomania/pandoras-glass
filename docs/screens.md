@@ -1159,4 +1159,4 @@ A magnifier is a group with a map. The others distort, for which a list has `dis
 
 On the processor, a distorting lens of 220 px takes about 6 ms for each frame at scale 1, about half of it for the content. One that covers more than 400 by 400 device pixels is drawn at half resolution while it's dragged, and sharp once it's released. On the card it's always sharp.
 
-A person's `still` (`ui.elements`) comes from the desktop: `reduced-motion` of the portal, or what GNOME and KDE call it (`ui.desktop_stillness`). Lenses only move when they're dragged, so it changes nothing for them.
+A person's `still` (`ui.elements`) comes from the desktop: `reduced-motion` of the portal, or what GNOME and KDE call it (`ui.desktop_reduced_motion`). Lenses only move when they're dragged, so it changes nothing for them.

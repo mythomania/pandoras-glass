@@ -17,7 +17,7 @@ local M = {}
 -- label: nil if the command is only useful with a key. default_key_inputs: as in ui.input_bindings.
 -- requires_editable_text, requires_multiline_text: only for such texts. requires_code: only for fields with CodeOptions.
 -- requires_comparison: only while the text is compared with another version. requires_swappable_comparison: only if that version can be
--- edited too (ui.compared). required_help_feature: only if the help of the field supports this at the moment.
+-- edited too (ui.field_comparison). required_help_feature: only if the help of the field supports this at the moment.
 -- only_moves_caret: the command only moves the caret. In a multiline text, it's only available if the text is editable. Otherwise, the
 -- caret isn't visible, and the key scrolls.
 --: Command = {

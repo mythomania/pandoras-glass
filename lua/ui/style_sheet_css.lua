@@ -1,7 +1,7 @@
 -- Creates the CSS for the style sheet of a page (ui.style_sheets), in a form that is similar to handwritten CSS. ui.window_styles
 -- implements the same properties for windows. ui.page uses this module.
 local object_fit_css = require("ui.object_fit_css")
-local layout_styles = require("ui.lays")
+local layout_styles = require("ui.layout_styles")
 local style_sheets = require("ui.style_sheets")
 local control_symbols = require("ui.control_symbols")
 local markup = require("ui.markup")

@@ -2,7 +2,7 @@
 --
 --   grid_actions.add(out, grid, shown, around): adds the available actions to the list: sorting, filtering, copying, and for editable tables pasting, editing cells, adding and deleting rows
 --   grid_actions.label(id, grid) -> a more specific label for one of them, or nil for the usual one
-local grid_shown = require("ui.grid_shown")
+local grid_shown = require("ui.grid_view")
 local grids = require("ui.grid")
 local invoking = require("actions.action")
 local property = require("search.property")

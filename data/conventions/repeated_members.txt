@@ -4276,7 +4276,7 @@ lua/ui/control.lua SelectionFrame: fill_color line_color on_cancel
 lua/ui/control.lua ControlProperties: set_checked should_capture_key is_horizontal role name is_selected checked_state is_disabled column_names press on_pointer_leave should_preserve_focus is_expanded get_copied_text on_key paste_text text_field value_text selection_frame paste_data_offer is_focusable get_pixels_per_unit table_cells
 lua/ui/control.lua ItemSource: count_items
 lua/ui/control.lua Box: x y width height
-lua/ui/desktop_stillness.lua Source: key is_still
+lua/ui/desktop_reduced_motion.lua Source: key is_still
 lua/ui/window_styles.lua WindowStylerOptions: user_preferences interaction_state find_picture
 lua/ui/window_styles.lua InheritedTextStyle: font_size_rem text_color font_weight text_align text_halo
 lua/ui/window_styles.lua StyleContext: element_kind style_name path is_selected_or_checked is_open is_disabled state_names
@@ -4337,15 +4337,15 @@ lua/ui/grid.lua CopiedCells: text values
 lua/ui/grid.lua CompletedQuery: order conditions
 lua/ui/grid.lua QueryProgress: percent
 lua/ui/grid.lua SavedGridPosition: active_key
-lua/ui/grid_shown.lua Colors: background_color
-lua/ui/grid_shown.lua ThumbnailOptions: text_size_px height_px corner_radius_px
-lua/ui/grid_shown.lua GridViewOptions: user_preferences ui_state get_colors accessible_name text_size_px
-lua/ui/grid_shown.lua GridRegion: x y width height columns rows content_x content_y
-lua/ui/grid_shown.lua GridMeasures: text_style
-lua/ui/grid_shown.lua CellEditorBox: x y width height max_width
-lua/ui/grid_shown.lua TextLayoutCache: layout_count
-lua/ui/grid_shown.lua OutlinedSides: above below left right
-lua/ui/grid_shown.lua -: id grid
+lua/ui/grid_view.lua Colors: background_color
+lua/ui/grid_view.lua ThumbnailOptions: text_size_px height_px corner_radius_px
+lua/ui/grid_view.lua GridViewOptions: user_preferences ui_state get_colors accessible_name text_size_px
+lua/ui/grid_view.lua GridRegion: x y width height columns rows content_x content_y
+lua/ui/grid_view.lua GridMeasures: text_style
+lua/ui/grid_view.lua CellEditorBox: x y width height max_width
+lua/ui/grid_view.lua TextLayoutCache: layout_count
+lua/ui/grid_view.lua OutlinedSides: above below left right
+lua/ui/grid_view.lua -: id grid
 lua/ui/help_popup.lua HelpPopupOptions: user_preferences get_colors get_pixels_per_unit open_popup
 lua/ui/help_popup.lua ExplanationCache: text_color
 lua/ui/highlight.lua Highlight: background_color outline_color
@@ -4401,9 +4401,9 @@ lua/ui/markup.lua HtmlText: discriminator text
 lua/ui/markup.lua MarkupOptions: id_prefix get_picture_resource get_document_url is_unseen
 lua/ui/markup.lua MarkupWriter: style_sheet options id_prefix
 lua/ui/markup.lua CachedWaveShape: waveform shape
-lua/ui/meaning.lua AccessibleObject: control box child_count is_focused
-lua/ui/meaning.lua DrawnCellReference: table_cells column_count column_index row_key
-lua/ui/meaning.lua InnerControlReference: node
+lua/ui/accessibility_tree.lua AccessibleObject: control box child_count is_focused
+lua/ui/accessibility_tree.lua DrawnCellReference: table_cells column_count column_index row_key
+lua/ui/accessibility_tree.lua InnerControlReference: node
 lua/ui/menu.lua MenuItem: state_names key name run list_submenu_items checked_state is_disabled has_separator_above
 lua/ui/menu.lua MenuOptions: name list_items timer_queue is_right_to_left item_query_queue
 lua/ui/attached_popup.lua AttachedPopupPlacement: anchor_rect anchor gravity offset_x offset_y constraint_adjustments is_pointer_transparent
@@ -4449,9 +4449,9 @@ lua/ui/window_renderer.lua CachedPlane: page_element prepared_style_sheet inheri
 lua/ui/window_renderer.lua PressableOptions: key text picture_name symbol_name control
 lua/ui/window_renderer.lua SearchableSection: accessible_name document_name searchable_content
 lua/ui/window_renderer.lua CheckboxOptions: key text style_rule state_names symbol_name is_checked is_disabled control
-lua/ui/styles.lua SelectorCondition: conditional_style
-lua/ui/styles.lua CssWriterState: style_sheet get_picture_resource
-lua/ui/styles.lua StyleUse: name
+lua/ui/style_sheet_css.lua SelectorCondition: conditional_style
+lua/ui/style_sheet_css.lua CssWriterState: style_sheet get_picture_resource
+lua/ui/style_sheet_css.lua StyleUse: name
 lua/ui/tab_strip.lua Tab: label is_active is_unsaved
 lua/ui/tab_strip.lua TabStripOptions: label tabs user_preferences colors
 lua/ui/text_commands.lua Command: id label requires_editable_text only_moves_caret requires_multiline_text requires_code requires_comparison requires_swappable_comparison required_help_feature run

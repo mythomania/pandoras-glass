@@ -2,7 +2,7 @@
 -- scripts. ui.window_renderer displays the same description in a window.
 local object_fit_css = require("ui.object_fit_css")
 local markup = require("ui.markup")
-local style_sheet_css = require("ui.styles")
+local style_sheet_css = require("ui.style_sheet_css")
 local page_description = require("ui.page_description")
 
 local M = {}

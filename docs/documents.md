@@ -131,7 +131,7 @@ it's said under the name: "Saving removes 214 results until Excel or LibreOffice
 
 ### The control
 
-`lua/ui/grid.lua` has what is active and chosen, the keys, widths and what stays in sight, and asks for rows. It knows neither files nor fonts, so a page runs the same code. `lua/ui/grid_shown.lua` draws it in a window and has the pointer. `ui.page_description` gets it as the way a `table` is described; what now
+`lua/ui/grid.lua` has what is active and chosen, the keys, widths and what stays in sight, and asks for rows. It knows neither files nor fonts, so a page runs the same code. `lua/ui/grid_view.lua` draws it in a window and has the pointer. `ui.page_description` gets it as the way a `table` is described; what now
 chooses whole rows becomes a setting of it (`chooses = "rows"`), so there's one table, also for a folder, tasks and songs. A cell can have a thing in it, such as a picture.
 
 - **Drawing.** In a window, the cells in sight are one drawing, and only what is typed into or has a thing in it is an element. Glide had an element for each: "Once you need to load/unload hundreds of DOM elements per frame nothing can save you"
@@ -198,7 +198,7 @@ file untouched. Also not there: adding, removing and moving columns, joining tab
 ### Small, in a folder
 
 The first rows and columns in letters that can be read, about 6 by 3, and not a picture of the whole made small. CSV: the first MB, by which it is also guessed what the columns read as. SQLite: the first rows of its first table. xlsx: the list of the archive at its end, the workbook, the looks, and of the sheet and the texts only as
-much from the beginning as these cells need (256 KB at once). It is the same control with small letters (`small` in `ui.grid_shown`), that asks for as many rows as are in sight and for nothing else: neither how many there are nor the widths and merged cells of a sheet, which can stand after all rows. `tables/table_preview.lua` reads 14 rows of 10 columns into memory and closes the file; if the first table of a database is empty, it tries the next ones, up to 5. After 4 seconds a preview is given up.
+much from the beginning as these cells need (256 KB at once). It is the same control with small letters (`small` in `ui.grid_view`), that asks for as many rows as are in sight and for nothing else: neither how many there are nor the widths and merged cells of a sheet, which can stand after all rows. `tables/table_preview.lua` reads 14 rows of 10 columns into memory and closes the file; if the first table of a database is empty, it tries the next ones, up to 5. After 4 seconds a preview is given up.
 
 ### In which order
 
@@ -731,7 +731,7 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 
 ### Comparing, and previewing edits
 
-**Built:** the diff, the view of one text (`field:compare(base)`), inline and side by side, with folding, two texts whose sides can be swapped (`ui.compared`), `next_change`, `previous_change` and `revert_change`, the edit sets (`text.edit_set`), and the list over many files (`ui.edit_review`): by file, a checkbox for each edit and each file, beside a preview of the selected one. `edit_set.apply` makes the selected edits in all texts as one step, which can be undone at once. Finding and replacing in the files of a folder opens this list (below). **Not built:** comparing things of other kinds. Removed lines have syntax colors if the base was opened in a colorer (`field:compare(base, how, colored)`). Screen readers get removed and added lines and folds as children of the text (`controls.Is.inner`), and can open a fold.
+**Built:** the diff, the view of one text (`field:compare(base)`), inline and side by side, with folding, two texts whose sides can be swapped (`ui.field_comparison`), `next_change`, `previous_change` and `revert_change`, the edit sets (`text.edit_set`), and the list over many files (`ui.edit_review`): by file, a checkbox for each edit and each file, beside a preview of the selected one. `edit_set.apply` makes the selected edits in all texts as one step, which can be undone at once. Finding and replacing in the files of a folder opens this list (below). **Not built:** comparing things of other kinds. Removed lines have syntax colors if the base was opened in a colorer (`field:compare(base, how, colored)`). Screen readers get removed and added lines and folds as children of the text (`controls.Is.inner`), and can open a fold.
 
 **Finding and replacing in files** (`pdog.finding_in_files`, Ctrl+Shift+F in a folder's window) shows the matches in place of the folder's items. With nothing in "Replace with", they're only shown: no checkboxes, and Ctrl+Enter does nothing. With a replacement they're proposed edits. "Delete matches…" proposes deleting them, and only then can they be deleted, with a second button or Ctrl+Enter.
 - What is searched for (`text.find_and_replace`) is a plain text or a regular expression (`text.regular_expression`), with or without case and whole words. `text.regular_expression` never tries the same step at the same place twice, so an expression can't take exponential time. It has no lookahead, lookbehind or references to groups.
@@ -763,7 +763,7 @@ A part names its text, and not the other way around, so that one entry can move 
 
 All of this needs one addition to `text.virtualized_layout`: a row of a given height that stands for the paragraphs from a to b. With an empty range it is a removed block or a gap; otherwise it is a fold. Folding (step 7) uses the same.
 
-**Editing both texts.** `ui.compared` holds two fields and shows one as the base of the other. The action "Swap sides" goes on with the other one, at the corresponding line; both keep their unsaved changes, history and undo. The base may change while it isn't shown (`comparison:base_replaced`).
+**Editing both texts.** `ui.field_comparison` holds two fields and shows one as the base of the other. The action "Swap sides" goes on with the other one, at the corresponding line; both keep their unsaved changes, history and undo. The base may change while it isn't shown (`comparison:base_replaced`).
 
 To type on both sides without swapping, the left column would need: carets and an input method position in the column of the base (`Editor:is_in_base` and the selection there exist already); every command sent to the text of the side with the caret, instead of always `field.on`; after an edit there, `base_replaced`, which exists but compares everything again, so it should use `difference.replaced` with the sides exchanged; two texts for screen readers instead of one with children. The rows, the layout and the comparison stay as they are, so nothing built so far rules it out.
 
