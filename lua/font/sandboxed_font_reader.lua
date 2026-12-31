@@ -44,7 +44,7 @@ local woff2 = require("font.woff2")
 --: System = child.ModulePlatform({ harfbuzz = c_harfbuzz.Library })
 -- list: A list with only this face, at the current axes and features, or nil until it's needed.
 -- ranges: The first and last code point of each range. count: The number of characters. sent_glyphs: The glyphs whose outlines were sent.
---: SelectedFace = { index = Number, tables = font_file.Tables, face = fonts.Face, list = Optional(fonts.FontList), ranges = List(Number), count = Number, sent_glyphs = Set(Number) }
+--: SelectedFace = { index = Number, tables = font_file.FontTablesByTag, face = fonts.Face, list = Optional(fonts.FontList), ranges = List(Number), count = Number, sent_glyphs = Set(Number) }
 --: local Json = json.Json
 --: extends(fonts.FontList, layouts.Fonts)
 
@@ -74,10 +74,10 @@ function InMemory:bytes(start_offset, count)
 end
 function InMemory:size() return self.view:size(), nil end
 function InMemory:close() end
---: extends(InMemory, font_file.File)
+--: extends(InMemory, font_file.FontFile)
 local function new_in_memory_file(view)
 	--: is(view, memories.View)
-	--: returns(font_file.File)
+	--: returns(font_file.FontFile)
 	return setmetatable({ view = view }, InMemory)
 end
 
@@ -96,10 +96,10 @@ function Film:bytes(start_offset, count)
 end
 function Film:size() return self.count, nil end
 function Film:close() end
---: extends(Film, font_file.File)
+--: extends(Film, font_file.FontFile)
 local function new_input_font_file(memory, input_file, file_size)
 	--: is(memory, memories.Memory); is(input_file, child.InputFile); is(file_size, Number)
-	--: returns(font_file.File)
+	--: returns(font_file.FontFile)
 	return setmetatable({ memory = memory, film = input_file, count = file_size }, Film)
 end
 
@@ -110,14 +110,14 @@ local function create_request_preparer(platform)
 	local hb, inflater = harfbuzz(platform.libraries.harfbuzz, memory), inflate(memory)
 	local outlines = outline(memory)
 	local painter = paint(memory, outlines, png(memory, inflater))
-	local file = nil --: is(file, Optional(font_file.File))
-	local faces, all_fonts = {}, nil --: is(faces, List(font_file.Tables))
+	local file = nil --: is(file, Optional(font_file.FontFile))
+	local faces, all_fonts = {}, nil --: is(faces, List(font_file.FontTablesByTag))
 	local selected_face = nil --: is(selected_face, Optional(SelectedFace))
 	local axes, features, text_to_lay_out = {}, {}, "" --: is(axes, Map(String, Number)); is(features, Map(String, Number)); is(text_to_lay_out, String)
 
 
 	local function new_fonts()
-		return fonts({ hb = hb, files = { open = function() return file, nil end }, locale = "en", system = nil, home_folder_path = nil })
+		return fonts({ harfbuzz = hb, files = { open = function() return file, nil end }, locale = "en", system_fonts = nil, home_folder_path = nil })
 	end
 
 	local function write_doubles(numbers)
@@ -141,10 +141,10 @@ local function create_request_preparer(platform)
 		local known_list, font_store = selected.list, all_fonts
 		if known_list then return known_list end
 		if not font_store then error("no face is open", 0) end
-		local face = font_store.face(NAME, selected.index, next(axes) and axes or nil, nil, next(features) and features or nil)
+		local face = font_store.load_face(NAME, selected.index, next(axes) and axes or nil, nil, next(features) and features or nil)
 		if not face then error("the face can't be read", 0) end
 		selected.face = face
-		local list = font_store.list({ face }, { system = false, primary = nil, last_resort_face = nil, weight = nil, user_selected_faces = nil, families = nil })
+		local list = font_store.create_font_list({ face }, { uses_system_fonts = false, primary = nil, last_resort_face = nil, weight = nil, user_selected_faces = nil, preferred_family_names = nil })
 		selected.list = list
 		return list
 	end
@@ -152,14 +152,14 @@ local function create_request_preparer(platform)
 	local function add_outlines(answer_numbers, selected, glyphs)
 		--: is(answer_numbers, List(Number)); is(selected, SelectedFace); is(glyphs, List(Number))
 		--: returns()
-		local face, font = selected.face, selected.face.font
+		local face, font = selected.face, selected.face.harfbuzz_font
 		answer_numbers[#answer_numbers + 1] = 0
 		local count_index, count = #answer_numbers, 0
 		for _, glyph_id in ipairs(glyphs) do
 			if not selected.sent_glyphs[glyph_id] and #answer_numbers < MAX_DOUBLES then
 				selected.sent_glyphs[glyph_id], count = true, count + 1
 				answer_numbers[#answer_numbers + 1] = glyph_id
-				if face.color and font:color_kind(glyph_id) then
+				if face.has_color_glyphs and font:color_kind(glyph_id) then
 					answer_numbers[#answer_numbers + 1] = COLORED
 				else
 					local contours, points = font:outline(glyph_id) or {}, 0
@@ -180,18 +180,18 @@ local function create_request_preparer(platform)
 	local function serialize_description(selected)
 		--: is(selected, SelectedFace)
 		--: returns(String)
-		local hb_face, names, by_id = selected.face.hb, selected.face.hb:names(), {} --: is(by_id, Map(Number, String))
+		local hb_face, names, by_id = selected.face.harfbuzz_face, selected.face.harfbuzz_face:names(), {} --: is(by_id, Map(Number, String))
 		for _, name in ipairs(names) do
 			local is_english = name.language == "" or name.language:find("^en") ~= nil
-			if name.text ~= "" and (is_english or not by_id[name.id]) then by_id[name.id] = name.text:sub(1, MAX_NAME_BYTES) end
+			if name.text ~= "" and (is_english or not by_id[name.name_id]) then by_id[name.name_id] = name.text:sub(1, MAX_NAME_BYTES) end
 		end
 		local function to_valid_utf8(value)
 			--: is(value, String)
 			--: returns(String)
 			return json.is_utf8(value) and value or value:gsub("[\128-\255]", "?")
 		end
-		local families, style, languages = font_names.names(hb_face, hb_face:table("OS/2"))
-		local json_fields = { family = to_valid_utf8(families[1] or ""), style = to_valid_utf8(style), glyphs = hb_face.glyph_count, units = selected.face.units, ascender = selected.face.ascender, descender = selected.face.descender, characters = selected.count, is_incomplete = false }
+		local families, style, languages = font_names.read_names(hb_face, hb_face:table("OS/2"))
+		local json_fields = { family = to_valid_utf8(families[1] or ""), style = to_valid_utf8(style), glyphs = hb_face.glyph_count, units = selected.face.units_per_em, ascender = selected.face.ascender, descender = selected.face.descender, characters = selected.count, is_incomplete = false }
 		--: is(json_fields, Map(String, Json))
 		for key, id in pairs(SHOWN) do
 			local value = by_id[id]
@@ -263,7 +263,7 @@ local function create_request_preparer(platform)
 			if not unpacked then return FAILED end
 			font_source = new_in_memory_file(memory.view(unpacked))
 		end
-		file, faces = font_source, font_file.faces(font_source)
+		file, faces = font_source, font_file.list_face_tables(font_source)
 		if #faces == 0 then return NO_FONT end
 		all_fonts = new_fonts()
 		return 0
@@ -279,9 +279,9 @@ local function create_request_preparer(platform)
 		local index, font_store = numbers[1] or 0, all_fonts
 		local tables = faces[index + 1]
 		if not font_store or not tables then error("there is no such face", 0) end
-		local face, error_message = font_store.face(NAME, index)
+		local face, error_message = font_store.load_face(NAME, index)
 		if not face then error(error_message or "the face can't be read", 0) end
-		local ranges, character_count = face.hb:unicodes(), 0
+		local ranges, character_count = face.harfbuzz_face:unicodes(), 0
 		for i = 1, #ranges, 2 do character_count = character_count + (ranges[i + 1] or 0) - (ranges[i] or 0) + 1 end
 		axes, features = {}, {}
 		local new_selected = { index = index, tables = tables, face = face, list = nil, ranges = ranges, count = character_count, sent_glyphs = {} } --: is(new_selected, SelectedFace)
@@ -296,8 +296,8 @@ local function create_request_preparer(platform)
 		local font_store, end_ms, names = all_fonts, platform.now_ms() + SLICE_MS, {} --: is(names, List(Json))
 		if not font_store then error("no file is open", 0) end
 		for i = 1, #faces do
-			local face = font_store.face(NAME, i - 1)
-			local name = face and font_store.name(face) or ""
+			local face = font_store.load_face(NAME, i - 1)
+			local name = face and font_store.get_display_name(face) or ""
 			names[i] = json.is_utf8(name) and name or ""
 			if platform.now_ms() >= end_ms then break end
 		end
@@ -363,7 +363,7 @@ local function create_request_preparer(platform)
 	asked.characters = function(numbers)
 		local selected, first_index, requested_count = expect_selected_face(), numbers[1] or 0, numbers[2] or 0
 		get_font_list(selected)
-		local font, end_ms = selected.face.font, platform.now_ms() + SLICE_MS
+		local font, end_ms = selected.face.harfbuzz_font, platform.now_ms() + SLICE_MS
 		local answer_numbers, glyph_ids, preceding_count = {}, {}, 0 --: is(answer_numbers, List(Number)); is(glyph_ids, List(Number))
 		for i = 1, #selected.ranges, 2 do
 			local first_code_point, last_code_point = selected.ranges[i] or 0, selected.ranges[i + 1] or -1
@@ -383,9 +383,9 @@ local function create_request_preparer(platform)
 	asked.color = function(numbers)
 		local selected, glyph_id, size, color = expect_selected_face(), numbers[1] or 0, numbers[2] or 0, numbers[3] or 0
 		if size < 1 or size > MAX_GLYPH_SIDE_PX then error("nobody asks that", 0) end
-		local extents = selected.face.font:glyph_extents(glyph_id)
+		local extents = selected.face.harfbuzz_font:glyph_extents(glyph_id)
 		-- As text.color_glyphs makes room for it.
-		local scale = size / selected.face.units
+		local scale = size / selected.face.units_per_em
 		if extents and (math.abs(extents.width) * scale > MAX_GLYPH_SIDE_PX * 4 or math.abs(extents.height) * scale > MAX_GLYPH_SIDE_PX * 4) then return { 0 } end
 		local image = painter.glyph(selected.face, glyph_id, size, 0, color)
 		local pixels = image and image.px

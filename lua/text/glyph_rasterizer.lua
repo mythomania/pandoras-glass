@@ -170,14 +170,14 @@ local function measure(memory, face)
 	--: is(memory, memories.Memory)
 	--: is(face, fonts.Face)
 	--: returns(Blues)
-	local zones, widths, eps = {}, {}, face.units / 1000
+	local zones, widths, eps = {}, {}, face.units_per_em / 1000
 	--: is(zones, List(Zone))
 	for _, b in ipairs(BLUES) do
 		local flats, rounds = {}, {}
 		for char in b.chars:gmatch(".") do
 			local cp = char:byte()
-			local gid = cp and face.font:glyph(cp)
-			local contours = gid and face.font:outline(gid)
+			local gid = cp and face.harfbuzz_font:glyph(cp)
+			local contours = gid and face.harfbuzz_font:outline(gid)
 			if contours then
 				local segs = segments(area.create_outline_points(memory, contours, explicit), eps)
 				local best
@@ -190,7 +190,7 @@ local function measure(memory, face)
 					local list = best.flat and flats or rounds
 					list[#list + 1] = best.y
 				end
-				for _, stem in ipairs(stems(segs, face.units / 4)) do widths[#widths + 1] = stem.width end
+				for _, stem in ipairs(stems(segs, face.units_per_em / 4)) do widths[#widths + 1] = stem.width end
 			end
 		end
 		local flat, round = mean(flats), mean(rounds)
@@ -235,10 +235,10 @@ local function hint_y(face, blues, shape, s)
 	--: is(blues, Blues)
 	--: is(shape, Shape)
 	--: returns(Function({ Number }, { Number }))
-	local eps = face.units / 1000
+	local eps = face.units_per_em / 1000
 	local segs = segments(shape, eps)
 	local std = blues.std_width and blues.std_width * s
-	local fuzz = min(face.units / 40, 0.5 / s)
+	local fuzz = min(face.units_per_em / 40, 0.5 / s)
 	local function round(v) return floor(v + 0.5) end
 	-- Edges in blue zones.
 	for _, sg in ipairs(segs) do
@@ -255,7 +255,7 @@ local function hint_y(face, blues, shape, s)
 	-- A stem keeps its edge in a blue zone; a free stem below 1.5 pixels is
 	-- centered on a pixel row, a wider one has its lower edge rounded
 	-- (af_latin_hint_edges).
-	for _, stem in ipairs(stems(segs, face.units / 4)) do
+	for _, stem in ipairs(stems(segs, face.units_per_em / 4)) do
 		local t, b = stem.top, stem.bottom
 		local w = stem_width(stem.width * s, not (t.flat and b.flat), std)
 		if t.target and not b.target then
@@ -323,9 +323,9 @@ return function(memory)
 		--: is(face, fonts.Face)
 		--: is(gid, Number); is(px, Number); is(dx, Number)
 		--: returns(Image)
-		local contours = face.font:outline(gid)
+		local contours = face.harfbuzz_font:outline(gid)
 		if not contours or #contours == 0 then return { w = 0, h = 0, left = 0, top = 0 } end
-		local s = px / face.units
+		local s = px / face.units_per_em
 		local blues = measured[face]
 		if not blues then
 			blues = measure(memory, face)

@@ -1,16 +1,12 @@
--- The system's fonts: what each face is (families, style, languages,
--- coverage, color), and the families the user's configuration prefers.
--- Font files are scanned with HarfBuzz from the few tables that describe a
--- face, and the results cached per directory, kept while the directory's
--- modification time is.
+-- The fonts of the system: what each face is, and which families the user's configuration prefers.
 --
---   system_fonts(opts) -> { database, preferred }; opts:
---     hb: text.harfbuzz
---     memory: bind.memory
---     files: list, kind, stat, realpath and open, as linux.files has them
---     config: the configuration (text.fontconfig), whose directories hold
---       the fonts
---     cache: { read() -> text or nil, write(text) }, or nil for none
+-- Scans font files with HarfBuzz, from the few tables that describe a face. The results are cached for each directory, and used as long as
+-- its modification time and size are the same.
+--
+-- Options:
+--   files: The functions of linux.files, or ones that do the same.
+--   config (text.fontconfig): Its directories contain the fonts.
+--   cache: Where results are kept between runs. nil: Nowhere.
 local describe = require("text.font_names")
 local font_file = require("text.font_file")
 local fontconfig = require("text.fontconfig")
@@ -22,418 +18,404 @@ local path = require("path")
 
 local floor = math.floor
 
--- Bump when what the cache holds, or how, changes.
+-- Has to change whenever the content or format of the cache does.
 local CACHE_VERSION = 3
 
 --: local Axis = harfbuzz.Axis
--- langs: "tag:strength,...". cover: the ranges of code points, see pack_ranges.
---: Record = { index = Number, families = List(String), style = String, weight = Number, width = Number, italic = Boolean, fixed = Boolean, langs = String, cover = String, color = Boolean, format = String, axes = List(Axis) }
+-- serialized_languages: "tag:strength,...", with the strengths of text.font_names. packed_code_point_ranges: See pack_code_point_ranges.
+--: ScannedFace = { index = Number, family_names = List(String), style_name = String, weight = Number, width = Number, is_italic = Boolean, is_monospaced = Boolean, serialized_languages = String, packed_code_point_ranges = String, has_color_glyphs = Boolean, outline_format = String, axes = List(Axis) }
 -- A font file as it was when its faces were read.
---: Scanned = { name = String, stamp = String, faces = List(Record) }
---: Directory = { stamp = String, files = List(Scanned), subdirs = List(String) }
---: Directories = Map(String, Directory)
+--: ScannedFontFile = { name = String, modification_stamp = String, face_descriptions = List(ScannedFace) }
+--: ScannedDirectory = { modification_stamp = String, font_files = List(ScannedFontFile), subdirectory_names = List(String) }
+--: DirectoriesByPath = Map(String, ScannedDirectory)
 
---: local File = font_file.File
+--: local File = font_file.FontFile
 --: local Stat = path.Stat
---: Files = { list = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), stat = Function({ String }, { Optional(Stat), Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), open = Function({ String }, { Optional(File) }) }
---: Cache = { read = Function({}, { Optional(String) }), write = Function({ String }, {}) }
---: Options = { hb = harfbuzz.M, memory = memories.Memory, files = Files, config = fontconfig.Config, cache = Optional(Cache) }
+--: FileAccess = { list = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), stat = Function({ String }, { Optional(Stat), Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), open = Function({ String }, { Optional(File) }) }
+--: CacheStorage = { read_cache = Function({}, { Optional(String) }), write_cache = Function({ String }, {}) }
+--: Options = { harfbuzz = harfbuzz.M, memory = memories.Memory, files = FileAccess, config = fontconfig.Config, cache = Optional(CacheStorage) }
 
 -- Scanning --------------------------------------------------------------------
 
--- Tables HarfBuzz reads to describe a face; the outline and bitmap tables
--- are only looked up in the directory.
-local DESCRIBE = { "cmap", "name", "OS/2", "head", "hhea", "maxp", "fvar", "avar", "STAT", "meta" }
+-- The tables that HarfBuzz reads to describe a face. For outlines and bitmaps, only whether the table exists matters.
+local DESCRIPTIVE_TABLE_TAGS = { "cmap", "name", "OS/2", "head", "hhea", "maxp", "fvar", "avar", "STAT", "meta" }
 
--- Encodes ranges { first1, last1, ... } as a string of uint32 pairs.
-local function pack_ranges(r)
-	--: is(r, List(Number))
+-- Packs ranges { first, last, first, last, ... } into a string of little-endian uint32 numbers.
+local function pack_code_point_ranges(ranges)
+	--: is(ranges, List(Number))
 	--: returns(String)
 	local parts = {}
-	for i, v in ipairs(r) do
-		parts[i] = string.char(v % 256, floor(v / 256) % 256, floor(v / 65536) % 256, floor(v / 16777216))
+	for i, value in ipairs(ranges) do
+		parts[i] = string.char(value % 256, floor(value / 256) % 256, floor(value / 65536) % 256, floor(value / 16777216))
 	end
 	return table.concat(parts)
 end
 
 -- Cache -----------------------------------------------------------------------
--- The version, then the directories: strings as <length>:<bytes>, numbers as
--- <number>;, booleans as 1; and 0;, lists as their length and what is in them.
+-- The format: the version, then the directories. Strings are <length>:<bytes>, numbers <number>;, booleans 1; or 0;, and lists their length
+-- and then their items.
 
-local function put_string(out, s)
-	--: is(out, List(String))
-	--: is(s, String)
+local function append_string(parts, text)
+	--: is(parts, List(String))
+	--: is(text, String)
 	--: returns()
-	out[#out + 1] = #s .. ":"
-	out[#out + 1] = s
+	parts[#parts + 1] = #text .. ":"
+	parts[#parts + 1] = text
 end
 
-local function put_number(out, v)
-	--: is(out, List(String))
+local function append_number(parts, value)
+	--: is(parts, List(String))
 	--: returns()
-	out[#out + 1] = ("%.17g;"):format(v)
+	parts[#parts + 1] = ("%.17g;"):format(value)
 end
 
-local function put_face(out, r)
-	--: is(r, Record)
+local function append_face_description(parts, face_description)
+	--: is(face_description, ScannedFace)
 	--: returns()
-	put_number(out, r.index)
-	put_number(out, #r.families)
-	for _, family in ipairs(r.families) do put_string(out, family) end
-	put_string(out, r.style)
-	put_number(out, r.weight)
-	put_number(out, r.width)
-	put_number(out, r.italic and 1 or 0)
-	put_number(out, r.fixed and 1 or 0)
-	put_string(out, r.langs)
-	put_string(out, r.cover)
-	put_number(out, r.color and 1 or 0)
-	put_string(out, r.format)
-	put_number(out, #r.axes)
-	for _, axis in ipairs(r.axes) do
-		put_string(out, axis.tag)
-		put_number(out, axis.min)
-		put_number(out, axis.default)
-		put_number(out, axis.max)
+	append_number(parts, face_description.index)
+	append_number(parts, #face_description.family_names)
+	for _, family in ipairs(face_description.family_names) do append_string(parts, family) end
+	append_string(parts, face_description.style_name)
+	append_number(parts, face_description.weight)
+	append_number(parts, face_description.width)
+	append_number(parts, face_description.is_italic and 1 or 0)
+	append_number(parts, face_description.is_monospaced and 1 or 0)
+	append_string(parts, face_description.serialized_languages)
+	append_string(parts, face_description.packed_code_point_ranges)
+	append_number(parts, face_description.has_color_glyphs and 1 or 0)
+	append_string(parts, face_description.outline_format)
+	append_number(parts, #face_description.axes)
+	for _, axis in ipairs(face_description.axes) do
+		append_string(parts, axis.tag)
+		append_number(parts, axis.min)
+		append_number(parts, axis.default)
+		append_number(parts, axis.max)
 	end
 end
 
-local function serialize(directories)
-	--: is(directories, Directories)
+local function serialize(directory_by_path)
+	--: is(directory_by_path, DirectoriesByPath)
 	--: returns(String)
-	local out = {}
-	put_number(out, CACHE_VERSION)
-	for dir, entry in pairs(directories) do
-		put_string(out, dir)
-		put_string(out, entry.stamp)
-		put_number(out, #entry.files)
-		for _, file in ipairs(entry.files) do
-			put_string(out, file.name)
-			put_string(out, file.stamp)
-			put_number(out, #file.faces)
-			for _, face in ipairs(file.faces) do put_face(out, face) end
+	local parts = {}
+	append_number(parts, CACHE_VERSION)
+	for dir, entry in pairs(directory_by_path) do
+		append_string(parts, dir)
+		append_string(parts, entry.modification_stamp)
+		append_number(parts, #entry.font_files)
+		for _, file in ipairs(entry.font_files) do
+			append_string(parts, file.name)
+			append_string(parts, file.modification_stamp)
+			append_number(parts, #file.face_descriptions)
+			for _, face_description in ipairs(file.face_descriptions) do append_face_description(parts, face_description) end
 		end
-		put_number(out, #entry.subdirs)
-		for _, sub in ipairs(entry.subdirs) do put_string(out, sub) end
+		append_number(parts, #entry.subdirectory_names)
+		for _, subdirectory_name in ipairs(entry.subdirectory_names) do append_string(parts, subdirectory_name) end
 	end
-	return table.concat(out)
+	return table.concat(parts)
 end
 
--- Reads what serialize wrote; fails when the text is something else. at: the
--- next byte.
-local Reader = {}
-Reader.__index = Reader
+-- Reads what `serialize` returned. Raises an error for anything else. position: Of the next byte.
+local CacheReader = {}
+CacheReader.__index = CacheReader
 
-function Reader:number()
-	local digits, after = self.text:match("^([^;:]+);()", self.at)
-	self.at = assert(after)
+function CacheReader:read_number()
+	local digits, next_position = self.text:match("^([^;:]+);()", self.position)
+	self.position = assert(next_position)
 	return assert(tonumber(digits))
 end
 
-function Reader:string()
-	local digits, from = self.text:match("^(%d+):()", self.at)
-	local after = assert(from) + assert(tonumber(digits))
-	assert(after <= #self.text + 1)
-	self.at = after
-	return self.text:sub(from, after - 1)
+function CacheReader:read_string()
+	local digits, start_position = self.text:match("^(%d+):()", self.position)
+	local next_position = assert(start_position) + assert(tonumber(digits))
+	assert(next_position <= #self.text + 1)
+	self.position = next_position
+	return self.text:sub(start_position, next_position - 1)
 end
 
-function Reader:strings()
-	local list = {}
-	for i = 1, self:number() do list[i] = self:string() end
-	return list
+function CacheReader:read_strings()
+	local strings = {}
+	for index = 1, self:read_number() do strings[index] = self:read_string() end
+	return strings
 end
 
-function Reader:axes()
+function CacheReader:read_axes()
 	local axes = {}
 	--: is(axes, List(Axis))
-	for i = 1, self:number() do
-		axes[i] = { tag = self:string(), min = self:number(), default = self:number(), max = self:number() }
+	for index = 1, self:read_number() do
+		axes[index] = { tag = self:read_string(), min = self:read_number(), default = self:read_number(), max = self:read_number() }
 	end
 	return axes
 end
 
-function Reader:faces()
-	local faces = {}
-	--: is(faces, List(Record))
-	for i = 1, self:number() do
-		faces[i] = {
-			index = self:number(), families = self:strings(), style = self:string(), weight = self:number(),
-			width = self:number(), italic = self:number() == 1, fixed = self:number() == 1, langs = self:string(), cover = self:string(),
-			color = self:number() == 1, format = self:string(), axes = self:axes(),
+function CacheReader:read_face_descriptions()
+	local face_descriptions = {}
+	--: is(face_descriptions, List(ScannedFace))
+	for index = 1, self:read_number() do
+		face_descriptions[index] = {
+			index = self:read_number(), family_names = self:read_strings(), style_name = self:read_string(), weight = self:read_number(),
+			width = self:read_number(), is_italic = self:read_number() == 1, is_monospaced = self:read_number() == 1, serialized_languages = self:read_string(), packed_code_point_ranges = self:read_string(),
+			has_color_glyphs = self:read_number() == 1, outline_format = self:read_string(), axes = self:read_axes(),
 		}
 	end
-	return faces
+	return face_descriptions
 end
 
-function Reader:files()
-	local files = {}
-	--: is(files, List(Scanned))
-	for i = 1, self:number() do files[i] = { name = self:string(), stamp = self:string(), faces = self:faces() } end
-	return files
+function CacheReader:read_font_files()
+	local font_files = {}
+	--: is(font_files, List(ScannedFontFile))
+	for index = 1, self:read_number() do font_files[index] = { name = self:read_string(), modification_stamp = self:read_string(), face_descriptions = self:read_face_descriptions() } end
+	return font_files
 end
 
 local function deserialize(text)
 	--: is(text, String)
-	--: returns(Directories)
-	local reader = setmetatable({ text = text, at = 1 }, Reader)
-	assert(reader:number() == CACHE_VERSION)
-	local directories = {}
-	--: is(directories, Directories)
-	while reader.at <= #text do
-		local dir = reader:string()
-		directories[dir] = { stamp = reader:string(), files = reader:files(), subdirs = reader:strings() }
+	--: returns(DirectoriesByPath)
+	local reader = setmetatable({ text = text, position = 1 }, CacheReader)
+	assert(reader:read_number() == CACHE_VERSION)
+	local directory_by_path = {}
+	--: is(directory_by_path, DirectoriesByPath)
+	while reader.position <= #text do
+		local directory_path = reader:read_string()
+		directory_by_path[directory_path] = { modification_stamp = reader:read_string(), font_files = reader:read_font_files(), subdirectory_names = reader:read_strings() }
 	end
-	return directories
+	return directory_by_path
 end
 
--- What changes when a file or directory does.
-local function stamp_of(st)
-	--: is(st, Stat)
+-- Returns text that is different after the file or directory was modified.
+local function get_modification_stamp(stat)
+	--: is(stat, Stat)
 	--: returns(String)
-	return st.mtime .. "." .. st.mtime_nsec .. ":" .. st.size
+	return stat.mtime .. "." .. stat.mtime_nsec .. ":" .. stat.size
 end
 
--- A language tag as fontconfig names languages: an ISO 639 language and
--- the territory, lower case ("zh-tw"). fontconfig has no scripts, so the
--- region CLDR's likely subtags give the tag stands for its script
--- (zh-Hant -> zh-tw, zh-Hans -> zh-cn).
-local function fontconfig_lang(tag)
-	local m = lang.maximize(tag)
-	if not m then return nil end
-	return (m.language .. (m.region and ("-" .. m.region) or "")):lower()
+-- Returns a language tag in the form of fontconfig: a language and a territory in lowercase, such as "zh-tw". fontconfig has no scripts, so
+-- the likely region stands for the script: zh-Hant gives zh-tw, zh-Hans zh-cn.
+local function get_fontconfig_language(language_tag)
+	local maximized_tag = lang.maximize(language_tag)
+	if not maximized_tag then return nil end
+	return (maximized_tag.language .. (maximized_tag.region and ("-" .. maximized_tag.region) or "")):lower()
 end
 
-return function(opts)
-	--: is(opts, Options)
-	local files, config, memory = opts.files, opts.config, opts.memory
+return function(options)
+	--: is(options, Options)
+	--: returns(fonts.SystemFonts)
+	local files, config, memory = options.files, options.config, options.memory
 
-	local Face = {}
-	Face.__index = Face
+	local SystemFace = {}
+	SystemFace.__index = SystemFace
 
-	-- Whether the face maps code point cp to a glyph.
-	function Face:has(cp) return self:has_any(cp, cp) end
+	-- Returns whether the face has a glyph for the code point.
+	function SystemFace:has_code_point(code_point) return self:has_code_point_in_range(code_point, code_point) end
 
-	-- Whether it has a glyph for any code point of first..last.
-	function Face:has_any(first, last)
-		local r = self.ranges
-		if not r then
-			r = memory.uint32s_from_string(self.cover)
-			self.ranges = r
+	-- Returns whether it has a glyph for any code point from first to last.
+	function SystemFace:has_code_point_in_range(first_code_point, last_code_point)
+		local ranges = self.code_point_ranges
+		if not ranges then
+			ranges = memory.uint32s_from_string(self.packed_code_point_ranges)
+			self.code_point_ranges = ranges
 		end
-		local lo, hi = 0, #self.cover / 8 - 1
-		while lo <= hi do
-			local mid = floor((lo + hi) / 2)
-			if last < r:get(2 * mid) then
-				hi = mid - 1
-			elseif first > r:get(2 * mid + 1) then
-				lo = mid + 1
+		local low, high = 0, #self.packed_code_point_ranges / 8 - 1
+		while low <= high do
+			local middle = floor((low + high) / 2)
+			if last_code_point < ranges:get(2 * middle) then
+				high = middle - 1
+			elseif first_code_point > ranges:get(2 * middle + 1) then
+				low = middle + 1
 			else
 				return true
 			end
 		end
 		return false
 	end
-	--: extends(Face, fonts.Record)
+	--: extends(SystemFace, fonts.SystemFace)
 
-	-- Describes face index of a font file, or returns nil for one that can't be
-	-- drawn.
-	local function describe_face(tables, index)
-		--: is(tables, font_file.Tables)
-		--: is(index, Number)
-		--: returns(Optional(Record))
-		local outlines = tables.glyf and "TrueType" or tables["CFF "] and "CFF" or tables.CFF2 and "CFF2"
-		local bitmaps = (tables.CBDT and tables.CBLC) or tables.sbix
-		if not (outlines or bitmaps) or not tables.cmap or not tables.head then return nil end
-		local data = {}
-		for _, t in ipairs(DESCRIBE) do
-			local one = tables[t]
-			if one and one.size > 0 and one.size < 64 * 1024 * 1024 then data[t] = one:read_all_bytes() end
+	-- Returns nil for a face that can't be drawn. face_index: From 0.
+	local function describe_face(tables, face_index)
+		--: is(tables, font_file.FontTablesByTag)
+		--: is(face_index, Number)
+		--: returns(Optional(ScannedFace))
+		local outline_format = tables.glyf and "TrueType" or tables["CFF "] and "CFF" or tables.CFF2 and "CFF2"
+		local has_bitmaps = (tables.CBDT and tables.CBLC) or tables.sbix
+		if not (outline_format or has_bitmaps) or not tables.cmap or not tables.head then return nil end
+		local view_by_table_tag = {}
+		for _, table_tag in ipairs(DESCRIPTIVE_TABLE_TAGS) do
+			local font_table = tables[table_tag]
+			if font_table and font_table.size > 0 and font_table.size < 64 * 1024 * 1024 then view_by_table_tag[table_tag] = font_table:read_all_bytes() end
 		end
-		local face = opts.hb.face_from_tables(data)
-		local font = opts.hb.font(face, face.upem)
-		local os2, post = face:table("OS/2"), tables.post
-		local families, style, langs = describe.names(face, os2)
-		if #families == 0 then return nil end
-		local lang_list = {}
-		for l, strength in pairs(langs) do lang_list[#lang_list + 1] = l .. ":" .. strength end
-		table.sort(lang_list)
+		local face = options.harfbuzz.face_from_tables(view_by_table_tag)
+		local font = options.harfbuzz.font(face, face.upem)
+		local os2_table, post_table = face:table("OS/2"), tables.post
+		local family_names, style_name, strength_by_language = describe.read_names(face, os2_table)
+		if #family_names == 0 then return nil end
+		local serialized_languages = {}
+		for language_tag, strength in pairs(strength_by_language) do serialized_languages[#serialized_languages + 1] = language_tag .. ":" .. strength end
+		table.sort(serialized_languages)
 		return {
-			index = index,
-			families = families,
-			style = style,
+			index = face_index,
+			family_names = family_names,
+			style_name = style_name,
 			weight = font:style("wght"),
 			width = font:style("wdth"),
-			italic = font:style("ital") >= 0.5 or font:style("slnt") ~= 0,
-			fixed = describe.is_fixed(os2, post and post:part(12, 4)),
-			langs = table.concat(lang_list, ","),
-			cover = pack_ranges(face:unicodes()),
-			color = (tables.COLR and true) or (bitmaps and true) or false,
-			format = outlines or "bitmap",
+			is_italic = font:style("ital") >= 0.5 or font:style("slnt") ~= 0,
+			is_monospaced = describe.is_monospaced(os2_table, post_table and post_table:read_range(12, 4)),
+			serialized_languages = table.concat(serialized_languages, ","),
+			packed_code_point_ranges = pack_code_point_ranges(face:unicodes()),
+			has_color_glyphs = (tables.COLR and true) or (has_bitmaps and true) or false,
+			outline_format = outline_format or "bitmap",
 			axes = face:axes(),
 		}
 	end
 
-	-- The faces of a font file (a list of records, empty for a file that
-	-- isn't a font that can be drawn).
-	local function scan_file(file)
-		local f = files.open(file)
-		if not f then return {} end
-		local out = {}
-		for i, tables in ipairs(font_file.faces(f)) do
-			local worked, face = pcall(function() return describe_face(tables, i - 1) end)
-			if worked then out[#out + 1] = face end
+	-- Returns the faces that can be drawn. Empty if the file isn't a font.
+	local function scan_file(font_path)
+		local opened_file = files.open(font_path)
+		if not opened_file then return {} end
+		local face_descriptions = {}
+		for face_number, tables in ipairs(font_file.list_face_tables(opened_file)) do
+			local worked, face_description = pcall(function() return describe_face(tables, face_number - 1) end)
+			if worked then face_descriptions[#face_descriptions + 1] = face_description end
 		end
-		f:close()
-		return out
+		opened_file:close()
+		return face_descriptions
 	end
 
-	-- A directory with this stamp, read; what is known of its files as they
-	-- were (previous) is reused.
-	local function read_directory(dir, stamp, previous)
-		--: is(previous, Optional(Directory))
-		--: returns(Directory)
-		local known = {}
-		if previous then
-			for _, file in ipairs(previous.files) do known[file.name] = file end
+	-- Scans a directory. Reuses what is known of files that are the same as in previous_directory.
+	local function read_directory(directory_path, modification_stamp, previous_directory)
+		--: is(previous_directory, Optional(ScannedDirectory))
+		--: returns(ScannedDirectory)
+		local previous_file_by_name = {}
+		if previous_directory then
+			for _, file in ipairs(previous_directory.font_files) do previous_file_by_name[file.name] = file end
 		end
-		local entry = { stamp = stamp, files = {}, subdirs = {} }
-		--: is(entry, Directory)
-		for _, e in ipairs(files.list(dir) or {}) do
-			local full = path.join(dir, e.name)
-			local kind = e.file_type == "link" and files.find_file_type(full) or e.file_type
-			local st = kind == "file" and files.stat(full)
-			if kind == "dir" then
-				entry.subdirs[#entry.subdirs + 1] = e.name
-			elseif st then
-				local file = known[e.name]
-				--: is(file, Optional(Scanned))
-				if not file or file.stamp ~= stamp_of(st) then
-					file = { name = e.name, stamp = stamp_of(st), faces = scan_file(full) }
+		local directory = { modification_stamp = modification_stamp, font_files = {}, subdirectory_names = {} }
+		--: is(directory, ScannedDirectory)
+		for _, directory_entry in ipairs(files.list(directory_path) or {}) do
+			local entry_path = path.join(directory_path, directory_entry.name)
+			local file_type = directory_entry.file_type == "link" and files.find_file_type(entry_path) or directory_entry.file_type
+			local stat = file_type == "file" and files.stat(entry_path)
+			if file_type == "dir" then
+				directory.subdirectory_names[#directory.subdirectory_names + 1] = directory_entry.name
+			elseif stat then
+				local font_file_scan = previous_file_by_name[directory_entry.name]
+				--: is(font_file_scan, Optional(ScannedFontFile))
+				if not font_file_scan or font_file_scan.modification_stamp ~= get_modification_stamp(stat) then
+					font_file_scan = { name = directory_entry.name, modification_stamp = get_modification_stamp(stat), face_descriptions = scan_file(entry_path) }
 				end
-				if #file.faces > 0 then entry.files[#entry.files + 1] = file end
+				if #font_file_scan.face_descriptions > 0 then directory.font_files[#directory.font_files + 1] = font_file_scan end
 			end
 		end
-		return entry
+		return directory
 	end
 
-	-- Walks dir and its subdirectories, calling add(file, records) for each
-	-- font file. A directory in known whose stamp is unchanged isn't read
-	-- again; fresh gets those that are there now.
-	--: Fresh = { directories = Directories, changed = Boolean }
-	local function walk(dir, known, fresh, add, visited)
-		--: is(known, Directories)
-		--: is(fresh, Fresh)
-		--: is(add, Function({ String, List(Record) }, {}))
+	-- Calls add_file for each font file in the directory and its subdirectories. Doesn't read a cached directory again if its modification
+	-- stamp is the same. Adds the directories that exist now to `update`.
+	--: DirectoryUpdate = { directory_by_path = DirectoriesByPath, has_changed = Boolean }
+	local function walk_directory(directory_path, cached_directory_by_path, update, add_file, is_visited)
+		--: is(cached_directory_by_path, DirectoriesByPath)
+		--: is(update, DirectoryUpdate)
+		--: is(add_file, Function({ String, List(ScannedFace) }, {}))
 		--: returns()
-		local real = files.realpath(dir) or dir
-		if visited[real] or not config:accept_filename(dir) then return end
-		visited[real] = true
-		local st = files.stat(dir)
-		if not st or files.find_file_type(dir) ~= "dir" then return end
-		local entry = known[dir]
-		if not entry or entry.stamp ~= stamp_of(st) then
-			entry = read_directory(dir, stamp_of(st), entry)
-			fresh.changed = true
+		local resolved_path = files.realpath(directory_path) or directory_path
+		if is_visited[resolved_path] or not config:accepts_path(directory_path) then return end
+		is_visited[resolved_path] = true
+		local stat = files.stat(directory_path)
+		if not stat or files.find_file_type(directory_path) ~= "dir" then return end
+		local directory = cached_directory_by_path[directory_path]
+		if not directory or directory.modification_stamp ~= get_modification_stamp(stat) then
+			directory = read_directory(directory_path, get_modification_stamp(stat), directory)
+			update.has_changed = true
 		end
-		fresh.directories[dir] = entry
-		for _, scanned in ipairs(entry.files) do
-			local file = path.join(dir, scanned.name)
-			if config:accept_filename(file) then add(file, scanned.faces) end
+		update.directory_by_path[directory_path] = directory
+		for _, font_file_scan in ipairs(directory.font_files) do
+			local font_path = path.join(directory_path, font_file_scan.name)
+			if config:accepts_path(font_path) then add_file(font_path, font_file_scan.face_descriptions) end
 		end
-		for _, sub in ipairs(entry.subdirs) do walk(path.join(dir, sub), known, fresh, add, visited) end
+		for _, subdirectory_name in ipairs(directory.subdirectory_names) do walk_directory(path.join(directory_path, subdirectory_name), cached_directory_by_path, update, add_file, is_visited) end
 	end
 
 	local function load_cache()
-		local text = opts.cache and opts.cache.read()
+		local text = options.cache and options.cache.read_cache()
 		if not text then return {} end
-		local worked, value = pcall(function() return deserialize(text) end)
-		return worked and value or {}
+		local worked, directory_by_path = pcall(function() return deserialize(text) end)
+		return worked and directory_by_path or {}
 	end
 
-	local database = nil
-	--: is(database, Optional(fonts.Database))
+	local cached_database = nil
+	--: is(cached_database, Optional(fonts.SystemFaceDatabase))
 
-	-- The system's faces, scanned when first asked for: { faces, by_family }. A
-	-- face is { file, index, families, style, weight, width, italic, langs
-	-- ({ [tag] = strength: 3 design language, 2 localized name, 1 supported or
-	-- charset }), color, format, axes (a list of { tag, min, default, max }) } with has(cp)
-	-- and has_any(first, last) answering coverage; by_family[text.font_names' family_key(name)] is the
-	-- faces of a family.
-	local function read_database()
-		--: returns(fonts.Database)
-		if database then return database end
-		local known = load_cache()
-		-- changed: whether a directory was read.
-		local fresh = { directories = {}, changed = false }
-		--: is(fresh, Fresh)
+	-- Scans the directories the first time.
+	local function get_database()
+		--: returns(fonts.SystemFaceDatabase)
+		if cached_database then return cached_database end
+		local cached_directory_by_path = load_cache()
+		-- has_changed: Whether a directory was read.
+		local update = { directory_by_path = {}, has_changed = false }
+		--: is(update, DirectoryUpdate)
 		local faces, by_family = {}, {}
-		local seen = {}
-		local function add(file, records)
-			--: is(file, String)
-			--: is(records, List(Record))
+		local is_file_added = {}
+		local function add_file(font_path, face_descriptions)
+			--: is(font_path, String)
+			--: is(face_descriptions, List(ScannedFace))
 			--: returns()
-			local real = files.realpath(file) or file
-			if seen[real] then return end
-			seen[real] = true
-			for _, r in ipairs(records) do
-				local props = { file = file, family = r.families, style = { r.style }, fontformat = r.format,
-					scalable = true, color = r.color, variable = #r.axes > 0 }
-				--: is(props, fontconfig.Given)
-				if config:accept(props) then
-					local langs = {}
-					for t, s in r.langs:gmatch("([^,:]+):(%d)") do langs[t] = tonumber(s) end
+			local resolved_path = files.realpath(font_path) or font_path
+			if is_file_added[resolved_path] then return end
+			is_file_added[resolved_path] = true
+			for _, face_description in ipairs(face_descriptions) do
+				local properties = { file = font_path, family = face_description.family_names, style = { face_description.style_name }, fontformat = face_description.outline_format,
+					scalable = true, color = face_description.has_color_glyphs, variable = #face_description.axes > 0 }
+				--: is(properties, fontconfig.FontProperties)
+				if config:accepts_font(properties) then
+					local strength_by_language = {}
+					for language_tag, strength in face_description.serialized_languages:gmatch("([^,:]+):(%d)") do strength_by_language[language_tag] = tonumber(strength) end
 					local face = setmetatable({
-						file = file, index = r.index, families = r.families, style = r.style, weight = r.weight,
-						width = r.width, italic = r.italic, fixed = r.fixed, langs = langs, color = r.color, format = r.format,
-						axes = r.axes, cover = r.cover, ranges = nil,
-					}, Face)
+						file = font_path, index = face_description.index, family_names = face_description.family_names, style_name = face_description.style_name, weight = face_description.weight,
+						width = face_description.width, is_italic = face_description.is_italic, is_monospaced = face_description.is_monospaced, strength_by_language = strength_by_language, has_color_glyphs = face_description.has_color_glyphs, outline_format = face_description.outline_format,
+						axes = face_description.axes, packed_code_point_ranges = face_description.packed_code_point_ranges, code_point_ranges = nil,
+					}, SystemFace)
 					faces[#faces + 1] = face
-					for _, fam in ipairs(r.families) do
-						local k = describe.family_key(fam)
-						local family = by_family[k] or {}
-						family[#family + 1] = face
-						by_family[k] = family
+					for _, family_name in ipairs(face_description.family_names) do
+						local family_key = describe.get_family_key(family_name)
+						local faces_of_family = by_family[family_key] or {}
+						faces_of_family[#faces_of_family + 1] = face
+						by_family[family_key] = faces_of_family
 					end
 				end
 			end
 		end
-		local visited = {}
-		for _, dir in ipairs(config.dirs) do walk(dir, known, fresh, add, visited) end
-		if opts.cache and fresh.changed then opts.cache.write(serialize(fresh.directories)) end
-		local read = { faces = faces, by_family = by_family }
-		--: is(read, fonts.Database)
-		database = read
-		return read
+		local is_visited = {}
+		for _, directory_path in ipairs(config.directories) do walk_directory(directory_path, cached_directory_by_path, update, add_file, is_visited) end
+		if options.cache and update.has_changed then options.cache.write_cache(serialize(update.directory_by_path)) end
+		local loaded_database = { faces = faces, faces_by_family_key = by_family }
+		--: is(loaded_database, fonts.SystemFaceDatabase)
+		cached_database = loaded_database
+		return loaded_database
 	end
 
-	local preferences = {}
+	local preferences_by_request = {}
 
-	-- Families the configuration prefers for text in these families (or sans-serif) in language tag
-	-- (BCP 47, or nil): a list of { name, strong }, strong meaning the
-	-- configuration binds it strongly (it outranks the language a face is made
-	-- for).
-	local function preferred(tag, families)
-		--: is(tag, Optional(String))
-		--: is(families, Optional(List(String)))
-		--: returns(List(fonts.Preference))
-		local key = (tag or "") .. "\0" .. table.concat(families or {}, "\0")
-		local p = preferences[key]
-		if p then return p end
-		p = {}
-		--: is(p, List(fonts.Preference))
-		local fc_lang = tag and fontconfig_lang(tag)
-		local pattern, bindings = config:substitute({ family = families or { "sans-serif" }, lang = fc_lang and { fc_lang } or nil })
-		local bound = bindings and bindings.family or {}
+	-- Returns the families that the configuration prefers for text in these families (nil: sans-serif) and this language (BCP 47, or nil).
+	-- is_strong: The binding is strong, so the family is more important than the language that a face is made for.
+	local function list_preferred_families(language_tag, family_names)
+		--: is(language_tag, Optional(String))
+		--: is(family_names, Optional(List(String)))
+		--: returns(List(fonts.FamilyPreference))
+		local request_key = (language_tag or "") .. "\0" .. table.concat(family_names or {}, "\0")
+		local family_preferences = preferences_by_request[request_key]
+		if family_preferences then return family_preferences end
+		family_preferences = {}
+		--: is(family_preferences, List(fonts.FamilyPreference))
+		local fontconfig_language = language_tag and get_fontconfig_language(language_tag)
+		local pattern, bindings = config:substitute_pattern({ family = family_names or { "sans-serif" }, lang = fontconfig_language and { fontconfig_language } or nil })
+		local binding_by_index = bindings and bindings.family or {}
 		for i, name in ipairs(pattern.family or {}) do
-			-- A rule can add a family that is a number, which fontconfig ignores.
-			if type(name) == "string" then p[#p + 1] = { name, bound[i] ~= "weak" } end
+			-- A rule can add a family that is a number. fontconfig ignores it.
+			if type(name) == "string" then family_preferences[#family_preferences + 1] = { family_name = name, is_strong = binding_by_index[i] ~= "weak" } end
 		end
-		preferences[key] = p
-		return p
+		preferences_by_request[request_key] = family_preferences
+		return family_preferences
 	end
 
-	local M = { database = read_database, preferred = preferred }
-	--: is(M, fonts.System)
-	return M
+	local system_fonts = { get_database = get_database, list_preferred_families = list_preferred_families }
+	--: is(system_fonts, fonts.SystemFonts)
+	return system_fonts
 end

@@ -69,7 +69,7 @@ return function(outline, paint, budget, memory)
 	local function draw(face, gid, px, dx, color)
 		--: is(face, Face)
 		--: returns(Image)
-		return face.color and face.font:color_kind(gid) and paint.glyph(face, gid, px, dx, color)
+		return face.has_color_glyphs and face.harfbuzz_font:color_kind(gid) and paint.glyph(face, gid, px, dx, color)
 			or outline.mask(face, gid, px, dx)
 	end
 

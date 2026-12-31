@@ -14,10 +14,10 @@ local font_file = require("text.font_file")
 
 local floor = math.floor
 local char, concat = string.char, table.concat
-local number = font_file.number
+local number = font_file.read_big_endian_number
 
---: local Table = font_file.Table
---: local Tables = font_file.Tables
+--: local Table = font_file.FontTable
+--: local Tables = font_file.FontTablesByTag
 --: Bytes = Map(String, String)
 -- Adds a glyph's tables to out. False when it can't.
 --: Reader = Function({ Number, Bytes }, { Boolean })
@@ -29,14 +29,14 @@ local function u32(v) return u16(floor(v / 65536)) .. u16(v % 65536) end
 local function read(t, o, size)
 	--: is(t, Table)
 	--: returns(Optional(Number))
-	local bytes = t:part(o, size)
+	local bytes = t:read_range(o, size)
 	return bytes and number(bytes, 0, size)
 end
 
 -- Two numbers of `size` bytes that follow each other.
 local function read_pair(t, o, size)
 	--: is(t, Table)
-	local bytes = t:part(o, 2 * size)
+	local bytes = t:read_range(o, 2 * size)
 	if not bytes then return nil end
 	return number(bytes, 0, size), number(bytes, size, size)
 end
@@ -44,7 +44,7 @@ end
 local function text(t, from, count)
 	--: is(t, Table)
 	--: returns(Optional(String))
-	local bytes = t:part(from, count)
+	local bytes = t:read_range(from, count)
 	return bytes and bytes:text(0, count)
 end
 
@@ -108,7 +108,7 @@ local function glyf_reader(tables, count)
 	local gvar = tables.gvar
 	local axes, shared, shared_count, long, first = 0, "", 0, false, 0
 	if gvar then
-		local gvar_head = gvar:part(0, 20)
+		local gvar_head = gvar:read_range(0, 20)
 		if not gvar_head then return nil end
 		axes, shared_count = number(gvar_head, 4, 2) or 0, number(gvar_head, 6, 2) or 0
 		local tuples = text(gvar, number(gvar_head, 8, 4) or 0, shared_count * axes * 2)
@@ -297,7 +297,7 @@ local function fd_select(t, at, count)
 		return nil
 	end
 	local ranges = read(t, at + 1, 2)
-	local bytes = ranges and ranges > 0 and t:part(at + 3, 3 * ranges + 2)
+	local bytes = ranges and ranges > 0 and t:read_range(at + 3, 3 * ranges + 2)
 	if not ranges or not bytes or number(bytes, 0, 2) ~= 0 or number(bytes, 3 * ranges, 2) ~= count then return nil end
 	return function(gid)
 		local lo, hi = 0, ranges - 1

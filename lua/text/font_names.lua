@@ -1,101 +1,100 @@
--- What a font face says of itself: its families, style and languages.
+-- What the tables of a font face say about it: its families, style and languages.
 local lang = require("text.language")
 local memories = require("bind.memory")
 
---: NameRecord = { id = Number, language = String, text = String }
---: Face = { names = Method({}, { List(NameRecord) }), meta = Method({ String }, { Optional(String) }) }
+--: NameRecord = { name_id = Number, language = String, text = String }
+--: NamedFace = { names = Method({}, { List(NameRecord) }), meta = Method({ String }, { Optional(String) }) }
 
 local M = {}
 
 local floor = math.floor
 
--- The number at byte o, or nil when s ends before.
-local function u16(s, o)
-	--: is(s, String)
+-- Returns nil if the bytes end before. Positions are from 1.
+local function read_uint16(bytes, position)
+	--: is(bytes, String)
 	--: returns(Optional(Number))
-	local high, low = s:byte(o), s:byte(o + 1)
+	local high, low = bytes:byte(position), bytes:byte(position + 1)
 	return high and low and high * 256 + low
 end
-local function u32(s, o)
-	local high, low = u16(s, o), u16(s, o + 2)
+local function read_uint32(bytes, position)
+	local high, low = read_uint16(bytes, position), read_uint16(bytes, position + 2)
 	return high and low and high * 65536 + low
 end
 
--- A family name as names are compared.
-function M.family_key(name)
+-- Returns the form in which two names of a family are compared.
+function M.get_family_key(name)
 	--: is(name, String)
 	--: returns(String)
 	return (name:lower():gsub("%s", ""))
 end
 
--- OS/2 ulCodePageRange1 bits naming a language (with its script) or a
--- script alone.
-local CODEPAGES = {
+-- The bits of ulCodePageRange1 in the OS/2 table that stand for a language or a script.
+local LANGUAGE_BY_CODE_PAGE_BIT = {
 	[0] = "Latn", [1] = "Latn", [2] = "Cyrl", [3] = "Grek", [4] = "Latn", [5] = "Hebr", [6] = "Arab", [7] = "Latn",
 	[8] = "vi", [16] = "th", [17] = "ja", [18] = "zh-Hans", [19] = "ko", [20] = "zh-Hant", [21] = "ko",
 }
 
--- Whether all letters of a face are as wide as each other, by what it says of itself. os2: as for M.names. pitch: isFixedPitch of its post table, or nil.
-function M.is_fixed(os2, pitch)
-	--: is(os2, Optional(String)); is(pitch, Optional(memories.View))
+-- Returns whether the tables say that all characters have the same width. os2_table: Its bytes, or nil. is_fixed_pitch_bytes: The field
+-- isFixedPitch of the post table, or nil.
+function M.is_monospaced(os2_table, is_fixed_pitch_bytes)
+	--: is(os2_table, Optional(String)); is(is_fixed_pitch_bytes, Optional(memories.View))
 	--: returns(Boolean)
-	if pitch then for i = 0, pitch:size() - 1 do if pitch:get(i) ~= 0 then return true end end end
+	if is_fixed_pitch_bytes then for i = 0, is_fixed_pitch_bytes:size() - 1 do if is_fixed_pitch_bytes:get(i) ~= 0 then return true end end end
 	-- PANOSE: Latin text, monospaced.
-	return os2 ~= nil and os2:byte(33) == 2 and os2:byte(36) == 9
+	return os2_table ~= nil and os2_table:byte(33) == 2 and os2_table:byte(36) == 9
 end
 
--- A face's families (English first), English style name and declared
--- languages ({ [tag] = strength: 3 meta design language, 2 localized
--- family name, 1 meta supported language or OS/2 code page }), from its
--- name, OS/2 (bytes, or nil) and meta tables.
-function M.names(face, os2)
-	--: is(face, Face)
-	--: is(os2, Optional(String))
+-- Returns the families, first the English names, the English style name or "", and how strongly the face declares each language: 3 for a
+-- design language of the meta table, 2 for a localized family name, and 1 for a supported language of the meta table or a code page of the
+-- OS/2 table.
+-- os2_table: Its bytes, or nil.
+function M.read_names(face, os2_table)
+	--: is(face, NamedFace)
+	--: is(os2_table, Optional(String))
 	--: returns(List(String), String, Map(String, Number))
-	local families, localized, langs = {}, {}, {}
-	local seen = {}
-	local style
-	local names = face:names()
-	-- English names first, as fontconfig lists them.
-	for _, id in ipairs({ 16, 1, 21 }) do
-		for _, e in ipairs(names) do
-			if e.id == id and e.text ~= "" then
-				local key = e.text:lower()
-				local english = e.language == "" or e.language:match("^en")
-				if not seen[key] then
-					seen[key] = true
-					local list = english and families or localized
-					list[#list + 1] = e.text
+	local families, localized_families, strength_by_language = {}, {}, {}
+	local is_family_listed = {}
+	local style_name
+	local name_records = face:names()
+	-- English names come first, as in fontconfig.
+	for _, name_id in ipairs({ 16, 1, 21 }) do
+		for _, name_record in ipairs(name_records) do
+			if name_record.name_id == name_id and name_record.text ~= "" then
+				local lowercase_name = name_record.text:lower()
+				local is_english = name_record.language == "" or name_record.language:match("^en")
+				if not is_family_listed[lowercase_name] then
+					is_family_listed[lowercase_name] = true
+					local target_families = is_english and families or localized_families
+					target_families[#target_families + 1] = name_record.text
 				end
-				if not english then
-					-- BCP 47 from the Windows LCID; its region tells zh-TW
-					-- (Traditional) from zh-CN (Simplified).
-					local l = lang.canonical(e.language)
-					if l then langs[l] = math.max(langs[l] or 0, 2) end
+				if not is_english then
+					-- The language comes from a Windows LCID. Its region distinguishes zh-TW (Traditional) from zh-CN (Simplified).
+					local language = lang.canonicalize(name_record.language)
+					if language then strength_by_language[language] = math.max(strength_by_language[language] or 0, 2) end
 				end
 			end
 		end
 	end
-	for _, id in ipairs({ 17, 2 }) do
-		for _, e in ipairs(names) do
-			if not style and e.id == id and (e.language == "" or e.language:match("^en")) then style = e.text end
+	for _, name_id in ipairs({ 17, 2 }) do
+		for _, name_record in ipairs(name_records) do
+			if not style_name and name_record.name_id == name_id and (name_record.language == "" or name_record.language:match("^en")) then style_name = name_record.text end
 		end
 	end
-	for _, name in ipairs(localized) do families[#families + 1] = name end
-	local version = os2 and #os2 >= 86 and u16(os2, 1)
-	local bits = os2 and version and version >= 1 and u32(os2, 79)
-	if bits then
-		for b, l in pairs(CODEPAGES) do
-			if floor(bits / 2 ^ b) % 2 == 1 then langs[l] = math.max(langs[l] or 0, 1) end
+	for _, family_name in ipairs(localized_families) do families[#families + 1] = family_name end
+	local os2_version = os2_table and #os2_table >= 86 and read_uint16(os2_table, 1)
+	local code_page_range = os2_table and os2_version and os2_version >= 1 and read_uint32(os2_table, 79)
+	if code_page_range then
+		for code_page_bit, language in pairs(LANGUAGE_BY_CODE_PAGE_BIT) do
+			if floor(code_page_range / 2 ^ code_page_bit) % 2 == 1 then strength_by_language[language] = math.max(strength_by_language[language] or 0, 1) end
 		end
 	end
-	for t, strength in pairs({ dlng = 3, slng = 1 }) do
-		local v = face:meta(t)
-		for tagv in (v or ""):gmatch("[^,%s]+") do
-			langs[tagv] = math.max(langs[tagv] or 0, strength)
+	for meta_tag, strength in pairs({ dlng = 3, slng = 1 }) do
+		local meta_value = face:meta(meta_tag)
+		for language_tag in (meta_value or ""):gmatch("[^,%s]+") do
+			strength_by_language[language_tag] = math.max(strength_by_language[language_tag] or 0, strength)
 		end
 	end
-	return families, style or "", langs
+	return families, style_name or "", strength_by_language
 end
 
 return M

@@ -133,7 +133,7 @@ return function(hb, memory)
 	Face.__index = Face
 
 	-- glyph: as text.one_glyph makes it, if `face` has no glyphs itself; tables: what it was made of; shared: SHARED.
-	--: Split = { glyph = Function({ Number }, { Optional(Map(String, String)) }), tables = font_file.Tables, shared = Map(String, String) }
+	--: Split = { glyph = Function({ Number }, { Optional(Map(String, String)) }), tables = font_file.FontTablesByTag, shared = Map(String, String) }
 
 	local function wrap_face(face, split)
 		--: is(face, c.hb_face_t)
@@ -178,7 +178,7 @@ return function(hb, memory)
 
 	-- The tables of a face that `is_wanted` says.
 	local function read_tables(tables, is_wanted)
-		--: is(tables, font_file.Tables)
+		--: is(tables, font_file.FontTablesByTag)
 		--: is(is_wanted, Function({ String }, { Boolean }))
 		--: returns(Map(String, View))
 		local read = {}
@@ -196,7 +196,7 @@ return function(hb, memory)
 	-- they are needed, or nil if this one should be read whole. large
 	-- (optional): instead of LARGE.
 	function M.large_face(tables, large)
-		--: is(tables, font_file.Tables)
+		--: is(tables, font_file.FontTablesByTag)
 		--: is(large, Optional(Number))
 		local size = 0
 		for t, one in pairs(tables) do
@@ -276,7 +276,7 @@ return function(hb, memory)
 				local length = hb.hb_ot_name_get_utf8(self.hb, id, language, memory.Bytes(1)) or 0
 				local text = memory.Bytes(length + 1)
 				local _, written = hb.hb_ot_name_get_utf8(self.hb, id, language, text)
-				out[#out + 1] = { id = id, language = hb.hb_language_to_string(language) or "", text = text:text(0, written or 0) }
+				out[#out + 1] = { name_id = id, language = hb.hb_language_to_string(language) or "", text = text:text(0, written or 0) }
 			end
 		end
 		return out
@@ -298,7 +298,7 @@ return function(hb, memory)
 	-- A metadata entry of the meta table ("dlng" design languages, "slng"
 	-- supported languages: comma-separated ScriptLangTags), or nil.
 	function Face:meta(t) return take(hb.hb_ot_meta_reference_entry(self.hb, tag(t))) end
-	--: extends(Face, font_names.Face)
+	--: extends(Face, font_names.NamedFace)
 
 	local Font = {}
 	Font.__index = Font
@@ -383,7 +383,7 @@ return function(hb, memory)
 		if not split or not parts then return whole(font), glyph end
 		-- Copied: a call that calls back marks all that is connected, and one memory in every font would connect them.
 		for t, bytes in pairs(split.shared) do parts[t] = parts[t] or bytes end
-		local blob = blob_of(memory.view(font_file.join(parts)))
+		local blob = blob_of(memory.view(font_file.serialize_font(parts)))
 		local built = made(hb.hb_face_create(blob, 0), "face")
 		hb.hb_blob_destroy(blob)
 		local one = make_font(built, font.scale, font.variations, font.synthetic)

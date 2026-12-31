@@ -446,10 +446,10 @@ return function(memory, outline, png)
 		--: is(face, fonts.Face)
 		--: is(gid, Number); is(px, Number); is(dx, Number); is(fg, Number)
 		--: returns(Optional(outlines.Image))
-		local ops = face.font:paint(gid, 0)
+		local ops = face.harfbuzz_font:paint(gid, 0)
 		if not ops or #ops == 0 then return nil end
-		local s = px / face.units
-		local e = face.font:glyph_extents(gid)
+		local s = px / face.units_per_em
+		local e = face.harfbuzz_font:glyph_extents(gid)
 		if not e or e.width == 0 or e.height == 0 then return { w = 0, h = 0, left = 0, top = 0 } end
 		local left = floor(e.x_bearing * s + dx) - 1
 		local top = ceil(e.y_bearing * s) + 1
@@ -465,7 +465,7 @@ return function(memory, outline, png)
 		--: is(base, Affine)
 		local text_color = { r = band(rshift(fg, 16), 255), g = band(rshift(fg, 8), 255), b = band(fg, 255), a = rshift(fg, 24) / 255 }
 		--: is(text_color, ForeGround)
-		local canvas = setmetatable({ w = w, h = h, font = face.font, transform = { by = base, below = nil },
+		local canvas = setmetatable({ w = w, h = h, font = face.harfbuzz_font, transform = { by = base, below = nil },
 			clip = everything, group = { px = layer(n), below = nil }, used_fg = false, fg = text_color }, Canvas)
 		for _, op in ipairs(ops) do canvas:paint(op) end
 		local dst, out = canvas.group.px, memory.UInt32s(n)

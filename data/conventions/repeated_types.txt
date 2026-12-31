@@ -122,7 +122,6 @@ lua/dbus/signature_types.lua: Type
 lua/dbus/variant_values.lua: NumberValue TextValue Variant Value
 lua/dbus/xml.lua: Element
 lua/declarative_configuration/ansible.lua: Options Found
-lua/declarative_configuration/declared.lua: Declared
 lua/declarative_configuration/nixos.lua: Options
 lua/declarative_configuration/opentofu.lua: Options
 lua/disks/disk.lua: NeedsPassword Opened Wanted Kind Disk
@@ -136,7 +135,7 @@ lua/documents/archive.lua: Archive Holder
 lua/documents/chat_markdown.lua: Values
 lua/documents/document_diff.lua: Changed Removed Added Difference Step Counts
 lua/documents/document_converter.lua: Target Order
-lua/documents/document.lua: Format Notation Look Link Picture Formula Note Deletion Comment Tag Embedded Mark Paragraph Heading Code Item Group Cell Line Unknown Block Span Lead NewText Removal Change Suggestion Document New Writer
+lua/documents/document.lua: Format Notation Look Link Picture Formula Note Deletion Comment Embedded Mark Paragraph Heading Code Item Group Cell Line Unknown Block Span Lead NewText Removal Change Suggestion Document New Writer
 lua/documents/docx.lua: Style Level Field Open Paragraph Range
 lua/documents/html.lua: Flow
 lua/documents/text_merge.lua: Conflict
@@ -378,7 +377,7 @@ lua/pdog/web_scopes.lua: Scope Done
 lua/pdog/window_history.lua: Options Stamp
 lua/pdog/window_states.lua: Rect Member State Options States
 lua/pdog/display_text.lua: Options Words
-lua/pdog/edited_texts.lua: Entry Begun Fresh Live Options
+lua/pdog/edited_texts.lua: Entry Begun Live Options
 lua/executable_files/elf.lua: Section Found Load
 lua/executable_files/pe.lua: Pair Version Section Found Element Mapped Entry
 lua/executable_files/executable_metadata.lua: Options Found
@@ -497,10 +496,10 @@ lua/browser_client/viewers.lua: Options
 lua/input/compose.lua: Source Options Token Node Table Range
 lua/input/compose_files.lua: Options
 lua/input/dbus.lua: Options Reply Match Listener Call Server Message
-lua/input/dbus_value.lua: Num Text Items Variant Value
+lua/input/dbus_value.lua: Text Items Variant Value
 lua/input/input_method.lua: System Segment Preedit Deletion Update Rect Field Key Waiting Told Attribute
 lua/input/keyboard.lua: Event
-lua/input/xkb.lua: Modifier Entry Type Group Key Tokens Level Levels Call Pair Expr Named Mapped Types
+lua/input/xkb.lua: Modifier Entry Type Group Key Tokens Level Levels Call Pair Named Mapped Types
 lua/kernel/sysfs_documentation.lua: Fact Pattern
 lua/kernel/netlink.lua: Attribute Attributes Operation Message Family
 lua/kernel/yaml.lua: Node
@@ -517,7 +516,7 @@ lua/lens/lens.lua: Amount Button
 lua/lens/desktop_lens.lua: Options Pane Hole Popup Target
 lua/linux/local_ip_addresses.lua: Network
 lua/linux/resource_availability.lua: Options
-lua/linux/gpu_process.lua: Done File Sent Modifier Export Exported Options Writer
+lua/linux/gpu_process.lua: Done File Sent Modifier Export Options Writer
 lua/linux/clipboards.lua: Options
 lua/linux/commands.lua: Options Seen Snapshot
 lua/linux/worker_process.lua: Options
@@ -656,7 +655,7 @@ lua/net/smithy.lua: Read
 lua/net/smtp.lua: Keys Options Reply
 lua/net/streams.lua: Stream Hearing
 lua/net/tls.lua: EventLoop
-lua/net/service_types.lua: Text Amount Truth Nothing Bytes Items Record All Named Type Field Names
+lua/net/service_types.lua: Text Amount Nothing Bytes Items Record All Named Type Field Names
 lua/net/fetch_url.lua: Options Request Hearing Fetched Visitor
 lua/net/xml.lua: Text Inner Node Element
 lua/networks/network.lua: NeedsPassword Joined Network Radio
@@ -691,7 +690,7 @@ lua/pages/web_engine.lua: Loaded Load Size Source Hearing Pressed Box Found View
 lua/pages/structured_data.lua: Said
 lua/pages/fetched_page.lua: Options
 lua/pages/watched_file.lua: Read Reading Options
-lua/pages/fonts.lua: Font Fonts All Options
+lua/pages/fonts.lua: Font Fonts Options
 lua/pages/formulas/font.lua: Part Parts
 lua/pages/formulas/formula_layout.lua: Options Placed Laid Word Bar Glyph Lines Piece Box Inner Style Across Target Stretched Work Pair Cell Drawn
 lua/pages/formulas/mathematical_alphanumerics.lua: Places Plain
@@ -790,7 +789,7 @@ lua/secrets/keepass.lua: Options
 lua/secrets/secrets.lua: Note NeedsPassword Opening
 lua/services/bus_objects.lua: Properties Objects
 lua/settings/git.lua: Options Entry Level
-lua/settings/gsettings.lua: Database Options
+lua/settings/gsettings.lua: Options
 lua/settings/sysfs_values.lua: Tree
 lua/settings/setting.lua: NumberValue TextValue Value Allowed Moment Changed Place State Setting Settings Typed
 lua/settings/sysctl.lua: Directory Options Line Read
@@ -880,14 +879,10 @@ lua/text/difference.lua: Region Range
 lua/text/edit.lua: Selection Edit Options
 lua/text/editor.lua: Token Tokens Shown Preedit Deletion Update Pressed Block Across Changes Marked Rect Input
 lua/text/folding.lua: Fold
-lua/text/font_choice.lua: Choice
-lua/text/font_file.lua: File Tables
-lua/text/font_names.lua: Face
-lua/text/fontconfig.lua: Element Open Text Num Truth Value Property Choice Expr Bound Pattern Edit Step Rule Item Files Handler Selection Plain Given Exported Options
-lua/text/fonts.lua: Box Face Record Database System Files Opened Options Language Declared Cluster Stretch Family Fonts
+lua/text/fontconfig.lua: TextValue NumberValue Value Rule FileAccess Options
+lua/text/fonts.lua: Face FileAccess Options Cluster Fonts
 lua/text/glyphs.lua: Entry
 lua/text/harfbuzz.lua: Colors Take Point Color Stop Stops Solid Picture Linear Radial Paint Variations
-lua/text/language.lua: Tag
 lua/text/layout.lua: Fonts Stops Style Begun Glyph Shaped Item Line Origin Piece Segment Cluster Rect
 lua/text/virtualized_layout.lua: Top Row
 lua/text/one_glyph.lua: Bytes Reader Index Place
@@ -895,7 +890,7 @@ lua/text/glyph_rasterizer.lua: Image Segment Zone
 lua/text/color_glyphs.lua: Line Clip Group
 lua/text/regular_expression.lua: Span Match Group Sequence Node
 lua/text/source_edits.lua: Edit
-lua/text/system_fonts.lua: Record Directory Files Options Fresh
+lua/text/system_fonts.lua: FileAccess Options
 lua/object_store/change_tracking.lua: Noted
 lua/object_store/store_worker.lua: Options
 lua/object_store/blob_files.lua: Options Step
@@ -912,7 +907,7 @@ lua/object_store/store.lua: Author Plain Word Scope Given Meant Content Named Lo
 lua/ui/item_queries.lua: Step Between All Next Among Answers Asked Question Now
 lua/ui/atspi.lua: States Known Typed Chosen Window Object Values Answered Shown Property
 lua/ui/adjacent_controls.lua: Box Control Told Open Options One Pressed
-lua/ui/input_bindings.lua: Binding Event Command Holding Bound
+lua/ui/input_bindings.lua: Binding Event Command Holding
 lua/ui/buttons.lua: Button Options
 lua/ui/choice.lua: Many Some Saved
 lua/ui/chooser.lua: Choice Group Options
@@ -981,7 +976,7 @@ lua/wayland/frame_renderer.lua: Done Pictures
 lua/wayland/window_positions.lua: Shown Seen
 lua/wayland/screen_pictures.lua: Options Offer Output
 lua/wayland/desktop_script_positions.lua: Options
-lua/wayland/data_exchange.lua: Handler Connection Kind Selection Over
+lua/wayland/data_exchange.lua: Connection Kind Selection Over
 lua/wayland/surface.lua: Output Shared
 lua/wayland/sway.lua: Options Above Beside Away Layout
 lua/wayland/toplevel_tag_pinning.lua: On

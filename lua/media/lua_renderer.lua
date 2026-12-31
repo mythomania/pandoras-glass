@@ -37,7 +37,7 @@ local function held(view)
 	--: returns(Held)
 	return setmetatable({ view = view }, Held)
 end
---: extends(Held, font_file.File)
+--: extends(Held, font_file.FontFile)
 
 return function(tools, memory, hb)
 	--: is(tools, results.EventLoop)
@@ -304,18 +304,18 @@ return function(tools, memory, hb)
 		--: is(pause, Function({}, {}))
 		--: returns(Image)
 		local file = held(memory.view(step.font.content))
-		local fonts = fonts_of({ hb = letters, locale = "C", system = nil, files = { open = function() return file, nil end } })
-		local face, why = fonts.face("the font")
+		local fonts = fonts_of({ harfbuzz = letters, locale = "C", system_fonts = nil, files = { open = function() return file, nil end } })
+		local face, why = fonts.load_face("the font")
 		if not face then error(why or "this isn't a font", 0) end
-		local line = layouts.new(step.text, { fonts = fonts.list({ face }), size = step.size_px }).lines[1]
+		local line = layouts.new(step.text, { fonts = fonts.create_font_list({ face }), size = step.size_px }).lines[1]
 		local frame, out, cover = step.frame, images.new(memory, step.frame), covers.new(memory, step.frame.width_px)
 		local row = memory.Doubles(max(1, frame.width_px))
 		if not line then return out end
 		local red, green, blue = floor(step.color.red * 65535 + 0.5), floor(step.color.green * 65535 + 0.5), floor(step.color.blue * 65535 + 0.5)
 		for _, run in ipairs(line.glyph_runs) do
-			local scale, x = step.size_px / run.face.units, step.left_px + run.x - frame.left_px
+			local scale, x = step.size_px / run.face.units_per_em, step.left_px + run.x - frame.left_px
 			for _, glyph in ipairs(run.glyphs) do
-				local shift, contours = glyph.shift, run.face.font:outline(glyph.gid)
+				local shift, contours = glyph.shift, run.face.harfbuzz_font:outline(glyph.gid)
 				if contours then
 					local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
 					local left, base = x + (shift and shift.x or 0), step.baseline_px - frame.top_px + (shift and shift.y or 0)

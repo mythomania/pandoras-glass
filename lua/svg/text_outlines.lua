@@ -12,7 +12,7 @@ local texts = require("svg.text_layout")
 --: local Face = fonts.Face
 --: local Path = paths.Path
 --: Listed = Function({ List(Face), Optional(fonts.FontListOptions) }, { fonts.FontList })
---: FontProvider = { family_face = Function({ String, Optional(Number), Optional(choices.Choice) }, { Optional(Face) }), preferred_face = Function({ List(String), Optional(Number), Optional(choices.Choice) }, { Optional(Face) }), list = Listed }
+--: FontProvider = { family_face = Function({ String, Optional(Number), Optional(choices.FontChoice) }, { Optional(Face) }), preferred_face = Function({ List(String), Optional(Number), Optional(choices.FontChoice) }, { Optional(Face) }), list = Listed }
 --: extends(fonts.FontList, layouts.Fonts)
 
 local GENERIC = { ["sans-serif"] = true, serif = true, monospace = true, ["system-ui"] = true, cursive = true, fantasy = true, math = true, emoji = true } --: is(GENERIC, Set(String))
@@ -35,13 +35,13 @@ end
 local function path_of(face, gid)
 	--: is(face, Face); is(gid, Number)
 	--: returns(Path)
-	local out, by = {}, 1 / face.units --: is(out, Path)
+	local out, by = {}, 1 / face.units_per_em --: is(out, Path)
 	local function put(value)
 		--: is(value, Number)
 		--: returns()
 		out[#out + 1] = value
 	end
-	for _, contour in ipairs(face.font:outline(gid) or {}) do
+	for _, contour in ipairs(face.harfbuzz_font:outline(gid) or {}) do
 		local first, count = contour[1], #contour
 		if first then
 			local x, y, i = first[1], first[2], 2
@@ -89,8 +89,8 @@ return function(all)
 			if face and faces[1] ~= face then table.insert(faces, 1, face) end
 		end
 		if #faces == 0 then return nil end
-		local list = all.list(faces, { system = true, weight = usual, families = names })
-		if is_bold or is_italic then list = list:emphasized(is_bold and is_italic and "bold italic" or is_bold and "bold" or "italic") end
+		local list = all.list(faces, { uses_system_fonts = true, weight = usual, preferred_family_names = names })
+		if is_bold or is_italic then list = list:get_emphasized_list(is_bold and is_italic and "bold italic" or is_bold and "bold" or "italic") end
 		lists[key] = list
 		return list
 	end
@@ -102,7 +102,7 @@ return function(all)
 		local list = fonts_of(families, weight, is_italic)
 		if not list or text == "" then return nil end
 		local primary = list.primary
-		local by, x = 1 / primary.units, primary.font:glyph(0x78)
+		local by, x = 1 / primary.units_per_em, primary.harfbuzz_font:glyph(0x78)
 		local box = x and layouts.glyph_ink(primary, x)
 		local out = { glyphs = {}, ascent = primary.ascender * by, descent = -primary.descender * by, x_height = box and box.y1 > 0 and box.y1 * by or 0.5 } --: is(out, texts.Shaped)
 		local layout = layouts.new(text, { fonts = list, size = SIZE, language = language ~= "" and language or nil })

@@ -37,6 +37,6 @@ local windows = require("window.window")
 --:     socket_pair = Function({}, { sockets.Socket, sockets.Socket }), compositor = { new = Function({ Globals }, { Compositor }) }, is_close_on_exec = Function({ Number }, { Boolean }),
 --:     architecture = String, platform = String, clock = Function({}, { Number }), now_ms = Function({}, { Number }), files = linux_files.M,
 --:     remove = Function({ Rest(String) }, {}), sqlite = c_sqlite.Library, harfbuzz = c_harfbuzz.Library, hb = harfbuzz.M,
---:     fonts = Function({ Optional(String), Optional(fonts.System) }, { fonts.Fonts }) }
+--:     fonts = Function({ Optional(String), Optional(fonts.SystemFonts) }, { fonts.Fonts }) }
 
 return {}

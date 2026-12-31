@@ -165,7 +165,7 @@ lua/bind/bind.lua Opened: file digest kept
 lua/bind/bind.lua Outside: read platform provided
 lua/bind/lifetimes.lua Ending: symbol call
 lua/bind/lifetimes.lua Kind: name is_number registry
-lua/bind/lifetimes.lua Cell: pointer kind key ending count blocked keeps users owners stale is_new is_shown is_loose is_writable is_held is_shared made waits places
+lua/bind/lifetimes.lua Cell: pointer kind key ending count blocked keeps users owners stale is_new is_shown is_loose is_writable is_held is_shared made waits places is_unknown
 lua/bind/lifetimes.lua Kept: before now
 lua/bind/lifetimes.lua Held: kept next
 lua/bind/lifetimes.lua Waiting: called name count
@@ -220,7 +220,7 @@ lua/bind/expressions.lua Type: kind size unsigned name to count record params va
 lua/bind/expressions.lua Param: name type count from to
 lua/bind/expressions.lua Field: name type bits offset at
 lua/bind/expressions.lua Record: tag is_complete fields size align pack at constants trouble
-lua/bind/expressions.lua Types: read size align constant
+lua/bind/expressions.lua Types: read size align
 lua/bind/fields.lua Index: count length
 lua/bind/fields.lua Level: key path
 lua/bind/fields.lua Only: level path claim
@@ -1053,7 +1053,7 @@ lua/pdog/indexed_folders.lua IndexedFolders: place offer can_add add remove dele
 lua/pdog/indexed_window.lua Options: folders shown bytes open_settings seen bindings windows person log
 lua/pdog/installing_fonts.lua Found: own other
 lua/pdog/installing_fonts.lua Installing: folder path_of can find free ready shown
-lua/pdog/installing_fonts.lua Options: files home folder files_of path_of
+lua/pdog/installing_fonts.lua Options: files home folder path_of
 lua/pdog/journal.lua Disk: read replace begin remove part freed list
 lua/pdog/journal.lua New: discriminator edit
 lua/pdog/journal.lua More: discriminator edit
@@ -1803,7 +1803,7 @@ lua/video/styled.lua Part: text bold italic underline strike color
 lua/video/styled.lua Styled: text parts place event
 lua/video/video_track.lua Libraries: ffmpeg
 lua/search/property_index.lua PropertyIndexOptions: now_ms
-lua/search/property_index.lua IndexRow: amount
+lua/search/property_index.lua IndexRow: amount name_id
 lua/search/change_detection.lua PreviousState: token
 lua/search/change_detection.lua StampedKey: key stamp
 lua/search/change_detection.lua ChangedItem: key stamp item
@@ -1911,7 +1911,7 @@ lua/folders/webdav_folder.lua WebdavFolderOptions: event_loop connection path
 lua/folders/webdav_folder.lua WebdavItem: path is_folder size_bytes changed_at_unix_seconds content_tag
 lua/font/characters.lua BlockSection: character_count
 lua/font/font_face.lua VariationAxis: is_hidden
-lua/font/font_face.lua FaceDescription: version description character_count ascender descender
+lua/font/font_face.lua FaceDescription: version description character_count ascender descender family_name style_name units_per_em
 lua/font/font_thumbnail.lua PositionedGlyph: glyph x y
 lua/font/font_thumbnail.lua Bounds: x0 y0 x1 y1
 lua/font/font_metadata.lua FontMetadataOptions: reader path_from_address
@@ -2194,7 +2194,7 @@ lua/input/xkb.lua Level: syms acts
 lua/input/xkb.lua Levels: field list
 lua/input/xkb.lua Call: name args
 lua/input/xkb.lua Pair: a b
-lua/input/xkb.lua Expr: number truth word refers call sum difference negative levels
+lua/input/xkb.lua Expr: number word refers call sum difference negative levels
 lua/input/xkb.lua Var: field index value
 lua/input/xkb.lua ModifierDecl: name value
 lua/input/xkb.lua InterpretDecl: sym match body
@@ -2983,7 +2983,6 @@ lua/pages/watched_file.lua Options: tools folder name read most_bytes
 lua/pages/fonts.lua Metrics: ascent descent gap x_height zero space
 lua/pages/fonts.lua Font: id list primary is_slanted metrics
 lua/pages/fonts.lua Fonts: of
-lua/pages/fonts.lua All: list system_face
 lua/pages/fonts.lua Options: system last
 lua/pages/formulas/font.lua Part: gid from to advance
 lua/pages/formulas/font.lua Parts: list italics
@@ -3722,7 +3721,7 @@ lua/svg/drawings.lua Options: fonts schedule now_ms
 lua/svg/filters.lua Options: is_box
 lua/svg/filters.lua Result: layer x0 y0 x1 y1
 lua/svg/pixel_layers.lua Layer: x0 y0 x1 y1 w h px
-lua/svg/text_outlines.lua FontProvider: family_face preferred_face list
+lua/svg/text_outlines.lua FontProvider: list
 lua/svg/scene_painter.lua Seen: x0 y0 x1 y1 mask
 lua/svg/scene_painter.lua Level: w h px
 lua/svg/paths.lua Line: points is_closed
@@ -4005,47 +4004,44 @@ lua/text/editor.lua Input: text cursor anchor rect multiline purpose
 lua/text/folding.lua Fold: start_byte end_byte hidden_line_count
 lua/text/folding.lua SelectedRange: start_byte end_byte
 lua/text/folding.lua OpenBlock: line_index
-lua/text/font_choice.lua Choice: family size weight axes
-lua/text/font_file.lua File: bytes size close
-lua/text/font_names.lua NameRecord: id language text
-lua/text/font_names.lua Face: names
-lua/text/fontconfig.lua Element: name text
-lua/text/fontconfig.lua Item: expr test
-lua/text/fontconfig.lua Open: element texts
-lua/text/fontconfig.lua Text: discriminator text
-lua/text/fontconfig.lua Num: discriminator number
-lua/text/fontconfig.lua Truth: discriminator truth
-lua/text/fontconfig.lua Langset: discriminator tags
+lua/text/font_choice.lua FontChoice: family weight axes
+lua/text/font_file.lua FontFile: bytes size close
+lua/text/font_names.lua NameRecord: name_id language text
+lua/text/font_names.lua NamedFace: names
+lua/text/fontconfig.lua XMLElement: name text attributes
+lua/text/fontconfig.lua ParsedItem: test
+lua/text/fontconfig.lua OpenElement: element
+lua/text/fontconfig.lua TextValue: discriminator text
+lua/text/fontconfig.lua NumberValue: discriminator number
+lua/text/fontconfig.lua BooleanValue: discriminator
+lua/text/fontconfig.lua LanguageSet: discriminator
 lua/text/fontconfig.lua Matrix: discriminator xx xy yx yy
-lua/text/fontconfig.lua Binary: op left right
-lua/text/fontconfig.lua Unary: op operand
-lua/text/fontconfig.lua Property: object target
-lua/text/fontconfig.lua MatrixExpr: xx xy yx yy
-lua/text/fontconfig.lua Choice: condition rest
-lua/text/fontconfig.lua Expr: value property constant matrix choice binary list
-lua/text/fontconfig.lua Bound: value binding
-lua/text/fontconfig.lua Test: discriminator kind object op exprs
-lua/text/fontconfig.lua Edit: discriminator object mode binding exprs
-lua/text/fontconfig.lua Item: value unknown family choices edit pattern known
-lua/text/fontconfig.lua Files: read_file list find_file_type realpath is_link
+lua/text/fontconfig.lua BinaryExpression: operator left right
+lua/text/fontconfig.lua UnaryExpression: operator operand
+lua/text/fontconfig.lua PropertyReference: object target
+lua/text/fontconfig.lua MatrixExpression: xx xy yx yy
+lua/text/fontconfig.lua ConditionalExpression: condition branches
+lua/text/fontconfig.lua Expression: value property matrix binary list
+lua/text/fontconfig.lua BoundValue: value binding
+lua/text/fontconfig.lua RuleTest: discriminator target object operator expressions
+lua/text/fontconfig.lua RuleEdit: discriminator object mode binding expressions
+lua/text/fontconfig.lua ParsedItem: value is_unknown edit is_known
+lua/text/fontconfig.lua FileAccess: read_file list find_file_type realpath is_link
 lua/text/fontconfig.lua Options: getenv files cwd
-lua/text/fonts.lua Box: x0 y0 x1 y1
-lua/text/fonts.lua Face: id file index hb font units ascender descender line_gap color has ink langs wanted
-lua/text/fonts.lua Record: file index families style weight width italic fixed langs color axes has has_any
-lua/text/fonts.lua Database: faces
-lua/text/fonts.lua System: database preferred
-lua/text/fonts.lua Files: open
-lua/text/fonts.lua Opened: file faces made bytes
-lua/text/fonts.lua Options: hb files locale system home_folder_path
-lua/text/fonts.lua Language: lang script region tag
-lua/text/fonts.lua Declared: lang script region strength
-lua/text/fonts.lua Cluster: needs color script
-lua/text/fonts.lua Ranked: weak
-lua/text/fonts.lua Stretch: face
-lua/text/fonts.lua FontSelectionReason: n rules
-lua/text/fonts.lua Family: name is_fixed
-lua/text/fonts.lua Fonts: face family_face list system_face families files_of name family preferred_face
-lua/text/fonts.lua FontListOptions: is_italic primary system weight families
+lua/text/fonts.lua InkBox: x0 y0 x1 y1
+lua/text/fonts.lua Face: id file index units_per_em ascender descender line_gap has_color_glyphs strength_by_language
+lua/text/fonts.lua SystemFace: file index family_names style_name weight width is_italic is_monospaced strength_by_language has_color_glyphs axes
+lua/text/fonts.lua SystemFaceDatabase: faces
+lua/text/fonts.lua FileAccess: open
+lua/text/fonts.lua OpenedFontFile: file
+lua/text/fonts.lua Options: harfbuzz files locale home_folder_path
+lua/text/fonts.lua TextLanguage: language script region tag
+lua/text/fonts.lua DeclaredLanguage: language script region strength
+lua/text/fonts.lua Cluster: script
+lua/text/fonts.lua FamilyRanks: weak
+lua/text/fonts.lua FaceRun: face
+lua/text/fonts.lua FontFamily: name is_monospaced
+lua/text/fonts.lua FontListOptions: is_italic primary weight
 lua/text/glyphs.lua Entry: image bytes
 lua/text/harfbuzz.lua Axis: tag default max
 lua/text/harfbuzz.lua Colors: paint layers png
@@ -4069,8 +4065,8 @@ lua/text/harfbuzz.lua PushGroup: discriminator
 lua/text/harfbuzz.lua PopGroup: discriminator mode
 lua/text/harfbuzz.lua Split: glyph tables shared
 lua/text/harfbuzz.lua Synthetic: bold
-lua/text/language.lua Tag: language script region rest
-lua/text/layout.lua Fonts: primary reason
+lua/text/language.lua LanguageTag: language script region extensions
+lua/text/layout.lua Fonts: primary
 lua/text/layout.lua Emphasis: start_byte end_byte
 lua/text/layout.lua Stops: step near space
 lua/text/layout.lua Style: fonts size direction language tab stops
@@ -4129,13 +4125,11 @@ lua/text/piece_tree.lua BackingString: text
 lua/text/piece_tree.lua PieceTree: byte_count height piece start_byte left right
 lua/text/source_edits.lua Edit: from_byte to_byte replacement
 lua/text/source_edits.lua ComposedPiece: start_byte end_byte inserted_text
-lua/text/system_fonts.lua Record: index families style weight width italic fixed langs cover color format axes
-lua/text/system_fonts.lua Scanned: name stamp faces
-lua/text/system_fonts.lua Directory: stamp files
-lua/text/system_fonts.lua Files: list find_file_type stat realpath open
-lua/text/system_fonts.lua Cache: read write
-lua/text/system_fonts.lua Options: hb memory files config cache
-lua/text/system_fonts.lua Fresh: directories changed
+lua/text/system_fonts.lua ScannedFace: index family_names style_name weight width is_italic is_monospaced has_color_glyphs axes
+lua/text/system_fonts.lua ScannedFontFile: name modification_stamp
+lua/text/system_fonts.lua ScannedDirectory: modification_stamp
+lua/text/system_fonts.lua FileAccess: list find_file_type stat realpath open
+lua/text/system_fonts.lua Options: harfbuzz memory files config cache
 lua/object_store/change_tracking.lua Noted: by count key of
 lua/object_store/change_tracking.lua ChangeReader: reads
 lua/object_store/store_worker.lua Options: sys library path
@@ -4892,3 +4886,5 @@ lua/image/jpeg_crop.lua JpegCropper: parse_croppable_jpeg
 lua/image/metadata/ai_generator_metadata.lua GeneratorMetadata: entries model_name
 lua/formatting/layout.lua LayoutOptions: indentation_unit
 lua/writing/language_server.lua Lined: line_starts
+lua/extensions/extensible.lua InstalledThere: extensions
+lua/text/fonts.lua FamilyPreference: family_name

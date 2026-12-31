@@ -44,9 +44,9 @@ local EPS = 1e-6
 local TAB, TAB_SPACES = 9, 8
 
 -- x0 > x1 when there is nothing in it.
---: local Box = fonts.Box
+--: local Box = fonts.InkBox
 --: local Face = fonts.Face
---: Fonts = { primary = Face, itemize = Method({ List(Number), Map(Number, String), List(Boolean), Optional(String) }, { List(fonts.Stretch) }), emphasized = Method({ String }, { Fonts }), reason = Method({ Number, Face, Optional(String) }, { fonts.FontSelectionReason }) }
+--: Fonts = { primary = Face, itemize = Method({ List(Number), Map(Number, String), List(Boolean), Optional(String) }, { List(fonts.FaceRun) }), get_emphasized_list = Method({ String }, { Fonts }), explain_face_choice = Method({ Number, Face, Optional(String) }, { fonts.FontSelectionReason }) }
 -- Bytes from `from` to before `to` of a paragraph that are "bold", "italic" or "bold italic". In order, and none overlaps another.
 --: Emphasis = { start_byte = Number, end_byte = Number, font_style = String }
 -- stops: how far apart those of tabs are, and what is too near to one; once something was measured
@@ -146,7 +146,7 @@ end
 local function metrics(face, size)
 	--: is(face, Face)
 	--: returns(Number, Number, Number)
-	local s = size / face.units
+	local s = size / face.units_per_em
 	return face.ascender * s, -face.descender * s, face.line_gap * s
 end
 
@@ -187,13 +187,13 @@ function Para:shape(a, b, face, rtl, scr)
 	--: returns(Shaped)
 	local style = self.style
 	local from = self:offset(a)
-	local s = style.size / face.units
+	local s = style.size / face.units_per_em
 	local glyphs, unsafe, width = {}, {}, 0
 	--: is(glyphs, List(Glyph))
 	--: is(unsafe, List(Number))
 	-- Clusters run up through a..b left to right and down right to left.
 	local q = rtl and b or a
-	face.font:shape(self.text, from, self:offset(b + 1) - from, rtl, scr, style.language,
+	face.harfbuzz_font:shape(self.text, from, self:offset(b + 1) - from, rtl, scr, style.language,
 		function(gid, cluster, advance, dx, dy, is_unsafe)
 			if rtl then
 				while q > a and self:offset(q) > cluster do q = q - 1 end
@@ -323,8 +323,8 @@ local function tab_stops(style)
 			--: is(text, String)
 			--: returns(Number)
 			local sum = 0
-			face.font:shape(text, 0, #text, false, nil, style.language, function(_, _, advance) sum = sum + advance end)
-			return sum * style.size / face.units
+			face.harfbuzz_font:shape(text, 0, #text, false, nil, style.language, function(_, _, advance) sum = sum + advance end)
+			return sum * style.size / face.units_per_em
 		end
 		stops = { step = max(width(" ") * (style.tab or TAB_SPACES), 1), near = width("0") / 2, space = width(" ") }
 		--: is(stops, Stops)
@@ -360,14 +360,14 @@ M.indent_of = indent_of
 
 -- faces, with those of the emphasized fonts where there is emphasis.
 function Para:emphasized(faces, scripts)
-	--: is(faces, List(fonts.Stretch))
+	--: is(faces, List(fonts.FaceRun))
 	--: is(scripts, Map(Number, String))
-	--: returns(List(fonts.Stretch))
+	--: returns(List(fonts.FaceRun))
 	local style, chosen, by_kind = self.style, {}, {}
 	--: is(chosen, Map(Number, Face))
 	--: is(by_kind, Map(String, Map(Number, Face)))
 	local function spread(all)
-		--: is(all, List(fonts.Stretch))
+		--: is(all, List(fonts.FaceRun))
 		--: returns(Map(Number, Face))
 		local out = {}
 		--: is(out, Map(Number, Face))
@@ -376,12 +376,12 @@ function Para:emphasized(faces, scripts)
 	end
 	chosen = spread(faces)
 	for _, one in ipairs(self.emphasis) do
-		local own = by_kind[one.font_style] or spread(style.fonts:emphasized(one.font_style):itemize(self.cps, scripts, self.gb, style.language))
+		local own = by_kind[one.font_style] or spread(style.fonts:get_emphasized_list(one.font_style):itemize(self.cps, scripts, self.gb, style.language))
 		by_kind[one.font_style] = own
 		for k = self:cp_index(one.start_byte), min(self.n, self:cp_index(one.end_byte - 1)) do chosen[k] = own[k] or chosen[k] end
 	end
 	local out = {}
-	--: is(out, List(fonts.Stretch))
+	--: is(out, List(fonts.FaceRun))
 	for k = 1, self.n do
 		local last, face = out[#out], chosen[k]
 		if last and last.face == face then last.last_code_point_index = k elseif face then out[#out + 1] = { first_code_point_index = k, last_code_point_index = k, face = face } end
@@ -609,7 +609,7 @@ function Para:make_line(s, e)
 		for _, p in ipairs(pieces) do
 			local tab, glyphs, base = tabs[p.item], nil, p.first
 			--: is(glyphs, Optional(List(Glyph)))
-			if tab then glyphs = { { gid = p.item.face.font:glyph(32) or 0, cp = 0, adv = tab, shift = nil } }
+			if tab then glyphs = { { gid = p.item.face.harfbuzz_font:glyph(32) or 0, cp = 0, adv = tab, shift = nil } }
 			else glyphs, base = self:piece(p.item, p.first, p.last, rtl) end
 			runs[#runs + 1] = { face = p.item.face, glyphs = glyphs, rtl = rtl, x = pen, first_code_point_offset = p.first - s,
 				last_code_point_offset = p.last - s, base = base - s }
@@ -1331,15 +1331,15 @@ function M.glyph_ink(face, gid)
 	--: is(face, Face)
 	--: is(gid, Number)
 	--: returns(Box)
-	local box = face.ink[gid]
+	local box = face.ink_box_by_glyph[gid]
 	if box then return box end
-	local e = face.font:glyph_extents(gid)
+	local e = face.harfbuzz_font:glyph_extents(gid)
 	box = no_box()
 	if e and e.width ~= 0 and e.height ~= 0 then
 		box.x0, box.y0 = e.x_bearing, e.y_bearing + e.height
 		box.x1, box.y1 = e.x_bearing + e.width, e.y_bearing
 	end
-	face.ink[gid] = box
+	face.ink_box_by_glyph[gid] = box
 	return box
 end
 
@@ -1354,7 +1354,7 @@ function M.line_ink(line, size)
 	if known then return known end
 	local x0, y0, x1, y1 = huge, huge, -huge, -huge
 	for _, run in ipairs(line.glyph_runs) do
-		local s, pen = size / run.face.units, run.x
+		local s, pen = size / run.face.units_per_em, run.x
 		for _, g in ipairs(run.glyphs) do
 			local b, shift = M.glyph_ink(run.face, g.gid), g.shift
 			local x, y = pen, line.ascent

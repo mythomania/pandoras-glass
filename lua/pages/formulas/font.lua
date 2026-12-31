@@ -77,7 +77,7 @@ function M.get_metrics(face)
 	--: returns(Metrics)
 	local before = known[face]
 	if before then return before end
-	local view = face.hb:table("MATH")
+	local view = face.harfbuzz_face:table("MATH")
 	local constants = {}
 	--: is(constants, Map(String, Number))
 	local at = view and number(view, 4)
@@ -92,18 +92,18 @@ function M.get_metrics(face)
 		constants.radical_degree_bottom_raise_percent = signed(view, place)
 	end
 	-- OS/2, sxHeight, from version 2 on.
-	local os2, x_height = face.hb:table("OS/2"), nil
+	local os2, x_height = face.harfbuzz_face:table("OS/2"), nil
 	--: is(x_height, Optional(Number))
 	if os2 and (number(os2, 0) or 0) >= 2 then x_height = signed(os2, 86) end
 	if not x_height or x_height <= 0 then
-		local x = face.font:glyph(0x78)
-		local box = x and face.font:glyph_extents(x)
-		x_height = box and box.y_bearing or face.units / 2
+		local x = face.harfbuzz_font:glyph(0x78)
+		local box = x and face.harfbuzz_font:glyph_extents(x)
+		x_height = box and box.y_bearing or face.units_per_em / 2
 	end
 	-- hhea, numberOfHMetrics; hmtx: all after them are as wide as the last.
-	local hhea = face.hb:table("hhea")
+	local hhea = face.harfbuzz_face:table("hhea")
 	local width_count = hhea and number(hhea, 34) or 1
-	local made = setmetatable({ widths = face.hb:table("hmtx") or "", width_count = width_count, face = face, view = at and view or nil, has_table = at ~= nil and view ~= nil, constants = constants, x_height = x_height }, Metrics)
+	local made = setmetatable({ widths = face.harfbuzz_face:table("hmtx") or "", width_count = width_count, face = face, view = at and view or nil, has_table = at ~= nil and view ~= nil, constants = constants, x_height = x_height }, Metrics)
 	--: is(made.view, Optional(String))
 	known[face] = made
 	return made

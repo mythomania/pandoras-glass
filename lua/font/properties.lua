@@ -35,7 +35,7 @@ function Named:meta(_)
 	--: returns(Optional(String))
 	return nil
 end
---: extends(Named, font_names.Face)
+--: extends(Named, font_names.NamedFace)
 
 -- DIRECTORY_BYTES: Bytes to read for the table directory, enough for 250 tables. MAX_NAME_TABLE_BYTES: The largest name table to read, in
 -- bytes.
@@ -106,7 +106,7 @@ function M.parse_name_table(bytes)
 			-- Macintosh Roman, as far as it's ASCII; language 0 is English.
 			text, language_tag = raw, language == 0 and "en" or "x"
 		end
-		if text and text ~= "" then out[#out + 1] = { id = id, language = language_tag, text = text } end
+		if text and text ~= "" then out[#out + 1] = { name_id = id, language = language_tag, text = text } end
 	end
 	return out
 end
@@ -156,7 +156,7 @@ function M.create_property_reader(options, others)
 				local name_table = table_position.packed and inflater.decompress(bytes, table_position.size) or bytes
 				if not name_table or #name_table ~= table_position.size then return callback(nothing) end
 				local name_records = M.parse_name_table(name_table)
-				local families, style = font_names.names(setmetatable({ all = name_records }, Named), nil)
+				local families, style = font_names.read_names(setmetatable({ all = name_records }, Named), nil)
 				local found_properties, family = {}, families[1] --: is(found_properties, List(property.Property))
 				if family then found_properties[#found_properties + 1] = { discriminator = "text", name = "font_family", text = family } end
 				if style ~= "" then found_properties[#found_properties + 1] = { discriminator = "text", name = "font_style", text = style } end

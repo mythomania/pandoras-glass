@@ -518,7 +518,7 @@ local function lay_text(work, element, style)
 	for i, cp in ipairs(cps) do
 		local to = variant and letters.styled(cp, variant) or cp
 		local _, is_letter = letters.plain(to)
-		if is_letter and not work.face.font:glyph(to) then is_missing, kind = true, is_letter end
+		if is_letter and not work.face.harfbuzz_font:glyph(to) then is_missing, kind = true, is_letter end
 		out[i] = utf8.encode_code_point(to)
 	end
 	local function without_style()
@@ -545,7 +545,7 @@ local function lay_text(work, element, style)
 	if not line then return box end
 	local ascent, descent = -huge, -huge
 	for _, run in ipairs(line.glyph_runs) do
-		local unit = style.size / run.face.units
+		local unit = style.size / run.face.units_per_em
 		for _, glyph in ipairs(run.glyphs) do
 			local ink, shift = layouts.glyph_ink(run.face, glyph.gid), glyph.shift
 			if ink.x0 <= ink.x1 then
@@ -566,7 +566,7 @@ local function lay_operator(work, element, style, target)
 	--: returns(Box)
 	work.sizes[element] = style.size
 	local core = core_of(work, element)
-	local gid = core and core.cp and work.face.font:glyph(core.cp)
+	local gid = core and core.cp and work.face.harfbuzz_font:glyph(core.cp)
 	if not core or not gid or not (core.is_stretchy or core.is_large and style.is_display) then return lay_text(work, element, style) end
 	local middle = axis(work, style)
 	local wanted, up, down, across, upright = 0, 0, 0, 0, nil
@@ -669,7 +669,7 @@ local function lay_radical(work, element, style)
 		after = max(-index.w, constant(work, style, "radical_kern_after_degree", -10 / 18 * style.size))
 	end
 	local target = base.ascent + base.descent + gap + line
-	local gid = work.metrics.has_table and work.face.font:glyph(0x221A)
+	local gid = work.metrics.has_table and work.face.harfbuzz_font:glyph(0x221A)
 	-- Without a font for it, it is drawn as lines.
 	local sign = gid and stretched(work, gid, style.size, target, false) or { list = {}, advance = 0.6 * style.size, ascent = target, descent = 0, italics = 0 }
 	--: is(sign, Stretched)
@@ -1013,7 +1013,7 @@ end
 local function add_glyph(path, face, gid, x, y, across, down)
 	--: is(path, List(Contour)); is(face, Face); is(gid, Number); is(x, Number); is(y, Number); is(across, Number); is(down, Number)
 	--: returns()
-	for _, contour in ipairs(face.font:outline(gid) or {}) do
+	for _, contour in ipairs(face.harfbuzz_font:outline(gid) or {}) do
 		local out = {}
 		--: is(out, Contour)
 		for i, p in ipairs(contour) do out[i] = { x + p[1] * across, y - p[2] * down, p[3] } end
@@ -1061,7 +1061,7 @@ function M.laid(element, options)
 	--: returns(Laid)
 	local regular = options.fonts(400, false)
 	local face = regular.primary
-	local work = { options = options, face = face, metrics = font.get_metrics(face), units = face.units, by_face = { ["400"] = regular }, cores = {}, sizes = {}, deep = 0 }
+	local work = { options = options, face = face, metrics = font.get_metrics(face), units = face.units_per_em, by_face = { ["400"] = regular }, cores = {}, sizes = {}, deep = 0 }
 	--: is(work, Work)
 	local is_display = options.is_display
 	if is_display == nil then is_display = mathml.value(element, "display") == "block" end

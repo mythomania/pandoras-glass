@@ -24,12 +24,12 @@ end
 
 -- The face read whole and the one whose glyphs aren't, or nil.
 local function both(bytes)
-	return hb.face(memory.view(bytes), 0), hb.large_face(assert(font_file.faces(file_of(bytes))[1]), 0)
+	return hb.face(memory.view(bytes), 0), hb.large_face(assert(font_file.list_face_tables(file_of(bytes))[1]), 0)
 end
 
 local function tables_of(bytes)
 	local tables = {}
-	for tag, one in pairs(assert(font_file.faces(file_of(bytes))[1])) do tables[tag] = one:read_all_bytes():text(0, one.size) end
+	for tag, one in pairs(assert(font_file.list_face_tables(file_of(bytes))[1])) do tables[tag] = one:read_all_bytes():text(0, one.size) end
 	return tables
 end
 
@@ -105,7 +105,7 @@ local function cff2_font()
 	local out = { ["CFF2"] = cff2, maxp = "\0\0\80\0" .. u16(3), hhea = tables.hhea:sub(1, 34) .. u16(1),
 		hmtx = u16(1000) .. u16(100) .. u16(0) .. u16(0) }
 	for _, tag in ipairs({ "head", "fvar", "name", "OS/2", "cmap" }) do out[tag] = tables[tag] end
-	return font_file.join(out)
+	return font_file.serialize_font(out)
 end
 
 -- var.ttf with an HVAR table that changes no width, and a gvar table whose
@@ -123,7 +123,7 @@ local function variable_font()
 	local shared = u16(16384)
 	out.gvar = u16(1) .. u16(0) .. u16(1) .. u16(1) .. u32(20 + #offsets) .. u16(glyphs) .. u16(1)
 		.. u32(20 + #offsets + #shared) .. offsets .. shared .. glyph
-	return font_file.join(out)
+	return font_file.serialize_font(out)
 end
 
 local PNG = "\137PNG\r\n\26\n"
@@ -146,7 +146,7 @@ local function bitmap_font()
 		.. string.char(40, 40, 32, 1) .. subtables .. others
 	local out = tables_of(assert(support.read(support.test_font("cff.otf"))))
 	out["CFF "], out.CBLC, out.CBDT = nil, cblc, cbdt
-	return font_file.join(out)
+	return font_file.serialize_font(out)
 end
 
 local function small(name) return assert(support.read(support.test_font(name))) end
@@ -196,7 +196,7 @@ function T.a_font_of_layers_is_read_whole()
 end
 
 function T.a_small_font_is_read_whole()
-	eq(hb.large_face(assert(font_file.faces(file_of(small("var.ttf")))[1])), nil)
+	eq(hb.large_face(assert(font_file.list_face_tables(file_of(small("var.ttf")))[1])), nil)
 end
 
 -- HarfBuzz looks at outlines to place marks that the font doesn't place.
@@ -225,7 +225,7 @@ function T.the_file_may_change_while_it_is_open()
 	local font
 	local function open()
 		content = file
-		local large = assert(hb.large_face(assert(font_file.faces(changing)[1]), 0))
+		local large = assert(hb.large_face(assert(font_file.list_face_tables(changing)[1]), 0))
 		font = hb.font(large, large.upem)
 	end
 	for _, now in ipairs({ "", bytes:sub(1, 100000), ("\255"):rep(#bytes), bytes:reverse() }) do
@@ -249,7 +249,7 @@ function T.a_table_past_the_end_of_the_file()
 	end
 	local _, large = both(bytes)
 	assert(hb.font(assert(large), 1000):outline(1))
-	local tables = assert(font_file.faces(file_of(bytes))[1])
+	local tables = assert(font_file.list_face_tables(file_of(bytes))[1])
 	assert(assert(tables["CFF "]).size < #bytes, "no more than the file has")
 end
 
@@ -266,7 +266,7 @@ function T.damaged_fonts_dont_raise()
 			local at = 1 + random(#bytes)
 			local damaged = bytes:sub(1, at - 1) .. string.char(({ 0, 1, 127, 128, 255 })[1 + random(5)]) .. bytes:sub(at + 1)
 			if random(4) == 0 then damaged = damaged:sub(1, random(#damaged)) end
-			local tables = font_file.faces(file_of(damaged))[1]
+			local tables = font_file.list_face_tables(file_of(damaged))[1]
 			local large = tables and hb.large_face(tables, 0)
 			if large then
 				count = count + 1

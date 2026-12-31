@@ -642,7 +642,7 @@ return function(outside, start)
 		listings.tools[#listings.tools + 1] = { id = "connect_to_server", run = connect }
 		tools[#tools + 1] = { id = "connect_to_server", run = connect }
 	end
-	local show_font = require("pdog.font_inspector")({ confirm = function(asked) app().confirm(asked) end, say = function(text) app().say(text) end, name_of = sys.fonts.name, shown = sys.files.native_path_from_path })
+	local show_font = require("pdog.font_inspector")({ confirm = function(asked) app().confirm(asked) end, say = function(text) app().say(text) end, name_of = sys.fonts.get_display_name, shown = sys.files.native_path_from_path })
 	tools[#tools + 1] = { id = show_font.id, run = function(inside, at) show_font.run(inside, at) end }
 	local pick = require("pdog.eyedropper").new({ windows = windows, person = person, stands = sys.get_desktop_window_service, take_screens = sys.capture_all_screens, pick_elsewhere = sys.pick_color, picture_of = picture_of, style = ways.letters,
 		colors = function() return look.get_theme(nil, nil).panel end, write = function(color) return notations.by_id(settings.now().color_notation.value).write(color) end,

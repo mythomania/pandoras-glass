@@ -120,7 +120,7 @@ end
 local function name_of(one)
 	--: is(one, Named)
 	--: returns(Optional(String))
-	local language, title = languages.name(one.language), one.title
+	local language, title = languages.get_english_name(one.language), one.title
 	if not language or title:lower():find(language:lower(), 1, true) then return title ~= "" and title or language end
 	return title ~= "" and language .. " – " .. title or language
 end
@@ -797,7 +797,7 @@ return function(o)
 						end
 						local path = o.path_of(around.get_address())
 						for _, one in ipairs(path and o.beside(path) or {}) do
-							local language = languages.name(one.tag)
+							local language = languages.get_english_name(one.tag)
 							local text = { id = "file " .. one.name, label = language and language .. " (separate file)" or one.name, n = 1, path = one.path } --: is(text, Text)
 							texts[#texts + 1] = text
 							if state.text == nil then state.text = "file " .. one.name end

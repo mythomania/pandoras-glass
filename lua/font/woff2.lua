@@ -386,8 +386,8 @@ function M.unpack_woff2(bytes, brotli, memory)
 			fonts[i] = tables
 		end
 		local first_font = fonts[1]
-		if flavor == "ttcf" or not first_font then return font_file.collect(fonts) end
-		return font_file.join(first_font)
+		if flavor == "ttcf" or not first_font then return font_file.serialize_collection(fonts) end
+		return font_file.serialize_font(first_font)
 	end)
 	if not worked then return nil, value_or_why end
 	return value_or_why, nil

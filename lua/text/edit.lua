@@ -713,8 +713,7 @@ function Text:reset_text(text)
 end
 
 -- Sets a version of the text that is in memory anyway, such as that of the file. Text that undo brings back then shares its memory, which
--- also makes
--- comparing the two fast. nil: none.
+-- also makes comparing the two fast. nil: none.
 function Text:set_shared_content(content)
 	--: is(content, Optional(pieces.PieceTree))
 	--: returns()

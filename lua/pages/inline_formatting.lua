@@ -428,12 +428,12 @@ function M.read(pieces, root, options)
 		--: returns(Shaped)
 		local made = hyphens[span]
 		if not made then
-			local cp = span.font.primary.font:glyph(0x2010) and 0x2010 or 0x2D
+			local cp = span.font.primary.harfbuzz_font:glyph(0x2010) and 0x2010 or 0x2D
 			local text, face, glyphs, width = utf8.encode_code_point(cp), span.font.primary, {}, 0
 			--: is(glyphs, List(layouts.Glyph))
-			face.font:shape(text, 0, #text, false, "Latn", nil, function(gid, _, advance)
-				glyphs[#glyphs + 1] = { gid = gid, cp = 0, adv = advance * span.size / face.units, shift = nil }
-				width = width + advance * span.size / face.units
+			face.harfbuzz_font:shape(text, 0, #text, false, "Latn", nil, function(gid, _, advance)
+				glyphs[#glyphs + 1] = { gid = gid, cp = 0, adv = advance * span.size / face.units_per_em, shift = nil }
+				width = width + advance * span.size / face.units_per_em
 			end)
 			made = { glyphs = glyphs, unsafe = {}, width = width }
 			--: is(made, Shaped)
@@ -765,7 +765,7 @@ function M.read(pieces, root, options)
 				end
 				-- A font that stands in for another needs its own room, if nobody has said how high a line is.
 				if face ~= span.font.primary and not span.style.line_px and not span.style.line_factor then
-					local scale = span.size / face.units
+					local scale = span.size / face.units_per_em
 					local up, down, gap = floor(face.ascender * scale + 0.5), floor(-face.descender * scale + 0.5), floor(face.line_gap * scale + 0.5)
 					local lead = floor(gap / 2)
 					reach_to(around, up + lead - shift, down + gap - lead + shift)
@@ -985,13 +985,13 @@ function shape_item(para, item, first, last, rtl)
 	--: is(glyphs, List(layouts.Glyph)); is(unsafe, Map(Number, Boolean))
 	if not face then return { glyphs = glyphs, unsafe = unsafe, width = 0 } end
 	local style, offs = span.style, para.offs
-	local scale = span.size / face.units
+	local scale = span.size / face.units_per_em
 	local function shape(a, b, into)
 		--: is(a, Number); is(b, Number); is(into, List(layouts.Glyph))
 		--: returns()
 		local from = offs[a] or 0
 		local q = rtl and b or a
-		face.font:shape(para.text, from, (offs[b + 1] or #para.text) - from, rtl, item.script, span.language, function(gid, cluster, advance, dx, dy, is_unsafe)
+		face.harfbuzz_font:shape(para.text, from, (offs[b + 1] or #para.text) - from, rtl, item.script, span.language, function(gid, cluster, advance, dx, dy, is_unsafe)
 			if rtl then while q > a and (offs[q] or 0) > cluster do q = q - 1 end else while q < b and (offs[q + 1] or huge) <= cluster do q = q + 1 end end
 			into[#into + 1] = { gid = gid, cp = q - first, adv = advance * scale, shift = (dx ~= 0 or dy ~= 0) and { x = dx * scale, y = -dy * scale } or nil }
 			if is_unsafe then unsafe[q] = true end

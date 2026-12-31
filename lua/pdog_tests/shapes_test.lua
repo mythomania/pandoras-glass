@@ -267,7 +267,7 @@ end
 
 function T.a_part_drawn_anew_is_the_same_as_all_of_it()
 	local fonts = support.fonts()
-	local text = layout.new("Ag fi", { fonts = fonts.list({ assert(fonts.face(support.BUNDLED)) }), size = 13 })
+	local text = layout.new("Ag fi", { fonts = fonts.create_font_list({ assert(fonts.load_face(support.BUNDLED)) }), size = 13 })
 	local image = picture(9, 7, function(x, y) return x == y and 0 or 0xff000000 + x * 65536 * 20 + y * 30 end)
 	local l, glyphs = list.new(), support.glyphs()
 	everything(image, text)(l)

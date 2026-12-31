@@ -13,7 +13,7 @@ local MAX_TOTAL_BYTES, MAX_TABLES = 2 ^ 28, 4096
 function M.unpack_woff(bytes, inflater)
 	--: is(bytes, memories.View); is(inflater, inflate.inflate)
 	--: returns(Optional(String), Optional(String))
-	local read_number = font_file.number
+	local read_number = font_file.read_big_endian_number
 	local table_count = read_number(bytes, 12, 2)
 	if not table_count or table_count == 0 or table_count > MAX_TABLES then return nil, "it's damaged" end
 	local tables, total_size = {}, 0 --: is(tables, Map(String, String))
@@ -31,7 +31,7 @@ function M.unpack_woff(bytes, inflater)
 		end
 		tables[bytes:text(entry_offset, 4)] = content
 	end
-	return font_file.join(tables), nil
+	return font_file.serialize_font(tables), nil
 end
 
 return M

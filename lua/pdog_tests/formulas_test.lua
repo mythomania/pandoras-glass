@@ -69,7 +69,7 @@ end
 
 local function fonts_of(path)
 	local all = support.fonts()
-	local list = all.list({ assert((all.face(path))) })
+	local list = all.create_font_list({ assert((all.load_face(path))) })
 	return function() return list end
 end
 

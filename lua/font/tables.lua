@@ -14,7 +14,7 @@ local M = {}
 --: Variations = { axes = List(AxisRecord), styles = List(InstanceRecord) }
 
 local MAX_FEATURES, MAX_AXES, MAX_INSTANCES = 4096, 64, 1000
-local read_number = font_file.number
+local read_number = font_file.read_big_endian_number
 
 -- Returns the features of the tables GSUB and GPOS, sorted by tag, each of them once.
 function M.list_features(tables)

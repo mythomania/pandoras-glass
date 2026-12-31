@@ -282,11 +282,11 @@ local function crossings(bit, top, bottom)
 	local out, run = {}, bit.drawn.glyph_runs[1]
 	--: is(out, List(Stretch))
 	if not run then return out end
-	local scale, x = bit.size / run.face.units, bit.x
+	local scale, x = bit.size / run.face.units_per_em, bit.x
 	for _, glyph in ipairs(run.glyphs) do
 		local box = layouts.glyph_ink(run.face, glyph.gid)
 		if box.y0 * scale < -top and box.y1 * scale > -bottom then
-			for _, contour in ipairs(run.face.font:outline(glyph.gid) or {}) do
+			for _, contour in ipairs(run.face.harfbuzz_font:outline(glyph.gid) or {}) do
 				local x0, x1, before = math.huge, -math.huge, contour[#contour]
 				for _, point in ipairs(contour) do
 					if before then

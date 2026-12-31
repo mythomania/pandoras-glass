@@ -31,9 +31,9 @@ local T = {}
 
 function T.a_break_alone_on_a_line_is_as_high_as_an_empty_one()
 	local fonts = support.fonts()
-	local other = assert(fonts.face(support.BUNDLED))
-	other.has[10] = true -- as many fonts do; then the break is in one item with the text before it
-	local style = { fonts = fonts.list({ assert(fonts.face(support.test_font("var.ttf"))), other }), size = 16 }
+	local other = assert(fonts.load_face(support.BUNDLED))
+	other.has_glyph_by_code_point[10] = true -- as many fonts do; then the break is in one item with the text before it
+	local style = { fonts = fonts.create_font_list({ assert(fonts.load_face(support.test_font("var.ttf"))), other }), size = 16 }
 	-- At no width a cluster of two code points leaves its break behind.
 	local text = layout.new("か\227\130\153\n", style)
 	text:set_width(0)

@@ -24,7 +24,7 @@ local shapes = require("draw.shape")
 local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, math.huge
 local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 
---: RecordableTextLayout = { size = Number, lines = List(layouts.Line), ink = Method({}, { fonts.Box }) }
+--: RecordableTextLayout = { size = Number, lines = List(layouts.Line), ink = Method({}, { fonts.InkBox }) }
 --: WithFontSize = { size = Number }
 --: extends(layouts.Layout, WithFontSize)
 --: LogicalRect = { x = Number, y = Number, width = Number, height = Number }
@@ -370,7 +370,7 @@ local function draw_line(painter, glyphs, line, pixels_per_em, x, y, scale, defa
 	if (y + ink.y0) * scale - 1 - halo_reach >= painter.y1 or (y + ink.y1) * scale + 1 + halo_reach <= painter.y0 then return end
 	local baseline_y = round((y + line.ascent) * scale)
 	for _, run in ipairs(line.glyph_runs) do
-		local pen_x, pixels_per_font_unit = run.x, pixels_per_em / run.face.units
+		local pen_x, pixels_per_font_unit = run.x, pixels_per_em / run.face.units_per_em
 		for _, glyph in ipairs(run.glyphs) do
 			local glyph_ink, shift = layouts.glyph_ink(run.face, glyph.gid), glyph.shift
 			local glyph_x = (x + (shift and pen_x + shift.x or pen_x)) * scale
@@ -441,14 +441,14 @@ local function draw_transformed_line(painter, glyphs, line, size, x, y, placemen
 	local device_scale, baseline_y = sqrt(abs(to_device.a * to_device.d - to_device.b * to_device.c)), y + line.ascent
 	if device_scale == 0 then return end
 	for _, run in ipairs(line.glyph_runs) do
-		local face, pen_x, size_per_font_unit = run.face, x + run.x, size / run.face.units
+		local face, pen_x, size_per_font_unit = run.face, x + run.x, size / run.face.units_per_em
 		for _, glyph in ipairs(run.glyphs) do
 			local glyph_ink, shift = layouts.glyph_ink(face, glyph.gid), glyph.shift
 			local glyph_x, glyph_y = shift and pen_x + shift.x or pen_x, shift and baseline_y + shift.y or baseline_y
 			local x0, y0, x1, y1 = calculate_placed_bounds(placement, glyph_x + glyph_ink.x0 * size_per_font_unit, glyph_y - glyph_ink.y1 * size_per_font_unit, glyph_x + glyph_ink.x1 * size_per_font_unit, glyph_y - glyph_ink.y0 * size_per_font_unit)
 			if x0 < painter.x1 and x1 > painter.x0 and y0 < painter.y1 and y1 > painter.y0 then
 				local color = colors and find_color(colors, run.base + glyph.cp) or default_color
-				if face.color and face.font:color_kind(glyph.gid) then
+				if face.has_color_glyphs and face.harfbuzz_font:color_kind(glyph.gid) then
 					local glyph_image = glyphs.get_glyph_image(face, glyph.gid, size * device_scale, 0, color)
 					if glyph_image.px and glyph_image.w > 0 and glyph_image.h > 0 then
 						local image = image_by_glyph_image[glyph_image]
@@ -462,7 +462,7 @@ local function draw_transformed_line(painter, glyphs, line, size, x, y, placemen
 						shapes.draw_shape(painter, { x = left, y = top, width = width, height = height }, { discriminator = "image", image = image, x = left, y = top, width = width, height = height }, placement)
 					end
 				else
-					local contours = face.font:outline(glyph.gid)
+					local contours = face.harfbuzz_font:outline(glyph.gid)
 					if contours and #contours > 0 then
 						local source = shapes.create_outline_coverage(painter, contours, affines.multiply(to_device, { a = size_per_font_unit, b = 0, c = 0, d = -size_per_font_unit, e = glyph_x, f = glyph_y }),
 							glyph_ink.x0, glyph_ink.y0, glyph_ink.x1, glyph_ink.y1)

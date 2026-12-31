@@ -26,9 +26,9 @@ local function why(reason)
 	--: is(reason, fonts.FontSelectionReason)
 	--: returns(String)
 	if reason.font_source == "none" then return "No installed font has this character." end
-	if reason.font_source == "own" then return ("Chosen by your settings: font %d in your order."):format(reason.n) end
+	if reason.font_source == "own" then return ("Chosen by your settings: font %d in your order."):format(reason.user_font_index) end
 	if reason.font_source == "program" then return "It's included with this app." end
-	local rules = reason.rules
+	local rules = reason.selection_rules
 	-- The style only decides between the fonts of a family.
 	local rule = #rules > 1 and rules[#rules] == "style" and rules[#rules - 1] or rules[#rules]
 	return "Chosen by the system's order. " .. (rule and RULES[rule] or "The characters before it use the same font.")
@@ -41,7 +41,7 @@ return function(o)
 		local list = inside.list()
 		local found = list and glyph_hit_test.find_character_at(list.contents, at and at.x or inside.input.x, at and at.y or inside.input.y)
 		if not found then return o.say("No text under the pointer.") end
-		local face, reason = found.face, found.fonts:reason(found.code_point, found.face, found.language)
+		local face, reason = found.face, found.fonts:explain_face_choice(found.code_point, found.face, found.language)
 		local file = o.shown(face.file) .. (face.index > 0 and "#" .. face.index + 1 or "")
 		local name = o.name_of(face)
 		local about = ("%s  U+%04X\n%s\n%s"):format(utf8.encode_code_point(found.code_point), found.code_point, why(reason), file)

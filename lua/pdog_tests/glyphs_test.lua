@@ -6,9 +6,9 @@ local support = ...
 local outline, zlib = support.outline, support.zlib
 local fonts, glyphs = support.fonts(), support.glyphs()
 
-local function font(name) return assert(fonts.face(name == "bundled" and support.BUNDLED or support.test_font(name))) end
+local function font(name) return assert(fonts.load_face(name == "bundled" and support.BUNDLED or support.test_font(name))) end
 
-local function glyph_of(f, cp) return assert(f.font:glyph(cp)) end
+local function glyph_of(f, cp) return assert(f.harfbuzz_font:glyph(cp)) end
 
 local eq = support.eq
 
@@ -47,7 +47,7 @@ end
 function T.implied_points_are_marked()
 	local f = font("bundled")
 	local implied = 0
-	for _, c in ipairs(f.font:outline(glyph_of(f, 0x61))) do
+	for _, c in ipairs(f.harfbuzz_font:outline(glyph_of(f, 0x61))) do
 		for i, p in ipairs(c) do
 			if p[3] == 3 then
 				implied = implied + 1
@@ -62,7 +62,7 @@ end
 
 function T.cff_outlines_are_cubic()
 	local f = font("cff.otf")
-	local o = assert(f.font:outline(glyph_of(f, 0x4f)))
+	local o = assert(f.harfbuzz_font:outline(glyph_of(f, 0x4f)))
 	eq(#o, 2, "contours of O")
 	local cubic = 0
 	for _, p in ipairs(o[1]) do
@@ -78,11 +78,11 @@ end
 
 function T.variable_outlines_follow_axes()
 	local thin = font("var.ttf")
-	local bold = assert(fonts.face(support.test_font("var.ttf"), 0, { wght = 900 }))
+	local bold = assert(fonts.load_face(support.test_font("var.ttf"), 0, { wght = 900 }))
 	assert(thin ~= bold, "faces at different axis values are distinct")
 	local function width(f)
 		local x0, x1 = math.huge, -math.huge
-		for _, p in ipairs(f.font:outline(glyph_of(f, 0x49))[1]) do
+		for _, p in ipairs(f.harfbuzz_font:outline(glyph_of(f, 0x49))[1]) do
 			x0, x1 = math.min(x0, p[1]), math.max(x1, p[1])
 		end
 		return x1 - x0
@@ -93,7 +93,7 @@ end
 
 function T.colrv1_paints()
 	local f = font("colrv1.ttf")
-	assert(f.color, "color face")
+	assert(f.has_color_glyphs, "color face")
 	local fg = 0xff336699
 	local function glyph(ch)
 		local g = glyphs.get_glyph_image(f, glyph_of(f, ch:byte()), 100, 0, fg)
@@ -162,7 +162,7 @@ function T.images_not_used_lately_are_dropped()
 	local g = glyph_of(f, 0x48)
 	local used = cache.get_glyph_image(f, g, 20, 0, 0)
 	for cp = 0x4e00, 0x4e00 + 1500 do
-		local gid = f.font:glyph(cp)
+		local gid = f.harfbuzz_font:glyph(cp)
 		if gid then kept[cache.get_glyph_image(f, gid, 40, 0, 0)] = true end
 		assert(cache.get_glyph_image(f, g, 20, 0, 0) == used, "an image in use is kept")
 	end
