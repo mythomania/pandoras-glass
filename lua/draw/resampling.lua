@@ -2,7 +2,7 @@
 -- a table.
 local memories = require("bind.memory")
 
-local abs, ceil, floor, max, min, pi, sin = math.abs, math.ceil, math.floor, math.max, math.min, math.pi, math.sin
+local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, math.min
 
 -- weight(distance, ratio): the weight of a source pixel at this distance from the sampled point, between -support_radius and
 -- support_radius. When shrinking, the kernel is stretched by ratio, the number of source pixels per pixel, which is at least 1. The weights
@@ -34,15 +34,6 @@ M.MAX_TAPS_PER_SIDE = 12
 local INTEGER_WEIGHT_SUM = 128
 M.INTEGER_WEIGHT_SUM = INTEGER_WEIGHT_SUM
 
-local function sinc(x)
-	--: is(x, Number)
-	--: returns(Number)
-	return x == 0 and 1 or sin(pi * x) / (pi * x)
-end
-
--- If two pixels are equally far away, the later one. Takes a single pixel when shrinking, too.
-local nearest_kernel = { support_radius = 0.5, weight = function(distance, ratio) return distance * ratio > -0.5 and distance * ratio <= 0.5 and 1 or 0 end }
---: is(nearest_kernel, Kernel)
 local linear_kernel = { support_radius = 1, weight = function(distance) return max(0, 1 - abs(distance)) end }
 --: is(linear_kernel, Kernel)
 -- The fraction of the source pixel that lies within the area of the drawn pixel.
@@ -55,21 +46,15 @@ local catmull_rom_kernel = { support_radius = 2, weight = function(distance)
 	return distance < 2 and ((-0.5 * distance + 2.5) * distance - 4) * distance + 2 or 0
 end }
 --: is(catmull_rom_kernel, Kernel)
-local lanczos3_kernel = { support_radius = 3, weight = function(distance) return abs(distance) < 3 and sinc(distance) * sinc(distance / 3) or 0 end }
---: is(lanczos3_kernel, Kernel)
 
-local nearest_scaling = { enlarging_kernel = nearest_kernel, shrinking_kernel = nearest_kernel, scaling_while_resizing = nil, source_oversampling_log2 = 0 }
---: is(nearest_scaling, Scaling)
 local fast_linear_scaling = { enlarging_kernel = linear_kernel, shrinking_kernel = linear_kernel, scaling_while_resizing = nil, preview_scaling = nil, skips_source_pixels = true, source_oversampling_log2 = 0 }
 --: is(fast_linear_scaling, Scaling)
 local linear_scaling = { enlarging_kernel = linear_kernel, shrinking_kernel = area_average_kernel, scaling_while_resizing = nil, preview_scaling = fast_linear_scaling, source_oversampling_log2 = 0 }
 --: is(linear_scaling, Scaling)
 local bicubic_scaling = { enlarging_kernel = catmull_rom_kernel, shrinking_kernel = catmull_rom_kernel, scaling_while_resizing = linear_scaling, source_oversampling_log2 = 1 }
 --: is(bicubic_scaling, Scaling)
-local lanczos_scaling = { enlarging_kernel = lanczos3_kernel, shrinking_kernel = lanczos3_kernel, scaling_while_resizing = linear_scaling, source_oversampling_log2 = 1 }
---: is(lanczos_scaling, Scaling)
 -- `linear`, the default, interpolates when enlarging and averages the covered area when shrinking.
-M.nearest, M.linear, M.bicubic, M.lanczos = nearest_scaling, linear_scaling, bicubic_scaling, lanczos_scaling
+M.linear, M.bicubic = linear_scaling, bicubic_scaling
 
 -- How many tables are cached per kernel.
 local MAX_CACHED_TAPS_PER_KERNEL = 8

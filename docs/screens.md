@@ -32,34 +32,31 @@ From the user: "interpolation should be relatively cheap right? what about chang
 **Whoever makes the list says it, for each picture,** and leaves it out for what is done today. Which one is the default, and for what, is up to the program.
 
 ```lua
--- draw/resampling.lua: nearest, linear, bicubic, lanczos
+-- draw/resampling.lua: linear, bicubic
 --: Kernel = { support_radius = Number, weight = Function({ Number, Number }, { Number }) }
 --   weight: of a pixel, by how far it is from the place that is asked for, and by how many of its pixels go into one of the screen's. support_radius: beyond this it's 0
 --: Scaling = { enlarging_kernel = Kernel, shrinking_kernel = Kernel, scaling_while_resizing = Optional(Scaling), source_oversampling_log2 = Number }
 --   scaling_while_resizing: what stands in while its size or angle changes, or nil for the same. source_oversampling_log2: how many steps larger than needed to shrink from
-{ discriminator = "image", image = image, x = 0, y = 0, width = 300, height = 200, scaling = scalings.lanczos }
-{ discriminator = "image_pyramid", image_pyramid = image_pyramid, number = 0, x = 0, y = 0, width = 4000, height = 3000, scaling = scalings.lanczos }  -- tiles (media.md)
+{ discriminator = "image", image = image, x = 0, y = 0, width = 300, height = 200, scaling = resampling.bicubic }
+{ discriminator = "image_pyramid", image_pyramid = image_pyramid, displayed_frame_number = 0, x = 0, y = 0, width = 4000, height = 3000, scaling = resampling.bicubic }  -- tiles (media.md)
 ```
 
 A picture that is tiled or cut in nine doesn't take one. One that isn't there in steps gets them when it's drawn: halves of halves, which stay.
 
-A new one is a new record with two functions, and nothing else changes. Both painters turn `weight` into a table of numbers, and the card only sees that. So one shader does all of them, and nobody's code runs on the card. CSS's `pixelated`, nearest with edges that stay even at any size, can be added like this too.
+A new one is a new record with two functions, and nothing else changes. Both painters turn `weight` into a table of numbers, and the card only sees that. So one shader does all of them, and nobody's code runs on the card. CSS's `pixelated`, the nearest pixel with edges that stay even at any size, can be added like this too.
 Shrinking stretches the kernel by as much as the picture gets smaller. If the weights can be negative, the result is cut to what a color can be.
 
 | | Reach | Pixels read for one, enlarged | While it's zoomed or turned | Shrinks from |
 |---|---|---|---|---|
-| nearest | 0.5 | 1 | **itself**, or it would blur on every movement | the next larger step |
 | bilinear, and the mean of the area for shrinking (as today) | 1 | 4 | itself | the next larger step |
 | bicubic | 2 | 16 | bilinear | one step larger than that |
-| Lanczos | 3 | 36 | bilinear | one step larger than that |
 
-- **Which steps are right for what:** a step (`media.md`) is already a mean. For the mean of an area that's right, as a mean of means is nearly the same. Bicubic and Lanczos are chosen for fine detail, and the mean has weakened that:
-  the finest that can be shown by up to 36% from the next larger step, by 3 to 10% from the one after it. (Calculated: sin(x)/x.) So `source_oversampling_log2` is 1 for them. Up to 24 pixels go into one in each direction then, and the card reads all 576 for each pixel, once at rest. *If that's too much for a small card,* it has to be done across and down in two passes, as the processor does it. Nearest is meant for enlarging. Shrunk, it picks a
-  pixel of the step, not of the original, as that would need all of a huge picture.
+- **Which steps are right for what:** a step (`media.md`) is already a mean. For the mean of an area that's right, as a mean of means is nearly the same. Bicubic is chosen for fine detail, and the mean has weakened that:
+  the finest that can be shown by up to 36% from the next larger step, by 3 to 10% from the one after it. (Calculated: sin(x)/x.) So `source_oversampling_log2` is 1 for it. Up to 16 pixels go into one in each direction then, and the card reads all 256 for each pixel, once at rest. *If that's too much for a small card,* it has to be done across and down in two passes, as the processor does it.
 - **While it's zoomed or turned,** the scaling itself says what stands in, and the map of a `movable` says that it is. So neither the program nor the painter needs a rule. [CSS](https://drafts.csswg.org/css-images-3/#the-image-rendering) names the same as something that browsers may do.
 - **While it's only moved, nothing stands in on the card.** It calculates what is in sight for each frame, and `movable.is_bending` says whether it's more than moved. On the processor it's as while zooming, for now: the pixels are calculated for each frame, and the cheaper way stands in for a dear one.
   At rest it keeps squares of 128 pixels, 64 MB of them, so scrolling by whole pixels only needs the new ones.
-- **At rest, the dear ones don't hold up typing.** On the card, 36 reads are for once and not for each frame. On the processor, the cheaper one is drawn at once. The dear one is made a square at a time, for about 4 ms
+- **At rest, the dear ones don't hold up typing.** On the card, 16 reads are for once and not for each frame. On the processor, the cheaper one is drawn at once. The dear one is made a square at a time, for about 4 ms
   between other things, and once all are there, they're drawn again. If the picture changes or is zoomed before that, the rest is given up. Only windows do that; elsewhere it's made at once.
 - **The edges of tiles:** the painter puts them together. It takes up to 3 pixels from the neighbors of the same step, and up to 12 for shrinking. If a neighbor isn't there yet, the last pixel is repeated, and it's drawn again when the neighbor comes. Each pixel of the screen belongs to one tile, by its middle, so there are no lines between them, at any angle. Whole pictures repeat
   their last pixel, too.
