@@ -45,11 +45,11 @@ local M = {}
 -- create_mark_edits(part_texts, block, text_place, mark, parsed_document): Returns the edits that add the mark.
 -- create_unmark_edits(part_texts, block, text_place, mark, parsed_document, keeps_text): Returns the edits that remove the mark, with or
 -- without its text.
--- serialize_blocks(blocks, previous_block_place): Returns new blocks with what separates them from others. The place is nil at the
+-- serialize_blocks(part_texts, blocks, previous_block_place): Returns new blocks with what separates them from others. The place is nil at the
 -- beginning.
 -- create_suggestion_edits(part_texts, block, text_place, change, suggested_replacements): nil if the format doesn't support suggestions.
 -- complete_edits(part_texts, edits): Returns the edits with everything else that they require.
---: DocumentSyntax = { parse = Function({ List(String) }, { Optional(ParsedDocument), Optional(String) }), escape_text = Function({ String, TextPlace, SourceSegment }, { Optional(String), Optional(String) }), escape_first_text = Function({ String, TextPlace }, { Optional(String), Optional(String) }), create_mark_edits = Function({ List(String), TextBlock, TextPlace, Mark, ParsedDocument }, { Optional(List(SourceEdit)), Optional(String) }), create_unmark_edits = Function({ List(String), TextBlock, TextPlace, Mark, ParsedDocument, Boolean }, { Optional(List(SourceEdit)), Optional(String) }), serialize_blocks = Function({ List(Block), Optional(BlockPlace) }, { Optional(String), Optional(String) }), create_suggestion_edits = Optional(Function({ List(String), TextBlock, TextPlace, documents.ReplaceTextChange, documents.SuggestedReplacements }, { Optional(List(SourceEdit)), Optional(String) })), complete_edits = Function({ List(String), List(SourceEdit) }, { List(SourceEdit) }) }
+--: DocumentSyntax = { parse = Function({ List(String) }, { Optional(ParsedDocument), Optional(String) }), escape_text = Function({ String, TextPlace, SourceSegment }, { Optional(String), Optional(String) }), escape_first_text = Function({ String, TextPlace }, { Optional(String), Optional(String) }), create_mark_edits = Function({ List(String), TextBlock, TextPlace, Mark, ParsedDocument }, { Optional(List(SourceEdit)), Optional(String) }), create_unmark_edits = Function({ List(String), TextBlock, TextPlace, Mark, ParsedDocument, Boolean }, { Optional(List(SourceEdit)), Optional(String) }), serialize_blocks = Function({ List(String), List(Block), Optional(BlockPlace) }, { Optional(String), Optional(String) }), create_suggestion_edits = Optional(Function({ List(String), TextBlock, TextPlace, documents.ReplaceTextChange, documents.SuggestedReplacements }, { Optional(List(SourceEdit)), Optional(String) })), complete_edits = Function({ List(String), List(SourceEdit) }, { List(SourceEdit) }) }
 -- content: The bytes of the document.
 -- part_texts: The texts in it. Most formats have one.
 -- add_format_functions(document, parsed_document): Adds to the Document what only this format supports.
@@ -453,7 +453,7 @@ function M.create_document(event_loop, format, syntax, mapped_content)
 				local block_place = parsed_document.start_place
 				if previous_block then block_place = parsed_document.block_places[previous_block] end
 				if not block_place then return previous_block and "nothing can be inserted after this block, or it isn't in this document" or "nothing can be inserted at the beginning" end
-				local serialized_blocks, error_message = syntax.serialize_blocks(apply.blocks, previous_block and block_place or nil)
+				local serialized_blocks, error_message = syntax.serialize_blocks(parts, apply.blocks, previous_block and block_place or nil)
 				if not serialized_blocks then return error_message or "" end
 				if previous_block then inserted_text_blocks[previous_block] = documents.list_text_blocks(apply.blocks) else text_blocks_at_start = documents.list_text_blocks(apply.blocks) end
 				return add_edits({ { part_index = block_place.part_index, source_start_byte = block_place.source_end_byte, source_end_byte = block_place.source_end_byte, text = serialized_blocks } }, nil)

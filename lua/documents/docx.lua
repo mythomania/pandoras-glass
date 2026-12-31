@@ -790,12 +790,7 @@ end
 
 local function language_of()
 	--: returns(source.DocumentSyntax)
-	local held = {}
-	--: is(held, List(List(String)))
-	local own = { parse = function(parts)
-		held[1] = parts
-		return read(parts)
-	end, escape_text = function(text, _, piece)
+	local own = { parse = read, escape_text = function(text, _, piece)
 		local how = piece.segment_context:match("^(%a+):")
 		if not how then return nil, piece.segment_context == "field" and "a program calculates this text" or "this can only be changed as a whole: take the " .. piece.segment_context .. " away and add another" end
 		if how == "element" and piece.is_exact == false then return text ~= "" and in_run(text) or "", nil end
@@ -877,8 +872,8 @@ local function language_of()
 			end
 		end
 		return edits, nil
-	end, serialize_blocks = function(blocks, _)
-		return blocks_written(held[1] or {}, blocks, "")
+	end, serialize_blocks = function(parts, blocks)
+		return blocks_written(parts, blocks, "")
 	end, create_suggestion_edits = function(parts, _, place, new, suggestion)
 		local who, number = person(suggestion.author_name, suggestion.suggested_at_unix_seconds), free_number(parts, 'w:id="(%d+)"')
 		local function inserted(properties)

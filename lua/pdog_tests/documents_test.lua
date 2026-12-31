@@ -131,10 +131,13 @@ function CHECKS.marks_come_and_go(world, own, eq)
 	local plain = change(world, document, { discriminator = "remove mark", block = block, mark = marks(block, "style")[1] }).value
 	eq(#marks(only(plain, "Some world").block, "style"), 1, "only the other look is left")
 	local passage = only(document, "Quoted")
-	local noted = change(world, document, { discriminator = "add mark", block = passage.block, mark = { discriminator = "footnote", start_byte = passage.end_byte, end_byte = passage.end_byte, blocks = { { discriminator = "paragraph", text = "Another note.", marks = {} } } } }).value
+	local add_note = { discriminator = "add mark", block = passage.block, mark = { discriminator = "footnote", start_byte = passage.end_byte, end_byte = passage.end_byte, blocks = { { discriminator = "paragraph", text = "Another note.", marks = {} } } } }
+	local noted = change(world, document, add_note).value
 	local note = marks(only(noted, "Quoted words.").block, "footnote")[1]
 	eq(note.start_byte .. documents.plain_text_from_blocks(note.blocks), "6Another note.", "a new note")
 	eq(documents.plain_text_from_blocks(marks(only(noted, "Some world").block, "footnote")[1].blocks), "The note.", "the old one is as it was")
+	-- The number of a footnote depends only on the document that is changed, and not on one that was made from it.
+	if own.is_text then eq(change(world, document, add_note).value.content, noted.content, "the same change again") end
 	local gone = change(world, noted, { discriminator = "remove mark", block = only(noted, "Quoted words.").block, mark = note }).value
 	eq(#documents.list_matching_passages(gone.blocks, "Another note", false), 0, "the note is gone with its text")
 end

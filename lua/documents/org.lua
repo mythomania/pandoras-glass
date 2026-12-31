@@ -605,7 +605,7 @@ function M.language()
 		local instead = own.instead
 		if instead then return source.create_replacing_edits(texts, block, place, mark, reading, own.opening .. instead .. own.closing) end
 		return source.create_wrapping_edits(texts, block, place, mark, reading, own.opening, own.closing)
-	end, create_unmark_edits = function(texts, block, place, mark, reading, has_text_kept) return in_html.create_unmark_edits(texts, block, place, mark, reading, has_text_kept) end, serialize_blocks = function(blocks, at)
+	end, create_unmark_edits = function(texts, block, place, mark, reading, has_text_kept) return in_html.create_unmark_edits(texts, block, place, mark, reading, has_text_kept) end, serialize_blocks = function(_, blocks, at)
 		local text, why = strict(blocks)
 		if not text then return nil, why end
 		if not at then return text .. "\n\n", nil end

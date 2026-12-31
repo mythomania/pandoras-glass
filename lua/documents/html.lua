@@ -585,7 +585,6 @@ end
 function M.create_syntax(parse)
 	--: is(parse, Function({ List(String) }, { Optional(Reading), Optional(String) }))
 	--: returns(source_mapped_document.DocumentSyntax)
-	local next_footnote_number = 1
 	local function serialize_without_losses(blocks, first_footnote_number)
 		--: is(blocks, List(Block)); is(first_footnote_number, Number)
 		--: returns(Optional(String), Optional(String))
@@ -596,10 +595,7 @@ function M.create_syntax(parse)
 		return text, nil
 	end
 	return {
-		parse = function(parts)
-			next_footnote_number = find_free_footnote_number(parts)
-			return parse(parts)
-		end,
+		parse = parse,
 		escape_text = function(text, place, source_segment)
 			--: is(text, String)
 			if source_segment.segment_context == "formula" then return nil, "a formula is changed as a whole: take it away and add another" end
@@ -642,8 +638,8 @@ function M.create_syntax(parse)
 			end
 			return source_mapped_document.create_unwrapping_edits(parts, block, place, mark, parsed_document, keeps_text)
 		end,
-		serialize_blocks = function(blocks, block_place)
-			local text, error_message = serialize_without_losses(blocks, next_footnote_number)
+		serialize_blocks = function(parts, blocks, block_place)
+			local text, error_message = serialize_without_losses(blocks, find_free_footnote_number(parts))
 			if not text then return nil, error_message end
 			local line_prefix = block_place and block_place.line_prefix or ""
 			-- Only the first line is indented, because line breaks and spaces in <pre> belong to the text.

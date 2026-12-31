@@ -46,7 +46,7 @@ local function language_of(language)
 			at = ends
 		end
 		return reading, nil
-	end, escape_text = function(text) return text, nil end, escape_first_text = function(text) return text, nil end, create_mark_edits = nothing, create_unmark_edits = nothing, serialize_blocks = function(blocks, at)
+	end, escape_text = function(text) return text, nil end, escape_first_text = function(text) return text, nil end, create_mark_edits = nothing, create_unmark_edits = nothing, serialize_blocks = function(_, blocks, at)
 		local texts = {}
 		--: is(texts, List(String))
 		for _, one in ipairs(documents.list_text_blocks(blocks)) do

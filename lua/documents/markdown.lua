@@ -1600,7 +1600,13 @@ function M.language(parts)
 		if lost then return nil, lost end
 		return text, nil
 	end
-	local next_note = 1
+	local function find_free_footnote_number(text)
+		--: is(text, String)
+		--: returns(Number)
+		local highest_number = 0
+		for number in text:gmatch("%[%^(%d+)%]") do highest_number = math.max(highest_number, tonumber(number) or 0) end
+		return highest_number + 1
+	end
 	local function write(text, place, kind)
 		--: is(text, String); is(place, source.TextPlace); is(kind, String)
 		--: returns(Optional(String), Optional(String))
@@ -1618,11 +1624,7 @@ function M.language(parts)
 	end
 	local read = read_with(parts)
 	return {
-		parse = function(texts)
-			next_note = 1
-			for number in (texts[1] or ""):gmatch("%[%^(%d+)%]") do next_note = math.max(next_note, (tonumber(number) or 0) + 1) end
-			return read(texts)
-		end,
+		parse = read,
 		escape_text = function(text, place, piece)
 			if is_html(place) then return in_html.escape_text(text, place, piece) end
 			return write(text, place, piece.segment_context)
@@ -1637,8 +1639,9 @@ function M.language(parts)
 			if mark.discriminator == "footnote" then
 				local at = reading.block_places[block]
 				if not at then return nil, "no note can be put here" end
-				local name = "[^" .. next_note .. "]"
-				local text, why = strict(mark.blocks, next_note + 1)
+				local footnote_number = find_free_footnote_number(texts[1] or "")
+				local name = "[^" .. footnote_number .. "]"
+				local text, why = strict(mark.blocks, footnote_number + 1)
 				if not text then return nil, why end
 				if mark.start_byte < mark.end_byte then return nil, "a note is at a place, and not on a text" end
 				local edits, trouble = source.create_wrapping_edits(texts, block, place, mark, reading, name, "")
@@ -1666,8 +1669,8 @@ function M.language(parts)
 			end
 			return in_html.create_unmark_edits(texts, block, place, mark, reading, has_text_kept)
 		end,
-		serialize_blocks = function(blocks, at)
-			local text, why = strict(blocks, next_note)
+		serialize_blocks = function(texts, blocks, at)
+			local text, why = strict(blocks, find_free_footnote_number(texts[1] or ""))
 			if not text then return nil, why end
 			if not at then return text .. "\n\n", nil end
 			return moved_in("\n\n" .. text, at.line_prefix), nil
