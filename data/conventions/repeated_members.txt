@@ -219,7 +219,7 @@ lua/bind/expressions.lua Cursor: items at wide platform trouble
 lua/bind/expressions.lua Type: kind size unsigned name to count record params variadic
 lua/bind/expressions.lua Param: name type count from to
 lua/bind/expressions.lua Field: name type bits offset at
-lua/bind/expressions.lua Record: tag is_complete fields size align pack is_packed at constants trouble
+lua/bind/expressions.lua Record: tag is_complete fields size align pack at constants trouble
 lua/bind/expressions.lua Types: read size align constant
 lua/bind/fields.lua Index: count length
 lua/bind/fields.lua Level: key path
@@ -462,6 +462,7 @@ lua/commands/mdoc.lua MacroStyle: font
 lua/commands/output_reader.lua OutputReader: push finish
 lua/commands/output_reader.lua OutputLine: text percent
 lua/commands/output_reader.lua AdditionalOutput: command form words from
+lua/commands/output_reader.lua MachineReadableOutput: format_name
 lua/commands/command_description_builder.lua Token: text font
 lua/commands/command_description_builder.lua Synopsis: form options
 lua/commands/roff.lua InputFrame: lines arguments
@@ -479,7 +480,7 @@ lua/commands/argument_list.lua Call: program arguments
 lua/commands/path_capabilities.lua PathCapability: path access
 lua/worker_process.lua DiskFolders: get_folder close
 lua/worker_process.lua WorkerContext: memory files random_bytes now_ms now_unix_seconds wait schedule create_disk_folders
-lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden create_disk_folders
+lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden create_disk_folders image_encoder read_image
 lua/computer/idle_garbage_collection.lua IdleGarbageCollection: create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection
 lua/data/brackets.lua Close: at count is_plain
 lua/data/brackets.lua Sum: by lowest commas odd state
@@ -636,7 +637,7 @@ lua/disks/disk_usage.lua ListedItem: name is_folder bytes
 lua/disks/disk_usage.lua State: entries files bytes error_message
 lua/disks/disk_usage.lua Within: key all at
 lua/disks/udisks.lua FileSystemSpace: size free available
-lua/disks/udisks.lua Options: event_loop bus user_id get_folder
+lua/disks/udisks.lua Options: event_loop bus user_id get_folder open_image
 lua/disks/udisks.lua Mounted: path at
 lua/disks/udisks.lua Place: path identity part
 lua/disks/udisks.lua -: places is_divided is_open
@@ -746,7 +747,7 @@ lua/documents/searchable_text.lua Options: tools reader sheets most_bytes
 lua/documents/searchable_text.lua Texts: read_text
 lua/documents/searchable_text.lua Read: format content
 lua/documents/short_markdown.lua Run: text text_style
-lua/documents/short_markdown.lua Part: depth sign runs
+lua/documents/short_markdown.lua Part: block_type depth sign runs
 lua/documents/source_mapped_document.lua Piece: from_byte to_byte part source_start_byte source_end_byte is_exact run
 lua/documents/source_mapped_document.lua MarkPlace: part source_start_byte inner_from inner_to source_end_byte
 lua/documents/source_mapped_document.lua TextPlace: part before
@@ -863,7 +864,7 @@ lua/draw/png_rows.lua Rows: finish
 lua/draw/raster.lua Surface: x0 y0 x1 y1 covers colors cover level painter
 lua/draw/raster.lua Segment: by top bottom first last
 lua/draw/resampled_image.lua Image: px w h
-lua/draw/resampled_image.lua TileImage: tile image box
+lua/draw/resampled_image.lua TileImage: tile image tile_placement box
 lua/draw/resampled_image.lua ImagePyramid: is_animated width height changes tile
 lua/draw/resampled_image.lua Stepped: discriminator number x y w h scaling
 lua/draw/resampled_image.lua Whole: discriminator image x y w h scaling
@@ -992,7 +993,7 @@ lua/pdog/image_editing.lua Content: id bytes digest from wanted trashed other
 lua/pdog/image_editing.lua Made: count all order
 lua/pdog/image_editing.lua ToPut: file content trashes
 lua/pdog/image_editing.lua Rendered: bytes is_png format said from
-lua/pdog/image_editing.lua Options: tools open cropping without made originals pixels
+lua/pdog/image_editing.lua Options: tools open cropping made originals pixels
 lua/pdog/transcoded_text_file.lua Options: around language saved
 lua/pdog/transcoded_text_file.lua Encoded: use earlier read replace bytes is_known begins packed ended is_plain on top actions out
 lua/pdog/encoded_file.lua Options: tools look encoding begins
@@ -1199,8 +1200,8 @@ lua/pdog/clipboard_actions.lua Downloaded: name content properties
 lua/pdog/clipboard_actions.lua Copying: from running told
 lua/pdog/clipboard_actions.lua Cut: all numbers thing
 lua/pdog/remote_image_edits.lua Area: x y width height
-lua/pdog/remote_image_edits.lua Jpeg: width height step_x step_y
-lua/pdog/remote_image_edits.lua ImageFormatInfo: is_png is_jpeg formats jpeg
+lua/pdog/remote_image_edits.lua Jpeg: width height exif_orientation
+lua/pdog/remote_image_edits.lua ImageFormatInfo: is_png is_jpeg formats
 lua/pdog/remote_image_edits.lua Wanted: file crop_rectangle is_png is_jpeg format quality_preset most_bytes number shapes
 lua/pdog/remote_image_edits.lua Made: id is_png format message
 lua/pdog/remote_image_edits.lua ToAdd: id folder name
@@ -1215,7 +1216,7 @@ lua/pdog/inline_playback.lua Wanted: start_seconds volume speed
 lua/pdog/inline_playback.lua Voices: first_volume display open
 lua/pdog/inline_playback.lua Host: thing order redraw chosen
 lua/pdog/inline_playback.lua Playing: control progress toolbars actions label close
-lua/pdog/inline_playback.lua Current: key at name fields position volume is_muted speed dragged is_wanted is_ended said told
+lua/pdog/inline_playback.lua Current: key at name fields position volume is_muted speed dragged is_ended said told
 lua/pdog/presentation.lua Tab: label is_active is_unsaved activate close drag
 lua/pdog/presentation.lua DropBeside: takes joins take
 lua/pdog/presentation.lua Control: sign tabs is_cut buttons run is_done id label lines more about is_kept at is_wide field
@@ -1358,7 +1359,7 @@ lua/pdog/sound_connections.lua Unit: tiles group row was
 lua/pdog/sound_peaks.lua Options: open files memory place_of cache most_bytes now_unix_seconds log
 lua/pdog/sound_peaks.lua Service: of wave
 lua/pdog/sound_peaks.lua Entry: stamp peaks is_settled used hearing wave
-lua/pdog/sound_peaks.lua Kept: bytes seen_at
+lua/pdog/sound_peaks.lua Kept: bytes
 lua/pdog/sound_rows.lua Changes: changed_rows gone
 lua/pdog/sound_rows.lua Listing: list find_row_by_key subscribe_to_changes
 lua/pdog/sound_spectrograms.lua Options: memory now_ms wake
@@ -1411,7 +1412,7 @@ lua/pdog/startup/models.lua Options: sys look settings path_of
 lua/pdog/startup/notebooks.lua Notebooks: folders
 lua/pdog/startup/notebooks.lua Options: sys settings
 lua/pdog/startup/single_instance.lua Few: c memory
-lua/pdog/startup/single_instance.lua Outside: root arguments is_linux getenv exit execute read_file read_input write
+lua/pdog/startup/single_instance.lua Outside: root arguments is_linux getenv exit execute read_file read_input write write_error
 lua/pdog/startup/single_instance.lua Start: log source state web can_change dropped named action arguments
 lua/pdog/startup/popups.lua Options: sys settings
 lua/pdog/startup/remote.lua Remote: place remote places saved close
@@ -1883,7 +1884,7 @@ lua/folders/folder_search.lua FolderSearchEventLoop: now_unix_seconds
 lua/folders/folder_search.lua FolderSourceOptions: get_entry_skip_reasons event_loop folder read_text read_properties max_watched_folders
 lua/folders/folder_search.lua PendingChange: delay_ms
 lua/folders/folder_search.lua RemainingWork: folder_names list
-lua/folders/folder_search.lua FolderLookup: folder
+lua/folders/folder_search.lua FolderLookup: folder waiting_callbacks
 lua/folders/folder.lua NewFile: name content
 lua/folders/folder.lua NewFileMetadata: name size_bytes
 lua/folders/folder.lua NewLink: name link_target
@@ -1998,7 +1999,7 @@ lua/games/minesweeper.lua ClosedField: discriminator
 lua/games/minesweeper.lua FlaggedField: discriminator
 lua/games/minesweeper.lua OpenField: discriminator
 lua/games/minesweeper.lua RevealedMine: discriminator
-lua/games/mods.lua ParsedMod: name description is_on
+lua/games/mods.lua ParsedMod: name description is_on start_position end_position
 lua/games/run_game_folder.lua RunGameFolderOptions: event_loop launcher environment find_folder
 lua/games/game_launcher.lua GameLauncherOptions: event_loop environment
 lua/games/game_launcher.lua LaunchRequest: working_directory
@@ -2085,7 +2086,7 @@ lua/browser_client/canvas_document.lua Held: one x y
 lua/browser_client/canvas_document.lua Pinch: apart x y
 lua/browser_client/canvas_document.lua Told: x y count shift ctrl device
 lua/browser_client/background_image.lua Part: x y width height
-lua/browser_client/background_image.lua Wanted: part is_mirrored is_named_nine
+lua/browser_client/background_image.lua Wanted: part is_mirrored
 lua/browser_client/background_image.lua Placed: image at
 lua/browser_client/navigation.lua How: state into from wanted is_back is_again
 lua/browser_client/navigation.lua Options: browser reach types open go kept quietly is_removed name_of link_to wanted shows is_open count find opens_in changed
@@ -2364,8 +2365,8 @@ lua/sandboxed_process/child.lua ChildProcessPlatform: memory input_file readable
 lua/sandboxed_process/message.lua Message: numbers text
 lua/sandboxed_process/process.lua SandboxLimits: max_memory_bytes
 lua/sandboxed_process/process.lua ProcessHandle: read write close
-lua/sandboxed_process/process.lua ProcessStarterDependencies: schedule now_ms log
-lua/sandboxed_process/process.lua SandboxedProcessOptions: libraries input_file limits
+lua/sandboxed_process/process.lua ProcessStarterDependencies: schedule now_ms log start_process
+lua/sandboxed_process/process.lua SandboxedProcessOptions: libraries input_file limits module_name
 lua/logs/journal.lua Options: tools program place environment directory
 lua/logs/journal.lua Raw: fields
 lua/logs/journal.lua Journal: log read
@@ -2489,7 +2490,7 @@ lua/media/pixel_buffer.lua Color: red green blue opacity
 lua/media/pixel_buffer.lua Difference: largest mean at_x at_y
 lua/media/kernels.lua Span: first weights
 lua/media/library_opener.lua Request: cancel
-lua/media/library_opener.lua Options: tools memory copies open_picture
+lua/media/library_opener.lua Options: tools memory copies
 lua/media/live_media.lua LivePictures: width_px height_px pictures_per_second
 lua/media/live_media.lua LiveSound: channels samples_per_second
 lua/media/live_media.lua PictureNow: image at_seconds
@@ -2528,7 +2529,7 @@ lua/media/rendering.lua CalculatedStep: discriminator frame images red green blu
 lua/media/rendering.lua MixedStep: discriminator frame from to share mask mixing
 lua/media/rendering.lua LaidStep: discriminator frame below above blend mixing
 lua/media/rendering.lua Painter: name most_off why_not paint
-lua/media/image_savers.lua Program: name formats kept decode
+lua/media/image_savers.lua Program: name formats kept decode encode
 lua/media/images.lua PictureSource: width_px height_px seconds read
 lua/media/images.lua Font: content
 lua/media/images.lua Stop: at color
@@ -3084,7 +3085,7 @@ lua/pages/page_layout.lua Options: fonts is_old picture formula
 lua/pages/page_layout.lua Container: style element is_own x w before after first last
 lua/pages/page_layout.lua Leaf: above x w around lay from to element
 lua/pages/page_layout.lua Margin: more less usual
-lua/pages/page_layout.lua Flow: leaves containers waiting below
+lua/pages/page_layout.lua Flow: leaves waiting below
 lua/pages/page_layout.lua Layer: flow whole text
 lua/pages/page_layout.lua Waiting: marker edge is_rtl depth
 lua/pages/page_layout.lua Open: container top
@@ -3261,130 +3262,107 @@ lua/people/people.lua PersonAdded: discriminator person
 lua/people/people.lua PersonChanged: discriminator person
 lua/people/people.lua PersonRemoved: discriminator person
 lua/people/people.lua AddressBook: name list_people find_one subscribe_to_changes
-lua/image/colors.lua Change: matrix out is_gray known
-lua/image/crop_file.lua Other: name steps usual is_moving has_alpha keeps
-lua/image/crop_file.lua Options: memory metadata_reader now_ms schedule quality write
-lua/image/crop_file.lua Quality: quality_preset most_bytes number
-lua/image/crop_file.lua Wanted: picture bytes jpeg crop_rectangle is_png is_jpeg format quality render_overlay
-lua/image/crop_file.lua New: bytes is_png format data_loss_message
-lua/image/crop_file.lua Cropping: grid is_jpeg formats crop
-lua/image/background_pixels.lua Source: width height count read
-lua/image/background_pixels.lua Wanted: memory crop_rectangle render_overlay mode is_named_nine timers
-lua/image/background_pixels.lua BackgroundImage: changes image width height insets error_message release
-lua/image/flattened.lua Format: name label endings full small about read_facts
-lua/image/flattened/krita.lua Facts: width height sections properties problems
-lua/image/flattened/krita.lua Count: left more
-lua/image/flattened_reading.lua Found: format facts
-lua/image/flattened_reading.lua Reading: read_facts
-lua/image/heif.lua Colors: primaries matrix is_full
-lua/image/heif.lua Properties: left top right bottom way colors
-lua/image/heif.lua Box: kind from to
-lua/image/jpeg_again.lua Wanted: is_gray quality
-lua/image/jpeg_again.lua Form: step_x step_y size bits most components quantizers by
-lua/image/jpeg_blocks.lua Blocks: tables turn
-lua/image/jpeg_crop.lua Changed: groups values size
-lua/image/jpeg_crop.lua Jpeg: width height step_x step_y bits components
-lua/image/jpeg_crop.lua Plane: x y w h from
-lua/image/jpeg_file.lua Huffman: counts symbols
-lua/image/jpeg_file.lua Codes: code length
-lua/image/jpeg_writing.lua Component: id across down
-lua/image/jpeg_writing.lua What: width height bits components quantizers density head colors
-lua/image/jpeg_writing.lua From: bytes segments
-lua/image/jpeg_writing.lua Writing: file blocks kept
-lua/image/jpeg_writing.lua Codes: counts symbols lengths codes
-lua/image/large_image.lua Request: cancel
-lua/image/large_image.lua Source: width height count has_alpha finest read
-lua/image/large_image.lua Within: of part
-lua/image/large_image.lua Shared: of shown first
-lua/image/libraries.lua Build: sha256 size
-lua/image/libraries.lua Options: files root architecture folder
-lua/image/previews.lua Found: bytes known side keep
-lua/image/previews.lua PreviewCache: find forget
-lua/image/previews.lua Look: picture text image_info
-lua/image/making_tiles.lua Tools: event_loop open_picture
-lua/image/making_tiles.lua Open: file picture content users asked is_gone waiting
-lua/image/metadata/bytes.lua Patch: at bytes
-lua/image/metadata/containers.lua Container: label is read without
-lua/image/metadata/cropping.lua Part: kind name bytes
-lua/image/metadata/entries.lua Entry: name source entries
+lua/image/colors.lua ColorConversion: is_gray
+lua/image/image_cropper.lua AdditionalFormat: format_label
+lua/image/image_cropper.lua ImageCropperOptions: memory metadata_reader now_ms schedule image_encoder
+lua/image/image_cropper.lua CropQuality: quality_preset
+lua/image/image_cropper.lua CropRequest: crop_rectangle quality render_overlay
+lua/image/image_cropper.lua CroppedImageFile: bytes format data_loss_message
+lua/image/image_cropper.lua ImageCropper: is_jpeg parse_croppable_jpeg
+lua/image/background_pixels.lua BackgroundImageSource: width height frame_count read
+lua/image/background_pixels.lua BackgroundImageOptions: memory crop_rectangle render_overlay
+lua/image/background_pixels.lua BackgroundImage: changes width height error_message release
+lua/image/flattened.lua FlattenedImageFormat: name label read_facts
+lua/image/flattened/krita.lua LayeredImageFacts: width height sections properties problems
+lua/image/flattened_reading.lua FlattenedImageFacts: format facts
+lua/image/flattened_reading.lua FlattenedImageReader: read_facts
+lua/image/heif_properties.lua HeifColors: primaries matrix
+lua/image/heif_properties.lua HeifImageProperties: left top right bottom exif_orientation
+lua/image/heif_properties.lua HeifPropertyBox: box_type content_position end_position
+lua/image/jpeg_reencoding.lua JpegFormRequest: is_gray quality
+lua/image/jpeg_reencoding.lua JpegForm: mcu_width mcu_height values_per_mcu bits_per_channel components quantization_segments
+lua/image/jpeg_crop.lua ReplacedBlocks: values_per_mcu
+lua/image/jpeg_crop.lua ParsedJpeg: width height mcu_width mcu_height bits_per_channel components
+lua/image/jpeg_crop.lua ComponentBlocks: column_count row_count
+lua/image/jpeg_encoder.lua HuffmanTable: code_counts symbols
+lua/image/jpeg_writer.lua JpegFileContent: width height bits_per_channel components quantization_segments
+lua/image/jpeg_writer.lua JpegSource: bytes segments
+lua/image/jpeg_writer.lua OptimalHuffmanCodes: code_counts symbols codes
+lua/image/large_image.lua CancelableRequest: cancel
+lua/image/large_image.lua ImageSource: width height frame_count has_alpha finest_mipmap_level read
+lua/image/libraries.lua ImageEncoderBuild: sha256 byte_count
+lua/image/libraries.lua LibraryFinderOptions: files root architecture folder
+lua/image/preview_cache.lua CachedPreview: bytes image_info
+lua/image/preview_cache.lua CreatedPreview: image_info
+lua/image/tile_reader.lua ImageTileReaderOptions: event_loop open_image
+lua/image/tile_reader.lua CachedOpenImage: file open_image file_bytes waiting_callbacks
+lua/image/metadata/bytes.lua BytePatch: start_position
+lua/image/metadata/containers.lua MetadataContainer: format_label
+lua/image/metadata/cropping.lua MetadataPart: block_type name bytes
+lua/image/metadata/entries.lua MetadataEntry: name
 lua/image/metadata/entries.lua JsonDocumentView: json open
-lua/image/metadata/exif_tags.lua About: label format is
-lua/image/metadata/metadata_blocks.lua Block: kind name bytes size
-lua/image/metadata/metadata_blocks.lua Problem: what why
-lua/image/metadata/metadata_blocks.lua Found: format width height bits is_animated blocks problems
-lua/image/metadata/ai_generator_metadata.lua Program: label read
-lua/image/metadata/ai_generator_metadata.lua Node: class inputs
-lua/image/metadata/in_gif.lua Part: kind at data to
-lua/image/metadata/in_heif.lua Box: kind at from to
-lua/image/metadata/in_heif.lua Extent: at size
-lua/image/metadata/in_heif.lua Item: id kind mime extents
-lua/image/metadata/in_jpeg.lua Segment: marker at from to
-lua/image/metadata/in_png.lua Placed: chunk_type at size
-lua/image/metadata/in_png.lua -: read without
-lua/image/metadata/in_webp.lua Chunk: kind at size
-lua/image/metadata/interpreting.lua Named: name text
-lua/image/metadata/interpreting.lua All: found hidden size fields taken contents sections properties
-lua/image/metadata/interpreting.lua Meaning: sections contents properties
-lua/image/metadata/interpreting.lua Reader: name read
-lua/image/metadata/image_metadata.lua Read: container found hidden sections contents
-lua/image/metadata/image_metadata.lua Options: memory open
-lua/image/metadata/image_metadata.lua MetadataReader: properties read
-lua/image/metadata/remove_metadata.lua Options: metadata_reader open png cropping
-lua/image/metadata/stealth_pnginfo.lua Hidden: text is_alpha bits
-lua/image/metadata/stealth_pnginfo.lua Way: is_alpha is_packed
-lua/image/metadata/tiff.lua Tag: number kind count size at
-lua/image/metadata/tiff.lua List_: name at tags from
-lua/image/metadata/tiff.lua Tiff: bytes lists problems
-lua/image/metadata/tiff.lua Range: from to
-lua/image/metadata/xmp.lua Property: prefix name entry text
-lua/image/metadata/xmp.lua Xmp: properties
-lua/image/image.lua ImageReaderOptions: files memory root socket start now_ms libraries containers
-lua/image/image.lua Taken: note width height
-lua/image/image.lua Containers: begins take
-lua/image/image.lua Drawings: limits prepare
-lua/image/image.lua Size: width height
-lua/image/image.lua ImageReadOptions: number crop_rectangle size fit is_stored is_deep
-lua/image/image.lua ImageInfo: width height count has_alpha finest
-lua/image/image.lua Image: number length lengths width height image_info
-lua/image/image.lua Job: request fit run failed
-lua/image/image.lua Pool: waiting
-lua/image/tiled_image.lua Held: used is_wanted forget
-lua/image/tiled_image.lua Room: most taken clock all
-lua/image/tiled_image.lua Source: width height count has_alpha finest bytes
-lua/image/tiled_image.lua TiledImage: width height finest count has_alpha tile want changes release
-lua/image/tiled_image.lua Options: source room
-lua/image/tiled_image.lua Kept: image held
-lua/image/tiled_image.lua Wants: who tiles later
-lua/image/tiled_image.lua Getting: name stop is_over
-lua/image/tiled_image.lua Piece: tile image at box
+lua/image/metadata/exif_tags.lua TagDescription: encoding
+lua/image/metadata/metadata_blocks.lua MetadataBlock: block_type name bytes byte_count
+lua/image/metadata/metadata_blocks.lua MetadataProblem: error_message
+lua/image/metadata/metadata_blocks.lua FoundMetadata: format_name width height is_animated blocks problems bits_per_channel
+lua/image/metadata/ai_generator_metadata.lua GeneratorProgram: label read
+lua/image/metadata/in_gif.lua GifPart: start_position data_position end_position
+lua/image/metadata/in_heif.lua HeifBox: start_position end_position box_type content_position
+lua/image/metadata/in_heif.lua ItemExtent: start_position byte_count
+lua/image/metadata/in_heif.lua MetadataItem: item_id item_type content_type extents
+lua/image/metadata/in_jpeg.lua JpegSegment: marker data_position end_position
+lua/image/metadata/in_png.lua PngChunkPosition: chunk_type start_position byte_count
+lua/image/metadata/in_png.lua -: read_metadata remove_metadata
+lua/image/metadata/in_webp.lua WebpChunk: chunk_type start_position byte_count
+lua/image/metadata/interpreting.lua MetadataInterpretation: found_metadata pixel_metadata content_labels sections properties
+lua/image/metadata/interpreting.lua InterpretedMetadata: sections content_labels properties
+lua/image/metadata/image_metadata.lua ImageMetadata: container found_metadata pixel_metadata sections content_labels
+lua/image/metadata/image_metadata.lua ImageMetadataReaderOptions: memory open
+lua/image/metadata/image_metadata.lua MetadataReader: read_metadata
+lua/image/metadata/remove_metadata.lua RemoveMetadataOptions: metadata_reader open
+lua/image/metadata/stealth_pnginfo.lua PixelMetadata: text
+lua/image/metadata/tiff.lua TiffTag: byte_count
+lua/image/metadata/tiff.lua TiffDirectory: name tags
+lua/image/metadata/tiff.lua Tiff: bytes directories
+lua/image/metadata/tiff.lua ByteRange: start_position end_position
+lua/image/metadata/xmp.lua XmpProperty: name text
+lua/image/image_reader.lua ImageReaderOptions: files memory root event_loop start_process now_ms libraries
+lua/image/image_reader.lua ExtractedImageInfo: display_warning width height
+lua/image/image_reader.lua ImageSize: width height
+lua/image/image_reader.lua ImageReadOptions: frame_number crop_rectangle max_output_size should_keep_stored_colors should_average_pixels should_read_16_bit_channels
+lua/image/image_reader.lua ImageInfo: width height frame_count has_alpha finest_mipmap_level
+lua/image/image_reader.lua Image: frame_number image_info
+lua/image/image_reader.lua ImageReadJob: request max_output_size
+lua/image/tiled_image.lua CachedTile: is_requested
+lua/image/tiled_image.lua TileSource: width height frame_count has_alpha finest_mipmap_level
+lua/image/tiled_image.lua TiledImage: width height finest_mipmap_level frame_count has_alpha changes release
+lua/image/tiled_image.lua TiledImageOptions: source
+lua/image/tiled_image.lua TileEntry: image
+lua/image/tiled_image.lua VisibleTile: tile image tile_placement box
 lua/image/tiled_image.lua TiledImageView: release
-lua/image/tiled_image.lua Seen: share
-lua/image/mipmap_tiles.lua Tile: column row number
+lua/image/mipmap_tiles.lua MipmapTile: column row frame_number
 lua/image/mipmap_tiles.lua Box: x y w h
-lua/image/mipmap_tiles.lua ImageRectangle: x y width height
 lua/image/mipmap_tiles.lua TilePlacement: x y w h
-lua/image/mipmap_tiles.lua -: tile far
-lua/image/thumbnails.lua Options: files memory event_loop now_unix_seconds get_storage_properties root name most_bytes log
-lua/image/thumbnails.lua Own: bytes seen_at disk
-lua/image/tiles.lua TiledImageInfo: width height count has_alpha is_small media_type finest problem shows_preview
+lua/image/mipmap_tiles.lua -: tile
+lua/image/thumbnails.lua ThumbnailCacheOptions: files memory event_loop now_unix_seconds get_storage_properties root name log permanent_drives
+lua/image/thumbnails.lua OwnThumbnail: byte_count
+lua/image/tiles.lua TiledImageInfo: width height frame_count has_alpha media_type finest_mipmap_level shows_preview display_warning
 lua/image/tiles.lua TileRequest: file tile
-lua/image/tiles.lua Tiles: read_info
-lua/image/orientation.lua Area: x y width height
-lua/image/sandboxed_image_decoder.lua Past: number frame bytes
-lua/image/sandboxed_image_decoder.lua Decoder: track film context frame number is_over properties profile matrix
-lua/image/sandboxed_image_decoder.lua Tiles: streams x y w h background colors problem profile matrix
-lua/image/sandboxed_image_decoder.lua Source: track tiles properties
-lua/image/sandboxed_image_decoder.lua Found: source alpha w h format
-lua/image/sandboxed_image_decoder.lua Pending: stream context
-lua/image/sandboxed_image_decoder.lua Piece: number x y w h is_stored is_deep
+lua/image/tiles.lua ImageTileReader: read_info
+lua/image/sandboxed_image_decoder.lua PastFrame: frame_number frame byte_count
+lua/image/sandboxed_image_decoder.lua ImageTrackDecoder: track_index codec_context frame frame_number properties profile matrix
+lua/image/sandboxed_image_decoder.lua TileLayout: width height display_warning profile matrix
+lua/image/sandboxed_image_decoder.lua DecodedImageSource: track_index properties
+lua/image/sandboxed_image_decoder.lua OpenedImageFile: source alpha width height format
+lua/image/sandboxed_image_decoder.lua PendingTile: track_index codec_context
+lua/image/sandboxed_image_decoder.lua ImagePart: frame_number x y width height should_keep_stored_colors should_average_pixels should_read_16_bit_channels
 lua/image/sandboxed_image_encoder.lua Libraries: write
-lua/image/image_encoder.lua Options: files memory root start library
-lua/image/image_encoder.lua What: format width height quality effort exif
-lua/image/image_encoder.lua Job: add finish drop
-lua/image/image_encoder.lua Writing: has missing begin
-lua/image/encoded_image_cache.lua Options: event_loop
-lua/image/encoded_image_cache.lua EncodedImageCache: write
-lua/image/encoded_image_cache.lua Kept: file bytes
+lua/image/image_encoder.lua ImageEncoderOptions: files memory root start_process
+lua/image/image_encoder.lua ImageEncodingRequest: format width height quality effort icc_profile
+lua/image/image_encoder.lua ImageEncoding: finish discard
+lua/image/encoded_image_cache.lua EncodedImageCacheOptions: event_loop
+lua/image/encoded_image_cache.lua EncodedImageCache: encode
+lua/image/encoded_image_cache.lua CachedEncodedImage: file bytes
 lua/geography/map.lua Road: nodes tags
 lua/geography/map.lua Map_: nodes named
 lua/geography/map.lua Edge: to meters seconds road
@@ -3409,7 +3387,7 @@ lua/geography/geographic_location.lua Forecast: made_by hours
 lua/change_plans/nix_generations.lua Generation: number made_at_unix_seconds is_current
 lua/change_plans/change_plan.lua PlannedChange: discriminator label
 lua/change_plans/change_plan.lua IrreversibleLoss: lost_item_description reason
-lua/change_plans/change_plan.lua ChangePlan: changes
+lua/change_plans/change_plan.lua ChangePlan: changes discard
 lua/change_plans/change_plan.lua RestorableState: name made_at_unix_seconds is_current
 lua/players/mpd.lua Answer: key content
 lua/players/player.lua Playing: is_now title address length_seconds at_seconds volume
@@ -3796,7 +3774,7 @@ lua/svg/scene.lua Stroke: paint width cap join limit dashes offset is_fixed
 lua/svg/scene.lua Shape: discriminator path box ink fill stroke
 lua/svg/scene.lua Image: discriminator address x y w h box ink
 lua/svg/scene.lua Clip: is_box transform nodes clip
-lua/svg/scene.lua Mask: is_box is_content_box is_alpha x y w h nodes clip mask
+lua/svg/scene.lua Mask: is_box is_content_box x y w h nodes clip mask
 lua/svg/scene.lua Primitive: name attributes style parts
 lua/svg/scene.lua Filter: is_box is_content_box x y w h steps
 lua/svg/scene.lua Group: discriminator transform nodes opacity blend clip mask filters frame box ink
@@ -3908,7 +3886,7 @@ lua/tasks/task.lua DueTime: discriminator unix_seconds zone_name
 lua/tasks/task.lua Task: key title notes due priority labels is_done done_at_unix_seconds finish reopen change remove
 lua/tasks/task.lua TaskChanges: title notes due priority labels
 lua/tasks/task.lua NewTask: title notes due priority labels
-lua/tasks/task.lua ComesBack: unit every
+lua/tasks/task.lua ComesBack: unit
 lua/tasks/task.lua TaskAdded: discriminator task
 lua/tasks/task.lua TaskChanged: discriminator task
 lua/tasks/task.lua TaskRemoved: discriminator task
@@ -4327,7 +4305,7 @@ lua/ui/control.lua Cells: count_rows row key_at cell active at
 lua/ui/control.lua InnerBox: x y w h
 lua/ui/control.lua Inner: key is box
 lua/ui/control.lua Frame: begins chosen fill line halo
-lua/ui/control.lua ControlProperties: set frame pan scale says inner should_capture_key cursor zoom across role name level cells value selected checked disabled choice columns popup active press context on_pointer_leave drag can_drag bar key copy paste offers takes edit focused
+lua/ui/control.lua ControlProperties: set frame pan scale says inner should_capture_key cursor zoom across role name level cells value selected checked disabled choice columns popup active press on_pointer_leave drag can_drag bar key copy paste offers takes edit focused
 lua/ui/control.lua Source: count key_at index_of name letters
 lua/ui/desktop_stillness.lua Source: key is_still
 lua/ui/window_styles.lua Options: person state pictures
@@ -4378,7 +4356,7 @@ lua/ui/field_help.lua Item: label about changes
 lua/ui/field_help.lua Popup: kind at texts items active caret to
 lua/ui/field_help.lua Key: key shift ctrl alt super
 lua/ui/object_fit_css.lua Picture: address w h
-lua/ui/grid.lua Options: event_loop table copy open is_small show_message saved_state
+lua/ui/grid.lua Options: event_loop table copy open show_message saved_state
 lua/ui/grid.lua Line: row first fixed
 lua/ui/grid.lua Place: key at number column
 lua/ui/grid.lua Area: from to
@@ -4485,7 +4463,6 @@ lua/ui/zoomable_plane.lua Saved: fits scale
 lua/ui/zoomable_plane.lua Point: x y
 lua/ui/zoomable_plane.lua Area: x y w h
 lua/ui/zoomable_plane.lua Grip: left right top bottom
-lua/ui/zoomable_plane.lua Step: every
 lua/ui/zoomable_plane.lua Grid: x y
 lua/ui/zoomable_plane.lua Giving: each grid done is_new area from was
 lua/ui/zoomable_plane.lua PlaneMark: key style_rule states x y w h text
@@ -4740,7 +4717,7 @@ lua/web/event_stream.lua EventStreamOptions: now_ms log schedule_processing
 lua/web/event_stream.lua WebSocketConnection: send close
 lua/web/weak_map.lua WeakTable: get set
 lua/web/hash.lua Sha256Digest: finish
-lua/model_weights/gguf.lua Value: type json text number count texts numbers
+lua/model_weights/gguf.lua Value: item_type type json text number count texts numbers
 lua/model_weights/gguf.lua Pair: key value
 lua/model_weights/gguf.lua Header: version is_big_endian pairs by_key tensors ends_at
 lua/model_weights/gguf.lua Kind: name block bytes
@@ -4933,3 +4910,24 @@ lua/pdog_tests/web_test.lua Tab: came got code connection
 lua/pdog_tests/web_test.lua Desk: songs line clock log noted
 lua/pdog_tests/web_test.lua House: noted devices songs handing clock come log
 lua/agent_sessions/persistent_sessions.lua AgentBasics: random_bytes
+lua/tray/tray.lua TrayItem: item_id
+lua/computer/platform_interface.lua PreviewStoreOptions: permanent_drives
+lua/games/minesweeper.lua Board: column_count row_count
+lua/image/batch_conversion.lua ConvertedCopy: data_loss_message error_message
+lua/image/batch_conversion.lua ImageConverter: find_images close
+lua/image/batch_conversion.lua BatchConverterOptions: random_bytes log
+lua/image/batch_conversion.lua ConversionJob: image
+lua/image/convertible_files.lua CopyFolder: write_error
+lua/image/convertible_files.lua FolderToSearch: folder_path
+lua/image/convertible_files.lua CurrentConversion: is_canceled
+lua/image/image_reader.lua VectorImageRenderer: module_name max_request_cpu_ms
+lua/image/image_reader.lua ImageReaderPool: options
+lua/image/in_process_converter.lua InProcessConverterDependencies: image_encoder
+lua/image/batch_conversion.lua BatchConverter: find_images
+lua/sandboxed_process/process.lua PendingRequest: max_request_cpu_ms
+lua/image/convertible_files.lua FileConverterDependencies: open_image
+lua/image/metadata/in_webp.lua WebpContainer: read_metadata remove_metadata
+lua/image/metadata/remove_metadata.lua ImageWithoutMetadata: bytes is_png
+lua/image/image_reader.lua ImageReader: open_image read_image
+lua/image/jpeg_crop.lua JpegCropper: parse_croppable_jpeg
+lua/image/metadata/ai_generator_metadata.lua GeneratorMetadata: entries model_name

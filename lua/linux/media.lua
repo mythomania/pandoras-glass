@@ -9,7 +9,7 @@ local flattened_reading = require("image.flattened_reading")
 local drawings = require("svg.drawings")
 local letters = require("svg.text_outlines")
 local libraries_of = require("video.libraries")
-local pictures = require("image.image")
+local pictures = require("image.image_reader")
 local picture_libraries = require("image.libraries")
 local streams = require("net.streams")
 local writing = require("image.image_encoder")
@@ -24,20 +24,20 @@ return function(shared, architecture, folder, fonts, unix_time)
 	local libraries = libraries_of.find_libraries({ files = shared.files, root = shared.root, architecture = architecture, folder = folder })
 	local opts = { files = shared.files, memory = shared.memory, root = shared.root, socket = shared.socket, start = shared.start, now_ms = shared.now_ms, libraries = libraries }
 	--: is(opts, films.VideoOpenerOptions)
-	local its = { files = shared.files, memory = shared.memory, root = shared.root, socket = shared.socket, start = shared.start, now_ms = shared.now_ms, libraries = libraries,
-		drawings = drawings({ fonts = fonts, schedule = shared.socket.schedule, now_ms = shared.now_ms }), containers = flattened_reading.new({ now_ms = shared.now_ms, schedule = shared.socket.schedule, now_unix_seconds = unix_time, memory = shared.memory }) }
+	local its = { files = shared.files, memory = shared.memory, root = shared.root, event_loop = shared.socket, start_process = shared.start, now_ms = shared.now_ms, libraries = libraries,
+		vector_image_renderer = drawings({ fonts = fonts, schedule = shared.socket.schedule, now_ms = shared.now_ms }), embedded_image_extractor = flattened_reading.create_flattened_image_reader({ now_ms = shared.now_ms, schedule = shared.socket.schedule, now_unix_seconds = unix_time, memory = shared.memory }) }
 	--: is(its, pictures.ImageReaderOptions)
-	local picture = pictures(its)
-	local write_pictures = writing.new({ files = shared.files, memory = shared.memory, root = shared.root, start = shared.start,
-		library = picture_libraries.create_library_finder({ files = shared.files, root = shared.root, architecture = architecture, folder = folder }) })
+	local picture = pictures.create_image_reader(its)
+	local write_pictures = writing.create_image_encoder({ files = shared.files, memory = shared.memory, root = shared.root, start_process = shared.start,
+		find_library = picture_libraries.create_library_finder({ files = shared.files, root = shared.root, architecture = architecture, folder = folder }) })
 	-- names: of the variables that go into `how`, separated by spaces.
 	local function start_converter(start, quality, how, names, getenv)
-		--: is(start, worker_processes.StartWorkerProcess); is(quality, Optional(Number)); is(how, converting_companion.CompanionPlaces); is(names, String); is(getenv, Function({ String }, { Optional(String) }))
+		--: is(start, worker_processes.StartWorkerProcess); is(quality, Optional(Number)); is(how, converting_companion.ConversionWorkerSettings); is(names, String); is(getenv, Function({ String }, { Optional(String) }))
 		--: returns(Optional(streams.Stream), Optional(String))
 		for name in names:gmatch("%S+") do how.font_variables[name] = getenv(name) end
 		return start("image/conversion_process_start.lua", converting_companion.create_worker_arguments(quality, how))
 	end
-	return { open_picture = picture.open, read_picture = picture.read, write_pictures = write_pictures, start_converter = start_converter, open_film = films(opts), problem_with_films = function()
+	return { open_picture = picture.open_image, read_picture = picture.read_image, write_pictures = write_pictures, start_converter = start_converter, open_film = films(opts), problem_with_films = function()
 		local _, missing = libraries.find_full_library()
 		return missing
 	end }

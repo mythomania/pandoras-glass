@@ -125,7 +125,7 @@ return function(o)
 			placed = on
 
 			-- inner: the tiles with the rows and colors `look` names. timer: draws the line again.
-			local look, inner, timer, is_closed = "", nil, nil, false --: is(inner, Optional(larges.Large)); is(timer, Optional(timers.Timer))
+			local look, inner, timer, is_closed = "", nil, nil, false --: is(inner, Optional(larges.LargeImageView)); is(timer, Optional(timers.Timer))
 			local follower = changes.reader(function() seen:record_change("") end)
 			local is_followed = false
 			local texts, kept_texts = {}, 0 --: is(texts, Map(String, layouts.Layout))
@@ -203,11 +203,11 @@ return function(o)
 			look_for_peaks()
 			local function tiles(rows, colors)
 				--: is(rows, String); is(colors, String)
-				--: returns(larges.Large)
+				--: returns(larges.LargeImageView)
 				local now, name = inner, rows .. " " .. colors .. (peaks and " clipped" or "")
 				if now and look == name then return now end
 				if now then now:release() end
-				local new = larges.new(of.picture(rows, colors, peaks), all)
+				local new = larges.create_view(of.picture(rows, colors, peaks), all)
 				inner, look, is_followed = new, name, false
 				return new
 			end

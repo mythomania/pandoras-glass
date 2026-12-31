@@ -51,7 +51,7 @@ function M.label(how)
 	for _, one in ipairs(STEPS) do if one.id == how.quality_preset then out = out .. ", " .. one.label end end
 	if how.number then out = out .. ", quality " .. how.number .. "/100" end
 	if how.most_bytes then out = out .. ", at most " .. size_text(how.most_bytes) end
-	if how.wanted_dimensions then out = out .. ", " .. resizing.label(how.wanted_dimensions) end
+	if how.wanted_dimensions then out = out .. ", " .. resizing.label_from_dimensions(how.wanted_dimensions) end
 	return out
 end
 
@@ -199,7 +199,7 @@ function M.read(value)
 	local id, step, most, quality = type(value) == "string" and value or f.format, f.step, f.most_bytes, f.number
 	for _, format in ipairs(FORMATS) do
 		if format.id == id then
-			local out = { format = format.id, wanted_dimensions = resizing.read(f.dimensions) } --: is(out, ImageFormatOptions)
+			local out = { format = format.id, wanted_dimensions = resizing.dimensions_from_json(f.dimensions) } --: is(out, ImageFormatOptions)
 			if type(most) == "number" and most >= 1 and format.has_steps then out.most_bytes = most end
 			if type(quality) == "number" and quality >= format.least and quality <= 100 and format.has_steps then out.number = quality end
 			for _, one in ipairs(STEPS) do

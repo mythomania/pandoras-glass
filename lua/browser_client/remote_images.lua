@@ -26,18 +26,18 @@ local weak = require("web.weak_map")
 local M = {}
 
 --: local File = files.File
---: local Tile = steps.Tile
+--: local Tile = steps.MipmapTile
 --: local Stop = Function({}, {})
 -- Exactly one of the two: address: of all of it. tiles: it comes in these.
 --: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, address = Optional(String), tiles = Optional(stepped.TiledImage(String)), close = Stop, problem = Optional(String), shows_preview = Optional(Boolean) }
 --: Found = { address = String, width = Number }
 --: Shown = { picture = Optional(paints.Image), large = Optional(tiled.Large) }
---: Options = { browser = browsers.Window, tiles = tiles_of.Tiles, bytes = asking.Bytes, side = carried.Endpoint }
+--: Options = { browser = browsers.Window, tiles = tiles_of.ImageTileReader, bytes = asking.Bytes, side = carried.Endpoint }
 --: local ToldAddress = Function({ Optional(String), Optional(String) }, {})
 --: Pictures = { small = Function({ File, ToldAddress }, { Stop }), open = Function({ File, Function({ Optional(Opened), Optional(String) }, {}) }, { Stop }), fitting = Function({ File, Number, Function({ Optional(Found), Optional(String) }, {}) }, { Stop }) }
 
 -- For the tiles of all pictures: what 96 of them are when they're decoded (bytes).
-local MOST = 96 * 4 * steps.TILE * steps.TILE
+local MOST = 96 * 4 * steps.TILE_SIDE_PX * steps.TILE_SIDE_PX
 -- What a browser fetches at once from a server without HTTP/2 is 6, and something else may be wanted, too.
 local AT_ONCE = 4
 -- Of an image that is put together from tiles.
@@ -84,7 +84,7 @@ function M.new(o)
 	--: is(o, Options)
 	--: returns(Pictures)
 	local browser, tiles, bytes, side = o.browser, o.tiles, o.bytes, o.side
-	local room = stepped.room(MOST)
+	local room = stepped.create_tile_cache(MOST)
 
 	local function blob_of(content)
 		--: is(content, String)
@@ -136,7 +136,7 @@ function M.new(o)
 	local function read_tile(file, tile, told)
 		--: is(file, File); is(tile, Tile); is(told, Function({ Optional(String), Optional(String) }, {}))
 		--: returns(Stop)
-		local wanted = { file = file, tile = { mipmap_level = tile.mipmap_level, column = tile.column, row = tile.row, number = tile.number } } --: is(wanted, tiles_of.TileRequest)
+		local wanted = { file = file, tile = { mipmap_level = tile.mipmap_level, column = tile.column, row = tile.row, frame_number = tile.frame_number } } --: is(wanted, tiles_of.TileRequest)
 		return patiently(function(hear) return tiles.read_tile(wanted, hear) end, told)
 	end
 
@@ -167,26 +167,26 @@ function M.new(o)
 		stop = patiently(function(hear) return tiles.read_info(file, hear) end, function(look, why)
 			--: is(look, Optional(tiles_of.TiledImageInfo))
 			if not look then return told(nil, why) end
-			local width, height, count, has_alpha = look.width, look.height, look.count, look.has_alpha
-			if look.is_small then
+			local width, height, count, has_alpha = look.width, look.height, look.frame_count, look.has_alpha
+			if look.should_display_file then
 				stop = whole(file, look, function(address, trouble)
 					if not address then return told(nil, trouble) end
-					told({ width = width, height = height, count = count, has_alpha = has_alpha, finest = look.finest, address = address, tiles = nil, close = function() end, problem = look.problem, shows_preview = look.shows_preview }, nil)
+					told({ width = width, height = height, count = count, has_alpha = has_alpha, finest = look.finest_mipmap_level, address = address, tiles = nil, close = function() end, problem = look.display_warning, shows_preview = look.shows_preview }, nil)
 				end)
 				return
 			end
 			local last = steps.get_coarsest_level(width, height)
-			local of = stepped.new({ room = room, max_concurrent_fetches = AT_ONCE, source = { width = width, height = height, count = count, has_alpha = has_alpha, finest = look.finest, fetch_tile = function(tile, done)
+			local of = stepped.create_tiled_image({ tile_cache = room, max_concurrent_fetches = AT_ONCE, source = { width = width, height = height, frame_count = count, has_alpha = has_alpha, finest_mipmap_level = look.finest_mipmap_level, fetch_tile = function(tile, done)
 				-- The one that lists have, too.
-				if tile.mipmap_level == last and tile.number == 0 then return small(file, done) end
+				if tile.mipmap_level == last and tile.frame_number == 0 then return small(file, done) end
 				return read_tile(file, tile, function(content, trouble)
 					if content then done(address_of(content), nil) else done(nil, trouble) end
 				end)
-			end, release_image = function(address) browser.URL.revokeObjectURL(address) end, bytes = function(tile)
+			end, release_image = function(address) browser.URL.revokeObjectURL(address) end, get_tile_byte_count = function(tile)
 				local at = steps.get_tile_placement(width, height, tile)
 				return at.tile_width_px * at.tile_height_px * 4
 			end } }) --: is(of, stepped.TiledImage(String))
-			told({ width = width, height = height, count = count, has_alpha = has_alpha, finest = look.finest, address = nil, tiles = of, close = function() of.release() end, problem = look.problem, shows_preview = look.shows_preview }, nil)
+			told({ width = width, height = height, count = count, has_alpha = has_alpha, finest = look.finest_mipmap_level, address = nil, tiles = of, close = function() of.release() end, problem = look.display_warning, shows_preview = look.shows_preview }, nil)
 		end)
 		return function() stop() end
 	end, fitting = function(file, wide, told)
@@ -195,18 +195,18 @@ function M.new(o)
 			--: is(look, Optional(tiles_of.TiledImageInfo))
 			if not look then return told(nil, why) end
 			local width, height = look.width, look.height
-			if look.is_small then return told({ address = address_at(file, look), width = width }, nil) end
+			if look.should_display_file then return told({ address = address_at(file, look), width = width }, nil) end
 			local last = steps.get_coarsest_level(width, height)
-			local step = steps.enough(last, math.min(1, wide / width), 1)
-			while step < last and steps.size(width, step) * steps.size(height, step) > MOST_PIXELS do step = step + 1 end
+			local step = steps.find_sufficient_level(last, math.min(1, wide / width), 1, 0)
+			while step < last and steps.get_side_length_at_level(width, step) * steps.get_side_length_at_level(height, step) > MOST_PIXELS do step = step + 1 end
 			if step == last then
 				stops[#stops + 1] = small(file, function(address, trouble)
 					if address then told({ address = address, width = width }, nil) else told(nil, trouble) end
 				end)
 				return
 			end
-			local canvas = browser.OffscreenCanvas.new(steps.size(width, step), steps.size(height, step))
-			local pen, wanted = canvas.getContext("2d"), steps.in_sight(width, height, step, { x = 0, y = 0, w = width, h = height }, 0)
+			local canvas = browser.OffscreenCanvas.new(steps.get_side_length_at_level(width, step), steps.get_side_length_at_level(height, step))
+			local pen, wanted = canvas.getContext("2d"), steps.list_visible_tiles(width, height, step, { x = 0, y = 0, w = width, h = height }, 0)
 			local left, at = #wanted, 0
 			local function failed(trouble)
 				--: is(trouble, Optional(String))
@@ -223,7 +223,7 @@ function M.new(o)
 				stops[#stops + 1] = read_tile(file, tile, function(content, trouble)
 					if not content then return failed(trouble) end
 					browser.createImageBitmap(blob_of(content))["then"](function(bitmap)
-						if pen then pen.drawImage(bitmap, tile.column * steps.TILE, tile.row * steps.TILE) end
+						if pen then pen.drawImage(bitmap, tile.column * steps.TILE_SIDE_PX, tile.row * steps.TILE_SIDE_PX) end
 						bitmap.close()
 						left = left - 1
 						if left > 0 then return next_one() end

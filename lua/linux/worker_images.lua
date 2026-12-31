@@ -18,8 +18,8 @@ local sockets = require("linux.sockets")
 --: extends(CompanionSystem, linux_companions.Options)
 
 return function(system, how)
-	--: is(system, CompanionSystem); is(how, companions.CompanionPlaces)
-	--: returns(companions.CompanionPictures)
+	--: is(system, CompanionSystem); is(how, companions.ConversionWorkerSettings)
+	--: returns(companions.ConversionWorkerImages)
 	local file, socket = files_of(system.c, system.memory), system.socket
 	-- What goes wrong with one picture is said where it's asked for.
 	local function log(_) end
@@ -36,5 +36,5 @@ return function(system, how)
 		schedule = socket.schedule, now_ms = system.now_ms, log = log })
 	local media = media_of({ files = file.on_disk(), memory = system.memory, root = system.root, socket = { schedule = socket.schedule, wait = socket.wait }, start = start, now_ms = system.now_ms }, system.architecture, how.libraries_folder, {
 		family_face = function(name, weight, choice) return its_fonts().family_face(name, weight, choice) end, preferred_face = function(names, weight, choice) return its_fonts().preferred_face(names, weight, choice) end, list = function(faces, more) return its_fonts().list(faces, more) end }, system.seconds_since_1970)
-	return { companion_open_picture = function(from, told) return media.open_picture(from, told, nil) end, companion_writing = media.write_pictures }
+	return { open_worker_image = function(from, told) return media.open_picture(from, told, nil) end, worker_image_encoder = media.write_pictures }
 end

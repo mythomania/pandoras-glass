@@ -7,7 +7,7 @@ local asking = require("browser_client.resource_requests")
 local backgrounds = require("pdog.backgrounds")
 local browsers = require("web.browser")
 local carried = require("web.codec")
-local decoded = require("image.image")
+local decoded = require("image.image_reader")
 local changes = require("object_store.change_tracking")
 local files = require("files.file")
 local filled = require("browser_client.background_image")
@@ -30,10 +30,10 @@ local way = require("pdog.viewer")
 --: local File = files.File
 --: local PictureEdits = picture_edits.PictureEdits
 --: local Thing = thing.Resource
---: extends(decoded.ImageRectangle, filled.Part)
---: extends(decoded.ImageRectangle, tiled.Part)
---: extends(decoded.ImageRectangle, picture_edits.Area)
---: extends(turned.Step, planes.Step)
+--: extends(turned.ImageRectangle, filled.Part)
+--: extends(turned.ImageRectangle, tiled.Part)
+--: extends(turned.ImageRectangle, picture_edits.Area)
+--: extends(turned.BlockGridAxis, planes.Step)
 --: Options = { browser = browsers.Window, all = pictures.Pictures, bytes = asking.Bytes, picture_at = Function({ String, Number, Number }, { paints.Image }), file_of = Function({ Thing }, { File }), edits = Optional(Function({ Function({ PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}), side = carried.Endpoint }
 
 -- Enough to see whether something is transparent in a thumbnail (pixels).
@@ -171,7 +171,7 @@ return function(o)
 							opened.is_png = result.value.is_png
 							local jpeg = result.value.jpeg
 							if jpeg then
-								local x, y = turned.grid(jpeg.exif_orientation, jpeg.width, jpeg.height, jpeg.step_x, jpeg.step_y)
+								local x, y = turned.get_displayed_block_grid(jpeg.exif_orientation, jpeg.width, jpeg.height, jpeg.step_x, jpeg.step_y)
 								opened.grid = { x = x, y = y }
 							end
 							known()
@@ -195,7 +195,7 @@ return function(o)
 				is_over = true
 				stop()
 			end
-		end, { part = nil, is_mirrored = wanted.mode == "mirrored_tile", is_named_nine = nine_patch.is_named(wanted.file) })
+		end, { part = nil, is_mirrored = wanted.mode == "mirrored_tile", is_named_nine = nine_patch.is_nine_patch_file_name(wanted.file) })
 	end, create_thumbnail = function(begins, _, _, told, of)
 		-- The computer would open each text to find out that it's no picture.
 		if text_files.is_text(text_files.whole_letters(begins, way.BEGINS)) and not begins:find("<svg", 1, true) then return told(nil) end

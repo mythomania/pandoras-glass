@@ -2,7 +2,7 @@
 --
 --   PictureEdits:
 --     look(file, told): what it is. jpeg: if its blocks can be copied. formats: the others that a copy can have here, besides PNG and JPEG
---     make(wanted, told): a new picture, which is kept here, not in a folder. part: of it, as it's seen; nil: all of it. is_bare: without metadata. is_png: it has to be a PNG. is_jpeg: it has to be a JPEG; format: or one of Look's formats; step, most_bytes, number: its quality (image.crop_file). shapes: drawn over it, in units of the picture. enlarged_by: how many times as large, only for a picture without pixels (image.mipmap_tiles' enlargement); part stays in units of the picture
+--     make(wanted, told): a new picture, which is kept here, not in a folder. part: of it, as it's seen; nil: all of it. is_bare: without metadata. is_png: it has to be a PNG. is_jpeg: it has to be a JPEG; format: or one of Look's formats; step, most_bytes, number: its quality (image.image_cropper). shapes: drawn over it, in units of the picture. enlarged_by: how many times as large, only for a picture without pixels (image.mipmap_tiles' enlargement); part stays in units of the picture
 --       Made: id: what the others call it. is_png: whether it became one. said: what the user should know about it
 --     read(id, told): its content
 --     add(what, told): puts it into a folder, as a new file. Fails if the name is taken

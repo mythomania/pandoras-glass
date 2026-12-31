@@ -1,9 +1,9 @@
--- SVG files for image.image, as its Drawings: what the program does for the process that draws them (svg.sandboxed_svg_renderer).
+-- SVG files for image.image_reader, as its Drawings: what the program does for the process that draws them (svg.sandboxed_svg_renderer).
 --
 --   drawings({ fonts, wake, now_ms }) -> a Drawings. fonts: of the system, as text.fonts has them; wake, now_ms: as linux.system has them
 local fonts = require("text.fonts")
 local letters = require("svg.text_outlines")
-local pictures = require("image.image")
+local pictures = require("image.image_reader")
 local prepared = require("svg.resolved_svg")
 local processes = require("sandboxed_process.process")
 local recognizing = require("media.format_detection")
@@ -37,7 +37,7 @@ return function(o)
 			read(one, { width = SIDE, height = SIDE }, function(image)
 				if image then
 					taken = taken + 4 * image.w * image.h
-					there[i] = { w = image.width, h = image.height, across = image.w, down = image.h, px = image.px:bytes():text(0, 4 * image.w * image.h) }
+					there[i] = { w = image.full_width, h = image.full_height, across = image.w, down = image.h, px = image.px:bytes():text(0, 4 * image.w * image.h) }
 				end
 				look(i + 1)
 			end)
@@ -53,10 +53,10 @@ return function(o)
 			end
 			look(1)
 		end
-		-- Never before image.image is done with what it does now.
+		-- Never before image.image_reader is done with what it does now.
 		o.schedule(some, 0)
 	end
 
-	local own = { module = "svg/sandboxed_svg_renderer", limits = LIMITS, step_ms = STEP_MS, matches_first_bytes = function(bytes) return recognizing.picture(bytes) == "SVG" end, prepare = prepare } --: is(own, pictures.Drawings)
+	local own = { module_name = "svg/sandboxed_svg_renderer", process_limits = LIMITS, max_request_cpu_ms = STEP_MS, matches_first_bytes = function(bytes) return recognizing.picture(bytes) == "SVG" end, prepare_file = prepare } --: is(own, pictures.VectorImageRenderer)
 	return own
 end

@@ -1,12 +1,12 @@
--- What a locked process does with an SVG file: it answers the questions of image.sandboxed_image_decoder, so that image.image can ask it instead. There are no pixels in the file: any part can be asked for in any size.
+-- What a locked process does with an SVG file: it answers the questions of image.sandboxed_image_decoder, so that image.image_reader can ask it instead. There are no pixels in the file: any part can be asked for in any size.
 --
 -- It has no C library at all: what it can't make itself, texts as outlines and the pixels of pictures in the file, it asks for, and is started again with the answer (svg.resolved_svg).
 --
---   "about" wide, high, is_small -> size, 0, 0, size of what it wants, the finest step. Written: what is in it, as image.sandboxed_image_decoder writes it, and what it wants. The finest step: 0 is the size that the
+--   "read_info" wide, high, is_small -> size, 0, 0, size of what it wants, the finest step. Written: what is in it, as image.sandboxed_image_decoder writes it, and what it wants. The finest step: 0 is the size that the
 --     file names, and each one below is twice as large
---   "piece" number, x, y, w, h, to_w, to_h, how: as image.sandboxed_image_decoder has it
---   "enlarge" wide, high: from now on x, y, w and h of a piece count pixels of the whole at this size, not at the one that "about" said
---   "rows" from, count -> bytes. Written: blue, green, red, alpha
+--   "select_part" number, x, y, w, h, to_w, to_h, how: as image.sandboxed_image_decoder has it
+--   "enlarge" wide, high: from now on x, y, w and h of a piece count pixels of the whole at this size, not at the one that "read_info" said
+--   "read_rows" from, count -> bytes. Written: blue, green, red, alpha
 local child = require("sandboxed_process.child")
 local markup = require("svg.markup")
 local memories = require("bind.memory")
@@ -80,7 +80,7 @@ return function(sys)
 		local function answer(numbers, question)
 			--: is(numbers, List(Number)); is(question, String)
 			--: returns(List(Number), String)
-			if question == "about" then
+			if question == "read_info" then
 				local now = scene or open()
 				local lacks = #now.lacks > 0 and table.concat(now.lacks, ", "):gsub(", ([^,]*)$", " and %1") .. " aren't shown" or nil
 				local problem = is_incomplete and (lacks and lacks .. ", and " or "") .. "the file is incomplete" or lacks or ""
@@ -95,12 +95,12 @@ return function(sys)
 				if not now or not (wide >= 1 and high >= 1) then error("it can't have this size", 0) end
 				unit_x, unit_y = now.width / wide, now.height / high
 				return {}, ""
-			elseif question == "piece" then
+			elseif question == "select_part" then
 				local list = {} --: is(list, List(Number))
 				for i, one in ipairs(numbers) do list[i] = one end
 				piece = list
 				return {}, ""
-			elseif question ~= "rows" then error("there is no such question", 0) end
+			elseif question ~= "read_rows" then error("there is no such question", 0) end
 			local now, own, from, count = painter, piece, numbers[1] or 0, numbers[2] or 0
 			if not now or not own then error("nothing was asked for", 0) end
 			local x, y, w, h, to_w, to_h, how = own[2] or 0, own[3] or 0, own[4] or 0, own[5] or 0, own[6] or 0, own[7] or 0, own[8] or 0

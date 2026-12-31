@@ -106,12 +106,12 @@ function M.new(o)
 			if is_over then return end
 			if not there then return told(results.failed(why or "the audio can't be read")) end
 			local scale, colors = o.look()
-			local request = there.of.picture(scale, colors, nil):read({ number = nil, crop_rectangle = nil, size = nil, fit = nil, is_stored = nil, should_average_pixels = nil, is_deep = nil }, function(image, trouble)
+			local request = there.of.picture(scale, colors, nil):read({ frame_number = nil, crop_rectangle = nil, output_size = nil, max_output_size = nil, should_keep_stored_colors = nil, should_average_pixels = nil, should_read_16_bit_channels = nil }, function(image, trouble)
 				if is_over then return end
 				there.used_ms = now_ms()
 				if not image then return told(results.failed(trouble or "the audio can't be read")) end
 				local pixels = { px = image.px, w = image.w, h = image.h } --: is(pixels, raster.Image)
-				local writing = o.written.write(pixels, told)
+				local writing = o.written.encode(pixels, told)
 				stop = writing.cancel
 			end)
 			stop = function() request:cancel() end

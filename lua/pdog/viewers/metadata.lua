@@ -17,7 +17,7 @@ local results = require("results")
 local thing = require("pdog.resource")
 local way = require("pdog.viewer")
 
---: local Entry = entries.Entry
+--: local Entry = entries.MetadataEntry
 --: Options = { reading = readings.MetadataReader, read_font = Optional(font_metadata.ReadFontMetadata), data = way.Viewer, set = Optional(Function({ thing.Resource }, { settable.EditableProperties })) }
 
 -- For files in a folder, whose content hasn't been read yet.
@@ -39,15 +39,15 @@ local function expanded(sections)
 	--: is(sections, List(Entry))
 	--: returns(List(json.Json))
 	local out, is_common, left, has_any = {}, {}, LINES - #sections, false --: is(out, List(json.Json)); is(is_common, Set(String))
-	for _, name in ipairs(interpreting.MOST_COMMON) do is_common[name] = true end
+	for _, name in ipairs(interpreting.INITIALLY_OPEN_SECTIONS) do is_common[name] = true end
 	for _, one in ipairs(sections) do
 		if not is_common[one.name] then continue end
 		has_any = true
 		for _, name in ipairs({ "", "/Settings", "/Character 1", "/Character 2" }) do out[#out + 1] = "/0/" .. one.name .. name end
-		left = left - #(one.entries or {})
+		left = left - #(one.child_entries or {})
 	end
 	for _, one in ipairs(sections) do
-		local count = #(one.entries or {})
+		local count = #(one.child_entries or {})
 		if is_common[one.name] or has_any and count > left then continue end
 		has_any, left = true, left - count
 		out[#out + 1] = "/0/" .. one.name
@@ -60,7 +60,7 @@ local function opened_of(sections)
 	--: is(sections, List(Entry))
 	--: returns(List(json.Json))
 	local out = {} --: is(out, List(json.Json))
-	for _, one in ipairs(sections) do if one.entries then out[#out + 1] = "/0/" .. one.name end end
+	for _, one in ipairs(sections) do if one.child_entries then out[#out + 1] = "/0/" .. one.name end end
 	return out
 end
 
@@ -81,7 +81,7 @@ return function(o)
 				if names[1] ~= CARD or not label or not (CARD_TEXTS[label] or label == GREETINGS or label == EXAMPLES) or #names ~= ((label == GREETINGS or label == "Group only greetings") and 3 or 2) then return nil end
 				if not as_document.is_long(text) then return nil end
 				local card = nil --: is(card, Optional(List(Entry)))
-				for _, one in ipairs(sections) do if one.name == CARD then card = one.entries end end
+				for _, one in ipairs(sections) do if one.name == CARD then card = one.child_entries end end
 				local front = as_document.front_for(card and (entries.find_text(card, "Nickname") or entries.find_text(card, "Name")) or "") .. "\n\n"
 				local own = (text:gsub("\r\n?", "\n"))
 				if label == EXAMPLES then
@@ -98,7 +98,7 @@ return function(o)
 				local set = o.set
 				if not set then
 					sections = all
-					return hear(results.success(entries.write(all)))
+					return hear(results.success(entries.serialize_entries(all)))
 				end
 				set(around.resource).list_properties(function(listed)
 					local names, said = {}, {} --: is(names, List(String)); is(said, Map(String, String))
@@ -108,12 +108,12 @@ return function(o)
 						said[one.name] = (before and before .. ", " or "") .. property_kind.display_text_from_property(one)
 					end
 					local own, with = {}, {} --: is(own, List(Entry)); is(with, List(Entry))
-					for i, name in ipairs(names) do own[i] = entries.text(name, said[name] or "") end
+					for i, name in ipairs(names) do own[i] = entries.create_text_entry(name, said[name] or "") end
 					has_set = #own > 0
-					if has_set then with[1] = entries.group(SET, own) end
+					if has_set then with[1] = entries.create_group_entry(SET, own) end
 					for _, one in ipairs(all) do with[#with + 1] = one end
 					sections = with
-					hear(results.success(entries.write(with)))
+					hear(results.success(entries.serialize_entries(with)))
 				end)
 			end
 			local function read_with(read, hear)
@@ -127,7 +127,7 @@ return function(o)
 				end
 				read(function(content)
 					if content.discriminator ~= "done" then return hear(content) end
-					o.reading.read(content.value, function(found) tell(found.sections, hear) end)
+					o.reading.read_metadata(content.value, function(found) tell(found.sections, hear) end)
 				end)
 			end
 			read_with(around.read, function(first)

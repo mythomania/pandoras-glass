@@ -569,7 +569,7 @@ return function(outside, start)
 	end
 	local function has_index(path) return index_of(path) ~= nil end
 	local notebooks = require("pdog.startup.notebooks")({ sys = sys, settings = settings, has_index = has_index })
-	local indexes = indexes_of({ sys = sys, log = log, state = state, settings = settings, properties = ways.metadata.properties, notebook_folders = notebooks.folders })
+	local indexes = indexes_of({ sys = sys, log = log, state = state, settings = settings, properties = ways.metadata.property_reader, notebook_folders = notebooks.folders })
 	indexes_early = indexes
 	local sources = require("pdog.startup.search_sources")({ sys = sys, zone = zone })
 	local shares = require("pdog.startup.sharing")({ sys = sys, character_names = character_names, log = log, state = state, source = source, home = home, saving = saving, settings = settings, look = look, reach = reach, types = types, disk = disk, trash = trash, models = models, ways = ways, coloring = coloring, schemas = schemas, sources = sources,
@@ -792,7 +792,7 @@ return function(outside, start)
 		end, shown = sys.files.native_path_from_path, file_with = given.file_with, own = own, home = home, clock = clock_now, written = function(name, value) return words.of(name, value) end, date_text = date_text, kind = sys.files.find_file_type, read_file = sys.files.read_file, is_file = function(path) return sys.files.find_file_type(path) == "file" end,
 		open_place = function(address, told) return remote_places.place(address, told) end,
 		open_inside = opener.open_inside, packing = require("pdog.startup.archive_writers")(sys), given_place = given.place, room = sys.find_free_disk_bytes,
-		folder = disk.get_folder, entry_transfers = disk, find = function(roots) return looking.new({ tools = tools_, reach = reach, types = types, roots = roots, read_properties = ways.metadata.properties, folder_at = function(path) return disk.get_folder(path) end, index = index_of, names = indexes.names, kind_of = kind_of }) end })
+		folder = disk.get_folder, entry_transfers = disk, find = function(roots) return looking.new({ tools = tools_, reach = reach, types = types, roots = roots, read_properties = ways.metadata.property_reader, folder_at = function(path) return disk.get_folder(path) end, index = index_of, names = indexes.names, kind_of = kind_of }) end })
 
 	program = made_program
 	local page = nil --: is(page, Optional(servers_of.HostedSite))

@@ -121,13 +121,16 @@ return function(repository, inside, paths)
 		if chunk then
 			for _, required in ipairs((find_names(path, chunk)).requires) do
 				local argument = required.call.args[1]
-				is_required[argument.from] = true
-				local target = new_path_by_path[required.file] or required.file
-				local name = module_name(new_path, target)
-				if not name then
-					unclear[#unclear + 1] = { from = argument.from, text = required.name, reason = "this file can't require " .. target }
-				elseif name ~= required.name then
-					edits[#edits + 1] = { from = argument.from + 1, to = argument.to - 1, text = name }
+				-- The argument of `dofile` is an expression that ends in a path, which is rewritten below like the paths in other strings.
+				if argument.type == "String" then
+					is_required[argument.from] = true
+					local target = new_path_by_path[required.file] or required.file
+					local name = module_name(new_path, target)
+					if not name then
+						unclear[#unclear + 1] = { from = argument.from, text = required.name, reason = "this file can't require " .. target }
+					elseif name ~= required.name then
+						edits[#edits + 1] = { from = argument.from + 1, to = argument.to - 1, text = name }
+					end
 				end
 			end
 			local waiting = { chunk }

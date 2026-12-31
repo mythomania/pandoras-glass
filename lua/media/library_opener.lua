@@ -1,7 +1,7 @@
--- Opens pictures and films with this repository's own libraries (image.image, video.video): FFmpeg in locked processes, whatever is in the file.
+-- Opens pictures and films with this repository's own libraries (image.image_reader, video.video): FFmpeg in locked processes, whatever is in the file.
 --
 --   library_opener({ tools, memory, copies, open_picture, open_film, play_film }) -> { pictures, films }: a PictureOpener and a FilmOpener (media.open_media)
---     open_picture, open_film: as image.image and video.video give them. copies: media.temporary_copies, where a film is while it's open
+--     open_picture, open_film: as image.image_reader and video.video give them. copies: media.temporary_copies, where a film is while it's open
 --     play_film: as video.player gives it, or nil: opened films then have no player of their own
 --   It gives pictures with 8 bits. It doesn't tell EXIF, and can't open SVG
 local copies_of = require("media.temporary_copies")
@@ -13,7 +13,7 @@ local library_player = require("media.library_player")
 local memories = require("bind.memory")
 local mixing = require("media.audio_mixing")
 local opening = require("media.open_media")
-local picture_library = require("image.image")
+local picture_library = require("image.image_reader")
 local pictures = require("media.images")
 local players = require("video.player")
 local playing = require("media.playing")
@@ -24,7 +24,7 @@ local source = require("video.video_source")
 local max, min = math.max, math.min
 
 --: Request = { cancel = Method({}, {}) }
---: OpenPicture = Function({ source.MediaSource, Function({ Optional(picture_library.Picture), Optional(String) }, {}) }, { picture_library.Request })
+--: OpenPicture = Function({ source.MediaSource, Function({ Optional(picture_library.OpenImage), Optional(String) }, {}) }, { picture_library.Request })
 --: OpenFilm = Function({ film_library.VideoSource, Function({ Optional(film_library.Film), Optional(String) }, {}) }, {})
 --: PlayFilm = Function({ film_library.Film }, { players.Player })
 --: Options = { tools = results.EventLoop, memory = memories.Memory, copies = copies_of.Copies, open_picture = OpenPicture, open_film = OpenFilm, play_film = Optional(PlayFilm) }
@@ -57,12 +57,12 @@ return function(options)
 	end
 
 	local function given_picture(own)
-		--: is(own, picture_library.Picture)
+		--: is(own, picture_library.OpenImage)
 		--: returns(pictures.Picture)
-		local seconds, starts, lengths = nil, { 0 }, own.lengths
+		local seconds, starts, lengths = nil, { 0 }, own.frame_durations_seconds
 		--: is(seconds, Optional(Number))
 		--: is(starts, List(Number))
-		if lengths and own.count > 1 then
+		if lengths and own.frame_count > 1 then
 			local sum = 0
 			for i, length in ipairs(lengths) do
 				sum = sum + length
@@ -72,13 +72,13 @@ return function(options)
 		end
 		return { discriminator = "given", source = { width_px = own.width, height_px = own.height, seconds = seconds, read = function(at, told)
 			local number = 0
-			for i = 2, own.count do if at >= (starts[i] or math.huge) then number = i - 1 end end
+			for i = 2, own.frame_count do if at >= (starts[i] or math.huge) then number = i - 1 end end
 			return asked(told, function(answer)
 				if own.is_closed then
 					tools.schedule(function() answer(nil, GONE) end, tools.now_ms())
 					return function() end
 				end
-				local request = own:read({ number = number }, function(image, why) answer(image and images.of_screen(memory, image, 0, 0) or nil, why) end)
+				local request = own:read({ frame_number = number }, function(image, why) answer(image and images.of_screen(memory, image, 0, 0) or nil, why) end)
 				return function() request:cancel() end
 			end)
 		end } }
@@ -95,8 +95,8 @@ return function(options)
 				if result.discriminator ~= "done" then return told(result) end
 				local own, losses = result.value, {}
 				--: is(losses, List(results.DataLoss))
-				if own.problem then losses[#losses + 1] = { lost_item_description = "a part of the picture, or of its colors", reason = own.problem } end
-				local opened = { picture = given_picture(own), icc_profile = own.profile, exif = nil, about = nil, close = function() own:close() end } --: is(opened, opening.OpenedPicture)
+				if own.display_warning then losses[#losses + 1] = { lost_item_description = "a part of the picture, or of its colors", reason = own.display_warning } end
+				local opened = { picture = given_picture(own), icc_profile = own.icc_profile_bytes, exif = nil, about = nil, close = function() own:close() end } --: is(opened, opening.OpenedPicture)
 				told(results.success_with_data_losses(opened, losses))
 			end, function(answer)
 				local is_stopped = false

@@ -1,4 +1,4 @@
--- Pictures by image.image, as a program sees them. FFmpeg runs in locked processes.
+-- Pictures by image.image_reader, as a program sees them. FFmpeg runs in locked processes.
 --
 -- The files in data/tests/picture/ were made with ImageMagick and avifenc from nothing that is somebody's. four.jpg, alpha.* and p3.avif have 48x32
 -- pixels: red 200 30 40 at the upper left, green 30 180 60 at the upper right, blue 40 60 210 at the lower left, and light gray
@@ -6,7 +6,8 @@
 -- Display P3. anim.*: 20x10, red, green and blue, for 0.2, 0.5 and 1 second. grid.avif is made of four tiles. bits.bmp: 9x7, one bit
 -- for a pixel, all white but 3, 2.
 local colors = require("image.colors")
-local pictures = require("image.image")
+local cropped_reader = require("image.cropped_reader")
+local pictures = require("image.image_reader")
 local support = ...
 local eq, memory, c = support.eq, support.memory, support.libc
 
@@ -16,7 +17,7 @@ local idle, other_end = pair()
 local function read_file(path) return (support.files.read_file(path)) end
 local start, signal = support.locked(sockets, fail)
 local started = {}
-local its = pictures({ files = support.files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = function(work)
+local its = pictures.create_image_reader({ files = support.files, memory = memory, root = support.root, event_loop = sockets, now_ms = support.now_ms, start_process = function(work)
 	local process, why = start(work)
 	started[#started + 1] = process
 	return process, why
@@ -41,7 +42,7 @@ local function wait(ask)
 	return value, why
 end
 local function path_of(name) return support.root .. "/data/tests/picture/" .. name end
-local function open(from) return assert(wait(function(done) its.open(type(from) == "string" and { path = path_of(from) } or from, done) end)) end
+local function open(from) return assert(wait(function(done) its.open_image(type(from) == "string" and { path = path_of(from) } or from, done) end)) end
 local function read(picture, options) return assert(wait(function(done) picture:read(options or {}, done) end)) end
 
 -- Alpha, red, green and blue of a pixel.
@@ -172,7 +173,7 @@ function T.a_picture_made_of_tiles()
 		{ whole = box("ispe", big(92, 4) .. big(30, 4), 0) }) })
 	eq(picture.width, 92)
 	eq(picture.height, 30)
-	eq(picture.problem, nil)
+	eq(picture.display_warning, nil)
 	eq(picture.has_alpha, false)
 	local image = read(picture)
 	for i, x in ipairs({ 12, 36, 60, 84 }) do
@@ -183,6 +184,20 @@ function T.a_picture_made_of_tiles()
 	local some = read(picture, { crop_rectangle = { x = 40, y = 3, width = 17, height = 5 } })
 	for y = 0, 4 do
 		for x = 0, 16 do is_near(at(some, x, y), at(image, x + 40, y + 3), 0, "a part at " .. x .. " " .. y) end
+	end
+	picture:close()
+end
+
+function T.a_cropped_image_is_read_with_all_options()
+	local picture = open("four.jpg")
+	local cropped = cropped_reader.create_cropped_source(picture, { x = 24, y = 0, width = 24, height = 16 })
+	local image = read(cropped, { should_read_16_bit_channels = true })
+	local channels = assert(image.rgba16_pixels, "it has no pixels with 16 bits per channel")
+	-- The upper right quarter is green.
+	local offset = (8 * 24 + 12) * 4
+	for i = 0, 3 do
+		local value = math.floor(channels:get(offset + i) / 257 + 0.5)
+		assert(math.abs(value - ({ 30, 180, 60, 255 })[i + 1]) <= 3, "channel " .. i .. " is " .. value)
 	end
 	picture:close()
 end
@@ -255,21 +270,21 @@ function T.a_broken_tile_leaves_the_others()
 	local whole = box("ispe", big(96, 4) .. big(32, 4), 0)
 	local picture = open({ bytes = made_of({ { kind = "grid", about = grid(2, 1, 96, 32), of = { 2, 3 }, has = { "whole", "three" } }, TILE,
 		{ kind = "broken", has = TILE.has } }, { whole = whole }) })
-	eq(picture.problem, "a part of it may be damaged")
+	eq(picture.display_warning, "a part of it may be damaged")
 	local image = read(picture)
 	is_near(at(image, 12, 8), COLORS.R, 3, "what is there")
 	is_near(at(image, 60, 8), { 255, 0, 0, 0 }, 3, "what isn't")
 	local none, why = wait(function(done)
-		its.open({ bytes = made_of({ { kind = "grid", about = grid(1, 1, 48, 32), of = { 2 }, has = { "size", "three" } }, { kind = "broken", has = TILE.has } }) }, done)
+		its.open_image({ bytes = made_of({ { kind = "grid", about = grid(1, 1, 48, 32), of = { 2 }, has = { "size", "three" } }, { kind = "broken", has = TILE.has } }) }, done)
 	end)
 	eq(none, nil)
 	assert(why:find("a tile can't be decoded", 1, true), why)
 end
 
 function T.what_a_file_says_of_a_picture()
-	local heif = support.library("image.heif")
+	local heif = support.library("image.heif_properties")
 	local function about(bytes, id)
-		local properties_of = heif(function(from, count) return bytes:sub(from + 1, from + count) end)
+		local properties_of = heif.create_property_finder(function(from, count) return bytes:sub(from + 1, from + count) end)
 		return properties_of and properties_of(id or 1)
 	end
 	local function of(...)
@@ -282,15 +297,15 @@ function T.what_a_file_says_of_a_picture()
 	end
 	local size = box("ispe", big(48, 4) .. big(32, 4), 0)
 	local one = about(of(size, box("colr", "nclx" .. big(9, 2) .. big(16, 2) .. big(5, 2) .. "\128")))
-	eq(one.colors.primaries, 9)
-	eq(one.colors.trc, 16)
-	eq(one.colors.matrix, 5)
-	eq(one.colors.is_full, true)
-	eq(about(of(size, box("colr", "nclx" .. big(1, 2) .. big(13, 2) .. big(5, 2) .. "\0"))).colors.is_full, false)
-	eq(about(of(size, box("colr", "prof what isn't one"))).colors, nil)
+	eq(one.heif_colors.primaries, 9)
+	eq(one.heif_colors.transfer_characteristics, 16)
+	eq(one.heif_colors.matrix, 5)
+	eq(one.heif_colors.is_full_range, true)
+	eq(about(of(size, box("colr", "nclx" .. big(1, 2) .. big(13, 2) .. big(5, 2) .. "\0"))).heif_colors.is_full_range, false)
+	eq(about(of(size, box("colr", "prof what isn't one"))).heif_colors, nil)
 	-- Cut after it was turned: 32x48 then, and what is cut at the left was at the top.
 	one = about(of(size, irot(1), clap(20, 48, -4, 0)))
-	eq(("%d %d %d %d %d"):format(one.left, one.top, one.right, one.bottom, one.way), "0 4 0 8 8")
+	eq(("%d %d %d %d %d"):format(one.left, one.top, one.right, one.bottom, one.exif_orientation), "0 4 0 8 8")
 	-- More than there is.
 	one = about(of(size, clap(60, 32, 0, 0)))
 	eq(one.left + one.top + one.right + one.bottom, 0)
@@ -317,7 +332,7 @@ function T.each_way_that_a_picture_can_be_turned()
 		eq(all.w, picture.width)
 		eq(all.h, picture.height)
 		has(all, wanted, "way " .. way)
-		has(read(picture, { fit = { width = 16, height = 16 } }), wanted, "small, way " .. way)
+		has(read(picture, { max_output_size = { width = 16, height = 16 } }), wanted, "small, way " .. way)
 		-- Any part has the pixels of the whole.
 		local part = { x = 5, y = 9, width = 23, height = 11 }
 		local some = read(picture, { crop_rectangle = part })
@@ -331,15 +346,15 @@ end
 function T.sizes()
 	local picture = open("four.jpg")
 	eq(picture.format, "mjpeg")
-	eq(picture.count, 1)
-	eq(picture.lengths, nil)
-	eq(picture.problem, nil)
+	eq(picture.frame_count, 1)
+	eq(picture.frame_durations_seconds, nil)
+	eq(picture.display_warning, nil)
 	eq(picture.has_alpha, false)
-	local small = read(picture, { fit = { width = 12, height = 100 } })
-	eq(("%d %d %d %d"):format(small.w, small.h, small.width, small.height), "12 8 48 32")
-	small = read(picture, { fit = { width = 1000, height = 1000 } })
+	local small = read(picture, { max_output_size = { width = 12, height = 100 } })
+	eq(("%d %d %d %d"):format(small.w, small.h, small.full_width, small.full_height), "12 8 48 32")
+	small = read(picture, { max_output_size = { width = 1000, height = 1000 } })
 	eq(small.w .. " " .. small.h, "48 32")
-	local large = read(picture, { size = { width = 96, height = 96 } })
+	local large = read(picture, { output_size = { width = 96, height = 96 } })
 	eq(large.w .. " " .. large.h, "96 96")
 	has(large, "RGBW", "larger")
 	local function refused(options, wanted)
@@ -347,11 +362,11 @@ function T.sizes()
 		eq(image, nil)
 		assert(why:find(wanted, 1, true), why)
 	end
-	refused({ number = 1 }, "the number of a picture can't be 1")
+	refused({ frame_number = 1 }, "the number of a picture can't be 1")
 	refused({ crop_rectangle = { x = 40, y = 0, width = 9, height = 1 } }, "the width of a part can't be 9")
 	refused({ crop_rectangle = { x = 0.5, y = 0, width = 9, height = 1 } }, "the left of a part can't be 0.5")
-	refused({ size = { width = 2 ^ 20, height = 2 ^ 20 } }, "an image can't have 1048576x1048576 pixels")
-	refused({ size = { width = 0, height = 5 } }, "the width of an image can't be 0")
+	refused({ output_size = { width = 2 ^ 20, height = 2 ^ 20 } }, "an image can't have 1048576x1048576 pixels")
+	refused({ output_size = { width = 0, height = 5 } }, "the width of an image can't be 0")
 	has(read(picture), "RGBW", "after what was refused")
 	picture:close()
 end
@@ -362,10 +377,10 @@ function T.colors_by_a_profile()
 		return math.floor((v <= 0.0031308 and 12.92 * v or 1.055 * v ^ (1 / 2.4) - 0.055) * 255 + 0.5)
 	end
 	local picture = open(with_profile(profile(LINEAR, SRGB)))
-	eq(picture.problem, nil)
+	eq(picture.display_warning, nil)
 	is_near(at(read(picture), 12, 8), { 255, light(200), light(30), light(40) }, 8, "without a curve")
-	is_near(at(read(picture, { fit = { width = 12, height = 8 } }), 3, 2), { 255, light(200), light(30), light(40) }, 8, "and small")
-	has(read(picture, { is_stored = true }), "RGBW", "as stored")
+	is_near(at(read(picture, { max_output_size = { width = 12, height = 8 } }), 3, 2), { 255, light(200), light(30), light(40) }, 8, "and small")
+	has(read(picture, { should_keep_stored_colors = true }), "RGBW", "as stored")
 	picture:close()
 
 	-- Its red is the green of sRGB, and the other way round.
@@ -375,9 +390,9 @@ function T.colors_by_a_profile()
 	picture:close()
 
 	-- One that says nothing else than sRGB, and one that nobody understands.
-	eq(colors.colors(profile(gamma, SRGB), memory), nil)
+	eq(colors.create_color_conversion(profile(gamma, SRGB), memory), nil)
 	picture = open(with_profile(profile("what\0\0\0\0", SRGB)))
-	assert(picture.problem:find("its colors may be inaccurate", 1, true), picture.problem)
+	assert(picture.display_warning:find("its colors may be inaccurate", 1, true), picture.display_warning)
 	has(read(picture), "RGBW", "with a profile that can't be read")
 	picture:close()
 end
@@ -385,7 +400,7 @@ end
 function T.broken_profiles_are_a_reason_and_no_error()
 	local whole = profile(LINEAR, SRGB)
 	for size = 0, #whole - 1, 7 do
-		local change, why = colors.colors(whole:sub(1, size), memory)
+		local change, why = colors.create_color_conversion(whole:sub(1, size), memory)
 		eq(change, nil)
 		assert(why and why ~= "", "of the first " .. size .. " bytes")
 	end
@@ -407,9 +422,9 @@ function T.transparency()
 		is_near(at(all, 12, 8), COLORS.R, 1, name)
 		is_near(at(all, 36, 8), { 128, 15, 90, 30 }, 2, name .. ", half")
 		is_near(at(all, 12, 24), { 0, 0, 0, 0 }, 0, name .. ", nothing")
-		is_near(at(read(picture, { is_stored = true }), 36, 8), { 128, 30, 180, 60 }, 2, name .. ", as stored")
+		is_near(at(read(picture, { should_keep_stored_colors = true }), 36, 8), { 128, 30, 180, 60 }, 2, name .. ", as stored")
 		-- Each pixel in the middle has one column of red and two of green at half: no color comes from where nothing is seen.
-		local small = read(picture, { size = { width = 1, height = 2 } })
+		local small = read(picture, { output_size = { width = 1, height = 2 } })
 		is_near(at(small, 0, 0), { 192, math.floor((200 + 15) / 2), 60, 35 }, 2, name .. ", the mean")
 		is_near(at(small, 0, 1), { 128, 120, 120, 115 }, 2, name .. ", the mean with nothing")
 		picture:close()
@@ -419,13 +434,13 @@ end
 function T.several_pictures_in_a_file()
 	for _, name in ipairs({ "anim.gif", "anim.webp" }) do
 		local picture = open(name)
-		eq(picture.count, 3)
-		eq(table.concat(picture.lengths, " "), "0.2 0.5 1")
+		eq(picture.frame_count, 3)
+		eq(table.concat(picture.frame_durations_seconds, " "), "0.2 0.5 1")
 		local wanted = { [0] = { 255, 255, 0, 0 }, { 255, 0, 255, 0 }, { 255, 0, 0, 255 } }
 		for _, number in ipairs({ 0, 1, 2, 1, 0, 2 }) do
-			local image = read(picture, { number = number })
-			eq(image.number, number)
-			eq(image.length, picture.lengths[number + 1])
+			local image = read(picture, { frame_number = number })
+			eq(image.frame_number, number)
+			eq(image.frame_duration_seconds, picture.frame_durations_seconds[number + 1])
 			is_near(at(image, 10, 5), wanted[number], 1, name .. " " .. number)
 		end
 		picture:close()
@@ -443,10 +458,10 @@ end
 
 function T.what_cant_be_read()
 	local function refused(from, wanted)
-		local picture, why = wait(function(done) its.open(from, done) end)
+		local picture, why = wait(function(done) its.open_image(from, done) end)
 		eq(picture, nil)
 		assert(why:find(wanted, 1, true), why)
-		picture, why = wait(function(done) its.read(from, {}, done) end)
+		picture, why = wait(function(done) its.read_image(from, {}, done) end)
 		eq(picture, nil)
 		assert(why:find(wanted, 1, true), why)
 	end
@@ -458,11 +473,11 @@ end
 
 function T.half_a_file_shows_what_is_there()
 	local jpeg = assert(read_file(path_of("four.jpg")))
-	local image, why = wait(function(done) its.read({ bytes = jpeg:sub(1, #jpeg - 20) }, {}, done) end)
+	local image, why = wait(function(done) its.read_image({ bytes = jpeg:sub(1, #jpeg - 20) }, {}, done) end)
 	assert(image, why)
 	is_near(at(image, 12, 8), COLORS.R, 4, "what is there")
 	local picture = open({ bytes = jpeg:sub(1, #jpeg - 20) })
-	eq(picture.problem, "a part of it may be damaged")
+	eq(picture.display_warning, "a part of it may be damaged")
 	picture:close()
 end
 
@@ -471,7 +486,7 @@ function T.many_at_once()
 	local count, most = 0, 0
 	local requests = {}
 	for i = 1, 14 do
-		requests[i] = its.read({ path = path_of("four.jpg") }, { fit = { width = 24, height = 24 } }, function(image, why)
+		requests[i] = its.read_image({ path = path_of("four.jpg") }, { max_output_size = { width = 24, height = 24 } }, function(image, why)
 			assert(image, why)
 			assert(i ~= 13, "it was cancelled")
 			count = count + 1
