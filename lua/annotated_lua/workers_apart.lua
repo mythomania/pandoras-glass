@@ -4,7 +4,7 @@
 --     Each runs that program with these arguments and two more: "-" and its number.
 --     send(index, line): what one reads next. receive() -> index, text: the next line that one wrote as "<its number> <text>"; text is "" once it has ended; nil when all have.
 --     stop(): ends them. What they print is dropped
---   lines(sys) -> line, write: in such a process. sys: an Inside of worker_process.lua. line(): the next line, or nil once there are no more. write(text): a line
+--   lines(sys) -> line, write: in such a process. sys: a WorkerContext of worker_process.lua. line(): the next line, or nil once there are no more. write(text): a line
 local streams = require("net.streams")
 
 local M = {}
@@ -73,7 +73,7 @@ end
 
 function M.lines(sys)
 	local is_over, put, take = false, new_queue()
-	local link = streams.link(sys.parent, { on_data = in_lines(put), on_ended = function() is_over = true end })
+	local link = streams.link(sys.parent_stream, { on_data = in_lines(put), on_ended = function() is_over = true end })
 	return function()
 		while true do
 			local line = take()
