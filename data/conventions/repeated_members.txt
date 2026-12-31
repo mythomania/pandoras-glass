@@ -632,7 +632,7 @@ lua/disks/drive_list.lua Known: row written
 lua/disks/drive_list.lua DriveListService: listing mount_image
 lua/disks/disk_usage.lua DiskUsageEntry: key is_folder bytes files unknown smaller_count smaller_bytes
 lua/disks/disk_usage.lua Node: name depth is_folder is_open bytes files unknown smaller_count smaller_bytes kept
-lua/disks/disk_usage.lua DiskUsageAccumulator: fail list_entries files bytes
+lua/disks/disk_usage.lua DiskUsageAccumulator: list_entries files bytes
 lua/disks/disk_usage.lua ListedItem: name is_folder bytes
 lua/disks/disk_usage.lua State: entries files bytes error_message
 lua/disks/disk_usage.lua Within: key all at
@@ -2678,7 +2678,7 @@ lua/net/abnf.lua Found: fields lists
 lua/net/abnf.lua Shape: only many nodes
 lua/net/abnf.lua Cursor: fields used left
 lua/net/urls.lua Url: scheme host port path query fragment
-lua/net/butlerd.lua Options: secret answer hear
+lua/net/butlerd.lua ButlerdOptions: secret answer_request on_notification
 lua/net/content_lines.lua Property: kind has_parts
 lua/net/content_lines.lua Often: is_required is_many
 lua/net/content_lines.lua Component: properties inner
@@ -2688,7 +2688,7 @@ lua/net/dav.lua Texts: calendar sync kinds added
 lua/net/dav.lua Read: service_description routes
 lua/net/dav.lua Row: name method headers gives is_bare about
 lua/net/discovery.lua Read: service_description routes base keys
-lua/net/downloading.lua DownloaderOptions: create_tcp_connector create_tls_connector dependencies
+lua/net/downloader.lua DownloaderOptions: create_tcp_connector create_tls_connector dependencies
 lua/net/dtd.lua Property: space name
 lua/net/dtd.lua Reader: read finish names properties
 lua/net/dtd.lua Element: space name content
@@ -2719,7 +2719,7 @@ lua/net/irc.lua Who: nick user name password
 lua/net/irc.lua Message: from command parameters
 lua/net/irc.lua Command: text ended
 lua/net/irc.lua Session: send drop close
-lua/net/json_rpc.lua JsonRpcOptions: headers
+lua/net/json_rpc_http_client.lua JsonRpcOptions: headers
 lua/net/mcp.lua Link: send close
 lua/net/mcp.lua Carrier: open
 lua/net/mcp.lua Session: peer link service_description
@@ -2729,10 +2729,9 @@ lua/net/network.lua Network: create_tcp_connector create_tls_connector dependenc
 lua/net/openapi.lua Base: url about
 lua/net/openapi.lua Key: name discriminator called about
 lua/net/openapi.lua Read: service_description routes bases keys
-lua/net/packets.lua Field: type name flag
-lua/net/packets.lua Fields: all each
-lua/net/packets.lua Description: numbers after
-lua/net/packets.lua Other: type write take
+lua/net/ssh_packets.lua PacketField: type name flag
+lua/net/ssh_packets.lua PacketDescriptions: numbers
+lua/net/ssh_packets.lua PacketFieldCodec: encode decode
 lua/net/rnc.lua Start: space name type
 lua/net/rnc.lua Token: discriminator text
 lua/net/rnc.lua Pattern: discriminator mark text nodes
@@ -2745,11 +2744,10 @@ lua/net/routes.lua Route: method path places body answers keys headers
 lua/net/routes.lua Paging: given found
 lua/net/routes.lua Options: base sign headers failure silent_ms
 lua/net/routes.lua HttpServiceDependencies: now_unix_seconds
-lua/net/rpc.lua ErrorObject: code message data
-lua/net/rpc.lua SlowQuestion: id method params
-lua/net/rpc.lua Peer: ask fail forget
-lua/net/rpc_connection.lua Tools: now_ms wake
-lua/net/rpc_connection.lua Options: begin answer hear lost
+lua/net/json_rpc_peer.lua ErrorObject: code message data
+lua/net/json_rpc_peer.lua DeferredRequest: id method params
+lua/net/json_rpc_peer.lua JsonRpcPeer: call
+lua/net/json_rpc_connection.lua JsonRpcConnectionOptions: answer_request on_notification on_disconnected
 lua/net/schema.lua Gap: place what
 lua/net/schema.lua Among: address unchecked
 lua/net/service.lua Operation: name about takes gives is_old
@@ -2766,16 +2764,16 @@ lua/net/service.lua There: discriminator
 lua/net/service.lua Away: discriminator error_message again_ms
 lua/net/service.lua Changed: discriminator value
 lua/net/service.lua Connection: service_description call follow close
-lua/net/sftp.lua ProtocolDescription: service_description description others answers
-lua/net/sftp.lua Reply: discriminator values
-lua/net/sftp.lua Question: name next
-lua/net/sftp.lua Session: ask can close
-lua/net/sftp.lua Job: session arguments hearing ended is_over
-lua/net/sigv4.lua Keys: id secret token region service host
+lua/net/sftp.lua SftpDescription: service_description
+lua/net/sftp.lua PendingSftpRequest: callback
+lua/net/sftp.lua SftpSession: close
+lua/net/sftp.lua SftpTransfer: session arguments hearing finish has_ended
+lua/net/sigv4.lua SigningKeys: region service host
 lua/net/smithy.lua Read: service_description routes failure
-lua/net/smtp.lua Keys: user password
-lua/net/smtp.lua Options: host keys
-lua/net/smtp.lua Reply: code lines
+lua/net/smtp.lua SmtpCredentials: user_name password
+lua/net/smtp.lua SmtpOptions: client_name
+lua/net/smtp.lua SmtpReply: code lines
+lua/net/smtp.lua SmtpTransportSecurity: discriminator
 lua/net/streams.lua Stream: read write watch close
 lua/net/streams.lua Connector: name open
 lua/net/streams.lua LinkHandlers: on_ended
@@ -2793,13 +2791,13 @@ lua/net/service_types.lua Named: discriminator name
 lua/net/service_types.lua Anything: discriminator why
 lua/net/service_types.lua Xml: name space item
 lua/net/service_types.lua Field: name data_type is_required description xml
-lua/net/fetch_url.lua UrlFetcherDependencies: now_unix_seconds
-lua/net/fetch_url.lua UrlFetcherOptions: dependencies headers
-lua/net/fetch_url.lua UrlRequest: method url headers body
-lua/net/fetch_url.lua UrlRequestHandlers: on_ended
-lua/net/fetch_url.lua FetchedContent: url content_type content
-lua/net/fetch_url.lua UrlFetcher: fetch
-lua/net/fetch_url.lua Cookie: name value host path
+lua/net/url_fetcher.lua UrlFetcherDependencies: now_unix_seconds
+lua/net/url_fetcher.lua UrlFetcherOptions: dependencies headers
+lua/net/url_fetcher.lua UrlRequest: method url headers body
+lua/net/url_fetcher.lua UrlRequestHandlers: on_ended
+lua/net/url_fetcher.lua FetchedContent: url content_type content
+lua/net/url_fetcher.lua UrlFetcher: fetch
+lua/net/url_fetcher.lua Cookie: name value host path
 lua/net/xml.lua Text: discriminator text
 lua/net/xml.lua Inner: discriminator element
 lua/net/xml.lua Element: name space attributes nodes

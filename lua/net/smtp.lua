@@ -1,12 +1,7 @@
--- Handing over mail (SMTP, RFC 5321; RFC 4954 for who is asking). What can be said, and what an address is, comes from the grammar in the RFC.
--- Which command follows which, and what the replies mean, the RFC has only in prose, so that is written here.
+-- Sends mail over SMTP (RFC 5321), with authentication (RFC 4954) and STARTTLS (RFC 3207).
 --
---   smtp.speaker(text) -> an abnf.Speaker: data/net/smtp.abnf and then data/net/smtp.added.abnf
---   smtp.connect(tools, reach, speaker, options) -> a Connection (net.service) with one operation, "send". options: { host, keys, trust }
---     host: how this machine calls itself, such as "[127.0.0.1]". keys: { user, password } or nil. trust: of net.tls, to go on inside TLS
---     if the reach isn't already: nothing is sent then unless the server does it, too (STARTTLS, RFC 3207)
---
--- send opens a session for each message. "answer" means that the server has it now, for all of those that it doesn't name in `not_for`.
+-- The syntax of commands and addresses comes from the grammar of the RFC. The order of the commands and the meaning of the replies are
+-- written by hand, because the RFC has them only in prose.
 local abnf = require("net.abnf")
 local hash = require("web.hash")
 local json = require("web.json")
@@ -20,235 +15,240 @@ local types = require("net.service_types")
 local M = {}
 
 --: local Json = json.Json
---: Keys = { user = String, password = String }
---: Options = { host = String, keys = Optional(Keys), trust = Optional(tls.TrustStore) }
---: local Tools = results.EventLoop
+--: SmtpCredentials = { user_name = String, password = String }
+-- starttls: Nothing but the greeting is sent unless the server offers STARTTLS. connector: The connector already leads through TLS. none:
+-- The mail and the password are sent unencrypted.
+--: SmtpTransportSecurity = OneOf({ discriminator = "starttls", trust_store = tls.TrustStore }, { discriminator = "connector" }, { discriminator = "none" })
+-- client_name: How this computer introduces itself, such as "[127.0.0.1]".
+--: SmtpOptions = { client_name = String, credentials = Optional(SmtpCredentials), transport_security = SmtpTransportSecurity }
 
--- Section 4.5.3.2: what a server may take for each reply, and after the message itself.
-local SILENT_MS, END_MS = 300000, 600000
+-- How long a server may take for a reply, and for the one after the message (section 4.5.3.2).
+local REPLY_TIMEOUT_MS, MESSAGE_REPLY_TIMEOUT_MS = 300000, 600000
 
-local PERSON = { discriminator = "named", name = "Address" }
---: is(PERSON, types.Type)
-local ABOUT = { name = "SMTP", description = "", names = { Address = { discriminator = "text", format = "email" } }, gaps = {}, operations = { {
+local ADDRESS_TYPE = { discriminator = "named", name = "Address" }
+--: is(ADDRESS_TYPE, types.Type)
+local SERVICE_DESCRIPTION = { name = "SMTP", description = "", names = { Address = { discriminator = "text", format = "email" } }, gaps = {}, operations = { {
 	name = "send", about = "Hands a message over to be delivered.", effect = "each", is_in_parts = false, is_old = false,
 	takes = { discriminator = "record", additional_fields_type = nil, fields = {
-		{ name = "from", data_type = PERSON, is_required = false, description = "where it goes back to if it can't be delivered" },
-		{ name = "to", data_type = { discriminator = "list", element_type = PERSON, min_items = 1 }, is_required = true },
+		{ name = "from", data_type = ADDRESS_TYPE, is_required = false, description = "where it goes back to if it can't be delivered" },
+		{ name = "to", data_type = { discriminator = "list", element_type = ADDRESS_TYPE, min_items = 1 }, is_required = true },
 		{ name = "message", data_type = { discriminator = "bytes" }, is_required = true, description = "as RFC 5322 has it, with its header" } } },
 	gives = { discriminator = "record", additional_fields_type = nil, fields = {
 		{ name = "said", data_type = { discriminator = "text" }, is_required = true },
 		{ name = "not_for", data_type = { discriminator = "record", fields = {}, additional_fields_type = { discriminator = "text" } }, is_required = true, description = "to whom it won't go, and why" } } },
 } } }
---: is(ABOUT, services.Service)
+--: is(SERVICE_DESCRIPTION, services.Service)
 
-function M.speaker(text)
+-- text: data/net/smtp.abnf followed by data/net/smtp.added.abnf.
+function M.create_grammar(text)
 	--: is(text, String)
 	--: returns(abnf.Speaker)
 	return abnf.speaker((abnf.read(text)), { values = {}, whole = {} })
 end
 
---: Reply = { code = Number, lines = List(String) }
-local function send(tools, reach, speaker, options, from, to, message, hearing)
-	--: is(tools, Tools)
-	--: is(reach, streams.Connector)
-	--: is(speaker, abnf.Speaker)
-	--: is(options, Options)
-	--: is(from, String)
-	--: is(to, List(String))
+--: SmtpReply = { code = Number, lines = List(String) }
+local function send_message(event_loop, connector, grammar, options, sender, recipients, message, handlers)
+	--: is(event_loop, results.EventLoop)
+	--: is(connector, streams.Connector)
+	--: is(grammar, abnf.Speaker)
+	--: is(options, SmtpOptions)
+	--: is(sender, String)
+	--: is(recipients, List(String))
 	--: is(message, String)
-	--: is(hearing, services.Hearing)
+	--: is(handlers, services.Hearing)
 	--: returns(services.Call)
-	local link, buffer, lines, is_over = nil, "", {}, false
-	--: is(link, Optional(streams.Link)); is(lines, List(String))
-	local was_sent, hear = false, nil
-	--: is(hear, Optional(Function({ Reply }, {})))
-	local cancel = function() end
-	--: is(cancel, Function({}, {}))
-	local give_up
+	local link, received, reply_lines, has_ended = nil, "", {}, false
+	--: is(link, Optional(streams.Link)); is(reply_lines, List(String))
+	local was_sent, on_reply = false, nil
+	--: is(on_reply, Optional(Function({ SmtpReply }, {})))
+	local cancel_opening = function() end
+	--: is(cancel_opening, Function({}, {}))
+	local on_timeout
 
 	local function finish(outcome)
 		--: is(outcome, services.CallOutcome)
 		--: returns()
-		if is_over then return end
-		is_over = true
-		tools.schedule(give_up, nil)
-		cancel()
-		local own = link
-		if own then own:close() end
-		hearing.on_ended(outcome)
+		if has_ended then return end
+		has_ended = true
+		event_loop.schedule(on_timeout, nil)
+		cancel_opening()
+		local open_link = link
+		if open_link then open_link:close() end
+		handlers.on_ended(outcome)
 	end
-	local function fail(why)
-		--: is(why, String)
+	local function fail(error_message)
+		--: is(error_message, String)
 		--: returns()
-		if was_sent then finish({ discriminator = "unclear", error_message = why }) else finish({ discriminator = "not now", error_message = why, after_ms = nil }) end
+		if was_sent then finish({ discriminator = "unclear", error_message = error_message }) else finish({ discriminator = "not now", error_message = error_message, after_ms = nil }) end
 	end
-	function give_up() fail("the server doesn't respond") end
-	local function say(text, next_)
-		--: is(text, String)
-		--: is(next_, Function({ Reply }, {}))
+	function on_timeout() fail("the server doesn't respond") end
+	local function send_command(command_text, callback)
+		--: is(command_text, String)
+		--: is(callback, Function({ SmtpReply }, {}))
 		--: returns()
-		hear = next_
-		tools.schedule(give_up, tools.now_ms() + (was_sent and END_MS or SILENT_MS))
-		local own = link
-		if own then own:send(text) end
+		on_reply = callback
+		event_loop.schedule(on_timeout, event_loop.now_ms() + (was_sent and MESSAGE_REPLY_TIMEOUT_MS or REPLY_TIMEOUT_MS))
+		local open_link = link
+		if open_link then open_link:send(command_text) end
 	end
-	-- 4yz: not now, 5yz: never as it is (section 4.2.1).
-	local function refuse(reply)
-		--: is(reply, Reply)
+	-- 4yz is a temporary failure, 5yz a permanent one (section 4.2.1).
+	local function finish_with_refusal(reply)
+		--: is(reply, SmtpReply)
 		--: returns()
-		local why = table.concat(reply.lines, " ")
-		if reply.code < 500 then finish({ discriminator = "not now", error_message = why, after_ms = nil })
-		else finish({ discriminator = "refused", code = ("%d"):format(reply.code), error_message = why, value = { discriminator = "null" } }) end
+		local error_message = table.concat(reply.lines, " ")
+		if reply.code < 500 then finish({ discriminator = "not now", error_message = error_message, after_ms = nil })
+		else finish({ discriminator = "refused", code = ("%d"):format(reply.code), error_message = error_message, value = { discriminator = "null" } }) end
 	end
-	local function is_good(reply)
-		--: is(reply, Reply)
+	local function is_positive(reply)
+		--: is(reply, SmtpReply)
 		--: returns(Boolean)
 		return reply.code >= 200 and reply.code < 400
 	end
-	local function command(rule, word, value)
-		--: is(rule, String)
-		--: is(word, String)
+	local function encode_command(rule_name, keyword, value)
+		--: is(rule_name, String)
+		--: is(keyword, String)
 		--: is(value, Json)
 		--: returns(Optional(String))
-		return (speaker.write(rule, { discriminator = "object", fields = { [word] = value } }))
+		return (grammar.write(rule_name, { discriminator = "object", fields = { [keyword] = value } }))
 	end
 
-	local not_for = {}
-	--: is(not_for, Map(String, Json))
-	local function transfer()
-		local count = 0
-		local begin = command("mail", "MAIL FROM:", { discriminator = "object", fields = { ["Reverse-path"] = from == "" and "<>" or "<" .. from .. ">" } })
-		if not begin then return finish({ discriminator = "wrong", problems = { "from: no address" } }) end
-		local function name_next(i, last)
-			--: is(i, Number)
-			--: is(last, Optional(Reply))
+	local refused_recipients = {}
+	--: is(refused_recipients, Map(String, Json))
+	local function start_transaction()
+		local accepted_count = 0
+		local mail_command = encode_command("mail", "MAIL FROM:", { discriminator = "object", fields = { ["Reverse-path"] = sender == "" and "<>" or "<" .. sender .. ">" } })
+		if not mail_command then return finish({ discriminator = "wrong", problems = { "from: no address" } }) end
+		local function send_next_recipient(index, last_reply)
+			--: is(index, Number)
+			--: is(last_reply, Optional(SmtpReply))
 			--: returns()
-			local one = to[i]
-			if not one then
-				if count == 0 and last then return refuse(last) end
-				return say("DATA\r\n", function(reply)
-					if reply.code ~= 354 then return refuse(reply) end
+			local recipient = recipients[index]
+			if not recipient then
+				if accepted_count == 0 and last_reply then return finish_with_refusal(last_reply) end
+				return send_command("DATA\r\n", function(reply)
+					if reply.code ~= 354 then return finish_with_refusal(reply) end
 					was_sent = true
-					-- A line that is only a dot would end it (section 4.5.2).
+					-- A line that contains only a dot would end the message (section 4.5.2).
 					local text = message:gsub("\r?\n", "\r\n"):gsub("^%.", ".."):gsub("\n%.", "\n..")
 					if text:sub(-2) ~= "\r\n" then text = text .. "\r\n" end
-					say(text .. ".\r\n", function(result)
-						if not is_good(result) then return refuse(result) end
-						finish({ discriminator = "answer", value = { discriminator = "object", fields = { said = table.concat(result.lines, " "), not_for = { discriminator = "object", fields = not_for } } }, notes = {} })
+					send_command(text .. ".\r\n", function(result)
+						if not is_positive(result) then return finish_with_refusal(result) end
+						finish({ discriminator = "answer", value = { discriminator = "object", fields = { said = table.concat(result.lines, " "), not_for = { discriminator = "object", fields = refused_recipients } } }, notes = {} })
 					end)
 				end)
 			end
-			local text = command("rcpt", "RCPT TO:", { discriminator = "object", fields = { word = "<" .. one .. ">" } })
-			if not text then return finish({ discriminator = "wrong", problems = { "to: " .. one .. " is no address" } }) end
-			say(text, function(reply)
-				if is_good(reply) then count = count + 1 else not_for[one] = ("%d "):format(reply.code) .. table.concat(reply.lines, " ") end
-				name_next(i + 1, reply)
+			local text = encode_command("rcpt", "RCPT TO:", { discriminator = "object", fields = { word = "<" .. recipient .. ">" } })
+			if not text then return finish({ discriminator = "wrong", problems = { "to: " .. recipient .. " is no address" } }) end
+			send_command(text, function(reply)
+				if is_positive(reply) then accepted_count = accepted_count + 1 else refused_recipients[recipient] = ("%d "):format(reply.code) .. table.concat(reply.lines, " ") end
+				send_next_recipient(index + 1, reply)
 			end)
 		end
-		say(begin, function(reply)
-			if is_good(reply) then name_next(1, nil) else refuse(reply) end
+		send_command(mail_command, function(reply)
+			if is_positive(reply) then send_next_recipient(1, nil) else finish_with_refusal(reply) end
 		end)
 	end
 
-	local attach
-	local function greet(is_inside)
-		--: is(is_inside, Boolean)
+	local attach_stream
+	local function send_ehlo(has_started_tls)
+		--: is(has_started_tls, Boolean)
 		--: returns()
-		say("EHLO " .. options.host .. "\r\n", function(reply)
-			if not is_good(reply) then return refuse(reply) end
-			local can, mechanisms = {}, ""
-			--: is(can, Set(String))
-			for i, line in ipairs(reply.lines) do
-				local word, rest = line:match("^(%S+)%s*(.*)$")
-				if word and i > 1 then
-					can[word:upper()] = true
-					if word:upper() == "AUTH" then mechanisms = " " .. (rest or ""):upper() .. " " end
+		send_command("EHLO " .. options.client_name .. "\r\n", function(reply)
+			if not is_positive(reply) then return finish_with_refusal(reply) end
+			local extensions, auth_mechanisms = {}, ""
+			--: is(extensions, Set(String))
+			for line_number, line in ipairs(reply.lines) do
+				local keyword, parameters = line:match("^(%S+)%s*(.*)$")
+				if keyword and line_number > 1 then
+					extensions[keyword:upper()] = true
+					if keyword:upper() == "AUTH" then auth_mechanisms = " " .. (parameters or ""):upper() .. " " end
 				end
 			end
-			local trust, keys = options.trust, options.keys
-			if trust and not is_inside then
-				if not can.STARTTLS then return finish({ discriminator = "refused", code = "STARTTLS", error_message = "the server doesn't talk inside TLS", value = { discriminator = "null" } }) end
-				return say("STARTTLS\r\n", function(answer)
-					if not is_good(answer) then return refuse(answer) end
-					local own = link
-					local stream = own and own:release()
-					link, buffer = nil, ""
-					if not stream then return end
-					cancel = tls.create_tls_stream(tools, trust, stream, reach.name:gsub(":%d+$", ""), function(inside, why)
-						if not inside then return fail(why or "") end
-						attach(inside)
-						greet(true)
+			local transport_security, credentials = options.transport_security, options.credentials
+			if transport_security.discriminator == "starttls" and not has_started_tls then
+				if not extensions.STARTTLS then return finish({ discriminator = "refused", code = "STARTTLS", error_message = "the server doesn't talk inside TLS", value = { discriminator = "null" } }) end
+				return send_command("STARTTLS\r\n", function(tls_reply)
+					if not is_positive(tls_reply) then return finish_with_refusal(tls_reply) end
+					local open_link = link
+					local plain_stream = open_link and open_link:release()
+					link, received = nil, ""
+					if not plain_stream then return end
+					cancel_opening = tls.create_tls_stream(event_loop, transport_security.trust_store, plain_stream, connector.name:gsub(":%d+$", ""), function(tls_stream, error_message)
+						if not tls_stream then return fail(error_message or "") end
+						attach_stream(tls_stream)
+						send_ehlo(true)
 					end)
 				end)
 			end
-			if not keys then return transfer() end
-			if not mechanisms:find(" PLAIN ", 1, true) then return finish({ discriminator = "refused", code = "AUTH", error_message = "the server doesn't take a password (AUTH PLAIN)", value = { discriminator = "null" } }) end
-			say("AUTH PLAIN " .. hash.base64_from_bytes("\0" .. keys.user .. "\0" .. keys.password) .. "\r\n", function(answer)
-				if is_good(answer) then transfer() else refuse(answer) end
+			if not credentials then return start_transaction() end
+			if not auth_mechanisms:find(" PLAIN ", 1, true) then return finish({ discriminator = "refused", code = "AUTH", error_message = "the server doesn't take a password (AUTH PLAIN)", value = { discriminator = "null" } }) end
+			send_command("AUTH PLAIN " .. hash.base64_from_bytes("\0" .. credentials.user_name .. "\0" .. credentials.password) .. "\r\n", function(auth_reply)
+				if is_positive(auth_reply) then start_transaction() else finish_with_refusal(auth_reply) end
 			end)
 		end)
 	end
 
-	function attach(stream)
+	function attach_stream(stream)
 		--: is(stream, streams.Stream)
 		--: returns()
-		link = streams.create_link(stream, { on_data = function(piece)
-			--: is(piece, String)
-			buffer = buffer .. piece
-			while not is_over do
-				local line, stop = buffer:match("^([^\n]*)\n()")
+		link = streams.create_link(stream, { on_data = function(bytes)
+			--: is(bytes, String)
+			received = received .. bytes
+			while not has_ended do
+				local line, next_line = received:match("^([^\n]*)\n()")
 				if not line then return end
-				buffer = buffer:sub(stop or 1)
+				received = received:sub(next_line or 1)
 				local code, mark, text = line:gsub("\r$", ""):match("^(%d%d%d)([ -]?)(.*)$")
 				if not code then
-					local why = "no reply: " .. line:sub(1, 80)
-					-- As long as the mail wasn't sent, nobody has it, whoever this is.
-					return finish(was_sent and { discriminator = "broken", error_message = why } or { discriminator = "not now", error_message = why, after_ms = nil })
+					local error_message = "no reply: " .. line:sub(1, 80)
+					-- Before the message was sent, no server can have accepted it, so trying again is safe.
+					return finish(was_sent and { discriminator = "broken", error_message = error_message } or { discriminator = "not now", error_message = error_message, after_ms = nil })
 				end
-				lines[#lines + 1] = text or ""
+				reply_lines[#reply_lines + 1] = text or ""
 				if mark ~= "-" then
-					local reply, own = { code = tonumber(code) or 0, lines = lines }, hear
-					--: is(reply, Reply)
-					lines, hear = {}, nil
-					if own then own(reply) end
+					local reply, callback = { code = tonumber(code) or 0, lines = reply_lines }, on_reply
+					--: is(reply, SmtpReply)
+					reply_lines, on_reply = {}, nil
+					if callback then callback(reply) end
 				end
 			end
-		end, on_ended = fail, on_bytes_sent = function() if was_sent then tools.schedule(give_up, tools.now_ms() + END_MS) end end })
+		end, on_ended = fail, on_bytes_sent = function() if was_sent then event_loop.schedule(on_timeout, event_loop.now_ms() + MESSAGE_REPLY_TIMEOUT_MS) end end })
 	end
-	cancel = reach.open(function(stream, why)
-		if not stream then return fail(why or "it can't be reached") end
-		hear = function(reply) if is_good(reply) then greet(false) else refuse(reply) end end
-		tools.schedule(give_up, tools.now_ms() + SILENT_MS)
-		attach(stream)
+	cancel_opening = connector.open(function(stream, error_message)
+		if not stream then return fail(error_message or "it can't be reached") end
+		on_reply = function(greeting) if is_positive(greeting) then send_ehlo(false) else finish_with_refusal(greeting) end end
+		event_loop.schedule(on_timeout, event_loop.now_ms() + REPLY_TIMEOUT_MS)
+		attach_stream(stream)
 	end)
 	return { cancel = function() finish({ discriminator = "stopped", was_sent = was_sent }) end }
 end
 
-function M.connect(tools, reach, speaker, options)
-	--: is(tools, Tools)
-	--: is(reach, streams.Connector)
-	--: is(speaker, abnf.Speaker)
-	--: is(options, Options)
+-- Opens a session for each message. "answer" means that the server has accepted the message for every recipient except those in `not_for`.
+function M.connect(event_loop, connector, grammar, options)
+	--: is(event_loop, results.EventLoop)
+	--: is(connector, streams.Connector)
+	--: is(grammar, abnf.Speaker)
+	--: is(options, SmtpOptions)
 	--: returns(services.Connection)
-	return { service_description = ABOUT, call = function(name, arguments, hearing)
+	return { service_description = SERVICE_DESCRIPTION, call = function(name, arguments, handlers)
 		--: is(name, String)
 		--: is(arguments, services.Arguments)
-		--: is(hearing, services.Hearing)
-		local problems = services.check_arguments(ABOUT, name, arguments)
+		--: is(handlers, services.Hearing)
+		local problems = services.check_arguments(SERVICE_DESCRIPTION, name, arguments)
 		if problems then
-			local is_over = false
-			local function ended(outcome)
+			local has_ended = false
+			local function finish(outcome)
 				--: is(outcome, services.CallOutcome)
 				--: returns()
-				if not is_over then is_over = true hearing.on_ended(outcome) end
+				if not has_ended then has_ended = true handlers.on_ended(outcome) end
 			end
-			tools.schedule(function() ended({ discriminator = "wrong", problems = problems }) end, tools.now_ms())
-			return { cancel = function() ended({ discriminator = "stopped", was_sent = false }) end }
+			event_loop.schedule(function() finish({ discriminator = "wrong", problems = problems }) end, event_loop.now_ms())
+			return { cancel = function() finish({ discriminator = "stopped", was_sent = false }) end }
 		end
-		local to, from, message, list = {}, arguments.from, arguments.message, arguments.to
-		--: is(to, List(String))
-		for _, one in ipairs(schema.items(list) or {}) do if type(one) == "string" then to[#to + 1] = one end end
-		return send(tools, reach, speaker, options, type(from) == "string" and from or "", to, type(message) == "string" and message or "", hearing)
+		local recipients, sender, message, list = {}, arguments.from, arguments.message, arguments.to
+		--: is(recipients, List(String))
+		for _, recipient in ipairs(schema.items(list) or {}) do if type(recipient) == "string" then recipients[#recipients + 1] = recipient end end
+		return send_message(event_loop, connector, grammar, options, type(sender) == "string" and sender or "", recipients, type(message) == "string" and message or "", handlers)
 	end }
 end
 

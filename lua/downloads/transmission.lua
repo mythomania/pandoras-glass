@@ -1,12 +1,12 @@
 -- Torrents by Transmission, 4.1 or newer (https://github.com/transmission/transmission/blob/main/docs/rpc-spec.md).
 --
---   transmission({ tools, ask, directory, poll_ms }) -> Downloads. ask: net.json_rpc's, with its token_header "X-Transmission-Session-Id". directory: where it puts files
+--   transmission({ tools, ask, directory, poll_ms }) -> Downloads. ask: net.json_rpc_http_client's, with its token_header "X-Transmission-Session-Id". directory: where it puts files
 -- It has only torrents: other addresses fail. A torrent's address can also be that of a .torrent file on the web, which it gets itself.
 -- Just after it was started it answers before it has read its torrents, so `list` can be too short then, and nothing says so.
 local downloads = require("downloads.download")
 local hash = require("web.hash")
 local json = require("web.json")
-local json_rpc = require("net.json_rpc")
+local json_rpc = require("net.json_rpc_http_client")
 local results = require("results")
 local schema = require("net.schema")
 

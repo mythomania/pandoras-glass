@@ -1,13 +1,13 @@
 -- Web pages as the site sends them: no script of theirs runs, so of those that are made by scripts there is only what they are without. pages.webdriver_page has the others.
 --
---   fetched({ tools, visitor, read, most_bytes }) -> a page.Web. visitor: net.fetch_url's, whose cookies make it one visit. read: pages.html's reader
+--   fetched({ tools, visitor, read, most_bytes }) -> a page.Web. visitor: net.url_fetcher's, whose cookies make it one visit. read: pages.html's reader
 local addresses = require("net.urls")
 local http = require("net.http")
 local message = require("mail.message")
 local pages = require("pages.page")
 local reading = require("pages.page_content")
 local results = require("results")
-local visiting = require("net.fetch_url")
+local visiting = require("net.url_fetcher")
 local xml = require("net.xml")
 
 --: Options = { tools = results.EventLoop, visitor = visiting.UrlFetcher, read = Function({ String }, { xml.Element }), most_bytes = Number }

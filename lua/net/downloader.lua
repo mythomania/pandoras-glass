@@ -3,7 +3,7 @@ local urls = require("net.urls")
 local dns = require("net.dns")
 local results = require("results")
 local streams = require("net.streams")
-local url_fetcher = require("net.fetch_url")
+local url_fetcher = require("net.url_fetcher")
 
 -- Whether to connect to an address that a host name resolved to.
 --: AddressFilter = Optional(Function({ String }, { Boolean }))

@@ -1,7 +1,7 @@
 -- Downloads by aria2 (https://aria2.github.io/manual/en/html/aria2c.html#rpc-interface), of files and torrents.
 --
 --   aria2({ tools, ask, secret, folder, directory, poll_ms }) -> Downloads
---     ask: net.json_rpc's. secret: what it was started with (--rpc-secret). directory: where it puts files. folder: a folder.Folder of the same, as aria2 itself leaves what
+--     ask: net.json_rpc_http_client's. secret: what it was started with (--rpc-secret). directory: where it puts files. folder: a folder.Folder of the same, as aria2 itself leaves what
 --     isn't complete of what is removed
 -- It keeps its list only as long as it runs, unless it's started with --save-session and --input-file. A torrent by magnet is two of its downloads, one after the other; here
 -- it's one. After a restart it says of what is paused that nothing is there, until that goes on, which it does from where it was.
@@ -9,7 +9,7 @@ local downloads = require("downloads.download")
 local folders = require("folders.folder")
 local hash = require("web.hash")
 local json = require("web.json")
-local json_rpc = require("net.json_rpc")
+local json_rpc = require("net.json_rpc_http_client")
 local results = require("results")
 local schema = require("net.schema")
 

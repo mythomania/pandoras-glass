@@ -1,7 +1,7 @@
 -- Bytes in both directions, whatever carries them: a network connection, one inside TLS, or another program.
 local M = {}
 
--- linux.connections has the exact contract of a Stream.
+-- linux.connections has the exact contract of a Stream. watch(on_ready, mode): on_ready replaces the previous one, and nil stops watching.
 --: Stream = { read = Method({ Number }, { Optional(String), Optional(String) }), write = Method({ String }, { Optional(Number), Optional(String) }), watch = Method({ Optional(Function({}, {})), Optional(String) }, {}), close = Method({}, {}) }
 --: StreamCallback = Function({ Optional(Stream), Optional(String) }, {})
 -- Leads to one place and no other, so passing it on grants access to that place only.

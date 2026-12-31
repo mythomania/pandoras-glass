@@ -5,7 +5,7 @@
 --     path() -> as linux.lua and windows.lua take it, or nil as long as it isn't there. It's looked for each time
 --     address, bytes: what is downloaded, and how much that is. host: for people. licenses: the folder with their texts, once it's there
 --   libraries.fetch({ visitor, saving, tools, library }, told) -> a Running. Tells what path() gives then
---     visitor: a net.fetch_url's. saving: a files.save_queue. tools: with memory
+--     visitor: a net.url_fetcher's. saving: a files.save_queue. tools: with memory
 local addresses = require("net.urls")
 local hash = require("web.hash")
 local memories = require("bind.memory")
@@ -13,7 +13,7 @@ local on_disk = require("files.file_system")
 local results = require("results")
 local savings = require("files.save_queue")
 local unpacked = require("files.decompressed_random_access")
-local visiting = require("net.fetch_url")
+local visiting = require("net.url_fetcher")
 local create_inflate = require("inflate")
 
 local M = {}

@@ -80,7 +80,7 @@ return function(o)
 		o.confirm(asked)
 	end)
 	if not stop then o.log("Can't ask for passwords of servers: " .. tostring(trouble)) end
-	local made = remotes.create_remote_folders({ dependencies = tools, protocol_description = sftp.service(assert((sys.files.read_file(o.root .. "/data/net/sftp.packets")))), on_server_state_changed = function(server)
+	local made = remotes.create_remote_folders({ dependencies = tools, protocol_description = sftp.parse_description(assert((sys.files.read_file(o.root .. "/data/net/sftp.packets")))), on_server_state_changed = function(server)
 		if remote and remote.get_server_state(server).discriminator == "there" then for key in pairs(asked_before) do if key:sub(1, #server + 1) == server .. "\0" then asked_before[key] = nil end end end
 		o.changed(server)
 	end, create_ssh_connector = function(arguments, token)

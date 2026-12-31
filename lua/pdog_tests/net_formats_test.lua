@@ -24,12 +24,12 @@ local function lists_of(service) return services.operation(service, "calendar-qu
 
 return {
 	yaml_as_json = function()
-		eq(json.serialize(assert(yaml.read("a: [1, 'x']\nb:\n  - c: |\n      two\n      lines\n  - yes\nd: ~\n"))), '{"a":[1,"x"],"b":[{"c":"two\\u000alines\\u000a"},"yes"],"d":null}')
+		eq(json.serialize(assert(yaml.parse_yaml("a: [1, 'x']\nb:\n  - c: |\n      two\n      lines\n  - yes\nd: ~\n"))), '{"a":[1,"x"],"b":[{"c":"two\\u000alines\\u000a"},"yes"],"d":null}')
 	end,
 
 	-- The example of AWS's documentation: "GET Object" in "Authenticating Requests: Using the Authorization Header".
 	signing = function()
-		local sign = sigv4.sign({ id = "AKIAIOSFODNN7EXAMPLE", secret = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", region = "us-east-1", service = "s3", host = "examplebucket.s3.amazonaws.com" }, function() return 1369353600 end)
+		local sign = sigv4.create_request_signer({ access_key_id = "AKIAIOSFODNN7EXAMPLE", secret_access_key = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", region = "us-east-1", service = "s3", host = "examplebucket.s3.amazonaws.com" }, function() return 1369353600 end)
 		local signed = assert(sign({ method = "GET", target = "/test.txt", headers = { { "Range", "bytes=0-9" } }, body = "" }, {}))
 		local found
 		for _, header in ipairs(signed.headers) do if header[1] == "Authorization" then found = header[2] end end

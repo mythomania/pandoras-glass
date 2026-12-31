@@ -12,7 +12,7 @@ local pdf_way = require("pdog.viewers.pdf")
 local results = require("results")
 local savings = require("files.save_queue")
 local views = require("pdf.view")
-local visiting = require("net.fetch_url")
+local visiting = require("net.url_fetcher")
 
 --: extends(views.View, pdf_way.Shown)
 --: Options = { pdf = openings.Opening, path_of = Function({ String }, { Optional(String) }), network = Optional(networks.Network), saving = savings.Saving, tools = libraries.PdfiumDownloadDependencies, screen = Function({}, { views.Screen }), fonts = Function({}, { List(pdfs.Font) }) }

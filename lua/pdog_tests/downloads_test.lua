@@ -45,7 +45,7 @@ local IMPLS, CHECKS = {}, {}
 
 local function in_folder(world, folder_of)
 	local own, there, kept = site(world), world.directory(), world.directory()
-	local visitor = require("net.fetch_url").create_url_fetcher({ dependencies = world.tools, headers = {}, has_cookies = false, get_allowed_connector = function(scheme, host, port) return scheme == "http" and host == "127.0.0.1" and world.to(port) or nil end })
+	local visitor = require("net.url_fetcher").create_url_fetcher({ dependencies = world.tools, headers = {}, has_cookies = false, get_allowed_connector = function(scheme, host, port) return scheme == "http" and host == "127.0.0.1" and world.to(port) or nil end })
 	local function open() return world.value(function(told) return require("downloads.folder_download").open({ tools = world.tools, visitor = visitor, folder = world.folder(there.path), kept = world.folder(kept.path), piece_bytes = 100000, retry_ms = 50 }, told) end) end
 	local made = { site = own, there = there, downloads = open() }
 	made.start = function(name) return world.value(function(told) return made.downloads.start("http://127.0.0.1:" .. own.port .. "/" .. name, told) end) end
@@ -181,11 +181,11 @@ function tests.another_file_under_the_same_address()
 	world.close()
 end
 
--- net.downloading: a URL that it refuses is reported like any other failure, after the call has returned, and not at all once it is canceled.
+-- net.downloader: a URL that it refuses is reported like any other failure, after the call has returned, and not at all once it is canceled.
 function tests.a_url_that_cannot_be_downloaded()
 	local world = neighbors.new(support)
 	local function refuse_connector() error("nothing may be opened for this") end
-	local download = require("net.downloading").create_downloader({ dependencies = world.tools, max_content_bytes = 1000, create_tcp_connector = refuse_connector, create_tls_connector = refuse_connector })
+	local download = require("net.downloader").create_downloader({ dependencies = world.tools, max_content_bytes = 1000, create_tcp_connector = refuse_connector, create_tls_connector = refuse_connector })
 	local messages, has_returned = {}, false
 	local function note(content, error_message)
 		assert(has_returned, "the callback was called before the call returned")

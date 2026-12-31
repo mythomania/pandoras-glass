@@ -22,7 +22,6 @@ local M = {}
 --: local Json = json.Json
 --: Keys = { user = String, password = String }
 --: Speech = { speaker = abnf.Speaker, service_description = services.Service, rules = Map(String, String), words = Map(String, String), only = Map(String, String) }
---: local Tools = results.EventLoop
 
 local fields_of, items_of, text_of = schema.fields, schema.items, schema.text
 local NONE, NO_ARGUMENTS = {}, {}
@@ -163,7 +162,7 @@ end
 
 -- One session. It has one command at a time under way, as the answers of several could be mixed up.
 local function open(tools, reach, speech, keys, wants_news, happened)
-	--: is(tools, Tools)
+	--: is(tools, results.EventLoop)
 	--: is(reach, streams.Connector)
 	--: is(speech, Speech)
 	--: is(keys, Optional(Keys))
@@ -389,7 +388,7 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 end
 
 function M.connect(tools, reach, speech, keys)
-	--: is(tools, Tools)
+	--: is(tools, results.EventLoop)
 	--: is(reach, streams.Connector)
 	--: is(speech, Speech)
 	--: is(keys, Optional(Keys))

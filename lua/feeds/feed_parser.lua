@@ -1,6 +1,6 @@
 -- A feed as Atom, RSS or JSON Feed has it.
 --
---   fetched({ tools, visitor, formats, address, read_html, every_ms }) -> a feed.Feed. visitor: net.fetch_url's. formats: net.feeds'. address: as text. read_html: pages.html's reader
+--   fetched({ tools, visitor, formats, address, read_html, every_ms }) -> a feed.Feed. visitor: net.url_fetcher's. formats: net.feeds'. address: as text. read_html: pages.html's reader
 --     every_ms: how often it's asked for new ones, or less often if the site says so
 -- What an entry has to hear or see is what is enclosed in it. Its text is without marks.
 local addresses = require("net.urls")
@@ -14,7 +14,7 @@ local results = require("results")
 local saving = require("downloads.saving")
 local schema = require("net.schema")
 local times = require("services.times")
-local visiting = require("net.fetch_url")
+local visiting = require("net.url_fetcher")
 local xml = require("net.xml")
 
 --: local Json = json.Json

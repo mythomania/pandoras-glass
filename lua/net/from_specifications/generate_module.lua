@@ -20,7 +20,7 @@ local function own(name) return slurp(root .. "data/net/" .. name) end
 local function document(path)
 	local text = slurp(path)
 	if text:find("^%s*{") then return assert(json.parse(text, 400)) end
-	return assert(R("net.yaml").read(text))
+	return assert(R("net.yaml").parse_yaml(text))
 end
 
 local HERE = {
@@ -30,14 +30,14 @@ local HERE = {
 	imap = function() return R("net.imap").speaker(own("imap.abnf") .. own("imap.added.abnf")).service_description end,
 	ipp = function() return (R("net.ipp").describe(R("net.ipp").read(own("ipp.txt")), nil)) end,
 	irc = function() return R("net.irc").read(own("irc.txt") .. own("irc.added.txt")).service_description end,
-	sftp = function() return R("net.sftp").service(own("sftp.packets")).service_description end,
+	sftp = function() return R("net.sftp").parse_description(own("sftp.packets")).service_description end,
 }
 local FILES = {
 	openapi = function(path) return assert(R("net.openapi").read(document(path))).service_description end,
 	discovery = function(path) return assert(R("net.discovery").read(document(path))).service_description end,
 	smithy = function(path) return assert(R("net.smithy").read(document(path))).service_description end,
-	butlerd = function(path) return R("net.butlerd").read(document(path)) end,
-	codex = function(path) return R("net.codex").read(document(path)) end,
+	butlerd = function(path) return R("net.butlerd").service_from_description(document(path)) end,
+	codex = function(path) return R("net.codex").service_from_description(document(path)) end,
 	graphql = function(path)
 		local text = slurp(path)
 		local graphql = R("net.graphql")

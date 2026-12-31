@@ -130,7 +130,7 @@ lua/disks/division.lua: Part Piece
 lua/disks/drive_rows.lua: Row Changes Listing
 lua/disks/image_file.lua: Options Found Seen
 lua/disks/drive_list.lua: Options Known
-lua/disks/disk_usage.lua: Node State Within Begin Look
+lua/disks/disk_usage.lua: Node State Within Look
 lua/disks/udisks.lua: Options Place
 lua/documents/archive.lua: Archive Holder
 lua/documents/chat_markdown.lua: Values
@@ -593,8 +593,7 @@ lua/money/statements.lua: Columns Table
 lua/nearby_devices/bluez.lua: Going
 lua/nearby_devices/kde_connect.lua: Known
 lua/nearby_devices/nearby_device.lua: Radio
-lua/net/abnf.lua: Node Grammar Kind Options Tree Speaker Arguments Bytes Then Matcher Part Found Shape Cursor
-lua/net/butlerd.lua: Options
+lua/net/abnf.lua: Node Grammar Kind Options Tree Speaker Arguments Bytes Matcher Part Found Shape Cursor
 lua/net/content_lines.lua: Kind Property Format Open
 lua/net/dav.lua: Texts Read Row
 lua/net/discovery.lua: Read
@@ -608,17 +607,11 @@ lua/net/mcp.lua: Link Carrier Session
 lua/net/service_module.lua: Known
 lua/net/network.lua: Network
 lua/net/openapi.lua: Base Key Read
-lua/net/packets.lua: Values Field Fields Description Other Others
 lua/net/rnc.lua: Start Token Pattern Found
 lua/net/routes.lua: Place Reply Sign Options
-lua/net/rpc.lua: Done
-lua/net/rpc_connection.lua: Tools Begin Options
 lua/net/schema.lua: Fields Among
 lua/net/service.lua: Arguments Operation Service Answer Wrong Hearing Call There Away Changed Connection
-lua/net/sftp.lua: Reply Then Question Session Job
-lua/net/sigv4.lua: Keys
 lua/net/smithy.lua: Read
-lua/net/smtp.lua: Keys Options Reply
 lua/net/streams.lua: Stream
 lua/net/service_types.lua: Text Amount Truth Nothing Bytes Items Record Either All Named Type Field Names
 lua/net/xml.lua: Text Inner Node Element

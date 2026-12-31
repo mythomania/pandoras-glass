@@ -14,7 +14,7 @@
 local json = require("web.json")
 local kept_programs = require("persistent_processes.persistent_process")
 local results = require("results")
-local rpc = require("net.rpc")
+local rpc = require("net.json_rpc_peer")
 local schema = require("net.schema")
 local talking = require("persistent_processes.message_client")
 

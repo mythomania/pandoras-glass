@@ -5,7 +5,7 @@
 --     has_load: it goes on with a saved session, and says all of it once more. has_resume: it goes on without that. has_listing: it tells which there are
 --   acp_abilities.why_failed(failure, abilities) -> for people
 local json = require("web.json")
-local rpc = require("net.rpc")
+local rpc = require("net.json_rpc_peer")
 local schema = require("net.schema")
 
 local M = {}

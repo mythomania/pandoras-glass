@@ -13,7 +13,7 @@ local function reader()
 	return read_html
 end
 local function visitor(world, port, has_cookies)
-	return require("net.fetch_url").create_url_fetcher({ dependencies = world.tools, headers = { { "User-Agent", "made up" } }, has_cookies = has_cookies, get_allowed_connector = function(scheme, host, to) return scheme == "http" and (host == "127.0.0.1" or host == "localhost") and world.to(to) or nil end })
+	return require("net.url_fetcher").create_url_fetcher({ dependencies = world.tools, headers = { { "User-Agent", "made up" } }, has_cookies = has_cookies, get_allowed_connector = function(scheme, host, to) return scheme == "http" and (host == "127.0.0.1" or host == "localhost") and world.to(to) or nil end })
 end
 
 local FRONT = [[<!DOCTYPE html><html lang="en"><head><meta charset=utf-8><title>News &amp; more</title>

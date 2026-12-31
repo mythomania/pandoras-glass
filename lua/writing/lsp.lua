@@ -25,7 +25,7 @@ local json = require("web.json")
 local lsp_texts = require("writing.lsp_texts")
 local places_of = require("commands.path_capabilities")
 local results = require("results")
-local rpc = require("net.rpc")
+local rpc = require("net.json_rpc_peer")
 local schema = require("net.schema")
 local words = require("commands.argument_list")
 
@@ -36,10 +36,10 @@ local M = {}
 --: local FollowFiles = followed_files.WatchFiles
 --: Options = { event_loop = results.EventLoop, server_name = Optional(String), program = commands.Program, call = words.Call, folder = folders.Folder, folder_capability = places_of.PathCapability, work = Optional(places_of.PathCapability), languages = Map(String, String), patience_ms = Number, most_memory_bytes = Optional(Number), follow_files = Optional(FollowFiles), on_refresh_needed = Optional(Function({}, {})) }
 -- A server that runs. can: nil until it has said so
---: Server = { peer = rpc.Peer, stop = Function({}, {}) }
+--: Server = { peer = rpc.JsonRpcPeer, stop = Function({}, {}) }
 -- versions: the last one of each text that was ever open, as a text that is opened again must not have one that was there before. count_changes: how often any text was opened, changed or closed. is_versionless: whether it
 -- has said something without a version. unfollow: ends follow_files
---: Session = { peer = rpc.Peer, stop = Function({}, {}), can = Fields, is_utf8 = Boolean, texts = Map(String, Text), versions = Map(String, Number), count_changes = Number, is_versionless = Boolean, stops = Set(Function({}, {})), unfollow = Optional(Function({}, {})) }
+--: Session = { peer = rpc.JsonRpcPeer, stop = Function({}, {}), can = Fields, is_utf8 = Boolean, texts = Map(String, Text), versions = Map(String, Number), count_changes = Number, is_versionless = Boolean, stops = Set(Function({}, {})), unfollow = Optional(Function({}, {})) }
 -- A text that the server has open. problems: what it said about this version; nil until it did. waiting: for that. look: ends the server that looks at this version alone. count_holds: how often it's open
 --: Text = { uri = String, language = String, version = Number, content = String, problems = Optional(List(Json)), waiting = List(Function({ List(Json) }, {})), look = Optional(Function({}, {})), count_holds = Number }
 -- One opening of a text. at_version: that of its newest OpenText; nil: it's closed
@@ -183,7 +183,7 @@ function M.helper(options)
 		given[#given + 1] = options.folder_capability
 		local work, memory_bytes = options.work, options.most_memory_bytes
 		local peer, stop = nil, nil
-		--: is(peer, Optional(rpc.Peer)); is(stop, Optional(Function({}, {})))
+		--: is(peer, Optional(rpc.JsonRpcPeer)); is(stop, Optional(Function({}, {})))
 		local function finish(why)
 			--: is(why, Optional(String))
 			--: returns()
@@ -191,7 +191,7 @@ function M.helper(options)
 			is_over = true
 			local own_peer, own_stop = peer, stop
 			if own_stop then own_stop() end
-			if own_peer then own_peer.fail() end
+			if own_peer then own_peer.fail_pending_calls() end
 			if why then ended(why) end
 		end
 		local function broken() finish(server_name .. " sent something invalid") end
@@ -213,7 +213,7 @@ function M.helper(options)
 			own_run:stop()
 		end
 		local root = before:gsub("/$", "")
-		local new = rpc.peer(function(text)
+		local new = rpc.create_peer(function(text)
 			own_run:write(lsp_texts.frame(text))
 			if own_run:get_buffered_byte_count() > MOST_WAITING then tools.schedule(function() finish(server_name .. " doesn't respond") end, tools.now_ms()) end
 		end, heard, function(method, params)
@@ -234,7 +234,7 @@ function M.helper(options)
 		end)
 		peer = new
 		local yes, markdown, has_begun = true, list({ "markdown", "plaintext" }), false
-		new.ask("initialize", { processId = NULL, clientInfo = object({ name = "pdog" }), rootUri = root, workspaceFolders = list({ object({ uri = root, name = "folder" }) }), capabilities = object({
+		new.call("initialize", { processId = NULL, clientInfo = object({ name = "pdog" }), rootUri = root, workspaceFolders = list({ object({ uri = root, name = "folder" }) }), capabilities = object({
 			general = object({ positionEncodings = list({ "utf-8", "utf-16" }) }), workspace = object({ configuration = yes, workspaceFolders = yes, didChangeWatchedFiles = object({ dynamicRegistration = options.follow_files ~= nil }) }),
 			textDocument = object({ publishDiagnostics = object({ versionSupport = yes }), diagnostic = object({}), hover = object({ contentFormat = markdown }), definition = object({}), references = object({}), rename = object({ prepareSupport = false }),
 				completion = object({ completionItem = object({ snippetSupport = false, documentationFormat = markdown }) }), codeAction = object({ codeActionLiteralSupport = object({ codeActionKind = object({ valueSet = list({ "quickfix" }) }) }) }) }),
@@ -251,7 +251,7 @@ function M.helper(options)
 	end
 
 	local function opened_in(peer, text, version)
-		--: is(peer, rpc.Peer); is(text, Text); is(version, Number)
+		--: is(peer, rpc.JsonRpcPeer); is(text, Text); is(version, Number)
 		--: returns()
 		peer.send_notification("textDocument/didOpen", { textDocument = object({ uri = text.uri, languageId = text.language, version = version, text = text.content }) })
 	end
@@ -378,7 +378,7 @@ function M.helper(options)
 		local is_over, id = false, nil
 		--: is(id, Optional(Number))
 		if session ~= own then return results.deliver_later(tools, told, no_server()) end
-		id = own.peer.ask(method, params, function(result, failure)
+		id = own.peer.call(method, params, function(result, failure)
 			if is_over then return end
 			is_over = true
 			if failure then
@@ -395,7 +395,7 @@ function M.helper(options)
 			local number = id
 			if is_over or not number then return end
 			is_over = true
-			own.peer.forget(number)
+			own.peer.forget_call(number)
 			own.peer.send_notification("$/cancelRequest", { id = number })
 			told({ discriminator = "not now", error_message = server_name .. " doesn't respond", retry_after_ms = options.patience_ms })
 		end, tools.now_ms() + options.patience_ms)
@@ -403,7 +403,7 @@ function M.helper(options)
 			local number = id
 			if is_over or not number then return end
 			is_over = true
-			own.peer.forget(number)
+			own.peer.forget_call(number)
 			own.peer.send_notification("$/cancelRequest", { id = number })
 			tools.schedule(function() told({ discriminator = "stopped" }) end, tools.now_ms())
 		end }
@@ -818,7 +818,7 @@ function M.helper(options)
 		end }
 	end, close = function(told)
 		is_closed = true
-		-- Without "shutdown": some servers take that only without the empty parameters that net.rpc sends. Its input ends, and that ends it, too.
+		-- Without "shutdown": some servers take that only without the empty parameters that net.json_rpc_peer sends. Its input ends, and that ends it, too.
 		local own, stop = session, stop_opening
 		if stop then stop() end
 		lost("it's closed")

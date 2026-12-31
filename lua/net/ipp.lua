@@ -11,7 +11,7 @@
 -- Which attributes an operation needs the registry doesn't have; it's in the text of the RFC. The printer refuses what lacks one.
 local http = require("net.http")
 local json = require("web.json")
-local packets = require("net.packets")
+local packets = require("net.ssh_packets")
 local routes = require("net.routes")
 local schema = require("net.schema")
 local services = require("net.service")
@@ -171,11 +171,11 @@ end
 local function short(text)
 	--: is(text, String)
 	--: returns(String)
-	return packets.number(#text, 2) .. text
+	return packets.encode_integer(#text, 2) .. text
 end
 local function signed(value)
 	--: is(value, Number)
-	return packets.number(value % 2 ^ 32, 4)
+	return packets.encode_integer(value % 2 ^ 32, 4)
 end
 local write_attribute
 -- The first way that fits: its tag, the bytes, and whatever follows it.
@@ -226,7 +226,7 @@ local function encode(registry, name, attribute, value)
 			local year, month, day, hour, minute, second, zone = value:match("^(%d+)-(%d+)-(%d+)T(%d+):(%d+):(%d+)[%.%d]*(.*)$")
 			if year then
 				local sign, zone_hour, zone_minute = (zone or ""):match("^([+-])(%d%d):?(%d%d)$")
-				local bytes = packets.number(tonumber(year) or 0, 2) .. string.char(tonumber(month) or 1, tonumber(day) or 1, tonumber(hour) or 0, tonumber(minute) or 0, tonumber(second) or 0, 0)
+				local bytes = packets.encode_integer(tonumber(year) or 0, 2) .. string.char(tonumber(month) or 1, tonumber(day) or 1, tonumber(hour) or 0, tonumber(minute) or 0, tonumber(second) or 0, 0)
 				return tag(called), bytes .. (sign or "+") .. string.char(tonumber(zone_hour) or 0, tonumber(zone_minute) or 0), ""
 			end
 		end
@@ -497,7 +497,7 @@ function M.request(registry, number, options, arguments)
 	--: is(options, Options)
 	--: is(arguments, services.Arguments)
 	--: returns(String)
-	local parts = { "\2\0", packets.number(number, 2), "\0\0\0\1", "\1" }
+	local parts = { "\2\0", packets.encode_integer(number, 2), "\0\0\0\1", "\1" }
 	--: is(parts, List(String))
 	local function add(group, name, value)
 		--: is(group, String)

@@ -5,7 +5,7 @@
 local addresses = require("net.urls")
 local folders = require("folders.folder")
 local results = require("results")
-local visiting = require("net.fetch_url")
+local visiting = require("net.url_fetcher")
 
 return function(tools, visitor, address, place, told)
 	--: is(tools, results.EventLoop)

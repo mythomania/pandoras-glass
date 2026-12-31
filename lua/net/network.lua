@@ -10,7 +10,7 @@
 local http = require("net.http")
 local streams = require("net.streams")
 local tls = require("net.tls")
-local visiting = require("net.fetch_url")
+local visiting = require("net.url_fetcher")
 
 --: NetworkClientDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.ContentDecoder }), random_bytes = Function({ Number }, { String }) }
 --: extends(NetworkClientDependencies, visiting.UrlFetcherDependencies)

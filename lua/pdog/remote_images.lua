@@ -13,7 +13,7 @@ local on_disk = require("files.file_system")
 local results = require("results")
 local savings = require("files.save_queue")
 local streams = require("net.streams")
-local visiting = require("net.fetch_url")
+local visiting = require("net.url_fetcher")
 
 local M = {}
 

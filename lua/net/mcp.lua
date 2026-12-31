@@ -14,7 +14,7 @@ local http = require("net.http")
 local json = require("web.json")
 local keeping = require("net.reconnecting_session")
 local routes = require("net.routes")
-local rpc = require("net.rpc")
+local rpc = require("net.json_rpc_peer")
 local results = require("results")
 local schema = require("net.schema")
 local services = require("net.service")
@@ -25,11 +25,10 @@ local M = {}
 
 --: local Json = json.Json
 --: local Fields = schema.Fields
---: local Tools = results.EventLoop
 --: Link = { send = Function({ String }, {}), close = Function({}, {}) }
 -- open(got, opened, lost): got(text): a message. opened(link) or opened(nil, why). lost(why). begun: once it's agreed on a version
 --: Carrier = { open = Function({ Function({ String }, {}), Function({ Optional(Link), Optional(String) }, {}), Function({ String }, {}) }, { Function({}, {}) }) }
---: Session = { peer = rpc.Peer, link = Link, service_description = services.Service }
+--: Session = { peer = rpc.JsonRpcPeer, link = Link, service_description = services.Service }
 
 local VERSION = "2025-06-18"
 -- A list comes in pages; this is where a server that never ends one is left (pages).
@@ -46,7 +45,7 @@ function M.over_stream(reach)
 		return reach.open(function(stream, why)
 			if not stream then return opened(nil, why) end
 			local link
-			link = streams.create_link(stream, { on_data = rpc.lines(got), on_ended = function(reason) lost(reason == "closed" and "the server ended" or reason) end })
+			link = streams.create_link(stream, { on_data = rpc.create_line_splitter(got), on_ended = function(reason) lost(reason == "closed" and "the server ended" or reason) end })
 			local own = link
 			opened({ send = function(text) own:send(text .. "\n") end, close = function() own:close() end })
 		end)
@@ -189,7 +188,7 @@ local function describe(info, instructions, all)
 end
 
 function M.connect(tools, carrier, done)
-	--: is(tools, Tools)
+	--: is(tools, results.EventLoop)
 	--: is(carrier, Carrier)
 	--: is(done, Function({ Optional(services.Connection), Optional(String) }, {}))
 	--: returns()
@@ -211,14 +210,14 @@ function M.connect(tools, carrier, done)
 		--: is(lost, Function({ String }, {}))
 		--: returns(Function({}, {}))
 		local peer, session, is_done = nil, nil, false
-		--: is(peer, Optional(rpc.Peer)); is(session, Optional(Session))
+		--: is(peer, Optional(rpc.JsonRpcPeer)); is(session, Optional(Session))
 		local function fail(why)
 			--: is(why, String)
 			--: returns()
 			local own, was_done = peer, is_done
 			-- Whoever still waits for an answer calls this as well, and doesn't know why.
 			peer, is_done = nil, true
-			if own then own.fail() end
+			if own then own.fail_pending_calls() end
 			if was_done then
 				if own then lost(why) end
 				return
@@ -228,7 +227,7 @@ function M.connect(tools, carrier, done)
 		local info, instructions, able = NONE, "", NONE
 		-- All pages of all lists that the server says it has.
 		local function look(own, then_do)
-			--: is(own, rpc.Peer)
+			--: is(own, rpc.JsonRpcPeer)
 			--: is(then_do, Function({ services.Service }, {}))
 			--: returns()
 			local wanted, all, at = {}, {}, 0
@@ -249,7 +248,7 @@ function M.connect(tools, carrier, done)
 				local params = {}
 				--: is(params, Fields)
 				if cursor then params.cursor = cursor end
-				own.ask(one[2], params, function(result)
+				own.call(one[2], params, function(result)
 					local list = all[one[1]] or {}
 					local fields = fields_of(result) or NONE
 					for _, each in ipairs(items_of(fields[one[3]]) or {}) do list[#list + 1] = each end
@@ -266,7 +265,7 @@ function M.connect(tools, carrier, done)
 		end, function(link, why)
 			if not link then return fail(why or "") end
 			local own
-			own = rpc.peer(link.send, function(method, params)
+			own = rpc.create_peer(link.send, function(method, params)
 				if method == "notifications/progress" then
 					local hearing = hearings[text_of(params.progressToken) or ""]
 					if hearing and hearing.progress then hearing.progress(schema.number(params.progress) or 0, schema.number(params.total)) end
@@ -284,7 +283,7 @@ function M.connect(tools, carrier, done)
 			peer = own
 			local client = { discriminator = "object", fields = { name = "pdog", version = "0" } }
 			--: is(client, Json)
-			own.ask("initialize", { protocolVersion = VERSION, capabilities = { discriminator = "object", fields = {} }, clientInfo = client }, function(result, failure)
+			own.call("initialize", { protocolVersion = VERSION, capabilities = { discriminator = "object", fields = {} }, clientInfo = client }, function(result, failure)
 				if failure then return fail(failure.message) end
 				local fields = fields_of(result)
 				if not fields then return fail("no answer to the first message") end
@@ -338,7 +337,7 @@ function M.connect(tools, carrier, done)
 			if name == "read resource" then method, params = "resources/read", { uri = arguments.uri or "", _meta = mark }
 			elseif prompt then method, params = "prompts/get", { name = prompt, arguments = given, _meta = mark } end
 			local operation = services.operation(session.service_description, name)
-			local id = session.peer.ask(method, params, function(result, failure)
+			local id = session.peer.call(method, params, function(result, failure)
 				if failure then return finish({ discriminator = "refused", code = ("%d"):format(failure.code), error_message = failure.message, value = failure.data }) end
 				if result == nil then return finish({ discriminator = "unclear", error_message = "the server went away" }) end
 				local fields = fields_of(result) or NONE
@@ -351,7 +350,7 @@ function M.connect(tools, carrier, done)
 				finish({ discriminator = "answer", value = result, notes = operation and types.validate_value(result, operation.gives, session.service_description.names) or {} })
 			end)
 			stop_it = function()
-				session.peer.forget(id)
+				session.peer.forget_call(id)
 				session.peer.send_notification("notifications/cancelled", { requestId = id })
 			end
 		end, function(why, again_ms) finish({ discriminator = "not now", error_message = why, after_ms = again_ms }) end) end
@@ -368,7 +367,7 @@ function M.connect(tools, carrier, done)
 			keeper.close_session(function(last)
 				--: is(last, Session)
 				last.link.close()
-				last.peer.fail()
+				last.peer.fail_pending_calls()
 			end)
 		end }
 		--: is(own, services.Connection)

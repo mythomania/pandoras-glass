@@ -1,7 +1,7 @@
 -- Files from the web, loaded by this program itself into any folder.
 --
 --   in_folder.open(options, told): tells Downloads. options: { tools, visitor, folder, kept, piece_bytes, retry_ms }
---     visitor: net.fetch_url's. folder: where complete files get. kept: a folder for this alone: what is incomplete lies there in pieces, a subfolder for each download, with what is
+--     visitor: net.url_fetcher's. folder: where complete files get. kept: a folder for this alone: what is incomplete lies there in pieces, a subfolder for each download, with what is
 --     known of it. Whoever opens it again has the same list, and what wasn't paused goes on
 --     piece_bytes: how much is kept at once: as much is lost if the program ends by force. retry_ms: until the first further try; each next one takes twice as long, up to an hour
 -- It goes on in the middle only if the site can say that the file is still the same (ETag or Last-Modified, RFC 9110, section 13.1.5); else from the start, as two halves of
@@ -14,7 +14,7 @@ local http = require("net.http")
 local json = require("web.json")
 local results = require("results")
 local schema = require("net.schema")
-local visiting = require("net.fetch_url")
+local visiting = require("net.url_fetcher")
 
 local M = {}
 

@@ -15,7 +15,7 @@ local helpers = require("writing.language_assistant")
 local json = require("web.json")
 local lsp_texts = require("writing.lsp_texts")
 local results = require("results")
-local rpc = require("net.rpc")
+local rpc = require("net.json_rpc_peer")
 local schema = require("net.schema")
 local utf8 = require("unicode.utf8")
 
@@ -76,7 +76,7 @@ function M.serve(tools, helper, folder, options)
 	local all = {} --: is(all, Map(String, EditorText))
 	local asked = {} --: is(asked, Map(Json, Running))
 	local latest = nil --: is(latest, Optional(String))
-	local peer = nil --: is(peer, Optional(rpc.Peer))
+	local peer = nil --: is(peer, Optional(rpc.JsonRpcPeer))
 	local function note(method, params)
 		--: is(method, String); is(params, Fields)
 		--: returns()
@@ -307,11 +307,11 @@ function M.serve(tools, helper, folder, options)
 	-- Questions -------------------------------------------------------------------------------
 	-- Asks the Helper about a place once it has the text as the editor has it now. next_(text, at_byte, steps): asks. give(answer), fail(trouble): what came of it, of which only the first counts
 	local function ask(question, next_)
-		--: is(question, rpc.SlowQuestion); is(next_, Function({ helpers.OpenText, Number, results.OperationSequence, Function({ Json }, {}), Function({ results.ErrorResult }, {}) }, {}))
+		--: is(question, rpc.DeferredRequest); is(next_, Function({ helpers.OpenText, Number, results.OperationSequence, Function({ Json }, {}), Function({ results.ErrorResult }, {}) }, {}))
 		--: returns()
 		local own = open_one(question.params)
 		local wanted = own and own.wanted_text
-		if not own or not wanted then return question.respond(NULL) end
+		if not own or not wanted then return question.send_result(NULL) end
 		tell_changes()
 		local at_byte, steps, is_over = byte_at(wanted, question.params.position), results.create_operation_sequence(), false
 		local id = question.id
@@ -320,21 +320,21 @@ function M.serve(tools, helper, folder, options)
 			--: returns()
 			if is_over then return end
 			is_over, asked[id] = true, nil
-			if own.wanted_text ~= wanted then return question.fail_with(CHANGED, "the text was changed") end
+			if own.wanted_text ~= wanted then return question.send_error(CHANGED, "the text was changed") end
 			reply()
 		end
 		asked[id] = { cancel = function()
 			if is_over then return end
 			is_over, asked[id] = true, nil
 			steps.operation.cancel()
-			question.fail_with(CANCELLED, "it was cancelled")
+			question.send_error(CANCELLED, "it was cancelled")
 		end }
 		own.once_followed[#own.once_followed + 1] = function()
 			local text = own.helper_text
 			if is_over then return end
-			if own.wanted_text ~= wanted or not text then return finish(function() question.respond(NULL) end) end
-			next_(text, at_byte, steps, function(answer) finish(function() question.respond(answer) end) end, function(trouble)
-				finish(function() question.fail_with(FAILED, valid(results.error_message_from_result(trouble))) end)
+			if own.wanted_text ~= wanted or not text then return finish(function() question.send_result(NULL) end) end
+			next_(text, at_byte, steps, function(answer) finish(function() question.send_result(answer) end) end, function(trouble)
+				finish(function() question.send_error(FAILED, valid(results.error_message_from_result(trouble))) end)
 			end)
 		end
 		follow(own, false)
@@ -382,7 +382,7 @@ function M.serve(tools, helper, folder, options)
 			end))
 		end)
 	end }
-	--: is(QUESTIONS, Map(String, Function({ rpc.SlowQuestion }, {})))
+	--: is(QUESTIONS, Map(String, Function({ rpc.DeferredRequest }, {})))
 
 	local function begin(params)
 		--: is(params, Fields)
@@ -419,27 +419,27 @@ function M.serve(tools, helper, folder, options)
 			if not can_watch or not own then return end
 			-- Folders, too: one that is removed or renamed takes its files with it.
 			local watchers = list({ object({ globPattern = "**/*" }) })
-			own.ask("client/registerCapability", { registrations = list({ object({ id = "files", method = "workspace/didChangeWatchedFiles", registerOptions = object({ watchers = watchers }) }) }) }, function() end)
+			own.call("client/registerCapability", { registrations = list({ object({ id = "files", method = "workspace/didChangeWatchedFiles", registerOptions = object({ watchers = watchers }) }) }) }, function() end)
 		end }
 	--: is(NOTES, Map(String, Function({ Fields }, {})))
 
-	local own_peer = rpc.peer(function(message) options.send_bytes(lsp_texts.frame(message)) end, function(method, params)
+	local own_peer = rpc.create_peer(function(message) options.send_bytes(lsp_texts.frame(message)) end, function(method, params)
 		if method == "exit" then return finish(state == "done", nil) end
 		local heard = NOTES[method]
 		if state == "ready" and heard then heard(params) end
 	end, function() return nil end, function(question)
 		if state == "new" and question.method == "initialize" then
-			question.respond(begin(question.params))
+			question.send_result(begin(question.params))
 			return true
 		elseif state == "new" then
-			question.fail_with(NOT_READY, "initialize comes first")
+			question.send_error(NOT_READY, "initialize comes first")
 			return true
 		elseif state ~= "ready" or question.method == "initialize" then
-			question.fail_with(INVALID_REQUEST, state == "ready" and "it was initialized before" or "it was shut down")
+			question.send_error(INVALID_REQUEST, state == "ready" and "it was initialized before" or "it was shut down")
 			return true
 		elseif question.method == "shutdown" then
 			state = "done"
-			question.respond(NULL)
+			question.send_result(NULL)
 			return true
 		end
 		local answer = QUESTIONS[question.method]

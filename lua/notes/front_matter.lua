@@ -53,7 +53,7 @@ local function find(content)
 				local _, last = inner:find("\n", math.max(entry.full_end_byte, 1), true)
 				if inner:sub(entry.full_end_byte, entry.full_end_byte) == "\n" then last = entry.full_end_byte end
 				local value = nil --: is(value, Optional(json.Json))
-				if is_sound(one) then value = values.value(one) end
+				if is_sound(one) then value = values.json_from_node(one) end
 				entries[#entries + 1] = { name = name, from_byte = inner_from + entry.start_byte, to_byte = inner_from - 1 + (last or #inner), value = value }
 			end
 			return { entries = entries, inner_from = inner_from, inner_to = at, body_from = next_at - 1, ends = ends }
