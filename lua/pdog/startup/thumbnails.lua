@@ -37,10 +37,10 @@ return function(o)
 		--: returns(Optional(raster.Image))
 		local picture = small.picture
 		if not picture then return nil end
-		local px, count = picture.px, picture.w * picture.h
+		local px, count = picture.pixels, picture.width * picture.height
 		local own = o.sys.memory.UInt32s(count)
 		for i = 0, count - 1 do own:set(i, px:get(i)) end
-		return { px = own, w = picture.w, h = picture.h }
+		return { pixels = own, width = picture.width, height = picture.height }
 	end
 	local function around(at, small)
 		--: is(at, String); is(small, Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {}))

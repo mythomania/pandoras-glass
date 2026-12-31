@@ -40,25 +40,25 @@ end
 local function without_marks(memory, image)
 	--: is(memory, memories.Memory); is(image, paints.Image)
 	--: returns(paints.Image)
-	local w, h = image.w - 2, image.h - 2
+	local w, h = image.width - 2, image.height - 2
 	local px = memory.UInt32s(w * h)
-	for y = 0, h - 1 do for x = 0, w - 1 do px:set(y * w + x, image.px:get((y + 1) * image.w + x + 1)) end end
-	return { px = px, w = w, h = h }
+	for y = 0, h - 1 do for x = 0, w - 1 do px:set(y * w + x, image.pixels:get((y + 1) * image.width + x + 1)) end end
+	return { pixels = px, width = w, height = h }
 end
 
 local function mirrored(memory, image)
 	--: is(memory, memories.Memory); is(image, paints.Image)
 	--: returns(paints.Image)
-	local w, h = image.w * 2, image.h * 2
+	local w, h = image.width * 2, image.height * 2
 	local px = memory.UInt32s(w * h)
-	for y = 0, image.h - 1 do
-		for x = 0, image.w - 1 do
-			local one = image.px:get(y * image.w + x)
+	for y = 0, image.height - 1 do
+		for x = 0, image.width - 1 do
+			local one = image.pixels:get(y * image.width + x)
 			px:set(y * w + x, one) px:set(y * w + w - 1 - x, one)
 			px:set((h - 1 - y) * w + x, one) px:set((h - 1 - y) * w + w - 1 - x, one)
 		end
 	end
-	return { px = px, w = w, h = h }
+	return { pixels = px, width = w, height = h }
 end
 
 function M.new(picture, wanted)
@@ -99,16 +99,16 @@ function M.new(picture, wanted)
 			end
 			local now = got --: is(now, paints.Image)
 			if over then
-				local drawn, px = over(part), memory.UInt32s(got.w * got.h)
-				for i = 0, got.w * got.h - 1 do
+				local drawn, px = over(part), memory.UInt32s(got.width * got.height)
+				for i = 0, got.width * got.height - 1 do
 					local one = drawn:get(i)
-					px:set(i, one < 2 ^ 24 and got.px:get(i) or mix(got.px:get(i), one))
+					px:set(i, one < 2 ^ 24 and got.pixels:get(i) or mix(got.pixels:get(i), one))
 				end
-				now = { px = px, w = got.w, h = got.h }
+				now = { pixels = px, width = got.width, height = got.height }
 			end
 			if wanted.is_named_nine then
 				local marked = now
-				local insets = nine_patch.insets(function(x, y) return marked.px:get(y * marked.w + x) == 0xff000000 end, marked.w, marked.h)
+				local insets = nine_patch.insets(function(x, y) return marked.pixels:get(y * marked.width + x) == 0xff000000 end, marked.width, marked.height)
 				if insets then
 					now = without_marks(memory, marked)
 					own.insets, own.width, own.height = insets, part.width - 2, part.height - 2

@@ -66,8 +66,8 @@ function M.wrap_with_cache(looks, path, small)
 					if not look and was_read then return keep(nil, nil, function() told(nil) end) end
 					if not image then return told(look) end
 					-- It wasn't made smaller, so making it again costs no more than reading what would be kept.
-					if image.w < found.side and image.h < found.side then
-						if image.w <= side and image.h <= side then return told(look) end
+					if image.width < found.side and image.height < found.side then
+						if image.width <= side and image.height <= side then return told(look) end
 						return small(begins, read, side, told)
 					end
 					keep(image, look and look.image_info, function(bytes)

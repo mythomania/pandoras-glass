@@ -45,17 +45,17 @@ local PIECE = 4 * 1024 * 1024
 local function plain(memory, image)
 	--: is(memory, memories.Memory); is(image, raster.Image)
 	--: returns(raster.Image)
-	local count = image.w * image.h
+	local count = image.width * image.height
 	local out = memory.UInt32s(count)
 	local bytes = out:bytes()
-	out:copy(0, image.px, 0, count)
+	out:copy(0, image.pixels, 0, count)
 	for at = 0, 4 * count - 4, 4 do
 		local alpha = bytes:get(at + 3)
 		if alpha ~= 255 and alpha ~= 0 then
 			for part = at, at + 2 do bytes:set(part, min(255, floor(bytes:get(part) * 255 / alpha + 0.5))) end
 		end
 	end
-	return { px = out, w = image.w, h = image.h }
+	return { pixels = out, width = image.width, height = image.height }
 end
 
 -- The angle from the bottom to the top of what a camera of the file sees, and half of the height that an orthographic

@@ -88,12 +88,12 @@ end
 local opened = changes.new()
 
 -- What stands for any picture that a page names: only its size matters here.
-local CAT = { px = support.memory.UInt32s(40 * 24), w = 40, h = 24 }
+local CAT = { pixels = support.memory.UInt32s(40 * 24), width = 40, height = 24 }
 --: is(CAT, paints.Image)
-for y = 0, CAT.h - 1 do
-	for x = 0, CAT.w - 1 do
+for y = 0, CAT.height - 1 do
+	for x = 0, CAT.width - 1 do
 		local side = (x < 8 or x >= 32 or y < 6 or y >= 18) and 0x203080 or x + y < 32 and 0xe0b040 or 0x40a070
-		CAT.px:set(y * CAT.w + x, 0xff000000 + side)
+		CAT.pixels:set(y * CAT.width + x, 0xff000000 + side)
 	end
 end
 -- A BMP file, 24 bits for a pixel, the lowest line first.
@@ -122,7 +122,7 @@ local function bmp_of(px, w, h, stride)
 	end
 	return table.concat(out)
 end
-local function cat() return { address = "cat.bmp", w = CAT.w, h = CAT.h } end
+local function cat() return { address = "cat.bmp", w = CAT.width, h = CAT.height } end
 --: is(cat, filling_css.Pictures)
 
 -- In the window ----------------------------------------------------------------------------------
@@ -422,8 +422,8 @@ local function compare_pixels(surface, file, some)
 	--: returns(Optional(String))
 	local image, why = support.png.decode(file)
 	if not image then return "the picture can't be read: " .. (why or "") end
-	if image.w ~= surface.w or image.h ~= surface.h then return ("the picture is %d by %d"):format(image.w, image.h) end
-	local w, h, a, b, stride = image.w, image.h, surface.px, image.px, surface.stride
+	if image.width ~= surface.w or image.height ~= surface.h then return ("the picture is %d by %d"):format(image.width, image.height) end
+	local w, h, a, b, stride = image.width, image.height, surface.px, image.pixels, surface.stride
 	local function near(p, q)
 		--: is(p, Number)
 		--: is(q, Number)
@@ -657,7 +657,7 @@ local function check(kind, cases, scale)
 		directory.write("text", tostring(16 * (scale or 1)))
 		directory.write("weights.css", WEIGHTS)
 		directory.write("weights.ttf", assert(support.read(support.WEIGHTS)))
-		directory.write("cat.bmp", bmp_of(CAT.px, CAT.w, CAT.h, CAT.w))
+		directory.write("cat.bmp", bmp_of(CAT.pixels, CAT.width, CAT.height, CAT.width))
 		for _, case in ipairs(cases) do
 			for _, rtl in ipairs({ false, true }) do
 				n = n + 1

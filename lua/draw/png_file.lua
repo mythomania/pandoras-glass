@@ -54,7 +54,7 @@ return function(memory)
 		--: is(image, raster.Image)
 		--: is(pause, Optional(Function({}, {})))
 		--: is(texts, Optional(List(String)))
-		local px, w, h, is_opaque, is_straight = image.px, image.w, image.h, true, more ~= nil and more.is_straight == true
+		local px, w, h, is_opaque, is_straight = image.pixels, image.width, image.height, true, more ~= nil and more.is_straight == true
 		for i = 0, w * h - 1 do
 			if rshift(px:get(i), 24) ~= 255 then
 				is_opaque = false

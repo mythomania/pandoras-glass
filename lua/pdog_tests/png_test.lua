@@ -71,7 +71,7 @@ end
 local function px_crc(img)
 	--: is(img, raster.Image)
 	--: returns(Number)
-	return zlib.crc32(0, img.px:bytes():text(0, img.w * img.h * 4))
+	return zlib.crc32(0, img.pixels:bytes():text(0, img.width * img.height * 4))
 end
 
 --: PngCase = { name = String, w = Number, h = Number, png = String, px = Optional(List(Number)), crc = Optional(Number) }
@@ -662,10 +662,10 @@ function T.reference_images()
 	for _, c in ipairs(CASES) do
 		local img, err = png.decode(fromhex(c.png))
 		assert(img, c.name .. ": " .. tostring(err))
-		assert(img.w == c.w and img.h == c.h, c.name .. ": size")
+		assert(img.width == c.w and img.height == c.h, c.name .. ": size")
 		if c.px then
 			for i, expected in ipairs(c.px) do
-				local got = img.px:get(i - 1)
+				local got = img.pixels:get(i - 1)
 				assert(got == expected, ("%s: pixel %d is %08x, expected %08x"):format(c.name, i - 1, got, expected))
 			end
 		else
@@ -687,7 +687,7 @@ function T.premultiply_rounding()
 		for a = 0, 255 do
 			local v = a == 0 and 0 or floor(g * a / 255 + 0.5)
 			local want = a * 0x1000000 + v * 0x10101
-			assert(img.px:get(g * 256 + a) == want, ("g %d a %d: %08x"):format(g, a, img.px:get(g * 256 + a)))
+			assert(img.pixels:get(g * 256 + a) == want, ("g %d a %d: %08x"):format(g, a, img.pixels:get(g * 256 + a)))
 		end
 	end
 end
@@ -703,7 +703,7 @@ function T.sixteen_bit_rounding()
 	local img = decoded(file(ihdr(256, 256, 16, 0), chunk("IDAT", stored(table.concat(rows)))))
 	for v = 0, 65535 do
 		local want = 0xff000000 + floor(v / 257 + 0.5) * 0x10101
-		assert(img.px:get(v) == want, ("%d: %08x"):format(v, img.px:get(v)))
+		assert(img.pixels:get(v) == want, ("%d: %08x"):format(v, img.pixels:get(v)))
 	end
 end
 
@@ -711,7 +711,7 @@ function T.chunks_split_and_ancillary_skipped()
 	local z = stored("\0\1\2\3\4\5\6\7\8\0\10\20\30\255\40\50\60\255")
 	local img = decoded(file(ihdr(2, 2, 8, 6), chunk("abCD", "x"),
 		chunk("IDAT", z:sub(1, 5)), chunk("IDAT", ""), chunk("IDAT", z:sub(6))))
-	assert(img.px:get(3) == 0xff28323c, ("%08x"):format(img.px:get(3)))
+	assert(img.pixels:get(3) == 0xff28323c, ("%08x"):format(img.pixels:get(3)))
 end
 
 function T.refuses_bad_files()

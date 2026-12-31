@@ -220,7 +220,7 @@ function M.for_screen(memory, image)
 		local share = opacity / (257 * 65535)
 		px:set(i, floor(opacity / 257 + 0.5) * 2 ^ 24 + floor(values:get(i * 4) * share + 0.5) * 65536 + floor(values:get(i * 4 + 1) * share + 0.5) * 256 + floor(values:get(i * 4 + 2) * share + 0.5))
 	end
-	return { px = px, w = width, h = height }
+	return { pixels = px, width = width, height = height }
 end
 
 function M.of_screen(memory, picture, left_px, top_px)
@@ -228,10 +228,10 @@ function M.of_screen(memory, picture, left_px, top_px)
 	--: is(picture, raster.Image)
 	--: is(left_px, Number); is(top_px, Number)
 	--: returns(Image)
-	local image = M.new(memory, { left_px = left_px, top_px = top_px, width_px = picture.w, height_px = picture.h })
+	local image = M.new(memory, { left_px = left_px, top_px = top_px, width_px = picture.width, height_px = picture.height })
 	local values = image.values
-	for i = 0, picture.w * picture.h - 1 do
-		local v = picture.px:get(i)
+	for i = 0, picture.width * picture.height - 1 do
+		local v = picture.pixels:get(i)
 		local opacity = floor(v / 2 ^ 24)
 		if opacity > 0 then
 			local share = 65535 / opacity

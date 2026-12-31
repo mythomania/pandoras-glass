@@ -296,7 +296,7 @@ local function lay(self)
 		--: is(element, Element)
 		local image = image_of(self, element)
 		if not image then return nil end
-		local size = { image.w, image.h }
+		local size = { image.width, image.height }
 		--: is(size, laid.Two)
 		return size
 	end })

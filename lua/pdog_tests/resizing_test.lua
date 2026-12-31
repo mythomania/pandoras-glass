@@ -124,7 +124,7 @@ local function resized(bytes, dimensions, format, more)
 	return image, new, again
 end
 local function near(image, x, y, wanted, most)
-	local v = image.px:get(y * image.w + x)
+	local v = image.pixels:get(y * image.width + x)
 	local got = { math.floor(v / 2 ^ 24), math.floor(v / 65536) % 256, math.floor(v / 256) % 256, v % 256 }
 	for i = 1, 4 do if math.abs(got[i] - wanted[i]) > most then error(("%d, %d: %s, not %s"):format(x, y, table.concat(got, " "), table.concat(wanted, " ")), 2) end end
 end
@@ -135,18 +135,18 @@ function T.a_jpeg_smaller_larger_cut_and_with_a_border()
 	local four = test_file("four.jpg")
 	for _, format in ipairs({ "jpeg", "png" }) do
 		local image = resized(four, { width_limits = exactly(24) }, format)
-		eq(image.w .. "x" .. image.h, "24x16")
+		eq(image.width .. "x" .. image.height, "24x16")
 		near(image, 5, 3, R, 12) near(image, 18, 3, G, 12) near(image, 5, 12, B, 12) near(image, 18, 12, W, 12)
 		image = resized(four, { scale_percent = 400 }, format)
-		eq(image.w .. "x" .. image.h, "192x128")
+		eq(image.width .. "x" .. image.height, "192x128")
 		near(image, 40, 30, R, 12) near(image, 150, 30, G, 12) near(image, 40, 100, B, 12) near(image, 150, 100, W, 12)
 		image = resized(four, { width_limits = exactly(20), height_limits = exactly(40), when_misfit = "border" }, format)
-		eq(image.w .. "x" .. image.h, "20x40")
+		eq(image.width .. "x" .. image.height, "20x40")
 		near(image, 10, 3, { 255, 255, 255, 255 }, 6) near(image, 10, 37, { 255, 255, 255, 255 }, 6)
 		near(image, 4, 16, R, 14) near(image, 15, 24, W, 14)
 		-- 60 x 40 of which 20 columns in the middle stay.
 		image = resized(four, { width_limits = exactly(20), height_limits = exactly(40), when_misfit = "cut" }, format)
-		eq(image.w .. "x" .. image.h, "20x40")
+		eq(image.width .. "x" .. image.height, "20x40")
 		near(image, 2, 5, R, 14) near(image, 17, 5, G, 14) near(image, 2, 34, B, 14)
 	end
 end
@@ -161,7 +161,7 @@ end
 local function png_of(w, h, color)
 	local px = memory.UInt32s(w * h)
 	for y = 0, h - 1 do for x = 0, w - 1 do px:set(y * w + x, color(x, y)) end end
-	return png_files(memory)({ px = px, w = w, h = h }, nil, nil, { chunks = {}, is_straight = true })
+	return png_files(memory)({ pixels = px, width = w, height = h }, nil, nil, { chunks = {}, is_straight = true })
 end
 
 -- What is hidden under transparent pixels must not appear at the edges.
@@ -169,7 +169,7 @@ function T.hidden_colors_stay_hidden()
 	local image = resized(png_of(64, 64, function(x) return x < 33 and 0xffffffff or 0x00000000 end), { width_limits = exactly(20) }, "png")
 	local has_edge = false
 	for i = 0, 399 do
-		local v = image.px:get(i)
+		local v = image.pixels:get(i)
 		local alpha = math.floor(v / 2 ^ 24)
 		if alpha > 0 then eq(v % 2 ^ 24, 0xffffff) end
 		has_edge = has_edge or alpha > 0 and alpha < 255
@@ -180,7 +180,7 @@ end
 function T.a_plain_color_stays_exactly()
 	for _, percent in ipairs({ 17, 50, 133, 730 }) do
 		local image = resized(png_of(30, 20, function() return 0xff3399cc end), { scale_percent = percent }, "png")
-		for i = 0, image.w * image.h - 1 do eq(image.px:get(i), 0xff3399cc) end
+		for i = 0, image.width * image.height - 1 do eq(image.pixels:get(i), 0xff3399cc) end
 	end
 end
 
@@ -190,7 +190,7 @@ function T.what_is_drawn_over_it_is_resized_with_it()
 		for y = 0, area.height - 1 do for x = 0, area.width - 1 do px:set(y * area.width + x, x + area.x < 20 and 0xffff0000 or 0) end end
 		return px
 	end })
-	eq(image.w, 20)
+	eq(image.width, 20)
 	near(image, 4, 10, { 255, 255, 0, 0 }, 1)
 	near(image, 15, 10, { 255, 0, 0, 0 }, 1)
 end

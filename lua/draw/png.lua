@@ -386,7 +386,7 @@ return function(new, zlib)
 				at = at + pass.row_bytes + 1
 			end
 		end
-		return { w = header.w, h = header.h, px = out }
+		return { width = header.w, height = header.h, pixels = out }
 	end
 
 	return M

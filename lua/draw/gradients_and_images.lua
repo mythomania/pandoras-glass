@@ -45,7 +45,7 @@ local floor, ceil, min, max, sqrt, atan2, abs, pi = math.floor, math.ceil, math.
 
 --: local Affine = harfbuzz.Affine
 --: local Pixels = memories.UInt32s
---: Image = { px = Pixels, w = Number, h = Number }
+--: Image = { pixels = Pixels, width = Number, height = Number }
 --: ColorStops = List({ Number, Number })
 --: Linear = { discriminator = "linear", x0 = Number, y0 = Number, x1 = Number, y1 = Number, color_stops = ColorStops, is_repeating = Optional(Boolean) }
 --: Radial = { discriminator = "radial", x = Number, y = Number, rx = Number, ry = Number, color_stops = ColorStops, is_repeating = Optional(Boolean) }
@@ -264,15 +264,15 @@ local function resized(memory, image, across, w, down, h)
 	--: is(w, Number); is(h, Number)
 	--: returns(Image)
 	-- First horizontally, then vertically.
-	local wide, src = memory.Floats(4 * w * image.h), image.px
+	local wide, src = memory.Floats(4 * w * image.height), image.pixels
 	for _, c in ipairs(across) do
 		local step = (c.p1 - c.p0) / (c.u1 - c.u0)
 		for k = 0, c.u1 - c.u0 - 1 do
 			local from, to = c.p0 + k * step, c.p0 + (k + 1) * step
-			for y = 0, image.h - 1 do
+			for y = 0, image.height - 1 do
 				local a, r, g, b = 0, 0, 0, 0
-				for x = floor(from), min(image.w, ceil(to - 1e-9)) - 1 do
-					local part, p = (min(x + 1, to) - max(x, from)) / step, src:get(y * image.w + x)
+				for x = floor(from), min(image.width, ceil(to - 1e-9)) - 1 do
+					local part, p = (min(x + 1, to) - max(x, from)) / step, src:get(y * image.width + x)
 					a, r = a + rshift(p, 24) * part, r + band(rshift(p, 16), 255) * part
 					g, b = g + band(rshift(p, 8), 255) * part, b + band(p, 255) * part
 				end
@@ -288,7 +288,7 @@ local function resized(memory, image, across, w, down, h)
 			local from, to = c.p0 + k * step, c.p0 + (k + 1) * step
 			for x = 0, w - 1 do
 				local a, r, g, b = 0, 0, 0, 0
-				for y = floor(from), min(image.h, ceil(to - 1e-9)) - 1 do
+				for y = floor(from), min(image.height, ceil(to - 1e-9)) - 1 do
 					local part, o = (min(y + 1, to) - max(y, from)) / step, 4 * (y * w + x)
 					r, g = r + wide:get(o) * part, g + wide:get(o + 1) * part
 					b, a = b + wide:get(o + 2) * part, a + wide:get(o + 3) * part
@@ -297,7 +297,7 @@ local function resized(memory, image, across, w, down, h)
 			end
 		end
 	end
-	return { px = px, w = w, h = h }
+	return { pixels = px, width = w, height = h }
 end
 
 -- The number of sizes that are cached per image.
@@ -383,7 +383,7 @@ function StraightRows:row(y, out, x0, x1)
 	--: is(out, Pixels)
 	--: returns()
 	local by, image, left, right, part = self.by, self.image, self.left, self.right, self.part
-	local px, w, base = image.px, image.w, self.x0
+	local px, w, base = image.pixels, image.width, self.x0
 	local i, j, fv = find(self.down, by.d * (y + 0.5) + by.f, self.again)
 	local o, q = i * w, j * w
 	if fv == 0 and self.sharp then
@@ -405,12 +405,12 @@ function BentRows:row(y, out, x0, x1)
 	--: is(out, Pixels)
 	--: returns()
 	local by, image, across, down, again = self.by, self.image, self.across, self.down, self.again
-	local px, w = image.px, image.w
+	local px, w = image.pixels, image.width
 	local u, v = by.a * 0.5 + by.c * (y + 0.5) + by.e, by.b * 0.5 + by.d * (y + 0.5) + by.f
 	local p, q = across[1], down[1]
 	if p and q and #across == 1 and #down == 1 then
 		-- The same as find, for the whole image.
-		local du, dv, h = p.u1 / (p.p1 - p.p0), q.u1 / (q.p1 - q.p0), image.h
+		local du, dv, h = p.u1 / (p.p1 - p.p0), q.u1 / (q.p1 - q.p0), image.height
 		u, v = (u - p.p0) * du - 0.5, (v - q.p0) * dv - 0.5
 		du, dv = by.a * du, by.b * dv
 		for x = x0, x1 - 1 do
@@ -449,8 +449,8 @@ function Paints:laid(p, by)
 	local whole = top + right + bottom + left == 0
 	local across_by = p.tiled and not whole and (top > 0 and wt / top or bottom > 0 and wb / bottom or 1) or nil
 	local down_by = p.tiled and not whole and (left > 0 and wl / left or right > 0 and wr / right or 1) or nil
-	local across = pieces_of(p.x, p.w, image.w, left, right, wl, wr, across_by)
-	local down = pieces_of(p.y, p.h, image.h, top, bottom, wt, wb, down_by)
+	local across = pieces_of(p.x, p.w, image.width, left, right, wl, wr, across_by)
+	local down = pieces_of(p.y, p.h, image.height, top, bottom, wt, wb, down_by)
 	-- by maps from the device to the picture, so the lengths of its columns are the size of a device pixel.
 	local det = abs(by.a * by.d - by.b * by.c)
 	local cells, fewer, w = shrunk(across, sqrt(by.c * by.c + by.d * by.d) / det)
@@ -538,7 +538,7 @@ function Paints:converted(p, by, where)
 	--: returns(Optional(scaled.Whole))
 	local whole = of_planes(p, by, where, function(w, h)
 		local known = self.films[p.planes]
-		if known and known.w == w and known.h == h then return known end
+		if known and known.width == w and known.height == h then return known end
 		local image = planes.image(self.memory, p.planes, w, h)
 		self.films[p.planes] = image
 		return image
@@ -582,7 +582,7 @@ function Paints:plan(p, by, where)
 		if not t then return nil end
 		return { discriminator = "conic", t = t, by = { a = by.a, b = by.b, c = by.c, d = by.d, e = by.e - p.x, f = by.f - p.y }, angle = p.angle }
 	else
-		if p.w <= 0 or p.h <= 0 or p.image.w <= 0 or p.image.h <= 0 then return nil end
+		if p.w <= 0 or p.h <= 0 or p.image.width <= 0 or p.image.height <= 0 then return nil end
 		return self:laid(p, by)
 	end
 end

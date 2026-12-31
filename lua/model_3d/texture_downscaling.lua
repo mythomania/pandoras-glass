@@ -15,13 +15,13 @@ local floor, max = math.floor, math.max
 function M.halve(memory, image)
 	--: is(memory, memories.Memory); is(image, raster.Image)
 	--: returns(raster.Image)
-	local w, h = max(1, floor(image.w / 2)), max(1, floor(image.h / 2))
+	local w, h = max(1, floor(image.width / 2)), max(1, floor(image.height / 2))
 	local out = memory.UInt32s(w * h)
-	local from, to = image.px:bytes(), out:bytes()
-	local right, below = image.w > 1 and 4 or 0, image.h > 1 and 4 * image.w or 0
+	local from, to = image.pixels:bytes(), out:bytes()
+	local right, below = image.width > 1 and 4 or 0, image.height > 1 and 4 * image.width or 0
 	for y = 0, h - 1 do
 		for x = 0, w - 1 do
-			local at, into = 4 * (2 * y * image.w + 2 * x), 4 * (y * w + x)
+			local at, into = 4 * (2 * y * image.width + 2 * x), 4 * (y * w + x)
 			local a1, a2, a3, a4 = from:get(at + 3), from:get(at + right + 3), from:get(at + below + 3), from:get(at + below + right + 3)
 			local alpha = a1 + a2 + a3 + a4
 			for part = 0, 2 do
@@ -32,13 +32,13 @@ function M.halve(memory, image)
 			to:set(into + 3, floor(alpha / 4 + 0.5))
 		end
 	end
-	return { px = out, w = w, h = h }
+	return { pixels = out, width = w, height = h }
 end
 
 function M.fit(memory, image, side)
 	--: is(memory, memories.Memory); is(image, raster.Image); is(side, Number)
 	--: returns(raster.Image)
-	while (image.w > side or image.h > side) and (image.w > 1 or image.h > 1) do image = M.halve(memory, image) end
+	while (image.width > side or image.height > side) and (image.width > 1 or image.height > 1) do image = M.halve(memory, image) end
 	return image
 end
 

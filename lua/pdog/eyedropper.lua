@@ -252,11 +252,11 @@ local function over_screens(o, standing, pictures, done)
 					local pixel, seen = mine or none, nil --: is(seen, Optional(Read))
 					if mine then seen = { color = plain(mine(0, 0)), is_mixed = false } end
 					if picture then
-						local by_x, by_y = picture.w / win.w, picture.h / win.h
+						local by_x, by_y = picture.width / win.w, picture.height / win.h
 						local at_x, at_y = floor(x * by_x), floor(y * by_y)
 						pixel = function(i, j)
 							local u, v = at_x + i, at_y + j
-							return u >= 0 and v >= 0 and u < picture.w and v < picture.h and picture.px:get(v * picture.w + u) or 0
+							return u >= 0 and v >= 0 and u < picture.width and v < picture.height and picture.pixels:get(v * picture.width + u) or 0
 						end
 						seen = seen or { color = pixel(0, 0), is_mixed = true }
 					end

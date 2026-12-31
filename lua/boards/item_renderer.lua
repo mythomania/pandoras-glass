@@ -299,8 +299,8 @@ local ALL = { x = 0, y = 0, w = 1, h = 1 } --: is(ALL, Part)
 local function fitted(image, box)
 	--: is(image, paints.Image); is(box, Box)
 	--: returns(Box)
-	local by = min(box.w / max(1, image.w), box.h / max(1, image.h))
-	local w, h = image.w * by, image.h * by
+	local by = min(box.w / max(1, image.width), box.h / max(1, image.height))
+	local w, h = image.width * by, image.height * by
 	return { x = box.x + (box.w - w) / 2, y = box.y + (box.h - h) / 2, w = w, h = h }
 end
 

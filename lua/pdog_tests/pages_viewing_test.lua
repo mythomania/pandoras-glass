@@ -263,7 +263,7 @@ function CHECKS.with_an_engine(world, source, eq)
 	local size = opened.size
 	local px = support.memory.UInt32s(size.w * size.h)
 	for i = 0, size.w * size.h - 1 do px:set(i, 0xFF00FF00) end
-	hearing.drew({ px = px, w = size.w, h = size.h })
+	hearing.drew({ pixels = px, width = size.w, height = size.h })
 	done({ discriminator = "done", value = view })
 	own.trial:settle()
 	eq(pixels(own)[1000], 0xFF00FF00, "its picture")

@@ -126,7 +126,7 @@ xkb_keymap {
 function T.a_wheel_with_ctrl_and_shift()
 	--: returns()
 	local comp = support.compositor.new({ globals = { wl_seat = 8 } })
-	local kept, picture = keeping.new(nil), { px = support.memory.UInt32s(1), w = 1, h = 1 }
+	local kept, picture = keeping.new(nil), { pixels = support.memory.UInt32s(1), width = 1, height = 1 }
 	--: is(picture, paints.Image)
 	local plane = kept:plane("map")
 	local model = { area = function() return "" end, give = function() end, list = plane_page.list(kept), plane = plane, turned = function() return 0 end, turn = function() end, w = 1200, h = 1800 }
@@ -226,7 +226,7 @@ function T.who_has_the_focus_when_a_window_opens()
 		local model = { area = function() return "" end, give = function() end, list = list, plane = plane, turned = function() return 0 end, turn = function() end, w = 1200, h = 1800 }
 		--: is(model, plane_page.Model)
 		prepare(kept, plane)
-		local picture = { px = support.memory.UInt32s(1), w = 1, h = 1 }
+		local picture = { pixels = support.memory.UInt32s(1), width = 1, height = 1 }
 		--: is(picture, paints.Image)
 		local person = persons.new(support.style(16).fonts, 1, false)
 		local t = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, w = 700, h = 700, clock = clock, opens = opens,

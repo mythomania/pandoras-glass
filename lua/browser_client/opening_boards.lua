@@ -117,7 +117,7 @@ return function(o)
 				if not address then return skip(nil) end
 				o.image_of(address, function(image)
 					if not image then return skip("Can't paste “" .. name .. "”: unknown format.") end
-					add(name, nil, address, image.w, image.h)
+					add(name, nil, address, image.width, image.height)
 					o.let_go(image)
 					go(i + 1)
 				end)

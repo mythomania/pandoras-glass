@@ -447,7 +447,7 @@ local function draw_bent_line(on, glyphs, line, size, x, y, place, usual, colors
 					if m.px and m.w > 0 and m.h > 0 then
 						local image = pictures[m]
 						if not image then
-							local new = { px = m.px, w = m.w, h = m.h }
+							local new = { pixels = m.px, width = m.w, height = m.h }
 							--: is(new, paints.Image)
 							image = new
 							pictures[m] = new
@@ -718,7 +718,7 @@ local function draw_op(on, op, place, ox, oy, scale, glyphs, depth)
 	elseif op.discriminator == "text" or op.discriminator == "line" then
 		draw_text(on, glyphs, op, ox + op.x, oy + op.y, scale)
 	elseif op.discriminator == "image" then
-		on:image(op.image.px, op.image.w, op.image.h, round((ox + op.x) * scale), round((oy + op.y) * scale), op.is_opaque)
+		on:image(op.image.pixels, op.image.width, op.image.height, round((ox + op.x) * scale), round((oy + op.y) * scale), op.is_opaque)
 	elseif op.discriminator == "shape" then
 		shapes.draw(on, op.shape, op.paint, place or shapes.placement_from_origin_and_scale(ox, oy, scale))
 	elseif op.discriminator == "bent" then
@@ -802,7 +802,7 @@ local function overwritten(own, ox, oy, scale, a, b, c, d)
 	for _, op in ipairs(own.ops) do
 		if op.discriminator == "image" then
 			local x, y = round((ox + op.x) * scale), round((oy + op.y) * scale)
-			if op.is_opaque and x <= a and x + op.image.w >= c then found(y, y + op.image.h) end
+			if op.is_opaque and x <= a and x + op.image.width >= c then found(y, y + op.image.height) end
 		elseif op.discriminator == "group" and not op.map and not op.movable and op.solid >= 1 and op.blend == "normal" then
 			local x, y, cut, top, bottom = ox + op.x, oy + op.y, op.clip_shape, b, d
 			if cut then

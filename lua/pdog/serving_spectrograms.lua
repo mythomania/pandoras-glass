@@ -110,7 +110,7 @@ function M.new(o)
 				if is_over then return end
 				there.used_ms = now_ms()
 				if not image then return told(results.failed(trouble or "the audio can't be read")) end
-				local pixels = { px = image.px, w = image.w, h = image.h } --: is(pixels, raster.Image)
+				local pixels = { pixels = image.pixels, width = image.width, height = image.height } --: is(pixels, raster.Image)
 				local writing = o.written.write(pixels, told)
 				stop = writing.cancel
 			end)

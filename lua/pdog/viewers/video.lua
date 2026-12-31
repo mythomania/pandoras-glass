@@ -273,7 +273,7 @@ return function(o)
 					if new and new ~= picture then
 						picture, image = new, new
 						local degrees = own.pictures and own.pictures.rotation_degrees_clockwise or 0
-						if degrees ~= 0 and not new.planes then image = turned(function(count) return own:room(count) end, new, degrees) own:give(new.px) end
+						if degrees ~= 0 and not new.planes then image = turned(function(count) return own:room(count) end, new, degrees) own:give(new.pixels) end
 					end
 					lines = new_lines
 					seen_changes:record_change("")
@@ -404,10 +404,10 @@ return function(o)
 				if planes then
 					list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "planes", planes = planes, next_planes = coming and coming.planes, x = 0, y = 0, w = w, h = h })
 				elseif one then
-					if one.w == floor(w * scale + 0.5) and one.h == floor(h * scale + 0.5) then list:image(one, 0, 0, w, h, picture ~= nil and not picture.has_alpha)
+					if one.width == floor(w * scale + 0.5) and one.height == floor(h * scale + 0.5) then list:image(one, 0, 0, w, h, picture ~= nil and not picture.has_alpha)
 					else list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "picture", image = one, x = 0, y = 0, w = w, h = h }) end
 				end
-				if one and one.px ~= drawn[#drawn] then drawn[#drawn + 1] = one.px end
+				if one and one.pixels ~= drawn[#drawn] then drawn[#drawn + 1] = one.pixels end
 				local oldest = #drawn > DRAWN and table.remove(drawn, 1)
 				if oldest and film then film:give(oldest) end
 				local own = film
@@ -809,7 +809,7 @@ return function(o)
 						elseif new.has_cover then
 							-- Its size isn't known before it's read.
 							return new:cover(function(cover)
-								if cover then image, wide, high = cover, cover.w, cover.h end
+								if cover then image, wide, high = cover, cover.width, cover.height end
 								begin()
 								noted:record_change("")
 								done(nil)

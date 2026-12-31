@@ -32,7 +32,7 @@ local HALVES, BITS, PAIR, SHARES = 0x400040, 7, 0xff00ff, scalings.SHARES
 --: local Pixels = memories.UInt32s
 --: local Scaling = scalings.Scaling
 --: local Taps = scalings.Taps
---: Image = { px = Pixels, w = Number, h = Number }
+--: Image = { pixels = Pixels, width = Number, height = Number }
 --: TileImage = { tile = steps.Tile, image = Image, tile_placement = steps.TilePlacement, box = steps.Box }
 -- A picture in steps, as implemented by image.tiled_image's Viewer and Stepped. is_animated: it's soon replaced by another one, so it's drawn as requested at once, or it would flicker.
 --: ImagePyramid = { is_animated = Boolean, width = Number, height = Number, last_level = Number, changes = changes.Changes, request_visible_tiles = Function({ steps.Box, Number, Number, Boolean }, { List(TileImage), Boolean }), tile = Function({ steps.Tile }, { Optional(Image) }) }
@@ -102,10 +102,10 @@ function Scaler:half(image)
 	--: returns(Image)
 	local known = self.halves[image]
 	if known then return known end
-	local w, h, from = ceil(image.w / 2), ceil(image.h / 2), image.px
-	local px, width = self.memory.UInt32s(w * h), image.w
+	local w, h, from = ceil(image.width / 2), ceil(image.height / 2), image.pixels
+	local px, width = self.memory.UInt32s(w * h), image.width
 	for y = 0, h - 1 do
-		local upper, lower = 2 * y * width, min(2 * y + 1, image.h - 1) * width
+		local upper, lower = 2 * y * width, min(2 * y + 1, image.height - 1) * width
 		for x = 0, w - 1 do
 			local i, j = 2 * x, min(2 * x + 1, width - 1)
 			local p, q, r, s = from:get(upper + i), from:get(upper + j), from:get(lower + i), from:get(lower + j)
@@ -114,7 +114,7 @@ function Scaler:half(image)
 			px:set(y * w + x, bor(band(rshift(rb, 2), 0xff00ff), lshift(band(rshift(ag, 2), 0xff00ff), 8)))
 		end
 	end
-	local new = { px = px, w = w, h = h }
+	local new = { pixels = px, width = w, height = h }
 	--: is(new, Image)
 	self.halves[image] = new
 	return new
@@ -138,7 +138,7 @@ function Scaler:with_edges(of, part, edge)
 	end
 	local known = self.edged[image]
 	if known and known.edge >= edge and band(has, bit.bnot(known.has)) == 0 then return known.image, known.edge end
-	local w, h = image.w, image.h
+	local w, h = image.width, image.height
 	local width, height = w + 2 * edge, h + 2 * edge
 	local px = self.memory.UInt32s(width * height)
 	-- Converts a coordinate outside of the tile to one in the neighbor; nil if the neighbor doesn't have it.
@@ -154,15 +154,15 @@ function Scaler:with_edges(of, part, edge)
 		local column, row = x < 0 and 0 or x >= w and 2 or 1, y < 0 and 0 or y >= h and 2 or 1
 		local one = around[row * 3 + column]
 		if one then
-			local i, j = column == 1 and x or there(x, w, one.w), row == 1 and y or there(y, h, one.h)
-			if i and j and i < one.w and j < one.h then return one.px:get(j * one.w + i) end
+			local i, j = column == 1 and x or there(x, w, one.width), row == 1 and y or there(y, h, one.height)
+			if i and j and i < one.width and j < one.height then return one.pixels:get(j * one.width + i) end
 		end
-		return image.px:get(max(0, min(h - 1, y)) * w + max(0, min(w - 1, x)))
+		return image.pixels:get(max(0, min(h - 1, y)) * w + max(0, min(w - 1, x)))
 	end
 	for y = -edge, h + edge - 1 do
 		local offset = (y + edge) * width + edge
 		if y >= 0 and y < h then
-			px:copy(offset, image.px, y * w, w)
+			px:copy(offset, image.pixels, y * w, w)
 			for x = 1, edge do
 				px:set(offset - x, pixel(-x, y))
 				px:set(offset + w - 1 + x, pixel(w - 1 + x, y))
@@ -171,7 +171,7 @@ function Scaler:with_edges(of, part, edge)
 			for x = -edge, w + edge - 1 do px:set(offset + x, pixel(x, y)) end
 		end
 	end
-	local new = { image = { px = px, w = width, h = height }, edge = edge, has = has }
+	local new = { image = { pixels = px, width = width, height = height }, edge = edge, has = has }
 	--: is(new, Edged)
 	self.edged[image] = new
 	return new.image, edge
@@ -187,7 +187,7 @@ function Scaler:plan(paint, by, where)
 	local of, image, seen = nil, nil, nil
 	--: is(of, Optional(ImagePyramid)); is(image, Optional(Image)); is(seen, Optional(steps.Box))
 	if paint.discriminator == "steps" then of, seen = paint.image_pyramid, paint.visible_source_box else image = paint.image end
-	local width, height = of and of.width or image and image.w or 0, of and of.height or image and image.h or 0
+	local width, height = of and of.width or image and image.width or 0, of and of.height or image and image.height or 0
 	if width <= 0 or height <= 0 or paint.w <= 0 or paint.h <= 0 then return nil end
 	local across, down = width / paint.w, height / paint.h
 	local map = { a = by.a * across, b = by.b * down, c = by.c * across, d = by.d * down, e = (by.e - paint.x) * across, f = (by.f - paint.y) * down }
@@ -235,7 +235,7 @@ function Scaler:plan(paint, by, where)
 		--: is(one, Image)
 		--: is(size, Number)
 		--: returns(Image, Number)
-		while least / size >= 2 * finer * 0.995 and max(one.w, one.h) > 1 do one, size = self:half(one), size * 2 end
+		while least / size >= 2 * finer * 0.995 and max(one.width, one.height) > 1 do one, size = self:half(one), size * 2 end
 		return one, size
 	end
 	if image then
@@ -321,12 +321,12 @@ local function across(one, row, left, w)
 	--: returns(Number)
 	local piece, rows = one.piece, one.rows
 	local image, taps = piece.image, piece.across
-	row = max(0, min(image.h - 1, row))
+	row = max(0, min(image.height - 1, row))
 	local slot = row % piece.down.count
 	local start = 4 * w * slot
 	if one.has[slot] == row then return start end
 	one.has[slot] = row
-	local px, weights, count, last, index, phase, base = image.px, taps.weights, taps.count, image.w - 1, one.index, one.phase, row * image.w
+	local px, weights, count, last, index, phase, base = image.pixels, taps.weights, taps.count, image.width - 1, one.index, one.phase, row * image.width
 	for x = one.from - left, one.to - left - 1 do
 		local i, f, r, g, b, a = index:get(x), phase:get(x), 0, 0, 0, 0
 		for k = 0, count - 1 do
@@ -347,12 +347,12 @@ local function across_pairs(one, shares, row, left)
 	--: returns(Number)
 	local piece = one.piece
 	local image, count = piece.image, piece.across.count
-	row = max(0, min(image.h - 1, row))
+	row = max(0, min(image.height - 1, row))
 	local slot = row % piece.down.count + 1
 	local rb, ag = shares.reds_blues[slot], shares.alphas_greens[slot]
 	if one.has[slot] == row or not rb or not ag then return slot end
 	one.has[slot] = row
-	local px, weights, index, phase, base, last, first, final = image.px, shares.across, one.index, one.phase, row * image.w, image.w - 1, one.from - left, one.to - left - 1
+	local px, weights, index, phase, base, last, first, final = image.pixels, shares.across, one.index, one.phase, row * image.width, image.width - 1, one.from - left, one.to - left - 1
 	-- Most pieces lie within their image, and are faster without limiting each index.
 	local one_end, other_end = index:get(first), index:get(final)
 	local is_within = min(one_end, other_end) >= 0 and max(one_end, other_end) + count - 1 <= last
@@ -438,7 +438,7 @@ function Lines:write(y, out, offset, from, to)
 	for _, piece in ipairs(self.pieces) do
 		if y >= piece.b and y < piece.d then
 			local image, taps, other = piece.image, piece.across, piece.down
-			local px, w, last, bottom, first, top = image.px, image.w, image.w - 1, image.h - 1, taps.first, other.first
+			local px, w, last, bottom, first, top = image.pixels, image.width, image.width - 1, image.height - 1, taps.first, other.first
 			local n, m, weights, others = taps.count, other.count, taps.weights, other.weights
 			for x = max(from, piece.a), min(to, piece.c) - 1 do
 				local p, q = by.a * (x + 0.5) + by.c * (y + 0.5) + by.e, by.b * (x + 0.5) + by.d * (y + 0.5) + by.f

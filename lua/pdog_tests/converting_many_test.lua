@@ -68,7 +68,7 @@ local function test_picture(name) return assert(files.read_file(support.root .. 
 local function small_png(value)
 	local pixels = memory.UInt32s(16)
 	for i = 0, 15 do pixels:set(i, value) end
-	return png_files(memory)({ px = pixels, w = 4, h = 4 })
+	return png_files(memory)({ pixels = pixels, width = 4, height = 4 })
 end
 local RED = 0xffff0000
 

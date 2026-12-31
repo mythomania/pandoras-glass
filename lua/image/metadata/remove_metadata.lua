@@ -76,8 +76,8 @@ return function(o)
 				picture:close()
 				if not image then return told(nil, false, FAILED .. (trouble or "")) end
 				-- Where a part of the image begins in what is hidden isn't looked for, so all of it is cleared.
-				if part then stealth.clear(image.px, image.w, image.h, 1, { text = "", is_alpha = hidden.is_alpha, bits = image.w * image.h * 3 })
-				else stealth.clear(image.px, image.w, image.h, way, hidden) end
+				if part then stealth.clear(image.pixels, image.width, image.height, 1, { text = "", is_alpha = hidden.is_alpha, bits = image.width * image.height * 3 })
+				else stealth.clear(image.pixels, image.width, image.height, way, hidden) end
 				local chunks = {} --: is(chunks, List(png_file.Chunk))
 				if read.found.format == "PNG" then
 					-- The new file has red, green and blue, for which a profile of gray doesn't count.

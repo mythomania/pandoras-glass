@@ -293,22 +293,22 @@ function Cards:put_planes(p, w, h)
 	--: is(all, Map(Number, Converted))
 	local size = w * 65536 + h
 	local known = all[size]
-	local place = known and self.pictures[known.image.px]
+	local place = known and self.pictures[known.image.pixels]
 	local is_new = not place
 	if not known or not place then
 		-- While a window is resized, each size would stay otherwise.
 		for other_size, other in pairs(all) do
-			local before = self.pictures[other.image.px]
+			local before = self.pictures[other.image.pixels]
 			local own = before and self.large[before.page.id]
 			if before and own and own.used < self.order - 1 then
 				orders.code.gone(self.before, before.page.id)
-				self.large[before.page.id], self.pictures[other.image.px], self.epoch = nil, nil, self.epoch + 1
+				self.large[before.page.id], self.pictures[other.image.pixels], self.epoch = nil, nil, self.epoch + 1
 			end
-			if not before or not self.pictures[other.image.px] then all[other_size] = nil end
+			if not before or not self.pictures[other.image.pixels] then all[other_size] = nil end
 		end
 		local page, px = self:new_page("color", w, h), self.memory.UInt32s(1)
 		local own = { px = px, used = self.order } --: is(own, Large)
-		local there, image = { page = page, x = 0, y = 0, w = w, h = h }, { px = px, w = w, h = h }
+		local there, image = { page = page, x = 0, y = 0, w = w, h = h }, { pixels = px, width = w, height = h }
 		--: is(there, Place); is(image, Image)
 		local new = { image = image, count = count } --: is(new, Converted)
 		self.large[page.id], self.pictures[px], self.counts[px] = own, there, 0
@@ -827,8 +827,8 @@ function Cards:laid(laid)
 	--: is(laid, paints.Laid)
 	--: returns(Kind, Number)
 	local by, image = laid.by, laid.image
-	local place = self:put_picture(image.px, image.w, image.h)
-	local list = { by.a, by.b, by.c, by.d, by.e, by.f, laid.again and 1 or 0, place.x, place.y, image.w }
+	local place = self:put_picture(image.pixels, image.width, image.height)
+	local list = { by.a, by.b, by.c, by.d, by.e, by.f, laid.again and 1 or 0, place.x, place.y, image.width }
 	--: is(list, List(Number))
 	for _, pieces in ipairs({ laid.across, laid.down }) do
 		list[#list + 1] = #pieces
@@ -849,7 +849,7 @@ function Target:image(px, w, h, x, y)
 	--: is(w, Number); is(h, Number); is(x, Number); is(y, Number)
 	--: returns()
 	if w <= 0 or h <= 0 or max(x, self.x0) >= min(x + w, self.x1) or max(y, self.y0) >= min(y + h, self.y1) then return end
-	local laid = { discriminator = "picture", by = { a = 1, b = 0, c = 0, d = 1, e = -x, f = -y }, image = { px = px, w = w, h = h },
+	local laid = { discriminator = "picture", by = { a = 1, b = 0, c = 0, d = 1, e = -x, f = -y }, image = { pixels = px, width = w, height = h },
 		across = { { p0 = 0, p1 = w, u0 = 0, u1 = w, times = 1 } }, down = { { p0 = 0, p1 = h, u0 = 0, u1 = h, times = 1 } }, again = false }
 	--: is(laid, paints.Laid)
 	local paint, page = self.cards:laid(laid)
@@ -902,9 +902,9 @@ function Target:scaled(source, plan)
 		self:clip(max(x0, piece.a), max(y0, piece.b), min(x1, piece.c), min(y1, piece.d))
 		if self.x0 < self.x1 and self.y0 < self.y1 then
 			local image, across, down = piece.image, piece.across, piece.down
-			local place = cards:put_picture(image.px, image.w, image.h)
+			local place = cards:put_picture(image.pixels, image.width, image.height)
 			local list = { by.a, by.b, by.c, by.d, by.e - left, by.f - top, max(-FAR, piece.x0 - left), max(-FAR, piece.y0 - top), min(FAR, piece.x1 - left), min(FAR, piece.y1 - top),
-				piece.x - left, piece.y - top, piece.size, place.x, place.y, image.w, image.h, cards:weights(across), across.count, across.first, cards:weights(down), down.count, down.first }
+				piece.x - left, piece.y - top, piece.size, place.x, place.y, image.width, image.height, cards:weights(across), across.count, across.first, cards:weights(down), down.count, down.first }
 			--: is(list, List(Number))
 			self:through(source, { kind = PAINTS.scaled, at = cards:write(list, SCALED) }, 0, 1, place.page.id, 0)
 		end
@@ -942,12 +942,12 @@ function Target:paint(source, paint, by)
 		local own = cards.paints:plan_planes(paint, by, where, function(w, h) return cards:put_planes(film, w, h) end)
 		if not own then return end
 		if own.discriminator == "scaled" then return self:scaled(source, own) end
-		local place, is = cards:put_picture(own.image.px, own.image.w, own.image.h), source.cover_shape
-		cards.next_planes, cards.next_w, cards.next_h = paint.next_planes, own.image.w, own.image.h
+		local place, is = cards:put_picture(own.image.pixels, own.image.width, own.image.height), source.cover_shape
+		cards.next_planes, cards.next_w, cards.next_h = paint.next_planes, own.image.width, own.image.height
 		if is.discriminator == "box" and not scene and has_square_corners(is.r) then
 			local box = is.at
 			if box.x0 % 1 == 0 and box.y0 % 1 == 0 and box.x1 % 1 == 0 and box.y1 % 1 == 0 then
-				return self:copied(place.page.id, own.x, own.y, max(box.x0, own.x), max(box.y0, own.y), min(box.x1, own.x + own.image.w), min(box.y1, own.y + own.image.h))
+				return self:copied(place.page.id, own.x, own.y, max(box.x0, own.x), max(box.y0, own.y), min(box.x1, own.x + own.image.width), min(box.y1, own.y + own.image.height))
 			end
 		else
 			-- Its edges are blended with what is there.

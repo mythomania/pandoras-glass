@@ -202,14 +202,14 @@ function M.new(tools, picture, part, plan)
 			picture:read(request, function(image, why)
 				if not image then return told(nil, why) end
 				length, lengths = image.length, image.lengths
-				if by == 1 then return told({ argb_pixels = image.px, deep_channels = image.rgba16_pixels }, nil) end
+				if by == 1 then return told({ argb_pixels = image.pixels, deep_channels = image.rgba16_pixels }, nil) end
 				local px = tools.pixel_memory.UInt32s(wide * high)
-				for row = 0, high - 1 do px:copy(row * wide, image.px, (row + from_y - top * by) * image.w + from_x - left * by, wide) end
+				for row = 0, high - 1 do px:copy(row * wide, image.pixels, (row + from_y - top * by) * image.width + from_x - left * by, wide) end
 				told({ argb_pixels = px, deep_channels = nil }, nil)
 			end)
 		end }, area, is_deep, function(pixels, why)
 			if not pixels then return done(nil, why) end
-			done({ px = pixels.argb_pixels, rgba16_pixels = pixels.deep_channels, w = area.width, h = area.height, number = wanted.number or 0, length = length, lengths = lengths, full_width = plan.result_width, full_height = plan.result_height, image_info = nil }, nil)
+			done({ pixels = pixels.argb_pixels, rgba16_pixels = pixels.deep_channels, width = area.width, height = area.height, number = wanted.number or 0, length = length, lengths = lengths, full_width = plan.result_width, full_height = plan.result_height, image_info = nil }, nil)
 		end)
 	end
 	return { resize_plan = plan, read_resized = read_resized }

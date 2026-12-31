@@ -111,13 +111,13 @@ function Request:cancel() self.is_cancelled = true end
 --: Pictures = { width = Number, height = Number, rate = Optional(Number), rotation_degrees_clockwise = Number, codec = String, count = Optional(Number) }
 --: Sound = { rate = Number, channels = Number, language = String, title = String, codec = String, length = Optional(Number), is_measured = Boolean }
 --: Text = { language = String, title = String, codec = String, is_text = Boolean }
---: Drawn = { px = memories.UInt32s, w = Number, h = Number, left = Number, top = Number, width_fraction = Number, height_fraction = Number }
+--: Drawn = { pixels = memories.UInt32s, width = Number, height = Number, left = Number, top = Number, width_fraction = Number, height_fraction = Number }
 --: extends(Drawn, raster.Image)
 --: Line = { start_seconds = Number, length = Optional(Number), text = String, parts = List(styled.Part), place = Number, event = String, pictures = List(Drawn) }
 --: Chapter = { start_seconds = Number, title = String }
 --: Problem = { position_seconds = Optional(Number), error_message = String }
 -- tick: `at` in the unit of the file.
---: Picture = { px = memories.UInt32s, w = Number, h = Number, at = Number, length = Optional(Number), tick = Number, has_alpha = Boolean, planes = Optional(planes.Planes) }
+--: Picture = { pixels = memories.UInt32s, width = Number, height = Number, at = Number, length = Optional(Number), tick = Number, has_alpha = Boolean, planes = Optional(planes.Planes) }
 --: extends(Picture, raster.Image)
 --: Answered = Function({ Optional(message.Message), Optional(String) }, {})
 -- What a process is asked, as video.sandboxed_video_decoder says. answered: gets the answer when it's done.
@@ -316,7 +316,7 @@ local function show(self, worker, request, word, tick, size, done, takes_planes)
 				shift_y = format.shift_y, siting_x = format.siting_x, siting_y = format.siting_y, matrix = format.matrix, is_full = format.is_full }
 		end
 		local at, length = numbers[2] or 0, numbers[3] or -1
-		done({ px = px, w = format and format.w or w, h = format and format.h or h, planes = own, has_alpha = is == 1, tick = at, at = at * worker.num / worker.den - self.start,
+		done({ pixels = px, width = format and format.w or w, height = format and format.h or h, planes = own, has_alpha = is == 1, tick = at, at = at * worker.num / worker.den - self.start,
 			length = length >= 0 and length * worker.num / worker.den or nil })
 	end)
 	return request
@@ -566,7 +566,7 @@ local function read_lines(room, texts, start, worker, nothing)
 			local left, top, width, height, w, h, next_at = all:match("^(%-?%d+%.%d+)%z(%-?%d+%.%d+)%z(%-?%d+%.%d+)%z(%-?%d+%.%d+)%z(%d+)%z(%d+)%z()", after)
 			local wide, high = tonumber(w), tonumber(h)
 			if not wide or not high or wide < 1 or high < 1 or pixels_at + wide * high + COLORS * 4 > room:size() then return nil end
-			local drawn = { px = nothing, w = wide, h = high, left = tonumber(left) or 0, top = tonumber(top) or 0, width_fraction = tonumber(width) or 0,
+			local drawn = { pixels = nothing, width = wide, height = high, left = tonumber(left) or 0, top = tonumber(top) or 0, width_fraction = tonumber(width) or 0,
 				height_fraction = tonumber(height) or 0 }
 			--: is(drawn, Drawn)
 			local later = { drawn = drawn, from = pixels_at }
@@ -598,13 +598,13 @@ local function paint(self, room, list, request, done)
 			local one = list[number]
 			if not one then return done() end
 			local drawn = one.drawn
-			local w, h, from = drawn.w, drawn.h, one.from
+			local w, h, from = drawn.width, drawn.height, one.from
 			if y == 0 then
-				drawn.px = opts.memory.UInt32s(w * h)
+				drawn.pixels = opts.memory.UInt32s(w * h)
 				colors:bytes():copy(0, room, from + w * h, COLORS * 4)
 				multiply(colors, COLORS)
 			end
-			local px = drawn.px
+			local px = drawn.pixels
 			while y < h do
 				local at = y * w
 				for i = at, at + w - 1 do px:set(i, colors:get(room:get(from + i))) end

@@ -274,7 +274,7 @@ function M.reader(o)
 				if not running.process:read_from_shared_memory(0, px:bytes()) then return told(nil, WRONG) end
 				-- Whether every pixel is opaque is what the draw code takes from it, so it's made certain.
 				for i = 0, tile_w * tile_h - 1 do px:set(i, px:get(i) % 0x1000000 + 0xFF000000) end
-				told({ px = px, w = tile_w, h = tile_h }, nil)
+				told({ pixels = px, width = tile_w, height = tile_h }, nil)
 			end)
 		end, text = function(page, told)
 			on_page(page, "text", {}, function(why) told(nil, why) end, function(answer)

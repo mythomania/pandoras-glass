@@ -36,7 +36,7 @@
 --         changes the picture. An image like that isn't one to draw
 --       is_deep: true: as is_stored, but with 16 bits per color, in `deep` of the image: red, green, blue and alpha of each pixel. Its `px` is empty. The size can't be a different one
 --     close(): what was asked for and isn't there yet never comes
---   Image: { px, w, h }, as draw.list's image takes them; and { number, length, lengths }; and { width, height }: the picture's; and of: a Known, for the next time that it's opened
+--   Image: { px, w, h }, as draw.list's image takes them; and { number, length, lengths }; and { full_width, full_height }: the size of the whole image; and of: a Known, for the next time that it's opened
 --
 -- An image has the colors of sRGB with 8 bits. More bits in the file are rounded, unless `is_deep` is asked for.
 local colors = require("image.colors")
@@ -83,7 +83,7 @@ local FINEST = -9
 --: local Limits = processes.SandboxLimits
 --: ImageReadOptions = { number = Optional(Number), crop_rectangle = Optional(ImageRectangle), size = Optional(Size), fit = Optional(Size), is_stored = Optional(Boolean), should_average_pixels = Optional(Boolean), is_deep = Optional(Boolean) }
 --: ImageInfo = { width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Optional(Number) }
---: Image = { rgba16_pixels = Optional(memories.UInt16s), px = memories.UInt32s, w = Number, h = Number, number = Number, length = Optional(Number), lengths = Optional(List(Number)), full_width = Number, full_height = Number, image_info = Optional(ImageInfo) }
+--: Image = { rgba16_pixels = Optional(memories.UInt16s), pixels = memories.UInt32s, width = Number, height = Number, number = Number, length = Optional(Number), lengths = Optional(List(Number)), full_width = Number, full_height = Number, image_info = Optional(ImageInfo) }
 --: extends(Image, raster.Image)
 
 -- Of whoever asked for something. ends: what cancelling does besides, or nil.
@@ -512,7 +512,7 @@ function read_with(self, process, options, request, done)
 
 	local function finish_all()
 		local number, lengths, outer = options.number or 0, self.lengths, self.outer
-		done({ rgba16_pixels = deep, px = px, w = w, h = h, number = number, length = lengths and lengths[number + 1] or nil, lengths = lengths, full_width = outer and outer.width or self.width, full_height = outer and outer.height or self.height,
+		done({ rgba16_pixels = deep, pixels = px, width = w, height = h, number = number, length = lengths and lengths[number + 1] or nil, lengths = lengths, full_width = outer and outer.width or self.width, full_height = outer and outer.height or self.height,
 			image_info = not outer and { width = self.width, height = self.height, count = self.count, has_alpha = self.has_alpha, finest = self.finest } or nil })
 	end
 	-- Goes through count rows, a few at a time.

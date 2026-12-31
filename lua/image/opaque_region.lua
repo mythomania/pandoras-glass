@@ -40,10 +40,10 @@ function M.new(picture, told)
 	local function add(image)
 		--: is(image, pictures.Image)
 		--: returns()
-		local px, cells, across = image.px, self.cells, self.across
-		for y = 0, min(image.h, size.height) - 1 do
-			local from, row = y * image.w, floor(y / CELL) * across
-			for x = 0, min(image.w, size.width) - 1 do
+		local px, cells, across = image.pixels, self.cells, self.across
+		for y = 0, min(image.height, size.height) - 1 do
+			local from, row = y * image.width, floor(y / CELL) * across
+			for x = 0, min(image.width, size.width) - 1 do
 				if px:get(from + x) >= FAINT * 2 ^ 24 then
 					cells[row + floor(x / CELL)] = true
 					self.has_any = true

@@ -114,8 +114,8 @@ return function(o)
 				local known = pictures[image]
 				if known and known.id == 0 then
 					known.id = own:new_id()
-					orders.code.picture(own.steps, known.id, "color", pixels.w, pixels.h)
-					orders.code.upload(own.steps, known.id, own:give(pixels.px), 0, 0, pixels.w, pixels.h)
+					orders.code.picture(own.steps, known.id, "color", pixels.width, pixels.height)
+					orders.code.upload(own.steps, known.id, own:give(pixels.pixels), 0, 0, pixels.width, pixels.height)
 					o.card.submit_commands(nil, function() end)
 				end
 			end
@@ -210,7 +210,7 @@ return function(o)
 				if is_last then orders.code.read(now.steps, small, 0, 0, w, h, 0) end
 				o.card.submit_commands(is_last and w * h or nil, function(is_done, px)
 					if not is_done or is_last and not px then return done(nil, "the GPU returned no frame") end
-					if is_last and px then return done({ px = px, w = w, h = h }, nil) end
+					if is_last and px then return done({ pixels = px, width = w, height = h }, nil) end
 					lessen(y + rows)
 				end)
 			end
@@ -242,7 +242,7 @@ return function(o)
 					local took = max(1, o.now_ms() - sent)
 					-- An order that wasn't filled says nothing about a larger one, unless it was slow already.
 					if filled >= most / 2 or took > PIECE_MS then following = max(solid.ON_CARD, most * max(1 / GROWS, min(GROWS, PIECE_MS / took))) end
-					if reads and px then return done({ px = px, w = w, h = h }, nil) end
+					if reads and px then return done({ pixels = px, width = w, height = h }, nil) end
 					if is_last then return lessen(0) end
 					piece()
 				end)
@@ -305,22 +305,22 @@ return function(o)
 				source.picture(image, function(pixels, wide, high)
 					awaited = awaited - 1
 					if is_closed then return end
-					if pixels and pixels.w * pixels.h <= MOST_PIXELS then
-						whole[image] = { wide or pixels.w, high or pixels.h }
-						textures[image], pictures[image], is_pictured, held = pixels, { id = 0, w = pixels.w, h = pixels.h }, false, held + 4 * pixels.w * pixels.h
+					if pixels and pixels.width * pixels.height <= MOST_PIXELS then
+						whole[image] = { wide or pixels.width, high or pixels.height }
+						textures[image], pictures[image], is_pictured, held = pixels, { id = 0, w = pixels.width, h = pixels.height }, false, held + 4 * pixels.width * pixels.height
 						while held > most do
 							local largest, size = 0, 1
 							for at, one in pairs(textures) do
-								local pixels = one.w * one.h
+								local pixels = one.width * one.height
 								if pixels > size or pixels == size and largest ~= 0 and at < largest then largest, size = at, pixels end
 							end
 							local before = textures[largest]
 							if not before then break end
 							local half = smaller.halve(o.memory, before)
-							textures[largest], held = half, held - 4 * size + 4 * half.w * half.h
+							textures[largest], held = half, held - 4 * size + 4 * half.width * half.height
 							local known, own = pictures[largest], o.card.writer()
 							if known and known.id ~= 0 and own and own == process then orders.code.gone(own.steps, known.id) end
-							pictures[largest], is_pictured = { id = 0, w = half.w, h = half.h }, false
+							pictures[largest], is_pictured = { id = 0, w = half.width, h = half.height }, false
 						end
 					else
 						missing[#missing + 1] = name_of(image)
@@ -334,9 +334,9 @@ return function(o)
 					for _, at in ipairs(wanted) do
 						local was, now = whole[at], textures[at]
 						local wide, high = was and was[1] or 0, was and was[2] or 0
-						if now and (now.w < wide or now.h < high) then
-							smaller[#smaller + 1] = ("%s: %d × %d → %d × %d"):format(name_of(at), wide, high, now.w, now.h)
-							least, largest = math.min(least, math.max(now.w, now.h)), math.max(largest, math.max(now.w, now.h))
+						if now and (now.width < wide or now.height < high) then
+							smaller[#smaller + 1] = ("%s: %d × %d → %d × %d"):format(name_of(at), wide, high, now.width, now.height)
+							least, largest = math.min(least, math.max(now.width, now.height)), math.max(largest, math.max(now.width, now.height))
 						end
 					end
 					if #smaller > 0 then

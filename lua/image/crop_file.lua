@@ -231,9 +231,9 @@ function M.new(o)
 			local rows = new_rows({ w = part.width, h = part.height, bits = is_deep and 16 or 8, is_gray = is_gray, has_alpha = has_alpha, chunks = chunks, has_color = has_color })
 			local top, paint = 0, painter(map)
 			bands(wanted, part, is_deep, function(image, pause)
-				local deep, px, drawn = image.rgba16_pixels, image.px, over and over({ x = part.x, y = part.y + top, width = image.w, height = image.h }) or nil
-				top = top + image.h
-				local wide = image.w
+				local deep, px, drawn = image.rgba16_pixels, image.pixels, over and over({ x = part.x, y = part.y + top, width = image.width, height = image.height }) or nil
+				top = top + image.height
+				local wide = image.width
 				local function read(y, row)
 					--: is(y, Number); is(row, memories.Int32s)
 					if deep then
@@ -249,7 +249,7 @@ function M.new(o)
 					end
 				end
 				--: is(read, png_rows.PixelRowReader)
-				if not drawn then return rows.write_rows(read, image.h, pause) end
+				if not drawn then return rows.write_rows(read, image.height, pause) end
 				local most, own = deep and 65535 or 255, drawn --: is(own, memories.UInt32s)
 				local function read_mixed(y, row)
 					--: is(y, Number); is(row, memories.Int32s)
@@ -267,7 +267,7 @@ function M.new(o)
 					end
 				end
 				--: is(read_mixed, png_rows.PixelRowReader)
-				rows.write_rows(read_mixed, image.h, pause)
+				rows.write_rows(read_mixed, image.height, pause)
 			end, function(why)
 				if why then return told(nil, why) end
 				told({ bytes = rows.finish(), is_png = true, data_loss_message = #lost > 0 and table.concat(lost, "\n") or nil })
@@ -277,8 +277,8 @@ function M.new(o)
 		-- Many files can have transparent pixels, but don't.
 		local is_opaque = true
 		bands(wanted, part, is_deep, function(image, pause)
-			local deep, px, most = image.rgba16_pixels, image.px, is_deep and 65535 or 255
-			for i = 0, image.w * image.h - 1 do
+			local deep, px, most = image.rgba16_pixels, image.pixels, is_deep and 65535 or 255
+			for i = 0, image.width * image.height - 1 do
 				if (deep and deep:get(i * 4 + 3) or floor(px:get(i) / 2 ^ 24)) < most then
 					is_opaque = false
 					return
@@ -354,7 +354,7 @@ function M.new(o)
 					local request = { crop_rectangle = its, size = { width = its.width, height = its.height }, is_stored = true, is_deep = is_deep } --: is(request, pictures.ImageReadOptions)
 					read_from(wanted, request, function(image, why)
 						if not image then return done(why or "the image can't be read") end
-						local deep, px = image.rgba16_pixels, image.px
+						local deep, px = image.rgba16_pixels, image.pixels
 						local from = deep and 65535 or 255
 						local scale = form.most / from
 						local function pixel(x, y)
@@ -544,9 +544,9 @@ function M.new(o)
 				local request = { number = number_, crop_rectangle = its, size = { width = part.width, height = high }, is_stored = true } --: is(request, pictures.ImageReadOptions)
 				read_from(wanted, request, function(got, trouble)
 					if not got then return fail(trouble) end
-					local px, drawn, at = got.px, over and over(its) or nil, y * part.width * 4
+					local px, drawn, at = got.pixels, over and over(its) or nil, y * part.width * 4
 					run(function(pause)
-						for i = 0, got.w * got.h - 1 do
+						for i = 0, got.width * got.height - 1 do
 							local value = px:get(i)
 							local r, g, b, a = floor(value / 65536) % 256, floor(value / 256) % 256, value % 256, floor(value / 2 ^ 24)
 							local now = drawn and drawn:get(i) or 0

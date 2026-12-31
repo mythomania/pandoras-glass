@@ -99,7 +99,7 @@ return function(o)
 	local backgrounds = { check = o.unreadable }
 	local pixels = sys.memory.UInt32s(1)
 	pixels:set(0, 0)
-	local blank = { px = pixels, w = 1, h = 1 } --: is(blank, paints.Image)
+	local blank = { pixels = pixels, width = 1, height = 1 } --: is(blank, paints.Image)
 	-- Two by two squares, and as large as they are at most seen, so that their edges stay sharp (pixels).
 	local CHECKER, checkers = 32, {} --: is(checkers, Map(String, paints.Image))
 	local function checkers_of(one, other)
@@ -110,7 +110,7 @@ return function(o)
 		if known then return known end
 		local px = sys.memory.UInt32s(CHECKER * CHECKER * 4)
 		for y = 0, CHECKER * 2 - 1 do for x = 0, CHECKER * 2 - 1 do px:set(y * CHECKER * 2 + x, (x < CHECKER) == (y < CHECKER) and one or other) end end
-		local made = { px = px, w = CHECKER * 2, h = CHECKER * 2 } --: is(made, paints.Image)
+		local made = { pixels = px, width = CHECKER * 2, height = CHECKER * 2 } --: is(made, paints.Image)
 		checkers[key] = made
 		return made
 	end

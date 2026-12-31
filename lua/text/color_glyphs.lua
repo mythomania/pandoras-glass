@@ -189,9 +189,9 @@ local function sample(img, u, v)
 	for dy = 0, 1 do
 		for dx = 0, 1 do
 			local x, y = x0 + dx, y0 + dy
-			if x >= 0 and y >= 0 and x < img.w and y < img.h then
+			if x >= 0 and y >= 0 and x < img.width and y < img.height then
 				local wgt = (dx == 1 and fx or 1 - fx) * (dy == 1 and fy or 1 - fy)
-				local c = img.px:get(y * img.w + x)
+				local c = img.pixels:get(y * img.width + x)
 				a = a + rshift(c, 24) * wgt
 				r = r + band(rshift(c, 16), 255) * wgt
 				g = g + band(rshift(c, 8), 255) * wgt
@@ -217,15 +217,15 @@ return function(memory, outline, png)
 	local function half(img)
 		--: is(img, Picture)
 		--: returns(Picture)
-		local w, h = max(1, floor(img.w / 2)), max(1, floor(img.h / 2))
+		local w, h = max(1, floor(img.width / 2)), max(1, floor(img.height / 2))
 		local px = memory.UInt32s(w * h)
 		for y = 0, h - 1 do
-			local above, below = y * 2 * img.w, min(img.h - 1, y * 2 + 1) * img.w
+			local above, below = y * 2 * img.width, min(img.height - 1, y * 2 + 1) * img.width
 			for x = 0, w - 1 do
-				local left, right = x * 2, min(img.w - 1, x * 2 + 1)
+				local left, right = x * 2, min(img.width - 1, x * 2 + 1)
 				local r, g, b, a = 0, 0, 0, 0
 				for i = 0, 3 do
-					local c = img.px:get((i < 2 and above or below) + (i % 2 == 0 and left or right))
+					local c = img.pixels:get((i < 2 and above or below) + (i % 2 == 0 and left or right))
 					a = a + rshift(c, 24)
 					r = r + band(rshift(c, 16), 255)
 					g = g + band(rshift(c, 8), 255)
@@ -235,7 +235,7 @@ return function(memory, outline, png)
 					lshift(floor(g / 4 + 0.5), 8), floor(b / 4 + 0.5)))
 			end
 		end
-		return { w = w, h = h, px = px }
+		return { width = w, height = h, pixels = px }
 	end
 
 	local function decode_image(image)
@@ -248,7 +248,7 @@ return function(memory, outline, png)
 		if image.format == "BGRA" and w > 0 and h > 0 and #image.data >= w * h * 4 then
 			-- Premultiplied BGRA rows, top to bottom: 0xAARRGGBB in little-endian
 			-- memory.
-			return { w = w, h = h, px = memory.uint32s_from_string(image.data:sub(1, w * h * 4)) }
+			return { width = w, height = h, pixels = memory.uint32s_from_string(image.data:sub(1, w * h * 4)) }
 		end
 		return nil
 	end
@@ -376,13 +376,13 @@ return function(memory, outline, png)
 		local by = self.transform.by
 		-- Image pixels per canvas pixel along x. A halving within a factor of
 		-- two of the canvas is read.
-		local scale = img.w / (abs(ext.width) * sqrt(by.a * by.a + by.b * by.b))
-		while scale >= 2 and (img.w > 1 or img.h > 1) do
+		local scale = img.width / (abs(ext.width) * sqrt(by.a * by.a + by.b * by.b))
+		while scale >= 2 and (img.width > 1 or img.height > 1) do
 			img = half(img)
 			scale = scale / 2
 		end
 		local xb, yb, ew, eh = ext.x_bearing, ext.y_bearing, ext.width, ext.height
-		self:fill(function(x, y) return sample(img, (x - xb) / ew * img.w, (y - yb) / eh * img.h) end)
+		self:fill(function(x, y) return sample(img, (x - xb) / ew * img.width, (y - yb) / eh * img.height) end)
 	end
 
 	function Canvas:paint(op)

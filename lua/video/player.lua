@@ -296,7 +296,7 @@ function want_pictures(self)
 	if not pictures or self.asking_picture or self.no_more or self.is_closed or self.is_dragged or self.is_asleep or self.is_unseen or self.steps < 0 then return end
 	local now, size = self.opts.now_ms(), self.size or pictures
 	if again_at and again_at > now then return end
-	local most = max(FEW, min(PICTURES, floor(BYTES / (last and last.planes and 4 * last.px:size() or size.width * size.height * 4))))
+	local most = max(FEW, min(PICTURES, floor(BYTES / (last and last.planes and 4 * last.pixels:size() or size.width * size.height * 4))))
 	if #self.ahead >= most then return end
 	self.again_at, self.asked_at = nil, now
 	local function done(picture, why)

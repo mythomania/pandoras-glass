@@ -46,7 +46,7 @@ local function read(picture, options) return assert(wait(function(done) picture:
 
 -- Alpha, red, green and blue of a pixel.
 local function at(image, x, y)
-	local v = image.px:get(y * image.w + x)
+	local v = image.pixels:get(y * image.width + x)
 	return { math.floor(v / 2 ^ 24), math.floor(v / 65536) % 256, math.floor(v / 256) % 256, v % 256 }
 end
 local function is_near(got, wanted, most, what)
@@ -57,7 +57,7 @@ end
 local COLORS = { R = { 255, 200, 30, 40 }, G = { 255, 30, 180, 60 }, B = { 255, 40, 60, 210 }, W = { 255, 240, 240, 230 } }
 -- The four colors in the middle of the quarters, as in "RGBW": upper left, upper right, lower left, lower right.
 local function has(image, wanted, what)
-	local w, h = image.w, image.h
+	local w, h = image.width, image.height
 	for i, place in ipairs({ { 1, 1 }, { 3, 1 }, { 1, 3 }, { 3, 3 } }) do
 		local x, y = math.floor(w * place[1] / 4), math.floor(h * place[2] / 4)
 		is_near(at(image, x, y), COLORS[wanted:sub(i, i)], 3, what .. ", color " .. i)
@@ -165,8 +165,8 @@ local T = {}
 
 function T.a_picture_made_of_tiles()
 	local all = read(open("grid.avif"))
-	eq(all.w, 256)
-	eq(all.h, 256)
+	eq(all.width, 256)
+	eq(all.height, 256)
 	-- Two beside each other, and four pixels less at the right and two at the bottom than they have together.
 	local picture = open({ bytes = made_of({ { kind = "grid", about = grid(2, 1, 92, 30), of = { 2, 3 }, has = { "whole", "three" } }, TILE, TILE },
 		{ whole = box("ispe", big(92, 4) .. big(30, 4), 0) }) })
@@ -215,7 +215,7 @@ function T.tiles_that_are_cut_turned_and_mirrored()
 		eq(picture.width, w)
 		eq(picture.height, h)
 		local image = read(picture)
-		eq(image.w, w)
+		eq(image.width, w)
 		-- In the corners, as the colors don't meet in the middle.
 		for i, place in ipairs({ { 2, 2 }, { w - 3, 2 }, { 2, h - 3 }, { w - 3, h - 3 } }) do
 			is_near(at(image, place[1], place[2]), COLORS[wanted:sub(i, i)], 4, what .. ", corner " .. i)
@@ -314,8 +314,8 @@ function T.each_way_that_a_picture_can_be_turned()
 		eq(picture.width, is_on_side and 32 or 48)
 		eq(picture.height, is_on_side and 48 or 32)
 		local all = read(picture)
-		eq(all.w, picture.width)
-		eq(all.h, picture.height)
+		eq(all.width, picture.width)
+		eq(all.height, picture.height)
 		has(all, wanted, "way " .. way)
 		has(read(picture, { fit = { width = 16, height = 16 } }), wanted, "small, way " .. way)
 		-- Any part has the pixels of the whole.
@@ -336,11 +336,11 @@ function T.sizes()
 	eq(picture.problem, nil)
 	eq(picture.has_alpha, false)
 	local small = read(picture, { fit = { width = 12, height = 100 } })
-	eq(("%d %d %d %d"):format(small.w, small.h, small.full_width, small.full_height), "12 8 48 32")
+	eq(("%d %d %d %d"):format(small.width, small.height, small.full_width, small.full_height), "12 8 48 32")
 	small = read(picture, { fit = { width = 1000, height = 1000 } })
-	eq(small.w .. " " .. small.h, "48 32")
+	eq(small.width .. " " .. small.height, "48 32")
 	local large = read(picture, { size = { width = 96, height = 96 } })
-	eq(large.w .. " " .. large.h, "96 96")
+	eq(large.width .. " " .. large.height, "96 96")
 	has(large, "RGBW", "larger")
 	local function refused(options, wanted)
 		local image, why = wait(function(done) picture:read(options, done) end)

@@ -173,8 +173,8 @@ local function draw_glyph(self, list, id, x, y, size, centered, dense)
 		end
 		local picture = known.picture
 		if picture then
-			local w = picture.image.w / dense
-			list:image(picture.image, centered and x + (centered - w) / 2 or x + picture.left / dense, y - picture.top / dense, w, picture.image.h / dense, false)
+			local w = picture.image.width / dense
+			list:image(picture.image, centered and x + (centered - w) / 2 or x + picture.left / dense, y - picture.top / dense, w, picture.image.height / dense, false)
 		end
 		return true
 	end

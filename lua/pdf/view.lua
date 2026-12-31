@@ -256,7 +256,7 @@ local function forget(self)
 	for page, own in pairs(self.drawn) do
 		for _, layer in ipairs(own.layers) do
 			local size = 0
-			for _, image in pairs(layer.tiles) do size = size + image.w * image.h * 4 end
+			for _, image in pairs(layer.tiles) do size = size + image.width * image.height * 4 end
 			bytes = bytes + size
 			all[#all + 1] = { page = page, layer = layer, bytes = size }
 		end

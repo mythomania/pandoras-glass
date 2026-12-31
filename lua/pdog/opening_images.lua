@@ -55,8 +55,8 @@ local CLEAR = 128
 local function is_shaped(image)
 	--: is(image, pictures.Image)
 	--: returns(Boolean)
-	local px = image.px
-	for i = 0, image.w * image.h - 1 do if px:get(i) < CLEAR * 2 ^ 24 then return true end end
+	local px = image.pixels
+	for i = 0, image.width * image.height - 1 do if px:get(i) < CLEAR * 2 ^ 24 then return true end end
 	return false
 end
 

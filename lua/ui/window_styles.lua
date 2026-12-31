@@ -581,14 +581,14 @@ local function draw_layer(list, layer, base, w, h, em, ink, pictures)
 	end
 	local image = pictures(layer.picture)
 	if not image then error("nobody handed over the picture " .. layer.picture, 0) end
-	local mode, own_w, own_h = layer.mode, layer.size and layer.size[1] or image.w, layer.size and layer.size[2] or image.h
+	local mode, own_w, own_h = layer.mode, layer.size and layer.size[1] or image.width, layer.size and layer.size[2] or image.height
 	local scale = layer.image_width_rem and layer.image_width_rem * em / own_w or layer.scale or 1
 	if filling.is_nine(mode) then
 		local cut, sides = {}, {}
 		--: is(cut, List(Number)); is(sides, List(Number))
 		for i, inset in ipairs(layer.insets or {}) do
 			-- The image can have fewer pixels than the picture.
-			cut[i], sides[i] = floor(inset * (i % 2 == 0 and image.w / own_w or image.h / own_h) + 0.5), inset * scale
+			cut[i], sides[i] = floor(inset * (i % 2 == 0 and image.width / own_w or image.height / own_h) + 0.5), inset * scale
 		end
 		for i, side in ipairs(layer.sides or {}) do sides[i] = side * em end
 		return list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "picture", image = image, x = 0, y = 0, w = w, h = h, nine_slice_insets = cut, nine_slice_border_widths = sides, tiled = mode == "tiled_nine_patch" })

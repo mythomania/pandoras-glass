@@ -66,7 +66,7 @@ local function upright(new, from, offer, channels, turn, is_upside_down)
 			at = at + right
 		end
 	end
-	return { px = px, w = out_w, h = out_h }
+	return { pixels = px, width = out_w, height = out_h }
 end
 
 -- told(outputs), each with its picture; or nil and why. -> stop(): gives up, and told isn't called.
@@ -222,7 +222,7 @@ function M.capturing(connect, shared_memory, memory)
 			for _, one in ipairs(outputs) do
 				local picture = one.picture
 				if picture then
-					local place = one.logical or { x = one.x, y = one.y, w = picture.w / one.scale, h = picture.h / one.scale } --: is(place, capturing.ScreenRectangle)
+					local place = one.logical or { x = one.x, y = one.y, w = picture.width / one.scale, h = picture.height / one.scale } --: is(place, capturing.ScreenRectangle)
 					parts[#parts + 1] = { picture = picture, name = one.name, logical_rectangle = place }
 				end
 			end

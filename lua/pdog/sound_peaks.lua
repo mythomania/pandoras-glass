@@ -125,7 +125,7 @@ function M.picture(memory, peaks, w, h, color)
 		if count == 0 then low, high = 0, 0 end
 		for y = max(0, floor(middle - high * middle / whole)), min(h - 1, ceil(middle - low * middle / whole)) do px:set(y * w + x, color) end
 	end
-	local image = { px = px, w = w, h = h } --: is(image, raster.Image)
+	local image = { pixels = px, width = w, height = h } --: is(image, raster.Image)
 	return image
 end
 

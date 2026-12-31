@@ -860,7 +860,7 @@ lua/draw/png_rows.lua Options: w h bits is_gray has_alpha chunks has_color
 lua/draw/png_rows.lua Rows: finish
 lua/draw/raster.lua Surface: x0 y0 x1 y1 covers colors cover level painter
 lua/draw/raster.lua Segment: by top bottom first last
-lua/draw/resampled_image.lua Image: px w h
+lua/draw/resampled_image.lua Image: pixels width height
 lua/draw/resampled_image.lua TileImage: tile image box
 lua/draw/resampled_image.lua ImagePyramid: is_animated width height changes tile
 lua/draw/resampled_image.lua Stepped: discriminator number x y w h scaling

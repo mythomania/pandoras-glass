@@ -52,7 +52,7 @@ local function create_qr_code_image(memory, link)
 			for pixel_row = y, y + module_size_px - 1 do pixels:fill(pixel_row * image_size_px + x, module_size_px, 0xff000000) end
 		end
 	end
-	return { px = pixels, w = image_size_px, h = image_size_px }
+	return { pixels = pixels, width = image_size_px, height = image_size_px }
 end
 
 local is_local_link = web_server.is_loopback_link

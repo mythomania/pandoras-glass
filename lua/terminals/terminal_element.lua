@@ -922,7 +922,7 @@ local function add_pictures(self, children, is_below)
 			if image then
 				local x, y, w, h = (one.column - 1 - self.left) * drawn.cell_width + one.shift_x_pixels, (number - 1) * drawn.cell_height + one.shift_y_pixels, one.columns * drawn.cell_width, one.rows * drawn.cell_height
 				local by_x, by_y = w / one.part.width, h / one.part.height
-				local box = { x = x, y = y, w = w, h = h, own_x = x - one.part.x * by_x, own_y = y - one.part.y * by_y, own_w = image.image.w * by_x, own_h = image.image.h * by_y, image = image.image }
+				local box = { x = x, y = y, w = w, h = h, own_x = x - one.part.x * by_x, own_y = y - one.part.y * by_y, own_w = image.image.width * by_x, own_h = image.image.height * by_y, image = image.image }
 				--: is(box, Image)
 				own.boxes[#own.boxes + 1] = box
 				for _, value in ipairs({ image.number, x, y, w, h, box.own_x, box.own_y }) do args[#args + 1] = value end
@@ -1080,7 +1080,7 @@ function M.pixels(memory, decode_png)
 				px:set(i, solid * 16777216 + floor(red * by + 0.5) * 65536 + floor(green * by + 0.5) * 256 + floor(blue * by + 0.5))
 			end
 		end
-		return { px = px, w = data.width, h = data.height }
+		return { pixels = px, width = data.width, height = data.height }
 	end
 end
 

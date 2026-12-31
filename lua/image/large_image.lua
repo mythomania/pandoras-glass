@@ -99,7 +99,7 @@ local function share_of(picture)
 		begin(function(image)
 			if not image then return end
 			-- Another program may have put something around it, or made it of another picture. Its sides are whole pixels, so they are off by up to one.
-			if math.abs(image.w * picture.height - image.h * picture.width) > max(picture.width, picture.height) then return end
+			if math.abs(image.width * picture.height - image.height * picture.width) > max(picture.width, picture.height) then return end
 			new.first = image
 			new.of.changes:record_change("")
 		end)
@@ -132,7 +132,7 @@ function M.new(picture, all)
 		--: is(parts, List(scaled.TileImage))
 		large.bytes = 0
 		for index, piece in ipairs(pieces) do
-			large.bytes = large.bytes + piece.image.w * piece.image.h * 4
+			large.bytes = large.bytes + piece.image.width * piece.image.height * 4
 			parts[index] = { tile = piece.tile, image = piece.image, tile_placement = piece.at, box = piece.box }
 		end
 		local first = pieces[1]

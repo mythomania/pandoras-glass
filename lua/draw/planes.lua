@@ -30,7 +30,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --: extends(Planes, Format)
 -- bytes: per sample. pitch: from row to row. at_u, at_v: where the chroma planes begin. pitch_color, color_w, color_h: of the chroma planes. size: of all
 --: Layout = { bytes = Number, pitch = Number, at_u = Number, at_v = Number, pitch_color = Number, color_w = Number, color_h = Number, size = Number }
---: Image = { px = memories.UInt32s, w = Number, h = Number }
+--: Image = { pixels = memories.UInt32s, width = Number, height = Number }
 
 local M = {}
 
@@ -158,7 +158,7 @@ function M.image(memory, p, across, down)
 			px:set(first + y * below + x * right, 0xff000000 + level(bright + rv * v + r0) * 65536 + level(bright + gu * u + gv * v + g0) * 256 + level(bright + bu * u + b0))
 		end
 	end
-	return { px = px, w = across, h = down }
+	return { pixels = px, width = across, height = down }
 end
 
 return M

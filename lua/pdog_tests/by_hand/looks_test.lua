@@ -15,13 +15,13 @@ local M = {}
 
 -- get: straight 0xAARRGGBB
 local function picture(w, h, get)
-	local p = { px = support.memory.UInt32s(w * h), w = w, h = h, get = get }
+	local p = { pixels = support.memory.UInt32s(w * h), width = w, height = h, get = get }
 	for y = 0, h - 1 do
 		for x = 0, w - 1 do
 			local c = get(x, y)
 			local a = rshift(c, 24)
 			local function k(shift) return lshift(math.floor(band(rshift(c, shift), 255) * a / 255 + 0.5), shift) end
-			p.px:set(y * w + x, bor(lshift(a, 24), k(16), k(8), k(0)))
+			p.pixels:set(y * w + x, bor(lshift(a, 24), k(16), k(8), k(0)))
 		end
 	end
 	return p
@@ -70,8 +70,8 @@ local function bmp(p)
 		return table.concat(out)
 	end
 	local rows = {}
-	for y = p.h - 1, 0, -1 do for x = 0, p.w - 1 do rows[#rows + 1] = le(p.get(x, y) % 2 ^ 32, 4) end end
-	local head = le(108, 4) .. le(p.w, 4) .. le(p.h, 4) .. le(1, 2) .. le(32, 2) .. le(3, 4) .. le(#rows * 4, 4) .. le(0, 16)
+	for y = p.height - 1, 0, -1 do for x = 0, p.width - 1 do rows[#rows + 1] = le(p.get(x, y) % 2 ^ 32, 4) end end
+	local head = le(108, 4) .. le(p.width, 4) .. le(p.height, 4) .. le(1, 2) .. le(32, 2) .. le(3, 4) .. le(#rows * 4, 4) .. le(0, 16)
 		.. le(0xff0000, 4) .. le(0xff00, 4) .. le(0xff, 4) .. le(0xff000000, 4) .. "BGRs" .. le(0, 48)
 	return "BM" .. le(14 + #head + #rows * 4, 4) .. le(0, 4) .. le(14 + #head, 4) .. head .. table.concat(rows)
 end
@@ -111,8 +111,8 @@ local function compare(scale)
 		local ok, said = support.run(100, "env", "HOME=" .. directory.path, "XDG_RUNTIME_DIR=" .. directory.path, ...)
 		assert(ok, said)
 		local image = assert(support.png.decode(directory.read(i .. ".png")))
-		assert(image.w == w * scale and image.h == h * scale, ("%s: the picture is %d by %d"):format(names[i], image.w, image.h))
-		shots[i] = { px = image.px, stride = image.w }
+		assert(image.width == w * scale and image.height == h * scale, ("%s: the picture is %d by %d"):format(names[i], image.width, image.height))
+		shots[i] = { px = image.pixels, stride = image.width }
 	end
 	local function in_chromium(i, ...)
 		local words = { "--headless", "--hide-scrollbars", "--force-color-profile=srgb", "--force-device-scale-factor=" .. scale, "--allow-file-access-from-files",

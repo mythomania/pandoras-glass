@@ -196,7 +196,7 @@ function M.new(o)
 							why = why or "Can't paste the image: " .. (trouble or "unknown format") .. "."
 							return add(nil, nil, nil, 0, 0)
 						end
-						add(nil, nil, "data:" .. mime .. ";base64," .. hash.base64_from_bytes(content), image.w, image.h)
+						add(nil, nil, "data:" .. mime .. ";base64," .. hash.base64_from_bytes(content), image.width, image.height)
 					end)
 				end
 				go(1)

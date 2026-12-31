@@ -49,7 +49,7 @@ end
 local function bytes_at(image, way, columns, high, is_alpha, from, count)
 	--: is(image, pictures.Image); is(way, Number); is(columns, Number); is(high, Number); is(is_alpha, Boolean); is(from, Number); is(count, Number)
 	--: returns(String)
-	local px, out = image.px, {} --: is(out, List(String))
+	local px, out = image.pixels, {} --: is(out, List(String))
 	local first, right, down = turned.spread(way, columns, high)
 	for i = 0, count - 1 do
 		local value = 0

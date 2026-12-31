@@ -357,7 +357,7 @@ function M.new(o)
 		local image, known = dresser.picture(name) or error("nobody handed over the picture " .. name, 0), images[name]
 		if known and known.image == image then return known.draw end
 		local function draw(list, w, h, corners)
-			local x, y, wide, high = filling.compute_image_rect("fit", image.w, image.h, w, h, 1)
+			local x, y, wide, high = filling.compute_image_rect("fit", image.width, image.height, w, h, 1)
 			local round = #corners > 0
 			local into = round and display.new() or list
 			into:shape({ x = x, y = y, w = wide, h = high }, { discriminator = "picture", image = image, x = x, y = y, w = wide, h = high })
@@ -381,7 +381,7 @@ function M.new(o)
 		local worn = wear(dress, "picture", look)
 		local mask, may = met(worn, near_of("picture", look, around, around.path .. "/" .. tree.path_component_from_key(key), false, states))
 		local image = dresser.picture(name) or error("nobody handed over the picture " .. name, 0)
-		return dresser.pictured(worn, mask, may, inked(around.ink, rule_of(worn, mask)), { key = key, w = image.w, h = image.h,
+		return dresser.pictured(worn, mask, may, inked(around.ink, rule_of(worn, mask)), { key = key, w = image.width, h = image.height,
 			is = label ~= "" and { role = "img", name = label } or nil,
 			draw = image_of(name) })
 	end

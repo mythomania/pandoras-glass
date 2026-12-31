@@ -95,13 +95,13 @@ return function(o)
 						timers:schedule_after(0, function() wants(device_w, device_h) end)
 					end
 					local last = frames[#frames]
-					if last and last.w == device_w and last.h == device_h then
+					if last and last.width == device_w and last.height == device_h then
 						list:image(last, 0, 0, w, h, false)
 					elseif last then
 						-- A frame of another size, as while the view moves or the window is resized, fills the same place.
 						local smaller = display.new()
-						smaller:image(last, 0, 0, last.w / scale, last.h / scale, false)
-						list:group(smaller, { map = { device_w / last.w, 0, 0, device_h / last.h, 0, 0 } })
+						smaller:image(last, 0, 0, last.width / scale, last.height / scale, false)
+						list:group(smaller, { map = { device_w / last.width, 0, 0, device_h / last.height, 0, 0 } })
 					end
 				end
 				--: is(draw, elements.Draw)

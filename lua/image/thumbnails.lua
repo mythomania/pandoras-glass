@@ -285,7 +285,7 @@ function M.new(o)
 			if not image then
 				local pixels = o.memory.UInt32s(1)
 				pixels:set(0, 0)
-				local nothing = { px = pixels, w = 1, h = 1 } --: is(nothing, raster.Image)
+				local nothing = { pixels = pixels, width = 1, height = 1 } --: is(nothing, raster.Image)
 				put(failed_in, name, write(nothing, nil, texts), path)
 				return kept(nil)
 			end

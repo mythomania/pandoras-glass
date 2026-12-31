@@ -150,7 +150,7 @@ end
 local function picture(w, h, get)
 	local px = support.memory.UInt32s(w * h)
 	for y = 0, h - 1 do for x = 0, w - 1 do px:set(y * w + x, get(x, y)) end end
-	return { px = px, w = w, h = h }
+	return { pixels = px, width = w, height = h }
 end
 
 function T.a_picture_as_large_as_it_is_stays_as_it_is()
@@ -160,7 +160,7 @@ function T.a_picture_as_large_as_it_is_stays_as_it_is()
 			l:shape({ x = 4, y = 6, w = 9 / scale, h = 7 / scale }, { discriminator = "picture", image = image, x = 4, y = 6, w = 9 / scale, h = 7 / scale })
 		end, BLACK, scale)
 		for y = 0, 6 do
-			for x = 0, 8 do eq(bit.tobit(s.px:get((y + 6 * scale) * W + x + 4 * scale)), bit.tobit(image.px:get(y * 9 + x))) end
+			for x = 0, 8 do eq(bit.tobit(s.px:get((y + 6 * scale) * W + x + 4 * scale)), bit.tobit(image.pixels:get(y * 9 + x))) end
 		end
 	end
 end
