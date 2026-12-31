@@ -17,7 +17,7 @@ local function texts_of(text, most)
 		for _, one in ipairs(all) do
 			if one.discriminator == "text" then
 				local marks = {}
-				for i, mark in ipairs(one.highlighted_ranges or {}) do marks[i] = mark.name .. " " .. one.text:sub(mark.from_byte + 1, mark.to_byte) end
+				for i, mark in ipairs(one.highlighted_ranges or {}) do marks[i] = mark.highlight_name .. " " .. one.text:sub(mark.start_byte + 1, mark.end_byte) end
 				out[#out + 1] = one.text .. (#marks > 0 and " [" .. table.concat(marks, ", ") .. "]" or "")
 			elseif one.discriminator == "group" then look(one.children)
 			else assert(one.discriminator == "drawing", one.discriminator) end
@@ -35,7 +35,7 @@ end
 function T.long_ones_are_cut()
 	eq(texts_of("ééé\n\nmore", 5), "éé…")
 	eq(texts_of("ééé", 6), "ééé")
-	eq(require("documents.short_markdown").plain("a **b**\n\nc", 100), "a b\nc")
+	eq(require("documents.short_markdown").get_plain_text("a **b**\n\nc", 100), "a b\nc")
 end
 
 return T

@@ -55,7 +55,7 @@ local ways = require("pdog.viewer")
 -- bytes, is_old_wanted: for browser_client.resource_requests.
 --: Color = Function({ text_colors.TextAnalysisRequest, results.ResultCallback(text_colors.Colors) }, { results.Operation })
 --: local PictureAt = Function({ String, Number, Number }, { pixel_images.PixelImage })
---: Parts = { person_of = Function({ Function({}, { seens.Theme }) }, { elements.UserPreferences }), colorer = Function({ Color }, { colorers.Colorer }), picture_of = Function({ String, Number, Number }, { pixel_images.PixelImage }), bytes = asking.Bytes, is_old_wanted = Function({}, { Boolean }), bridge = Bridge,
+--: Parts = { person_of = Function({ Function({}, { seens.Theme }) }, { elements.UserPreferences }), colorer = Function({ Color }, { colorers.SyntaxHighlighter }), picture_of = Function({ String, Number, Number }, { pixel_images.PixelImage }), bytes = asking.Bytes, is_old_wanted = Function({}, { Boolean }), bridge = Bridge,
 --:   put_there = Function({ Function({ browsers.Element }, {}) }, { documents.DocumentView }), canvas_shown = Function({ Function({}, { controls.ControlProperties }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.DocumentView }), picture_at = PictureAt, image_of = Function({ String, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}), let_go = Function({ pixel_images.PixelImage }, {}), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), framed_pdf = Optional(pdf.NewFramed), font_specimen = opening_fonts.NewSpecimen, help_with = Function({ fields.Field, Helping }, {}) }
 
 return {}

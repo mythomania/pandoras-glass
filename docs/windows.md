@@ -77,7 +77,7 @@ picks the impls. Both systems make a `Computer` (`lua/computer/platform_interfac
 **Colors of code** (`data/c/colors/source/colors.c`) run in the process that reads pictures, so the grammars are loaded before it shuts its last door. What isn't there on Windows: POSIX' regular expressions, for which musl's are built in; and loading a library from memory, so grammars have to be .dll files on the disk.
 Where nobody has looked at a grammar, as with a person's own, it isn't loaded: on Linux it's shut in further before that, and here that isn't built.
 **The 103 grammars aren't in the repository, only in the download** (below). They have 151 MB, or 12.7 MB packed one by one. `bin/luajit lua/built_from_source/native.lua native/windows-x86_64 windows-x86_64 languages` builds them, packed, in about 3 minutes; without them texts are plain.
-Each is unpacked into `%LOCALAPPDATA%\pdog\cache\languages` when a text first needs it (`lua/writing/unpacking.lua`), by a process of its own. Its SHA-256 has to be the one in `languages/checksums.txt`. That's also looked at once in each run of the program for one that was already there. Those of an older version are removed.
+Each is unpacked into `%LOCALAPPDATA%\pdog\cache\languages` when a text first needs it (`lua/writing/grammar_unpacker.lua`), by a process of its own. Its SHA-256 has to be the one in `languages/checksums.txt`. That's also looked at once in each run of the program for one that was already there. Those of an older version are removed.
 
 **The trash** is Windows' own, by `IFileOperation`. Its **files are the thing that was listed**: a handle that lets nobody rename or remove it (`hold`), and NTFS' number, which counts up when it's used again. Two names can't be exchanged in one step there.
 

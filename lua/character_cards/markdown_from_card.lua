@@ -31,19 +31,19 @@ end
 function M.summary(label, text)
 	--: is(label, String); is(text, String)
 	--: returns(String)
-	return chat_markdown.escaped(label) .. " · " .. M.format_count(cards.count_words(text), "word", "words")
+	return chat_markdown.escape_text(label) .. " · " .. M.format_count(cards.count_words(text), "word", "words")
 end
 
 function M.front(card)
 	--: is(card, cards.Card)
 	--: returns(String)
-	return chat_markdown.front({ names = { "title", "char", "user" }, by_name = { title = card.name, char = card.nickname or card.name, user = M.USER } })
+	return chat_markdown.serialize_front_matter({ names = { "title", "char", "user" }, value_by_name = { title = card.name, char = card.nickname or card.name, user = M.USER } })
 end
 
 function M.front_for(char)
 	--: is(char, String)
 	--: returns(String)
-	return chat_markdown.front({ names = { "title", "char", "user" }, by_name = { title = char, char = char, user = M.USER } })
+	return chat_markdown.serialize_front_matter({ names = { "title", "char", "user" }, value_by_name = { title = char, char = char, user = M.USER } })
 end
 
 -- Bytes: about what a row of a window holds.
@@ -73,12 +73,12 @@ end
 function M.markdown(card)
 	--: is(card, cards.Card)
 	--: returns(String)
-	local out = { M.front(card), "# " .. chat_markdown.escaped(card.name ~= "" and card.name or "Character card") } --: is(out, List(String))
+	local out = { M.front(card), "# " .. chat_markdown.escape_text(card.name ~= "" and card.name or "Character card") } --: is(out, List(String))
 	local facts = {} --: is(facts, List(String))
 	local function add_fact(label, value)
 		--: is(label, String); is(value, Optional(String))
 		--: returns()
-		if value and value ~= "" then facts[#facts + 1] = label .. ": " .. chat_markdown.escaped(value) end
+		if value and value ~= "" then facts[#facts + 1] = label .. ": " .. chat_markdown.escape_text(value) end
 	end
 	add_fact("Nickname", card.nickname)
 	add_fact("Creator", card.creator)
@@ -89,17 +89,17 @@ function M.markdown(card)
 	local function add_greetings(label, greetings)
 		--: is(label, String); is(greetings, List(String))
 		--: returns()
-		for i, one in ipairs(greetings) do out[#out + 1] = chat_markdown.folded(M.summary(label .. " " .. i, one), one) end
+		for i, one in ipairs(greetings) do out[#out + 1] = chat_markdown.serialize_details(M.summary(label .. " " .. i, one), one) end
 	end
 	for _, one in ipairs(card.texts) do
-		if not LATER[one.id] then out[#out + 1] = chat_markdown.folded(M.summary(one.label, one.text), one.text) end
+		if not LATER[one.id] then out[#out + 1] = chat_markdown.serialize_details(M.summary(one.label, one.text), one.text) end
 	end
 	add_greetings("Alternate greeting", card.greetings)
 	add_greetings("Group-only greeting", card.group_greetings)
 	local said, count = M.examples(card.examples)
-	if count > 0 then out[#out + 1] = chat_markdown.folded("Example messages · " .. M.format_count(count, "exchange", "exchanges"), said) end
+	if count > 0 then out[#out + 1] = chat_markdown.serialize_details("Example messages · " .. M.format_count(count, "exchange", "exchanges"), said) end
 	for _, one in ipairs(card.texts) do
-		if LATER[one.id] then out[#out + 1] = chat_markdown.folded(M.summary(one.label, one.text), one.text) end
+		if LATER[one.id] then out[#out + 1] = chat_markdown.serialize_details(M.summary(one.label, one.text), one.text) end
 	end
 	return table.concat(out, "\n\n") .. "\n"
 end

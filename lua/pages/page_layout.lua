@@ -26,7 +26,10 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: local Box = boxes.Box
 --: Two = { Number, Number }
 -- picture: how wide and high the picture of an element is by itself, in CSS pixels; nil: there is none, or not yet.
---: Options = { fonts = fonts.Fonts, is_old = Boolean, is_quirky = Boolean, picture = Function({ Element }, { Optional(Two) }), formula = Function({ Element, Style }, { laying.Laid }) }
+-- scales_limited_pictures: If max-width limits a picture that has a width and a height, its height shrinks along, instead of staying as in
+-- browsers.
+-- is_picture_missing: Whether the picture of an element can't be loaded, as opposed to not having arrived yet.
+--: Options = { fonts = fonts.Fonts, is_old = Boolean, is_quirky = Boolean, scales_limited_pictures = Boolean, picture = Function({ Element }, { Optional(Two) }), is_picture_missing = Function({ Element }, { Boolean }), formula = Function({ Element, Style }, { laying.Laid }) }
 -- A box around leaves. before: from its top to that of the first leaf in it. after: from the bottom of the last one to its own. first, last: of its leaves.
 --: Container = { style = Style, element = Optional(Element), is_own = Boolean, x = Number, w = Number, before = Number, after = Number, first = Number, last = Number }
 -- above: how much room is above it. around: the containers it is in, the outer ones first. from, to: the first and last text in it; from is higher if it has none.
@@ -181,6 +184,8 @@ function M.new(boxed, options)
 		local w = width and outer(style, width, avail, across) - across or nil
 		local h = height and outer(style, height, 0, down) - down or nil
 		if not natural then
+			-- The HTML standard, "Images": the alternative text of a picture that can't be loaded is laid out like other text, so the size meant for the picture doesn't apply.
+			if what.kind == "picture" and what.label ~= "" and options.is_picture_missing(what.element) then w, h = nil, nil end
 			-- Its label stands for it.
 			if not w or not h then
 				local label = inside(label_box(box, what), max(0, w or avail - across))
@@ -212,7 +217,7 @@ function M.new(boxed, options)
 		elseif ratio and not has_w then
 			h = max(least_h, min(h, most_h))
 			w = h * ratio
-		end
+		elseif options.scales_limited_pictures and what.kind == "picture" and w > most_w then h = h * most_w / w end
 		return max(least_w, min(w, most_w)) + across, max(least_h, min(h, most_h)) + down
 	end
 

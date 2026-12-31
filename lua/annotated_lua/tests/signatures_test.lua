@@ -40,7 +40,7 @@ local LEFT = {
 	{ "less than the parameters", "local function f(a, b) return a, b end\n--: is_function(f, { Number }, { Number, Number })\n", "says nothing of 'b'" },
 }
 
--- What a Helper keeps between starts: nothing here
+-- What a LanguageAssistant keeps between starts: nothing here
 local basis = outside.cache()
 local function new_store()
 	local entries, store = {}, {}
@@ -80,13 +80,13 @@ local function fixed(source)
 		return assert(answer.value, answer.error_message)
 	end
 	local helper = new_helper(own, { tools = tools, read = function(path) return path == "main.lua" and source or nil end, list = function() return { "main.lua" } end })
-	local open = wait_for(function(told) helper.open({ name = "main.lua", content = source }, told) end)
+	local open = wait_for(function(told) helper.open({ relative_path = "main.lua", content = source }, told) end)
 	for _, problem in ipairs(wait_for(open.list_problems)) do
 		local fix = wait_for(problem.list_fixes)[1]
 		if fix then
 			local edits = {}
-			for index, change in ipairs(fix.changes) do
-				edits[index] = { from_byte = change.from_byte, to_byte = change.to_byte, replacement = change.text }
+			for index, change in ipairs(fix.file_edits) do
+				edits[index] = { from_byte = change.start_byte, to_byte = change.end_byte, replacement = change.new_text }
 			end
 			return source_edits.apply(source, edits)
 		end

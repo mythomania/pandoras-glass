@@ -94,9 +94,9 @@ function M.new(o, told)
 	end
 	--: is(color, in_page.Color)
 	-- For writing.outlines, which only asks for all of a text once.
-	local outliner = { open = function(language, read)
+	local outliner = { open_session = function(language, read)
 		local steps = results.create_operation_sequence()
-		return { change = function() end, ask = function(_, _, told)
+		return { apply_edits = function() end, request_highlights = function(_, _, told)
 			colors(function(there)
 				if steps.is_canceled() then return end
 				--: is(there, text_colors.TextColors)
@@ -106,14 +106,14 @@ function M.new(o, told)
 						return
 					end
 					local names, places, marks = result.value.names, result.value.token_ranges, {} --: is(marks, List(colorers.HighlightedRange))
-					for i = 1, #places - 2, 3 do marks[#marks + 1] = { from_byte = places[i] or 0, to_byte = places[i + 1] or 0, name = names[places[i + 2] or 0] or "" } end
+					for i = 1, #places - 2, 3 do marks[#marks + 1] = { start_byte = places[i] or 0, end_byte = places[i + 1] or 0, highlight_name = names[places[i + 2] or 0] or "" } end
 					told(marks, false)
 				end))
 			end)
 		end, close = function() steps.operation.cancel() end }
-	end } --: is(outliner, colorers.Colorer)
-	local known_languages = languages.shipped("", "", "")
-	local outlined = outlines.languages(known_languages)
+	end } --: is(outliner, colorers.SyntaxHighlighter)
+	local known_languages = languages.list_built_in_languages("", "", "")
+	local outlined = outlines.list_outline_languages(known_languages)
 	local function help(around, field)
 		--: is(around, way.ViewerContext); is(field, fields.Field)
 		--: returns()
@@ -201,7 +201,7 @@ function M.new(o, told)
 			end)
 		end } --: is(web, document_way.Web)
 		local drawing = parts.drawing_documents({ documents = documents, file_at = file_at, file_of = file_of, color = color, pictures = all_pictures, language_of = function(name)
-			local one = languages.find_by_name(known_languages, name)
+			local one = languages.find_language_by_name(known_languages, name)
 			return one and one.name or nil
 		end, picture_at = function(from, address, told)
 			local at = not links.is_web(address) and o.linked(from, address) or nil

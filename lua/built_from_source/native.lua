@@ -354,7 +354,7 @@ local function build_language(language, folder, ...)
 end
 function build.languages()
 	make_dirs(out .. "/languages")
-	-- Windows loads no library from memory, so there they're unpacked first, and compared with this: lua/writing/unpacking.lua
+	-- Windows loads no library from memory, so there they're unpacked first, and compared with this: lua/writing/grammar_unpacker.lua
 	remove_all(out .. "/languages/checksums.txt")
 	for _, name in ipairs(sources.names("^arborium%-(.*)$")) do
 		local source = sources.fetch("arborium-" .. name, work)

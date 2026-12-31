@@ -1,22 +1,20 @@
--- Times as documents write them (RFC 3339, and without a zone, which then is UTC).
---
---   dates.read(text) -> seconds since 1970, or nil. dates.write(unix_seconds) -> "2026-01-03T10:00:00Z"
---   dates.civil(days) -> year, month, day of so many days after 1970-01-01
-local times = require("services.times")
+-- Reads and writes the times in documents: RFC 3339, also without a time or a time zone, which then is UTC.
+local rfc3339 = require("services.times")
 
 local M = {}
 
 local floor = math.floor
 
-function M.read(text)
+function M.parse(text)
 	--: is(text, String)
 	--: returns(Optional(Number))
 	if text:find("^%d%d%d%d%-%d%d%-%d%d$") then text = text .. "T00:00:00Z" elseif text:find("^%d%d%d%d%-%d%d%-%d%d[T ]%d%d:%d%d:%d%d%.?%d*$") then text = text .. "Z" end
-	return times.seconds(text)
+	return rfc3339.seconds(text)
 end
 
+-- Returns the year, month and day.
 -- Howard Hinnant, "chrono-Compatible Low-Level Date Algorithms", civil_from_days.
-function M.civil(days)
+function M.date_from_days(days)
 	--: is(days, Number)
 	--: returns(Number, Number, Number)
 	local z = days + 719468
@@ -29,13 +27,13 @@ function M.civil(days)
 	return yoe + era * 400 + (month <= 2 and 1 or 0), month, doy - floor((153 * mp + 2) / 5) + 1
 end
 
-function M.write(unix_seconds)
+function M.serialize(unix_seconds)
 	--: is(unix_seconds, Number)
 	--: returns(String)
 	local days = floor(unix_seconds / 86400)
-	local left = floor(unix_seconds - days * 86400)
-	local year, month, day = M.civil(days)
-	return ("%04d-%02d-%02dT%02d:%02d:%02dZ"):format(year, month, day, floor(left / 3600), floor(left / 60) % 60, left % 60)
+	local seconds_of_day = floor(unix_seconds - days * 86400)
+	local year, month, day = M.date_from_days(days)
+	return ("%04d-%02d-%02dT%02d:%02d:%02dZ"):format(year, month, day, floor(seconds_of_day / 3600), floor(seconds_of_day / 60) % 60, seconds_of_day % 60)
 end
 
 return M

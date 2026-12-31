@@ -27,7 +27,7 @@ local M = {}
 --: local Running = results.Operation
 --: local Write = keepings.Write
 --: Options = { tools = results.EventLoop, clock = day_names.Clock, name = String, store = stores.Store }
---: Texts = { parts = markdown.Parts, own = markdown.MarkdownSerializerExtension, take_tag = boxes.Take }
+--: Texts = { parts = markdown.MarkdownSyntax, own = markdown.MarkdownSerializerExtension, take_tag = boxes.Take }
 
 -- How long until it's asked again whether a list is done, as docs/store.md says; and whether anybody has changed something.
 local AGAIN_MS, LOOK_MS = 20, 500

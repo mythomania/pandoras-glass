@@ -1,173 +1,171 @@
--- The area that a stroke covers (SVG 2, 13.5 to 13.7): polygons that all turn the same way and may cover each other, to be filled where the winding number isn't zero.
---
---   stroke.polygons(lines, o) -> List(polygon), each the x and y of its points in turn. lines: of svg.paths' flattened, in the units of o.width
---     o: width; cap: "butt", "round" or "square"; join: "miter", "round" or "bevel" ("miter-clip" and "arcs" are miters); limit: of miters; dashes: lengths, on and off in turn, or none; offset: into them;
---     tolerance: how far round parts may be from round
+-- Converts strokes with caps, joins and dashes to polygons (SVG 2, 13.5 to 13.7).
 local paths = require("svg.paths")
 
 local M = {}
 
---: local Line = paths.Line
---: Polygon = List(Number)
---: Options = { width = Number, cap = String, join = String, limit = Number, dashes = List(Number), offset = Number, tolerance = Number }
+--: local Line = paths.FlattenedSubpath
+-- x and y of each point in turn.
+--: StrokePolygon = List(Number)
+-- line_cap: "butt", "round" or "square". line_join: "round", "bevel" or anything else, which is a miter join. dash_lengths: Dashes and gaps
+-- in turn, or empty for a solid line. tolerance: The largest distance of round caps and joins from a circle.
+--: StrokeStyle = { stroke_width = Number, line_cap = String, line_join = String, miter_limit = Number, dash_lengths = List(Number), dash_offset = Number, tolerance = Number }
 
 local abs, acos, atan2, ceil, cos, floor, max, min, pi, sin, sqrt = math.abs, math.acos, math.atan2, math.ceil, math.cos, math.floor, math.max, math.min, math.pi, math.sin, math.sqrt
 
--- Dashes of one stroke at most: with more, it's drawn without gaps, as they are too small to be seen, or somebody means harm.
-local MOST_DASHES = 100000
+-- With more dashes, the stroke is drawn as a solid line, because they are either too small to see or meant to use up time.
+local MAX_DASHES = 100000
 
-local function dashed(lines, o)
-	--: is(lines, List(Line)); is(o, Options)
+local function split_into_dashes(subpaths, stroke_style)
+	--: is(subpaths, List(Line)); is(stroke_style, StrokeStyle)
 	--: returns(List(Line))
-	local period = 0
-	for _, one in ipairs(o.dashes) do period = period + one end
-	if #o.dashes == 0 or not (period > 0) then return lines end
-	local total = 0
-	for _, line in ipairs(lines) do
-		local points = line.points
-		for i = 3, #points - 1, 2 do total = total + sqrt(((points[i] or 0) - (points[i - 2] or 0)) ^ 2 + ((points[i + 1] or 0) - (points[i - 1] or 0)) ^ 2) end
+	local pattern_length = 0
+	for _, dash_length in ipairs(stroke_style.dash_lengths) do pattern_length = pattern_length + dash_length end
+	if #stroke_style.dash_lengths == 0 or not (pattern_length > 0) then return subpaths end
+	local total_length = 0
+	for _, subpath in ipairs(subpaths) do
+		local points = subpath.points
+		for i = 3, #points - 1, 2 do total_length = total_length + sqrt(((points[i] or 0) - (points[i - 2] or 0)) ^ 2 + ((points[i + 1] or 0) - (points[i - 1] or 0)) ^ 2) end
 	end
-	if total / period * #o.dashes > MOST_DASHES then return lines end
-	local dashes = {} --: is(dashes, List(Number))
-	-- An odd number of them goes through twice.
-	for _ = 1, #o.dashes % 2 + 1 do for _, one in ipairs(o.dashes) do dashes[#dashes + 1] = one end end
-	local out = {} --: is(out, List(Line))
-	for _, line in ipairs(lines) do
-		local whole = #o.dashes % 2 == 1 and 2 * period or period
-		local at, left = 1, o.offset - floor(o.offset / whole) * whole
-		while left >= (dashes[at] or 0) and left > 0 do left, at = left - (dashes[at] or 0), at % #dashes + 1 end
-		left = (dashes[at] or 0) - left
-		local points, is_corner, count = line.points, line.is_corner, #line.points / 2
-		local first, one = nil, nil --: is(first, Optional(Line)); is(one, Optional(Line))
+	if total_length / pattern_length * #stroke_style.dash_lengths > MAX_DASHES then return subpaths end
+	local repeated_dash_lengths = {} --: is(repeated_dash_lengths, List(Number))
+	-- An odd number of lengths is repeated once, so that dashes and gaps alternate.
+	for _ = 1, #stroke_style.dash_lengths % 2 + 1 do for _, dash_length in ipairs(stroke_style.dash_lengths) do repeated_dash_lengths[#repeated_dash_lengths + 1] = dash_length end end
+	local dashes = {} --: is(dashes, List(Line))
+	for _, subpath in ipairs(subpaths) do
+		local repeated_pattern_length = #stroke_style.dash_lengths % 2 == 1 and 2 * pattern_length or pattern_length
+		local dash_index, remaining_length = 1, stroke_style.dash_offset - floor(stroke_style.dash_offset / repeated_pattern_length) * repeated_pattern_length
+		while remaining_length >= (repeated_dash_lengths[dash_index] or 0) and remaining_length > 0 do remaining_length, dash_index = remaining_length - (repeated_dash_lengths[dash_index] or 0), dash_index % #repeated_dash_lengths + 1 end
+		remaining_length = (repeated_dash_lengths[dash_index] or 0) - remaining_length
+		local points, is_corner, count = subpath.points, subpath.are_segment_ends, #subpath.points / 2
+		local first_dash, dash = nil, nil --: is(first_dash, Optional(Line)); is(dash, Optional(Line))
 		local x, y = points[1] or 0, points[2] or 0
-		local function begin()
+		local function start_dash()
 			--: returns(Line)
-			local new = { points = { x, y }, is_corner = { true }, is_closed = false } --: is(new, Line)
-			one, out[#out + 1] = new, new
-			return new
+			local new_dash = { points = { x, y }, are_segment_ends = { true }, is_closed = false } --: is(new_dash, Line)
+			dash, dashes[#dashes + 1] = new_dash, new_dash
+			return new_dash
 		end
-		if at % 2 == 1 then first = begin() end
-		for i = 2, line.is_closed and count + 1 or count do
-			local k = (i - 1) % count
-			local to_x, to_y = points[2 * k + 1] or 0, points[2 * k + 2] or 0
-			local far = sqrt((to_x - x) ^ 2 + (to_y - y) ^ 2)
-			while far > left do
-				local t = left / far
-				x, y, far = x + (to_x - x) * t, y + (to_y - y) * t, far - left
-				if one then
-					one.points[#one.points + 1], one.points[#one.points + 2], one.is_corner[#one.is_corner + 1] = x, y, true
-					one = nil
-				else begin() end
-				at = at % #dashes + 1
-				left = dashes[at] or 0
-				if left == 0 and far <= 0 then break end
+		if dash_index % 2 == 1 then first_dash = start_dash() end
+		for i = 2, subpath.is_closed and count + 1 or count do
+			local point_index = (i - 1) % count
+			local end_x, end_y = points[2 * point_index + 1] or 0, points[2 * point_index + 2] or 0
+			local distance = sqrt((end_x - x) ^ 2 + (end_y - y) ^ 2)
+			while distance > remaining_length do
+				local fraction = remaining_length / distance
+				x, y, distance = x + (end_x - x) * fraction, y + (end_y - y) * fraction, distance - remaining_length
+				if dash then
+					dash.points[#dash.points + 1], dash.points[#dash.points + 2], dash.are_segment_ends[#dash.are_segment_ends + 1] = x, y, true
+					dash = nil
+				else start_dash() end
+				dash_index = dash_index % #repeated_dash_lengths + 1
+				remaining_length = repeated_dash_lengths[dash_index] or 0
+				if remaining_length == 0 and distance <= 0 then break end
 			end
-			left, x, y = left - far, to_x, to_y
-			if one and far > 0 then one.points[#one.points + 1], one.points[#one.points + 2], one.is_corner[#one.is_corner + 1] = x, y, is_corner[k + 1] or false end
+			remaining_length, x, y = remaining_length - distance, end_x, end_y
+			if dash and distance > 0 then dash.points[#dash.points + 1], dash.points[#dash.points + 2], dash.are_segment_ends[#dash.are_segment_ends + 1] = x, y, is_corner[point_index + 1] or false end
 		end
-		-- The last dash goes on into the first one.
-		local last = one
-		if line.is_closed and first and last and first ~= last then
-			for i = 3, #first.points do last.points[#last.points + 1] = first.points[i] or 0 end
-			for i = 2, #first.is_corner do last.is_corner[#last.is_corner + 1] = first.is_corner[i] or false end
-			first.points = {}
+		-- On a closed subpath, the last dash continues into the first one.
+		local last_dash = dash
+		if subpath.is_closed and first_dash and last_dash and first_dash ~= last_dash then
+			for i = 3, #first_dash.points do last_dash.points[#last_dash.points + 1] = first_dash.points[i] or 0 end
+			for i = 2, #first_dash.are_segment_ends do last_dash.are_segment_ends[#last_dash.are_segment_ends + 1] = first_dash.are_segment_ends[i] or false end
+			first_dash.points = {}
 		end
 	end
-	return out
+	return dashes
 end
 
-function M.polygons(given, o)
-	--: is(given, List(Line)); is(o, Options)
-	--: returns(List(Polygon))
-	local out, half = {}, o.width / 2 --: is(out, List(Polygon))
-	if not (half > 0) then return out end
-	-- The angle between the points of a round part.
-	local step = max(0.05, min(pi / 4, 2 * acos(max(0, 1 - o.tolerance / half))))
+-- Returns polygons that can overlap. Their union, by the nonzero rule, is the area of the stroke.
+function M.create_stroke_polygons(subpaths, stroke_style)
+	--: is(subpaths, List(Line)); is(stroke_style, StrokeStyle)
+	--: returns(List(StrokePolygon))
+	local polygons, half_width = {}, stroke_style.stroke_width / 2 --: is(polygons, List(StrokePolygon))
+	if not (half_width > 0) then return polygons end
+	local max_arc_step = max(0.05, min(pi / 4, 2 * acos(max(0, 1 - stroke_style.tolerance / half_width))))
 
-	-- The part of a circle from one direction to another, the points between them only.
-	local function around(polygon, x, y, from, over)
-		--: is(polygon, Polygon); is(x, Number); is(y, Number); is(from, Number); is(over, Number)
+	-- Appends the points of an arc, without its start and end.
+	local function append_arc_points(polygon, x, y, start_angle, arc_angle)
+		--: is(polygon, StrokePolygon); is(x, Number); is(y, Number); is(start_angle, Number); is(arc_angle, Number)
 		--: returns()
-		local pieces = ceil(abs(over) / step)
-		for i = 1, pieces - 1 do
-			local angle = from + over * i / pieces
-			polygon[#polygon + 1], polygon[#polygon + 2] = x + half * cos(angle), y + half * sin(angle)
+		local line_count = ceil(abs(arc_angle) / max_arc_step)
+		for i = 1, line_count - 1 do
+			local angle = start_angle + arc_angle * i / line_count
+			polygon[#polygon + 1], polygon[#polygon + 2] = x + half_width * cos(angle), y + half_width * sin(angle)
 		end
 	end
-	-- dx, dy: the direction in which the line ends there.
-	local function cap(x, y, dx, dy)
+	-- dx, dy: The direction of the line at this end, pointing away from the line.
+	local function add_cap(x, y, dx, dy)
 		--: is(x, Number); is(y, Number); is(dx, Number); is(dy, Number)
 		--: returns()
-		local nx, ny = -dy * half, dx * half
-		if o.cap == "square" then
-			local ex, ey = dx * half, dy * half
-			out[#out + 1] = { x + nx, y + ny, x + nx + ex, y + ny + ey, x - nx + ex, y - ny + ey, x - nx, y - ny }
-		elseif o.cap == "round" then
-			local own = { x + nx, y + ny } --: is(own, Polygon)
-			around(own, x, y, atan2(ny, nx), -pi)
-			own[#own + 1], own[#own + 2] = x - nx, y - ny
-			out[#out + 1] = own
+		local normal_x, normal_y = -dy * half_width, dx * half_width
+		if stroke_style.line_cap == "square" then
+			local extension_x, extension_y = dx * half_width, dy * half_width
+			polygons[#polygons + 1] = { x + normal_x, y + normal_y, x + normal_x + extension_x, y + normal_y + extension_y, x - normal_x + extension_x, y - normal_y + extension_y, x - normal_x, y - normal_y }
+		elseif stroke_style.line_cap == "round" then
+			local polygon = { x + normal_x, y + normal_y } --: is(polygon, StrokePolygon)
+			append_arc_points(polygon, x, y, atan2(normal_y, normal_x), -pi)
+			polygon[#polygon + 1], polygon[#polygon + 2] = x - normal_x, y - normal_y
+			polygons[#polygons + 1] = polygon
 		end
 	end
-	local function join(x, y, ax, ay, bx, by, is_corner)
+	local function add_join(x, y, ax, ay, bx, by, is_corner)
 		--: is(x, Number); is(y, Number); is(ax, Number); is(ay, Number); is(bx, Number); is(by, Number); is(is_corner, Boolean)
 		--: returns()
 		local cross, dot = ax * by - ay * bx, ax * bx + ay * by
 		if abs(cross) < 1e-9 and dot > 0 then return end
-		-- The outer side is the one that the line turns away from.
-		local side = cross > 0 and -half or half
-		local px, py, qx, qy = x - ay * side, y + ax * side, x - by * side, y + bx * side
-		local kind = is_corner and o.join or dot > 0.8 and "bevel" or "round"
-		local own = { x, y, px, py } --: is(own, Polygon)
-		if kind == "round" then
-			local over = atan2(cross, dot)
-			if over == 0 then over = pi end
-			around(own, x, y, atan2(py - y, px - x), over)
-		elseif kind ~= "bevel" then
-			-- 1 / sin(half of the angle between the lines) is how long the miter is, in widths.
-			local inside = (1 + dot) / 2
-			if inside > 0 and 1 / inside <= o.limit * o.limit then
-				own[5], own[6] = x + (px + qx - 2 * x) / (2 * inside), y + (py + qy - 2 * y) / (2 * inside)
+		local outer_side = cross > 0 and -half_width or half_width
+		local start_x, start_y, end_x, end_y = x - ay * outer_side, y + ax * outer_side, x - by * outer_side, y + bx * outer_side
+		local join_type = is_corner and stroke_style.line_join or dot > 0.8 and "bevel" or "round"
+		local polygon = { x, y, start_x, start_y } --: is(polygon, StrokePolygon)
+		if join_type == "round" then
+			-- If the line turns back on itself, outer_side is positive, and the arc has to go around the end of the line.
+			local turn_angle = cross == 0 and -pi or atan2(cross, dot)
+			append_arc_points(polygon, x, y, atan2(start_y - y, start_x - x), turn_angle)
+		elseif join_type ~= "bevel" then
+			-- The ratio of the miter length to the stroke width is 1 / sin(half the angle between the lines).
+			local half_angle_sine_squared = (1 + dot) / 2
+			if half_angle_sine_squared > 0 and 1 / half_angle_sine_squared <= stroke_style.miter_limit * stroke_style.miter_limit then
+				polygon[5], polygon[6] = x + (start_x + end_x - 2 * x) / (2 * half_angle_sine_squared), y + (start_y + end_y - 2 * y) / (2 * half_angle_sine_squared)
 			end
 		end
-		own[#own + 1], own[#own + 2] = qx, qy
-		if side > 0 then out[#out + 1] = own else
-			local turned = {} --: is(turned, Polygon)
-			for i = #own - 1, 1, -2 do turned[#turned + 1], turned[#turned + 2] = own[i] or 0, own[i + 1] or 0 end
-			out[#out + 1] = turned
+		polygon[#polygon + 1], polygon[#polygon + 2] = end_x, end_y
+		if outer_side > 0 then polygons[#polygons + 1] = polygon else
+			local reversed_polygon = {} --: is(reversed_polygon, StrokePolygon)
+			for i = #polygon - 1, 1, -2 do reversed_polygon[#reversed_polygon + 1], reversed_polygon[#reversed_polygon + 2] = polygon[i] or 0, polygon[i + 1] or 0 end
+			polygons[#polygons + 1] = reversed_polygon
 		end
 	end
 
-	for _, line in ipairs(dashed(given, o)) do
-		local points = line.points
+	for _, subpath in ipairs(split_into_dashes(subpaths, stroke_style)) do
+		local points = subpath.points
 		local count = #points / 2
 		local first_x, first_y, first_dx, first_dy = points[1] or 0, points[2] or 0, nil, nil --: is(first_dx, Optional(Number)); is(first_dy, Optional(Number))
-		local x, y, dx, dy, was_corner = first_x, first_y, 0, 0, true
-		for i = 2, line.is_closed and count + 1 or count do
-			local k = (i - 1) % count
-			local to_x, to_y = points[2 * k + 1] or 0, points[2 * k + 2] or 0
-			local far = sqrt((to_x - x) ^ 2 + (to_y - y) ^ 2)
-			if far > 1e-9 * half then
-				local ex, ey = (to_x - x) / far, (to_y - y) / far
-				local nx, ny = -ey * half, ex * half
-				out[#out + 1] = { x + nx, y + ny, to_x + nx, to_y + ny, to_x - nx, to_y - ny, x - nx, y - ny }
-				if first_dx then join(x, y, dx, dy, ex, ey, was_corner) else first_dx, first_dy = ex, ey end
-				x, y, dx, dy, was_corner = to_x, to_y, ex, ey, line.is_corner[k + 1] or false
-			else was_corner = was_corner or line.is_corner[k + 1] or false end
+		local x, y, dx, dy, is_segment_end = first_x, first_y, 0, 0, true
+		for i = 2, subpath.is_closed and count + 1 or count do
+			local point_index = (i - 1) % count
+			local end_x, end_y = points[2 * point_index + 1] or 0, points[2 * point_index + 2] or 0
+			local distance = sqrt((end_x - x) ^ 2 + (end_y - y) ^ 2)
+			if distance > 1e-9 * half_width then
+				local next_dx, next_dy = (end_x - x) / distance, (end_y - y) / distance
+				local normal_x, normal_y = -next_dy * half_width, next_dx * half_width
+				polygons[#polygons + 1] = { x + normal_x, y + normal_y, end_x + normal_x, end_y + normal_y, end_x - normal_x, end_y - normal_y, x - normal_x, y - normal_y }
+				if first_dx then add_join(x, y, dx, dy, next_dx, next_dy, is_segment_end) else first_dx, first_dy = next_dx, next_dy end
+				x, y, dx, dy, is_segment_end = end_x, end_y, next_dx, next_dy, subpath.are_segment_ends[point_index + 1] or false
+			else is_segment_end = is_segment_end or subpath.are_segment_ends[point_index + 1] or false end
 		end
 		if not first_dx or not first_dy then
-			-- Only a point: its caps show, as those of a line to the right.
-			if count > 0 and o.cap ~= "butt" then
-				cap(first_x, first_y, 1, 0)
-				cap(first_x, first_y, -1, 0)
+			-- A subpath of length 0 is drawn as its caps.
+			if count > 0 and stroke_style.line_cap ~= "butt" then
+				add_cap(first_x, first_y, 1, 0)
+				add_cap(first_x, first_y, -1, 0)
 			end
-		elseif line.is_closed then join(x, y, dx, dy, first_dx, first_dy, true)
+		elseif subpath.is_closed then add_join(x, y, dx, dy, first_dx, first_dy, true)
 		else
-			cap(x, y, dx, dy)
-			cap(first_x, first_y, -first_dx, -first_dy)
+			add_cap(x, y, dx, dy)
+			add_cap(first_x, first_y, -first_dx, -first_dy)
 		end
 	end
-	return out
+	return polygons
 end
 
 return M

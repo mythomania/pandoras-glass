@@ -64,8 +64,8 @@ local M = {}
 --: AttachedFile = { name = String, is_same_as = Function({ AttachedFile }, { Boolean }), read = results.ReadOnly(Function({ results.ResultCallback(results.Content(String)) }, { Running })) }
 --: NewFile = { name = String, content = results.Content(String) }
 --: Note = { key = results.Key(String), title = results.Content(String), properties = List(property.Property), day = Optional(days.Day), read = results.ReadOnly(Function({ results.ResultCallback(Page) }, { Running })), list_links_here = results.ReadOnly(Function({ results.ResultCallback(List(Reference)) }, { Running })) }
---: Saying = { block = documents.Block, properties = List(property.Property) }
---: TaskThere = { block = Optional(documents.Block), task = tasks.Task }
+--: Saying = { block = documents.DocumentBlock, properties = List(property.Property) }
+--: TaskThere = { block = Optional(documents.DocumentBlock), task = tasks.Task }
 --: Page = { note = Note, document = Document, links = List(Link), sayings = List(Saying), tasks = List(TaskThere), board = Optional(boards.File) }
 --: ToNote = { discriminator = "note", part = Optional(results.Content(String)), open = results.ReadOnly(Function({ results.ResultCallback(Spot) }, { Running })) }
 --: ToFile = { discriminator = "file", file = AttachedFile }
@@ -74,12 +74,12 @@ local M = {}
 --: ToUnknown = { discriminator = "unknown", why = String }
 --: Target = OneOf(ToNote, ToFile, ToAddress, ToNothing, ToUnknown)
 --: Link = { block = Optional(documents.TextBlock), from_byte = Number, to_byte = Number, property_name = Optional(String), is_embedded = Boolean, to = Target }
---: Spot = { page = Page, block = Optional(documents.Block), is_part_lost = Boolean }
+--: Spot = { page = Page, block = Optional(documents.DocumentBlock), is_part_lost = Boolean }
 --: Reference = { page = Page, link = Link }
---: GoalNote = { discriminator = "note", page = Page, block = Optional(documents.Block) }
+--: GoalNote = { discriminator = "note", page = Page, block = Optional(documents.DocumentBlock) }
 --: Goal = OneOf(GoalNote, ToFile, ToAddress, ToNothing)
---: NewNote = { discriminator = "new note", title = Optional(results.Content(String)), day = Optional(days.Day), blocks = List(documents.Block), properties = List(property.Property), board = Optional(boards.File), links = Optional(List(NewNoteLink)) }
---: GoalNew = { discriminator = "new note", note = NewNote, block = Optional(documents.Block) }
+--: NewNote = { discriminator = "new note", title = Optional(results.Content(String)), day = Optional(days.Day), blocks = List(documents.DocumentBlock), properties = List(property.Property), board = Optional(boards.File), links = Optional(List(NewNoteLink)) }
+--: GoalNew = { discriminator = "new note", note = NewNote, block = Optional(documents.DocumentBlock) }
 --: GoalOfNew = OneOf(GoalNote, ToFile, ToAddress, ToNothing, GoalNew)
 --: NewNoteLink = { block = documents.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = GoalOfNew }
 --: NewBoard = { discriminator = "new board", page = Page, board = boards.File }
@@ -87,7 +87,7 @@ local M = {}
 --: NewTitle = { discriminator = "new title", note = Note, title = results.Content(String) }
 --: NewProperties = { discriminator = "new properties", note = Note, taken = List(property.Property), put = List(property.Property) }
 --: NewHeading = { discriminator = "new heading", page = Page, block = documents.TextBlock, text = results.Content(String) }
---: NewSayings = { discriminator = "new sayings", page = Page, block = documents.Block, taken = List(property.Property), put = List(property.Property) }
+--: NewSayings = { discriminator = "new sayings", page = Page, block = documents.DocumentBlock, taken = List(property.Property), put = List(property.Property) }
 --: NewLink = { discriminator = "new link", page = Page, block = documents.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = Goal }
 --: Removal = { discriminator = "removal", note = Note }
 --: Edit = OneOf(NewNote, NewContent, NewBoard, NewTitle, NewProperties, NewHeading, NewSayings, NewLink, Removal)

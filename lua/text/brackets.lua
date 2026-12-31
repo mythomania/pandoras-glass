@@ -23,19 +23,19 @@ end
 -- Returns a function that returns the kind of text at an offset: "string", "comment", or "" for everything else. The offsets have to be
 -- asked for in one direction.
 local function create_text_kind_reader(coloring, start_byte, end_byte, is_backward)
-	--: is(coloring, Optional(colorings.Coloring)); is(start_byte, Number); is(end_byte, Number); is(is_backward, Boolean)
+	--: is(coloring, Optional(colorings.LiveHighlighting)); is(start_byte, Number); is(end_byte, Number); is(is_backward, Boolean)
 	--: returns(Function({ Number }, { String }))
 	local ranges = coloring and coloring:get_ranges_between(start_byte, end_byte) or {}
 	local range_index = is_backward and #ranges or 1
 	return function(offset)
 		--: is(offset, Number)
 		local range = ranges[range_index]
-		while range and (is_backward and range.from_byte > offset or not is_backward and range.to_byte <= offset) do
+		while range and (is_backward and range.start_byte > offset or not is_backward and range.end_byte <= offset) do
 			range_index = range_index + (is_backward and -1 or 1)
 			range = ranges[range_index]
 		end
-		if not range or offset < range.from_byte or offset >= range.to_byte then return "" end
-		local text_kind = range.name:match("^[^.]*")
+		if not range or offset < range.start_byte or offset >= range.end_byte then return "" end
+		local text_kind = range.highlight_name:match("^[^.]*")
 		return (text_kind == "string" or text_kind == "comment") and text_kind or ""
 	end
 end
@@ -43,7 +43,7 @@ end
 -- Returns the offset of the bracket that belongs to the one at `offset`, or nil if there is none within max_distance_bytes. coloring: With
 -- it, brackets in strings and comments don't match those outside of them. nil: All brackets count.
 function M.find_partner(content, offset, coloring, max_distance_bytes)
-	--: is(content, pieces.PieceTree); is(offset, Number); is(coloring, Optional(colorings.Coloring)); is(max_distance_bytes, Number)
+	--: is(content, pieces.PieceTree); is(offset, Number); is(coloring, Optional(colorings.LiveHighlighting)); is(max_distance_bytes, Number)
 	--: returns(Optional(Number))
 	local bracket = pieces.get_text_range(content, offset, offset + 1)
 	local is_backward = OPENING_BRACKETS[bracket] ~= nil

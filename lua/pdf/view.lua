@@ -560,9 +560,9 @@ local function found_on(self, page)
 	local own, out = self.lettered[page], {} --: is(out, List(Range))
 	if not own or self.wanted == "" then return out end
 	if not own.text then own.text, own.of = letters.searchable(own.letters) end
-	local block = { discriminator = "paragraph", text = own.text or "", marks = {} } --: is(block, documents.Paragraph)
-	for i, one in ipairs(documents.find_text({ block }, self.wanted, true)) do
-		local range = { from = (own.of[one.from_byte + 1] or 1) - 1, to = own.of[one.to_byte] or 0 } --: is(range, Range)
+	local block = { discriminator = "paragraph", text = own.text or "", marks = {} } --: is(block, documents.ParagraphBlock)
+	for i, one in ipairs(documents.list_matching_passages({ block }, self.wanted, true)) do
+		local range = { from = (own.of[one.start_byte + 1] or 1) - 1, to = own.of[one.end_byte] or 0 } --: is(range, Range)
 		out[i] = range
 	end
 	return out
@@ -650,9 +650,9 @@ function look(self)
 	while last <= count and bytes < 2 ^ 17 do
 		local own = self.texts[last]
 		if not own then break end
-		local block = { discriminator = "paragraph", text = own, marks = {} } --: is(block, documents.Paragraph)
-		for i, one in ipairs(documents.find_text({ block }, self.wanted, true)) do
-			local from, to = max(1, one.from_byte - AROUND), min(#own, one.to_byte + AROUND)
+		local block = { discriminator = "paragraph", text = own, marks = {} } --: is(block, documents.ParagraphBlock)
+		for i, one in ipairs(documents.list_matching_passages({ block }, self.wanted, true)) do
+			local from, to = max(1, one.start_byte - AROUND), min(#own, one.end_byte + AROUND)
 			-- Whole words, and so no half letters.
 			local around = own:sub(from, to)
 			if from > 1 then around = around:gsub("^%S*%s", "") end

@@ -84,7 +84,7 @@ function M.new(options, saved_state, linked_field)
 	local edited_text = other_field and other_field.edited_text:create_linked_text() or text_edit.new({ text = options.text, content = options.content, password = options.is_password, multiline = options.is_multiline, can_change = options.is_editable, now_ms = options.now_ms, saved_state = saved_text_state })
 	local linked_fields = other_field and other_field.linked_fields or {} --: is(linked_fields, List(Field))
 	local coloring = nil
-	--: is(coloring, Optional(live_highlighting.Coloring))
+	--: is(coloring, Optional(live_highlighting.LiveHighlighting))
 	local code = nil
 	--: is(code, Optional(CodeOptions))
 	local comparison = nil
@@ -401,9 +401,9 @@ function Field:list_mark_locations(highlighted_ranges, max_bytes)
 	--: returns(List(LocatedTextRange))
 	local content, located_text_ranges = self.edited_text.content, {} --: is(located_text_ranges, List(LocatedTextRange))
 	for i, highlighted_range in ipairs(highlighted_ranges) do
-		local text = piece_tree.get_text_range(content, highlighted_range.from_byte, math.min(highlighted_range.to_byte, highlighted_range.from_byte + max_bytes)):gsub("%s+$", "")
-		local quoted_text_range = { from_byte = highlighted_range.from_byte, to_byte = highlighted_range.from_byte + #text, text = text } --: is(quoted_text_range, QuotedTextRange)
-		located_text_ranges[i] = { text_range = quoted_text_range, line_number = (piece_tree.get_measured_values_before(content, highlighted_range.from_byte, piece_tree.line_and_utf16_measure)[1] or 0) + 1 }
+		local text = piece_tree.get_text_range(content, highlighted_range.start_byte, math.min(highlighted_range.end_byte, highlighted_range.start_byte + max_bytes)):gsub("%s+$", "")
+		local quoted_text_range = { from_byte = highlighted_range.start_byte, to_byte = highlighted_range.start_byte + #text, text = text } --: is(quoted_text_range, QuotedTextRange)
+		located_text_ranges[i] = { text_range = quoted_text_range, line_number = (piece_tree.get_measured_values_before(content, highlighted_range.start_byte, piece_tree.line_and_utf16_measure)[1] or 0) + 1 }
 	end
 	return located_text_ranges
 end
@@ -532,7 +532,7 @@ function Field:set_highlighting_session(highlighting_session)
 	if highlighting_session then
 		local new_highlighting = live_highlighting.new(highlighting_session, on_colors_changed)
 		self.live_highlighting = new_highlighting
-		self.stop_following_edits = self.edited_text:subscribe_to_changes(function(start_byte, end_byte, text) new_highlighting:replaced(start_byte, end_byte, text) end)
+		self.stop_following_edits = self.edited_text:subscribe_to_changes(function(start_byte, end_byte, text) new_highlighting:on_text_replaced(start_byte, end_byte, text) end)
 	end
 	on_colors_changed()
 end

@@ -119,7 +119,7 @@ end
 function M.front(header)
 	--: is(header, Header)
 	--: returns(String)
-	return chat_markdown.front({ names = { "title", "char", "user" }, by_name = { title = header.character, char = header.character, user = header.user } })
+	return chat_markdown.serialize_front_matter({ names = { "title", "char", "user" }, value_by_name = { title = header.character, char = header.character, user = header.user } })
 end
 
 local function words(text)
@@ -145,11 +145,11 @@ function M.markdown(messages)
 	for i, one in ipairs(messages) do
 		if i > 1 then out[#out + 1] = "***" end
 		local sent = one.send_date
-		out[#out + 1] = "**" .. chat_markdown.escaped(one.name) .. "**" .. (sent and sent ~= "" and " · " .. chat_markdown.escaped(sent) or "")
+		out[#out + 1] = "**" .. chat_markdown.escape_text(one.name) .. "**" .. (sent and sent ~= "" and " · " .. chat_markdown.escape_text(sent) or "")
 		if one.text ~= "" then out[#out + 1] = closed(one.text) end
 		local chosen = one.selected_swipe_index
 		for at, other in ipairs(#one.swipes > 1 and one.swipes or {}) do
-			if at ~= chosen then out[#out + 1] = chat_markdown.folded("Swipe " .. at .. " of " .. #one.swipes .. " · " .. words(other), closed(other)) end
+			if at ~= chosen then out[#out + 1] = chat_markdown.serialize_details("Swipe " .. at .. " of " .. #one.swipes .. " · " .. words(other), closed(other)) end
 		end
 	end
 	return table.concat(out, "\n\n")

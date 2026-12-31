@@ -114,7 +114,7 @@ A plan is a list of pieces, each either bytes or a range of an origin. The conte
 ### Where it runs
 
 - **PDFium stays in its locked process per file** (`pdf/sandboxed_pdf_reader.lua`). It gets one more question: a plain copy of the whole file, repaired and without encryption (`FPDF_SaveAsCopy`), for files that `data_outline.lua` can't read. That function and its callback need claims in `lua/bind`.
-- **The writer gets a locked process of its own,** in Lua without a C library, which may compile (`limits.compiles`, as `lua/svg/drawings.lua` has it). It needs all origins of one result, and `sandboxed_process/process.lua` says of `readable`: "Not a user's files: whatever takes the process over can put what is in them into its answers". Here the answer is a file made of just these files, except for pages that were removed. Whoever builds it has to settle this exception with whoever answers for that rule. The alternative is a process per origin and joining the parts outside.
+- **The writer gets a locked process of its own,** in Lua without a C library, which may compile (`allows_jit` in `SandboxLimits`, as `lua/svg/svg_image_renderer.lua` has it). It needs all origins of one result, and `sandboxed_process/process.lua` says of `readable`: "Not a user's files: whatever takes the process over can put what is in them into its answers". Here the answer is a file made of just these files, except for pages that were removed. Whoever builds it has to settle this exception with whoever answers for that rule. The alternative is a process per origin and joining the parts outside.
 
 ### Showing it
 

@@ -73,9 +73,9 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: Loaded = { content = results.Content(String) }
 --: Load = Function({ outside.Wanted, results.ResultCallback(results.Content(String)) }, { results.Operation })
 --: ReadPicture = Function({ String, results.ResultCallback(pixel_images.PixelImage) }, { results.Operation })
---: Highlight = { marks = Function({ documents.Code, Function({ List(colorers.HighlightedRange) }, {}) }, {}), color = Function({ String }, { Optional(Number) }) }
+--: Highlight = { marks = Function({ documents.CodeBlock, Function({ List(colorers.HighlightedRange) }, {}) }, {}), color = Function({ String }, { Optional(Number) }) }
 --: Heading = { level = Number, name = String, id = String }
---: Options = { fonts = fonts.Fonts, math_families = List(String), get_document_style = Function({}, { from_document.DocumentStyle }), is_dark = Function({}, { Boolean }), load = Optional(Load), picture = Optional(ReadPicture), image = Optional(ReadPicture), highlight = Optional(Highlight), get_text_halo = Optional(Function({}, { Optional(lists.Halo) })), is_clear = Optional(Boolean), colored = Function({ documents.Code }, { Optional(syntax.Node) }), follow = Function({ String }, {}), instead = Optional(from_document.GetImageReplacement) }
+--: Options = { fonts = fonts.Fonts, math_families = List(String), get_document_style = Function({}, { from_document.DocumentStyle }), is_dark = Function({}, { Boolean }), load = Optional(Load), picture = Optional(ReadPicture), image = Optional(ReadPicture), highlight = Optional(Highlight), get_text_halo = Optional(Function({}, { Optional(lists.Halo) })), is_clear = Optional(Boolean), colored = Function({ documents.CodeBlock }, { Optional(syntax.SyntaxNode) }), follow = Function({ String }, {}), instead = Optional(from_document.GetImageReplacement) }
 -- text: its number on the page. byte: in it.
 --: Point = { text = Number, byte = Number }
 -- Something in a page that can be pressed. to: where it leads, nil for the summary of a <details>. rects: where it's seen in its piece. name: for those who can't see it.
@@ -87,7 +87,8 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: Room = { w = Number, h = Number, screen_w = Number, screen_h = Number, density = Number }
 --: Found = { text = Number, from = Number, to = Number }
 -- image, bytes: nil while they are on their way, or if there are none.
---: Held = { image = Optional(pixel_images.PixelImage), bytes = Optional(String) }
+-- has_load_failed: The image can't be loaded or decoded.
+--: Held = { image = Optional(pixel_images.PixelImage), bytes = Optional(String), has_load_failed = Boolean }
 
 local SELECTED, FOUND = 0x663584E4, 0x66F5C211
 
@@ -105,7 +106,7 @@ function M.new(options)
 	--: is(texts, Map(Number, String)); is(pieces, Map(String, Piece)); is(held, Map(String, Held)); is(former, Map(String, Held)); is(sheets_held, Map(String, String)); is(opened, Map(Element, Boolean)); is(waiting, List(results.Operation)); is(old, List(String)); is(found, List(Found)); is(found_in, Map(Number, List(Found)))
 	local room = { w = 600, h = 400, screen_w = 600, screen_h = 400, density = 1 }
 	--: is(room, Room)
-	local sources, tints = {}, {} --: is(sources, Map(Element, documents.Block)); is(tints, Map(documents.Code, List(paint.Tint)))
+	local sources, tints = {}, {} --: is(sources, Map(Element, documents.DocumentBlock)); is(tints, Map(documents.CodeBlock, List(paint.Tint)))
 	local self = setmetatable({ sources = sources, tints = tints, options = options, page = page, sheets = styles.open(page, {}), sheet = "", changes = changes.new(), texts = texts, pieces = pieces, held = held, former = former, sheets_held = sheets_held, opened = opened, pending_operations = waiting, old = old, found = found, found_in = found_in, looked = 0,
 		room = room, laid = nil, formula = nil, source = nil, from = nil, to = nil, version = 0, report = nil, wanted = "", ignores_case = true }, Viewing)
 	--: is(self.formula, Optional(Function({ Element, properties.Style }, { laying.Laid }))); is(self.laid, Optional(Laid)); is(self.source, Optional(Source)); is(self.from, Optional(Point)); is(self.to, Optional(Point)); is(self.report, Optional(outside.Report))
@@ -132,9 +133,9 @@ local function bytes_of(address)
 	return rest
 end
 
--- Asks once; heard gets the bytes, if they ever come.
-local function ask(self, address, what, heard)
-	--: is(self, Viewing); is(address, String); is(what, OneOf("picture", "style")); is(heard, Function({ String }, {}))
+-- Asks once; heard gets the bytes, if they ever come. on_missing is called if they can't be loaded.
+local function ask(self, address, what, heard, on_missing)
+	--: is(self, Viewing); is(address, String); is(what, OneOf("picture", "style")); is(heard, Function({ String }, {})); is(on_missing, Function({}, {}))
 	--: returns()
 	local load, source = self.options.load, self.source
 	local own = bytes_of(address)
@@ -142,28 +143,29 @@ local function ask(self, address, what, heard)
 	local function told(result)
 		--: is(result, results.Result(results.Content(String)))
 		-- What was asked for by something that isn't shown any more is nobody's.
-		if result.discriminator == "done" then if self.source == source then heard(result.value) end else end
+		if self.source ~= source then return end
+		if result.discriminator == "done" then heard(result.value) elseif result.discriminator ~= "stopped" then on_missing() else end
 	end
 	--: is(told, results.ResultCallback(results.Content(String)))
 	local wish = { address = address, what = what }
 	--: is(wish, outside.Wanted)
 	if source and what == "picture" then
 		local read = nil
-		--: is(read, Optional(Function({ documents.Picture, results.ResultCallback(results.Content(String)) }, { results.Operation })))
-		if source.discriminator == "document" then read = source.document.read_picture else end
+		--: is(read, Optional(Function({ documents.ImageMark, results.ResultCallback(results.Content(String)) }, { results.Operation })))
+		if source.discriminator == "document" then read = source.document.read_embedded_image else end
 		if read then
-			local picture = { discriminator = "picture", from_byte = 0, to_byte = 0, address = address, title = nil }
-			--: is(picture, documents.Picture)
+			local picture = { discriminator = "image", start_byte = 0, end_byte = 0, destination = address, title = nil }
+			--: is(picture, documents.ImageMark)
 			self.pending_operations[#self.pending_operations + 1] = read(picture, function(result)
 				--: is(result, results.Result(results.Content(String)))
 				if result.discriminator == "done" then told(result) else
-					if load and self.source == source then self.pending_operations[#self.pending_operations + 1] = load(wish, told) end
+					if load and self.source == source then self.pending_operations[#self.pending_operations + 1] = load(wish, told) else told(result) end
 				end
 			end)
 			return
 		end
 	end
-	if load then self.pending_operations[#self.pending_operations + 1] = load(wish, told) end
+	if load then self.pending_operations[#self.pending_operations + 1] = load(wish, told) else on_missing() end
 end
 
 local function image_of(self, element)
@@ -174,9 +176,19 @@ local function image_of(self, element)
 	if known then return known.image end
 	-- Until it has arrived, the one of the version before, so that nothing jumps.
 	local before = self.former[address]
-	local own = { image = before and before.image, bytes = before and before.bytes }
+	local own = { image = before and before.image, bytes = before and before.bytes, has_load_failed = address == "" }
 	--: is(own, Held)
 	self.held[address] = own
+	-- Until image_of returns, the layout that calls it isn't stored yet, and takes the new state into account itself.
+	local is_starting = true
+	local function set_missing()
+		--: returns()
+		if self.held[address] ~= own then return end
+		own.has_load_failed = true
+		if is_starting then return end
+		self.laid, self.pieces = nil, {}
+		wrote(self)
+	end
 	local function shows(image)
 		--: is(image, pixel_images.PixelImage)
 		--: returns()
@@ -189,7 +201,7 @@ local function image_of(self, element)
 	if direct and address ~= "" and not address:find("^%s*[dD][aA][tT][aA]:") then
 		self.pending_operations[#self.pending_operations + 1] = direct(address, function(result)
 			--: is(result, results.Result(pixel_images.PixelImage))
-			if result.discriminator == "done" then shows(result.value) else end
+			if result.discriminator == "done" then shows(result.value) elseif result.discriminator ~= "stopped" then set_missing() else end
 		end)
 	elseif address ~= "" then
 		ask(self, address, "picture", function(bytes)
@@ -198,10 +210,11 @@ local function image_of(self, element)
 			if not read then return wrote(self) end
 			self.pending_operations[#self.pending_operations + 1] = read(bytes, function(result)
 				--: is(result, results.Result(pixel_images.PixelImage))
-				if result.discriminator == "done" then shows(result.value) else end
+				if result.discriminator == "done" then shows(result.value) elseif result.discriminator ~= "stopped" then set_missing() else end
 			end)
-		end)
+		end, set_missing)
 	end
+	is_starting = false
 	return own.image
 end
 
@@ -292,13 +305,18 @@ local function lay(self)
 		end
 		return made
 	end
-	local layer = laid.new(boxed, { fonts = self.options.fonts, is_old = self.page.quirks ~= "no", is_quirky = self.page.quirks == "quirks", formula = formula, picture = function(element)
+	local source = self.source
+	local layer = laid.new(boxed, { fonts = self.options.fonts, is_old = self.page.quirks ~= "no", is_quirky = self.page.quirks == "quirks", scales_limited_pictures = source ~= nil and source.discriminator == "document", formula = formula, picture = function(element)
 		--: is(element, Element)
 		local image = image_of(self, element)
 		if not image then return nil end
 		local size = { image.width, image.height }
 		--: is(size, laid.Two)
 		return size
+	end, is_picture_missing = function(element)
+		--: is(element, Element)
+		local held = self.held[element.attributes.src or ""]
+		return held ~= nil and held.has_load_failed
 	end })
 	local flow = layer.flow(room.w, room.h)
 	local color, bare = paint.canvas(self.page, styling)
@@ -384,7 +402,7 @@ function Viewing:set_source(source, is_newer)
 	--: is(opened, Map(Number, Boolean))
 	if is_same or is_newer then for i, one in ipairs(unfolding(self)) do opened[i] = self.opened[one] end end
 	self.opened = {}
-	local sources = {} --: is(sources, Map(Element, documents.Block))
+	local sources = {} --: is(sources, Map(Element, documents.DocumentBlock))
 	if source.discriminator == "page" then self.page, self.sheet = html.read(source.html), ""
 	else
 		self.page, sources = from_document.page(source.document, { colored = self.options.colored, instead = self.options.instead })
@@ -403,7 +421,7 @@ function Viewing:set_source(source, is_newer)
 			self.old = self.laid and self.laid.keys or self.old
 			reopen(self)
 			wrote(self)
-		end)
+		end, function() end)
 	end
 	if kept_from and kept_to then
 		local after = lay(self)
@@ -667,8 +685,8 @@ local function tints_of(self, number)
 		if not self.tints[code] then return end
 		local out = {} --: is(out, List(paint.Tint))
 		for _, one in ipairs(marks) do
-			local color = by.color(one.name)
-			if color then out[#out + 1] = { from = one.from_byte, to = one.to_byte, color = color } end
+			local color = by.color(one.highlight_name)
+			if color then out[#out + 1] = { from = one.start_byte, to = one.end_byte, color = color } end
 		end
 		self.tints[code] = out
 		wrote(self)
@@ -830,17 +848,17 @@ end
 
 function Viewing:find_more()
 	local all, blocks, numbers = lay(self).boxed.texts, {}, {}
-	--: is(blocks, List(documents.Block)); is(numbers, Map(documents.TextBlock, Number))
+	--: is(blocks, List(documents.DocumentBlock)); is(numbers, Map(documents.TextBlock, Number))
 	if self.wanted == "" or self.looked >= #all then return true end
 	local last, before = min(self.looked + TEXTS, #all), #self.found
 	for number = self.looked + 1, last do
 		local block = { discriminator = "paragraph", text = text_of(self, number), marks = {} }
-		--: is(block, documents.Paragraph)
+		--: is(block, documents.ParagraphBlock)
 		blocks[#blocks + 1], numbers[block] = block, number
 	end
-	for _, one in ipairs(documents.find_text(blocks, self.wanted, self.ignores_case)) do
+	for _, one in ipairs(documents.list_matching_passages(blocks, self.wanted, self.ignores_case)) do
 		local number = numbers[one.block] or 0
-		local place, own = { text = number, from = one.from_byte, to = one.to_byte }, self.found_in[number] or {}
+		local place, own = { text = number, from = one.start_byte, to = one.end_byte }, self.found_in[number] or {}
 		--: is(place, Found)
 		self.found[#self.found + 1], own[#own + 1], self.found_in[number] = place, place, own
 	end

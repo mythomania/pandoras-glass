@@ -1,4 +1,4 @@
--- Going to a definition and to uses, and back (ui.field_help, pdog.text_navigation), with a Helper that is made up here.
+-- Going to a definition and to uses, and back (ui.field_help, pdog.text_navigation), with a LanguageAssistant that is made up here.
 local fields = require("ui.text_field")
 local jumps = require("pdog.text_navigation")
 local results = require("results")
@@ -8,7 +8,7 @@ local eq = support.eq
 local T = {}
 
 local TEXTS = { ["/p/a"] = "use name\nname again\n", ["/p/b"] = "the name\n" }
--- places: what the Helper finds. trouble: it can't open texts, because of this
+-- places: what the LanguageAssistant finds. trouble: it can't open texts, because of this
 local function world(places, trouble)
 	local own, waiting, now = { said = {}, open = {}, opened = 0, asked = 0 }, {}, 0
 	local tools = { now_ms = function() return now end, schedule = function(act, at) waiting[act] = at end }
@@ -29,8 +29,8 @@ local function world(places, trouble)
 			own.asked = own.asked + 1
 			return results.deliver_later(tools, told, results.success(places))
 		end
-		return { name = "a", content = content, list_problems = function(told) return results.deliver_later(tools, told, results.success({})) end, change = function(new, told) return results.deliver_later(tools, told, results.success(opened(new))) end,
-			close = function(told) return results.deliver_later(tools, told, results.success_without_value) end, find_definitions = find, find_uses = find }
+		return { relative_path = "a", content = content, list_problems = function(told) return results.deliver_later(tools, told, results.success({})) end, replace_content = function(new, told) return results.deliver_later(tools, told, results.success(opened(new))) end,
+			close = function(told) return results.deliver_later(tools, told, results.success_without_value) end, find_definitions = find, find_references = find }
 	end
 	local helper = { open = function(text, told)
 		own.opened = own.opened + 1
@@ -43,7 +43,7 @@ local function world(places, trouble)
 		local field = fields.new({ text = TEXTS[path], is_multiline = true, is_editable = false, now_ms = tools.now_ms }, nil)
 		own.open[path] = field
 		text_help({ resource = { name = path:match("[^/]*$") }, files = files_of(path), show_message = function(text) own.said[#own.said + 1] = text end, choose_among = function(title, items) own.list = { title = title, items = items } end,
-			get_theme = function() return { help = { problems = true, completion = true, explanations = true } } end }, tools, field, "text"):add_helper(helper, path:sub(4), "/p", true)
+			get_theme = function() return { help = { problems = true, completion = true, explanations = true } } end }, tools, field, "text"):add_assistant(helper, path:sub(4), "/p", true)
 		return field
 	end
 	function files_of(path)
@@ -60,14 +60,14 @@ local function world(places, trouble)
 	end
 	return own
 end
-local function place(name, from, line, text) return { name = name, from_byte = from, to_byte = from + 4, source_excerpt = { line_number = line, line_text = text, name_text = "name" } } end
+local function place(name, from, line, text) return { relative_path = name, start_byte = from, end_byte = from + 4, source_excerpt = { line_number = line, line_text = text, name_text = "name" } } end
 local function selected(field) return field.edited_text:selected_text() .. " " .. (field:get_selection()) end
 
 T.one_place_in_another_file_and_back = function()
 	local own = world({ place("b", 4, 1, "the name") })
 	local a = own.show("/p/a")
 	own.run(5000)
-	eq(own.opened, 0, "a Helper that waits isn't handed a text that is only read")
+	eq(own.opened, 0, "an assistant that waits isn't handed a text that is only read")
 	a.edited_text:select(5, 5)
 	eq(own.go("/p/a", false), false, "nowhere to go back to")
 	a.help:go_to_definition()

@@ -1,150 +1,149 @@
--- Documents that are a ZIP archive with files in it, as docx and epub are, in memory.
---
---   archive.open(tools, content, told): tells an Archive. tools: those of files.formats.zip. archive.open_file(tools, file, told): that of a file, of which only those parts are read that somebody asks for
---   Archive: files: by their path. read(path, told). write(files, told): the content of the archive with these instead of what was called that, or besides; all others stay as
---     they are, byte by byte. The Archive itself doesn't change
+-- Reads documents that are ZIP archives, such as docx and epub files, and creates changed archives in memory.
 local files = require("files.file")
 local folders = require("folders.folder")
 local results = require("results")
-local zips = require("files.formats.zip")
+local zip_format = require("files.formats.zip")
 
 local M = {}
 
---: Archive = { files = Map(String, files.File), read = Function({ String, results.ResultCallback(String) }, { results.Operation }), write = Function({ Map(String, String), results.ResultCallback(String) }, { results.Operation }) }
---: Holder = { content = String }
+-- write(content_by_path, callback): Creates the content of an archive in which these files are replaced or added. Copies all others byte
+-- for byte. The ZipArchive itself doesn't change.
+--: ZipArchive = { file_by_path = Map(String, files.File), read = Function({ String, results.ResultCallback(String) }, { results.Operation }), write = Function({ Map(String, String), results.ResultCallback(String) }, { results.Operation }) }
+-- content: The current content, which changes when the file is replaced.
+--: MemoryFileContent = { content = String }
 
--- A File that is only in memory. holder: has its content after each change.
-local function held(tools, holder)
-	--: is(tools, zips.ZipFormatDependencies); is(holder, Holder)
+local function create_memory_file(dependencies, memory_file_content)
+	--: is(dependencies, zip_format.ZipFormatDependencies); is(memory_file_content, MemoryFileContent)
 	--: returns(files.File)
-	local content = holder.content
-	return { is_same_as = function() return true end, size_bytes = #content, changed_at_unix_seconds = nil, is_program = nil, data_losses_on_change = {}, read = function(told) return results.deliver_later(tools, told, results.success(content)) end, read_part = function(range, told)
-		return results.deliver_later(tools, told, results.success(content:sub(range.from_byte + 1, range.from_byte + range.count_bytes)))
-	end, replace = function(new, told)
-		holder.content = new
-		return results.deliver_later(tools, told, results.success(held(tools, holder)))
+	local content = memory_file_content.content
+	return { is_same_as = function() return true end, size_bytes = #content, changed_at_unix_seconds = nil, is_program = nil, data_losses_on_change = {}, read = function(callback) return results.deliver_later(dependencies, callback, results.success(content)) end, read_part = function(range, callback)
+		return results.deliver_later(dependencies, callback, results.success(content:sub(range.from_byte + 1, range.from_byte + range.count_bytes)))
+	end, replace = function(new_content, callback)
+		memory_file_content.content = new_content
+		return results.deliver_later(dependencies, callback, results.success(create_memory_file(dependencies, memory_file_content)))
 	end }
 end
 
-local function open_folder(tools, file, told)
-	--: is(tools, zips.ZipFormatDependencies); is(file, files.File); is(told, results.ResultCallback(folders.Folder))
+local function open_folder(dependencies, file, callback)
+	--: is(dependencies, zip_format.ZipFormatDependencies); is(file, files.File); is(callback, results.ResultCallback(folders.Folder))
 	--: returns(results.Operation)
-	return zips(tools).look_inside(file, function(looked)
-		if looked.discriminator ~= "done" then return told(looked) end
-		local inside = looked.value
-		if inside.discriminator ~= "folder" then return told(results.failed("it isn't a ZIP archive")) end
-		told(results.success(inside.folder))
+	return zip_format(dependencies).look_inside(file, function(opening_result)
+		if opening_result.discriminator ~= "done" then return callback(opening_result) end
+		local opened_content = opening_result.value
+		if opened_content.discriminator ~= "folder" then return callback(results.failed("it isn't a ZIP archive")) end
+		callback(results.success(opened_content.folder))
 	end)
 end
 
-function M.open_file(tools, original, told)
-	--: is(tools, zips.ZipFormatDependencies); is(original, files.File); is(told, results.ResultCallback(Archive))
+-- Reads only the parts of the file that are needed.
+function M.open_zip_file(dependencies, zip_file, callback)
+	--: is(dependencies, zip_format.ZipFormatDependencies); is(zip_file, files.File); is(callback, results.ResultCallback(ZipArchive))
 	--: returns(results.Operation)
-	local steps, found = results.create_operation_sequence(), {}
-	--: is(found, Map(String, files.File))
-	local function look(folder, before, next_)
-		--: is(folder, folders.Folder); is(before, String); is(next_, Function({}, {}))
+	local operation_sequence, file_by_path = results.create_operation_sequence(), {}
+	--: is(file_by_path, Map(String, files.File))
+	local function list_files(folder, parent_path, on_finished)
+		--: is(folder, folders.Folder); is(parent_path, String); is(on_finished, Function({}, {}))
 		--: returns()
-		steps.set_current_operation(results.list_all_ignoring_data_losses(folder.list, function(listed)
-			--: is(listed, results.Result(List(folders.Entry)))
-			if listed.discriminator ~= "done" then return told(listed) end
-			local left = listed.value
-			local function go_on()
+		operation_sequence.set_current_operation(results.list_all_ignoring_data_losses(folder.list, function(listing_result)
+			--: is(listing_result, results.Result(List(folders.Entry)))
+			if listing_result.discriminator ~= "done" then return callback(listing_result) end
+			local remaining_entries = listing_result.value
+			local function process_next()
 				--: returns()
-				local entry = table.remove(left)
-				if not entry then return next_() end
-				if entry.discriminator == "folder" then return look(entry, before .. entry.name .. "/", go_on)
-				elseif entry.discriminator == "file" then found[before .. entry.name] = entry.file
-				else return go_on() end
-				go_on()
+				local entry = table.remove(remaining_entries)
+				if not entry then return on_finished() end
+				if entry.discriminator == "folder" then return list_files(entry, parent_path .. entry.name .. "/", process_next)
+				elseif entry.discriminator == "file" then file_by_path[parent_path .. entry.name] = entry.file
+				else return process_next() end
+				process_next()
 			end
-			go_on()
+			process_next()
 		end))
 	end
-	steps.set_current_operation(open_folder(tools, original, function(opened)
-	if opened.discriminator ~= "done" then return told(opened) end
-	look(opened.value, "", function()
-		local archive = { files = found, read = function(path, heard)
-			local file = found[path]
-			if not file then return results.deliver_later(tools, heard, results.failed("there is no " .. path .. " in it")) end
-			return file.read(heard)
-		end, write = function(new, heard)
-			--: is(new, Map(String, String))
-			local holder, left = { content = "" }, {}
-			--: is(holder, Holder); is(left, List(String))
-			for path in pairs(new) do left[#left + 1] = path end
-			table.sort(left)
-			local writing = results.create_operation_sequence()
-			local own, go_on = nil, nil
-			--: is(own, Optional(folders.Folder)); is(go_on, Optional(Function({}, {})))
-			local function put(folder, names, text)
-				--: is(folder, folders.Folder); is(names, List(String)); is(text, String)
+	operation_sequence.set_current_operation(open_folder(dependencies, zip_file, function(folder_result)
+	if folder_result.discriminator ~= "done" then return callback(folder_result) end
+	list_files(folder_result.value, "", function()
+		local archive = { file_by_path = file_by_path, read = function(path, read_callback)
+			local file = file_by_path[path]
+			if not file then return results.deliver_later(dependencies, read_callback, results.failed("there is no " .. path .. " in it")) end
+			return file.read(read_callback)
+		end, write = function(content_by_path, write_callback)
+			--: is(content_by_path, Map(String, String))
+			local memory_file_content, remaining_paths = { content = "" }, {}
+			--: is(memory_file_content, MemoryFileContent); is(remaining_paths, List(String))
+			for path in pairs(content_by_path) do remaining_paths[#remaining_paths + 1] = path end
+			table.sort(remaining_paths)
+			local write_sequence = results.create_operation_sequence()
+			local root_folder, write_next_file = nil, nil
+			--: is(root_folder, Optional(folders.Folder)); is(write_next_file, Optional(Function({}, {})))
+			local function put_file(folder, path_parts, file_content)
+				--: is(folder, folders.Folder); is(path_parts, List(String)); is(file_content, String)
 				--: returns()
-				local name = table.remove(names, 1) or ""
-				writing.set_current_operation(results.list_all_ignoring_data_losses(folder.list, function(listed)
-					--: is(listed, results.Result(List(folders.Entry)))
-					if listed.discriminator ~= "done" then return heard(listed) end
-					local function replaced(result)
+				local name = table.remove(path_parts, 1) or ""
+				write_sequence.set_current_operation(results.list_all_ignoring_data_losses(folder.list, function(listing_result)
+					--: is(listing_result, results.Result(List(folders.Entry)))
+					if listing_result.discriminator ~= "done" then return write_callback(listing_result) end
+					local function on_file_replaced(result)
 						--: is(result, results.Result(files.File))
-						local go = go_on
-						if result.discriminator ~= "done" then return heard(result) end
-						if go then go() end
+						local continue_writing = write_next_file
+						if result.discriminator ~= "done" then return write_callback(result) end
+						if continue_writing then continue_writing() end
 					end
-					--: is(replaced, results.ResultCallback(files.File))
-					local function added_one(result)
+					--: is(on_file_replaced, results.ResultCallback(files.File))
+					local function on_file_added(result)
 						--: is(result, results.Result(folders.FileEntry))
-						local go = go_on
-						if result.discriminator ~= "done" then return heard(result) end
-						if go then go() end
+						local continue_writing = write_next_file
+						if result.discriminator ~= "done" then return write_callback(result) end
+						if continue_writing then continue_writing() end
 					end
-					--: is(added_one, results.ResultCallback(folders.FileEntry))
-					for _, entry in ipairs(listed.value) do
+					--: is(on_file_added, results.ResultCallback(folders.FileEntry))
+					for _, entry in ipairs(listing_result.value) do
 						if entry.name == name then
 							local replace = entry.discriminator == "file" and entry.file.replace or nil
-							if entry.discriminator == "folder" and #names > 0 then return put(entry, names, text)
-							elseif replace and #names == 0 then return writing.set_current_operation(replace(text, replaced))
-							else return heard(results.failed(name .. " is something else")) end
+							if entry.discriminator == "folder" and #path_parts > 0 then return put_file(entry, path_parts, file_content)
+							elseif replace and #path_parts == 0 then return write_sequence.set_current_operation(replace(file_content, on_file_replaced))
+							else return write_callback(results.failed(name .. " is something else")) end
 						end
 					end
 					local add_file, add_folder = folder.add_file, folder.add_folder
-					if not add_file or not add_folder then return heard(results.failed("nothing can be added to it")) end
-					if #names == 0 then return writing.set_current_operation(add_file({ name = name, content = text }, added_one)) end
-					writing.set_current_operation(add_folder(name, function(added)
-						if added.discriminator ~= "done" then return heard(added) end
-						put(added.value, names, text)
+					if not add_file or not add_folder then return write_callback(results.failed("nothing can be added to it")) end
+					if #path_parts == 0 then return write_sequence.set_current_operation(add_file({ name = name, content = file_content }, on_file_added)) end
+					write_sequence.set_current_operation(add_folder(name, function(adding_result)
+						if adding_result.discriminator ~= "done" then return write_callback(adding_result) end
+						put_file(adding_result.value, path_parts, file_content)
 					end))
 				end))
 			end
-			go_on = function()
-				if writing.is_canceled() then return heard({ discriminator = "stopped" }) end
-				local path = table.remove(left)
-				if not path then return heard(results.success(holder.content)) end
-				local names = {}
-				--: is(names, List(String))
-				for name in path:gmatch("[^/]+") do names[#names + 1] = name end
-				if own then put(own, names, new[path] or "") end
+			write_next_file = function()
+				if write_sequence.is_canceled() then return write_callback({ discriminator = "stopped" }) end
+				local path = table.remove(remaining_paths)
+				if not path then return write_callback(results.success(memory_file_content.content)) end
+				local path_parts = {}
+				--: is(path_parts, List(String))
+				for name in path:gmatch("[^/]+") do path_parts[#path_parts + 1] = name end
+				if root_folder then put_file(root_folder, path_parts, content_by_path[path] or "") end
 			end
-			writing.set_current_operation(original.read(function(whole)
-				if whole.discriminator ~= "done" or #left == 0 then return heard(whole) end
-				holder.content = whole.value
-				writing.set_current_operation(open_folder(tools, held(tools, holder), function(again)
-					if again.discriminator ~= "done" then return heard(again) end
-					own = again.value
-					local go = go_on
-					if go then go() end
+			write_sequence.set_current_operation(zip_file.read(function(reading_result)
+				if reading_result.discriminator ~= "done" or #remaining_paths == 0 then return write_callback(reading_result) end
+				memory_file_content.content = reading_result.value
+				write_sequence.set_current_operation(open_folder(dependencies, create_memory_file(dependencies, memory_file_content), function(memory_folder_result)
+					if memory_folder_result.discriminator ~= "done" then return write_callback(memory_folder_result) end
+					root_folder = memory_folder_result.value
+					local continue_writing = write_next_file
+					if continue_writing then continue_writing() end
 				end))
 			end))
-			return writing.operation
-		end } --: is(archive, Archive)
-		told(results.success(archive))
+			return write_sequence.operation
+		end } --: is(archive, ZipArchive)
+		callback(results.success(archive))
 	end)
 	end))
-	return steps.operation
+	return operation_sequence.operation
 end
-function M.open(tools, content, told)
-	--: is(tools, zips.ZipFormatDependencies); is(content, String); is(told, results.ResultCallback(Archive))
+function M.open_zip_content(dependencies, content, callback)
+	--: is(dependencies, zip_format.ZipFormatDependencies); is(content, String); is(callback, results.ResultCallback(ZipArchive))
 	--: returns(results.Operation)
-	return M.open_file(tools, held(tools, { content = content }), told)
+	return M.open_zip_file(dependencies, create_memory_file(dependencies, { content = content }), callback)
 end
 
 return M
