@@ -4,7 +4,7 @@
 --     font, face: of font.font_reader. names: of unicode.names. colors() -> ink, pale, line, over: of letters, of small ones, of the edge of a hint and behind a character under the pointer; fill: of the hint
 --     controls(): of ui.marking_menu, for the sliders of its axes. set_axis(tag, value): one was moved; whoever has this calls set()
 --     copy(text): to the clipboard. said(text): tells the user
---   View: element, bar, searched: as ui.window_renderer has them. set_text(text). set(axes, features): as font.font_reader's. set_face(face): after the font has another one. trouble(): why it can't be drawn, or nil. close(): the font's as well
+--   View: create_element, scroll_bar_state, searchable_content: as ui.window_renderer has them. set_text(text). set(axes, features): as font.font_reader's. set_face(face): after the font has another one. trouble(): why it can't be drawn, or nil. close(): the font's as well
 --     changes: "" when that has changed
 local faces = require("font.font_face")
 local arrange = require("ui.layout_functions")
@@ -370,7 +370,7 @@ local function item(self, key)
 	end)
 end
 
-function View:element(key)
+function View:create_element(key)
 	--: is(key, String)
 	--: returns(elements.Element)
 	local known = self.own
@@ -380,7 +380,7 @@ function View:element(key)
 		return #self.keys
 	end, find_key_at = function(index) return self.keys[index] end, find_index_of = function(name) return self.places[name], self.places[name] ~= nil end, get_name = function(name) return name end }
 	--: is(source, controls.ItemSource)
-	local own = { discriminator = "view", key = key, scroll_bar_state = self.bar, item_source = source, create_item_element = function(name) return item(self, name) end, control = { role = "document", name = self.face.family, is_focusable = true },
+	local own = { discriminator = "view", key = key, scroll_bar_state = self.scroll_bar_state, item_source = source, create_item_element = function(name) return item(self, name) end, control = { role = "document", name = self.face.family, is_focusable = true },
 		scrolling_layout = { leading_space_px = MARGIN, trailing_space_px = MARGIN, find_item_delta_for_key = ROWS.find_item_delta_for_key, place_visible_items = function(items, room, index, offset)
 			self.w = room.width
 			local columns = max(1, floor((room.width - 2 * MARGIN) / CELL))
@@ -446,10 +446,10 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(View)
-	local self = setmetatable({ options = o, face = o.face, text = o.face.sample, bar = bars.new(), changes = changes.new(), searched = nil, has_fixed_size = nil, sections = characters.sections(o.face.ranges, o.names.blocks), columns = 16, epoch = 0, w = 600, axes = {}, features = {},
+	local self = setmetatable({ options = o, face = o.face, text = o.face.sample, scroll_bar_state = bars.new(), changes = changes.new(), searchable_content = nil, has_fixed_size = nil, sections = characters.sections(o.face.ranges, o.names.blocks), columns = 16, epoch = 0, w = 600, axes = {}, features = {},
 		sizes = {}, chunks = {}, wanted_sizes = {}, wanted_chunks = {}, wanted_colors = {}, colored = {}, painted = {}, paintings = 0, drawn = weak_map(), keys = {}, rows = {}, places = {}, over = nil, why = nil, own = nil,
 		is_busy = false, is_waiting = false, is_closed = false, draw_cell = space }, View)
-	--: is(self.searched, Optional(searching.SearchableContent)); is(self.has_fixed_size, Optional(Boolean))
+	--: is(self.searchable_content, Optional(searching.SearchableContent)); is(self.has_fixed_size, Optional(Boolean))
 	--: is(self.axes, Map(String, Number)); is(self.features, Map(String, Number)); is(self.sizes, List(Size)); is(self.chunks, Map(Number, Chunk)); is(self.wanted_sizes, Map(Number, Number)); is(self.wanted_chunks, Map(Number, Chunk))
 	--: is(self.wanted_colors, Map(String, { glyph = Number, size = Number, color = Number })); is(self.colored, Map(String, { picture = Optional(readings.Colored) }))
 	--: is(self.painted, Map(Number, Number))

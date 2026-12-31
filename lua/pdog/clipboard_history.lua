@@ -368,7 +368,7 @@ function M.new(o)
 	local function paste_as(inside)
 		--: is(inside, ui_windows.WindowContext)
 		--: returns()
-		local first = inside.win:get_data_offer("clipboard")
+		local first = inside.window:get_data_offer("clipboard")
 		if not first then return o.say("The clipboard is empty") end
 		local types, labels, items = {}, {}, {} --: is(types, List(String)); is(labels, Set(String)); is(items, List(palettes.PaletteItem))
 		for type_ in pairs(first.types) do types[#types + 1] = type_ end
@@ -379,14 +379,14 @@ function M.new(o)
 			labels[label] = true
 			items[#items + 1] = { key = type_, label = label, search_terms = type_, secondary_text = "", shortcut_text = nil, get_thumbnail = nil, run = function()
 				when_focused(inside, function()
-					local given = inside.win:get_data_offer("clipboard")
+					local given = inside.window:get_data_offer("clipboard")
 					if not given then return end
 					local only = {} --: is(only, Map(String, Boolean))
 					if formats.is_text(type_) then for one in pairs(given.types) do if formats.is_text(one) then only[one] = true end end else only[type_] = true end
 					-- A field takes only text, and the markup is text as well.
 					local as_text = type_ == "text/html" and { types = { [formats.TEXT] = true }, read = function(_, fn) given.read(type_, fn) end, accept_type = given.accept_type, finish_reading = given.finish_reading } or nil --: is(as_text, Optional(selections.DataOffer))
 					local own = { types = only, read = given.read, accept_type = given.accept_type, finish_reading = given.finish_reading } --: is(own, selections.DataOffer)
-					if not inside.paste(own) and not (as_text and inside.paste(as_text)) then o.say("Can't paste here as " .. label:lower()) end
+					if not inside.paste_data_offer(own) and not (as_text and inside.paste_data_offer(as_text)) then o.say("Can't paste here as " .. label:lower()) end
 				end)
 			end }
 		end

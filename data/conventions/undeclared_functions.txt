@@ -455,7 +455,7 @@ lua/ui/desktop_stillness.lua: return
 lua/ui/edit_review.lua: Review.follow Review.get_selected_entries Review.refresh Review.status Review.find_error_message Review.close
 lua/ui/element_tree.lua: UI.close UI.resize UI.take_errors UI.process_item_queries UI.update UI.list_missed_changes
 lua/ui/field_help.lua: nothing Help.edits Help.close_popup Help.explain Help.fix Help.go_to_definition Help.list_uses Help.complete Help.touched Help.close
-lua/ui/grid.lua: Grid.measure
+lua/ui/grid.lua: Grid.update_column_offsets
 lua/ui/help_popup.lua: Popup.close Popup.update_popup Popup.is_drawn
 lua/ui/input.lua: Input.update_hover Input.press_button Input.move_pointer Input.release_button Input.cancel_gesture Input.leave_window Input.scroll_wheel Input.end_drag_over Input.hide_focus_indicator Input.get_focused_text_field
 lua/ui/key_navigation_steps.lua: return
@@ -475,7 +475,7 @@ lua/ui/select.lua: Select.is_open Select.close
 lua/ui/test_window.lua: TestWindow.process_pending_changes TestWindow.get_node
 lua/ui/text_field.lua: Field.detach Field.text Field.size Field.has_lines Field.can_change Field.go_to_change Field.touched Field.colored Field.recolored Field.get_edit_revision Field.ask
 lua/ui/title_bar.lua: return
-lua/ui/window.lua: Windows.clear_clipboard Windows.tell_places Windows.close_all Windows.request_memory_release Windows.run
+lua/ui/window.lua: Windows.clear_clipboard Windows.report_window_placements Windows.close_all Windows.request_memory_release Windows.run
 lua/ui/window_border.lua: return
 lua/ui/window_fade.lua: M.new
 lua/ui/window_styles.lua: M.new

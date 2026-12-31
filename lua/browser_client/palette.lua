@@ -52,7 +52,7 @@ function M.open(browser, bridge, put_backdrop, bound, log, options)
 		e.preventDefault()
 		e.stopPropagation()
 	end, { capture = true, signal = signal })
-	return { close = function() modal.close() end, allow_next_window_activation = function() end, copy = function(offered)
+	return { close = function() modal.close() end, allow_next_window_activation = function() end, set_clipboard = function(offered)
 		if not copying.write_to_clipboard(browser, offered, false) then log("The browser didn't allow copying.") end
 	end }, nil
 end

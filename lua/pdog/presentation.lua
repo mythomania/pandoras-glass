@@ -61,7 +61,7 @@ local M = {}
 --: local Json = json.Json
 --: Box = { x = Number, y = Number, width = Number, height = Number }
 --: extends(Box, controls.Box)
---: Size = { w = Number, h = Number }
+--: Size = { width = Number, height = Number }
 -- offer_ends: of a field that is only offered: it doesn't have the keyboard until ui.input_bindings' "begin rename" was run. Called for whatever else the user does.
 --: Tab = {
 --:   label = String,
@@ -95,7 +95,7 @@ local M = {}
 --: Window = { state = Optional(Function({}, { window_states.State })), open_tab = Optional(Function({ WindowOptions }, { Optional(Window), Optional(String) })), come = Optional(Function({}, {})), is_active_tab = Optional(Function({}, { Boolean })), replace = Optional(Function({ WindowOptions }, { Optional(Window), Optional(String) })), open_chooser = Function({ String }, {}), close = Function({}, {}), forget = Function({}, {}), switch_to_window = Function({}, {}), request_activation = Function({}, {}), set_title = Function({ String }, {}), size = Function({}, { Number, Number }), move_and_resize = Function({ planes.WindowRectCallback, Function({}, {}) }, {}), copy = Function({ selections.DataSource }, {}), read_clipboard = Function({ selections.DataOfferCallback }, {}), clipboard = Function({}, { Optional(selections.DataOffer) }),
 --:   list_element_paths_at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), open_menu = Function({ Number, Number, Boolean, Map(Number, markings.MarkingMenuItem), List(markings.MarkingMenuItem), markings.ItemActionCallback }, {}), hide_controls = Function({}, { Boolean }), pan = Optional(Function({ Boolean }, { Boolean })), move = Function({}, { Boolean }), maximize = Optional(Function({}, {})), drag = Function({ selections.DataSource, Optional(String) }, { Boolean }), presentation_actions = List(Tool) }
 --: PaletteOptions = { title = String, ui_state = keeping.UiState, page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(pixel_images.PixelImage) }), commands = bindings.Commands, hear = Optional(Function({ controls.Key }, { Boolean })), get_theme = Function({}, { seens.Theme }), takes = Function({ selections.DataOffer }, { Optional(String) }), take = Function({ selections.DataOffer }, {}), on_closed = Function({ Optional(String) }, {}) }
---: PaletteWindow = { close = Function({}, {}), copy = Function({ selections.DataSource }, {}), allow_next_window_activation = Function({}, {}) }
+--: PaletteWindow = { close = Function({}, {}), set_clipboard = Function({ selections.DataSource }, {}), allow_next_window_activation = Function({}, {}) }
 -- An action that is offered for something: is_destructive: as shipped's Person says it.
 --: Offer = {
 --:   id = String,

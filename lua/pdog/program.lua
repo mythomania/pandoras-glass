@@ -1138,7 +1138,7 @@ function M.new(o)
 			local by = shelf_token
 			shelf_token = nil
 			if own and by then
-				o.windows:in_name_of(by)
+				o.windows:set_activation_token(by)
 				own.bring_to_front()
 			elseif not own then o.log(why) end
 		end)
@@ -1407,7 +1407,7 @@ function M.new(o)
 				if quit then quit() end
 			end)
 		end
-		o.windows:tell_places()
+		o.windows:report_window_placements()
 		done_in.settle()
 		o.settings.flush()
 		keep(function() hold_ending(false) end)
@@ -2670,7 +2670,7 @@ function M.new(o)
 				if own then
 					-- A token can only be used once.
 					if token and i == #paths then
-						o.windows:in_name_of(token)
+						o.windows:set_activation_token(token)
 						own.bring_to_front()
 					end
 					return
@@ -2695,7 +2695,7 @@ function M.new(o)
 		if front then
 			-- It covers what is behind it, so it goes with the first key or click.
 			local stop = front.say_until(text)
-			o.windows:when_used(function() stop() end)
+			o.windows:run_at_next_use(function() stop() end)
 		else notice(text, o.copies.show) end
 		introduced()
 	end

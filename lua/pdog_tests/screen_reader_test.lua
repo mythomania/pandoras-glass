@@ -462,8 +462,8 @@ function T.cells_that_are_only_drawn()
 	--: is(own, tables.Table)
 	local grid, kept = grids.new({ event_loop = tools, table = own }), keeping.new(nil)
 	local person = { is_right_to_left = false, get_text_style = function() return style end } --: is(person, elements.UserPreferences)
-	local part = shown_grids.new(grid, { person = person, ui_state = kept, name = "Fruit", colors = function() return { ink = 0xff000000, background_color = 0xffffffff, solid = 0xffffffff, accent = 0xff0000ff } end })
-	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, create_root_element = function() return part:element("table") end, width = 400, height = 200, clock = { now_ms = 0 } })
+	local part = shown_grids.new(grid, { person = person, ui_state = kept, accessible_name = "Fruit", colors = function() return { text_color = 0xff000000, background_color = 0xffffffff, opaque_background_color = 0xffffffff, accent_color = 0xff0000ff } end })
+	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, create_root_element = function() return part:create_element("table") end, width = 400, height = 200, clock = { now_ms = 0 } })
 	for _ = 1, 5 do trial:advance_time(20) end
 	trial:press_key("tab") trial:press_key("down") trial:press_key("end", "ctrl")
 	for _ = 1, 3 do trial:advance_time(20) end

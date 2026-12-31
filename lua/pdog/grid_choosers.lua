@@ -82,7 +82,7 @@ function M.new(grid, around)
 	local column, typed = nil, nil --: is(column, Optional(Number)); is(typed, Optional(property.Condition))
 	local function filtered()
 		--: returns(Number)
-		local active = grid.active
+		local active = grid.active_cell
 		return column or active and active.column > 0 and active.column or 1
 	end
 	-- Replaces one condition by another; nil: none.
@@ -104,7 +104,7 @@ function M.new(grid, around)
 		if not one or now == "" and not typed then return end
 		-- It stays the column of what is typed, even if another cell becomes active.
 		column = index
-		local new = now ~= "" and grids.containing(one, now) or nil
+		local new = now ~= "" and grids.create_contains_condition(one, now) or nil
 		local before = typed
 		typed = new
 		instead(before, new)
@@ -152,7 +152,7 @@ function M.new(grid, around)
 			out[#out + 1] = { id = "value " .. says, label = short, is_checked = is_on }
 		end
 		local _, all = ticked(own.id)
-		if #all == 0 or frequent_of ~= index then frequent, frequent_of = grid:common(index, VALUES), index end
+		if #all == 0 or frequent_of ~= index then frequent, frequent_of = grid:list_common_conditions(index, VALUES), index end
 		local is_on, is_frequent = {}, {} --: is(is_on, Map(String, Boolean)); is(is_frequent, Map(String, Boolean))
 		for _, one in ipairs(all) do is_on[grid:describe_condition(one)] = true end
 		for _, one in ipairs(frequent) do is_frequent[grid:describe_condition(one)] = true end
@@ -181,7 +181,7 @@ function M.new(grid, around)
 		local conditions = grid.conditions
 		local filtering = { id = "filter_rows", label = around.label("filter_rows"), text_field = contains, get_value_text = function()
 			if #conditions == 0 then return nil end
-			local all, count, total = {}, grid.count, grid.total --: is(all, List(String))
+			local all, count, total = {}, grid.row_count, grid.total_row_count --: is(all, List(String))
 			for i, one in ipairs(conditions) do all[i] = grid:describe_condition(one) end
 			return (count and (total and count .. " of " .. total or count .. " rows") .. " · " or "") .. table.concat(all, ", ")
 		end, is_always_visible = function() return #conditions > 0 end, clear_value = #conditions > 0 and function()

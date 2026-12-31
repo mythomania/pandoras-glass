@@ -143,8 +143,8 @@ end
 local function snapshot_of(inside)
 	--: is(inside, shows.WindowContext)
 	--: returns(Optional(Snapshot))
-	local list = inside.list()
-	return list and { list = list, scale = inside.win.scale } or nil
+	local list = inside.get_display_list()
+	return list and { list = list, scale = inside.window.scale } or nil
 end
 
 -- What all ways to pick have in common on one surface: the point, and the keys. look(): reads what is at x, y. done(color, nil)
@@ -152,14 +152,14 @@ end
 local function overlay_of(inside, point, view_at, press, cancel, wrap)
 	--: is(inside, shows.WindowContext); is(point, Point); is(view_at, Function({ Number, Number }, { View })); is(press, Function({ Number, Number }, {})); is(cancel, Function({}, {}))
 	--: is(wrap, Function({ display.DisplayList, Optional(View) }, { display.DisplayList }))
-	--: returns(shows.Overlay)
-	local win, is_down = inside.win, false
+	--: returns(shows.WindowOverlay)
+	local win, is_down = inside.window, false
 	local function move(x, y)
 		--: is(x, Number); is(y, Number)
 		--: returns()
 		point.x, point.y, point.is_here, point.is_stale = max(0, min(win.w - 1, x)), max(0, min(win.h - 1, y)), true, true
 	end
-	local overlay = { uses_pointer = true, cursor = function() return "crosshair" end, on_unhandled_key = function() return false end, is_stale = function() return point.is_stale end, event = function(e)
+	local overlay = { uses_pointer = true, choose_cursor_shape = function() return "crosshair" end, on_unhandled_key = function() return false end, is_redraw_needed = function() return point.is_stale end, filter_event = function(e)
 		--: is(e, windows.WindowEvent)
 		if e.discriminator == "pointer_move" then move(e.x, e.y)
 		elseif e.discriminator == "pointer_leave" then point.is_here, point.is_stale = false, true
@@ -178,7 +178,7 @@ local function overlay_of(inside, point, view_at, press, cancel, wrap)
 		elseif e.discriminator == "scroll" or e.discriminator == "touch_down" or e.discriminator == "touch_move" or e.discriminator == "touch_up" or e.discriminator == "text" then return nil
 		else return e end
 		return nil
-	end, wrap = function(list, changed)
+	end, draw_over = function(list, changed)
 		--: is(list, display.DisplayList); is(changed, List(regions.PixelBounds))
 		local all, before, view = {}, point.drawn, nil --: is(all, List(regions.PixelBounds)); is(view, Optional(View))
 		for _, one in ipairs(changed) do all[#all + 1] = one end
@@ -192,7 +192,7 @@ local function overlay_of(inside, point, view_at, press, cancel, wrap)
 		end
 		return wrap(list, view), all
 	end }
-	--: is(overlay, shows.Overlay)
+	--: is(overlay, shows.WindowOverlay)
 	return overlay
 end
 local function new_point()
@@ -208,7 +208,7 @@ local function over_screens(o, standing, pictures, done)
 	--: returns(Optional(Function({}, {})), Optional(String))
 	local opened, own, is_over = {}, {}, false --: is(opened, List(shows.WindowContentHandle)); is(own, Map(String, Snapshot))
 	for _, inside in ipairs(o.windows:list_window_contexts()) do
-		local tag, snapshot = inside.win.tag, snapshot_of(inside)
+		local tag, snapshot = inside.window.tag, snapshot_of(inside)
 		if tag and snapshot then own[tag] = snapshot end
 	end
 	local function close()
@@ -242,10 +242,10 @@ local function over_screens(o, standing, pictures, done)
 	for _, screen in ipairs(standing.screens) do
 		local picture, point = pictures and pictures[screen.name] or nil, new_point()
 		local where = { discriminator = "pinned", level = PINNED.level, edges = PINNED.edges, reserved_space_mode = PINNED.reserved_space_mode, screen = screen.name, keyboard_focus_mode = "all" } --: is(where, places.PinnedWindow)
-		local window, why = o.windows:open({ title = "Pick a color", person = o.person, ui_state = keeping.new(nil), bare = true, size = function() return screen.w, screen.h end, min_w = 1, min_h = 1, frame = function(root) return root end,
-			paused = function() end, log = o.log, root = empty, on_closed = function() finish(nil, nil) end, create_extension = function(inside)
+		local window, why = o.windows:open_window({ title = "Pick a color", person = o.person, ui_state = keeping.new(nil), is_undecorated = true, compute_size = function() return screen.w, screen.h end, min_width = 1, min_height = 1, wrap_in_frame = function(root) return root end,
+			on_focus_lost = function() end, log = o.log, create_root_element = empty, on_closed = function() finish(nil, nil) end, create_extension = function(inside)
 				--: is(inside, shows.WindowContext)
-				local win = inside.win
+				local win = inside.window
 				local function read(x, y)
 					--: is(x, Number); is(y, Number)
 					--: returns(Optional(Read), Function({ Number, Number }, { Number }))
@@ -283,8 +283,8 @@ local function over_screens(o, standing, pictures, done)
 					if view then draw_view(o, shown, view) end
 					return shown
 				end))
-				return { event = function() return false end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end,
-					field = function() return nil, 0, 0, nil end }
+				return { handle_event = function() return false end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, get_ms_until_next_event = function() return nil end, close = function() end,
+					get_focused_text_field = function() return nil, 0, 0, nil end }
 			end }, where)
 		if not window then
 			close()
@@ -312,7 +312,7 @@ local function in_windows(o, done)
 		done(color, inside)
 	end
 	for _, inside in ipairs(o.windows:list_window_contexts()) do
-		local own, win, point = snapshot_of(inside), inside.win, new_point()
+		local own, win, point = snapshot_of(inside), inside.window, new_point()
 		if not own then continue end
 		covered[#covered + 1] = inside
 		inside.set_overlay(overlay_of(inside, point, function(x, y)
@@ -377,7 +377,7 @@ function M.new(o)
 		o.wake(function()
 			if is_over then return end
 			local desktop = o.stands()
-			if not desktop or o.windows:problem_with(PINNED) then return within() end
+			if not desktop or o.windows:find_window_role_error(PINNED) then return within() end
 			local standing, pictures, waiting = nil, nil, 2 --: is(standing, Optional(Standing)); is(pictures, Optional(Pictures)); is(waiting, Number)
 			local function go_on()
 				waiting = waiting - 1

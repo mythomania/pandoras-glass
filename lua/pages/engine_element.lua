@@ -4,7 +4,7 @@
 --     options.name, options.screen: pages.document_element's. options.dark(): the look
 --   borrowed:element(w) -> the element, or nil: it isn't wanted, or not there yet, and our own way is to be shown. It says `changes`
 --   borrowed:why() -> why it isn't there although it's wanted, or nil
---   borrowed:is_shown() -> whether it is what is seen. borrowed.searched: for ui.search, while it is
+--   borrowed:is_shown() -> whether it is what is seen. borrowed.searchable_content: for ui.search, while it is
 --   borrowed:close(): ends its process
 -- What :hover does isn't seen, as nobody tells an element here where the pointer is over it.
 local arrange = require("ui.layout_functions")
@@ -75,9 +75,9 @@ function M.new(viewing, options)
 	--: returns(Borrowed)
 	local spoken = {}
 	--: is(spoken, List(engines.Spoken))
-	local self = setmetatable({ viewing = viewing, options = options, changes = changes.new(), bar = bars.new(), view = nil, image = nil, running = nil, shown = nil, trouble = nil, copied = "", spoken = spoken, list = nil, arranged = nil, fill = nil, stamp = 0, w = 0, h = 0, density = 1, dark = false, searched = nil }, Borrowed)
-	--: is(self.arranged, Optional(elements.LayoutManager)); is(self.fill, Optional(elements.ScrollingLayout)); is(self.list, Optional(elements.DrawFunction)); is(self.view, Optional(engines.View)); is(self.image, Optional(pixel_images.PixelImage)); is(self.running, Optional(results.Operation)); is(self.shown, Optional(viewings.Source)); is(self.trouble, Optional(String)); is(self.searched, Optional(searching.SearchableContent))
-	self.searched = searched(self)
+	local self = setmetatable({ viewing = viewing, options = options, changes = changes.new(), scroll_bar_state = bars.new(), view = nil, image = nil, running = nil, shown = nil, trouble = nil, copied = "", spoken = spoken, list = nil, arranged = nil, fill = nil, stamp = 0, w = 0, h = 0, density = 1, dark = false, searchable_content = nil }, Borrowed)
+	--: is(self.arranged, Optional(elements.LayoutManager)); is(self.fill, Optional(elements.ScrollingLayout)); is(self.list, Optional(elements.DrawFunction)); is(self.view, Optional(engines.View)); is(self.image, Optional(pixel_images.PixelImage)); is(self.running, Optional(results.Operation)); is(self.shown, Optional(viewings.Source)); is(self.trouble, Optional(String)); is(self.searchable_content, Optional(searching.SearchableContent))
+	self.searchable_content = searched(self)
 	return self
 end
 
@@ -140,7 +140,7 @@ local function start(self, source)
 			if is_over() then return end
 			self.image, self.stamp = image, self.stamp + 1
 			local own = self.view
-			if own then self.bar:set_visible_range("", own.place() * (1 - THUMB), own.place() * (1 - THUMB) + THUMB) end
+			if own then self.scroll_bar_state:set_visible_range("", own.place() * (1 - THUMB), own.place() * (1 - THUMB) + THUMB) end
 			self.changes:record_change("")
 		end,
 		asked_for = function(wish)
@@ -235,7 +235,7 @@ local ONE = { count_items = function() return 1 end, find_key_at = function() re
 function Borrowed:element()
 	--: returns(Optional(elements.Element))
 	self.changes:read("")
-	self.bar.changes:read("wanted")
+	self.scroll_bar_state.changes:read("wanted")
 	local source = self.viewing:now()
 	if not source or not self:is_wanted() then
 		if self.shown then self:close() end
@@ -245,9 +245,9 @@ function Borrowed:element()
 	if self.shown ~= source and self.w > 0 and self.h > 0 then start(self, source) end
 	local view, image = self.view, self.image
 	if not view or not image then return nil end
-	local from = self.bar.requested_visible_start
+	local from = self.scroll_bar_state.requested_visible_start
 	if from then
-		self.bar.requested_visible_start = nil
+		self.scroll_bar_state.requested_visible_start = nil
 		view.go(math.min(1, from / (1 - THUMB)))
 	end
 	local children = {}

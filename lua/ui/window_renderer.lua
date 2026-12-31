@@ -46,7 +46,7 @@ local max, min, huge = math.max, math.min, math.huge
 -- A document: its element, which if the second argument says so is only as high as what is in it, and the bar that it shows where it is with. pages.document_element's Part is one.
 -- searched: what Ctrl+F looks through, unless a button or the menu of the page has these keys; nil: it can't be searched. is_still: it's as large as it says and never scrolls, so it has no bar.
 --: DocumentView = {
---:   element = Method({ String, Boolean }, { elements.Element }), bar = bars.ScrollBarState, searched = Optional(searching.SearchableContent),
+--:   create_element = Method({ String, Boolean }, { elements.Element }), scroll_bar_state = bars.ScrollBarState, searchable_content = Optional(searching.SearchableContent),
 --:   has_fixed_size = Optional(Boolean),
 --: }
 --: Options = {
@@ -1066,7 +1066,7 @@ function M.new(o)
 			--: returns()
 			for _, el in ipairs(all) do
 				if el.discriminator == "document" then
-					local searched = documents and documents(el.document_name).searched
+					local searched = documents and documents(el.document_name).searchable_content
 					if searched then found[#found + 1] = { label = el.accessible_name, document = el.document_name, searched = searched } end
 				elseif el.discriminator == "field" then
 					if el.text_field.edited_text.multiline and not el.text_field.edited_text.password then found[#found + 1] = { label = el.accessible_name, searched = search_of(el.text_field) } end
@@ -1120,8 +1120,8 @@ function M.new(o)
 		if el.style_rule then error("the document " .. el.document_name .. " looks as it says itself, not as a look does", 0) end
 		local document_view, path = documents(el.document_name), around.path .. "/" .. tree.path_component_from_key(el.key)
 		named[path] = el.document_name
-		if document_view.has_fixed_size then return { discriminator = "group", key = el.key, layout_manager = STILL, children = { document_view:element("document", false) } } end
-		return { discriminator = "group", key = el.key, layout_manager = fills_page and WHOLE or PART, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { document_view:element("document", not fills_page), thumb_of(el.accessible_name, document_view.bar, around.ink, path) } }
+		if document_view.has_fixed_size then return { discriminator = "group", key = el.key, layout_manager = STILL, children = { document_view:create_element("document", false) } } end
+		return { discriminator = "group", key = el.key, layout_manager = fills_page and WHOLE or PART, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { document_view:create_element("document", not fills_page), thumb_of(el.accessible_name, document_view.scroll_bar_state, around.ink, path) } }
 	end
 
 	-- Tables -----------------------------------------------------------------------------------------

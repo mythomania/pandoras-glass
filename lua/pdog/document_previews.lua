@@ -98,10 +98,10 @@ local function new(tools, document, o)
 		-- Drawings right in a group aren't cut off by it.
 		return { discriminator = "group", key = "preview", layout_manager = whole, clip_border = { border_width_px = 0, corner_radius_px = o.get_theme().corner_radii_px.control * 0.5 }, children = { { discriminator = "group", key = "pieces", layout_manager = fitted, children = pieces } } }
 	end
-	return setmetatable({ bar = bars.new(), has_fixed_size = true, make = make }, Preview)
+	return setmetatable({ scroll_bar_state = bars.new(), has_fixed_size = true, make = make }, Preview)
 end
 
-function Preview:element(key)
+function Preview:create_element(key)
 	--: is(key, String)
 	--: returns(elements.Element)
 	return elements.create_part(key, self.make)

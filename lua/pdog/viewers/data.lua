@@ -38,11 +38,11 @@ local document_way = require("pdog.viewers.document")
 local seens = require("pdog.theme")
 
 --: local Entry = language.Entry
---: extends(grid_shown.Shown, shown.DocumentView); extends(grid_shown.Colors, drawings.Colors)
+--: extends(grid_shown.GridView, shown.DocumentView); extends(grid_shown.Colors, drawings.Colors)
 -- known: data.schemas'. path_of(at): the path of the file on disk, or nil. These change the settings: choose(path, address): selects a schema for a file; address nil: removes that selection. allow(host): allows downloads from there. is_chosen(path): whether one is selected. follow(f) -> stop: calls f() after the settings have changed.
 --: Schemas = { known = schemas.Schemas, path_of = Function({ String }, { Optional(String) }), choose = Function({ String, Optional(String) }, { Optional(String) }), is_chosen = Function({ String }, { Boolean }), allow = Function({ Optional(String) }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }) }
 -- The list that is shown as a table.
---: Seen = { key = String, records = records.Records, grid = grids.Grid, shown = grid_shown.Shown, choosers = Function({}, { List(choosers.Chooser) }) }
+--: Seen = { key = String, records = records.Records, grid = grids.Grid, shown = grid_shown.GridView, choosers = Function({}, { List(choosers.Chooser) }) }
 
 -- Logical pixels.
 local WIDE, LEAST_HIGH, MOST_HIGH, AROUND, LETTERS, MOST_WIDE = 640, 120, 640, 72, 14, 1000
@@ -491,12 +491,12 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 			local seen = nil --: is(seen, Optional(Seen))
 			local cells = { id = "cells", is_active_after_undo = true, usage_hint = "Enter: edit cell · Insert: add row · Delete: clear", activate = function()
 				structure.let_change(true)
-				if seen then seen.grid:let_change(true) end
+				if seen then seen.grid:set_editable(true) end
 			end, finish = function()
 				local now = seen
 				if now then
-					now.shown:end_typing()
-					now.grid:let_change(false)
+					now.shown:finish_cell_edit()
+					now.grid:set_editable(false)
 				end
 				structure.let_change(false)
 			end, cancel_current_operation = function()
@@ -581,7 +581,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				end }, on_table_changed = function(what) if grid then grid:handle_table_change(what) end end, show_message = around.show_message })
 				if not own.is_record_list() then return false end
 				local edit = around.key("edit")
-				local new = grids.new({ event_loop = tools, table = own.table(), table_writer = own.table_editor, saved_state = grid_was, show_message = around.show_message, view_only = "View only. " .. (edit and "Press " .. edit .. " to edit." or "Choose “" .. around.label("edit") .. "” to edit."), open = function(row, column)
+				local new = grids.new({ event_loop = tools, table = own.table(), table_writer = own.table_editor, saved_state = grid_was, show_message = around.show_message, read_only_message = "View only. " .. (edit and "Press " .. edit .. " to edit." or "Choose “" .. around.label("edit") .. "” to edit."), open_cell = function(row, column)
 					-- Records and lists in a cell are shown in the tree.
 					local one = own.entry(row, column)
 					if not one or one.node_type ~= "record" and one.node_type ~= "list" or one.key == row then return end
@@ -589,10 +589,10 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 					show("tree")
 				end })
 				grid = new
-				new:let_change(structure.can_change())
+				new:set_editable(structure.can_change())
 				new.is_focus_requested = true
-				seen = { key = key, records = own, grid = new, choosers = grid_choosers.new(new, around), shown = grid_shown.new(new, { person = around.person, ui_state = around.kept, name = around.resource.name, size = LETTERS * scale, colors = function() return around.get_theme("table", around.resource).cells end }) }
-				new:start()
+				seen = { key = key, records = own, grid = new, choosers = grid_choosers.new(new, around), shown = grid_shown.new(new, { person = around.person, ui_state = around.kept, accessible_name = around.resource.name, text_size_px = LETTERS * scale, colors = function() return around.get_theme("table", around.resource).cells end }) }
+				new:activate_first_visible_cell()
 				return true
 			end
 			-- as: "text", "tree", "table" or "graph".
@@ -600,7 +600,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				--: is(as, String)
 				--: returns()
 				local now, was = view, seen
-				if was and not was.shown:end_typing() then return end
+				if was and not was.shown:finish_cell_edit() then return end
 				if was then was.grid:end_cut(nil) end
 				local key = as == "table" and list_here() or nil
 				if as == "table" and not key then return end
@@ -714,12 +714,12 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 			end, point = function(box_of, x, y)
 				local now, box = seen, box_of(function(path) return path:find("/grid$") ~= nil end)
 				if not now or not box or x < box.x or y < box.y or x >= box.x + box.width or y >= box.y + box.height then return end
-				now.shown:end_typing()
-				now.shown:point_at(x - box.x, y - box.y)
+				now.shown:finish_cell_edit()
+				now.shown:select_cell_at_point(x - box.x, y - box.y)
 			end, size = function()
 				local now = seen
 				if now then
-					local w, h = now.shown:natural()
+					local w, h = now.shown:compute_content_size()
 					return math.floor(math.max(WIDE, math.min(MOST_WIDE, w + AROUND))), math.floor(math.max(LEAST_HIGH, math.min(MOST_HIGH, h + AROUND)))
 				end
 				if graph then return GRAPH_WIDE, MOST_HIGH end
@@ -735,7 +735,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 			end, close = function(tell)
 				local now = seen
 				if now then
-					now.shown:end_typing()
+					now.shown:finish_cell_edit()
 					now.grid:end_cut(nil)
 				end
 				stop_following()
@@ -783,7 +783,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 					for _, one in ipairs(out) do
 						local run = one.run
 						one.run = function(given, context)
-							now.shown:end_typing()
+							now.shown:finish_cell_edit()
 							return run(given, context)
 						end
 					end
@@ -887,7 +887,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 					return
 				end
 				scale = by and math.max(0.5, math.min(4, scale * by)) or 1
-				if seen then seen.shown:resize(LETTERS * scale) end
+				if seen then seen.shown:set_text_size(LETTERS * scale) end
 				noted:record_change("page")
 				around.on_state_changed()
 			end, is_paper = true, check_for_changes = text.looked, reload = text.reload, shows_as = function() return is_text and "as_text" or graph and "as_graph" or not seen and "as_structure" or nil end, default_of = function(id)

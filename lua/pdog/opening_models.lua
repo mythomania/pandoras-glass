@@ -32,7 +32,7 @@ local MOST_SMALL = 64 * 1024 * 1024
 
 local Document = {}
 Document.__index = Document
-function Document:element(key)
+function Document:create_element(key)
 	--: is(key, String)
 	--: returns(elements.Element)
 	return self.make(key)
@@ -105,7 +105,7 @@ return function(o)
 					end
 				end
 				--: is(draw, elements.DrawFunction)
-				local document = setmetatable({ bar = bars.new(), has_fixed_size = true, searched = nil, make = function(key)
+				local document = setmetatable({ scroll_bar_state = bars.new(), has_fixed_size = true, searchable_content = nil, make = function(key)
 					noted:read("frame")
 					local one = { discriminator = "drawing", key = key, draw = draw, draw_arguments = { frame }, width = 0, height = 0, control = is() }
 					--: is(one, elements.Element)

@@ -26,7 +26,7 @@ local way = require("pdog.viewer")
 local M = {}
 
 --: local Json = json.Json
---: FontPreview = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.ScrollBarState, searched = Optional(searching.SearchableContent), has_fixed_size = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), get_error_message = Method({}, { Optional(String) }) }
+--: FontPreview = { create_element = Method({ String, Boolean }, { elements.Element }), scroll_bar_state = bars.ScrollBarState, searchable_content = Optional(searching.SearchableContent), has_fixed_size = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), get_error_message = Method({}, { Optional(String) }) }
 --: extends(FontPreview, shown.DocumentView)
 --: Hears = { set_axis = Function({ String, Number }, {}) }
 --: Opened = {

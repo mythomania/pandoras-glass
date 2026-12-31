@@ -223,7 +223,7 @@ function M.open(o)
 			if not now and not whys[source.id] then
 				local new, why = source.open({ copy = function(text)
 					local window = opened
-					if window then window.copy(selections.create_text_source(text)) end
+					if window then window.set_clipboard(selections.create_text_source(text)) end
 				end })
 				now = new
 				if new then opened_by[source.id] = new else whys[source.id] = why or "It isn't available." end
@@ -317,7 +317,7 @@ function M.open(o)
 	end })
 	if not window then return nil, why end
 	opened = window
-	return { copy = window.copy, close = function() finish(nil) end, listed = function() return palette.list_items(), is_searching end, words = function()
+	return { copy = window.set_clipboard, close = function() finish(nil) end, listed = function() return palette.list_items(), is_searching end, words = function()
 		if is_over or list or wants_folder then return nil end
 		return palette.get_text()
 	end }, nil

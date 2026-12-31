@@ -292,12 +292,12 @@ function M.new(browser, bridge, shared)
 			local x, y = remembered.fields.x, remembered.fields.y
 			if type(x) == "number" and type(y) == "number" then known = { x = x, y = y, is_filling = remembered.fields.is_filling == true } end
 		else end
-		local first = options.initial_size or { w = FIRST_W, h = FIRST_H }
+		local first = options.initial_size or { width = FIRST_W, height = FIRST_H }
 		local function entry_of()
 			--: returns(desks.Entry)
 			local there = instead and desk.show(id, root) or nil
 			if there then return there end
-			if not docked then return desk.add(id, root, first.w, first.h, known) end
+			if not docked then return desk.add(id, root, first.width, first.height, known) end
 			docked.inside.replaceChildren(root)
 			return { root = root, keep = function() end, moved = function() end, y = 0, is_shown = true }
 		end

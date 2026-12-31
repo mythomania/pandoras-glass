@@ -73,7 +73,7 @@ local function shown(world, source, options)
 	local borrowed = options.engine and borrowing.new(viewing, { engine = options.engine, when = options.when, load = nil, runs_scripts = false, name = function() return "Bulbs" end, screen = screen, is_dark = function() return false end, text_px = 16, follow = function() end }) or nil
 	local part = parts.new(viewing, { borrowed = borrowed, name = function() return "Bulbs" end, ui_state = kept, scroll_position_key = "bulbs", ring = 0xFF1A5FB4, screen = screen })
 	local trial = trials.new({ person = persons.new(all.list({ bundled }), 1, false), glyphs = support.glyphs(), memory = support.memory, ui_state = kept, width = options.w or 500, height = options.h or 300, clock = clock,
-		create_root_element = function() return part:element("document", false) end })
+		create_root_element = function() return part:create_element("document", false) end })
 	return { borrowed = borrowed, viewing = viewing, part = part, trial = trial, followed = followed, kept = kept, world = world }
 end
 
@@ -169,12 +169,12 @@ function CHECKS.searching(world, source, eq)
 	count("dahlia", true)
 	local seen = {}
 	for i = 1, 4 do
-		own.part.searched.move_by_matches(1)
+		own.part.searchable_content.move_by_matches(1)
 		own.trial:process_pending_changes()
 		seen[i] = own.viewing:selected()
 	end
 	eq(table.concat(seen, " "), "dahlia Dahlia dahlia dahlia", "one after the other, and again from the first")
-	own.part.searched.move_by_matches(-1)
+	own.part.searchable_content.move_by_matches(-1)
 	own.trial:process_pending_changes()
 	local found = false
 	local function look(node)

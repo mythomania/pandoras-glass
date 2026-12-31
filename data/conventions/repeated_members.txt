@@ -423,7 +423,7 @@ lua/clipboard/history.lua Source: types read types_to_store origin program is_gu
 lua/clipboard/history.lua Described: bytes title name
 lua/clipboard/history.lua Options: disk memory settings now_unix_seconds hour now_ms schedule log
 lua/clipboard/history.lua How: name title only_copies
-lua/clipboard/history.lua History: hide erase erase_all pause paused follow tidy
+lua/clipboard/history.lua History: hide erase erase_all pause follow tidy
 lua/clipboard/rule_kind.lua Rule: when remember days said
 lua/clipboard/rules.lua History: enabled rules
 lua/clipboard/rules.lua Settings: rules most_bytes
@@ -713,7 +713,7 @@ lua/documents/lua_syntax.lua Parsed: type from to name nodes
 lua/documents/lua_syntax.lua Mistake: message from to
 lua/documents/lua_syntax.lua Token: kind from to
 lua/documents/lua_syntax.lua Parser: read
-lua/documents/markdown.lua Line: text pad to is_lazy
+lua/documents/markdown.lua Line: text to is_lazy
 lua/documents/markdown.lua LinkTo: address title
 lua/documents/markdown.lua NoteText: lines from to is_used
 lua/documents/markdown.lua Inside: put fill blocks reading source links notes before ends_paragraph
@@ -1212,7 +1212,7 @@ lua/pdog/presentation.lua Around: root is_part
 lua/pdog/presentation.lua WindowOptions: around spot person title ui_state view initial_size page get_theme controls press hover remember passing on_closed
 lua/pdog/presentation.lua Window: state come replace open_chooser close forget switch_to_window request_activation set_title size move_and_resize copy read_clipboard clipboard list_element_paths_at box open_menu move drag
 lua/pdog/presentation.lua PaletteOptions: title ui_state page pictures commands hear get_theme takes take on_closed
-lua/pdog/presentation.lua PaletteWindow: close copy
+lua/pdog/presentation.lua PaletteWindow: close
 lua/pdog/presentation.lua Offer: id label is_destructive
 lua/pdog/presentation.lua SidePreviewContext: actions run window person close open
 lua/pdog/presentation.lua NestIn: options person window close open
@@ -1367,7 +1367,7 @@ lua/pdog/treemap.lua Area: size smaller_count
 lua/pdog/treemap.lua Areas: area children parent name enter version
 lua/pdog/treemap.lua Options: areas plane choice list rule label written letter changed open size root
 lua/pdog/treemap.lua Squares: thing keep_still root pointed key_of leave
-lua/pdog/treemap.lua Laid: key size is_more count x y w h
+lua/pdog/treemap.lua Laid: key size count x y w h
 lua/pdog/treemap.lua Rect: key of look text x y w h
 lua/pdog/treemap.lua Pin: key x y
 lua/pdog/treemap.lua -: x y unit
@@ -1571,7 +1571,7 @@ lua/pdog/viewers/pdf.lua Opened: document shown
 lua/pdog/viewers/pdf.lua About: host bytes
 lua/pdog/viewers/pdf.lua Opener: changes state about fetch stop open small
 lua/pdog/viewers/image.lua Solid: is_known rects
-lua/pdog/viewers/image.lua Showing: solid get_error_message stop
+lua/pdog/viewers/image.lua Showing: get_error_message stop
 lua/pdog/viewers/image.lua FilledWith: picture part shapes is_mirrored
 lua/pdog/viewers/image.lua Again: opened
 lua/pdog/viewers/image.lua New: content read is_png format data_loss_message replace
@@ -1612,7 +1612,7 @@ lua/pdog/window_history.lua Past: did changed close kept
 lua/pdog/window_history.lua Stamp: id time order trouble
 lua/pdog/window_states.lua Rect: x y w h
 lua/pdog/window_states.lua Cover: rects fade
-lua/pdog/window_states.lua State: names is_over holes key
+lua/pdog/window_states.lua State: names is_over key
 lua/pdog/window_states.lua Options: stands wake now_ms
 lua/pdog/window_states.lua States: join leave focus of look move
 lua/pdog/display_text.lua Options: zone now_unix_seconds
@@ -2029,7 +2029,7 @@ lua/gpu/triangle_pipeline.lua Costs: fragment vertex draw
 lua/gpu/spirv.lua Variable: id type storage
 lua/gpu/spirv.lua Type: op words
 lua/gpu/spirv.lua Like: bindings constants reals between
-lua/graphs/drawing.lua Colors: ink solid accent halo
+lua/graphs/drawing.lua Colors: text_color text_halo
 lua/graphs/drawing.lua Options: style colors
 lua/graphs/drawing.lua Curve: from_x from_y to_x to_y color link
 lua/graphs/drawing.lua Heights: inputs outputs
@@ -3102,7 +3102,7 @@ lua/pages/layout_boxes.lua Thing: discriminator kind element label
 lua/pages/layout_boxes.lua Symbol: discriminator name
 lua/pages/layout_boxes.lua Line: x y w h edge color is_across
 lua/pages/layout_boxes.lua Rules: discriminator lines
-lua/pages/layout_boxes.lua Placed: x y w h style element content children is_cut opacity first last is_visible
+lua/pages/layout_boxes.lua Placed: x y w h style element content children is_cut opacity first last is_visible content_x content_y
 lua/pages/layout_boxes.lua Edges: top right bottom left
 lua/pages/properties.lua Edge: width style color
 lua/pages/properties.lua Corner: across down
@@ -3369,7 +3369,7 @@ lua/geography/geographic_location.lua Ways: by
 lua/geography/geographic_location.lua Hour: at_unix_seconds
 lua/geography/geographic_location.lua Forecast: made_by hours
 lua/change_plans/nix_generations.lua Generation: number made_at_unix_seconds is_current
-lua/change_plans/change_plan.lua PlannedChange: discriminator label
+lua/change_plans/change_plan.lua PlannedChange: discriminator label previous_value
 lua/change_plans/change_plan.lua IrreversibleLoss: lost_item_description reason
 lua/change_plans/change_plan.lua ChangePlan: changes discard
 lua/change_plans/change_plan.lua RestorableState: name made_at_unix_seconds is_current
@@ -3815,20 +3815,20 @@ lua/tables/table.lua Formula: discriminator source
 lua/tables/table.lua Column: id name letter is_fixed holds
 lua/tables/table.lua CellStyle: text fill ink is_bold is_slanted align is_wrapped format
 lua/tables/table.lua Unsaved: discriminator columns
-lua/tables/table.lua Row: key number values is_hidden is_high_fixed unsaved
+lua/tables/table.lua Row: key number values is_hidden is_high_fixed unsaved sort_position
 lua/tables/table.lua RowPage: rows is_first is_last
 lua/tables/table.lua RowPosition: discriminator key
 lua/tables/table.lua Order: column
 lua/tables/table.lua RowsRequest: conditions order count from_column to_column
 lua/tables/table.lua MergedCellRange: from_column to_column
 lua/tables/table.lua Shape: hidden
-lua/tables/table.lua TableLayoutDetails: merged omitted_content_labels
+lua/tables/table.lua TableLayoutDetails: omitted_content_labels
 lua/tables/table.lua Table: name columns kinds read_rows count_rows
 lua/tables/table.lua CellChange: column was value
 lua/tables/table.lua ChangedRow: key cells
 lua/tables/table.lua AddedRow: before values
 lua/tables/table.lua TableChanges: changed added removed
-lua/tables/table.lua CellEdit: row column value text
+lua/tables/table.lua CellEdit: row column value text first_value_column
 lua/tables/table.lua TableEditor: set remove table
 lua/tables/table.lua Moved: from by
 lua/tables/table.lua Called: added moved others
@@ -4005,7 +4005,7 @@ lua/text/editor.lua BaseChosen: from to first last unit stamp
 lua/text/editor.lua Pressed: unit first last others
 lua/text/editor.lua FoldMark: x y w h ascent at top
 lua/text/editor.lua Block: region sub y h
-lua/text/editor.lua RemovedLines: discriminator base number y h
+lua/text/editor.lua RemovedLines: discriminator base number y h first_line_index
 lua/text/editor.lua FoldedLines: discriminator y h lines from
 lua/text/editor.lua Across: y h
 lua/text/editor.lua SameLine: number
@@ -4248,7 +4248,7 @@ lua/ui/adjacent_controls.lua AdjacentControlsOptions: open_popup now_ms on_point
 lua/ui/adjacent_controls.lua PlacedPopup: popup placement offset_x offset_y gravity
 lua/ui/adjacent_controls.lua PressedControl: key x y
 lua/ui/input_bindings.lua Binding: id scope arguments command_id
-lua/ui/input_bindings.lua CommandEvent: text input key_name is_repeat is_down pointer_input
+lua/ui/input_bindings.lua CommandEvent: text input key_name is_repeat is_down pointer_input pointer_x pointer_y
 lua/ui/input_bindings.lua Command: run
 lua/ui/input_bindings.lua PointerInputBinding: command_id pointer_input
 lua/ui/buttons.lua ButtonDescription: description is_destructive id label shortcut_text is_checked icon_name
@@ -4275,7 +4275,7 @@ lua/ui/control.lua TableCells: count_rows find_row_index
 lua/ui/control.lua InnerBox: x y width height
 lua/ui/control.lua InnerControl: key control box
 lua/ui/control.lua SelectionFrame: fill_color line_color on_cancel
-lua/ui/control.lua ControlProperties: set_checked should_capture_key is_horizontal role name is_selected checked_state is_disabled column_names press on_pointer_leave should_preserve_focus is_expanded get_copied_text on_key paste_text text_field value_text selection_frame
+lua/ui/control.lua ControlProperties: set_checked should_capture_key is_horizontal role name is_selected checked_state is_disabled column_names press on_pointer_leave should_preserve_focus is_expanded get_copied_text on_key paste_text text_field value_text selection_frame paste_data_offer
 lua/ui/control.lua ItemSource: count_items
 lua/ui/control.lua Box: x y width height
 lua/ui/desktop_stillness.lua Source: key is_still
@@ -4311,7 +4311,7 @@ lua/ui/elements.lua ClipBorder: corner_radius_px
 lua/ui/elements.lua GroupElement: discriminator key control children overlay effects
 lua/ui/elements.lua ViewElement: discriminator key control scroll_bar_state item_source anchored_style_sheet scroll_position
 lua/ui/elements.lua NestedUiContext: is_quiet timer_queue item_query_queue interaction_state set_stroke_phase
-lua/ui/elements.lua PartElement: discriminator key control argument
+lua/ui/elements.lua PartElement: discriminator key control argument create_element
 lua/ui/window_fade.lua Hole: x y w h fade
 lua/ui/text_field.lua SavedFieldState: content anchor caret affinity undo_stack redo_stack
 lua/ui/text_field.lua Options: text content password multiline can_change now_ms
@@ -4326,32 +4326,28 @@ lua/ui/field_help.lua Item: label about changes
 lua/ui/field_help.lua Popup: kind at texts items active caret to
 lua/ui/field_help.lua Key: is_shift_pressed is_ctrl_pressed is_super_pressed key_name is_alt_pressed
 lua/ui/object_fit_css.lua PictureResource: url width height
-lua/ui/grid.lua Options: event_loop table copy open show_message saved_state
-lua/ui/grid.lua Line: row first fixed
-lua/ui/grid.lua Place: key at number column
-lua/ui/grid.lua Area: from to
-lua/ui/grid.lua SeenColumn: index x w is_fixed column is_chosen order
-lua/ui/grid.lua SeenRow: index y h is_fixed line
-lua/ui/grid.lua Seen: columns rows digits active merged trouble is_empty
-lua/ui/grid.lua How: is_more
-lua/ui/grid.lua About: name column number text count trouble hint omitted_content_labels
-lua/ui/grid.lua Typed: key at column text row first before problem
-lua/ui/grid.lua Frequent: condition count at
-lua/ui/grid.lua Cut: id area
-lua/ui/grid.lua Copied: text values
-lua/ui/grid.lua Answered: order conditions
-lua/ui/grid.lua Waits: part
-lua/ui/grid.lua Saved: top below active_key
-lua/ui/grid.lua Moved: from
+lua/ui/grid.lua GridOptions: event_loop table copy_text show_message saved_state
+lua/ui/grid.lua GridLine: row first_value_column
+lua/ui/grid.lua CellPosition: key sort_position row_number column
+lua/ui/grid.lua VisibleColumn: index x width is_frozen column is_selected
+lua/ui/grid.lua VisibleRow: index y height is_frozen line
+lua/ui/grid.lua VisibleCells: columns rows error_message is_empty
+lua/ui/grid.lua GridStatus: name row_number row_count error_message hint omitted_content_labels
+lua/ui/grid.lua CellEditState: key sort_position text row first_value_column previous_value error_message column
+lua/ui/grid.lua ValueFrequency: condition count first_line_index
+lua/ui/grid.lua CutRange: id range
+lua/ui/grid.lua CopiedCells: text values
+lua/ui/grid.lua CompletedQuery: order conditions
+lua/ui/grid.lua QueryProgress: percent
+lua/ui/grid.lua SavedGridPosition: active_key
 lua/ui/grid_shown.lua Colors: background_color
-lua/ui/grid_shown.lua Small: size height_px corner_radius_px
-lua/ui/grid_shown.lua Options: person ui_state colors name size
-lua/ui/grid_shown.lua Region: what x y w h columns rows dx dy
-lua/ui/grid_shown.lua Measures: style bold again letter base line head gap pad
-lua/ui/grid_shown.lua Box: x y width height wanted most
-lua/ui/grid_shown.lua Laid: by count
-lua/ui/grid_shown.lua Sides: above below left right
-lua/ui/grid_shown.lua Areas: parts at
+lua/ui/grid_shown.lua ThumbnailOptions: text_size_px height_px corner_radius_px
+lua/ui/grid_shown.lua GridViewOptions: person ui_state colors accessible_name text_size_px
+lua/ui/grid_shown.lua GridRegion: x y width height columns rows content_x content_y
+lua/ui/grid_shown.lua GridMeasures: text_style
+lua/ui/grid_shown.lua CellEditorBox: x y width height max_width
+lua/ui/grid_shown.lua TextLayoutCache: layout_count
+lua/ui/grid_shown.lua OutlinedSides: above below left right
 lua/ui/grid_shown.lua -: id grid
 lua/ui/help_popup.lua Options: person colors scale open
 lua/ui/help_popup.lua Read: ink texts
@@ -4380,7 +4376,7 @@ lua/ui/layouts/layout_interface.lua ContentSize: discriminator
 lua/ui/layouts/layout_interface.lua FlexibleSize: discriminator flex_factor
 lua/ui/layouts/layout_interface.lua AvailableSize: width height
 lua/ui/layouts/layout_interface.lua LayoutChildren: count get_min_and_empty_width
-lua/ui/layouts/layout_interface.lua ContainerWidthLimits: min_width
+lua/ui/layouts/layout_interface.lua ContainerWidthLimits: min_width max_width
 lua/ui/layouts/layout_interface.lua Layout: place_children
 lua/ui/list.lua ListBoxOptions: name item_source on_unhandled_key should_capture_key get_copied_text paste_text source_queries
 lua/ui/style_sheets.lua Color: name value
@@ -4435,7 +4431,7 @@ lua/ui/zoomable_plane.lua AreaSelection: grid is_new area
 lua/ui/zoomable_plane.lua PlaneMark: key style_rule state_names x y width height text
 lua/ui/zoomable_plane.lua PlaneContent: accessible_name marks list_box
 lua/ui/zoomable_plane.lua PlanePointerEvent: x y press_count is_shift_pressed is_ctrl_pressed button device
-lua/ui/zoomable_plane.lua PlaneTool: on_key
+lua/ui/zoomable_plane.lua PlaneTool: on_key get_cursor_shape
 lua/ui/zoomable_plane.lua PlaneOverlay: draw version needs_visible_box
 lua/ui/zoomable_plane.lua PlacedElement: key x y width height element takes_pointer
 lua/ui/zoomable_plane.lua ResizableWindow: move_and_resize
@@ -4447,7 +4443,7 @@ lua/ui/search.lua SearchState: is_complete error_message
 lua/ui/search.lua SearchableContent: get_state
 lua/ui/select.lua SelectOptions: is_disabled name item_source source_queries
 lua/ui/window_renderer.lua LargeImage: changes draw
-lua/ui/window_renderer.lua DocumentView: element bar searched
+lua/ui/window_renderer.lua DocumentView: create_element scroll_bar_state
 lua/ui/window_renderer.lua Options: find_large_image person ui_state page pictures documents open
 lua/ui/window_renderer.lua Around: behind ink path near
 lua/ui/window_renderer.lua Table: el columns rule dress ink near sign bar view thumb menu sheet asked shown
@@ -4501,7 +4497,7 @@ lua/ui/toolbar.lua Groove: wave draw
 lua/ui/toolbar.lua Live: live wave make
 lua/ui/toolbar.lua Moving: values make
 lua/ui/element_tree.lua ElementTreeOptions: should_focus_first_element person ui_state create_root_element width height scale
-lua/ui/element_tree.lua TreeState: should_focus_first_element person ui_state scale is_focused_by_keyboard pressed_path errors interaction_state
+lua/ui/element_tree.lua TreeState: should_focus_first_element person ui_state scale is_focused_by_keyboard pressed_path errors interaction_state is_redraw_needed
 lua/ui/element_tree.lua ViewState: selection_frame anchored_style_sheet max_overscroll_before max_overscroll_after scroll_position first_index last_index item_count is_filling
 lua/ui/element_tree.lua DrawnSelectionFrame: position display_list
 lua/ui/element_tree.lua DrawnPosition: x y width height
@@ -4518,22 +4514,21 @@ lua/ui/test_window.lua TestWindowOptions: person glyphs memory ui_state create_r
 lua/ui/test_window.lua PressModifiers: is_shift_pressed is_ctrl_pressed is_alt_pressed
 lua/ui/text_field_renderer.lua Action: id label run
 lua/ui/text_field_renderer.lua FieldOptions: name field on_editing_ended
-lua/ui/window.lua Wanted: title width height min_width min_height size fit session bare floats
-lua/ui/window.lua System: now_ms open_window find_window_role_error create_idle_garbage_collector collect_garbage_for_ms
-lua/ui/window.lua Menu: look items
+lua/ui/window.lua WindowSystem: now_ms open_window find_window_role_error create_idle_garbage_collector collect_garbage_for_ms
+lua/ui/window.lua WindowMenu: style_sheet list_items
 lua/ui/window.lua DataTransferCallbacks: on_drag_moved find_draggable_content find_accepted_media_type on_drag_over_changed on_drop_or_paste
-lua/ui/window.lua Overlay: cursor event wrap is_stale on_unhandled_key
-lua/ui/window.lua Uses: next
-lua/ui/window.lua WindowContext: win ui input now_ms list_element_paths_at box boxes copy_text cursor list drag paste
-lua/ui/window.lua WindowExtension: holes hide event is_drawn next_ms close field
-lua/ui/window.lua Size: w h
-lua/ui/window.lua UiWindowOptions: size initial_size session shape bare floats menu passing title person ui_state root frame paused on_closed log
-lua/ui/window.lua Waiting: hear until_ms
-lua/ui/window.lua Stands: x y
-lua/ui/window.lua Native: win o stands count place
-lua/ui/window.lua Heir: shown until_ms
-lua/ui/window.lua Shown: behind o rest wake is_over native stands inside ui win copied show handle waits closed close set_title next_ms
-lua/ui/window.lua WindowContentHandle: come replace switch_to_window move_and_resize size forget request_activation put set_title read_clipboard
+lua/ui/window.lua WindowOverlay: draw_over is_redraw_needed on_unhandled_key
+lua/ui/window.lua PendingUseCallbacks: callbacks
+lua/ui/window.lua WindowContext: window ui input now_ms list_element_paths_at copy_text start_drag paste_data_offer get_cursor_shape
+lua/ui/window.lua WindowExtension: hide is_drawn get_ms_until_next_event close draw_if_changed
+lua/ui/window.lua InitialSize: width height
+lua/ui/window.lua UiWindowOptions: initial_size session prefers_floating menu title person ui_state create_root_element on_closed log min_height min_width
+lua/ui/window.lua PendingClipboardRead: callback deadline_ms
+lua/ui/window.lua WindowInputState: pointer_x pointer_y
+lua/ui/window.lua SharedWindow: window options placement
+lua/ui/window.lua NewWindowAwaitingFocus: deadline_ms
+lua/ui/window.lua WindowContent: options is_closed ui window read_clipboard draw_if_changed on_closed close set_title get_ms_until_next_event
+lua/ui/window.lua WindowContentHandle: replace switch_to_window move_and_resize discard_saved_position request_activation set_window_role set_title read_clipboard
 lua/ui/window.lua -: x y time
 lua/unicode/bidi.lua Para: level levels classes
 lua/unicode/bidi.lua Embedding: level
@@ -4557,7 +4552,6 @@ lua/call_observer.lua ValueReceivedEvent: discriminator value
 lua/call_observer.lua SubscriptionCanceledEvent: discriminator
 lua/call_observer.lua ReturnValue: value
 lua/call_observer.lua CallLogEntry: call
-lua/call_observer.lua ValueWrapper: wrap
 lua/call_observer.lua ObservedDataLoss: lost_item_description content reason
 lua/call_observer.lua ObservedWithDataLosses: value data_losses
 lua/wayland/background_blur.lua Options: conn compositor told
@@ -4719,7 +4713,7 @@ lua/window/desktop_window_positions.lua DesktopSnapshot: screens windows
 lua/window/desktop_window_positions.lua DesktopWindowService: subscribe_to_window_changes set_windows_hidden has_press_relative_pointer_positions
 lua/window/text_input.lua TextInputState: text cursor anchor rect multiline purpose
 lua/window/text_input.lua InputMethodEvent: discriminator preedit commit delete
-lua/window/window.lua WindowOptions: title width height min_width min_height session
+lua/window/window.lua WindowOptions: title width height min_width min_height session prefers_floating
 lua/window/window.lua FocusedTextField: text cursor anchor rect multiline purpose popup
 lua/window/window.lua DragIcon: w h display_list
 lua/window/window.lua DataDragEvent: discriminator x y popup
@@ -4744,7 +4738,7 @@ lua/window/window.lua KeyPressEvent: discriminator key text time_ms shift ctrl a
 lua/window/window.lua ModifierPressEvent: discriminator key time_ms
 lua/window/window.lua KeyReleaseEvent: discriminator key time_ms
 lua/window/window.lua VisiblePopup: grab display_list x y box
-lua/window/window.lua Window: move_and_resize tag switch_to_window w h scale uses_client_side_decorations can_blur set_background_blur can_draw_frame present_frame request_activation resize set_title open_popup close get_pressed_modifiers set_cursor get_data_offer set_data_source
+lua/window/window.lua Window: move_and_resize tag switch_to_window w h scale uses_client_side_decorations can_blur set_background_blur can_draw_frame present_frame request_activation resize set_title open_popup close get_pressed_modifiers set_cursor get_data_offer set_data_source discard_saved_position set_window_role start_drag
 lua/windows/commands.lua Options: c memory turns files random_bytes notes now_ms environment log
 lua/windows/commands.lua Seen: size mtime mtime_nsec
 lua/windows/commands.lua Snapshot: files is_whole
@@ -4828,7 +4822,7 @@ lua/x11/clipboard.lua Stream: read write watch close
 lua/x11/clipboard.lua Options: stream schedule now_ms log
 lua/x11/clipboard.lua Reading: target property told pieces size till is_over
 lua/x11/clipboard.lua Sending: property kind bytes at till
-lua/x11/clipboard.lua Client: o input had output written state count waiting most window atoms names events changed hear ours queue
+lua/x11/clipboard.lua Client: input had output written state count waiting most window atoms names events changed hear ours queue
 lua/pdog_tests/asking_test.lua Late: asking asked come
 lua/pdog_tests/by_hand/page_test.lua Png: decode
 lua/pdog_tests/by_hand/page_test.lua Act: does path id
@@ -4908,3 +4902,6 @@ lua/actions/cancelable_operations.lua OperationState: on_cancel
 lua/actions/bound_action.lua BoundAction: action_id
 lua/extensions/vscode_manifest.lua Contribution: point_count
 lua/image/resized_image.lua ResamplingJob: offset_x offset_y
+lua/browser_client/planes.lua Native: draw_over
+lua/tray/dbus_menu.lua MenuRow: row_number
+lua/ui/element_tree.lua LineNumberLayouts: layout_count

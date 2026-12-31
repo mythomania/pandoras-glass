@@ -225,7 +225,7 @@ lua/pdog/key_setting.lua: Keys Options Listening
 lua/pdog/file_name_cache.lua: Hit Known Listed Root Tools Options ToRead Counted
 lua/pdog/link_targets.lua: Offer
 lua/pdog/list_neighbors.lua: Options
-lua/pdog/list_view.lua: Small Options Feed Said Has Order Shown
+lua/pdog/list_view.lua: Options Feed Said Has Order Shown
 lua/pdog/folder_snapshot.lua: Glance Known Listed
 lua/pdog/local_folder_snapshot.lua: Disk Options Here
 lua/pdog/sound_stream_list.lua: Options Known
@@ -297,8 +297,8 @@ lua/pdog/sound_peaks.lua: Options Service Entry Kept
 lua/pdog/sound_rows.lua: Row Changes Listing
 lua/pdog/sound_spectrograms.lua: Options Step Heard Piece Making Wanted Kept Service
 lua/pdog/sound_voices.lua: Options
-lua/pdog/palette_sources.lua: Entry SearchFunction Asked Source Use Uses State Chosen
-lua/pdog/treemap.lua: Area Areas Options Laid Rect
+lua/pdog/palette_sources.lua: Entry SearchFunction Asked Source Use State Chosen
+lua/pdog/treemap.lua: Area Options Laid Rect
 lua/pdog/startup/action_results.lua: Options One
 lua/pdog/startup/global_shortcuts.lua: Options
 lua/pdog/startup/archive_readers.lua: Tools
@@ -723,7 +723,7 @@ lua/pages/page_content.lua: Pair Fixed Seen
 lua/pages/selectors.lua: Answer Part Step
 lua/pages/engine_control.lua: Answer Request Done Options Key Waiting
 lua/pages/styles.lua: Place Mark Pending Prepared Unknown Asked Condition Face Sheets Found Options Hit Active Match
-lua/pages/tables.lua: Within Tables Spot Side Sides Track Grid Kind Held
+lua/pages/tables.lua: Within Tables Spot Side Track Grid Kind Held
 lua/pages/dom_tree.lua: Element Text Node Page
 lua/pages/css_values.lua: Sum Length Color
 lua/pages/document_view.lua: Source Loaded Load Highlight Heading Options Point Lead Said Piece Room Found Held Laid Kept Shown
@@ -870,7 +870,7 @@ lua/terminals/terminal_session.lua: Program Options Held Listener
 lua/terminals/local_terminals.lua: Options
 lua/terminals/looks.lua: Style
 lua/terminals/parser.lua: Heard
-lua/terminals/terminal_element.lua: Ended Waits Said Options State Place Hit Selection Seen Image Layer Known
+lua/terminals/terminal_element.lua: Ended Said Options State Place Hit Selection Seen Image Layer Known
 lua/terminals/kitty_graphics.lua: Kind Picture Place Removal Done Options
 lua/terminals/client.lua: Options Take Question Own Listener
 lua/terminals/cell_rows.lua: Placed Row Line
@@ -933,8 +933,7 @@ lua/ui/elements.lua: Element GroupElement LayoutChildren TextElement
 lua/ui/window_fade.lua: Hole
 lua/ui/text_field.lua: Options Code Worn Spot Outline
 lua/ui/field_help.lua: Wants Options Said Item Popup Key
-lua/ui/grid.lua: Options Line Place Area Seen How About Typed Cut Copied Command Answered Waits Saved Moved
-lua/ui/grid_shown.lua: Colors Small Options Region Box Laid Sides Areas
+lua/ui/grid_shown.lua: Colors
 lua/ui/help_popup.lua: Options Read
 lua/ui/highlight.lua: Highlight
 lua/ui/persistent_state_json.lua: Fields
@@ -950,14 +949,14 @@ lua/ui/page.lua: Options
 lua/ui/palette.lua: SearchFunction PaletteOptions
 lua/ui/user_preferences.lua: Chosen
 lua/ui/zoomable_plane.lua: Point WindowRectCallback
-lua/ui/window_renderer.lua: Options Around Table Menu Image Pressed Checking
+lua/ui/window_renderer.lua: Options Around Table Image Pressed Checking
 lua/ui/styles.lua: Has Condition Sheet Use
 lua/ui/tab_strip.lua: Tab
 lua/ui/text_commands.lua: Run Command Move
 lua/ui/page_description.lua: TextElement MenuItem GroupElement Page
 lua/ui/toolbar.lua: Live Moving Waveform
 lua/ui/text_field_renderer.lua: Action
-lua/ui/window.lua: Wanted System Menu Box Heard Uses Size Waiting Native Shown
+lua/ui/window.lua: Box
 lua/unicode/bidi.lua: Para Run Open
 lua/unicode/encoding_guess.lua: Known
 lua/unicode/encoding_lists.lua: Language

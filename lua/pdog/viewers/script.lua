@@ -43,9 +43,9 @@ M.START_BYTES = 4096
 -- A terminals.terminal_element as what a page shows for a `document`.
 local Seen = {}
 Seen.__index = Seen
-function Seen:element(key, grows)
+function Seen:create_element(key, grows)
 	--: is(key, String); is(grows, Boolean)
-	return self.part:element(key, grows)
+	return self.part:create_element(key, grows)
 end
 --: extends(Seen, shown.DocumentView)
 
@@ -217,7 +217,7 @@ function M.new(o)
 		end, documents = function()
 			local now = part
 			if not now then error("nothing runs", 0) end
-			return setmetatable({ part = now, bar = now.bar, searched = now.searched, has_fixed_size = nil }, Seen)
+			return setmetatable({ part = now, scroll_bar_state = now.scroll_bar_state, searchable_content = now.searchable_content, has_fixed_size = nil }, Seen)
 		end, notes = function()
 			noted:read("state")
 			local ended = ending

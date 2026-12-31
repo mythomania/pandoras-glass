@@ -75,7 +75,7 @@ function M.open(o, path)
 				if not its then return "Nothing" end
 				local now = sharing.settings()
 				return o.shown(its) .. (sharings.may_change(now, gives, device.is_connection_private) and ", can view and change it" or sharings.wants_change(gives) and ", can only view it (connection not encrypted)" or ", can only view it")
-			end, access_description = changes and ("The device can view and change “%s: save, add, rename, move and trash files."):format(whole) or ("The device can view “%s. It can't change anything."):format(whole), copy_to_clipboard = function(text) o.windows:copy(text) end, timers = kept:get_timer_queue(), memory = o.memory })
+			end, access_description = changes and ("The device can view and change “%s: save, add, rename, move and trash files."):format(whole) or ("The device can view “%s. It can't change anything."):format(whole), copy_to_clipboard = function(text) o.windows:copy_text(text) end, timers = kept:get_timer_queue(), memory = o.memory })
 		end
 		return view
 	end
@@ -164,17 +164,17 @@ function M.open(o, path)
 		if opened and not is_over then opened.close() end
 		is_over = true
 	end
-	local window, why = o.windows:open({ title = "Share “" .. name .. "”", person = o.person, ui_state = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 320, min_h = 240,
+	local window, why = o.windows:open_window({ title = "Share “" .. name .. "”", person = o.person, ui_state = kept, is_undecorated = true, prefers_floating = true, compute_size = function() return WIDE, HIGH end, min_width = 320, min_height = 240,
 		wrap_in_border = edged(function()
 			local seen = o.seen()
 			return seen.line, seen.corner_radii_px.window
-		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, ui_state = kept, page = page, pictures = function(which) return view and view:find_image(which) end }),
+		end), wrap_in_frame = function(root) return root end, on_focus_lost = function() end, log = o.log, create_root_element = shown.new({ person = o.person, ui_state = kept, page = page, pictures = function(which) return view and view:find_image(which) end }),
 		create_extension = function()
-			return { event = function(e)
+			return { handle_event = function(e)
 				if e.discriminator ~= "key" then return false end
 				local pressed = bindings.input_from_key_event({ key_name = e.key, text = e.text, is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, is_super_pressed = e.is_super_pressed, is_repeat = e["repeat"] or false, time_ms = e.time_ms })
 				return pressed ~= nil and bindings.run_bound_command(o.bindings, { ["palette close"] = bindings.command_from_function(finish) }, "palette", pressed, true, { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil })
-			end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
+			end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, get_ms_until_next_event = function() return nil end, close = function() end, get_focused_text_field = function() return nil, 0, 0, nil end }
 		end, on_closed = function() is_over = true end })
 	if not window then return why or "there is no window" end
 	opened = window

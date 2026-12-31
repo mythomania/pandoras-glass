@@ -344,7 +344,7 @@ return function(outside, start)
 	local person = person_of(function() return look_now().get_theme(nil, nil) end)
 	local bus = sys.connect_accessibility_bus()
 	local copies_early = nil --: is(copies_early, Optional(copying.Copies))
-	local shows = { now_ms = sys.now_ms, open_window = sys.open_window, find_window_role_error = sys.find_window_role_error, create_idle_garbage_collector = sys.create_idle_garbage_collector, collect_garbage_for_ms = sys.collect_garbage_for_ms } --: is(shows, ui_windows.System)
+	local shows = { now_ms = sys.now_ms, open_window = sys.open_window, find_window_role_error = sys.find_window_role_error, create_idle_garbage_collector = sys.create_idle_garbage_collector, collect_garbage_for_ms = sys.collect_garbage_for_ms } --: is(shows, ui_windows.WindowSystem)
 	local windows = ui_windows.new(shows, bus and require("ui.atspi").new(bus, "Pandora's Glass"), function(offered) return copies_early and copies_early.heard(offered) or offered end)
 	windows_early = windows
 
@@ -660,7 +660,7 @@ return function(outside, start)
 	tools[#tools + 1] = { id = "pick_color", run = copy_color }
 	tools[#tools + 1] = { id = "waiting", run = function() app().show_waiting() end }
 	if sys.create_screen_capturer then tools[#tools + 1] = { id = "capture_screen", run = function() app().capture_screen() end } end
-	copies.restore(function(fn) windows:when_used(fn) end)
+	copies.restore(function(fn) windows:run_at_next_use(fn) end)
 	clipboard.watch(copies)
 
 	local endings = shipped.supported_file_extensions

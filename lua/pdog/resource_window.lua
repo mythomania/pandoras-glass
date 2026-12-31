@@ -2504,7 +2504,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end
 		local first_size, w, h = nil, own_fields.w, own_fields.h --: is(first_size, Optional(presentations.Size))
 		if type(w) == "number" and type(h) == "number" and w >= 1 and h >= 1 then
-			first_size = { w = math.floor(w), h = math.floor(h) }
+			first_size = { width = math.floor(w), height = math.floor(h) }
 		end
 		-- What is held over a folder is shown in it, but only once it's held where it would go into that folder and not one in it.
 		local arrived = nil --: is(arrived, Optional(way.Held))

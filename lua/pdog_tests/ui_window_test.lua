@@ -100,10 +100,10 @@ function T.a_title_bar_where_the_compositor_draws_none()
 	end
 	local system = { now_ms = function() return comp.now end,
 		open_window = function() return comp:open({ width = 300, height = 200 }), nil end }
-	--: is(system, shows.System)
+	--: is(system, shows.WindowSystem)
 	local shown, closed = shows.new(system), 0
-	local ok = shown:open({ title = "Test", person = persons.new(support.style(16).fonts, 1, false), ui_state = keeping.new(nil),
-		root = function() return button end, frame = frame, paused = function() paused = paused + 1 end,
+	local ok = shown:open_window({ title = "Test", person = persons.new(support.style(16).fonts, 1, false), ui_state = keeping.new(nil),
+		create_root_element = function() return button end, wrap_in_frame = frame, on_focus_lost = function() paused = paused + 1 end,
 		on_closed = function() closed = closed + 1 end, log = function(message) error(message, 0) end })
 	shown:run()
 	assert(ok and pressed == 1 and paused == 0 and closed == 1 and at == #steps)
@@ -205,10 +205,10 @@ function T.a_wheel_with_ctrl_and_shift()
 	local system = { now_ms = function() return comp.now end, open_window = function()
 		return comp:open({ width = 300, height = 800, read_keymap = function(text) return keyboards.from_text(text, function() return nil end) end }), nil
 	end }
-	--: is(system, shows.System)
+	--: is(system, shows.WindowSystem)
 	local all = shows.new(system)
-	all:open({ title = "Test", person = person, ui_state = kept, frame = frame, paused = function() end, on_closed = function() end, log = function(message) error(message, 0) end,
-		root = shown.new({ person = person, ui_state = kept, page = function() return plane_page.page(model) end, pictures = function() return picture end }) })
+	all:open_window({ title = "Test", person = person, ui_state = kept, wrap_in_frame = frame, on_focus_lost = function() end, on_closed = function() end, log = function(message) error(message, 0) end,
+		create_root_element = shown.new({ person = person, ui_state = kept, page = function() return plane_page.page(model) end, pictures = function() return picture end }) })
 	all:run()
 	assert(at == #steps)
 end
@@ -260,11 +260,11 @@ function T.a_window_that_comes_after_all_were_closed_does_not_open()
 	local system = { now_ms = function() return comp.now end, open_window = function()
 		opened = opened + 1
 		return comp:open({ width = 300, height = 200 }), nil
-	end } --: is(system, shows.System)
+	end } --: is(system, shows.WindowSystem)
 	local shown = shows.new(system)
 	shown:close_all()
-	local ok, why = shown:open({ title = "Late", person = persons.new(support.style(16).fonts, 1, false), ui_state = keeping.new(nil),
-		root = function() return { discriminator = "drawing", draw = box, draw_arguments = {}, width = 0, height = 0 } end, frame = frame, paused = function() end, on_closed = function() end, log = function(message) error(message, 0) end })
+	local ok, why = shown:open_window({ title = "Late", person = persons.new(support.style(16).fonts, 1, false), ui_state = keeping.new(nil),
+		create_root_element = function() return { discriminator = "drawing", draw = box, draw_arguments = {}, width = 0, height = 0 } end, wrap_in_frame = frame, on_focus_lost = function() end, on_closed = function() end, log = function(message) error(message, 0) end })
 	assert(not ok and why == "the app is ending" and opened == 0 and not shown:has_open_windows())
 end
 

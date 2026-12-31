@@ -339,7 +339,7 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 		searches[size] = known
 		return known
 	end
-	local cells = { selection_highlight = window_clear and selected or nil, ink = ink, background_color = 0, solid = paper, accent = accent, halo = window_halo > 0 and { color = paper, width_em = HALO * window_halo } or nil } --: is(cells, grid_shown.Colors)
+	local cells = { selection_highlight = window_clear and selected or nil, text_color = ink, background_color = 0, opaque_background_color = paper, accent_color = accent, text_halo = window_halo > 0 and { color = paper, width_em = HALO * window_halo } or nil } --: is(cells, grid_shown.Colors)
 	-- wides: of the list's columns after the name, in heights of the text; nil: as tiles.
 	-- is_beside: for what is said of several chosen things beside the list, with tiles of this size.
 	local function folder(size, wides, is_beside)

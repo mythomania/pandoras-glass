@@ -3,10 +3,10 @@
 --   part.new(viewing, options) -> Part. options.name: what it's called. options.kept: ui.persistent_state's, for where it is scrolled to and for time. options.screen(): the screen's size and
 --     density. options.ring: the color around a link that has the focus.
 --   part:ask(): it wants the keyboard, as soon as it's there
---   part:element(key, grows) -> the element. grows: it is only as high as what is in it, if there is more room. What it takes: Tab goes to its links, Enter follows them; Ctrl+A and Ctrl+C; Shift with an arrow, Home or End changes what is selected; Escape unselects; dragging, a double and a triple press select;
+--   part:create_element(key, grows) -> the element. grows: it is only as high as what is in it, if there is more room. What it takes: Tab goes to its links, Enter follows them; Ctrl+A and Ctrl+C; Shift with an arrow, Home or End changes what is selected; Escape unselects; dragging, a double and a triple press select;
 --     Home and End go to its beginning and end. Everything else that scrolls comes with the view
---   part.bar: a scroll bar's (ui.bar). ui.window_renderer takes a Part as it is
---   part:show(key): brings a piece into view, as little as that takes. part.searched: for ui.search, which ui.window_renderer opens with Ctrl+F
+--   part.scroll_bar_state: a scroll bar's (ui.bar). ui.window_renderer takes a Part as it is
+--   part:show(key): brings a piece into view, as little as that takes. part.searchable_content: for ui.search, which ui.window_renderer opens with Ctrl+F
 --   options.borrowed: pages.engine_element's, if a web engine may show it: then that is shown as soon as it's there, and Ctrl+F searches there
 --   part:go(name) -> whether the document has that place: goes there
 local arrange = require("ui.layout_functions")
@@ -53,9 +53,9 @@ function M.new(viewing, options)
 	local known = {}
 	--: is(known, Map(String, elements.Element))
 	local all = {} --: is(all, List(controls.ControlProperties))
-	local self = setmetatable({ has_fixed_size = false, asks = false, controls = all, bar = options.borrowed and options.borrowed.bar or bars.new(), known = known, viewing = viewing, options = options, spots = spots, draws = draws, arranges = arranges, fills = fills, h = 0, start = nil, timer = nil, seeks = nil, origin = nil, looking = nil, searched = nil }, Part)
-	--: is(self.has_fixed_size, Optional(Boolean)); is(self.start, Optional(viewings.Point)); is(self.timer, Optional(timers.Timer)); is(self.seeks, Optional(viewings.Point)); is(self.origin, Optional(viewings.Point)); is(self.looking, Optional(timers.Timer)); is(self.searched, Optional(searching.SearchableContent))
-	self.searched = searched(self)
+	local self = setmetatable({ has_fixed_size = false, asks = false, controls = all, scroll_bar_state = options.borrowed and options.borrowed.scroll_bar_state or bars.new(), known = known, viewing = viewing, options = options, spots = spots, draws = draws, arranges = arranges, fills = fills, h = 0, start = nil, timer = nil, seeks = nil, origin = nil, looking = nil, searchable_content = nil }, Part)
+	--: is(self.has_fixed_size, Optional(Boolean)); is(self.start, Optional(viewings.Point)); is(self.timer, Optional(timers.Timer)); is(self.seeks, Optional(viewings.Point)); is(self.origin, Optional(viewings.Point)); is(self.looking, Optional(timers.Timer)); is(self.searchable_content, Optional(searching.SearchableContent))
+	self.searchable_content = searched(self)
 	return self
 end
 
@@ -288,7 +288,7 @@ function searched(self)
 	local function engine()
 		--: returns(Optional(searching.SearchableContent))
 		local borrowed = self.options.borrowed
-		return borrowed and borrowed:is_shown() and borrowed.searched or nil
+		return borrowed and borrowed:is_shown() and borrowed.searchable_content or nil
 	end
 	local before = nil
 	--: is(before, Optional(searching.SearchableContent))
@@ -553,7 +553,7 @@ end
 local EXTENDS = { left = "before", right = "after", up = "above", down = "below", home = "first", ["end"] = "last" }
 --: is(EXTENDS, Map(String, String))
 
-function Part:element(key, grows)
+function Part:create_element(key, grows)
 	--: is(key, String); is(grows, Boolean)
 	--: returns(elements.Element)
 	-- Always the same one for a key: what's in it is made anew by itself.
@@ -626,7 +626,7 @@ function Part:element(key, grows)
 			return false
 		end } --: is(is, controls.ControlProperties)
 	self.controls[#self.controls + 1] = is
-	local view = { discriminator = "view", key = "pieces", scroll_position = options.ui_state:get_scroll_position(options.scroll_position_key), scroll_bar_state = self.bar, should_fit_content = grows, item_source = source, scrolling_layout = lines, create_item_element = function(name) return item(self, name) end, control = is }
+	local view = { discriminator = "view", key = "pieces", scroll_position = options.ui_state:get_scroll_position(options.scroll_position_key), scroll_bar_state = self.scroll_bar_state, should_fit_content = grows, item_source = source, scrolling_layout = lines, create_item_element = function(name) return item(self, name) end, control = is }
 	--: is(view, elements.ViewElement)
 	local whole = { discriminator = "group", key = key, layout_manager = fitted, children = { elements.create_part("canvas", function()
 		return { discriminator = "drawing", width = 0, height = 0, draw = canvas, draw_arguments = { viewing:canvas() } }

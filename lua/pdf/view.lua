@@ -3,7 +3,7 @@
 --   view.new({ document, kept, name, screen, follow, copy, said }) -> a View. kept: ui.persistent_state's, for where it's scrolled to and for time. name(): what it's called. screen(): its size in logical pixels, and
 --     its density. follow(address): a link was pressed. copy(offered): to the clipboard. said(why): a page can't be shown
 --   View, which ui.window_renderer takes as it is:
---     element(key), bar, searched. ask(): it wants the keyboard. changes: "" when the page or the zoom changes
+--     create_element(key), scroll_bar_state, searchable_content. ask(): it wants the keyboard. changes: "" when the page or the zoom changes
 --     zoom(by): multiplies the scale; nil: as wide as the window again. scale(), set_scale(scale): logical pixels per point; nil: as wide as the window
 --     page() -> the one that is read. go(page, y): scrolls there. y: how far down on it, from 0 to 1. follow_target(target): goes there
 --     select_all(). close()
@@ -79,13 +79,13 @@ function M.new(options)
 	--: returns(View)
 	local spots, drawn, lettered, waiting, draws, arranges, texts, found = {}, {}, {}, {}, {}, {}, {}, {}
 	--: is(spots, Map(Number, Spot)); is(drawn, Map(Number, Drawn)); is(lettered, Map(Number, Lettered)); is(waiting, Map(Number, List(Function({}, {})))); is(draws, Map(String, elements.DrawFunction)); is(arranges, Map(String, elements.LayoutManager)); is(texts, List(String)); is(found, List(Match))
-	local self = setmetatable({ options = options, document = options.document, bar = bars.new(), has_fixed_size = false, changes = changes.new(), spots = spots, drawn = drawn, lettered = lettered, waiting = waiting, draws = draws,
+	local self = setmetatable({ options = options, document = options.document, scroll_bar_state = bars.new(), has_fixed_size = false, changes = changes.new(), spots = spots, drawn = drawn, lettered = lettered, waiting = waiting, draws = draws,
 		arranges = arranges, texts = texts, found = found, wanted = "", looked = 0, looking = false, seeks = nil, origin = nil, own_scale = nil, w = 0, h = 0, wide = 0, clock = 0, is_busy = false, is_due = false, is_closed = false,
-		from = nil, to = nil, start = nil, timer = nil, asks = false, own = nil, is = nil, searched = nil, marks = 0, sizes = 0 }, View)
-	--: is(self.own_scale, Optional(Number)); is(self.from, Optional(Point)); is(self.to, Optional(Point)); is(self.start, Optional(Point)); is(self.timer, Optional(timers.Timer)); is(self.own, Optional(elements.Element)); is(self.is, Optional(controls.ControlProperties)); is(self.searched, Optional(searching.SearchableContent)); is(self.origin, Optional(Point)); is(self.seeks, Optional(Point)); is(self.has_fixed_size, Optional(Boolean))
+		from = nil, to = nil, start = nil, timer = nil, asks = false, own = nil, is = nil, searchable_content = nil, marks = 0, sizes = 0 }, View)
+	--: is(self.own_scale, Optional(Number)); is(self.from, Optional(Point)); is(self.to, Optional(Point)); is(self.start, Optional(Point)); is(self.timer, Optional(timers.Timer)); is(self.own, Optional(elements.Element)); is(self.is, Optional(controls.ControlProperties)); is(self.searchable_content, Optional(searching.SearchableContent)); is(self.origin, Optional(Point)); is(self.seeks, Optional(Point)); is(self.has_fixed_size, Optional(Boolean))
 	local place = options.ui_state:get_scroll_position("pdf")
 	if not place.item_key and place.item_index == 1 and place.item_offset_px == 0 then place:set_scroll_anchor({ item_key = nil, item_index = 1, item_offset_px = MARGIN, horizontal_offset_px = nil }) end
-	self.searched = searched(self)
+	self.searchable_content = searched(self)
 	self.document.set_change_callback(function()
 		self.sizes = self.sizes + 1
 		-- The targets are other ones after the reader had to be started anew.
@@ -887,7 +887,7 @@ function View:ask()
 	if is then is.is_focus_requested = true end
 end
 
-function View:element(key)
+function View:create_element(key)
 	--: is(key, String)
 	--: returns(elements.Element)
 	local known = self.own
@@ -939,7 +939,7 @@ function View:element(key)
 		return false
 	end
 	self.is = is
-	local own = { discriminator = "view", key = key, scroll_position = self.options.ui_state:get_scroll_position("pdf"), scroll_bar_state = self.bar, item_source = source, scrolling_layout = { leading_space_px = MARGIN, trailing_space_px = MARGIN, place_visible_items = function(items, room, index, offset) return fill(self, items, room, index, offset) end, find_item_delta_for_key = function() return nil end },
+	local own = { discriminator = "view", key = key, scroll_position = self.options.ui_state:get_scroll_position("pdf"), scroll_bar_state = self.scroll_bar_state, item_source = source, scrolling_layout = { leading_space_px = MARGIN, trailing_space_px = MARGIN, place_visible_items = function(items, room, index, offset) return fill(self, items, room, index, offset) end, find_item_delta_for_key = function() return nil end },
 		create_item_element = function(name) return item(self, name) end, control = is }
 	--: is(own, elements.ViewElement)
 	self.own = own

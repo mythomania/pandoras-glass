@@ -20,7 +20,7 @@ local open_in = weak_map()
 local function open(inside, kind, own)
 	--: is(inside, shows.WindowContext); is(kind, lenses.LensType); is(own, lenses.LensOptions)
 	--: returns()
-	local win = inside.win
+	local win = inside.window
 	-- Asked each time, since a window can be resized while it's open.
 	local function size()
 		--: returns(Number, Number)
@@ -129,7 +129,7 @@ local function open(inside, kind, own)
 		return e
 	end
 
-	local overlay = { uses_pointer = true, on_unhandled_key = function() return false end, cursor = function(wanted) return cursor or wanted end, event = function(e)
+	local overlay = { uses_pointer = true, on_unhandled_key = function() return false end, choose_cursor_shape = function(wanted) return cursor or wanted end, filter_event = function(e)
 		--: is(e, windows.WindowEvent)
 		if e.discriminator == "key" then
 			if not lenses.is_closed_by(e, win) then return e end
@@ -158,11 +158,11 @@ local function open(inside, kind, own)
 			lens:move(min(w, lens.x), min(h, lens.y))
 			return e
 		else return e end
-	end, wrap = function(list, changed)
+	end, draw_over = function(list, changed)
 		--: is(list, display.DisplayList); is(changed, List(regions.PixelBounds))
 		local w, h = size()
 		local s, all = win.scale, {} --: is(all, List(regions.PixelBounds))
-		lens:say(inside.scale_at(lens.x * s, lens.y * s))
+		lens:say(inside.get_pixels_per_unit_at(lens.x * s, lens.y * s))
 		for _, one in ipairs(changed) do
 			all[#all + 1] = one
 			local x0, y0, x1, y1 = lens:box_of((one[1] or 0) / s, (one[2] or 0) / s, (one[3] or 0) / s, (one[4] or 0) / s)
@@ -177,8 +177,8 @@ local function open(inside, kind, own)
 		local out = display.new()
 		lens:draw(out, list, w, h)
 		return out, all
-	end, is_stale = function() return count ~= lens.count end }
-	--: is(overlay, shows.Overlay)
+	end, is_redraw_needed = function() return count ~= lens.count end }
+	--: is(overlay, shows.WindowOverlay)
 	open_in[inside] = kind
 	inside.set_overlay(overlay)
 end

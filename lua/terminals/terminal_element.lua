@@ -2,11 +2,11 @@
 --
 --   part.new(terminal, options) -> Part. options: style, colors: as terminals.cell_renderer has them. kept: ui.persistent_state's, for time. picture(data): the pixels of a picture (part.pixels), nil: none are shown.
 --     said(what): what happened, for whoever has put it there; nothing of it has been done yet
---   part:element(key, grows) -> the element. grows: it is as high as the terminal; else the terminal gets as many rows and columns as there's room for, once it's shown and each time
+--   part:create_element(key, grows) -> the element. grows: it is as high as the terminal; else the terminal gets as many rows and columns as there's room for, once it's shown and each time
 --     that somebody uses it, as others can look at the same one with another size. ui.window_renderer takes a Part as it is
 --   part:ask(): it wants the keyboard, until it has it
 --   part:state() -> State: trouble: why it isn't known at the moment what is shown. Whoever calls it inside changes.reading is told when it's another
---   part.bar: a scroll bar's (ui.bar). part.searched: for ui.search, which ui.window_renderer opens with Ctrl+F: all that scrolled away, too
+--   part.scroll_bar_state: a scroll bar's (ui.bar). part.searchable_content: for ui.search, which ui.window_renderer opens with Ctrl+F: all that scrolled away, too
 --   part:close(): it looks no more
 --   Said.discriminator, besides what terminals.terminal has:
 --     "ended": its program. "waits": waits_for
@@ -139,7 +139,7 @@ local function tell_bar(self)
 	local first, screen = first_live(self), self.shown
 	local all = #self.above + (screen and #screen.rows or 0)
 	local from = #self.above + first - 1 - self.up
-	self.bar:set_visible_range("", max(0, from / max(1, all)), min(1, (from + self.room_rows) / max(1, all)))
+	self.scroll_bar_state:set_visible_range("", max(0, from / max(1, all)), min(1, (from + self.room_rows) / max(1, all)))
 end
 
 local function show(self, screen)
@@ -820,15 +820,15 @@ function M.new(terminal, options)
 	--: is(terminal, Terminal)
 	--: is(options, Options)
 	--: returns(Part)
-	local self = setmetatable({ asks = false, terminal = terminal, options = options, drawn = drawing.new(options.style, options.colors), bar = bars.new(), changes = changes.new(), latest = nil, shown = nil, above = {}, more = nil, is_all = false,
-		fetching = nil, up = 0, wanted_up = 0, turn = 0, finding = nil, found_before = nil, hits = {}, sought = 0, version = 0, at = nil, origin = nil, began = nil, searched = nil, first = 1, left = 0, w = 0, h = 0, room_rows = 24, under = 1, grows = false, is_used = false, sizing = nil, dragging = nil, selection = nil, start = nil, is_theirs = false, finger_y = nil, has_moved = false,
+	local self = setmetatable({ asks = false, terminal = terminal, options = options, drawn = drawing.new(options.style, options.colors), scroll_bar_state = bars.new(), changes = changes.new(), latest = nil, shown = nil, above = {}, more = nil, is_all = false,
+		fetching = nil, up = 0, wanted_up = 0, turn = 0, finding = nil, found_before = nil, hits = {}, sought = 0, version = 0, at = nil, origin = nil, began = nil, searchable_content = nil, first = 1, left = 0, w = 0, h = 0, room_rows = 24, under = 1, grows = false, is_used = false, sizing = nil, dragging = nil, selection = nil, start = nil, is_theirs = false, finger_y = nil, has_moved = false,
 		wheel_x = 0, wheel_y = 0, last_row = 0, last_column = 0, seen = {}, draws = {}, images = weak_map(), last_image = 0, below = layer(), over = layer(), trouble = nil, is = nil, make = nil, following = nil, arrange = nil }, Part)
 	--: is(self.latest, Optional(Screen)); is(self.shown, Optional(Screen)); is(self.above, List(Row)); is(self.more, Optional(Function({ results.ResultCallback(results.ListPage(terminals.Line)) }, { results.Operation })))
 	--: is(self.fetching, Optional(results.Operation)); is(self.sizing, Optional(timers.Timer)); is(self.dragging, Optional(timers.Timer)); is(self.selection, Optional(Selection)); is(self.start, Optional(Place)); is(self.finger_y, Optional(Number))
 	--: is(self.seen, List(Seen)); is(self.draws, List(elements.DrawFunction)); is(self.images, Map(terminals.PictureData, Known)); is(self.trouble, Optional(String)); is(self.is, Optional(controls.ControlProperties))
 	--: is(self.make, Optional(Function({ String }, { elements.Element }))); is(self.following, Optional(results.Operation)); is(self.arrange, Optional(elements.LayoutManager))
-	--: is(self.finding, Optional(String)); is(self.found_before, Optional(String)); is(self.hits, List(Hit)); is(self.at, Optional(Number)); is(self.origin, Optional(Number)); is(self.began, Optional(Number)); is(self.searched, Optional(searching.SearchableContent))
-	self.searched = searched_of(self)
+	--: is(self.finding, Optional(String)); is(self.found_before, Optional(String)); is(self.hits, List(Hit)); is(self.at, Optional(Number)); is(self.origin, Optional(Number)); is(self.began, Optional(Number)); is(self.searchable_content, Optional(searching.SearchableContent))
+	self.searchable_content = searched_of(self)
 	self.following = terminal.follow({
 		on_started = function()
 			self.trouble = nil
@@ -991,10 +991,10 @@ local function make(self)
 	--: is(self, Part)
 	--: returns(elements.Element)
 	self.changes:read("")
-	self.bar.changes:read("wanted")
-	local screen, drawn, wanted = self.shown, self.drawn, self.bar.requested_visible_start
+	self.scroll_bar_state.changes:read("wanted")
+	local screen, drawn, wanted = self.shown, self.drawn, self.scroll_bar_state.requested_visible_start
 	if wanted then
-		self.bar.requested_visible_start = nil
+		self.scroll_bar_state.requested_visible_start = nil
 		local all = #self.above + (screen and #screen.rows or 0)
 		scroll_to(self, #self.above + first_live(self) - 1 - floor(wanted * all + 0.5))
 		screen = self.shown
@@ -1051,7 +1051,7 @@ local function make(self)
 	return { discriminator = "group", key = "screen", control = is, layout_manager = WHOLE, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { { discriminator = "group", key = "rows", layout_manager = arrange, children = children } } }
 end
 
-function Part:element(own_key, grows)
+function Part:create_element(own_key, grows)
 	--: is(own_key, String)
 	--: is(grows, Optional(Boolean))
 	--: returns(elements.Element)

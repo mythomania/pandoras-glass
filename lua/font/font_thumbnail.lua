@@ -44,10 +44,10 @@ local function new(placed, bounds, face, o)
 		--: returns(elements.Element)
 		return { discriminator = "drawing", key = "letters", width = 0, height = o.height_px, draw = draw, draw_arguments = { o.get_theme().document.ink } }
 	end
-	return setmetatable({ bar = bars.new(), has_fixed_size = true, make = make }, Letters)
+	return setmetatable({ scroll_bar_state = bars.new(), has_fixed_size = true, make = make }, Letters)
 end
 
-function Letters:element(key)
+function Letters:create_element(key)
 	--: is(key, String)
 	--: returns(elements.Element)
 	return elements.create_part(key, self.make)
