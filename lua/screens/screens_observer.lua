@@ -41,6 +41,28 @@ function texts.DisplayMode(value)
 	return call_observer.format_record("DisplayMode", call_observer.format_field("width_pixels", call_observer.text_from_number(value.width_pixels)) .. call_observer.format_field("height_pixels", call_observer.text_from_number(value.height_pixels)) .. call_observer.format_field("refresh_rate_hertz", call_observer.text_from_number(value.refresh_rate_hertz)))
 end
 
+function kinds.ScreenOn(_)
+	--: is(_, Watcher)
+	--: returns(call_observer.ValueWrapper(screens.ScreenOn, screens.ScreenOn))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
+end
+function texts.ScreenOn(value)
+	--: is(value, screens.ScreenOn)
+	--: returns(String)
+	return call_observer.format_record("ScreenOn", call_observer.format_field("mode", texts.DisplayMode(value.mode)) .. call_observer.format_field("x", call_observer.text_from_number(value.x)) .. call_observer.format_field("y", call_observer.text_from_number(value.y)) .. call_observer.format_field("scale", call_observer.text_from_number(value.scale)) .. call_observer.format_field("clockwise_rotation", texts.ScreenRotation(value.clockwise_rotation)) .. call_observer.format_field("is_mirrored", call_observer.text_from_boolean(value.is_mirrored)))
+end
+
+function kinds.ScreenOff(_)
+	--: is(_, Watcher)
+	--: returns(call_observer.ValueWrapper(screens.ScreenOff, screens.ScreenOff))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
+end
+function texts.ScreenOff(_)
+	--: is(_, screens.ScreenOff)
+	--: returns(String)
+	return "ScreenOff"
+end
+
 function kinds.ScreenConfiguration(_)
 	--: is(_, Watcher)
 	--: returns(call_observer.ValueWrapper(screens.ScreenConfiguration, screens.ScreenConfiguration))
@@ -49,7 +71,8 @@ end
 function texts.ScreenConfiguration(value)
 	--: is(value, screens.ScreenConfiguration)
 	--: returns(String)
-	return call_observer.format_record("ScreenConfiguration", call_observer.format_field("mode", texts.DisplayMode(value.mode)) .. call_observer.format_field("x", call_observer.text_from_number(value.x)) .. call_observer.format_field("y", call_observer.text_from_number(value.y)) .. call_observer.format_field("scale", call_observer.text_from_number(value.scale)) .. call_observer.format_field("clockwise_rotation", texts.ScreenRotation(value.clockwise_rotation)) .. call_observer.format_field("is_mirrored", call_observer.text_from_boolean(value.is_mirrored)))
+		if value.discriminator == "off" then return texts.ScreenOff(value)
+		else return texts.ScreenOn(value) end
 end
 
 function kinds.Screen(_)
@@ -60,7 +83,7 @@ end
 function texts.Screen(value)
 	--: is(value, screens.Screen)
 	--: returns(String)
-	return call_observer.format_record("Screen", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("model", call_observer.create_optional_formatter(call_observer.quote_text)(value.model)) .. call_observer.format_field("width_mm", call_observer.create_optional_formatter(call_observer.text_from_number)(value.width_mm)) .. call_observer.format_field("height_mm", call_observer.create_optional_formatter(call_observer.text_from_number)(value.height_mm)) .. call_observer.format_field("modes", call_observer.create_list_formatter(texts.DisplayMode)(value.modes)) .. call_observer.format_field("configuration", call_observer.create_optional_formatter(texts.ScreenConfiguration)(value.configuration)) .. call_observer.format_field("is_asleep", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_asleep)))
+	return call_observer.format_record("Screen", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("model", call_observer.create_optional_formatter(call_observer.quote_text)(value.model)) .. call_observer.format_field("width_mm", call_observer.create_optional_formatter(call_observer.text_from_number)(value.width_mm)) .. call_observer.format_field("height_mm", call_observer.create_optional_formatter(call_observer.text_from_number)(value.height_mm)) .. call_observer.format_field("modes", call_observer.create_list_formatter(texts.DisplayMode)(value.modes)) .. call_observer.format_field("configuration", texts.ScreenConfiguration(value.configuration)) .. call_observer.format_field("is_asleep", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_asleep)))
 end
 
 function kinds.ScreenPlacement(_)
@@ -71,7 +94,7 @@ end
 function texts.ScreenPlacement(value)
 	--: is(value, screens.ScreenPlacement)
 	--: returns(String)
-	return call_observer.format_record("ScreenPlacement", call_observer.format_field("screen", texts.Screen(value.screen)) .. call_observer.format_field("configuration", call_observer.create_optional_formatter(texts.ScreenConfiguration)(value.configuration)))
+	return call_observer.format_record("ScreenPlacement", call_observer.format_field("screen", texts.Screen(value.screen)) .. call_observer.format_field("configuration", texts.ScreenConfiguration(value.configuration)))
 end
 
 function kinds.ScreenManager(watcher)

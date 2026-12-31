@@ -3582,25 +3582,20 @@ lua/schedules/task.lua Unknown: discriminator runs
 lua/schedules/task.lua NoneMissed: discriminator
 lua/schedules/task.lua SomeMissed: discriminator due unknown
 lua/schedules/task.lua MissedUnknown: discriminator due
-lua/screens/cable_lights.lua DdcMonitor: plug_name screen_name
-lua/screens/cable_lights.lua DdcFeatureValue: current max
-lua/screens/capturing.lua ScreenRectangle: x y width height
-lua/screens/capturing.lua ScreenImage: image screen_name
-lua/screens/combined_screenshot.lua -: picture place
-lua/screens/panel_lights.lua BacklightPanel: name plug_name level
-lua/screens/screen_light.lua BrightnessControl: screen_name plug_name subscribe_to_changes
-lua/screens/screen_light.lua BrightnessControls: list
+lua/screens/ddc_brightness_controls.lua DdcMonitor: plug_name screen_name
+lua/screens/ddc_brightness_controls.lua DdcFeatureValue: current max
+lua/screens/screen_capture.lua ScreenRectangle: x y width height
+lua/screens/screen_capture.lua ScreenImage: image screen_name
+lua/screens/backlight_brightness_controls.lua BacklightPanel: name plug_name level
+lua/screens/brightness_control.lua BrightnessControl: screen_name plug_name subscribe_to_changes
+lua/screens/brightness_control.lua BrightnessControls: list
 lua/screens/screens.lua DisplayMode: height_pixels
-lua/screens/screens.lua ScreenConfiguration: mode x y scale is_mirrored
 lua/screens/screens.lua Screen: name model width_mm height_mm modes configuration
 lua/screens/screens.lua ScreenPlacement: screen configuration
 lua/screens/screens.lua ScreenManager: list arrange subscribe_to_changes
 lua/screens/screens.lua TemporaryArrangement: keep restore
-lua/screens/wlr_screens.lua Mode: id width height
-lua/screens/wlr_screens.lua Head: id name make model width_mm height_mm modes is_on x y turn scale
-lua/screens/wlr_screens.lua Connection: close new say heads manager
-lua/screens/wlr_screens.lua Power: id number name is_on
-lua/screens/wlr_screens.lua Hearing: arranged ended
+lua/screens/screens.lua ScreenOff: discriminator
+lua/screens/screens.lua ScreenOn: discriminator mode x y scale is_mirrored
 lua/secrets/keepass.lua Options: tools program place database
 lua/secrets/secrets.lua KeptSecret: password
 lua/secrets/secrets.lua Note: name content
@@ -4495,7 +4490,7 @@ lua/ui/window_renderer.lua Menu: menu items
 lua/ui/window_renderer.lua Choosing: el select bar option dress ink near value
 lua/ui/window_renderer.lua Image: image draw
 lua/ui/window_renderer.lua Under: large image draw
-lua/ui/window_renderer.lua Plane: el dress ink sign near places arranged across fill size make
+lua/ui/window_renderer.lua Plane: el dress ink sign near places across fill size make
 lua/ui/window_renderer.lua Pressed: key text picture mark is above
 lua/ui/window_renderer.lua Searchable: label document searched
 lua/ui/window_renderer.lua Checking: key text look states mark chosen off is
@@ -4920,3 +4915,9 @@ lua/draw/png_chunk.lua PngChunk: chunk_type data
 lua/draw/png_encoder.lua PngEncodingOptions: pause chunks
 lua/draw/png_row_encoder.lua PngRowEncoderOptions: width height is_gray has_alpha chunks
 lua/drawings/drawing_pixels.lua Area: x y width height
+lua/screens/combined_screenshot.lua PlacedScreenImage: rectangle
+lua/screens/wlr_screens.lua ManagerConnection: close heads
+lua/screens/wlr_screens.lua OutputHead: id name make model width_mm height_mm modes x y transform scale
+lua/screens/wlr_screens.lua OutputManagerListener: on_ended
+lua/screens/wlr_screens.lua OutputMode: id width height
+lua/screens/wlr_screens.lua OutputPower: id is_on

@@ -49,7 +49,7 @@ local function monitors(world)
 	local _, path = support.run(10, "printenv", "PATH")
 	local runner = running.new({ event_loop = world.tools, program = assert(world.commands.open(own.path .. "/ddcutil")), working_directory = world.commands.create_path_capability(own.path, "write"), environment = { "PATH=" .. path }, is_busy_message = function() return false end })
 	local cables = { { plug_name = "DP-1", screen_name = "Deaf", i2c_bus_number = 6 }, { plug_name = "DP-2", screen_name = "Made up", i2c_bus_number = 7 } }
-	return { lights = require("screens.cable_lights")(runner, function(told) return results.deliver_later(world.tools, told, results.success(cables)) end), plug_name = "DP-2", count = 2, find = function(all)
+	return { lights = require("screens.ddc_brightness_controls").create_brightness_controls(runner, function(told) return results.deliver_later(world.tools, told, results.success(cables)) end), plug_name = "DP-2", count = 2, find = function(all)
 		for _, one in ipairs(all) do if one.plug_name == "DP-2" then return one end end
 	end, set = function(level) own.write("10", tostring(level)) end, own = own }
 end
@@ -57,7 +57,7 @@ end
 local IMPLS, CHECKS = { monitors = monitors }, {}
 function IMPLS.monitors_watched(world)
 	local own = monitors(world)
-	own.lights = require("screens.screen_light_observer").BrightnessControls(own.lights, world.watcher)
+	own.lights = require("screens.brightness_control_observer").BrightnessControls(own.lights, world.watcher)
 	return own
 end
 for name, check in pairs(require("pdog_tests.screen_light_checks")) do CHECKS[name] = check end

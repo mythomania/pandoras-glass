@@ -1,11 +1,11 @@
--- What screens.panel_lights and screens.cable_lights read of this computer's screens, from the kernel. No screen is asked anything for it.
+-- What the brightness controls in lua/screens need to know about this computer's screens, from the kernel. No screen is accessed for it.
 --
---   panels.lights(tools, machine, files, events) -> { look, listen }: as screens.panel_lights has them
---   panels.cables(tools, machine, files) -> look(told): each screen that is on a cable now, as screens.cable_lights has them
+--   panels.lights(tools, machine, files, events) -> { look, listen }: as screens.backlight_brightness_controls has them
+--   panels.cables(tools, machine, files) -> look(told): each screen that is on a cable now, as screens.ddc_brightness_controls has them
 --   machine: linux.proc_and_sys's. files: linux.files'. events: that of linux.netlink
-local cable_lights = require("screens.cable_lights")
+local ddc_brightness_controls = require("screens.ddc_brightness_controls")
 local machines = require("linux.proc_and_sys")
-local panel_lights = require("screens.panel_lights")
+local backlight_brightness_controls = require("screens.backlight_brightness_controls")
 local results = require("results")
 
 local M = {}
@@ -31,10 +31,10 @@ function M.lights(tools, machine, files, events)
 	--: is(machine, Machine)
 	--: is(files, Files)
 	--: is(events, Function({ Function({ String, String, Map(String, String) }, {}) }, { Optional(Function({}, {})), Optional(String) }))
-	--: returns({ look = Function({ results.ResultCallback(List(panel_lights.BacklightPanel)) }, { results.Operation }), listen = Function({ Function({}, {}) }, { Function({}, {}) }) })
+	--: returns({ look = Function({ results.ResultCallback(List(backlight_brightness_controls.BacklightPanel)) }, { results.Operation }), listen = Function({ Function({}, {}) }, { Function({}, {}) }) })
 	return { look = function(told)
-		--: is(told, results.ResultCallback(List(panel_lights.BacklightPanel)))
-		local all = {} --: is(all, List(panel_lights.BacklightPanel))
+		--: is(told, results.ResultCallback(List(backlight_brightness_controls.BacklightPanel)))
+		local all = {} --: is(all, List(backlight_brightness_controls.BacklightPanel))
 		for _, name in ipairs(machine.devices("backlight")) do
 			local path = "/sys/class/backlight/" .. name
 			local read = machine.look(path)
@@ -65,10 +65,10 @@ function M.cables(tools, machine, files)
 	--: is(tools, results.EventLoop)
 	--: is(machine, Machine)
 	--: is(files, Files)
-	--: returns(Function({ results.ResultCallback(List(cable_lights.DdcMonitor)) }, { results.Operation }))
+	--: returns(Function({ results.ResultCallback(List(ddc_brightness_controls.DdcMonitor)) }, { results.Operation }))
 	return function(told)
-		--: is(told, results.ResultCallback(List(cable_lights.DdcMonitor)))
-		local all = {} --: is(all, List(cable_lights.DdcMonitor))
+		--: is(told, results.ResultCallback(List(ddc_brightness_controls.DdcMonitor)))
+		local all = {} --: is(all, List(ddc_brightness_controls.DdcMonitor))
 		for _, name in ipairs(machine.devices("drm")) do
 			local path, plug = "/sys/class/drm/" .. name, plug_of(name)
 			local edid = plug and files.read_file(path .. "/edid")

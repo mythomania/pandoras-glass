@@ -587,7 +587,7 @@ lua/media/live_video.lua: Options Wanted
 lua/media/videos.lua: Line Between Texts Track Chapter About
 lua/media/media_analysis.lua: Silence Inside Pair
 lua/media/formula_text.lua: Language
-lua/media/formulas.lua: Channel Across Down Sum Difference Power Formula
+lua/media/formulas.lua: Channel Across Down Sum Difference Formula
 lua/media/gm_painter.lua: Arguments Work
 lua/media/pixel_buffer.lua: Frame Image Color Difference
 lua/media/kernels.lua: Span
@@ -713,7 +713,7 @@ lua/pages/formulas/symbols.lua: Symbol
 lua/pages/formulas/tex.lua: Atom Wanted State Parser Command Column Table Kind
 lua/pages/from_document.lua: Options Open
 lua/pages/html_tokens.lua: Within Kind
-lua/pages/html_tree.lua: Mode Language Format
+lua/pages/html_tree.lua: Language Format
 lua/pages/webdriver_page.lua: Options Fail
 lua/pages/inline_formatting.lua: Size Atom AtomPiece Piece Options Span Shaped Item Para Line Laid Prepared Rect Placed Reach Late Part Stretch
 lua/pages/page_layout.lua: Options Container Leaf Margin Flow Layer Waiting Open
@@ -840,7 +840,6 @@ lua/schedules/systemd_service_source.lua: Known
 lua/schedules/systemd_tasks.lua: Options
 lua/schedules/task.lua: Outcome Run History Span Holding Task Failed Unknown Missed
 lua/screens/screens.lua: Screen
-lua/screens/wlr_screens.lua: Mode Head Connection Power Hearing
 lua/secrets/keepass.lua: Options
 lua/secrets/secrets.lua: Note NeedsPassword Opening
 lua/services/bus_objects.lua: Properties Objects

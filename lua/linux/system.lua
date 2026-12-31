@@ -562,11 +562,11 @@ return function(opts)
 		end,
 		pick_color = function(told)
 			--: is(told, Function({ Optional(Number), Optional(String) }, {}))
-			require("screens.picked_color")(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
+			require("screens.desktop_color_picker").pick_color(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
 		end,
 		open_url_with_default_app = function(address, told)
 			--: is(address, String); is(told, Function({ Optional(String) }, {}))
-			require("screens.opened_address")(open_bus("session").service("org.freedesktop.portal.Desktop"), address, told)
+			require("screens.web_address_opener").open_web_address(open_bus("session").service("org.freedesktop.portal.Desktop"), address, told)
 		end,
 		subscribe_to_reduced_motion = function(told)
 			--: is(told, Function({ Boolean }, {}))

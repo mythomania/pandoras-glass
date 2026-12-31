@@ -1,4 +1,4 @@
--- What holds for each impl of lua/screens/screen_light.lua. own: { lights, count: how many it lists, find(list): the one that is meant, set(level): from outside, as when somebody turns the knob, 0 to 100; plug_name }
+-- What holds for each impl of lua/screens/brightness_control.lua. own: { lights, count: how many it lists, find(list): the one that is meant, set(level): from outside, as when somebody turns the knob, 0 to 100; plug_name }
 local CHECKS = {}
 
 local function near(a, b) assert(math.abs(a - b) < 0.006, a .. " instead of " .. b) end

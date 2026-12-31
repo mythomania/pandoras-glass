@@ -429,10 +429,6 @@ lua/schedules/systemd_service.lua: M.new
 lua/schedules/systemd_service_source.lua: return
 lua/schedules/systemd_services.lua: return
 lua/schedules/systemd_tasks.lua: return
-lua/screens/cable_lights.lua: return
-lua/screens/combined_screenshot.lua: return
-lua/screens/opened_address.lua: return
-lua/screens/picked_color.lua: return
 lua/secrets/keepass.lua: return
 lua/secrets/secret_service.lua: return
 lua/settings/git.lua: return
