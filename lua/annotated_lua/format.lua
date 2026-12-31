@@ -59,13 +59,13 @@ local format
 local function edits_of(source)
 	if not format then
 		local faults
-		format, faults = formatter.new({ reader = flat, compile = outside.compile }, style)
+		format, faults = formatter.create_formatter({ syntax_tree_reader = flat, compile_to_bytecode = outside.compile }, style)
 		for _, fault in ipairs(faults) do
 			outside.print_error("lua/" .. settings.style:gsub("%.", "/") .. ".lua: " .. fault.message)
 		end
 	end
 	if format then
-		return format.edits(source)
+		return format.list_edits(source)
 	end
 end
 

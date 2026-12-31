@@ -231,7 +231,7 @@ lua/pdog/folder_snapshot.lua: Glance Known Listed
 lua/pdog/local_folder_snapshot.lua: Disk Options Here
 lua/pdog/sound_stream_list.lua: Options Known
 lua/pdog/listing_source.lua: Options Fitting
-lua/pdog/appearance.lua: Options Looks
+lua/pdog/appearance.lua: Options
 lua/pdog/appearance_changes.lua: Options Step Part
 lua/pdog/open_folder_search.lua: Root Found Walk Options Only Look Wanted
 lua/pdog/large_selection.lua: Last Tools
@@ -246,7 +246,7 @@ lua/pdog/notes_source.lua: Read Options
 lua/pdog/notice_window.lua: Options
 lua/pdog/available_actions.lua: Group
 lua/pdog/exclusive_playback.lua: Handed Holder Remote Told Stage
-lua/pdog/open_text.lua: Join Text File State
+lua/pdog/open_text.lua: Text File State
 lua/pdog/open_windows.lua: Window
 lua/pdog/resource_opener.lua: Where Inside Place Opener
 lua/pdog/local_opener.lua: Options Kept
@@ -444,10 +444,8 @@ lua/font/samples.lua: Sample
 lua/font/tables.lua: Variations
 lua/font/woff2.lua: Entry
 lua/font/sandboxed_font_reader.lua: System
-lua/formatting/formatter.lua: Tools
-lua/formatting/layout.lua: Looks Test Atom
-lua/formatting/flat_syntax_tree.lua: Grammar Program Mistake Reader
-lua/formatting/style.lua: Names Where Place Condition Style Said Case Truth Known Join
+lua/formatting/flat_syntax_tree.lua: Grammar
+lua/formatting/style.lua: Condition Style
 lua/games/game.lua: Game Language Library
 lua/games/minesweeper.lua: Board
 lua/games/save_backups.lua: ErrorCallback
@@ -887,7 +885,7 @@ lua/text/folding.lua: Fold Reach Open
 lua/text/font_choice.lua: Choice
 lua/text/font_file.lua: File Tables
 lua/text/font_names.lua: Face
-lua/text/fontconfig.lua: Element Open Text Num Truth Value Property Choice Expr Bound Pattern Test Edit Step Rule Item Files Handler Selection Plain Given Exported Options
+lua/text/fontconfig.lua: Element Open Text Num Truth Value Property Choice Expr Bound Pattern Edit Step Rule Item Files Handler Selection Plain Given Exported Options
 lua/text/fonts.lua: Box Face Record Database System Files Opened Options Language Declared Cluster Stretch Family Fonts
 lua/text/glyphs.lua: Entry
 lua/text/harfbuzz.lua: Colors Take Point Color Stop Stops Solid Picture Linear Radial Paint Variations
@@ -1034,7 +1032,7 @@ lua/writing/tree_colors_work.lua: System Asked
 lua/writing/unpacking.lua: Options Places Question
 lua/x11/clipboard.lua: Stream Options Got Reading Sending Client
 lua/pdog_tests/asking_test.lua: Late
-lua/pdog_tests/by_hand/page_test.lua: Png Act Case Seen Said Asked Made Drawn
+lua/pdog_tests/by_hand/page_test.lua: Png Act Seen Said Asked Made Drawn
 lua/pdog_tests/by_hand/pages_laid_test.lua: Directory
 lua/pdog_tests/by_hand/pages_styles_test.lua: Made
 lua/pdog_tests/by_hand/plane_test.lua: State

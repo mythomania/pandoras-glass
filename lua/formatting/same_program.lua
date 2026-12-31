@@ -1,47 +1,46 @@
--- Whether two texts are the same program, for all that formatting may change.
---
---   comparing.difference(one, other, tokens) -> nil, or what differs, for people. Both read with what their nodes say
--- The same: the tree, with annotations, but not how a thing is written where the tree says that; and the comments, each in the same place among the nodes. The value of a number in the tree is only the double nearest
--- to it, so lua/annotated_lua/flat.lua gives the digits of the others. What the program does is LuaJIT's to say, by its bytecode: formatting.formatter asks that, too.
+-- Compares two syntax trees for what formatting may not change: the tree with its annotations, and the comments with their positions among
+-- the nodes. How something is written may differ if the tree is the same. Because the tree has numbers only as doubles,
+-- lua/annotated_lua/flat.lua adds the digits of those that a double can't hold. formatting.formatter also compares the bytecode.
 local programs = require("formatting.flat_syntax_tree")
 
 local M = {}
 
--- Each comment, or other thing around the code, with how many nodes begin before it.
-local function beside(program, tokens)
-	--: is(program, programs.Program); is(tokens, Map(String, Number))
+-- Lists the comments, line directives and a first line that begins with "#!", each with the number of nodes that begin before it.
+local function list_comments(tree, token_kinds)
+	--: is(tree, programs.FlatSyntaxTree); is(token_kinds, Map(String, Number))
 	--: returns(List(String))
-	local out, node = {}, 1 --: is(out, List(String))
-	local is_beside = {} --: is(is_beside, Set(Number))
-	for _, name in ipairs({ "comment", "long_comment", "line_directive", "first_line" }) do is_beside[tokens[name] or 0] = true end
-	for t, kind in ipairs(program.kinds) do
-		if is_beside[kind] then
-			local from = (program.ends[t - 1] or 0) + 1
-			while (program.node_from[node] or from) < from do node = node + 1 end
-			out[#out + 1] = node .. " " .. program.source:sub(from, program.ends[t]):gsub("\r\n", "\n"):gsub("%s+$", "")
+	local comments, node = {}, 1 --: is(comments, List(String))
+	local is_comment_kind = {} --: is(is_comment_kind, Set(Number))
+	for _, name in ipairs({ "comment", "long_comment", "line_directive", "first_line" }) do is_comment_kind[token_kinds[name] or 0] = true end
+	for token_index, kind in ipairs(tree.token_kind) do
+		if is_comment_kind[kind] then
+			local start_byte = (tree.token_end[token_index - 1] or 0) + 1
+			while (tree.node_start[node] or start_byte) < start_byte do node = node + 1 end
+			comments[#comments + 1] = node .. " " .. tree.source:sub(start_byte, tree.token_end[token_index]):gsub("\r\n", "\n"):gsub("%s+$", "")
 		end
 	end
-	return out
+	return comments
 end
 
-local function line_of(program, node)
-	--: is(program, programs.Program); is(node, Number)
+local function get_line_number(tree, node)
+	--: is(tree, programs.FlatSyntaxTree); is(node, Number)
 	--: returns(Number)
-	local _, lines = program.source:sub(1, program.node_from[node] or 1):gsub("\n", "")
-	return lines + 1
+	local _, line_break_count = tree.source:sub(1, tree.node_start[node] or 1):gsub("\n", "")
+	return line_break_count + 1
 end
 
-function M.difference(one, other, tokens)
-	--: is(one, programs.Program); is(other, programs.Program); is(tokens, Map(String, Number))
+-- Returns a message with the first difference, or nil. Both trees need node_content.
+function M.find_difference(tree, other_tree, token_kinds)
+	--: is(tree, programs.FlatSyntaxTree); is(other_tree, programs.FlatSyntaxTree); is(token_kinds, Map(String, Number))
 	--: returns(Optional(String))
-	for node = 1, math.max(#one.node_kind, #other.node_kind) do
-		if one.node_kind[node] ~= other.node_kind[node] or one.node_parent[node] ~= other.node_parent[node] or one.node_field[node] ~= other.node_field[node] or one.node_said[node] ~= other.node_said[node] then
-			return "the tree would be another one from line " .. line_of(one, math.min(node, #one.node_kind)) .. " on"
+	for node = 1, math.max(#tree.node_kind, #other_tree.node_kind) do
+		if tree.node_kind[node] ~= other_tree.node_kind[node] or tree.node_parent[node] ~= other_tree.node_parent[node] or tree.node_field[node] ~= other_tree.node_field[node] or tree.node_content[node] ~= other_tree.node_content[node] then
+			return "the tree would be another one from line " .. get_line_number(tree, math.min(node, #tree.node_kind)) .. " on"
 		end
 	end
-	local comments, others = beside(one, tokens), beside(other, tokens)
-	for index = 1, math.max(#comments, #others) do
-		if comments[index] ~= others[index] then return "a comment would be another one or elsewhere: " .. (comments[index] or others[index] or ""):gsub("^%d+ ", ""):sub(1, 60) end
+	local comments, other_comments = list_comments(tree, token_kinds), list_comments(other_tree, token_kinds)
+	for index = 1, math.max(#comments, #other_comments) do
+		if comments[index] ~= other_comments[index] then return "a comment would be another one or elsewhere: " .. (comments[index] or other_comments[index] or ""):gsub("^%d+ ", ""):sub(1, 60) end
 	end
 	return nil
 end

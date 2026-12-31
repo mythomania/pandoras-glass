@@ -16,7 +16,7 @@ local styles = outside.library("formatting.style")
 local grammar = flat.grammar
 local MARK = "--:"
 local terminals = {}
-for _, name in ipairs(grammar.tokens) do
+for _, name in ipairs(grammar.token_names) do
 	if name == "name" then
 		break
 	end
@@ -40,7 +40,7 @@ local children, seen, tried = {}, {}, {}
 
 local function shape(program)
 	return table.concat(program.node_kind, ",") .. ";" .. table.concat(program.node_parent, ",") .. ";" .. table.concat(program.node_field, ",") .. ";"
-		.. table.concat(program.node_said, ";")
+		.. table.concat(program.node_content, ";")
 end
 
 local function add(text)
@@ -54,7 +54,7 @@ local function add(text)
 		return
 	end
 	local is_new = false
-	places.each(program, grammar, function(kind, after, before, token)
+	places.for_each_gap(program, grammar, function(kind, after, before, token)
 		local key = kind .. "\t" .. after .. "\t" .. before
 		if not found[key] and not key:find("comment", 1, true) then
 			found[key], order[#order + 1] = { text = text, token = token }, key
@@ -62,10 +62,10 @@ local function add(text)
 		end
 	end)
 	for node = 2, #program.node_kind do
-		local parent = grammar.node_kinds[program.node_kind[program.node_parent[node]]]
-		local key = parent .. "\t" .. grammar.fields[program.node_field[node] - #grammar.tokens]
+		local parent = grammar.node_kind_names[program.node_kind[program.node_parent[node]]]
+		local key = parent .. "\t" .. grammar.field_names[program.node_field[node] - #grammar.token_names]
 		children[key] = children[key] or {}
-		children[key][grammar.node_kinds[program.node_kind[node]]] = true
+		children[key][grammar.node_kind_names[program.node_kind[node]]] = true
 	end
 	if is_new then
 		pool[#pool + 1] = text
@@ -139,13 +139,13 @@ end
 local function allowed(key)
 	local one = found[key]
 	local program = flat.read(one.text, true)
-	local from, to = program.ends[one.token - 1], program.ends[one.token - 1]
+	local from, to = program.token_end[one.token - 1], program.token_end[one.token - 1]
 	while from > 0 and one.text:find("^%s", from) do
 		from = from - 1
 	end
 	local level = 0
 	for token = 1, one.token - 1 do
-		local name = grammar.tokens[program.kinds[token]]
+		local name = grammar.token_names[program.token_kind[token]]
 		level = level + (name == "annotation" and 1 or name == "annotation_end" and -1 or 0)
 	end
 	local own = shape(program)
@@ -183,13 +183,14 @@ if outside.arguments[1] == "--write" then
 		end
 		return table.concat(parts)
 	end
-	local text = "-- Made by lua/annotated_lua/places.lua --write from what lua/annotated_lua/syntax.lua reads. Which kinds of nodes have which neighbors in them, after what the language allows between the two; and which kinds each of their fields can have.\n"
+	local text = "-- Made by lua/annotated_lua/places.lua --write from what lua/annotated_lua/syntax.lua reads. Which kinds of nodes have which neighbors in\n"
+	text = text .. "-- them, after what the language allows between the two; and which kinds each of their fields can have.\n"
 		.. "local M = {\n\tgap_positions = {\n" .. listed(lines) .. "\t},\n\tchildren = {\n" .. listed(kinds_of) .. "\t},\n}\n--: is(M, { gap_positions = List(String), children = List(String) })\n\nreturn M\n"
 	-- As the other generators do it.
 	local settings = require("pdog.conventions").formatting
 	if settings.is_on then
-		local format = outside.library("formatting.formatter").new({ reader = flat, compile = outside.compile }, outside.library(settings.style))
-		local edits, result = format.edits(text)
+		local format = outside.library("formatting.formatter").create_formatter({ syntax_tree_reader = flat, compile_to_bytecode = outside.compile }, outside.library(settings.style))
+		local edits, result = format.list_edits(text)
 		text = edits and result or error(result, 0)
 	end
 	outside.print((text:gsub("\n$", "")))
@@ -218,7 +219,7 @@ for key in pairs(known) do
 	end
 end
 local own_style = outside.library(require("pdog.conventions").formatting.style)
-for _, text in ipairs(styles.met_only_generally(own_style, gained)) do
+for _, text in ipairs(styles.describe_general_answers(own_style, gained)) do
 	fail("  in the repository's style, " .. text)
 end
 if #gained > 0 then
@@ -226,7 +227,7 @@ if #gained > 0 then
 end
 
 -- Two texts of one program.
-local lay_out, respell = layout.compile(plainest, grammar, known, spelling.layout_options_from_style(plainest)), spelling.compile(plainest, grammar)
+local lay_out, respell = layout.compile_layout(plainest, grammar, known, spelling.layout_options_from_style(plainest)), spelling.compile_spelling(plainest, grammar)
 local function plain(text)
 	for _ = 1, 8 do
 		local own = respell(flat.read(text, false))

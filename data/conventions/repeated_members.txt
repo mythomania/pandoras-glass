@@ -193,7 +193,7 @@ lua/bind/core.lua File: digest bytes close load
 lua/bind/core.lua Functions: begin finish enter leave put_text fetch
 lua/bind/core.lua Loaded_: calls functions new
 lua/bind/core.lua Raw: tools handles uncompiled core number_of guard unguard anchor copy start clear field place put plain words view share callback address digest open empty layout result_of channel_test all memories
-lua/bind/core.lua Outside: uncompiled compile
+lua/bind/core.lua Outside: uncompiled
 lua/bind/core.lua Core: state digest count open load view memory share result_of tools channel_test all
 lua/bind/core.lua Taken: from size is_written
 lua/bind/core.lua Lent: memory index link before cell
@@ -1936,29 +1936,25 @@ lua/font/woff2.lua Outlines: count
 lua/font/woff2.lua Entry: tag version size
 lua/font/sandboxed_font_reader.lua System: harfbuzz
 lua/font/sandboxed_font_reader.lua SelectedFace: index tables face list ranges count
-lua/formatting/formatter.lua Tools: reader compile
-lua/formatting/formatter.lua Formatter: edits
-lua/formatting/layout.lua Looks: unit separator mark
-lua/formatting/layout.lua Compiled: code
-lua/formatting/layout.lua Atom: condition number
+lua/formatting/layout.lua CompiledCase: code
+lua/formatting/layout.lua BasicCondition: condition
 lua/formatting/grammar_position_list.lua -: children
-lua/formatting/flat_syntax_tree.lua Grammar: tokens fields keywords
-lua/formatting/flat_syntax_tree.lua Program: source kinds ends
-lua/formatting/flat_syntax_tree.lua Mistake: message from to
-lua/formatting/flat_syntax_tree.lua Reader: grammar read
-lua/formatting/style.lua Names: list set
-lua/formatting/style.lua Where: inside after before
-lua/formatting/style.lua Place: inside after before
-lua/formatting/style.lua Condition: discriminator number names where of
-lua/formatting/style.lua Style: discriminator choice where answer number condition of
-lua/formatting/style.lua Said: discriminator answer number tie is_general condition of
-lua/formatting/style.lua Ties: numbers count
-lua/formatting/style.lua Case: answer number tie is_general conditions
-lua/formatting/style.lua Neighbors: next last
-lua/formatting/style.lua Fault: about message
-lua/formatting/style.lua Known: place next last
-lua/formatting/style.lua Join: parent field child
-lua/formatting/style.lua Questions: places joins names blocks
+lua/formatting/flat_syntax_tree.lua Grammar: keywords
+lua/formatting/flat_syntax_tree.lua FlatSyntaxTree: source
+lua/formatting/flat_syntax_tree.lua SyntaxError: message
+lua/formatting/flat_syntax_tree.lua SyntaxTreeReader: grammar read
+lua/formatting/style.lua PositionPattern: inside after before
+lua/formatting/style.lua GrammarPosition: inside after before
+lua/formatting/style.lua Condition: discriminator number names where
+lua/formatting/style.lua Style: discriminator choice where answer number condition
+lua/formatting/style.lua PositionAnswers: discriminator answer number tie is_general condition
+lua/formatting/style.lua TieNumbers: count
+lua/formatting/style.lua AnswerCase: answer number tie is_general conditions
+lua/formatting/style.lua NeighborKinds: next last
+lua/formatting/style.lua StyleFault: message
+lua/formatting/style.lua GapPosition: position next last
+lua/formatting/style.lua ChildPosition: parent field child
+lua/formatting/style.lua StyleQuestions: places
 lua/games/built_in_games.lua BuiltInGame: metadata start
 lua/games/built_in_games.lua BuiltInGamesOptions: event_loop library_name
 lua/games/desktop_entry_games.lua DesktopEntryGamesOptions: event_loop launcher find_program
