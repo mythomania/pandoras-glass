@@ -27,7 +27,7 @@ export class Over {
 	 * @param {number} round
 	 * @param {number | undefined} fill
 	 * @param {number} [border]
-	 * @param {number} [color] of the border
+	 * @param {number} [color] The color of the border.
 	 */
 	round_rect(x, y, w, h, round, fill, border = 0, color = 0) {
 		this.#pieces.push({ tag: "rect", all: { x: at(x + border / 2), y: at(y + border / 2), width: at(Math.max(0, w - border)), height: at(Math.max(0, h - border)), rx: at(Math.max(0, round - border / 2)),
@@ -39,7 +39,7 @@ export class Over {
 		this.#pieces.push({ tag: "polyline", all: { points: line.map(at).join(" "), fill: "none", stroke: paint(color), "stroke-width": at(wide), "stroke-linecap": "round", "stroke-linejoin": "round" } });
 	}
 
-	/** @param {Element} node whose attributes and content stay as they are */
+	/** Adds an existing element. put() doesn't change its attributes and content. @param {Element} node */
 	node(node) {
 		this.#pieces.push({ tag: node.localName, all: {}, node });
 	}

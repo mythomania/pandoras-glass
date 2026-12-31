@@ -1,9 +1,9 @@
-// Which encoding a text has that doesn't say it. The same as lua/unicode/encoding_guess.lua, which says why it's done so, for a page.
+// Guesses the encoding of a text. The same algorithm as lua/unicode/encoding_guess.lua, which explains it and its constants.
 import * as lists from "./encoding_lists.js";
 
 const MOST = 16384, WESTERN_ONE = "windows-1252", BONUS = 0.05, LEAST_DOUBLE = 0.6, ONLY_SIGNS = 0.9, RARE = 0.3, AHEAD = 0.2;
 
-/** One letter a byte, U+0000 to U+00FF, for patterns. @param {Uint8Array} bytes */
+/** Converts each byte to the character from U+0000 to U+00FF, for use with regular expressions. @param {Uint8Array} bytes */
 export function binary_of(bytes) {
 	const parts = [];
 	for (let at = 0; at < bytes.length; at += 8192) parts.push(String.fromCharCode(...bytes.subarray(at, at + 8192)));
@@ -27,7 +27,7 @@ function known_languages() {
 	});
 }
 
-/** The lines that have more than ASCII. @param {Uint8Array} bytes */
+/** Returns the lines that contain other bytes than ASCII, up to about MOST bytes. Long lines are shortened. @param {Uint8Array} bytes */
 function sample_of(bytes) {
 	const out = [], next = (/** @type {number} */ from) => {
 		while (from < bytes.length && (bytes[from] ?? 0) < 128) from++;
@@ -142,7 +142,7 @@ function is_mostly_utf8(sample) {
 
 /**
  * @param {(bytes: Uint8Array, id: string) => string} decode
- * @param {(id: string, code: number) => boolean} has whether a code of two bytes stands for something in an encoding
+ * @param {(id: string, code: number) => boolean} has Returns whether an encoding has a character for a two-byte code.
  * @returns {(bytes: Uint8Array, language: string | undefined) => string}
  */
 export const guesser = (decode, has) => (bytes, language) => {

@@ -1,4 +1,6 @@
-// What a text is for whoever looks for it. In a page this stands for lua/unicode/folding.lua, whose header says what is wanted. It uses the browser's Unicode data, so rare characters can come out differently. Nothing that is folded here is kept or compared with what the Lua side folded.
+// Converts a text to a form for searching, in which equivalent texts are the same. In a page, this replaces lua/unicode/folding.lua, which
+// describes the result. It uses the browser's Unicode data, so rare characters can differ: don't store the result or compare it with that
+// of the Lua module.
 
 const MARKS = /(\u0438)\u0306|[\u0300-\u036f\u0591-\u05c7\u0610-\u061a\u064b-\u065f\u0670]/g;
 const OTHERS = { ß: "ss", ø: "o", đ: "d", ł: "l", æ: "ae", œ: "oe", ς: "σ", ı: "i" };

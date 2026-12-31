@@ -1,10 +1,17 @@
-// Texts in other encodings than UTF-8, in a page. This replaces lua/unicode/encodings.lua, which says what becomes of bytes that don't fit; the browser knows what each code stands for.
-// Bytes are Uint8Arrays here.
+// Decodes and encodes texts in other encodings than UTF-8. In a page, this replaces lua/unicode/encodings.lua, which describes how invalid
+// bytes are represented. The tables are made with the browser's TextDecoder. Bytes are Uint8Arrays here.
 import { guesser } from "./encoding_guess.js";
 import * as lists from "./encoding_lists.js";
 
-/** codes: for characters that have several codes, the one this text uses. broken: how many bytes didn't fit. @typedef {{ id: string, codes: Map<string, number>, broken: number }} EncodingInfo */
-/** As in the Lua module, but a code is a number. @typedef {{ of: Map<number, string>, back: Map<string, number>, several: Set<string> }} Pairs */
+/**
+ * codes: For characters that have several codes, the one that this text uses. broken: The number of invalid bytes, or code units in UTF-16.
+ * @typedef {{ id: string, codes: Map<string, number>, broken: number }} EncodingInfo
+ */
+/**
+ * The characters of an encoding. A code is a number: one byte, or the first byte * 256 + the second. of: Characters by code. back: The code
+ * to write for each character. several: Characters that have more than one code, or one that is only read.
+ * @typedef {{ of: Map<number, string>, back: Map<string, number>, several: Set<string> }} Pairs
+ */
 
 export const encoding_list = lists.encoding_list;
 /** @param {string} id */
@@ -48,19 +55,23 @@ function table(id) {
 	const codes = [], bytes = [];
 	for (let lead = 0x81; lead <= 0xfe; lead++) for (let trail = 0x40; trail <= 0xfe; trail++) {
 		codes.push(lead * 256 + trail);
-		// No code goes on with a line end, so each result is on its own line.
+		// A line feed is never the second byte of a code, so each result is on its own line.
 		bytes.push(lead, trail, 10);
 	}
 	decoder.decode(Uint8Array.from(bytes)).split("\n").forEach((letter, i) => {
 		const code = codes[i], lead = (code ?? 0) >> 8;
 		if (code === undefined || id === "shift_jis" && lead >= 0xa1 && lead <= 0xdf) return;
-		// Which of several codes is written: https://encoding.spec.whatwg.org/#index-big5-pointer and #index-shift_jis-pointer
+		// The standard specifies which of several codes is written: https://encoding.spec.whatwg.org/#index-big5-pointer and
+		// #index-shift_jis-pointer
 		add(code, letter, id === "big5" && lead < 0xa1 || id === "shift_jis" && (lead === 0xed || lead === 0xee), id === "big5" && "═╞╡╪十卅".includes(letter));
 	});
 	return made;
 }
 
-/** The four bytes of GB18030, by pointer: https://encoding.spec.whatwg.org/#gb18030-index */
+/**
+ * Pointers of the four-byte codes of GB 18030 (https://encoding.spec.whatwg.org/#gb18030-index). Those below FOURS are looked up in a
+ * table. PLANES is the pointer of U+10000, from which on pointers and code points are consecutive.
+ */
 const FOURS = 39420, PLANES = 189000;
 /** @param {number} at */
 const four_of = (at) => [0x81 + Math.floor(at / 12600), 0x30 + Math.floor(at / 1260) % 10, 0x81 + Math.floor(at / 10) % 126, 0x30 + at % 10];
@@ -107,7 +118,7 @@ function decoded_codes(bytes, own) {
 			if (letter && several.has(letter)) {
 				const used = codes.get(letter);
 				if (used === undefined) codes.set(letter, code);
-				// This text uses another one, and only one can be written.
+				// The text has already used another code for this character, and only one can be written. Treat it as invalid.
 				else if (used !== code) letter = undefined;
 			}
 		}
@@ -135,7 +146,7 @@ function decoded_wide(bytes, own) {
 }
 
 /**
- * For all but UTF-8.
+ * Decodes bytes in any encoding except UTF-8. Returns the text, and what `encoded` needs to restore the same bytes.
  * @param {Uint8Array} bytes
  * @param {string} id
  * @returns {[string, EncodingInfo]}
@@ -146,10 +157,10 @@ export function decoded(bytes, id) {
 }
 
 /**
- * For all but UTF-8.
+ * Encodes a text in any encoding except UTF-8. Returns the bytes, or undefined and the character that can't be encoded.
  * @param {string} text
  * @param {EncodingInfo} own
- * @returns {[Uint8Array | undefined, string | undefined]} the bytes, or the character that can't be written
+ * @returns {[Uint8Array | undefined, string | undefined]}
  */
 export function encoded(text, own) {
 	const { id, codes } = own;
@@ -177,7 +188,11 @@ export function encoded(text, own) {
 	return [Uint8Array.from(out), undefined];
 }
 
-/** UTF-8 with bytes that aren't, which are halves of pairs (web/bytes.js). @param {string} bytes @returns {[string, EncodingInfo]} */
+/**
+ * Replaces the lone surrogates that represent invalid bytes in UTF-8 (page/web/bytes.js) with U+F780 to U+F7FF, as in other encodings.
+ * @param {string} bytes
+ * @returns {[string, EncodingInfo]}
+ */
 export function decoded_utf8(bytes) {
 	const own = new_own("utf-8"), encoder = new TextEncoder();
 	const text = bytes.replace(/[\udc80-\udcff]|[\uf780-\uf7ff]/gu, (one) => {
@@ -187,7 +202,7 @@ export function decoded_utf8(bytes) {
 	});
 	return [text, own];
 }
-/** The same back. @param {string} text */
+/** Inverse of decoded_utf8. @param {string} text */
 export const encoded_utf8 = (text) => text.replace(/[\uf780-\uf7ff]/g, (one) => String.fromCharCode(one.charCodeAt(0) - RAW_AT + 0xdc00));
 
 export const guessed = guesser((bytes, id) => decoded(bytes, id)[0], (id, code) => table(id).of.has(code));
