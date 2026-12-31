@@ -394,13 +394,13 @@ function M.lets_nothing_out_of_a_frame()
 	local eq, world = support.eq, neighbors.new(support)
 	local asking, framed, html = require("pages.json_pipe"), require("pages.sandboxed_iframe"), require("pages.html")
 	local hostile_server, asked = counting(world), {}
-	local source, links = framed.html((html.parse_page((hostile(hostile_server.at):gsub("<h1>", "<p style='margin:0;position:absolute;left:0;top:0;font:20px/30px monospace'><a href='../a b?c#d'>first</a> <a href='#far'>within</a></p><p id=far style='position:absolute;top:3000px'>needle</p><h1>", 1)))), "/pressed/")
+	local source, links = framed.create_source((html.parse_page((hostile(hostile_server.at):gsub("<h1>", "<p style='margin:0;position:absolute;left:0;top:0;font:20px/30px monospace'><a href='../a b?c#d'>first</a> <a href='#far'>within</a></p><p id=far style='position:absolute;top:3000px'>needle</p><h1>", 1)))), "/pressed/")
 	local ours = assert(require("linux.listeners")(support.libc, support.memory, world.sockets, function() end)(0, function(connection)
 		connection:watch(function()
 			local path = (connection:read(4096) or ""):match("^GET (%S+)")
 			if not path then return connection:close() end
 			asked[#asked + 1] = path
-			local headers = path == "/shown" and framed.headers() or { ["Content-Type"] = "text/html", ["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; " .. framed.OUTSIDE }
+			local headers = path == "/shown" and framed.get_response_headers() or { ["Content-Type"] = "text/html", ["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; " .. framed.FRAME_SRC_DIRECTIVE }
 			local body = path == "/shown" and source or path == "/" and "<!doctype html><style>body{margin:0}iframe{display:block;border:0;width:600px;height:400px}</style><iframe src=/shown sandbox='" .. framed.ATTRIBUTES.sandbox .. "'></iframe>" or ""
 			local lines = { path:find("^/pressed") and "HTTP/1.1 204 No Content" or "HTTP/1.1 200 OK", "Connection: close", "Content-Length: " .. #body }
 			for name, value in pairs(headers) do lines[#lines + 1] = name .. ": " .. value end

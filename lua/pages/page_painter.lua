@@ -272,6 +272,7 @@ end
 
 -- Text ------------------------------------------------------------------------------------------------------------------------
 
+--: RecoloredHighlight = { rectangles = List(inline_formatting.Rectangle), text_color = Number }
 --: Interval = { Number, Number }
 
 -- Returns the horizontal intervals where glyphs cross the band between `top` and `bottom`, relative to the baseline, for
@@ -397,7 +398,7 @@ local function paint_inline_content(display_list, content, x, y, options)
 	end
 	local highlights = content.text_block_index > 0 and options.get_highlights(content.text_block_index) or {}
 	local recolored_highlights = {}
-	--: is(recolored_highlights, List({ rectangles = List(inline_formatting.Rectangle), text_color = Number }))
+	--: is(recolored_highlights, List(RecoloredHighlight))
 	for _, highlight in ipairs(highlights) do
 		local rectangles = inline_formatting.get_range_rectangles(inline_layout, highlight.start_byte, highlight.end_byte)
 		for _, rectangle in ipairs(rectangles) do display_list:fill(x + rectangle.x, y + rectangle.y, rectangle.width, rectangle.height, highlight.background_color) end

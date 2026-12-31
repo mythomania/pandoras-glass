@@ -726,7 +726,7 @@ lua/documents/markdown.lua Marker: sign number width is_empty
 lua/documents/markdown.lua Bit: text kind from to is_exact sign size
 lua/documents/markdown.lua Marked: make first last from inner_from inner_to to
 lua/documents/markdown.lua -: mark of number
-lua/documents/nested_markup.lua Written: opening closing instead
+lua/documents/nested_markup.lua Written: opening closing
 lua/documents/odt.lua Style: name above is_named looks list level
 lua/documents/odt.lua Level: is_numbered first
 lua/documents/odt.lua Changed: by at_unix_seconds element
@@ -1254,7 +1254,7 @@ lua/pdog/rendered_texts.lua Beginning: format file
 lua/pdog/rendered_texts.lua Rendered: html css next
 lua/pdog/rendered_texts.lua Block: format text number
 lua/pdog/rendered_texts.lua Picture: format file address is_once
-lua/pdog/rendered_texts.lua RenderedTexts: read read_beginning
+lua/pdog/rendered_texts.lua RenderedTexts: read read_beginning load_picture
 lua/pdog/rendering_texts.lua Web: may get allow
 lua/pdog/rendering_texts.lua Held: format file changed size document
 lua/pdog/rendering_texts.lua Options: tools path_of web can_change
@@ -1278,7 +1278,7 @@ lua/pdog/theme.lua TextAssistanceSettings: problems
 lua/pdog/theme.lua Backdrop: window menu marking panel
 lua/pdog/theme.lua Background: file mode scale insets
 lua/pdog/theme.lua ListLook: sort filter layout
-lua/pdog/theme.lua Document: sheet ink line accent raised letters halo color wide
+lua/pdog/theme.lua Document: sheet ink line raised letters halo color wide
 lua/pdog/theme.lua Theme: readable background insets document search folder data text table cells unknown palette sharing picture behind through lists help editor model font colors marking panel backdrop line window seen_in checkers control one other
 lua/pdog/theme.lua -: fill line
 lua/pdog/serving_fonts.lua Line: running waits
@@ -1415,7 +1415,7 @@ lua/pdog/startup/sound_connections.lua Options: sys open saving state log
 lua/pdog/startup/thumbnails.lua Options: sys settings log path_of ways
 lua/pdog/startup/viewers.lua Spectrograms: tiles look
 lua/pdog/startup/viewers.lua Ways: list stage peaks_of spectrograms metadata cropping letters blank
-lua/pdog/startup/viewers.lua Options: sys things properties character_names saving settings person coloring schemas loading families unreadable home path_of folder open at_of_path index_of wave_color log repositories above picture_of
+lua/pdog/startup/viewers.lua Options: sys things properties character_names saving settings person coloring schemas loading unreadable home path_of folder open at_of_path index_of wave_color log repositories above picture_of
 lua/pdog/neighbor_navigation.lua Known: at name
 lua/pdog/neighbor_navigation.lua Stepping: step position count go glance follow out
 lua/pdog/tabs.lua Group: id list front rank
@@ -1684,7 +1684,7 @@ lua/files/formats/windows_program.lua Section: address from_byte count_bytes
 lua/files/formats/zip.lua ZipFormatDependencies: now_unix_seconds
 lua/files/formats/zip.lua Directory: entries comment
 lua/files/path_identities.lua Identities: renamed removed record_hard_link
-lua/files/gitignore.lua Token: discriminator byte is_not ranges
+lua/files/gitignore.lua Token: discriminator is_not ranges
 lua/files/gitignore.lua Piece: tokens name
 lua/files/gitignore.lua Rule: pieces is_not is_whole
 lua/files/container_formats.lua OneContent: discriminator file
@@ -2009,7 +2009,7 @@ lua/gpu/triangle_pipeline.lua Costs: fragment vertex draw
 lua/gpu/spirv.lua Variable: id type storage
 lua/gpu/spirv.lua Type: op words
 lua/gpu/spirv.lua Like: bindings constants reals between
-lua/graphs/drawing.lua Colors: text_color text_halo
+lua/graphs/drawing.lua Colors: text_color text_halo accent_color
 lua/graphs/drawing.lua Options: style colors
 lua/graphs/drawing.lua Curve: from_x from_y to_x to_y color link
 lua/graphs/drawing.lua Heights: inputs outputs
@@ -2931,7 +2931,7 @@ lua/pages/box_tree.lua BoxBuilder: boxes items open_items style
 lua/pages/box_tree.lua TablePart: display style element box
 lua/pages/chromium.lua Png: decode
 lua/pages/chromium.lua Options: tools program place png arguments
-lua/pages/code_highlighting.lua Known: tree
+lua/pages/code_highlighting.lua CachedTree: tree
 lua/pages/css.lua Token: text number unit start_byte is_whole
 lua/pages/css.lua Declaration: name is_important start_byte value_tokens
 lua/pages/css.lua StyleRule: discriminator prelude declarations rules start_byte
@@ -2952,8 +2952,8 @@ lua/pages/structured_data.lua SaidText: discriminator name text
 lua/pages/structured_data.lua SaidThing: discriminator name
 lua/pages/structured_data.lua StructuredDataItem: kinds properties
 lua/pages/fetched_page.lua Options: tools visitor read most_bytes
-lua/pages/watched_file.lua Read: source losses
-lua/pages/watched_file.lua Options: tools folder name read most_bytes
+lua/pages/watched_file.lua ReadResult: source data_losses
+lua/pages/watched_file.lua Options: tools folder file_name read max_bytes
 lua/pages/fonts.lua Metrics: ascent descent line_gap x_height space_width
 lua/pages/fonts.lua Fonts: find_font
 lua/pages/fonts.lua Options: system_fonts last_resort_face
@@ -2992,10 +2992,10 @@ lua/pages/formulas/tex.lua Parser: source at deep wanted problem read
 lua/pages/formulas/tex.lua Column: style class
 lua/pages/formulas/tex.lua Table: state attributes column
 lua/pages/formulas/tex.lua Kind: column open close style
-lua/pages/from_document.lua Options: colored instead
+lua/pages/from_document.lua Options: get_syntax_tree get_image_replacement
 lua/pages/from_document.lua ImageReplacementLink: label target_url
-lua/pages/from_document.lua DocumentStyle: is_part text background_color raised line accent text_px families word number comment name added removed
-lua/pages/from_document.lua Open: mark element
+lua/pages/from_document.lua DocumentStyle: is_embedded text_color background_color border_color accent_color font_families secondary_text_color
+lua/pages/from_document.lua OpenMark: mark element
 lua/pages/html_tree.lua ActiveFormattingElement: element name
 lua/pages/webdriver_page.lua Options: tools connection read
 lua/pages/inline_formatting.lua AtomicInlineSize: width height baseline
@@ -3023,10 +3023,10 @@ lua/pages/inline_formatting.lua OpenFragment: left right has_left_edge has_right
 lua/pages/inline_formatting.lua Interval: left right
 lua/pages/page_layout.lua Options: fonts has_quirky_line_height get_formula_layout is_quirks_mode
 lua/pages/page_layout.lua Container: style element has_own_style x width
-lua/pages/page_layout.lua Leaf: space_above x width containers layout element
+lua/pages/page_layout.lua Leaf: space_above x width containers layout element first_text_block_index last_text_block_index
 lua/pages/page_layout.lua PendingMarker: marker is_rtl
 lua/pages/page_layout.lua Open: container y
-lua/pages/media.lua MediaEnvironment: viewport_width viewport_height device_pixel_ratio prefers_dark default_font_size
+lua/pages/media.lua MediaEnvironment: viewport_width viewport_height device_pixel_ratio prefers_dark default_font_size screen_width screen_height
 lua/pages/unsupported_features.lua FeatureUse: description condition sheet_name line start_byte
 lua/pages/unsupported_features.lua RequestedResource: url
 lua/pages/unsupported_features.lua Report: features
@@ -3042,15 +3042,12 @@ lua/pages/page.lua Web: open
 lua/pages/page_painter.lua Highlight: start_byte end_byte background_color text_color
 lua/pages/page_painter.lua TextColorRange: start_byte end_byte color
 lua/pages/page_painter.lua Options: get_image get_formula_layout text_halo
-lua/pages/page_painter.lua -: text_color
-lua/pages/document_element.lua Screen: w h density
-lua/pages/document_element.lua Options: name ui_state screen
-lua/pages/document_element.lua Spot: y h
-lua/pages/document_element.lua Arranged: of made
-lua/pages/document_element.lua Cell: name is_heading x y w h
-lua/pages/document_element.lua Row: cells x y w h
-lua/pages/document_element.lua Area: x y w h
-lua/pages/box_fragments.lua InlineFragments: discriminator text_block_index
+lua/pages/document_element.lua Screen: width height device_pixel_ratio
+lua/pages/document_element.lua Options: ui_state
+lua/pages/document_element.lua LeafPosition: y height
+lua/pages/document_element.lua AccessibleTableCell: name is_heading x y width height
+lua/pages/document_element.lua AccessibleTableRow: cells x y width height
+lua/pages/box_fragments.lua InlineFragments: discriminator text_block_index inline_layout
 lua/pages/box_fragments.lua ReplacedContent: discriminator replaced_kind element label
 lua/pages/box_fragments.lua MarkerSymbol: discriminator symbol
 lua/pages/box_fragments.lua CollapsedBorder: x y width height border_side color is_horizontal
@@ -3061,7 +3058,7 @@ lua/pages/properties.lua BorderSide: width style color
 lua/pages/properties.lua Shadow: x y blur spread color is_inset
 lua/pages/properties.lua TextDecoration: line style color font_size offset
 lua/pages/properties.lua ContentItem: discriminator text
-lua/pages/properties.lua Style: display is_rtl width height min_width max_width min_height max_height color background_color font_weight is_italic text_align is_visible opacity float clear font_size
+lua/pages/properties.lua Style: display is_rtl width height min_width max_width min_height max_height color background_color font_weight is_italic text_align is_visible opacity float clear font_size font_families
 lua/pages/properties.lua ComputationContext: style viewport_width viewport_height prefers_dark zero_width_ratio default_font_size device_pixel_ratio is_quirks_mode root_font_size
 lua/pages/properties.lua LonghandValue: name apply
 lua/pages/properties.lua Property: parse copy
@@ -3117,20 +3114,19 @@ lua/pages/css_values.lua Length: px percentage
 lua/pages/css_values.lua LengthContext: font_size root_font_size viewport_width viewport_height zero_width_ratio
 lua/pages/document_view.lua PageSource: discriminator html
 lua/pages/document_view.lua DocumentSource: discriminator document
-lua/pages/document_view.lua Loaded: content
-lua/pages/document_view.lua Highlight: marks color
-lua/pages/document_view.lua Heading: level name id
-lua/pages/document_view.lua Options: fonts is_dark load picture image colored follow instead
-lua/pages/document_view.lua Point: text byte
-lua/pages/document_view.lua Lead: element to name rects is_open
-lua/pages/document_view.lua Said: role name
-lua/pages/document_view.lua Piece: h wide body behind number leads said from to space_above
-lua/pages/document_view.lua Room: w h screen_w screen_h density
-lua/pages/document_view.lua Found: text from to
-lua/pages/document_view.lua Held: image bytes
-lua/pages/document_view.lua Laid: styling layer keys index bare w
-lua/pages/document_view.lua Kept: key nth byte text
-lua/pages/document_view.lua Shown: number x y w h
+lua/pages/document_view.lua SyntaxHighlighting: get_color
+lua/pages/document_view.lua Heading: level text id
+lua/pages/document_view.lua Options: fonts is_dark load_picture get_syntax_tree open_link get_image_replacement
+lua/pages/document_view.lua TextPosition: text_block_index byte_offset
+lua/pages/document_view.lua Activatable: element url accessible_name rectangles is_expanded
+lua/pages/document_view.lua Accessibility: role name
+lua/pages/document_view.lua LeafLayout: height fragment first_text_block_index last_text_block_index space_above
+lua/pages/document_view.lua Viewport: width height screen_width screen_height device_pixel_ratio
+lua/pages/document_view.lua SearchMatch: text_block_index start_byte end_byte
+lua/pages/document_view.lua LoadedPicture: image bytes
+lua/pages/document_view.lua LayoutState: styling layout width
+lua/pages/document_view.lua SavedPosition: byte_offset text
+lua/pages/document_view.lua PlacedText: text_block_index x y width height inline_layout
 lua/pages/webkit.lua Png: decode
 lua/pages/webkit.lua Options: tools folder program place png arguments
 lua/pages/webkit.lua Node: id kind value nodes
@@ -4425,7 +4421,7 @@ lua/wayland/hyprland_ipc.lua Found: address floats
 lua/wayland/hyprland_ipc.lua Carry: step stop
 lua/wayland/hyprland_ipc.lua Shape: shape
 lua/wayland/hyprland_ipc.lua Glance: x y left top workspace floats
-lua/wayland/hyprland_ipc.lua Own: carry bare place prepare put reshape rest go_to around
+lua/wayland/hyprland_ipc.lua Own: carry place prepare put reshape rest go_to around
 lua/wayland/hyprland_ipc.lua Layout: screens by_id on seen
 lua/wayland/hyprland_ipc.lua Hyprland: window
 lua/wayland/reconnecting_window.lua System: connect open now_ms wait
@@ -4544,7 +4540,7 @@ lua/model_weights/tensor.lua Tensor: name type shape parameters size_bytes
 lua/model_weights/tensor.lua Totals: parameters size_bytes types
 lua/window/saved_position.lua WindowBox: x y w h
 lua/window/saved_position.lua MonitorGeometry: name x y w h is_active
-lua/window/saved_position.lua WindowPlacement: monitor_connector_name screen_w screen_h x y w h workspace is_floating is_sticky desktop_name
+lua/window/saved_position.lua WindowPlacement: monitor_connector_name x y w h workspace is_floating is_sticky desktop_name
 lua/window/saved_position.lua ScreenPosition: monitor_connector_name x y
 lua/window/saved_position.lua WindowDesktopState: desktop_name workspace is_floating is_sticky
 lua/window/window_role.lua ScreenEdges: top right bottom left
@@ -4845,3 +4841,4 @@ lua/pages/box_tree.lua TextBlockBox: box content
 lua/pages/inline_formatting.lua ShapedRun: glyphs unsafe_to_break width
 lua/pages/inline_formatting.lua ShapedParagraph: code_points text spans runs start_byte unsafe_to_break
 lua/pages/inline_formatting.lua ClusterPosition: start_byte end_byte left right
+lua/pages/page_painter.lua RecoloredHighlight: rectangles text_color

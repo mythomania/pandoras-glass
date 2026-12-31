@@ -73,7 +73,7 @@ local function searched(self)
 end
 
 function M.new(viewing, options)
-	--: is(viewing, viewings.Viewing); is(options, Options)
+	--: is(viewing, viewings.ViewedDocument); is(options, Options)
 	--: returns(Borrowed)
 	local spoken = {}
 	--: is(spoken, List(engines.Spoken))
@@ -132,7 +132,7 @@ local function start(self, source)
 	local options = self.options
 	local text = nil
 	--: is(text, Optional(String))
-	if source.discriminator == "page" then text = source.html else text = "<!DOCTYPE html>" .. html.serialize(self.viewing:html().root) end
+	if source.discriminator == "page" then text = source.html else text = "<!DOCTYPE html>" .. html.serialize(self.viewing:create_page().root) end
 	local view = nil
 	--: is(view, Optional(engines.View))
 	local function is_over() return self.shown ~= source end
@@ -187,7 +187,7 @@ end
 
 function Borrowed:is_shown() return self.view ~= nil and self.image ~= nil end
 
-function Borrowed:is_wanted() return self.options.when == "always" or #self.viewing:outside().features > 0 end
+function Borrowed:is_wanted() return self.options.when == "always" or #self.viewing:find_unsupported_features().features > 0 end
 
 -- Whoever shows it says how large.
 function Borrowed:fit(w, h, density)
@@ -196,7 +196,7 @@ function Borrowed:fit(w, h, density)
 	local dark = self.options.is_dark()
 	if w == self.w and h == self.h and density == self.density and dark == self.dark then return end
 	self.w, self.h, self.density, self.dark = w, h, density, dark
-	local view, source = self.view, self.viewing:now()
+	local view, source = self.view, self.viewing:get_source()
 	if view then view.resize(size_of(self))
 	elseif source and self.shown ~= source and w > 0 and h > 0 and self:is_wanted() then start(self, source) end
 end
@@ -238,7 +238,7 @@ function Borrowed:element()
 	--: returns(Optional(elements.Element))
 	self.changes:read("")
 	self.scroll_bar_state.changes:read("wanted")
-	local source = self.viewing:now()
+	local source = self.viewing:get_source()
 	if not source or not self:is_wanted() then
 		if self.shown then self:close() end
 		return nil

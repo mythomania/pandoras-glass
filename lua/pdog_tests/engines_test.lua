@@ -7,7 +7,7 @@ local M = {}
 
 function M.a_frame_gets_no_more_than_it_should()
 	local eq, framed, html = support.eq, require("pages.sandboxed_iframe"), require("pages.html")
-	local source, links = framed.html((html.parse_page("<!doctype html><link rel=preconnect href=//x><base href=//x><a href=' b.html ' target=_top ping=//x>b</a><a href='#c'>c</a><a href='javascript:d()' onclick=d()>d</a><svg><a xlink:href=e>e</a></svg><form action=//x><button formaction=//x>f</button></form><script>g</script>")), "/pressed/")
+	local source, links = framed.create_source((html.parse_page("<!doctype html><link rel=preconnect href=//x><base href=//x><a href=' b.html ' target=_top ping=//x>b</a><a href='#c'>c</a><a href='javascript:d()' onclick=d()>d</a><svg><a xlink:href=e>e</a></svg><form action=//x><button formaction=//x>f</button></form><script>g</script>")), "/pressed/")
 	eq(source, "<!DOCTYPE html><html><head></head><body><a href=\"/pressed/1\">b</a><a href=\"#c\">c</a><a>d</a><svg><a href=\"/pressed/2\">e</a></svg><form><button>f</button></form></body></html>")
 	eq(table.concat(links, "|"), " b.html |e")
 end

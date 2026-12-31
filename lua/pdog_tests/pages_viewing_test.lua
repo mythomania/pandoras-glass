@@ -1,13 +1,13 @@
 -- What is shown of a document in a window (lua/pages/document_view.lua, window.lua), used as a person does, without a window: the same tests for a Document and for a page of HTML that say the same.
-local borrowing = require("pages.engine_element")
+local engine_element = require("pages.engine_element")
 local documents = require("documents.document")
 local fonts = require("pages.fonts")
 local keeping = require("ui.persistent_state")
 local neighbors = require("pdog_tests.neighbors")
 local persons = require("ui.user_preferences")
 local trials = require("ui.test_window")
-local viewings = require("pages.document_view")
-local parts = require("pages.document_element")
+local document_view = require("pages.document_view")
+local document_element = require("pages.document_element")
 local support = ...
 
 local samples = require("pdog_tests.document_samples")(support)
@@ -50,8 +50,8 @@ local HTML = [[<!doctype html><title>x</title><h1>Winter storage</h1>
 <p>Last words: שלום עולם and more.<sup><a href="#n1">1</a></sup></p><ol><li id="n1">The note says dahlia, too. <a href="#x">↩</a></li></ol>
 <script>document.title = "ran"</script><img src="https://example.org/seen.gif">]]
 
-local LOOK = { text = "#202124", faint = "#5f6368", background_color = "#ffffff", raised = "#f1f3f4", line = "#dadce0", accent = "#1a5fb4", text_px = 16, families = "sans-serif", fixed_families = "monospace", word = "#1e7a34", number = "#9a3a00", comment = "#6b7075", name = "#1a5fb4", added = "#d8f5dd",
-	removed = "#fbe0e0", comment_highlight_color = "#fff2b8" }
+local DOCUMENT_STYLE = { text_color = "#202124", secondary_text_color = "#5f6368", background_color = "#ffffff", raised_background_color = "#f1f3f4", border_color = "#dadce0", accent_color = "#1a5fb4", font_size_px = 16, font_families = "sans-serif", monospace_font_families = "monospace", string_color = "#1e7a34", number_color = "#9a3a00", comment_color = "#6b7075", name_color = "#1a5fb4", insertion_color = "#d8f5dd",
+	deletion_color = "#fbe0e0", comment_highlight_color = "#fff2b8" }
 
 local KINDS = {
 	page = function(_, text) return { discriminator = "page", html = text or HTML } end,
@@ -67,11 +67,11 @@ local function shown(world, source, options)
 	local bundled = assert(all.load_face(support.BUNDLED))
 	local own = fonts.create(all, { system_fonts = nil, generic_families = {}, last_resort_face = bundled })
 	local followed, clock, kept = {}, { now_ms = 0 }, options.kept or keeping.new(nil)
-	local viewing = viewings.new({ fonts = own, math_families = {}, get_document_style = function() return LOOK end, is_dark = function() return options.is_dark or false end, load = options.load, picture = options.picture, colored = function() return nil end, follow = function(address) followed[#followed + 1] = address end })
-	viewing:set_source(source)
-	local screen = function() return { w = 1920, h = 1080, density = 1 } end
-	local borrowed = options.engine and borrowing.new(viewing, { engine = options.engine, when = options.when, load = nil, runs_scripts = false, name = function() return "Bulbs" end, screen = screen, is_dark = function() return false end, text_px = 16, follow = function() end }) or nil
-	local part = parts.new(viewing, { borrowed = borrowed, name = function() return "Bulbs" end, ui_state = kept, scroll_position_key = "bulbs", ring = 0xFF1A5FB4, screen = screen })
+	local viewing = document_view.create({ fonts = own, math_font_families = {}, get_document_style = function() return DOCUMENT_STYLE end, is_dark = function() return options.is_dark or false end, load_resource = options.load, decode_picture = options.picture, get_syntax_tree = function() return nil end, open_link = function(address) followed[#followed + 1] = address end })
+	viewing:set_source(source, false)
+	local get_screen = function() return { width = 1920, height = 1080, device_pixel_ratio = 1 } end
+	local borrowed = options.engine and engine_element.new(viewing, { engine = options.engine, when = options.when, load = nil, runs_scripts = false, name = function() return "Bulbs" end, screen = function() return { w = 1920, h = 1080, density = 1 } end, is_dark = function() return false end, text_px = 16, follow = function() end }) or nil
+	local part = document_element.create(viewing, { engine_element = borrowed, get_accessible_name = function() return "Bulbs" end, ui_state = kept, scroll_position_key = "bulbs", focus_ring_color = 0xFF1A5FB4, get_screen = get_screen })
 	local trial = trials.new({ user_preferences = persons.new(all.create_font_list({ bundled }), 1, false), glyphs = support.glyphs(), memory = support.memory, ui_state = kept, width = options.w or 500, height = options.h or 300, clock = clock,
 		create_root_element = function() return part:create_element("document", false) end })
 	return { borrowed = borrowed, viewing = viewing, part = part, trial = trial, followed = followed, kept = kept, world = world }
@@ -98,9 +98,9 @@ function CHECKS.what_there_is(world, source, eq)
 	own.trial:get_node("columnheader", "Plant")
 	own.trial:get_node("blockquote", "Quoted by nobody.")
 	own.trial:get_node("link", "a page")
-	eq(own.viewing:missing(), nil, "nothing is missing")
+	eq(own.viewing:describe_unsupported_features(), nil, "nothing is missing")
 	local wanted = {}
-	for i, one in ipairs(own.viewing:unloaded()) do wanted[i] = one.resource_type .. " " .. one.url end
+	for i, one in ipairs(own.viewing:list_unloaded_resources()) do wanted[i] = one.resource_type .. " " .. one.url end
 	eq(table.concat(wanted, "\n"), source.discriminator == "page" and "picture bulbs.png\npicture https://example.org/seen.gif" or "picture bulbs.png", "not loaded")
 end
 
@@ -127,20 +127,20 @@ function CHECKS.selecting(world, source, eq)
 	own.trial:press_key("c", "ctrl")
 	eq(own.trial.copied.clipboard:gsub("%s*\n", "\n"), "Winter storage\nBulbs keep longest in dry sand, see the table or a page and a script.\ndahlia\nbegonia, which is a long name for a plant that does not want to stand in a cold room for the whole of the winter, nor in the light\nlocal days = 40 -- at least\nHow long\nPlant\tDays\nDahlia\t120\nBegonia\t90\nQuoted by nobody.", "copied")
 	own.trial:double_press_element("listitem", "dahlia")
-	eq(#own.viewing:selected() > 0, true, "a word: " .. own.viewing:selected())
+	eq(#own.viewing:get_selected_text() > 0, true, "a word: " .. own.viewing:get_selected_text())
 	own.trial:press_key("escape")
-	eq(own.viewing:selected(), "", "nothing")
+	eq(own.viewing:get_selected_text(), "", "nothing")
 	own.trial:press_key("a", "ctrl")
-	local all = own.viewing:selected()
+	local all = own.viewing:get_selected_text()
 	eq(all:find("Winter storage", 1, true) == 1 and all:find("too.", 1, true) ~= nil, true, "all")
 	-- From one line to the next by keyboard.
-	own.viewing:select({ text = 1, byte = 0 }, { text = 1, byte = 0 })
+	own.viewing:set_selection({ text_block_index = 1, byte_offset = 0 }, { text_block_index = 1, byte_offset = 0 })
 	for _ = 1, 6 do own.trial:press_key("right", "shift") end
-	eq(own.viewing:selected(), "Winter", "letters")
+	eq(own.viewing:get_selected_text(), "Winter", "letters")
 	own.trial:press_key("end", "shift")
-	eq(own.viewing:selected(), "Winter storage", "to the end of the line")
+	eq(own.viewing:get_selected_text(), "Winter storage", "to the end of the line")
 	own.trial:press_key("down", "shift")
-	eq(own.viewing:selected():find("^Winter storage\nBulbs keep") ~= nil, true, "a line further: " .. own.viewing:selected())
+	eq(own.viewing:get_selected_text():find("^Winter storage\nBulbs keep") ~= nil, true, "a line further: " .. own.viewing:get_selected_text())
 end
 
 -- Beyond the edge it scrolls on, and what isn't seen any more is copied, too.
@@ -153,16 +153,16 @@ function CHECKS.selecting_beyond_the_edge(world, source, eq)
 	for _ = 1, 200 do own.trial:advance_time(40) end
 	own.trial.input:release_button(200, 230)
 	own.trial:process_pending_changes()
-	eq(own.viewing:selected():find("120", 1, true) ~= nil and own.viewing:selected():find("begonia", 1, true) ~= nil, true, "selected: " .. own.viewing:selected())
+	eq(own.viewing:get_selected_text():find("120", 1, true) ~= nil and own.viewing:get_selected_text():find("begonia", 1, true) ~= nil, true, "selected: " .. own.viewing:get_selected_text())
 	eq(own.trial:find_node("heading", "Winter storage"), nil, "the beginning is out of sight")
 end
 
 function CHECKS.searching(world, source, eq)
 	local own = shown(world, source, { h = 150 })
 	local function count(wanted, ignores_case)
-		own.viewing:find(wanted, ignores_case)
-		while not own.viewing:find_more() do end
-		return (own.viewing:found_now())
+		own.viewing:set_search_text(wanted, ignores_case)
+		while not own.viewing:continue_search() do end
+		return (own.viewing:get_search_state())
 	end
 	eq(count("DAHLIA", true), 3, "found")
 	eq(count("DAHLIA", false), 0, "with capitals")
@@ -171,7 +171,7 @@ function CHECKS.searching(world, source, eq)
 	for i = 1, 4 do
 		own.part.searchable_content.move_by_matches(1)
 		own.trial:process_pending_changes()
-		seen[i] = own.viewing:selected()
+		seen[i] = own.viewing:get_selected_text()
 	end
 	eq(table.concat(seen, " "), "dahlia Dahlia dahlia dahlia", "one after the other, and again from the first")
 	own.part.searchable_content.move_by_matches(-1)
@@ -192,17 +192,17 @@ function CHECKS.staying(world, source, eq)
 	own.trial:scroll_wheel(50, 50, 7)
 	local before = own.trial:get_node("cell", "120")
 	local y = before.drawn_y
-	own.viewing:select(own.viewing:point(own.viewing:key_with(1), 0, 0), { text = 2, byte = 5 })
-	local selected = own.viewing:selected()
+	own.viewing:set_selection(own.viewing:find_position_at_point(own.viewing:find_leaf_key_of_text_block(1), 0, 0), { text_block_index = 2, byte_offset = 5 })
+	local selected = own.viewing:get_selected_text()
 	local text = source.discriminator == "page" and HTML:gsub("<li>dahlia</li>", "<li>dahlia</li><li>tulip</li><li>crocus<p>and<p>more</li>") or MARKDOWN:gsub("%- dahlia\n", "- dahlia\n- tulip\n- crocus\n")
-	own.viewing:set_source(KINDS[source.discriminator](world, text))
+	own.viewing:set_source(KINDS[source.discriminator](world, text), false)
 	own.trial:process_pending_changes()
 	local now = own.trial:get_node("cell", "120")
 	eq(math.abs(now.drawn_y - y) < 1.01, true, ("it stays where it was: %s, %s"):format(y, now.drawn_y))
-	eq(own.viewing:selected(), selected, "and so does what is selected")
+	eq(own.viewing:get_selected_text(), selected, "and so does what is selected")
 	-- What was read is itself changed: what follows is where it was, more or less.
 	text = text:gsub("Begonia", "Begonias"):gsub("How long", "How many")
-	own.viewing:set_source(KINDS[source.discriminator](world, text))
+	own.viewing:set_source(KINDS[source.discriminator](world, text), false)
 	own.trial:process_pending_changes()
 	now = own.trial:get_node("cell", "120")
 	eq(math.abs(now.drawn_y - y) < 60, true, ("still near: %s, %s"):format(y, now.drawn_y))
@@ -231,11 +231,11 @@ function CHECKS.as_a_web_page(world, source, eq)
 		if wanted.url == "bulbs.png" then world.tools.schedule(function() told({ discriminator = "done", value = PNG }) end, 1) else world.tools.schedule(function() told({ discriminator = "failed", why = "no" }) end, 1) end
 		return { stop = function() end }
 	end })
-	own.viewing:html()
+	own.viewing:create_page()
 	local version, done = own.viewing.version, false
 	world.tools.schedule(function() done = true end, 20)
 	world.run(function() return done end)
-	local text, links = require("pages.sandboxed_iframe").html(own.viewing:html(), "/shown/abc/")
+	local text, links = require("pages.sandboxed_iframe").create_source(own.viewing:create_page(), "/shown/abc/")
 	eq(text:find("data:image/png;base64,iVBORw0KGgoaCiBhbmQgc28gb24=", 1, true) ~= nil or text:find("data:image/png;base64,", 1, true) ~= nil, true, "the picture is in it")
 	eq(text:find("document.title", 1, true), nil, "no script")
 	eq(text:find('href="javascript', 1, true), nil, "nor in an address")
@@ -281,10 +281,10 @@ function CHECKS.with_an_engine(world, source, eq)
 	opened = nil
 	own = shown(world, source, { engine = engine, when = "if needed" })
 	eq(opened, nil, "it isn't started")
-	own.viewing:set_source({ discriminator = "page", html = "<div style='display: grid'>a</div>" })
+	own.viewing:set_source({ discriminator = "page", html = "<div style='display: grid'>a</div>" }, false)
 	own.trial:process_pending_changes()
 	eq(opened ~= nil, true, "now it is")
-	eq(own.viewing:missing(), "Not fully supported on this page: display: grid", "what is missing")
+	eq(own.viewing:describe_unsupported_features(), "Not fully supported on this page: display: grid", "what is missing")
 end
 
 -- What is wider than its room is moved from side to side by itself.
@@ -300,9 +300,9 @@ function CHECKS.wide(world, source, eq)
 	own.trial:double_press_element("code", long)
 	own.trial:press_at(460, y)
 	own.trial:press_at(460, y)
-	eq(own.viewing:selected() == "end" or own.viewing:selected() == "long", true, "what is there now: " .. own.viewing:selected())
+	eq(own.viewing:get_selected_text() == "end" or own.viewing:get_selected_text() == "long", true, "what is there now: " .. own.viewing:get_selected_text())
 	own.trial:scroll_wheel(100, y, 0, -4000)
-	own.viewing:unselect()
+	own.viewing:clear_selection()
 	own.trial:process_pending_changes()
 	eq(differing(before, pixels(own)), 0, "and back")
 end
@@ -336,7 +336,7 @@ function CHECKS.searched(world, source, eq)
 	eq(status(), "")
 	trial:type_text("DAHL")
 	eq(status(), "1 of 3: dahlia", "the first from there on")
-	eq(ours.viewing:selected(), "dahl")
+	eq(ours.viewing:get_selected_text(), "dahl")
 	trial:press_key("enter")
 	eq(status(), "2 of 3: Dahlia")
 	eq(trial:get_node("textbox", "Find in Bulbs").path, trial.ui.tree_state.focused_path, "it keeps the focus")
@@ -359,12 +359,12 @@ function CHECKS.searched(world, source, eq)
 	trial:advance_time(10)
 	trial:advance_time(10)
 	eq(status():match("^2 of 2") ~= nil, true, status())
-	eq(ours.viewing:selected(), "longest")
+	eq(ours.viewing:get_selected_text(), "longest")
 	trial:press_key("escape")
 	eq(status(), nil, "closed")
 	eq(trial.ui.tree_state.focused_path, before, "the focus is back")
-	eq(ours.viewing:selected(), "longest", "what was found is still chosen")
-	eq(ours.viewing:found_now(), 0, "and nothing is marked")
+	eq(ours.viewing:get_selected_text(), "longest", "what was found is still chosen")
+	eq(ours.viewing:get_search_state(), 0, "and nothing is marked")
 	-- The other one, which takes several steps. The text that was looked for before is still there.
 	local two = trial:get_node("document", "Bulbs")
 	trial:press_at(two.drawn_x + 30, two.drawn_y + two.height + 40)
@@ -426,7 +426,7 @@ function CHECKS.scrolled(world, source, eq)
 	local w, all = 500, pixels(whole)
 	for step = 1, 6 do
 		local place = part.kept:get_scroll_position("bulbs")
-		local top = whole.part.spots[place.item_key].y - place.item_offset_px
+		local top = whole.part.leaf_positions[place.item_key].y - place.item_offset_px
 		local own, count = pixels(part), 0
 		for i, one in ipairs(own) do if one ~= all[i + top * w] then count = count + 1 end end
 		eq(count, 0, "different pixels after step " .. step)
