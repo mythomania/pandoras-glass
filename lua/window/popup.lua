@@ -23,7 +23,11 @@ local region = require("draw.region")
 -- reserved_right_px: The part of w, at the right, that only counts when the popup is fitted to the screen. The pointer goes to whatever is
 --   below it.
 -- is_pointer_transparent: The pointer goes to whatever is below the whole popup.
---: PopupPlacement = { rect = Rect, w = Number, h = Number, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), constraint_adjustments = Optional(List(String)), grab = Optional(Boolean), is_translucent = Optional(Boolean), margin = Optional(Margin), reserved_right_px = Optional(Number), is_pointer_transparent = Optional(Boolean) }
+-- can_span_monitors: For what belongs along the window or around the pointer, such as a toolbar or a marking menu: if the window lies on
+--   several monitors, the popup may lie across them as well. Only "slide_x" and "slide_y" apply then. Without it, the popup is on the
+--   monitor of its anchor.
+--   Has no effect where the desktop doesn't report the positions of windows.
+--: PopupPlacement = { rect = Rect, w = Number, h = Number, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), constraint_adjustments = Optional(List(String)), grab = Optional(Boolean), is_translucent = Optional(Boolean), margin = Optional(Margin), reserved_right_px = Optional(Number), is_pointer_transparent = Optional(Boolean), can_span_monitors = Optional(Boolean) }
 --: local PixelRect = region.PixelBounds
 -- w, h, scale, can_draw_frame() and present_frame(list, changed_rects) are as for a window. can_draw_frame() returns false until the first
 -- "resize" event, which sets the size including the margin.

@@ -591,8 +591,10 @@ local function open_window(o, options, over, is_added)
 			if why and why ~= "what it belongs to isn't shown yet" then o.log(why) end
 			return near
 		end
+		-- The marking menu may lie across monitors like the bars: its entries are in directions from the pointer, so it has to stay there.
+		-- Everything else that opens is read as a whole, and stays on one monitor.
 		local marks = markings.new({ user_preferences = person, get_colors = function() return options.get_theme().marking end, now_ms = given.now_ms, open_popup = function(root, x, y, pointer)
-			return open_near(root, { anchor_rect = { x = x * win.scale, y = y * win.scale, w = 1, h = 1 }, anchor = "center", gravity = "center", constraint_adjustments = { "slide_x", "slide_y" } }, pointer, function(all) return all.marking end)
+			return open_near(root, { anchor_rect = { x = x * win.scale, y = y * win.scale, w = 1, h = 1 }, anchor = "center", gravity = "center", constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }, pointer, function(all) return all.marking end)
 		end })
 		menu = marks
 		local shown_now = besides.new({ gap_px = GAP, list_controls = stand, now_ms = given.now_ms, has_open_popup = function() return open_id ~= nil or marks:is_open() or control("typed") ~= nil end, find_inner_row = function(control)
@@ -655,10 +657,10 @@ local function open_window(o, options, over, is_added)
 				-- At the edge of the screen, the one above it lies over the content, and then this one goes above that.
 				if no_room or above.y + above.h <= win.h + 1 then gravity, dy = gravity:gsub("^bottom", "top"), above.y - win.h - gap
 				else
-					return { anchor_rect = { x = 0, y = 0, w = win.w, h = win.h }, anchor = anchor, gravity = gravity, offset_x = 0, offset_y = above.y + above.h - win.h + gap, constraint_adjustments = { "slide_x", "slide_y" } }
+					return { anchor_rect = { x = 0, y = 0, w = win.w, h = win.h }, anchor = anchor, gravity = gravity, offset_x = 0, offset_y = above.y + above.h - win.h + gap, constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }
 				end
 			end
-			return { anchor_rect = box and { x = box.x * scale, y = box.y * scale, w = box.width * scale, h = box.height * scale } or { x = 0, y = 0, w = win.w, h = win.h }, anchor = anchor, gravity = gravity, offset_x = dx, offset_y = dy, constraint_adjustments = { "slide_x", "slide_y" } }
+			return { anchor_rect = box and { x = box.x * scale, y = box.y * scale, w = box.width * scale, h = box.height * scale } or { x = 0, y = 0, w = win.w, h = win.h }, anchor = anchor, gravity = gravity, offset_x = dx, offset_y = dy, constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }
 		end, open_popup = function(control, place, pointer) return open_near(control.create_content, place, pointer, function(all) return all.menu end) end, on_pointer_event = function(what, key, x, y)
 			local word = key:match("^%a+") or key
 			if what == "enter" or what == "leave" then

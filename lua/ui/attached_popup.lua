@@ -25,10 +25,10 @@ local PLACEMENT_TIMEOUT_MS = 300
 
 -- As for open_popup() in window.window, but without a size. The compositor can always move the popup to keep it on the screen, regardless
 -- of constraint_adjustments.
--- is_pointer_transparent: pointer events go to what is below the popup.
+-- is_pointer_transparent, can_span_monitors: as in PopupPlacement of window.popup.
 --: AttachedPopupPlacement = {
 --:   anchor_rect = popups.Rect, anchor = String, gravity = String, offset_x = Optional(Number), offset_y = Optional(Number),
---:   constraint_adjustments = Optional(List(String)), is_pointer_transparent = Optional(Boolean),
+--:   constraint_adjustments = Optional(List(String)), is_pointer_transparent = Optional(Boolean), can_span_monitors = Optional(Boolean),
 --: }
 -- Called for pointer events before the content receives them. Returns whether it handled the event. The arguments are "enter", "move",
 -- "leave", "press" or "release", the position relative to the top left corner of the window in logical pixels, and the event.
@@ -65,11 +65,11 @@ end
 local function create_popup_placement(placement, width, height, trailing_space_px)
 	--: is(placement, AttachedPopupPlacement); is(width, Number); is(height, Number); is(trailing_space_px, Number)
 	--: returns(popups.PopupPlacement)
-	return { reserved_right_px = ceil(trailing_space_px), rect = placement.anchor_rect, w = max(1, ceil(width)) + ceil(trailing_space_px), h = max(1, ceil(height)), anchor = placement.anchor, gravity = placement.gravity, dx = placement.offset_x, dy = placement.offset_y, constraint_adjustments = add_slide_adjustments(placement.constraint_adjustments), is_pointer_transparent = placement.is_pointer_transparent, grab = false, is_translucent = true }
+	return { reserved_right_px = ceil(trailing_space_px), rect = placement.anchor_rect, w = max(1, ceil(width)) + ceil(trailing_space_px), h = max(1, ceil(height)), anchor = placement.anchor, gravity = placement.gravity, dx = placement.offset_x, dy = placement.offset_y, constraint_adjustments = add_slide_adjustments(placement.constraint_adjustments), is_pointer_transparent = placement.is_pointer_transparent, can_span_monitors = placement.can_span_monitors, grab = false, is_translucent = true }
 end
 
 -- Returns nil and an error message if the popup can't be opened.
--- The popup is never larger than the available size on the screen of the window. The content is laid out in this width, and clipped where
+-- The popup is never larger than get_available_popup_size() of the window. The content is laid out in this width, and clipped where
 -- it's still larger. Content that can be longer has to scroll by itself, like the panel of ui.chooser.
 function M.open(options)
 	--: is(options, AttachedPopupOptions)
@@ -95,7 +95,7 @@ function M.open(options)
 		local child = children.get_child(1)
 		local narrow, width = child:measure_intrinsic_widths()
 		-- The logical pixels of the window are also those of the popup.
-		local max_width, max_height = window:get_available_size()
+		local max_width, max_height = window:get_available_popup_size(options.placement.can_span_monitors or false)
 		if max_width then width = max(narrow, min(width, max_width)) end
 		local content_width, height = child:measure(width, nil)
 		child:set_position(0, 0)
@@ -208,7 +208,7 @@ function AttachedPopup:set_placement(placement)
 	--: is(placement, AttachedPopupPlacement)
 	--: returns()
 	self.placement, self.placement_requested_at_ms = placement, self.options.now_ms()
-	local trailing_space_px, available_size = self.trailing_space_px, self.window:get_available_size()
+	local trailing_space_px, available_size = self.trailing_space_px, self.window:get_available_popup_size(placement.can_span_monitors or false)
 	if available_size then trailing_space_px = max(0, min(trailing_space_px, available_size - self.width)) end
 	self.popup:move(create_popup_placement(placement, self.width * self.window.scale, self.height * self.window.scale, trailing_space_px * self.window.scale))
 end

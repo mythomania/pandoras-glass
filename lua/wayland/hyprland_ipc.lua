@@ -16,6 +16,7 @@
 --       done(): it has been moved. told(workspace): it's on this workspace, which isn't visible. put() never changes which workspaces are visible
 --     own.reshape(within, cannot): as in window.window. Without animation until rest(), because it follows the mouse wheel
 --     own.go_to(): switches to the window's workspace and focuses the window
+--     own.around(told): as in wayland.window_positions
 --   hyprland.stands: window.desktop_window_positions' Stands. Its set_hidden moves the windows to a special workspace of their own and back to the workspaces they were on, by commands
 --
 -- It only reads windows, monitors and workspaces, and only changes windows of this program, never Hyprland's settings. If Hyprland doesn't understand a command, that is logged once and has no other effect.
@@ -46,7 +47,7 @@ local abs, floor, max = math.abs, math.floor, math.max
 --: Shape = { shape = Number, least_w = Number, least_h = Number }
 -- Cursor position, and the window's position once its animation has ended.
 --: Glance = { x = Number, y = Number, left = Number, top = Number, workspace = String, floats = Boolean }
---: Own = { find_pointer = Function({ Function({ Optional(Number), Number }, {}) }, {}), carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}), place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.WindowRectCallback, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}), around = Function({ Function({ Optional(placed.WindowBox) }, {}) }, {}) }
+--: Own = { find_pointer = Function({ Function({ Optional(Number), Number }, {}) }, {}), carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}), place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.WindowRectCallback, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}), around = Function({ Function({ Optional(List(placed.WindowBox)) }, {}) }, {}) }
 -- on: the names of the workspaces, as used in commands, with the name of the monitor that each is on.
 -- seen: those that are visible on a monitor.
 --: Layout = { screens = List(Screen), by_id = Map(Number, Screen), on = Map(String, String), seen = Set(String) }
@@ -778,8 +779,26 @@ function M.new(o)
 				waiting = nil
 				if go_on then go_on() end
 			end)
-		-- Never a part of the window here: Hyprland draws a floating window's popups with it (0.57.2, renderWorkspaceWindows), and gives the pointer outside of a window only to its popups.
-		end, around = function(told) told(nil) end, go_to = function() go_to(tag) end, put = function(done, told)
+		end, around = function(told)
+			-- In one batch, so that both are from the same moment. Strings are escaped, so the answers contain no empty lines.
+			o.ask("[[BATCH]]j/clients;j/monitors", function(answer)
+				--: is(answer, Optional(String))
+				local first, second = (answer or ""):match("^(.-)\n\n\n(.*)$")
+				local clients, monitors = first and json.is_utf8(first) and json.parse(first) or nil, second and json.is_utf8(second) and json.parse((second:gsub("%s+$", ""))) or nil
+				local worked, work_areas = pcall(function()
+					local screens = {} --: is(screens, List(Screen))
+					for i, each in ipairs(values.expect_items(monitors)) do screens[i] = (screen_from(each)) end
+					for _, each in ipairs(values.expect_items(clients)) do
+						local found, f = found_in(each, tag), values.expect_fields(each)
+						-- The field was a boolean before 0.42.
+						if found and found.floats and (f.fullscreen == 0 or f.fullscreen == false) then return placed.list_covered_work_areas(found, screens, nil) end
+					end
+					return nil
+				end)
+				if not worked then complain("which monitors a window lies on can't be read") end
+				told(worked and work_areas and #work_areas > 0 and work_areas or nil)
+			end)
+		end, go_to = function() go_to(tag) end, put = function(done, told)
 			local function go_on()
 				--: returns()
 				local to, there = wanted, now
