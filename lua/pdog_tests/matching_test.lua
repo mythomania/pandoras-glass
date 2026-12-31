@@ -11,11 +11,11 @@ local T = {}
 local function replaced(sought, how, content, by)
 	--: is(sought, String); is(how, Set(String)); is(content, String); is(by, String)
 	--: returns(String)
-	local one, why = matching.new({ text = sought, is_case = how.case == true, is_word = how.word == true, is_pattern = how.pattern == true })
+	local one, why = matching.create_matcher({ text = sought, is_case_sensitive = how.case == true, is_whole_word = how.word == true, is_regular_expression = how.pattern == true })
 	assert(one, why or "")
 	local out, at = {}, 0
 	for _, match in ipairs((one.find(content, 100))) do
-		out[#out + 1], out[#out + 2] = content:sub(at + 1, match.start_byte), one.replaced(content, match, by)
+		out[#out + 1], out[#out + 2] = content:sub(at + 1, match.start_byte), one.replace_match(content, match, by)
 		at = match.end_byte
 	end
 	return table.concat(out) .. content:sub(at + 1)

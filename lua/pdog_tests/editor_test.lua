@@ -232,23 +232,23 @@ function T.several_places_are_one_edit()
 	local function at(n) return { { anchor = n, caret = n } } end
 	-- Typed in both, letter by letter.
 	ed.edited_text:select(3, 3)
-	ed.edited_text:change({ part(3, "", "a"), part(13, "", "a") }, "type", at(15))
-	ed.edited_text:change({ part(4, "", "b"), part(15, "", "b") }, "type", at(17))
+	ed.edited_text:replace_ranges({ part(3, "", "a"), part(13, "", "a") }, "type", at(15))
+	ed.edited_text:replace_ranges({ part(4, "", "b"), part(15, "", "b") }, "type", at(17))
 	eq(ed.edited_text:text(), "oneab two\nthreeab two") eq(ed:shown_text(), ed.edited_text:text()) eq(#ed.edited_text.undo_stack, 1)
 	local all = ed.edited_text:text()
 	ed.edited_text:undo() eq(ed.edited_text:text(), "one two\nthree two") eq(ed:shown_text(), ed.edited_text:text()) eq(ed.edited_text.caret, 3)
 	ed.edited_text:redo() eq(ed.edited_text:text(), all) eq(ed:shown_text(), all) eq(ed.edited_text.caret, 17)
 	-- Deleted in both, backwards.
-	ed.edited_text:change({ part(4, "b", ""), part(16, "b", "") }, "delete_before", at(15))
-	ed.edited_text:change({ part(3, "a", ""), part(14, "a", "") }, "delete_before", at(13))
+	ed.edited_text:replace_ranges({ part(4, "b", ""), part(16, "b", "") }, "delete_before", at(15))
+	ed.edited_text:replace_ranges({ part(3, "a", ""), part(14, "a", "") }, "delete_before", at(13))
 	eq(ed.edited_text:text(), "one two\nthree two") eq(#ed.edited_text.undo_stack, 2)
-	eq(require("text.piece_tree").get_text(edits.taken_back(ed.edited_text.content, ed.edited_text.undo_stack[2])), all)
+	eq(require("text.piece_tree").get_text(edits.undo_edit_in_content(ed.edited_text.content, ed.edited_text.undo_stack[2])), all)
 	-- What is written down, and what was before edits had several places.
 	local read = kept_json.read_edits(kept_json.write_edits(ed.edited_text.undo_stack))
 	eq(#read, 2) eq(#read[2].replacements, 2) eq(read[2].replacements[2].removed, "ab") eq(read[2].selections_after[1].caret, 13) eq(read[2].edit_category, "delete_before")
 	local old = kept_json.read_edits({ discriminator = "list", items = { { discriminator = "list", items = { "type", 4, "", "xyz", 4, 4, 7, 7, 12 } } } })[1]
 	eq(old.replacements[1].pos, 4) eq(old.replacements[1].inserted, "xyz") eq(old.selections_before[1].caret, 4) eq(old.selections_after[1].caret, 7) eq(old.edited_at_ms, 12)
-	eq(pcall(function() ed.edited_text:change({ part(3, "", "a"), part(1, "", "a") }, "type", at(1)) end), false)
+	eq(pcall(function() ed.edited_text:replace_ranges({ part(3, "", "a"), part(1, "", "a") }, "type", at(1)) end), false)
 end
 
 return T

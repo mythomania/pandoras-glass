@@ -68,9 +68,9 @@ local function is_there(edit)
 	local function can(own)
 		--: is(own, Optional(edits.TextSource))
 		--: returns(Boolean)
-		return not own or own.read_text_range(own.bytes - 1, own.bytes) ~= nil
+		return not own or own.read_text_range(own.byte_count - 1, own.byte_count) ~= nil
 	end
-	for _, part in ipairs(edit.replacements) do if not can(part.removed_held) or not can(part.inserted_held) then return false end end
+	for _, part in ipairs(edit.replacements) do if not can(part.removed_source) or not can(part.inserted_source) then return false end end
 	return true
 end
 -- An edit: [kind, at, [pos, removed, inserted, of the next change, …], [anchor, caret, …] before, the same after]
@@ -83,9 +83,9 @@ local function write_edits(all, held)
 		--: is(text, String); is(own, Optional(edits.TextSource))
 		--: returns(Json)
 		if not own then return text end
-		if not held then return own.read_text_range(0, own.bytes) or "" end
+		if not held then return own.read_text_range(0, own.byte_count) or "" end
 		held[#held + 1] = own
-		return own.bytes
+		return own.byte_count
 	end
 	-- Those before one that can't be undone or redone any more can't be either.
 	local first = 1
@@ -96,8 +96,8 @@ local function write_edits(all, held)
 		local parts = {} --: is(parts, List(Json))
 		for _, part in ipairs(one.replacements) do
 			parts[#parts + 1] = part.pos
-			parts[#parts + 1] = written(part.removed, part.removed_held)
-			parts[#parts + 1] = written(part.inserted, part.inserted_held)
+			parts[#parts + 1] = written(part.removed, part.removed_source)
+			parts[#parts + 1] = written(part.inserted, part.inserted_source)
 		end
 		out[#out + 1] = list({ one.edit_category, one.edited_at_ms, list(parts), write_selections(one.selections_before), write_selections(one.selections_after) })
 	end
@@ -134,7 +134,7 @@ local function read_edits(value, take)
 			for j = 1, #p, 3 do
 				local removed, removed_held = read(p[j + 1])
 				local inserted, inserted_held = read(p[j + 2])
-				parts[#parts + 1] = { pos = values.expect_number(p[j]), removed = removed, inserted = inserted, removed_held = removed_held, inserted_held = inserted_held }
+				parts[#parts + 1] = { pos = values.expect_number(p[j]), removed = removed, inserted = inserted, removed_source = removed_held, inserted_source = inserted_held }
 			end
 			if #parts == 0 then error("an edit without a place", 0) end
 			out[#out + 1] = { edit_category = values.expect_text(v[1]), replacements = parts, selections_before = read_selections(v[4]), selections_after = read_selections(v[5]), edited_at_ms = values.expect_number(v[2]) }

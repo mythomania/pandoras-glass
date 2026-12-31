@@ -84,7 +84,7 @@ function M.new(o)
 	local popup, stop, hovered = nil, nothing, nil --: is(popup, Optional(Popup)); is(stop, Function({}, {})); is(hovered, Optional(Number))
 	-- stop: ends the question that the next popup waits for. moves: another number each time that the pointer moves to something else.
 	local self = setmetatable({ o = o, on = on, helped = all, popup = popup, stop = stop, hovered = hovered, moves = 0, is_held = false, is_edited = false, unfollow = nothing, changes = changes.new() }, Help)
-	self.unfollow = on:follow(function(from, to, text)
+	self.unfollow = on:subscribe_to_changes(function(from, to, text)
 		all:replaced(from, to, text)
 		self.is_edited = true
 		local open = self.popup
@@ -229,7 +229,7 @@ function Help:word_at(at)
 	--: returns(Number, Number)
 	local content = self.on.content
 	local begins = max(0, at - LONGEST)
-	local before, after = pieces.get_text_range(content, begins, at):match("[%w_\128-\255]*$"), pieces.get_text_range(content, at, min(content.bytes, at + LONGEST)):match("^[%w_\128-\255]*")
+	local before, after = pieces.get_text_range(content, begins, at):match("[%w_\128-\255]*$"), pieces.get_text_range(content, at, min(content.byte_count, at + LONGEST)):match("^[%w_\128-\255]*")
 	return at - #(before or ""), at + #(after or "")
 end
 
@@ -486,7 +486,7 @@ function Help:choose(index)
 		by = by + #one.text - (one.to_byte - one.from_byte)
 	end
 	local after = { anchor = caret, caret = caret } --: is(after, edits.Selection)
-	if #parts > 0 then on:change(parts, popup.kind == "completion" and "completion" or "fix", { after }) end
+	if #parts > 0 then on:replace_ranges(parts, popup.kind == "completion" and "completion" or "fix", { after }) end
 	self.o.on_help_changed()
 end
 

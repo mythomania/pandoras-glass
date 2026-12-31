@@ -319,7 +319,7 @@ if is_writing and failures == 0 then
 	for _, exception_list in ipairs(rename_exceptions()) do changed[#changed + 1] = exception_list end
 	local disk = outside.programs().files
 	for _, change in ipairs(changed) do
-		local is_written, error_message = source_edits.put(disk, outside.sha256, change.path, outside.sha256(change.before), change.after)
+		local is_written, error_message = source_edits.write_if_unchanged(disk, outside.sha256, change.path, outside.sha256(change.before), change.after)
 		if not is_written then report(change.path .. ": not written: " .. (error_message or "")) end
 	end
 end

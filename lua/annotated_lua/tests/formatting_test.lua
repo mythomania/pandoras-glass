@@ -217,7 +217,7 @@ for _, can_exchange in ipairs({ true, false }) do
 					return true
 				end,
 			}
-			local good = source_edits.put(files, function(bytes) return "hash of " .. bytes end, "file", "hash of old", "new")
+			local good = source_edits.write_if_unchanged(files, function(bytes) return "hash of " .. bytes end, "file", "hash of old", "new")
 			local has_others = false
 			for _, bytes in pairs(disk) do
 				has_others = has_others or bytes == "another's"

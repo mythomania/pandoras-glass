@@ -162,7 +162,7 @@ M.PART = PART
 function M.is_long(content)
 	--: is(content, pieces.PieceTree)
 	--: returns(Boolean)
-	return content.bytes > PART
+	return content.byte_count > PART
 end
 
 -- How many bytes at the end belong to a character that may go on.
@@ -207,7 +207,7 @@ function M.reader(o)
 			if before and ends == "\n" then
 				-- Not all lines end the same way, so all ends stay as they are.
 				local all, at = pieces.from_text(""), 0
-				while at < content.bytes do
+				while at < content.byte_count do
 					all, at = pieces.concatenate(all, pieces.from_text((pieces.get_text_range(content, at, at + PART):gsub("\n", "\r\n")))), at + PART
 				end
 				content = all
@@ -269,9 +269,9 @@ function M.writer(content, form, written)
 	--: returns(Function({}, { Optional(String), Optional(Wrong) }))
 	local at, lines, is_first = 0, 0, true
 	return function()
-		if at >= content.bytes and not is_first then return nil, nil end
-		local to = min(content.bytes, at + PART)
-		if to < content.bytes then
+		if at >= content.byte_count and not is_first then return nil, nil end
+		local to = min(content.byte_count, at + PART)
+		if to < content.byte_count then
 			local near = pieces.get_text_range(content, to - NEAR, to)
 			local k = #near
 			while k > 0 and byte(near, k) ~= 10 do k = k - 1 end
@@ -297,7 +297,7 @@ local WINDOW = 262144
 local function hashed(content)
 	--: is(content, pieces.PieceTree)
 	--: returns(String)
-	local count = content.bytes
+	local count = content.byte_count
 	local x, y, z, w = tobit(count), 0x1E3779B1, 0x7F4A7C15, 0x2545F491
 	local rest = count % 16
 	local function add(s, last)

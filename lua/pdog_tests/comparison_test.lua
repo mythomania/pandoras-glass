@@ -19,12 +19,12 @@ end
 
 function T.changes_are_found_and_reverted()
 	local on, own = compared("a\nb\nc\nd\n", "a\nx\nc\n")
-	eq(#own.regions, 2) eq(own:base_text(own.regions[1]), "b") eq(own:base_text(own.regions[2]), "d")
-	eq(own:next(0, 1), own.regions[1]) eq(own:next(2, 1), own.regions[2]) eq(own:next(6, 1), nil) eq(own:next(6, -1), own.regions[1]) eq(own:next(2, -1), nil)
-	own:revert(own.regions[1]) eq(on:text(), "a\nb\nc\n") eq(#own.regions, 1)
-	own:revert(own.regions[1]) eq(on:text(), "a\nb\nc\nd\n") eq(#own.regions, 0)
+	eq(#own.regions, 2) eq(own:get_base_text(own.regions[1]), "b") eq(own:get_base_text(own.regions[2]), "d")
+	eq(own:get_adjacent_region(0, 1), own.regions[1]) eq(own:get_adjacent_region(2, 1), own.regions[2]) eq(own:get_adjacent_region(6, 1), nil) eq(own:get_adjacent_region(6, -1), own.regions[1]) eq(own:get_adjacent_region(2, -1), nil)
+	own:revert_region(own.regions[1]) eq(on:text(), "a\nb\nc\n") eq(#own.regions, 1)
+	own:revert_region(own.regions[1]) eq(on:text(), "a\nb\nc\nd\n") eq(#own.regions, 0)
 	on:undo() on:undo() eq(on:text(), "a\nx\nc\n") eq(#own.regions, 2)
-	on:select(1, 1) on:type_text("y") eq(#own.regions, 2) eq(own.regions[1].from_after, 0)
+	on:select(1, 1) on:type_text("y") eq(#own.regions, 2) eq(own.regions[1].after_start_byte, 0)
 	own:close() on:type_text("z") eq(own.regions[1].after_end_byte, 5)
 end
 
@@ -42,11 +42,11 @@ function T.deleting_beside_a_fold()
 		on:select(at, at) ed:set_visible_range(0, 2000)
 		if dir > 0 then
 			-- The last line above the fold.
-			local fold = own:folds()[1]
-			at = fold.from - 1
+			local fold = own:list_unchanged_runs()[1]
+			at = fold.start_byte - 1
 			on:select(at, at) ed:set_visible_range(0, 2000)
 		end
-		assert(#own:folds() > 0, "something is folded")
+		assert(#own:list_unchanged_runs() > 0, "something is folded")
 		ed:delete(dir, case[3])
 		assert(#on:text() >= #after - 8 and #on:text() < #after, "deleted " .. #after - #on:text())
 		on:undo() ed:set_visible_range(0, 2000)
@@ -77,9 +77,9 @@ function T.the_base_is_beside_the_text()
 	eq(#ed:visible(0, 2000).changes.base_selection, 1)
 	ed:press(0, 2, "word") eq(ed:selected_text(), "one") eq(#ed:visible(0, 2000).changes.base_selection, 0)
 	on:select(0, 0)
-	own:revert(own.regions[1]) ed:set_visible_range(0, 2000)
+	own:revert_region(own.regions[1]) ed:set_visible_range(0, 2000)
 	eq(ed:visible(0, 2000).changes.unchanged_lines_by_index[5].number, 5) eq(math.floor(ed:height() / high + 0.5), 10)
-	own:set_how({ ignores_space = true }) ed:set_visible_range(0, 2000) eq(#own.regions, 2)
+	own:set_difference_options({ ignores_space = true }) ed:set_visible_range(0, 2000) eq(#own.regions, 2)
 	ed:set_beside(false, 0, 0) ed:set_visible_range(0, 2000) eq(ed:visible(0, 2000).changes.unchanged_lines_by_index, nil)
 	eq(math.floor(ed:height() / high + 0.5), 11)
 end
@@ -113,9 +113,9 @@ function T.unchanged_lines_are_folded()
 	lines[20] = "another\n"
 	local after = table.concat(lines)
 	local on, own = compared(before, after)
-	on:select(own.regions[1].from_after, own.regions[1].from_after)
-	local folds = own:folds()
-	eq(#folds, 2) eq(folds[1].from, 0) eq(folds[1].lines, 16) eq(after:sub(folds[1].to + 1, folds[1].to + 7), "line 17") eq(after:sub(folds[2].from + 1, folds[2].from + 7), "line 24") eq(folds[2].to, #after)
+	on:select(own.regions[1].after_start_byte, own.regions[1].after_start_byte)
+	local folds = own:list_unchanged_runs()
+	eq(#folds, 2) eq(folds[1].start_byte, 0) eq(folds[1].hidden_line_count, 16) eq(after:sub(folds[1].end_byte + 1, folds[1].end_byte + 7), "line 17") eq(after:sub(folds[2].start_byte + 1, folds[2].start_byte + 7), "line 24") eq(folds[2].end_byte, #after)
 	local ed = editor.new(on, style)
 	ed:set_width(500) ed:compare(own)
 	ed:set_visible_range(0, 2000)
@@ -134,7 +134,7 @@ function T.unchanged_lines_are_folded()
 	-- So does a press, and that one stays open.
 	local last = ed:visible(0, 2000).changes.rows[2]
 	ed:press(5, last.y + 3, "char") ed:set_visible_range(0, 2000) eq(#ed:visible(0, 2000).changes.rows, 1)
-	on:select(#after, #after) own:unfold(0) ed:set_visible_range(0, 2000) eq(#own:folds(), 0)
+	on:select(#after, #after) own:show_unchanged_run(0) ed:set_visible_range(0, 2000) eq(#own:list_unchanged_runs(), 0)
 	ed:compare(nil) ed:set_visible_range(0, 2000) eq(ed:visible(0, 2000).changes, nil)
 end
 

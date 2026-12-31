@@ -187,7 +187,7 @@ local function shown_of(object)
 	if not field then return nil end
 	local ed = typing.get_editor(field)
 	local content = ed.edited_text.content
-	return { on = ed.edited_text, ed = ed, field = field, content = content, count = pieces.points_before(content, content.bytes) }
+	return { on = ed.edited_text, ed = ed, field = field, content = content, count = pieces.count_code_points_before(content, content.byte_count) }
 end
 
 local BULLET = "•"
@@ -197,13 +197,13 @@ local function point_of(shown, at)
 	--: is(shown, Shown)
 	--: is(at, Number)
 	--: returns(Number)
-	return pieces.points_before(shown.content, at)
+	return pieces.count_code_points_before(shown.content, at)
 end
 
 local function byte_of(shown, point)
 	--: is(shown, Shown); is(point, Number)
 	--: returns(Number)
-	return pieces.point_start(shown.content, point)
+	return pieces.get_code_point_start(shown.content, point)
 end
 
 local function piece(shown, first, last)
@@ -264,7 +264,7 @@ local function paragraph_at(shown, at)
 		before = start
 	end
 	local ends = pieces.search(content, "\n", at)
-	return from, ends and ends + 1 or content.bytes
+	return from, ends and ends + 1 or content.byte_count
 end
 
 -- unit: "char", "word", "line" or "paragraph"; -> the range of code points
@@ -1147,13 +1147,13 @@ local function tell_text(self, window, id)
 	window.typed = now
 	if not before or before.id ~= id then return end
 	local from, to, now_to = pieces.get_changed_range(before.content, now.content)
-	local start = pieces.points_before(now.content, from)
+	local start = pieces.count_code_points_before(now.content, from)
 	local function changed(what, content, last)
 		--: is(what, String); is(content, pieces.PieceTree); is(last, Number)
 		--: returns()
-		local count = pieces.points_before(content, last) - start
+		local count = pieces.count_code_points_before(content, last) - start
 		if count <= 0 then return end
-		local text_ = shown.on.password and BULLET:rep(count) or pieces.get_text_range(content, from, min(last, pieces.point_start(content, start + MOST_TOLD)))
+		local text_ = shown.on.password and BULLET:rep(count) or pieces.get_text_range(content, from, min(last, pieces.get_code_point_start(content, start + MOST_TOLD)))
 		emit(self, window, id, "Object", "TextChanged", what, start, count, v.variant("s", v.text(text_)))
 	end
 	changed("delete", before.content, to)

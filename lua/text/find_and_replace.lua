@@ -1,125 +1,128 @@
--- What somebody looks for in texts, as they typed it, and what it's replaced by.
---
---   matching.new(sought) -> Matching, or nil and why not. sought:
---     text; is_case: capitals matter; is_word: only whole words; is_pattern: text is a regular expression (text.regular_expression)
---   own.conditions: what holds for the text of anything that has a match (search.property), so that an index can say where to look. {} if nothing is known. It can hold for texts without a match
---   own.may_have(part) -> false if no match has text in this part of a longer content. own.overlap: parts that are looked at one after the other have to share this many bytes, so that none is missed at their ends
---   own.find(content, most) -> the matches, at most that many, in order; and whether there are more. Empty ones are left out
---   own.begin(content, most) -> step: the same in parts of a few ms, as an expression can take long. step() -> nil as long as it isn't finished, and then what find returns
---   own.replaced(content, match, by) -> what the match becomes. In a regular expression, `by` can have $1 to $99 for groups, $& for the whole match, $$ for $, and \n and \t
+-- Finds what a person searches for in texts, and computes what it is replaced with.
 local pattern = require("text.regular_expression")
 local property = require("search.property")
 
 local M = {}
 
--- How much an expression does in one part (text.regular_expression).
-local STEPS = 100000
+-- About how much work a SearchStep does before it returns.
+local MAX_WORK_PER_STEP = 100000
 
 --: extends(pattern.Match, pattern.Span)
---: Sought = { text = String, is_case = Boolean, is_word = Boolean, is_pattern = Boolean }
---: Step = Function({}, { Optional(List(pattern.Match)), Boolean })
---: Matching = { may_contain_match = Function({ String }, { Boolean }), overlap = Number, start_search = Function({ String, Number }, { Step }), conditions = List(property.Condition), find = Function({ String, Number }, { List(pattern.Match), Boolean }), replaced = Function({ String, pattern.Match, String }, { String }) }
+-- is_regular_expression: The text is a regular expression (text.regular_expression).
+--: SearchQuery = { text = String, is_case_sensitive = Boolean, is_whole_word = Boolean, is_regular_expression = Boolean }
+-- Returns nil until the search is finished, and then what find_matches returns.
+--: SearchStep = Function({}, { Optional(List(pattern.Match)), Boolean })
+-- may_contain_match(text_part): Returns false if no match has text in this part of a longer content.
+-- chunk_overlap_bytes: Parts of a text that are searched one after the other have to share this many bytes, so that no match is missed.
+-- start_search(content, max_match_count): Does the same as `find` in steps of a few ms, because a regular expression can take long.
+-- conditions: What is true of everything that has a match (search.property), so that an index can tell where to search. Can be true of
+--   texts without a match. Empty if nothing is known.
+-- find(content, max_match_count): Returns the matches in order, without empty ones, and whether there are more.
+-- replace_match(content, match, replacement): Returns what the match is replaced with. For a regular expression, the replacement can
+--   contain $1 to $99 for groups, $& for the whole match, $$ for $, and \n, \t and \\.
+--: TextMatcher = { may_contain_match = Function({ String }, { Boolean }), chunk_overlap_bytes = Number, start_search = Function({ String, Number }, { SearchStep }), conditions = List(property.Condition), find = Function({ String, Number }, { List(pattern.Match), Boolean }), replace_match = Function({ String, pattern.Match, String }, { String }) }
 
-function M.new(sought)
-	--: is(sought, Sought)
-	--: returns(Optional(Matching), Optional(String))
-	if sought.text == "" then return nil, "Nothing to search for." end
-	local ignores_case, seen_text, expression, needs = not sought.is_case, pattern.prepare_search_text(sought.text, not sought.is_case), nil, sought.text
-	--: is(expression, Optional(pattern.Pattern)); is(needs, Optional(String))
-	if sought.is_pattern then
-		local made, why = pattern.new(sought.text, ignores_case)
-		if not made then return nil, why end
-		expression, needs = made, made.needs
+-- Returns nil and an error message if the query is empty or not a valid regular expression.
+function M.create_matcher(query)
+	--: is(query, SearchQuery)
+	--: returns(Optional(TextMatcher), Optional(String))
+	if query.text == "" then return nil, "Nothing to search for." end
+	local ignores_case, searched_text, expression, required_text = not query.is_case_sensitive, pattern.prepare_search_text(query.text, not query.is_case_sensitive), nil, query.text
+	--: is(expression, Optional(pattern.RegularExpression)); is(required_text, Optional(String))
+	if query.is_regular_expression then
+		local new_expression, error_message = pattern.new(query.text, ignores_case)
+		if not new_expression then return nil, error_message end
+		expression, required_text = new_expression, new_expression.required_text
 	end
-	-- Spaces are folded into one, and those at a line break can't be told from others.
+	-- The index folds white space to one space, so white space can't be told from a line break there.
 	local conditions = {} --: is(conditions, List(property.Condition))
-	for part in (needs or ""):gmatch("%S+") do conditions[#conditions + 1] = { discriminator = "text has", name = property.names.text, text = part } end
+	for part in (required_text or ""):gmatch("%S+") do conditions[#conditions + 1] = { discriminator = "text has", name = property.names.text, text = part } end
 
-	local function next_match(text, from)
-		--: is(text, String); is(from, Number)
+	local function find_next_match(text, start_byte)
+		--: is(text, String); is(start_byte, Number)
 		--: returns(Optional(pattern.Match), Optional(Number), Number)
-		if expression then return expression.find(text, from, STEPS) end
-		local a, b = text:find(seen_text, from + 1, true)
-		return a and b and { start_byte = a - 1, end_byte = b, groups = {} } or nil, nil, 0
+		if expression then return expression.find(text, start_byte, MAX_WORK_PER_STEP) end
+		local start_position, end_position = text:find(searched_text, start_byte + 1, true)
+		return start_position and end_position and { start_byte = start_position - 1, end_byte = end_position, groups = {} } or nil, nil, 0
 	end
-	local function begin(content, most)
-		--: is(content, String); is(most, Number)
-		--: returns(Step)
-		local out, at, text = {}, 0, pattern.prepare_search_text(content, ignores_case) --: is(out, List(pattern.Match))
-		if needs and not text:find(expression and needs or seen_text, 1, true) then return function() return out, false end end
+	local function start_search(content, max_match_count)
+		--: is(content, String); is(max_match_count, Number)
+		--: returns(SearchStep)
+		local matches, offset, searched_content = {}, 0, pattern.prepare_search_text(content, ignores_case) --: is(matches, List(pattern.Match))
+		if required_text and not searched_content:find(expression and required_text or searched_text, 1, true) then return function() return matches, false end end
 		return function()
-			local work = 0
-			while work < STEPS do
-				if at > #text then return out, false end
-				local one, goes_on, took = next_match(text, at)
-				-- Of a plain text this is only what a match costs besides looking for it.
-				work = work + took + 100
-				if goes_on then
-					at = goes_on
+			local done_work = 0
+			while done_work < MAX_WORK_PER_STEP do
+				if offset > #searched_content then return matches, false end
+				local search_match, resume_offset, match_work = find_next_match(searched_content, offset)
+				-- For plain text, this is only the cost of a match, without that of searching for it.
+				done_work = done_work + match_work + 100
+				if resume_offset then
+					offset = resume_offset
 					return nil, false
 				end
-				if not one then return out, false end
-				local is_whole = not sought.is_word or pattern.is_edge(text, one.start_byte) and pattern.is_edge(text, one.end_byte)
-				if one.end_byte > one.start_byte and is_whole then
-					if #out >= most then return out, true end
-					out[#out + 1] = one
-					at = one.end_byte
-				else at = pattern.get_next_character_offset(text, one.start_byte) end
+				if not search_match then return matches, false end
+				local is_allowed_match = not query.is_whole_word or pattern.is_edge(searched_content, search_match.start_byte) and pattern.is_edge(searched_content, search_match.end_byte)
+				if search_match.end_byte > search_match.start_byte and is_allowed_match then
+					if #matches >= max_match_count then return matches, true end
+					matches[#matches + 1] = search_match
+					offset = search_match.end_byte
+				else offset = pattern.get_next_character_offset(searched_content, search_match.start_byte) end
 			end
 			return nil, false
 		end
 	end
-	local function find(content, most)
-		--: is(content, String); is(most, Number)
+	local function find_matches(content, max_match_count)
+		--: is(content, String); is(max_match_count, Number)
 		--: returns(List(pattern.Match), Boolean)
-		local step = begin(content, most)
+		local step = start_search(content, max_match_count)
 		while true do
-			local all, has_more = step()
-			if all then return all, has_more end
+			local matches, has_more = step()
+			if matches then return matches, has_more end
 		end
 	end
-	local function replaced(content, match, by)
-		--: is(content, String); is(match, pattern.Match); is(by, String)
+	local function replace_match(content, match, replacement)
+		--: is(content, String); is(match, pattern.Match); is(replacement, String)
 		--: returns(String)
-		local groups = expression and expression.groups
-		if not groups then return by end
-		local function span(one)
-			--: is(one, Optional(pattern.Span))
+		local group_count = expression and expression.group_count
+		if not group_count then return replacement end
+		local function get_span_text(match_span)
+			--: is(match_span, Optional(pattern.Span))
 			--: returns(String)
-			return one and content:sub(one.start_byte + 1, one.end_byte) or ""
+			return match_span and content:sub(match_span.start_byte + 1, match_span.end_byte) or ""
 		end
-		local out, at = {}, 1 --: is(out, List(String))
-		while at <= #by do
-			local next_ = by:find("[$\\]", at)
-			if not next_ then break end
-			out[#out + 1] = by:sub(at, next_ - 1)
-			local sign, digits = by:sub(next_, next_ + 1), by:match("^%$(%d%d?)", next_)
-			at = next_ + 2
-			-- $12 is the first group and a 2 where there is no twelfth.
-			if type(digits) == "string" and (tonumber(digits) or 0) > groups then digits = digits:sub(1, 1) end
-			local number = type(digits) == "string" and tonumber(digits) or 0
-			if number > 0 and number <= groups then
-				out[#out + 1] = span(match.groups[number])
-				at = next_ + 1 + #tostring(digits)
-			elseif sign == "$&" then out[#out + 1] = span(match)
-			elseif sign == "$$" then out[#out + 1] = "$"
-			elseif sign == "\\n" then out[#out + 1] = "\n"
-			elseif sign == "\\t" then out[#out + 1] = "\t"
-			elseif sign == "\\\\" then out[#out + 1] = "\\"
-			else out[#out + 1], at = by:sub(next_, next_), next_ + 1 end
+		local parts, position = {}, 1 --: is(parts, List(String))
+		while position <= #replacement do
+			local sign_position = replacement:find("[$\\]", position)
+			if not sign_position then break end
+			parts[#parts + 1] = replacement:sub(position, sign_position - 1)
+			local escape, group_digits = replacement:sub(sign_position, sign_position + 1), replacement:match("^%$(%d%d?)", sign_position)
+			position = sign_position + 2
+			-- $12 is the first group and a 2 if there is no twelfth group.
+			if type(group_digits) == "string" and (tonumber(group_digits) or 0) > group_count then group_digits = group_digits:sub(1, 1) end
+			local group_number = type(group_digits) == "string" and tonumber(group_digits) or 0
+			if group_number > 0 and group_number <= group_count then
+				parts[#parts + 1] = get_span_text(match.groups[group_number])
+				position = sign_position + 1 + #tostring(group_digits)
+			elseif escape == "$&" then parts[#parts + 1] = get_span_text(match)
+			elseif escape == "$$" then parts[#parts + 1] = "$"
+			elseif escape == "\\n" then parts[#parts + 1] = "\n"
+			elseif escape == "\\t" then parts[#parts + 1] = "\t"
+			elseif escape == "\\\\" then parts[#parts + 1] = "\\"
+			else parts[#parts + 1], position = replacement:sub(sign_position, sign_position), sign_position + 1 end
 		end
-		out[#out + 1] = by:sub(at)
-		return table.concat(out)
+		parts[#parts + 1] = replacement:sub(position)
+		return table.concat(parts)
 	end
-	-- What an expression needs is compared as text.regular_expression sees it, too.
-	local required = needs and (expression and needs or seen_text) or nil
-	local function may_have(part)
-		--: is(part, String)
+	-- The required text of an expression is compared in the form that text.regular_expression searches as well.
+	local folded_required_text = required_text and (expression and required_text or searched_text) or nil
+	local function may_contain_match(text_part)
+		--: is(text_part, String)
 		--: returns(Boolean)
-		return not required or pattern.prepare_search_text(part, ignores_case):find(required, 1, true) ~= nil
+		return not folded_required_text or pattern.prepare_search_text(text_part, ignores_case):find(folded_required_text, 1, true) ~= nil
 	end
-	-- A capital can take more bytes than the small letter, at most three for one.
-	return { may_contain_match = may_have, overlap = required and 3 * #required or 0, start_search = begin, conditions = conditions, find = find, replaced = replaced }, nil
+	-- An uppercase letter can take more bytes than the lowercase one, at most three for one.
+	return { may_contain_match = may_contain_match, chunk_overlap_bytes = folded_required_text and 3 * #folded_required_text or 0, start_search = start_search, conditions = conditions, find = find_matches, replace_match = replace_match }, nil
 end
 
 return M

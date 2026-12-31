@@ -656,7 +656,7 @@ lua/net/smithy.lua: Read
 lua/net/smtp.lua: Keys Options Reply
 lua/net/streams.lua: Stream Hearing
 lua/net/tls.lua: EventLoop
-lua/net/service_types.lua: Text Amount Truth Nothing Bytes Items Record Either All Named Type Field Names
+lua/net/service_types.lua: Text Amount Truth Nothing Bytes Items Record All Named Type Field Names
 lua/net/fetch_url.lua: Options Request Hearing Fetched Visitor
 lua/net/xml.lua: Text Inner Node Element
 lua/networks/network.lua: NeedsPassword Joined Network Radio
@@ -704,7 +704,7 @@ lua/pages/from_document.lua: Options Open
 lua/pages/html_tokens.lua: Within Kind
 lua/pages/html_tree.lua: Language Format
 lua/pages/webdriver_page.lua: Options Fail
-lua/pages/inline_formatting.lua: Size Atom AtomPiece Piece Options Span Shaped Item Line Laid Prepared Rect Placed Reach Late Part Stretch
+lua/pages/inline_formatting.lua: Size Atom AtomPiece Piece Options Span Shaped Item Line Laid Prepared Rect Placed Late Part Stretch
 lua/pages/page_layout.lua: Options Container Leaf Margin Flow Layer Waiting Open
 lua/pages/media.lua: Setting Answer
 lua/pages/unsupported_features.lua: Item Wanted Options
@@ -876,12 +876,10 @@ lua/terminals/terminal.lua: Numbered Exact Color Look Mark Part Stretch Characte
 lua/terminals/tmux.lua: Options Listing Answered Asked Pane Listener
 lua/terminals/terminal_automation.lua: Found Cell
 lua/terminals/protocol.lua: Sent Got
-lua/text/comparison.lua: Run Words Edit
-lua/text/difference.lua: Region Range Span Ids Known Side Link
-lua/text/edit.lua: Going Selection State Edit Hearing Showing Joined Options
-lua/text/edit_set.lua: Check Placed Step Done
+lua/text/difference.lua: Region Range
+lua/text/edit.lua: Selection Edit Options
 lua/text/editor.lua: Token Tokens Shown Preedit Deletion Update Pressed Block Across Changes Marked Rect Input
-lua/text/folding.lua: Fold Reach Open
+lua/text/folding.lua: Fold
 lua/text/font_choice.lua: Choice
 lua/text/font_file.lua: File Tables
 lua/text/font_names.lua: Face
@@ -891,15 +889,12 @@ lua/text/glyphs.lua: Entry
 lua/text/harfbuzz.lua: Colors Take Point Color Stop Stops Solid Picture Linear Radial Paint Variations
 lua/text/language.lua: Tag
 lua/text/layout.lua: Fonts Stops Style Begun Glyph Shaped Item Line Origin Piece Segment Cluster Rect
-lua/text/line_edits.lua: Block Marks Blocks Line
 lua/text/virtualized_layout.lua: Top Row
-lua/text/find_and_replace.lua: Step
 lua/text/one_glyph.lua: Bytes Reader Index Place
 lua/text/glyph_rasterizer.lua: Image Segment Zone
 lua/text/color_glyphs.lua: Line Clip Group
-lua/text/regular_expression.lua: Span Match Range At Several Group Row Either Node Step Pattern
-lua/text/piece_tree.lua: Measured Base
-lua/text/source_edits.lua: Edit Piece
+lua/text/regular_expression.lua: Span Match Group Sequence Node
+lua/text/source_edits.lua: Edit
 lua/text/system_fonts.lua: Record Directory Files Options Fresh
 lua/object_store/change_tracking.lua: Noted
 lua/object_store/store_worker.lua: Options
@@ -921,7 +916,7 @@ lua/ui/input_bindings.lua: Binding Event Command Holding Bound
 lua/ui/buttons.lua: Button Options
 lua/ui/choice.lua: Many Some Saved
 lua/ui/chooser.lua: Choice Group Options
-lua/ui/code_colors.lua: Group Changed Marks
+lua/ui/code_colors.lua: Group Changed
 lua/ui/color_chooser.lua: Dialog Options
 lua/ui/compared.lua: Colors
 lua/ui/control.lua: Box Key Pointer Drag Chosen Level Cells Inner Frame Source

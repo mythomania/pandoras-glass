@@ -23,7 +23,7 @@ function T.edits_beside_folds()
 		own:fold_all()
 		on:replace(case[1], case[2], case[3], "set", 0, 0)
 		local count = 0
-		for _, one in ipairs(own:folds()) do
+		for _, one in ipairs(own:list_outermost_folds()) do
 			local text = on:get_text_range(one.start_byte, one.end_byte)
 			if text:find("^\tif a.*\tend\n$") or text == "\treturn 2\n" then count = count + 1 end
 		end

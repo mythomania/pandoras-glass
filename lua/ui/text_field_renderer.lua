@@ -84,7 +84,7 @@ local function applies(command, of)
 	local on, comparison, help = of.edited_text, of.comparison, of.help
 	local helps = command.helps
 	if helps and not (help and help:can(helps)) then return false end
-	return (not command.swaps or comparison ~= nil and comparison.swap ~= nil) and (not command.changes or on.can_change) and (not command.moves or on.can_change or not on.multiline) and (not command.lines or on.multiline) and (not command.code or of.code ~= nil) and (not command.compares or of.comparison ~= nil)
+	return (not command.swaps or comparison ~= nil and comparison.swap_texts ~= nil) and (not command.changes or on.can_change) and (not command.moves or on.can_change or not on.multiline) and (not command.lines or on.multiline) and (not command.code or of.code ~= nil) and (not command.compares or of.comparison ~= nil)
 end
 
 local function command_key(ed, of, e)
@@ -155,7 +155,7 @@ local function hidden_text(on, fold)
 	end
 	while lines[#lines] and not (lines[#lines] or ""):find("%S") do lines[#lines] = nil end
 	for i, line in ipairs(lines) do lines[i] = line:sub(#(least or "") + 1) end
-	if fold.lines > #lines then lines[#lines + 1] = "…" end
+	if fold.hidden_line_count > #lines then lines[#lines + 1] = "…" end
 	return "~~~~~~\n" .. table.concat(lines, "\n") .. "\n~~~~~~"
 end
 

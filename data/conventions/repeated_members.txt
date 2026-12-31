@@ -465,7 +465,7 @@ lua/commands/output_reader.lua AdditionalOutput: command form words from
 lua/commands/output_reader.lua MachineReadableOutput: format_name
 lua/commands/command_description_builder.lua Token: text font
 lua/commands/command_description_builder.lua Synopsis: form options
-lua/commands/roff.lua InputFrame: lines arguments
+lua/commands/roff.lua InputFrame: lines arguments line_index
 lua/commands/roff.lua StyledText: texts fonts
 lua/commands/process_runner.lua RunOptions: environment
 lua/commands/process_runner.lua ResourceLimits: max_memory_bytes
@@ -1047,7 +1047,7 @@ lua/pdog/indexed_folders.lua Entry: path is_paused
 lua/pdog/indexed_folders.lua Settings: is_automatic private folders
 lua/pdog/indexed_folders.lua Open: entry index name counts bytes is_due
 lua/pdog/indexed_folders.lua Offer: why
-lua/pdog/indexed_folders.lua Info: path said is_paused is_done bytes private replaced
+lua/pdog/indexed_folders.lua Info: path said is_paused is_done bytes private
 lua/pdog/indexed_folders.lua Options: tools settings folder_at is_folder open_index place_of prepare directory list_files power room read_text read_properties log
 lua/pdog/indexed_folders.lua IndexedFolders: place offer can_add add remove deleted pause list info is_automatic problem close changes
 lua/pdog/indexed_window.lua Options: folders shown bytes open_settings seen bindings windows person log
@@ -1522,7 +1522,7 @@ lua/pdog/viewer.lua View: is_shared mode go_to_text find_in_files about toolbars
 lua/pdog/viewer.lua AskedFor: control action fits title
 lua/pdog/viewer.lua Viewer: keeps_small id open create_thumbnail
 lua/pdog/viewers/alternative_views.lua Kind: id value label
-lua/pdog/viewers/alternative_views.lua AlternativeView: action open offers shares blocked cant kind
+lua/pdog/viewers/alternative_views.lua AlternativeView: action open offers blocked cant kind
 lua/pdog/viewers/alternative_views.lua -: w h wide high other kind setting
 lua/pdog/viewers/text_alternative.lua Options: text back
 lua/pdog/viewers/archive.lua Options: folder
@@ -1947,7 +1947,7 @@ lua/formatting/style.lua PositionPattern: inside after before
 lua/formatting/style.lua GrammarPosition: inside after before
 lua/formatting/style.lua Condition: discriminator number names where
 lua/formatting/style.lua Style: discriminator choice where answer number condition
-lua/formatting/style.lua PositionAnswers: discriminator answer number tie is_general condition
+lua/formatting/style.lua PositionAnswers: discriminator answer number tie is_general condition alternatives
 lua/formatting/style.lua TieNumbers: count
 lua/formatting/style.lua AnswerCase: answer number tie is_general conditions
 lua/formatting/style.lua NeighborKinds: next last
@@ -2091,7 +2091,6 @@ lua/browser_client/javascript_modules.lua Docked: owner inside close
 lua/browser_client/javascript_modules.lua Named: id above
 lua/browser_client/javascript_modules.lua Shared: tabs_above log bindings
 lua/browser_client/javascript_modules.lua Shown: colors own activate active is_single name
-lua/browser_client/javascript_modules.lua Region: from_before from_after
 lua/browser_client/javascript_modules.lua Difference: before after regions
 lua/browser_client/javascript_modules.lua Bridge: picture_of native difference is_read_only is_text
 lua/browser_client/javascript_modules.lua DocumentOptions: documents color pictures picture_at file_of
@@ -2987,7 +2986,7 @@ lua/pages/fonts.lua Fonts: of
 lua/pages/fonts.lua All: list system_face
 lua/pages/fonts.lua Options: system last
 lua/pages/formulas/font.lua Part: gid from to advance
-lua/pages/formulas/font.lua Parts: list italics overlap
+lua/pages/formulas/font.lua Parts: list italics
 lua/pages/formulas/formula_layout.lua Options: fonts size is_display
 lua/pages/formulas/formula_layout.lua Placed: element x y w ascent descent
 lua/pages/formulas/formula_layout.lua Laid: w ascent descent draw text places
@@ -3101,7 +3100,7 @@ lua/pages/properties.lua Style: display is_rtl width height least_w most_w least
 lua/pages/properties.lua Making: style parent w h is_dark zero text_px density is_old
 lua/pages/properties.lua Said: name set
 lua/pages/properties.lua Property: read copy
-lua/pages/properties.lua Cast: sums color is_inside
+lua/pages/properties.lua Cast: color is_inside
 lua/pages/properties.lua Short: names read has_more
 lua/pages/page_content.lua SeenLink: text address relation
 lua/pages/page_content.lua Pair: name value is_hidden
@@ -3958,30 +3957,27 @@ lua/terminals/terminal_automation.lua Cell: row column cells look
 lua/terminals/terminal_automation.lua HasText: stretches
 lua/terminals/protocol.lua Sent: rows pictures last
 lua/terminals/protocol.lua Got: rows pictures
-lua/text/comparison.lua Run: from to lines
-lua/text/comparison.lua Words: removed added
-lua/text/comparison.lua Edit: from to text
-lua/text/difference.lua Region: from_before from_after
+lua/text/comparison.lua UnchangedRun: start_byte end_byte hidden_line_count
+lua/text/comparison.lua ChangedWords: removed added
+lua/text/comparison.lua MissedChange: start_byte end_byte inserted_text
 lua/text/difference.lua Range: from_byte to_byte
-lua/text/difference.lua Span: a a_end b b_end depth
-lua/text/difference.lua Known: count ids
-lua/text/difference.lua Side: content at finish rest ids starts
-lua/text/difference.lua Link: a b before
-lua/text/edit.lua TextSource: bytes
-lua/text/edit.lua Going: from to text
+lua/text/difference.lua CompareSpan: a a_end b b_end depth
+lua/text/difference.lua NumberedTokens: count
+lua/text/difference.lua LineReader: content end_byte line_starts
+lua/text/difference.lua UniqueMatch: a b
+lua/text/edit.lua TextSource: byte_count
+lua/text/edit.lua EditedRange: start_byte end_byte inserted_text
 lua/text/edit.lua TextReplacement: removed
 lua/text/edit.lua Selection: anchor caret affinity
-lua/text/edit.lua State: content anchor caret affinity undo_stack redo_stack
-lua/text/edit.lua Showing: before replaced shares
-lua/text/edit.lua Joined: of text
-lua/text/edit.lua Joining: edit
+lua/text/edit.lua CachedText: content text
+lua/text/edit.lua EditGroup: edit
 lua/text/edit.lua Options: text content multiline password can_change now_ms saved_state
 lua/text/edit_set.lua EditedText: address content
 lua/text/edit_set.lua EditPart: text from_byte to_byte replacement
 lua/text/edit_set.lua EditEntry: label
 lua/text/edit_set.lua EditSet: title texts entries
-lua/text/edit_set.lua Placed: part order
-lua/text/edit_set.lua Done: undo
+lua/text/edit_set.lua OrderedEditPart: part order
+lua/text/edit_set.lua AppliedEditSet: undo
 lua/text/editor.lua ProblemProvider: marks
 lua/text/editor.lua Token: start_byte colon end_byte
 lua/text/editor.lua Shown: replace
@@ -4006,9 +4002,9 @@ lua/text/editor.lua FoldedProblem: problem_severity
 lua/text/editor.lua Caret: x y h
 lua/text/editor.lua Rect: x y w h
 lua/text/editor.lua Input: text cursor anchor rect multiline purpose
-lua/text/folding.lua Fold: start_byte end_byte lines
-lua/text/folding.lua Reach: from to
-lua/text/folding.lua Open: indent from line
+lua/text/folding.lua Fold: start_byte end_byte hidden_line_count
+lua/text/folding.lua SelectedRange: start_byte end_byte
+lua/text/folding.lua OpenBlock: line_index
 lua/text/font_choice.lua Choice: family size weight axes
 lua/text/font_file.lua File: bytes size close
 lua/text/font_names.lua NameRecord: id language text
@@ -4091,21 +4087,21 @@ lua/text/layout.lua Line: last width descent height index start finish top basel
 lua/text/layout.lua ColoredRange: color
 lua/text/layout.lua Origin: para head tail
 lua/text/layout.lua Piece: last item shaped
-lua/text/layout.lua Segment: first last is_word
+lua/text/layout.lua Segment: first last
 lua/text/layout.lua Scripted: first last level script
 lua/text/layout.lua Cluster: cp last left right
 lua/text/layout.lua TextStyle: fonts size align direction language tab should_indent_wrapped_lines
 lua/text/layout.lua Rect: x y w h line
-lua/text/line_edits.lua Block: from to
-lua/text/line_edits.lua Marks: line block_comment_markers
-lua/text/line_edits.lua CodeLines: unit line blocks
-lua/text/line_edits.lua Line: from text
+lua/text/line_edits.lua LineBlock: start_byte end_byte
+lua/text/line_edits.lua CommentMarkers: line_comment_marker block_comment_markers
+lua/text/line_edits.lua CodeLines: indentation_unit line_comment_marker
+lua/text/line_edits.lua LineToComment: start_byte text
 lua/text/virtualized_layout.lua Anchor: at y
 lua/text/virtualized_layout.lua Row: start_byte to height name
 lua/text/virtualized_layout.lua PlacedRow: row y
 lua/text/virtualized_layout.lua KnownRow: y shift
-lua/text/find_and_replace.lua Sought: text is_word
-lua/text/find_and_replace.lua Matching: overlap conditions find replaced
+lua/text/find_and_replace.lua SearchQuery: text
+lua/text/find_and_replace.lua TextMatcher: conditions find
 lua/text/one_glyph.lua Index: at count data finish
 lua/text/one_glyph.lua Place: format image at size metrics
 lua/text/glyph_rasterizer.lua Image: w h left top alpha px fg
@@ -4120,20 +4116,19 @@ lua/text/color_glyphs.lua Clip: cover below
 lua/text/color_glyphs.lua Group: px below
 lua/text/regular_expression.lua Span: start_byte end_byte
 lua/text/regular_expression.lua Match: groups
-lua/text/regular_expression.lua Range: from to
-lua/text/regular_expression.lua Set_: discriminator ranges is_not
-lua/text/regular_expression.lua At: discriminator what
-lua/text/regular_expression.lua Several: discriminator of least most is_lazy
-lua/text/regular_expression.lua Group: discriminator of number
-lua/text/regular_expression.lua Row: discriminator all
-lua/text/regular_expression.lua Either: discriminator all
-lua/text/regular_expression.lua Step: discriminator set what x y
-lua/text/regular_expression.lua Pattern: find needs groups
-lua/text/piece_tree.lua Base: text starts sums parts
-lua/text/piece_tree.lua PieceTree: bytes height piece base from left right
-lua/text/piece_tree.lua Measure: of known
+lua/text/regular_expression.lua CodePointInterval: first_code_point last_code_point
+lua/text/regular_expression.lua CharacterSet: discriminator ranges
+lua/text/regular_expression.lua Assertion: discriminator assertion_sign
+lua/text/regular_expression.lua Repetition: discriminator inner_node is_lazy
+lua/text/regular_expression.lua Group: discriminator inner_node
+lua/text/regular_expression.lua Sequence: discriminator
+lua/text/regular_expression.lua Alternation: discriminator alternatives
+lua/text/regular_expression.lua Instruction: discriminator assertion_sign
+lua/text/regular_expression.lua RegularExpression: find
+lua/text/piece_tree.lua BackingString: text
+lua/text/piece_tree.lua PieceTree: byte_count height piece start_byte left right
 lua/text/source_edits.lua Edit: from_byte to_byte replacement
-lua/text/source_edits.lua Piece: from to new
+lua/text/source_edits.lua ComposedPiece: start_byte end_byte inserted_text
 lua/text/system_fonts.lua Record: index families style weight width italic fixed langs cover color format axes
 lua/text/system_fonts.lua Scanned: name stamp faces
 lua/text/system_fonts.lua Directory: stamp files
@@ -4308,7 +4303,7 @@ lua/ui/elements.lua View: discriminator grows ends holds key is bar waiting sour
 lua/ui/elements.lua NestedUiContext: stroke is_quiet place let_go state timers asking
 lua/ui/elements.lua Part: guest discriminator key is make given
 lua/ui/window_fade.lua Hole: x y w h fade
-lua/ui/text_field.lua SavedFieldState: content anchor caret affinity undo_stack redo_stack
+lua/ui/text_field.lua SavedFieldState: content anchor caret affinity
 lua/ui/text_field.lua Options: text content password multiline can_change now_ms
 lua/ui/text_field.lua Code: line block_comment_markers indent blocks
 lua/ui/text_field.lua Worn: style editor
@@ -4537,6 +4532,7 @@ lua/ui/window.lua Shown: behind o rest wake is_over native stands inside ui win 
 lua/ui/window.lua WindowContentHandle: come replace switch_to_window move_and_resize size forget request_activation put set_title read_clipboard
 lua/ui/window.lua -: x y time
 lua/unicode/encoding_lists.lua Encoding: id label
+lua/unicode/character_names.lua UnicodeBlock: first_code_point last_code_point
 lua/unicode/character_names.lua CharacterNames: blocks
 lua/event_loop.lua WaitableEventLoop: schedule wait
 lua/call_observer.lua RetainedContent: discriminator text
@@ -4894,3 +4890,5 @@ lua/image/metadata/remove_metadata.lua ImageWithoutMetadata: bytes is_png
 lua/image/image_reader.lua ImageReader: open_image read_image
 lua/image/jpeg_crop.lua JpegCropper: parse_croppable_jpeg
 lua/image/metadata/ai_generator_metadata.lua GeneratorMetadata: entries model_name
+lua/formatting/layout.lua LayoutOptions: indentation_unit
+lua/writing/language_server.lua Lined: line_starts

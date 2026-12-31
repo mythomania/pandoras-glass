@@ -110,7 +110,7 @@ function M.new(o)
 	local unset_open = {} --: is(unset_open, Set(String))
 	for _, key in ipairs(o.opened or {}) do if key:sub(1, #UNSET) == UNSET then unset_open[key] = true end end
 	for _, name in ipairs(not o.opened and described and described.initially_expanded_paths or {}) do unset_open[UNSET .. "/" .. name], to_open["/0/" .. name] = true, true end
-	is_all_open = o.opened == nil and pieces.length(field.edited_text.content) <= SMALL_BYTES
+	is_all_open = o.opened == nil and field.edited_text.content.byte_count <= SMALL_BYTES
 
 	-- The lines -----------------------------------------------------------------------------------
 
@@ -336,7 +336,7 @@ function M.new(o)
 		if content ~= doc.content and not (is_begun and pieces.is_equal(content, doc.content)) then
 			local before, change = nil, edited --: is(before, Optional(language.Before))
 			if is_begun and change then
-				if pieces.length(content) == pieces.length(doc.content) + change.by then before = { doc = doc, from = change.from, to = change.to, by = change.by } end
+				if content.byte_count == doc.content.byte_count + change.by then before = { doc = doc, from = change.from, to = change.to, by = change.by } end
 			end
 			doc, is_begun, is_read, edited = o.language.read(content, before, nil), true, false, nil
 		end
@@ -359,7 +359,7 @@ function M.new(o)
 		is_read = false
 		noted:record_change("lines")
 	end
-	field.edited_text:follow(function(a, b, s)
+	field.edited_text:subscribe_to_changes(function(a, b, s)
 		-- Whoever changes the text needn't be this: a stroke that is given up undoes its edit there (ui.persistent_state).
 		again()
 		-- Derived text is replaced as a whole, so offsets can't be mapped. Open entries are found again by key, including those that don't exist yet.
@@ -510,7 +510,7 @@ function M.new(o)
 		to_text()
 		if now_open then to_open = now_open end
 		local made, after = parts.with_line_ends(field.edited_text.content, edit.parts, edit.after)
-		field.edited_text:change(made, kind, { { anchor = after, caret = after } })
+		field.edited_text:replace_ranges(made, kind, { { anchor = after, caret = after } })
 		field:touched()
 		again()
 		if edit.key then
@@ -978,7 +978,7 @@ function M.new(o)
 	end, put = function(all, after, kind)
 		--: is(all, List(edits.TextReplacement)); is(after, Number); is(kind, String)
 		local made, place = parts.with_line_ends(field.edited_text.content, all, after)
-		field.edited_text:change(made, kind, { { anchor = place, caret = place } })
+		field.edited_text:replace_ranges(made, kind, { { anchor = place, caret = place } })
 		field:touched()
 		again()
 	end, go_to = function(key)
@@ -1046,7 +1046,7 @@ function M.new(o)
 		local all = chosen()
 		if #all == 0 then return nil end
 		-- This is asked whenever actions are shown. In a large text, how many comments go too is only said after it.
-		local edit = doc.content.bytes <= COUNTED and doc.remove(all) or nil
+		local edit = doc.content.byte_count <= COUNTED and doc.remove(all) or nil
 		return "Delete " .. removal(all, edit and edit.lost or 0)
 	end, find = function(text)
 		--: is(text, String)

@@ -71,7 +71,7 @@ local function end_at(text, i, to)
 	return nil
 end
 
-local sizes = pieces.measure(function(text, first, to)
+local sizes = pieces.create_measure(function(text, first, to)
 	--: is(text, String); is(first, Number); is(to, Number)
 	local out = { 0, 0, 0, 0, 0, 0, 0, 0 } --: is(out, List(Number))
 	local from, breaks = first + 1, 0
@@ -162,7 +162,7 @@ local function y_without_rows(self, at)
 	--: is(self, Long); is(at, Number)
 	--: returns(Number)
 	if at <= 0 then return 0 end
-	return estimate(self, pieces.measure_before(self.content, at, sizes))
+	return estimate(self, pieces.get_measured_values_before(self.content, at, sizes))
 end
 
 local function rows_known(self)
@@ -210,7 +210,7 @@ end
 local function ends_before(self, at)
 	--: is(self, Long); is(at, Number)
 	--: returns(Number)
-	local ends = pieces.measure_before(self.content, at, sizes)[1] or 0
+	local ends = pieces.get_measured_values_before(self.content, at, sizes)[1] or 0
 	if pieces.get_text_range(self.content, at - 1, at + 1) == "\r\n" then return ends - 1 end
 	return ends
 end
@@ -236,7 +236,7 @@ local function paragraph_finish(self, at)
 	-- What looks like CR at the end may be CR LF.
 	if found and found < #near then return at + found end
 	local ends = ends_before(self, at)
-	if ends >= (pieces.measured(content, sizes)[1] or 0) then return content.bytes end
+	if ends >= (pieces.get_measured_values(content, sizes)[1] or 0) then return content.byte_count end
 	local piece, start, before = pieces.get_first_matching_piece(content, sizes, function(sum) return (sum[1] or 0) > ends end)
 	local from = 1
 	for _ = 1, ends + 1 - (before[1] or 0) do from = (layout.paragraph_end(piece, from) or #piece) + 1 end
@@ -370,7 +370,7 @@ local function has_after(self, part)
 	--: is(self, Long); is(part, layout.Layout)
 	--: returns(Boolean)
 	local last = part.pars[#part.pars]
-	if part.finish < self.content.bytes then return true end
+	if part.finish < self.content.byte_count then return true end
 	return last ~= nil and last.text ~= "" and ends_paragraph(self, part.finish)
 end
 
@@ -414,7 +414,7 @@ end
 local function begin(self, part, at)
 	--: is(self, Long); is(part, layout.Layout); is(at, Number)
 	--: returns()
-	at = max(0, min(at, self.content.bytes))
+	at = max(0, min(at, self.content.byte_count))
 	local start = paragraph_start(self, at)
 	start = after_rows(self, start)
 	at = max(at, start)
@@ -465,7 +465,7 @@ local function byte_at(self, y)
 	--: is(self, Long); is(y, Number)
 	--: returns(Number)
 	if y <= 0 then return 0 end
-	local rows, shifts, least, most = self.rows, rows_known(self), 0, self.content.bytes
+	local rows, shifts, least, most = self.rows, rows_known(self), 0, self.content.byte_count
 	local index = last_row(self, function(i) local one = shifts[i] return one ~= nil and one.y <= y end)
 	local row, known, next_row = rows[index], shifts[index], rows[index + 1]
 	if row and known then
@@ -475,7 +475,7 @@ local function byte_at(self, y)
 	if next_row then most = max(least, next_row.start_byte - 1) end
 	local piece, start, before = pieces.get_first_matching_piece(self.content, sizes, function(sum) return estimate(self, sum) > y end)
 	local above = estimate(self, before)
-	local with = estimate(self, pieces.measure_before(self.content, start + #piece, sizes))
+	local with = estimate(self, pieces.get_measured_values_before(self.content, start + #piece, sizes))
 	local part = with > above and min(1, (y - above) / (with - above)) or 0
 	return max(least, min(most, start + floor(#piece * part)))
 end
@@ -504,7 +504,7 @@ function Long:show(top, bottom)
 	local wanted = self.wanted
 	if wanted then
 		self.wanted = nil
-		local to = near(self, min(wanted.line_start_byte, self.content.bytes)):line_of(min(wanted.line_start_byte, self.content.bytes), "down").top - wanted.offset_from_viewport_top_px
+		local to = near(self, min(wanted.line_start_byte, self.content.byte_count)):line_of(min(wanted.line_start_byte, self.content.byte_count), "down").top - wanted.offset_from_viewport_top_px
 		return to - top + self:show(to, to + bottom - top)
 	end
 	local seen, anchor, other = self.viewport_layout, self.anchor, self.other
@@ -564,7 +564,7 @@ function Long:height()
 	if #seen.pars == 0 then self:show(0, self.high) end
 	local finish = seen.from_y + seen.height
 	if not has_after(self, seen) then return finish end
-	return finish + y_of(self, content.bytes + 1) - y_of(self, seen.finish) + self.line_height
+	return finish + y_of(self, content.byte_count + 1) - y_of(self, seen.finish) + self.line_height
 end
 
 function Long:set_width(width)
@@ -602,7 +602,7 @@ function Long:replace(from, to, text)
 	--: returns()
 	local seen, anchor = self.viewport_layout, self.anchor
 	local by = #text - (to - from)
-	self.content, self.other = pieces.replaced(self.content, from, to, text), nil
+	self.content, self.other = pieces.replace_text_range(self.content, from, to, text), nil
 	-- The first line of all stays that, whatever is written before it.
 	if anchor.at > 0 then
 		if anchor.at >= to and (from < to or anchor.at > to) then anchor.at = anchor.at + by elseif anchor.at > from then anchor.at = from end
@@ -654,7 +654,7 @@ function Long:replace(from, to, text)
 			new[#new + 1], at = par, finish
 			while (known[next_known] or huge) < at do next_known = next_known + 1 end
 			if known[next_known] == at then break end
-			if is_last and next_known > #known and (at < self.content.bytes or not ends_paragraph(self, at) or content == "") then break end
+			if is_last and next_known > #known and (at < self.content.byte_count or not ends_paragraph(self, at) or content == "") then break end
 			if #new >= MOST then
 				next_known = #known + 1
 				break
@@ -713,7 +713,7 @@ function Long:set_rows(rows)
 	--: is(valid, List(Row))
 	for _, one in ipairs(rows) do
 		local is_start = (one.start_byte == 0 or ends_paragraph(self, one.start_byte)) and (one.to == one.start_byte or ends_paragraph(self, one.to))
-		if is_start and one.start_byte >= last and one.to <= self.content.bytes then
+		if is_start and one.start_byte >= last and one.to <= self.content.byte_count then
 			valid[#valid + 1], last = one, one.to
 			local old = self.rows[#valid]
 			is_same = is_same and old ~= nil and old.start_byte == one.start_byte and old.to == one.to and old.height == one.height
@@ -880,7 +880,7 @@ function Long:selection_rects(from, to, first, last)
 	--: is(from, Number); is(to, Number); is(first, Optional(Number)); is(last, Optional(Number))
 	--: returns(List(layout.Rect))
 	local seen = self.viewport_layout
-	if min(from, to) >= seen.finish and seen.finish < self.content.bytes or max(from, to) <= seen.from_byte then return {} end
+	if min(from, to) >= seen.finish and seen.finish < self.content.byte_count or max(from, to) <= seen.from_byte then return {} end
 	return seen:selection_rects(from, to, first, last)
 end
 
@@ -888,7 +888,7 @@ function Long:move_word(at, dir, stop)
 	--: is(dir, Number)
 	--: is(at, Number); is(stop, String)
 	--: returns(Number)
-	local found = dir > 0 and self.content.bytes or 0
+	local found = dir > 0 and self.content.byte_count or 0
 	unhidden(self, function()
 		further(self, at, dir, function(part)
 			local word = part:word_from(at, dir, stop)
@@ -922,7 +922,7 @@ end
 function Long:line_number(at)
 	--: is(at, Number)
 	--: returns(Number)
-	return (pieces.measure_before(self.content, at, pieces.lines)[1] or 0) + 1
+	return (pieces.get_measured_values_before(self.content, at, pieces.line_and_utf16_measure)[1] or 0) + 1
 end
 
 M.Long = Long

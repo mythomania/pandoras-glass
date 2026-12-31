@@ -27,7 +27,7 @@ function M.new(field, timers)
 	local options = { case = false, word = false, pattern = false } --: is(options, Map(String, Boolean))
 	local on, sought, start = field.edited_text, "", 0
 	local content, all, has_more, is_done = nil, {}, false, true --: is(content, Optional(pieces.PieceTree)); is(all, List(pattern.Match))
-	local with, wrong, timer, goes = nil, nil, nil, false --: is(with, Optional(matching.Matching)); is(wrong, Optional(String)); is(timer, Optional(timers_of.Timer))
+	local with, wrong, timer, goes = nil, nil, nil, false --: is(with, Optional(matching.TextMatcher)); is(wrong, Optional(String)); is(timer, Optional(timers_of.Timer))
 
 	-- The marks and the bar are drawn again, without scrolling to the caret.
 	local function told() field:recolored() end
@@ -80,7 +80,7 @@ function M.new(field, timers)
 		all, has_more, is_done, content = {}, false, true, on.content
 		local own = with
 		if not own then return end
-		local step = nil --: is(step, Optional(matching.Step))
+		local step = nil --: is(step, Optional(matching.SearchStep))
 		is_done = false
 		local function go_on()
 			timer = nil
@@ -120,7 +120,7 @@ function M.new(field, timers)
 		sought = text
 		with, wrong = nil, nil
 		if text ~= "" then
-			local made, why = matching.new({ text = text, is_case = options.case == true, is_word = options.word == true, is_pattern = options.pattern == true })
+			local made, why = matching.create_matcher({ text = text, is_case_sensitive = options.case == true, is_whole_word = options.word == true, is_regular_expression = options.pattern == true })
 			with, wrong = made, not made and why or nil
 		end
 		begin()
@@ -200,8 +200,8 @@ function M.new(field, timers)
 		local one, matcher = all[at or 0], with
 		if not on.can_change or not matcher then return end
 		if not one then return go(1) end
-		local new = matcher.replaced(on:text(), one, by)
-		on:change({ { pos = one.start_byte, removed = on:get_text_range(one.start_byte, one.end_byte), inserted = new } }, "replace", { { anchor = one.start_byte + #new, caret = one.start_byte + #new } })
+		local new = matcher.replace_match(on:text(), one, by)
+		on:replace_ranges({ { pos = one.start_byte, removed = on:get_text_range(one.start_byte, one.end_byte), inserted = new } }, "replace", { { anchor = one.start_byte + #new, caret = one.start_byte + #new } })
 		field:touched()
 		go(1)
 	end
@@ -214,7 +214,7 @@ function M.new(field, timers)
 		if not on.can_change or not matcher or not is_done or not first or not last then return 0 end
 		local text, parts, caret, moved = on:text(), {}, on.caret, 0 --: is(parts, List(edits.TextReplacement))
 		for i, one in ipairs(all) do
-			local new = matcher.replaced(text, one, by)
+			local new = matcher.replace_match(text, one, by)
 			parts[i] = { pos = one.start_byte, removed = text:sub(one.start_byte + 1, one.end_byte), inserted = new }
 			if one.end_byte <= caret then moved = moved + #new - (one.end_byte - one.start_byte)
 			elseif one.start_byte < caret then moved = one.start_byte + #new - caret + moved end
@@ -229,14 +229,14 @@ function M.new(field, timers)
 			end
 			parts = { { pos = first.start_byte, removed = text:sub(first.start_byte + 1, last.end_byte), inserted = table.concat(out) } }
 		end
-		on:change(parts, "replace", { { anchor = max(0, caret + moved), caret = max(0, caret + moved) } })
+		on:replace_ranges(parts, "replace", { { anchor = max(0, caret + moved), caret = max(0, caret + moved) } })
 		field:touched()
 		return count
 	end
 
 	local function count_lines()
 		--: returns(Number)
-		return (pieces.measured(on.content, pieces.lines)[1] or 0) + 1
+		return (pieces.get_measured_values(on.content, pieces.line_and_utf16_measure)[1] or 0) + 1
 	end
 
 	-- Line and column from 1, as "12" or "12:5"; the column in characters.
@@ -248,7 +248,7 @@ function M.new(field, timers)
 		if not number then return false end
 		local now = on.content
 		number = max(1, min(number, count_lines()))
-		local at, stop = pieces.line_start(now, number), pieces.line_start(now, number + 1)
+		local at, stop = pieces.get_line_start(now, number), pieces.get_line_start(now, number + 1)
 		local inside = pieces.get_text_range(now, at, min(stop, at + 1000000)):gsub("[\r\n]+$", "")
 		local left = (tonumber(column) or 1) - 1
 		for letter in inside:gmatch("[^\128-\191][\128-\191]*") do
@@ -265,7 +265,7 @@ function M.new(field, timers)
 		--: returns(Function({}, {}))
 		local anchor, caret = on.anchor, on.caret
 		return function()
-			if on.content.bytes >= max(anchor, caret) and field:select(anchor, caret) then
+			if on.content.byte_count >= max(anchor, caret) and field:select(anchor, caret) then
 				field:show_caret()
 			end
 		end

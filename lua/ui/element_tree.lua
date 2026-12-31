@@ -710,8 +710,8 @@ local function gutter_of(el, on)
 	--: returns(Number)
 	local comparison = on.comparison
 	if not el.numbers then return (comparison or on.folding) and gap_of(el.style) or 0 end
-	local lines = (pieces.measured(on.edited_text.content, pieces.lines)[1] or 0) + 1
-	if comparison then lines = max(lines, (pieces.measured(comparison.base, pieces.lines)[1] or 0) + 1) end
+	local lines = (pieces.get_measured_values(on.edited_text.content, pieces.line_and_utf16_measure)[1] or 0) + 1
+	if comparison then lines = max(lines, (pieces.get_measured_values(comparison.base, pieces.line_and_utf16_measure)[1] or 0) + 1) end
 	-- 8 is one of the widest digits in fonts where the widths differ. At least three digits, so that a short text doesn't move with every tenth line.
 	return ceil(number_layout(el.style, tonumber(("8"):rep(max(3, #("%d"):format(lines)))) or 0).width) + gap_of(el.style)
 end
@@ -1945,7 +1945,7 @@ local function draw_folds(list, inside, node, el, on, first, last, left, gutter)
 	--: is(list, display.DisplayList); is(node, Node); is(el, elements.Text); is(on, editor.Editor); is(first, Number); is(last, Number); is(left, Number)
 	--: returns()
 	local folding, is_over = on.folding, node.hub.hovered == node.path
-	if not folding or not is_over and #folding.folded == 0 then return end
+	if not folding or not is_over and #folding.folds == 0 then return end
 	local quiet = el.numbers or el.color
 	local top, high = on:foldable(first, last)
 	if is_over and top and high then inside:fill(left, top, node.w - left, high, el.color % 0x1000000 + 0x18000000) end

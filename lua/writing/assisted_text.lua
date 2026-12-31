@@ -108,8 +108,8 @@ local function take_problems(self, line, found)
 	local content, all, known = self.o.content(), {}, {} --: is(all, List(LocatedProblem)); is(known, Set(String))
 	for _, one in ipairs(self.problems) do if one.line ~= line then all[#all + 1] = one end end
 	for _, one in ipairs(found) do
-		local from = max(0, min(one.from_byte, content.bytes))
-		local to = max(from, min(one.to_byte, content.bytes))
+		local from = max(0, min(one.from_byte, content.byte_count))
+		local to = max(from, min(one.to_byte, content.byte_count))
 		local seen = pieces.get_text_range(content, from, min(to, from + MOST_MARKED))
 		local ends = seen:find("[\r\n]")
 		local mark_to = from + (ends and ends > 1 and ends - 1 or #seen)

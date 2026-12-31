@@ -23,9 +23,9 @@ local function begin(self)
 	field:compare(base.edited_text.content, self.how, self.colors(base))
 	local comparison = field.comparison
 	if not comparison then return end
-	comparison.swap = function() self:swap() end
+	comparison.swap_texts = function() self:swap() end
 	-- The base can change without being visible, for example when its file changes.
-	self.unfollow = base.edited_text:follow(function(from, to, text) comparison:base_replaced(from, to, text) end)
+	self.unfollow = base.edited_text:subscribe_to_changes(function(from, to, text) comparison:replace_base_range(from, to, text) end)
 end
 
 function M.new(one, other, how, colors, told)
@@ -41,7 +41,7 @@ function Compared:swap()
 	local comparison = field.comparison
 	if comparison then
 		self.how = comparison.difference_options
-		local at = comparison:in_base(field.edited_text.caret)
+		local at = comparison:map_to_base(field.edited_text.caret)
 		base.edited_text:select(at, at)
 	end
 	self:close()

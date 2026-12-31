@@ -52,7 +52,7 @@ end
 
 local function found(own, path, wanted, changed)
 	local out, skipped = {}, nil
-	local one = matching.new({ text = wanted.text or "sun", is_case = false, is_word = false, is_pattern = wanted.is_pattern or false })
+	local one = matching.create_matcher({ text = wanted.text or "sun", is_case_sensitive = false, is_whole_word = false, is_regular_expression = wanted.is_pattern or false })
 	file_search.new({ tools = own.tools, folder = own.folder, most_bytes = 6000000 })(path, { matching = one, include = wanted.include or "", exclude = wanted.exclude or "", has_hidden = wanted.has_hidden or false, has_ignored = wanted.has_ignored or false }, changed or {}, function(all)
 		for _, each in ipairs(all) do out[#out + 1] = each.name .. " " .. #each.matches end
 	end, function(now_skipped) skipped = now_skipped end)

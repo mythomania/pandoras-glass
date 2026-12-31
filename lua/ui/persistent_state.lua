@@ -167,7 +167,7 @@ end
 function Kept:stroke(how)
 	--: is(how, String)
 	--: returns()
-	for _, field in pairs(self.store.fields) do field.edited_text:together(how == "begins", how == "gives up") end
+	for _, field in pairs(self.store.fields) do field.edited_text:set_edit_grouping(how == "begins", how == "gives up") end
 end
 
 function Kept:state()

@@ -1132,7 +1132,7 @@ function Input:drop(x, y, given)
 	local paste = node.el.is and node.el.is.paste
 	self.ui:set_focus(node.path, false)
 	if lifted and lifted.path == node.path and field:is_at(lifted.version) then
-		field.edited_text:move(at)
+		field.edited_text:move_selected_text(at)
 		field:touched()
 		return given.finish_reading()
 	end

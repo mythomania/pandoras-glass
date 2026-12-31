@@ -129,8 +129,8 @@ finds("go_to_line", "Go to line…", "ctrl+g", "line", false)
 local FAR = 4194304
 add("go_to_bracket", "Go to matching bracket", { "ctrl+shift+\\" }, { code = true }, function(ed, one)
 	local content, caret = ed.edited_text.content, ed.edited_text.caret
-	local at = brackets.find_adjacent(content, caret)
-	local other = at and brackets.partner(content, at, one.coloring, FAR)
+	local at = brackets.find_adjacent_bracket(content, caret)
+	local other = at and brackets.find_partner(content, at, one.coloring, FAR)
 	-- On the same side of the bracket, so that running it twice returns to the start.
 	if at and other then ed.edited_text:select(other + caret - at, other + caret - at) end
 	return true
@@ -180,8 +180,8 @@ local function to_change(ed, one, dir)
 	--: returns()
 	local comparison, on = one.comparison, ed.edited_text
 	-- Wraps around at both ends.
-	local found = comparison and (comparison:next(on.caret, dir) or comparison:next(dir > 0 and -1 or on:length() + 1, dir))
-	if found then on:select(found.from_after, found.from_after) end
+	local found = comparison and (comparison:get_adjacent_region(on.caret, dir) or comparison:get_adjacent_region(dir > 0 and -1 or on:length() + 1, dir))
+	if found then on:select(found.after_start_byte, found.after_start_byte) end
 end
 
 add("next_change", "Next change", { "f7" }, { compares = true }, function(ed, one)
@@ -194,13 +194,13 @@ add("previous_change", "Previous change", { "shift+f7" }, { compares = true }, f
 end)
 add("whitespace_changes", "Show or hide whitespace changes", {}, { compares = true }, function(_, one)
 	local comparison = one.comparison
-	if comparison then comparison:set_how({ ignores_space = not comparison.difference_options.ignores_space }) end
+	if comparison then comparison:set_difference_options({ ignores_space = not comparison.difference_options.ignores_space }) end
 	return comparison ~= nil
 end)
 
 add("swap_sides", "Swap sides", {}, { compares = true, swaps = true }, function(_, one)
 	local comparison = one.comparison
-	local swap = comparison and comparison.swap
+	local swap = comparison and comparison.swap_texts
 	if swap then swap() end
 	return swap ~= nil
 end)
@@ -208,7 +208,7 @@ end)
 add("revert_change", "Revert change", { "ctrl+alt+z" }, { compares = true, changes = true }, function(ed, one)
 	local comparison, at = one.comparison, ed.edited_text.caret
 	local region = comparison and comparison.regions[comparison:get_first_region_index(at)]
-	if comparison and region and region.from_after <= at then comparison:revert(region) end
+	if comparison and region and region.after_start_byte <= at then comparison:revert_region(region) end
 	return true
 end)
 
@@ -243,14 +243,14 @@ local function unit_of(ed, one)
 	--: is(ed, editor.Editor); is(one, field.Field)
 	--: returns(String)
 	local code = one.code
-	return line_edits.indentation(ed.edited_text.content) or code and code.indent or "\t"
+	return line_edits.detect_indentation_unit(ed.edited_text.content) or code and code.indent or "\t"
 end
 
 local function code_of(ed, one)
 	--: is(ed, editor.Editor); is(one, field.Field)
 	--: returns(Optional(line_edits.CodeLines))
 	local code = one.code
-	return code and { unit = unit_of(ed, one), line = code.line, blocks = code.blocks } or nil
+	return code and { indentation_unit = unit_of(ed, one), line_comment_marker = code.line, block_words = code.blocks } or nil
 end
 
 -- After a letter was typed.
@@ -259,11 +259,11 @@ function M.format_on_type(ed, one, text)
 	--: returns()
 	if not text:find("^[%]%)}]$") then return end
 	local code = code_of(ed, one)
-	if code then line_edits.type_closing(ed.edited_text, code) end
+	if code then line_edits.outdent_closing_line(ed.edited_text, code) end
 end
 
 add("new_line", nil, { "enter", "shift+enter" }, { changes = true, lines = true }, function(ed, one)
-	if one.code then line_edits.break_line(ed.edited_text, code_of(ed, one)) else ed.edited_text:type_text("\n") end
+	if one.code then line_edits.insert_line_break(ed.edited_text, code_of(ed, one)) else ed.edited_text:type_text("\n") end
 	return true
 end)
 
@@ -278,27 +278,27 @@ local function on_lines(id, label, keys, needs, run)
 	end)
 end
 
-on_lines("move_lines_up", "Move lines up", { "alt+up" }, {}, function(ed) line_edits.move(ed.edited_text, -1) end)
-on_lines("move_lines_down", "Move lines down", { "alt+down" }, {}, function(ed) line_edits.move(ed.edited_text, 1) end)
-on_lines("duplicate_lines", "Duplicate lines", { "alt+shift+down" }, {}, function(ed) line_edits.duplicate(ed.edited_text) end)
-on_lines("delete_lines", "Delete lines", { "ctrl+shift+k" }, {}, function(ed) line_edits.remove(ed.edited_text) end)
-on_lines("join_lines", "Join lines", { "ctrl+j" }, {}, function(ed) line_edits.join(ed.edited_text) end)
+on_lines("move_lines_up", "Move lines up", { "alt+up" }, {}, function(ed) line_edits.move_lines(ed.edited_text, -1) end)
+on_lines("move_lines_down", "Move lines down", { "alt+down" }, {}, function(ed) line_edits.move_lines(ed.edited_text, 1) end)
+on_lines("duplicate_lines", "Duplicate lines", { "alt+shift+down" }, {}, function(ed) line_edits.duplicate_lines(ed.edited_text) end)
+on_lines("delete_lines", "Delete lines", { "ctrl+shift+k" }, {}, function(ed) line_edits.delete_lines(ed.edited_text) end)
+on_lines("join_lines", "Join lines", { "ctrl+j" }, {}, function(ed) line_edits.join_lines(ed.edited_text) end)
 
 local function outdent(ed, one)
 	--: is(ed, editor.Editor); is(one, field.Field)
 	--: returns()
 	local unit = unit_of(ed, one)
-	line_edits.outdent(ed.edited_text, unit == "\t" and 4 or #unit)
+	line_edits.outdent_lines(ed.edited_text, unit == "\t" and 4 or #unit)
 end
 
-on_lines("indent", "Indent", { "ctrl+]" }, {}, function(ed, one) line_edits.indent(ed.edited_text, unit_of(ed, one)) end)
+on_lines("indent", "Indent", { "ctrl+]" }, {}, function(ed, one) line_edits.indent_lines(ed.edited_text, unit_of(ed, one)) end)
 on_lines("unindent", "Unindent", { "ctrl+[" }, {}, outdent)
 -- In texts that aren't code, Tab moves to the next control.
 add("insert_tab", nil, { "tab" }, { changes = true, lines = true, code = true }, function(ed, one)
 	local on, unit = ed.edited_text, unit_of(ed, one)
 	for _, selection in ipairs(on.selected) do
 		if selection.anchor ~= selection.caret then
-			line_edits.indent(on, unit)
+			line_edits.indent_lines(on, unit)
 			return true
 		end
 	end
@@ -311,7 +311,7 @@ add("remove_tab", nil, { "shift+tab" }, { changes = true, lines = true, code = t
 end)
 on_lines("toggle_comment", "Toggle comment", { "ctrl+/" }, { code = true }, function(ed, one)
 	local code = one.code
-	if code then line_edits.comment(ed.edited_text, { line = code.line, block_comment_markers = code.block_comment_markers }) end
+	if code then line_edits.toggle_comment(ed.edited_text, { line_comment_marker = code.line, block_comment_markers = code.block_comment_markers }) end
 end)
 
 M.list, M.bindings = list, keys_of

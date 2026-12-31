@@ -439,9 +439,9 @@ function T.folds_change_no_edit()
 	field:compare(pieces.from_text(before), nil, nil)
 	local comparison = field.comparison or error("compared")
 	local region = comparison.regions[1] or error("a change")
-	comparison.on:select(region.from_after, region.from_after)
-	local first, second = comparison:folds()[1] or error("a fold"), comparison:folds()[2] or error("another")
-	places = { { first.to }, { second.from - 1 }, { second.from - 5 }, { first.to, second.from - 1 }, { first.to + 3, first.to + 20, second.from - 3 } }
+	comparison.edited_text:select(region.after_start_byte, region.after_start_byte)
+	local first, second = comparison:list_unchanged_runs()[1] or error("a fold"), comparison:list_unchanged_runs()[2] or error("another")
+	places = { { first.end_byte }, { second.start_byte - 1 }, { second.start_byte - 5 }, { first.end_byte, second.start_byte - 1 }, { first.end_byte + 3, first.end_byte + 20, second.start_byte - 3 } }
 	local function run(command, at, is_wide, is_compared)
 		--: is(command, text_commands.Command); is(at, List(Number)); is(is_wide, Boolean); is(is_compared, Boolean)
 		--: returns(fields.Field, editors.Editor)
@@ -450,8 +450,8 @@ function T.folds_change_no_edit()
 		one:write_as({ line = "--", block_comment_markers = nil, indent = nil })
 		if is_compared then one:compare(pieces.from_text(before), nil, nil) end
 		local all = {} --: is(all, List(texts.Selection))
-		for i, caret in ipairs(at) do all[i] = { anchor = is_wide and caret - 3 or caret, caret = caret, affinity = "down", goal = nil } end
-		one.edited_text:select_several(all)
+		for i, caret in ipairs(at) do all[i] = { anchor = is_wide and caret - 3 or caret, caret = caret, affinity = "down", preferred_x = nil } end
+		one.edited_text:select_ranges(all)
 		local ed = typing.wear(one, body)
 		ed:set_width(400) ed:set_visible_range(0, 3000)
 		if is_compared then assert(ed.virtualized_layout and #ed.virtualized_layout.rows > 1, "something is folded") end
@@ -478,7 +478,7 @@ function T.folds_change_no_edit()
 				eq(folded.edited_text.caret, plain.edited_text.caret, what)
 				if folded.edited_text:text() ~= text then changed = changed + 1 end
 				local parts, regions = shown.virtualized_layout, folded.comparison and folded.comparison.regions or {}
-				for _, one in ipairs(regions) do assert(parts and not parts:is_hidden(one.from_after), "hidden: " .. what) end
+				for _, one in ipairs(regions) do assert(parts and not parts:is_hidden(one.after_start_byte), "hidden: " .. what) end
 			end
 		end
 	end
@@ -499,8 +499,8 @@ function T.code_folds_change_no_edit()
 		local folding = one.folding or error("it's code")
 		if is_folded then folding:fold_all() end
 		local all = {} --: is(all, List(texts.Selection))
-		for i, caret in ipairs(at) do all[i] = { anchor = is_wide and caret - 3 or caret, caret = caret, affinity = "down", goal = nil } end
-		one.edited_text:select_several(all)
+		for i, caret in ipairs(at) do all[i] = { anchor = is_wide and caret - 3 or caret, caret = caret, affinity = "down", preferred_x = nil } end
+		one.edited_text:select_ranges(all)
 		local ed = typing.wear(one, body)
 		ed:set_width(400) ed:set_visible_range(0, 3000)
 		command.run(ed, one, nil)

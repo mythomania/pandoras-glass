@@ -48,7 +48,7 @@ function M.edited(before, after)
 	while not work:run_next_step(4096) do end
 	local parts = {}
 	--: is(parts, List(sessions.Part))
-	for i, one in ipairs(work.regions) do parts[i] = { old_text = before:sub(one.from_before + 1, one.before_end_byte), new_text = after:sub(one.from_after + 1, one.after_end_byte) } end
+	for i, one in ipairs(work.regions) do parts[i] = { old_text = before:sub(one.before_start_byte + 1, one.before_end_byte), new_text = after:sub(one.after_start_byte + 1, one.after_end_byte) } end
 	return parts
 end
 

@@ -67,11 +67,11 @@ return function(o)
 		-- review: what is shown, perhaps of the search before. names: how its texts are called. matched: by entry. searched: what found them.
 		-- in_list: the texts of review.
 		local review, names, matched, spoken, in_list, searched = nil, {}, {}, {}, {}, nil
-		--: is(in_list, List(edit_set.EditedText)); is(review, Optional(edit_reviews.Review)); is(names, Map(String, String)); is(matched, List(Matched)); is(spoken, Map(Number, Language)); is(searched, Optional(matching.Matching))
+		--: is(in_list, List(edit_set.EditedText)); is(review, Optional(edit_reviews.Review)); is(names, Map(String, String)); is(matched, List(Matched)); is(spoken, Map(Number, Language)); is(searched, Optional(matching.TextMatcher))
 		local wrong, skipped, is_searching, has_more, is_applying = nil, nil, false, false, false --: is(wrong, Optional(String)); is(skipped, Optional(file_search.Skipped))
 
 		-- checking: the index looks for newer changes. last: what was searched for last.
-		local indexing, checking, search_again, last = of_folder.indexing, false, nil, nil --: is(checking, Boolean); is(search_again, Optional(Function({}, {}))); is(last, Optional(matching.Matching))
+		local indexing, checking, search_again, last = of_folder.indexing, false, nil, nil --: is(checking, Boolean); is(search_again, Optional(Function({}, {}))); is(last, Optional(matching.TextMatcher))
 		-- Whether the matches are to be deleted: until something else is searched for or typed as the replacement.
 		local deletes = false --: is(deletes, Boolean)
 
@@ -113,11 +113,11 @@ return function(o)
 		end
 		-- What the entry becomes. Without a replacement the list shows the line as it is, as somebody may only be searching.
 		local function put_replacement(entry, own, with, by)
-			--: is(entry, edit_set.EditEntry); is(own, Matched); is(with, matching.Matching); is(by, String)
+			--: is(entry, edit_set.EditEntry); is(own, Matched); is(with, matching.TextMatcher); is(by, String)
 			--: returns()
 			local part = entry.edit_parts[1]
 			if not part then return end
-			part.replacement = with.replaced(own.content, own.match, by)
+			part.replacement = with.replace_match(own.content, own.match, by)
 			entry.label = by == "" and edit_reviews.line(own.content, own.match.start_byte, own.match.end_byte, own.content:sub(own.match.start_byte + 1, own.match.end_byte)) or nil
 		end
 		local function open_match(index)
@@ -131,7 +131,7 @@ return function(o)
 			of_folder.open(text.address, { from_byte = one.match.start_byte, to_byte = one.match.end_byte, text = one.content:sub(one.match.start_byte + 1, one.match.end_byte) })
 		end
 		local function show(found, with)
-			--: is(found, List(file_search.Found)); is(with, matching.Matching)
+			--: is(found, List(file_search.Found)); is(with, matching.TextMatcher)
 			--: returns()
 			local new_texts, entries, new_matched, by = {}, {}, {}, typed_in("replace")
 			--: is(new_texts, List(edit_set.EditedText)); is(entries, List(edit_set.EditEntry)); is(new_matched, List(Matched))
@@ -175,7 +175,7 @@ return function(o)
 			deletes = false
 			wrong, skipped, has_more = nil, nil, false
 			local text = typed_in("find")
-			local with, why = matching.new({ text = text, is_case = checks.case == true, is_word = checks.word == true, is_pattern = checks.pattern == true })
+			local with, why = matching.create_matcher({ text = text, is_case_sensitive = checks.case == true, is_whole_word = checks.word == true, is_regular_expression = checks.pattern == true })
 			if not with then
 				end_review()
 				wrong = text ~= "" and why or nil

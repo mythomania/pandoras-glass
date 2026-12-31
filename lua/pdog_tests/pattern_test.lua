@@ -50,7 +50,7 @@ function T.groups()
 	eq(match.start_byte, 2) eq(name.end_byte, 3) eq(number.start_byte, 4) eq(match.groups[3] == nil, true)
 	-- What a branch saved that led nowhere isn't there afterwards.
 	eq(assert((assert((pattern.new("(?:(a)b|ac)", false))).find("ac", 0))).groups[1] == nil, true)
-	eq(assert((pattern.new("hel+o wor", false))).needs, "o wor") eq(assert((pattern.new("a|b", false))).needs, nil)
+	eq(assert((pattern.new("hel+o wor", false))).required_text, "o wor") eq(assert((pattern.new("a|b", false))).required_text, nil)
 end
 
 function T.what_is_wrong()

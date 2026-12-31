@@ -69,7 +69,7 @@ local function in_one(spoken, doc, steps)
 		for k = #edit.parts, 1, -1 do
 			local one = edit.parts[k]
 			if not one then break end
-			local length, from, to = pieces.length(content), one.pos, one.pos + #one.removed
+			local length, from, to = content.byte_count, one.pos, one.pos + #one.removed
 			local by = #one.inserted - #one.removed
 			-- `done` has the last place first.
 			local after, before, first, last, off = {}, {}, nil, nil, 0
@@ -92,15 +92,15 @@ local function in_one(spoken, doc, steps)
 			end
 			done[#done + 1] = new
 			for _, each in ipairs(before) do done[#done + 1] = each end
-			content = pieces.replaced(content, from, to, one.inserted)
+			content = pieces.replace_text_range(content, from, to, one.inserted)
 		end
 		local a, b = edit.parts[1], edit.parts[#edit.parts]
 		if a and b then
-			local by = pieces.length(content) - pieces.length(now.content)
+			local by = content.byte_count - now.content.byte_count
 			now = spoken.read(content, { doc = now, from = a.pos, to = b.pos + #b.removed, by = by }, nil)
 		end
 	end
-	local out, length = {}, pieces.length(now.content) --: is(out, List(Part))
+	local out, length = {}, now.content.byte_count --: is(out, List(Part))
 	for i = #done, 1, -1 do
 		local one = done[i]
 		if one then out[#out + 1] = { pos = one.old_from, removed = doc.get_text_range(one.old_from, one.old_to), inserted = now.get_text_range(length - one.from, length - one.to) } end

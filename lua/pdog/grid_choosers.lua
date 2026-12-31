@@ -112,7 +112,7 @@ function M.new(grid, around)
 	local function starts_over()
 		typed = nil
 		if contains:text() == "" then return end
-		contains.edited_text:start_over("")
+		contains.edited_text:reset_text("")
 		contains:touched()
 	end
 	-- The condition that the values ticked in a column are in: one value, or any of several.

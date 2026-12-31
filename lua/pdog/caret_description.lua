@@ -29,14 +29,14 @@ return function(around, field)
 	local function line_of(at)
 		--: is(at, Number)
 		--: returns(Number)
-		return (pieces.measure_before(content, at, pieces.lines)[1] or 0) + 1
+		return (pieces.get_measured_values_before(content, at, pieces.line_and_utf16_measure)[1] or 0) + 1
 	end
 	local count = #on.selected
 	if letters == 0 then
 		if not field:can_change() then return nil, false end
 		if count > 1 then return count .. " carets", stays end
 		local line = line_of(on.caret)
-		local start = pieces.line_start(content, line)
+		local start = pieces.get_line_start(content, line)
 		return on.caret - start <= MOST and ("Line %d, column %d"):format(line, texts.utf8_byte_count(pieces.get_text_range(content, start, on.caret)) + 1) or ("Line %d"):format(line), stays
 	end
 	local out = {} --: is(out, List(String))

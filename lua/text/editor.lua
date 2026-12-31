@@ -84,7 +84,7 @@ local utf8 = require("unicode.utf8")
 local M = {}
 
 local floor, max, min = math.floor, math.max, math.min
-local one_line = edits.one_line
+local one_line = edits.collapse_line_breaks
 
 -- About how many bytes of text around the caret the input method is given.
 local SURROUNDING = 4000
@@ -117,7 +117,7 @@ local SURROUNDING = 4000
 local function boundary_before(s, i)
 	--: is(s, pieces.PieceTree)
 	--: returns(Number)
-	i = max(0, min(i, s.bytes))
+	i = max(0, min(i, s.byte_count))
 	while i > 0 and pieces.get_text_range(s, i, i + 1):find("^[\128-\191]") do i = i - 1 end
 	return i
 end
@@ -125,7 +125,7 @@ end
 local function boundary_after(s, i)
 	--: is(s, pieces.PieceTree)
 	--: returns(Number)
-	i = max(0, min(i, s.bytes))
+	i = max(0, min(i, s.byte_count))
 	while pieces.get_text_range(s, i, i + 1):find("^[\128-\191]") do i = i + 1 end
 	return i
 end
@@ -285,10 +285,10 @@ function M.new(on, style)
 	local found, words_selected = nil, nil --: is(found, Optional(SearchMatchProvider)); is(words_selected, Optional(List(edits.Selection)))
 	local self = setmetatable({ unit = "    ", unit_of = unit_of, help = help, search_match_provider = found, tokens = nil, words_selected = words_selected, wants_sight = false, edited_text = on, folding = folding, comparison = comparison, differs = differs, removed = removed, compared = compared, is_beside = false, base_by = 0, base_edge = 0, base_chosen = base_chosen, tail = 0, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, virtualized_layout = parts, width = nil, preedit = nil, pressed = nil, pointed_fold = nil }, Editor)
 	--: is(self.pointed_fold, Optional(Number)); is(self.tokens, Optional(Tokens))
-	on.shown = {
-		before = function() self:drop_preedit() end,
-		replaced = function(from, to, s) self.tl:replace(from, to, s) end,
-		shares = function(content) if parts then parts.content = content end end,
+	on.view = {
+		on_before_change = function() self:drop_preedit() end,
+		on_text_replaced = function(from, to, s) self.tl:replace(from, to, s) end,
+		on_content_shared = function(content) if parts then parts.content = content end end,
 	}
 	self:follow_marks()
 	return self
@@ -432,11 +432,11 @@ function Editor:show_folds(parts)
 	--: returns()
 	local folding = self.folding
 	if not folding then return end
-	folding:follow_carets()
-	if self.compared == folding.stamp then return end
-	self.compared = folding.stamp
+	folding:open_folds_at_selections()
+	if self.compared == folding.revision then return end
+	self.compared = folding.revision
 	local rows = {} --: is(rows, List(long.Row))
-	for i, one in ipairs(folding:folds()) do rows[i] = { start_byte = one.start_byte, to = one.end_byte, height = 0, name = ("fold %d %d"):format(one.lines, one.start_byte) } end
+	for i, one in ipairs(folding:list_outermost_folds()) do rows[i] = { start_byte = one.start_byte, to = one.end_byte, height = 0, name = ("fold %d %d"):format(one.hidden_line_count, one.start_byte) } end
 	parts:set_rows(rows)
 end
 
@@ -496,7 +496,7 @@ function Editor:set_pointer_position(x, y)
 	local at = x and y and not self:is_in_base(x) and fold_at(self, x, y) or nil
 	local is_new, folding = at ~= self.pointed_fold, self.folding
 	self.pointed_fold = at
-	return is_new, at and folding and folding:hidden(at) or nil
+	return is_new, at and folding and folding:get_fold_below(at) or nil
 end
 
 function Editor:foldable(first, last)
@@ -504,8 +504,8 @@ function Editor:foldable(first, last)
 	--: returns(Optional(Number), Optional(Number))
 	local folding, at, lines = self.folding, self.pointed_fold, self.layout.lines
 	local final = lines[last]
-	if not folding or not at or not final or folding:hidden(at) or not folding:can_fold(at) then return nil, nil end
-	local reach, top, bottom = folding:reach(at, final.start), nil, 0 --: is(top, Optional(Number))
+	if not folding or not at or not final or folding:get_fold_below(at) or not folding:can_fold(at) then return nil, nil end
+	local reach, top, bottom = folding:get_foldable_range(at, final.start), nil, 0 --: is(top, Optional(Number))
 	if not reach then return nil, nil end
 	for i = first, last do
 		local line = lines[i]
@@ -546,7 +546,7 @@ local FOLD = 1.5
 local function name_of(region)
 	--: is(region, difference.Region)
 	--: returns(String)
-	return ("%d %d"):format(region.from_before, region.before_end_byte)
+	return ("%d %d"):format(region.before_start_byte, region.before_end_byte)
 end
 
 -- By how much the removed lines of a region are higher than those that replaced them.
@@ -555,7 +555,7 @@ local function gap_of(self, parts, region)
 	--: returns(Number)
 	local sub = self.removed[name_of(region)]
 	if not sub then return 0 end
-	local from, to = region.from_after, region.after_end_byte
+	local from, to = region.after_start_byte, region.after_end_byte
 	local added = to > from and parts:y_at(to) - parts:y_at(from) or 0
 	-- At the end of a text without a line break nothing stands above.
 	if to > from and not self:is_open_end(to) then added = added - parts:above(to) end
@@ -567,7 +567,7 @@ function Editor:is_open_end(at)
 	--: is(at, Number)
 	--: returns(Boolean)
 	local content = self.edited_text.content
-	return at > 0 and at == content.bytes and not pieces.get_text_range(content, at - 1, at):find("[\r\n]")
+	return at > 0 and at == content.byte_count and not pieces.get_text_range(content, at - 1, at):find("[\r\n]")
 end
 
 -- Whether the base is shown beside the text, rather than what was removed between its lines. by: how far left of the text it is; edge: how far left of the text its column ends.
@@ -602,13 +602,13 @@ local function base_at(self, x, y, unit)
 	local tl, inner_y, shift = parts, y, 0
 	local block = self:removed_between(y, y + 0.01)[1]
 	if block then
-		tl, inner_y, shift = block.sub, y - block.y, block.region.from_before
+		tl, inner_y, shift = block.sub, y - block.y, block.region.before_start_byte
 	else
 		local line = parts:line_at_y(y)
 		local index = comparison:get_first_region_index(line.start)
 		local one = comparison.regions[index]
 		-- Beside added lines there is nothing in the base.
-		if one and one.from_after <= line.start and one.after_end_byte > line.start then return one.before_end_byte, one.before_end_byte, one.before_end_byte end
+		if one and one.after_start_byte <= line.start and one.after_end_byte > line.start then return one.before_end_byte, one.before_end_byte, one.before_end_byte end
 		if one and one.after_end_byte == line.start then index = index + 1 end
 		shift = shift_of(comparison.regions[index - 1])
 	end
@@ -627,7 +627,7 @@ local function press_base(self, x, y, unit, extend)
 	on:select(on.caret, on.caret)
 	local _, from, to = base_at(self, x + self.base_by, y, unit)
 	if extend and before then from, to = min(before.from, from), max(before.to, to) end
-	local chosen = { from = from, to = to, first = from, last = to, unit = unit, selected = on.selected, stamp = comparison.stamp } --: is(chosen, BaseChosen)
+	local chosen = { from = from, to = to, first = from, last = to, unit = unit, selected = on.selected, stamp = comparison.revision } --: is(chosen, BaseChosen)
 	self.base_chosen = chosen
 end
 
@@ -635,7 +635,7 @@ end
 function Editor:chosen_in_base()
 	--: returns(Optional(BaseChosen))
 	local chosen, comparison = self.base_chosen, self.comparison
-	if chosen and comparison and chosen.selected == self.edited_text.selected and chosen.stamp == comparison.stamp then return chosen end
+	if chosen and comparison and chosen.selected == self.edited_text.selected and chosen.stamp == comparison.revision then return chosen end
 	return nil
 end
 
@@ -653,35 +653,35 @@ function Editor:set_rows(parts)
 	--: is(parts, long.Long)
 	--: returns()
 	local comparison, caret = self.comparison, self.edited_text.caret
-	if not comparison or self.compared == comparison.stamp and not parts:is_hidden(caret) then return end
-	self.compared = comparison.stamp
-	local rows, folds, next_fold, before = {}, comparison:folds(), 1, self.removed
+	if not comparison or self.compared == comparison.revision and not parts:is_hidden(caret) then return end
+	self.compared = comparison.revision
+	local rows, folds, next_fold, before = {}, comparison:list_unchanged_runs(), 1, self.removed
 	--: is(rows, List(long.Row))
 	local function add_folds(upto)
 		--: is(upto, Number)
 		--: returns()
 		local one = folds[next_fold]
-		while one and one.from < upto do
-			rows[#rows + 1] = { start_byte = one.from, to = one.to, height = parts.line_height * FOLD, name = ("fold %d %d"):format(one.lines, one.from) }
+		while one and one.start_byte < upto do
+			rows[#rows + 1] = { start_byte = one.start_byte, to = one.end_byte, height = parts.line_height * FOLD, name = ("fold %d %d"):format(one.hidden_line_count, one.start_byte) }
 			next_fold = next_fold + 1
 			one = folds[next_fold]
 		end
 	end
 	self.removed, self.tail = {}, 0
 	for _, one in ipairs(comparison.regions) do
-		if one.before_end_byte > one.from_before then
-			add_folds(one.from_after)
+		if one.before_end_byte > one.before_start_byte then
+			add_folds(one.after_start_byte)
 			local name = name_of(one)
-			local sub = before[name] or long.new(pieces.from_text(comparison:base_text(one)), parts.style, nil)
+			local sub = before[name] or long.new(pieces.from_text(comparison:get_base_text(one)), parts.style, nil)
 			sub:set_width(self.width)
 			self.removed[name] = sub
 			if self.is_beside then
 				local gap = gap_of(self, parts, one)
 				if self:is_open_end(one.after_end_byte) then self.tail = gap
 				elseif gap > 0 then rows[#rows + 1] = { start_byte = one.after_end_byte, to = one.after_end_byte, height = gap, name = "gap " .. name } end
-			elseif self:is_open_end(one.from_after) then self.tail = sub:height()
+			elseif self:is_open_end(one.after_start_byte) then self.tail = sub:height()
 			else
-				rows[#rows + 1] = { start_byte = one.from_after, to = one.from_after, height = sub:height(), name = name }
+				rows[#rows + 1] = { start_byte = one.after_start_byte, to = one.after_start_byte, height = sub:height(), name = name }
 			end
 		end
 	end
@@ -702,7 +702,7 @@ function Editor:regions_between(top, bottom)
 	-- What was removed right above the first line belongs to a region that ends there.
 	local index = max(1, comparison:get_first_region_index(from) - 1)
 	local one = comparison.regions[index]
-	while one and one.from_after <= to do
+	while one and one.after_start_byte <= to do
 		out[#out + 1] = one
 		index = index + 1
 		one = comparison.regions[index]
@@ -721,8 +721,8 @@ function Editor:removed_between(top, bottom)
 		local sub = self.removed[name_of(one)]
 		if sub then
 			local h = sub:height()
-			local y = parts:y_at(one.from_after)
-			if not self.is_beside or one.after_end_byte == one.from_after and not self:is_open_end(one.after_end_byte) then y = y - parts:above(one.from_after) end
+			local y = parts:y_at(one.after_start_byte)
+			if not self.is_beside or one.after_end_byte == one.after_start_byte and not self:is_open_end(one.after_end_byte) then y = y - parts:above(one.after_start_byte) end
 			if y < bottom and y + h > top and h > 0 then out[#out + 1] = { region = one, sub = sub, y = y, h = h } end
 		end
 	end
@@ -772,11 +772,11 @@ function Editor:changes(top, bottom, first, last)
 	if not start or not finish then return out end
 	local index = comparison:get_first_region_index(start.start)
 	local one = comparison.regions[index]
-	while one and one.from_after <= finish.finish do
-		if one.after_end_byte > one.from_after then
-			local _, words = comparison:words(one)
+	while one and one.after_start_byte <= finish.finish do
+		if one.after_end_byte > one.after_start_byte then
+			local _, words = comparison:get_changed_words(one)
 			for _, word in ipairs(words or {}) do
-				for _, r in ipairs(parts:selection_rects(one.from_after + word.from_byte, one.from_after + word.to_byte, first, last)) do out.added_word_rects[#out.added_word_rects + 1] = r end
+				for _, r in ipairs(parts:selection_rects(one.after_start_byte + word.from_byte, one.after_start_byte + word.to_byte, first, last)) do out.added_word_rects[#out.added_word_rects + 1] = r end
 			end
 		end
 		index = index + 1
@@ -787,7 +787,7 @@ function Editor:changes(top, bottom, first, last)
 	local function line_in(content, at)
 		--: is(content, pieces.PieceTree); is(at, Number)
 		--: returns(Number)
-		return (pieces.measure_before(content, at, pieces.lines)[1] or 0) + 1
+		return (pieces.get_measured_values_before(content, at, pieces.line_and_utf16_measure)[1] or 0) + 1
 	end
 	-- By how much the number of an unchanged line is higher in the base.
 	local function shift_after(region)
@@ -807,7 +807,7 @@ function Editor:changes(top, bottom, first, last)
 			one = comparison.regions[index]
 		end
 		if line then
-			if one and line.start >= one.from_after and one.after_end_byte > one.from_after then out.added[#out.added + 1] = { y = line.top, h = line.height }
+			if one and line.start >= one.after_start_byte and one.after_end_byte > one.after_start_byte then out.added[#out.added + 1] = { y = line.top, h = line.height }
 			elseif self.is_beside then
 				same[i] = { number = parts:line_number(line.start) + shift, base_byte_delta = bytes }
 				base_from, base_to = min(base_from, line.start + bytes), max(base_to, line.finish + bytes)
@@ -818,16 +818,16 @@ function Editor:changes(top, bottom, first, last)
 	end
 	if self.is_beside then out.unchanged_lines_by_index = same end
 	for _, block in ipairs(self:removed_between(top, bottom)) do
-		local sub, y, h, base = block.sub, block.y, block.h, block.region.from_before
+		local sub, y, h, base = block.sub, block.y, block.h, block.region.before_start_byte
 		sub:show(max(0, top - y), min(h, bottom - y))
 		local layout_lines = sub.viewport_layout.lines
 		local from, to = sub:line_at_y(max(0, top - y)).index, sub:line_at_y(min(h, bottom - y)).index
 		local words = {} --: is(words, List(layout.Rect))
 		if #layout_lines > 0 then
-			for _, word in ipairs((comparison:words(block.region)) or {}) do for _, r in ipairs(sub:selection_rects(word.from_byte, word.to_byte, from, to)) do words[#words + 1] = r end end
+			for _, word in ipairs((comparison:get_changed_words(block.region)) or {}) do for _, r in ipairs(sub:selection_rects(word.from_byte, word.to_byte, from, to)) do words[#words + 1] = r end end
 		end
 		if chosen and #layout_lines > 0 then
-			local a, b = max(0, chosen.from - base), min(sub.content.bytes, chosen.to - base)
+			local a, b = max(0, chosen.from - base), min(sub.content.byte_count, chosen.to - base)
 			if a < b then for _, r in ipairs(sub:selection_rects(a, b, from, to)) do selection[#selection + 1] = { x = r.x, y = r.y + y, w = r.w, h = r.h, line = r.line } end end
 		end
 		local above, below = layout_lines[from], layout_lines[to]
@@ -854,16 +854,16 @@ function Editor:change_marks(first, last)
 	local before, before_kind = nil, "" --: is(before, Optional(difference.Region))
 	for i = first, last do
 		local line, below = lines[i], lines[i + 1]
-		local from, to = line and line.start or 0, below and below.start or self.edited_text.content.bytes + 1
+		local from, to = line and line.start or 0, below and below.start or self.edited_text.content.byte_count + 1
 		local index = marks:get_first_region_index(from)
 		local one, kind = marks.regions[index], ""
-		if line and one and one.from_after < to then
+		if line and one and one.after_start_byte < to then
 			local next_one = marks.regions[index + 1]
-			if one.after_end_byte == one.from_after then kind = "removed" elseif one.before_end_byte == one.from_before then kind = "added" else kind = "changed" end
+			if one.after_end_byte == one.after_start_byte then kind = "removed" elseif one.before_end_byte == one.before_start_byte then kind = "added" else kind = "changed" end
 			-- Lines that are folded here have others, or something is missing beside what was added.
-			if next_one and next_one.from_after < to and next_one.after_end_byte > next_one.from_after then kind = "changed" end
+			if next_one and next_one.after_start_byte < to and next_one.after_end_byte > next_one.after_start_byte then kind = "changed" end
 			local above = out[#out]
-			if kind == "removed" then out[#out + 1] = { change_category = kind, y = one.from_after > from and line.top + line.height or line.top, h = 0 }
+			if kind == "removed" then out[#out + 1] = { change_category = kind, y = one.after_start_byte > from and line.top + line.height or line.top, h = 0 }
 			elseif above and before == one and before_kind == kind then above.h = line.top + line.height - above.y
 			else out[#out + 1] = { change_category = kind, y = line.top, h = line.height } end
 		end
@@ -981,13 +981,13 @@ function Editor:same_boxes(first, last)
 	local wanted = pieces.get_text_range(on.content, from, to)
 	if not wanted:find("%S") or wanted:find("[\r\n]") then return out end
 	local begins = max(0, start.start - 1)
-	local text = pieces.get_text_range(on.content, begins, min(on.content.bytes, finish.finish + 1))
+	local text = pieces.get_text_range(on.content, begins, min(on.content.byte_count, finish.finish + 1))
 	local function is_alone(a, b)
 		--: is(a, Number); is(b, Number)
 		--: returns(Boolean)
 		return (not is_word_byte(text:byte(a)) or not is_word_byte(text:byte(a - 1))) and (not is_word_byte(text:byte(b)) or not is_word_byte(text:byte(b + 1)))
 	end
-	local around = pieces.get_text_range(on.content, max(0, from - 1), min(on.content.bytes, to + 1))
+	local around = pieces.get_text_range(on.content, max(0, from - 1), min(on.content.byte_count, to + 1))
 	local shift = from > 0 and 1 or 0
 	local is_whole = not wanted:find("[^%w_\128-\255]") and not is_word_byte(from > 0 and around:byte(1) or nil) and not is_word_byte(around:byte(shift + #wanted + 1))
 	local at = 1
@@ -1009,7 +1009,7 @@ function Editor:guides(first, last)
 	--: is(first, Number); is(last, Number)
 	--: returns(List(layout.Rect))
 	-- What a text is indented with is decided by its beginning, so it's only looked at again after an edit.
-	if self.unit_of ~= self.edited_text.content then self.unit, self.unit_of = line_edits.indentation(self.edited_text.content) or "    ", self.edited_text.content end
+	if self.unit_of ~= self.edited_text.content then self.unit, self.unit_of = line_edits.detect_indentation_unit(self.edited_text.content) or "    ", self.edited_text.content end
 	local unit = self.unit
 	local lines, out, places, is_empty = self.layout.lines, {}, {}, {} --: is(out, List(layout.Rect)); is(places, List(List(Number))); is(is_empty, List(Boolean))
 	local spaces, before, none = unit == "\t" and 0 or #unit, nil, {} --: is(before, Optional(layout.Para)); is(none, List(Number)); is(spaces, Number)
@@ -1105,8 +1105,8 @@ function Editor:folded_problems(first, last)
 	--: is(first, Number); is(last, Number)
 	--: returns(List(FoldedProblem))
 	local out, help, folding = {}, self.help, self.folding --: is(out, List(FoldedProblem))
-	if not help or not folding or #folding.folded == 0 or self.comparison then return out end
-	local folds = folding:folds()
+	if not help or not folding or #folding.folds == 0 or self.comparison then return out end
+	local folds = folding:list_outermost_folds()
 	for _, mark in ipairs(self:fold_marks(first, last)) do
 		if not mark.is_folded then continue end
 		for _, fold in ipairs(folds) do
@@ -1135,8 +1135,8 @@ function Editor:pair(first, last)
 	--: is(out, List(layout.Rect))
 	local start, finish = lines[first], lines[last]
 	if not self.pairs or self.preedit or on.anchor ~= on.caret or not start or not finish then return out end
-	local at = brackets.find_adjacent(on.content, on.caret)
-	local other = at and brackets.partner(on.content, at, self.coloring, NEAR)
+	local at = brackets.find_adjacent_bracket(on.content, on.caret)
+	local other = at and brackets.find_partner(on.content, at, self.coloring, NEAR)
 	if not at or not other then return out end
 	for _, place in ipairs({ at, other }) do
 		if place >= start.start and place < finish.finish then
@@ -1210,7 +1210,7 @@ local function move(self, extend, to)
 		local pos, affinity = to(one)
 		all[i] = { anchor = extend and one.anchor or pos, caret = pos, affinity = affinity }
 	end
-	self.edited_text:select_several(all)
+	self.edited_text:select_ranges(all)
 end
 
 -- The same as one selection beside the others that were there when the pointer went down.
@@ -1225,7 +1225,7 @@ local function choose(self, others, anchor, caret, affinity)
 	--: is(all, List(edits.Selection))
 	for i, one in ipairs(others) do all[i] = one end
 	all[#all + 1] = { anchor = anchor, caret = caret, affinity = affinity }
-	self.edited_text:select_several(all)
+	self.edited_text:select_ranges(all)
 end
 
 function Editor:position_at(x, y)
@@ -1268,7 +1268,7 @@ function Editor:press(x, y, unit, extend, adds)
 	local comparison, hidden = self.comparison, hidden_at(self, y)
 	if comparison and hidden then
 		self.pressed = nil
-		return comparison:unfold(hidden)
+		return comparison:show_unchanged_run(hidden)
 	end
 	if self:is_in_base(x) then
 		self.pressed = nil
@@ -1293,7 +1293,7 @@ function Editor:press(x, y, unit, extend, adds)
 			if pos < min(one.anchor, one.caret) or pos > max(one.anchor, one.caret) then left[#left + 1] = one end
 		end
 		if #left > 0 and #left < #others then
-			self.edited_text:select_several(left)
+			self.edited_text:select_ranges(left)
 			self.pressed = nil
 			return
 		end
@@ -1364,9 +1364,9 @@ function Editor:move_lines(n, extend)
 	for i, one in ipairs(self.edited_text.selected) do
 		local pos, affinity, goal = self:beside(one, n)
 		if not pos then pos = n < 0 and 0 or self.edited_text:length() end
-		all[i] = { anchor = extend and one.anchor or pos, caret = pos, affinity = affinity, goal = goal }
+		all[i] = { anchor = extend and one.anchor or pos, caret = pos, affinity = affinity, preferred_x = goal }
 	end
-	self.edited_text:select_several(all)
+	self.edited_text:select_ranges(all)
 end
 
 -- The place n lines below a caret (negative: above), or nil if there is none; its affinity; and the x that it keeps.
@@ -1375,7 +1375,7 @@ function Editor:beside(one, n)
 	--: is(n, Number)
 	--: returns(Optional(Number), String, Number)
 	local tl, affinity = self.tl, one.affinity or "down"
-	local goal = one.goal or (tl:caret_rect(one.caret, affinity))
+	local goal = one.preferred_x or (tl:caret_rect(one.caret, affinity))
 	local line = tl:line_from(one.caret, affinity, n)
 	if not line then return nil, "down", goal end
 	local pos, other = tl:hit_line(line, goal)
@@ -1404,7 +1404,7 @@ function Editor:add_caret(dir)
 	--: is(dir, Number)
 	if not self.edited_text.multiline then return end
 	self:drop_preedit()
-	local all = self.edited_text:in_order()
+	local all = self.edited_text:list_selections_in_order()
 	local outer = dir < 0 and all[1] or all[#all]
 	if not outer then return end
 	local pos, affinity, goal = self:beside(outer, dir)
@@ -1412,8 +1412,8 @@ function Editor:add_caret(dir)
 	local with = {}
 	--: is(with, List(edits.Selection))
 	for i, one in ipairs(self.edited_text.selected) do with[i] = one end
-	with[#with + 1] = { anchor = pos, caret = pos, affinity = affinity, goal = goal }
-	self.edited_text:select_several(with)
+	with[#with + 1] = { anchor = pos, caret = pos, affinity = affinity, preferred_x = goal }
+	self.edited_text:select_ranges(with)
 end
 
 -- The first place at or after `from` where this text is; is_word: not within a longer word.
@@ -1441,7 +1441,7 @@ function Editor:select_same()
 		end
 	end
 	if is_new then
-		on:select_several(all)
+		on:select_ranges(all)
 		self.words_selected = on.selected
 		return true
 	end
@@ -1461,7 +1461,7 @@ function Editor:select_same()
 	end
 	if not at then return false end
 	all[#all + 1] = { anchor = at, caret = at + #text }
-	on:select_several(all)
+	on:select_ranges(all)
 	if is_word then self.words_selected = on.selected end
 	return true
 end
@@ -1482,7 +1482,7 @@ function Editor:select_all_same()
 		at = next_same(on.content, text, at + #text, is_word)
 	end
 	all[#all + 1] = { anchor = from, caret = to }
-	on:select_several(all)
+	on:select_ranges(all)
 end
 
 -- Editing ---------------------------------------------------------------------
@@ -1497,7 +1497,7 @@ function Editor:delete(direction, unit)
 	--: is(parts, List(edits.TextReplacement))
 	--: is(after, List(edits.Selection))
 	local last_to, main_at = 0, 1
-	for _, one in ipairs(on:in_order()) do
+	for _, one in ipairs(on:list_selections_in_order()) do
 		local to = unit == "word" and self.tl:move_word(one.caret, direction, "end") or self.tl:move_logical(one.caret, direction)
 		-- What two of them reach goes once.
 		local from, upto = max(last_to, min(to, one.caret)), max(to, one.caret)
@@ -1510,7 +1510,7 @@ function Editor:delete(direction, unit)
 	if #parts == 0 or not last then return end
 	table.remove(after, main_at)
 	after[#after + 1] = last
-	on:change(parts, direction < 0 and "delete_before" or "delete_after", after)
+	on:replace_ranges(parts, direction < 0 and "delete_before" or "delete_after", after)
 end
 
 -- Input methods -----------------------------------------------------------------
