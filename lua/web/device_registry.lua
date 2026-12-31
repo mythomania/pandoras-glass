@@ -149,7 +149,9 @@ end
 -- Invalidates all tokens that weren't used.
 function DeviceRegistry:revoke_invitations()
 	--: returns()
+	if next(self.invitations_by_token_hash) == nil then return end
 	self.invitations_by_token_hash = {}
+	self.changes:record_change("words")
 end
 
 M.DeviceRegistry = DeviceRegistry
