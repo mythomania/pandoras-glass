@@ -405,15 +405,15 @@ return function(o)
 				local tools, ask, draw = { crops }, around.ask_text, o.draw --: is(tools, List(way.Tool))
 				local worked, drawn = pcall(function() return values.expect_fields(around.saved_state).drawing end)
 				if not worked then drawn = nil end
-				local drawing = draw and on_picture.new({ palette = draw.palette, new_id = draw.new_id, style = style, plane = plane, origin = function()
+				local drawing = draw and on_picture.new({ palette = draw.palette, create_id = draw.new_id, get_text_style = style, plane = plane, get_origin = function()
 					local now = visible()
 					return now.x, now.y
-				end, items = function() return shapes end, edit = function(edits, text)
+				end, get_items = function() return shapes end, apply_edits = function(edits, text)
 					around.did(change_of(text, part, part, { redo_edits = edits, undo_edits = put(edits) }))
-				end, find_drag_binding_id = function(input) return around.drag_of(input, DRAGS) end, now_ms = around.now_ms, size = drawings.choose_line_width(whole.width, whole.height), show_message = around.show_message, ask = function(label, text, area, got)
+				end, find_drag_binding_id = function(input) return around.drag_of(input, DRAGS) end, now_ms = around.now_ms, initial_line_width = drawings.choose_line_width(whole.width, whole.height), show_message = around.show_message, ask_for_text = function(label, text, area, got)
 					local scale = plane:get_scale()
 					if ask then ask(label, text, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = area.w * scale, h = area.h * scale } or nil, got) end
-				end, color_dialog = around.color_dialog, pick_color = around.pick_color, copy = around.copy, read_clipboard = around.copied, saved_state = drawn }) or nil --: is(drawing, Optional(drawings.ImageDrawing))
+				end, color_dialog = around.color_dialog, pick_color = around.pick_color, write_clipboard = around.copy, read_clipboard = around.copied, saved_state = drawn }) or nil --: is(drawing, Optional(drawings.ImageDrawing))
 				for _, one in ipairs(drawing and drawing.tools or {}) do tools[#tools + 1] = one end
 				local function is_drawing()
 					--: returns(Boolean)
@@ -482,7 +482,7 @@ return function(o)
 							local of = fill(how)
 							if of then return placed.page(now.width, now.height, behind(), nil, nil, { of = of, mode = how, insets = around.get_theme("picture", around.resource).insets }) end
 						else empty() end
-						return placed.page(now.width, now.height, behind(), left_out(), drawing and (#shapes > 0 or is_drawing()) and drawing.create_overlay(now.width, now.height) or nil)
+						return placed.page(now.width, now.height, behind(), left_out(), drawing and (#shapes > 0 or is_drawing()) and drawing.create_overlay(now.width) or nil)
 					end, size = function(w, h)
 						noted:read("")
 						local now = visible()
@@ -508,7 +508,7 @@ return function(o)
 					end, unsaved = function()
 						noted:read("")
 						return is_changed() or around.is_draft
-					end, choosers = drawing and drawing.create_choosers or nil, hold = drawing and drawing.handle_held_key or nil, shape = function()
+					end, choosers = drawing and drawing.list_choosers or nil, hold = drawing and drawing.handle_held_key or nil, shape = function()
 						noted:read("")
 						local now = visible()
 						if mode() ~= "fit" then return nil end
@@ -607,7 +607,7 @@ return function(o)
 								-- With nothing selected, their keys mean the picture.
 								if now.has_selection() then
 									list[#list + 1] = { id = "copy_items", required_parameters = {}, run = function(_, context)
-										now.clipboard.copy()
+										now.clipboard.copy_selection()
 										context.finish()
 									end }
 									list[#list + 1] = { id = "cut_items", required_parameters = {}, run = function(_, context)

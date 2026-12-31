@@ -867,15 +867,14 @@ lua/draw/resampling.lua Taps: weights
 lua/draw/resampling.lua CachedTaps: memory taps
 lua/draw/shape.lua FilledShape: x y width height corner_radius corners blur path
 lua/draw/shape.lua Shape: border hole
-lua/drawings/clipboard.lua PastedItem: text link picture width_px height_px path name
-lua/drawings/clipboard.lua DrawingClipboardOptions: board paste measure copy read_clipboard show_message read_pasted_items
-lua/drawings/clipboard.lua DrawingClipboard: copy paste
-lua/drawings/drawing.lua ImageDrawing: tools serialize_state select_all clipboard
-lua/drawings/image_drawing.lua ImageDrawingOptions: plane origin items edit find_drag_binding_id new_id style now_ms size show_message palette ask color_dialog pick_color saved_state copy read_clipboard
-lua/drawings/drawing_tools.lua ReadOnlyModeCallbacks: open
-lua/drawings/drawing_tools.lua DrawingToolsOptions: color_dialog plane origin board edit find_drag_binding_id new_id measure color line_width palette ask show_message open pick_color saved_state
-lua/drawings/drawing_tools.lua DrawingTools: tools get_displayed_board draw resize choosers serialize_state paste
-lua/drawings/drawing_tools.lua ItemDraft: discriminator points
+lua/drawings/clipboard.lua PastedItem: text link width_px height_px path name
+lua/drawings/clipboard.lua DrawingClipboardOptions: get_board measure_text write_clipboard read_clipboard show_message read_pasted_items create_text_item
+lua/drawings/clipboard.lua DrawingClipboard: paste
+lua/drawings/drawing.lua ImageDrawing: tools serialize_state select_all clipboard list_choosers change_line_width_by_steps
+lua/drawings/image_drawing.lua ImageDrawingOptions: plane get_origin apply_edits find_drag_binding_id create_id now_ms initial_line_width show_message palette ask_for_text color_dialog pick_color saved_state write_clipboard read_clipboard
+lua/drawings/drawing_tools.lua DrawingToolsOptions: color_dialog plane get_origin get_board apply_edits find_drag_binding_id create_id measure_text initial_line_width palette ask_for_text show_message pick_color saved_state
+lua/drawings/drawing_tools.lua DrawingTools: tools get_displayed_board draw change_line_width_by_steps list_choosers serialize_state paste create_text_item
+lua/drawings/drawing_tools.lua ItemDraft: points
 lua/files/formats/zip_parts.lua Entry: crc
 lua/input/xkb.lua Decl: var
 lua/pdog/application_source.lua Options: id label scope tools load say
@@ -4913,7 +4912,7 @@ lua/agent_sessions/persistent_sessions.lua AgentBasics: random_bytes
 lua/draw/png_chunk.lua PngChunk: chunk_type data
 lua/draw/png_encoder.lua PngEncodingOptions: pause chunks
 lua/draw/png_row_encoder.lua PngRowEncoderOptions: width height is_gray has_alpha chunks
-lua/drawings/drawing_pixels.lua Area: x y width height
+lua/drawings/drawing_pixels.lua RenderedArea: x y width height
 lua/screens/combined_screenshot.lua PlacedScreenImage: rectangle
 lua/screens/wlr_screens.lua ManagerConnection: close heads
 lua/screens/wlr_screens.lua OutputHead: id name make model width_mm height_mm modes x y transform scale

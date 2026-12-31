@@ -1,11 +1,5 @@
--- What is drawn over something with a width and a height, such as a picture: a board (boards.board) in units of what is drawn on, whose items stay objects until they become part of it.
---
---   drawing.board(items) -> the Board. drawing.LETTERS: the letters of a text are this many times as large as the lines are wide
---   drawing.items_json(items), items_of(json); edits_json(edits), edits_of(json): to keep them. An error if it isn't one
---   drawing.of_shapes(json), of_change(json) -> items; the edits of a change, and those that undo it: what versions of the program before boards have kept
---     A shape there: id: a number. is: "pen", "rectangle", "ellipse", "arrow" or "text". points: the way of the pointer, two opposite corners, the start and the tip, or the top left corner. stroke, fill: 0xAARRGGBB; fill 0: none
---       size: the width of the lines, which lay inside of the corners. Texts don't say how large they are: measure(text, size of the letters) -> width, height
---   drawing.size_for(w, h) -> the width of lines that suits something of this size: one of drawing.SIZES, which are offered
+-- What is drawn over something with a width and a height, such as an image: a board (boards.board) in units of what is drawn on, whose
+-- items stay objects until they become part of it.
 local boards = require("boards.board")
 local board_codec = require("boards.board_codec")
 local codec = require("web.codec")
@@ -25,15 +19,42 @@ local abs, max, min = math.abs, math.max, math.min
 --: local Json = json.Json
 --: local Item = boards.Item
 --: local Edit = boards.Edit
--- What the tools for drawing are for whoever has something to draw on (drawings.image_drawing).
---: DrawingTool = { yields_escape = Optional(Boolean), press = Optional(Function({ String }, { Boolean })), is_active_after_undo = Optional(Boolean), id = String, usage_hint = String, activate = Function({}, {}), finish = Function({}, {}), cancel_current_operation = Function({}, { Boolean }) }
+-- id: that of the action that selects the tool. usage_hint: instructions for the user.
+-- press(key): returns whether the tool used the key, before it means anything else in the window.
+-- is_active_after_undo: undo doesn't end the tool, because each use of it is one step.
+-- yields_escape: Escape only ends the tool if nothing in the view has a use for that key.
+-- finish(): ends the tool and keeps the changes.
+-- cancel_current_operation(): returns whether there was one. Earlier changes are kept.
+--: DrawingTool = {
+--:   id = String, usage_hint = String, is_active_after_undo = Optional(Boolean), yields_escape = Optional(Boolean),
+--:   press = Optional(Function({ String }, { Boolean })), activate = Function({}, {}), finish = Function({}, {}),
+--:   cancel_current_operation = Function({}, { Boolean }),
+--: }
+-- (label, text, area, callback): asks the user to edit the text. area: where the text is going to be, in units of the plane; nil: nowhere.
 --: TextPrompt = Function({ String, String, Optional(zoomable_plane.Area), Function({ String }, {}) }, {})
---: ImageDrawing = { change_line_width_by_steps = Function({ Number }, {}), tools = List(DrawingTool), create_overlay = Function({ Number, Number }, { zoomable_plane.PlaneOverlay }), create_choosers = Function({}, { List(chooser.Chooser) }), serialize_state = Function({}, { Json }), is_tool_active = Function({}, { Boolean }), list_item_bounds = Function({}, { List(zoomable_plane.Area) }), is_selection_tool_active = Function({}, { Boolean }), has_selection = Function({}, { Boolean }), select_all = Function({}, {}), duplicate_selection = Function({}, {}), clipboard = clipboard.DrawingClipboard, handle_held_key = Function({ String, Boolean, Optional(String) }, { Boolean }) }
+-- change_line_width_by_steps(step_count): takes a wider one of LINE_WIDTHS, or a thinner one if step_count is negative.
+-- create_overlay(width): what is seen over a plane of this width.
+-- list_choosers(): for the colors and the line width of what is selected, and of what is drawn next.
+-- serialize_state(): the settings of the tools, for ImageDrawingOptions.saved_state.
+-- list_item_bounds(): in units of the plane, including the width of the lines.
+-- handle_held_key(id, is_down, input): is called when a key that may be held for a drag goes down or up. Returns whether it was used.
+--: ImageDrawing = {
+--:   tools = List(DrawingTool), clipboard = clipboard.DrawingClipboard,
+--:   create_overlay = Function({ Number }, { zoomable_plane.PlaneOverlay }),
+--:   list_choosers = Function({}, { List(chooser.Chooser) }), change_line_width_by_steps = Function({ Number }, {}),
+--:   serialize_state = Function({}, { Json }),
+--:   is_tool_active = Function({}, { Boolean }), is_selection_tool_active = Function({}, { Boolean }),
+--:   has_selection = Function({}, { Boolean }), select_all = Function({}, {}), duplicate_selection = Function({}, {}),
+--:   list_item_bounds = Function({}, { List(zoomable_plane.Area) }),
+--:   handle_held_key = Function({ String, Boolean, Optional(String) }, { Boolean }),
+--: }
+-- (text, text_size) -> width, height.
 --: TextMeasurer = Function({ String, Number }, { Number, Number })
 --: ReversibleEdits = { redo_edits = List(Edit), undo_edits = List(Edit) }
 
+-- The font size of a text, relative to the line width that is chosen for it.
 M.TEXT_SIZE_PER_LINE_WIDTH = 6
--- The widths that are offered, in units of what is drawn on.
+-- The widths that the user can choose, in units of the board.
 local LINE_WIDTHS = { 1, 2, 4, 8, 16, 32, 64 } --: is(LINE_WIDTHS, List(Number))
 M.LINE_WIDTHS = LINE_WIDTHS
 
@@ -82,7 +103,13 @@ function M.parse_edits(value)
 	return edits
 end
 
--- Before boards ------------------------------------------------------------------------------------------------
+-- The format from before boards ---------------------------------------------------------------------------------
+
+-- Reads a shape as earlier versions of the program saved it. Its fields:
+--   id: a number. is: "pen", "rectangle", "ellipse", "arrow" or "text". text: that of a text.
+--   points: x1, y1, x2, y2, ...: the way of the pointer, two opposite corners, the start and the tip, or the top left corner.
+--   stroke, fill: 0xAARRGGBB. A fill without alpha means none.
+--   size: the line width. Lines lay inside of the corners. The font size of a text is TEXT_SIZE_PER_LINE_WIDTH times as large.
 
 local function item_from_legacy_shape(value, measure)
 	--: is(value, Optional(Json)); is(measure, TextMeasurer)
@@ -100,7 +127,7 @@ local function item_from_legacy_shape(value, measure)
 	if shape_kind == "pen" then content = { discriminator = "stroke", relative_points = relative_points, is_free = false }
 	elseif shape_kind == "rectangle" or shape_kind == "ellipse" then
 		local width, height = abs(start.x - stop.x), abs(start.y - stop.y)
-		-- Now the middle of the line is on the edge.
+		-- In a board, the middle of the line is on the edge.
 		local inset = min(line_width, width, height) / 2
 		rectangle = { x = min(start.x, stop.x) + inset, y = min(start.y, stop.y) + inset, width = max(0, width - 2 * inset), height = max(0, height - 2 * inset), turned_radians = 0 }
 		content = { discriminator = "shape", shape = shape_kind == "ellipse" and "ellipse" or "rectangle", text = nil }
@@ -126,6 +153,7 @@ function M.parse_legacy_shapes(value, measure)
 	return items
 end
 
+-- Reads the edits of a saved change: `from` and `to` are the shapes before and after it.
 function M.parse_legacy_change(value, measure)
 	--: is(value, Optional(Json)); is(measure, TextMeasurer)
 	--: returns(ReversibleEdits)
@@ -138,7 +166,7 @@ function M.parse_legacy_change(value, measure)
 			local item = item_from_legacy_shape(json_validation.expect_fields(shape).shape, measure)
 			old_items_by_id[item.id] = item
 		end
-		-- What was only changed keeps its place in the order.
+		-- What was only changed keeps its place in the stacking order.
 		for _, shape in ipairs(json_validation.expect_items(new_shapes)) do
 			local item = item_from_legacy_shape(json_validation.expect_fields(shape).shape, measure)
 			if old_items_by_id[item.id] then
@@ -154,6 +182,7 @@ function M.parse_legacy_change(value, measure)
 	return { redo_edits = create_edits(fields.from, fields.to), undo_edits = create_edits(fields.to, fields.from) }
 end
 
+-- Returns the one of LINE_WIDTHS that suits something of this size.
 function M.choose_line_width(width, height)
 	--: is(width, Number); is(height, Number)
 	--: returns(Number)

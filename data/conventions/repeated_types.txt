@@ -167,7 +167,6 @@ lua/draw/raster.lua: Surface Segment
 lua/draw/resampled_image.lua: Cell Grid
 lua/draw/resampling.lua: Kernel
 lua/draw/shape.lua: Shape
-lua/drawings/drawing_pixels.lua: Area
 lua/pdog/application_source.lua: Options
 lua/pdog/window_layout.lua: Layout
 lua/pdog/sorted_filtered_list.lua: Value Arranged

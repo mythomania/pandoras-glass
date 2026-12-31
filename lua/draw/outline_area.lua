@@ -148,8 +148,8 @@ local function accumulate_cubic_curve(accumulation, width, height, x0, y0, x1, y
 		accumulate_line_segment(accumulation, width, height, x0, y0, x3, y3)
 		return
 	end
-	-- Uniform steps keep the chord error of a cubic curve within 3/4 of its largest second difference over chord_count squared. This limits it to
-	-- the same error as in accumulate_quadratic_curve.
+	-- Uniform steps keep the chord error of a cubic curve within 3/4 of its largest second difference over chord_count squared. This limits
+	-- it to the same error as in accumulate_quadratic_curve.
 	local chord_count = 1 + floor(sqrt(sqrt(27 * squared_deviation)))
 	local previous_x, previous_y = x0, y0
 	for index = 1, chord_count do

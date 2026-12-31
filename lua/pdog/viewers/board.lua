@@ -305,7 +305,7 @@ function M.new(o)
 			local key = around.key("edit")
 			around.show_message("View only. " .. (key and "Press " .. key .. " to edit." or "Choose “" .. around.label("edit") .. "” to edit."))
 		end
-		local viewing = { on_edit_refused = refused, open = function(item)
+		local viewing = { on_edit_refused = refused, handle_open = function(item)
 			--: is(item, Optional(Item))
 			if item and painting.address(item) then
 				open_address(item)
@@ -315,20 +315,20 @@ function M.new(o)
 			if not press or not press("text:double") then refused() end
 			return false
 		end } --: is(viewing, drawing_tools.ReadOnlyModeCallbacks)
-		local all = drawing_tools.new({ read_only_mode_callbacks = viewing, plane = plane, new_id = o.opener.new_id, board = function() return board end, origin = function()
+		local all = drawing_tools.new({ read_only_mode_callbacks = viewing, plane = plane, create_id = o.opener.new_id, get_board = function() return board end, get_origin = function()
 			local now = frame
 			if not now then return 0, 0 end
 			return now.x, now.y
-		end, edit = edit, on_displayed_board_changed = changed, find_drag_binding_id = function(input) return around.drag_of(input, DRAGS) end, open = open_address, enabled_tool_ids = TOOLS[format], is_selection_tool_default = true,
-			measure = function(words, size) return painter.measure(words, size) end, color = INK, line_width = LINE, text_size_per_line_width = LETTERS, has_freehand_strokes = true, palette = o.opener.palette, show_message = around.show_message, color_dialog = around.color_dialog, pick_color = around.pick_color, saved_state = before.drawing, ask = function(label, words, area, got)
+		end, apply_edits = edit, on_displayed_board_changed = changed, find_drag_binding_id = function(input) return around.drag_of(input, DRAGS) end, open_item = open_address, enabled_tool_ids = TOOLS[format], is_selection_tool_default = true,
+			measure_text = function(words, size) return painter.measure(words, size) end, initial_color = INK, initial_line_width = LINE, text_size_per_line_width = LETTERS, has_freehand_strokes = true, palette = o.opener.palette, show_message = around.show_message, color_dialog = around.color_dialog, pick_color = around.pick_color, saved_state = before.drawing, ask_for_text = function(label, words, area, got)
 				local ask, scale = around.ask_text, plane:get_scale()
 				if ask then ask(label, words, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = max(120, area.w * scale), h = max(24, area.h * scale) } or nil, got) end
 			end })
 		local hands, tools = all.selection_tool, {} --: is(tools, List(way.Tool))
 		-- The part of the board that was drawn last.
 		local seen_last = nil --: is(seen_last, Optional(painting.Box))
-		local clipboard = clipboards.new({ board = function() return board end, get_visible_box = function() return seen_last end, copy_selected_items = hands.lift, remove_selection = hands.remove, paste = all.paste, text_item = all.create_text_item,
-			measure = function(words, size) return painter.measure(words, size) end, copy = around.copy, read_clipboard = around.copied, show_message = around.show_message, read_pasted_items = o.opener.read_pasted_items, find_board_address = there.path_on })
+		local clipboard = clipboards.new({ get_board = function() return board end, get_visible_box = function() return seen_last end, copy_selected_items = hands.lift, remove_selection = hands.remove, paste_board = all.paste, create_text_item = all.create_text_item,
+			measure_text = function(words, size) return painter.measure(words, size) end, write_clipboard = around.copy, read_clipboard = around.copied, show_message = around.show_message, read_pasted_items = o.opener.read_pasted_items, find_board_address = there.path_on })
 		for _, one in ipairs(all.tools) do
 			local press = one.press
 			-- A key that a file on the board has no use for isn't the tool's either: it would delete, move or unselect the file's item. Escape leaves the file, as it does while no tool is in use (cancel).
@@ -526,7 +526,7 @@ function M.new(o)
 				local own = other()
 				local of = own and own.choosers
 				if own then return of and of() or {} end
-				return all.choosers()
+				return all.list_choosers()
 			end, history = { can = function(is_back)
 				local own = text
 				local history = own and own.history
@@ -574,7 +574,7 @@ function M.new(o)
 				out[#out + 1] = action("select_all_items", outside(hands.choose_all))
 				-- With nothing selected, their keys mean the file, as in any window.
 				if only[1] then
-					out[#out + 1] = action("copy_items", outside(function() clipboard.copy() end))
+					out[#out + 1] = action("copy_items", outside(function() clipboard.copy_selection() end))
 				end
 				if only[1] then changing("cut_items", function() clipboard.cut_selection() end) end
 				changing("paste_items", clipboard.paste)

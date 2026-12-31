@@ -92,7 +92,7 @@ return function(o)
 		local function add(name, text, picture, wide, high)
 			--: is(name, String); is(text, Optional(String)); is(picture, Optional(String)); is(wide, Number); is(high, Number)
 			--: returns()
-			out[#out + 1] = { text = text, link = nil, picture = picture, width_px = wide, height_px = high, path = nil, name = name }
+			out[#out + 1] = { text = text, link = nil, image_data_url = picture, width_px = wide, height_px = high, path = nil, name = name }
 		end
 		local function go(i)
 			--: is(i, Number)

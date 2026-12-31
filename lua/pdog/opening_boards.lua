@@ -178,7 +178,7 @@ function M.new(o)
 					local function add(text, link, picture, wide, high)
 						--: is(text, Optional(String)); is(link, Optional(String)); is(picture, Optional(String)); is(wide, Number); is(high, Number)
 						--: returns()
-						out[#out + 1] = { text = text, link = link, picture = picture, width_px = wide, height_px = high, path = path, name = name }
+						out[#out + 1] = { text = text, link = link, image_data_url = picture, width_px = wide, height_px = high, path = path, name = name }
 						go(i + 1)
 					end
 					if path and embeds and o.kind(path) == "file" then
@@ -222,7 +222,7 @@ function M.new(o)
 				end
 				things.find(at, function(found)
 					local called = found.name ~= "" and found.name or at
-					out[#out + 1] = { text = called, link = links.link_from_resource_address(at), picture = nil, width_px = 0, height_px = 0, path = nil, name = called }
+					out[#out + 1] = { text = called, link = links.link_from_resource_address(at), image_data_url = nil, width_px = 0, height_px = 0, path = nil, name = called }
 					name(i + 1)
 				end)
 			end
