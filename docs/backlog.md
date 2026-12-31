@@ -392,6 +392,19 @@ might as well think carefully about it".
 - **Profiler traces** of the tools that people actually use: "profiler traces for various formats", "browsers, qml, gdb, tools people actually use, etc", where gdb
   stood for C. Formats to look at first, the assistant's list, not checked: Chrome's performance traces and `.cpuprofile`, Firefox Profiler, `qmlprofiler`, pprof, and
   for C `perf`, Callgrind and heaptrack.
+- **Help pages for the entire OS in one place:** "help page(s) for ur entire os", "it's already enough just to unify help pages". Man pages, `--help`, programs' own help.
+  After things and their properties (above, "Next"), as docs belong to a thing: asked what a page is about, "x is a thing". Two steps: "one is unified 'well the docs
+  for x is here' the other is in theory for e.g. converting into a graph of things, following links etc". The first is already a link from a page to its thing, so the
+  second only adds links.
+  - **There before they're needed:** many docs aren't on the computer, and "ideally we'd have a way to acquire them ahead of time lest our beloathed flaky internet stem
+    the ability to gain knowledge". The assistant's: the app knows what is installed and in which version; a copy says when it's from. Open: whether docs are fetched by
+    themselves when something is installed.
+  - **Sources,** the assistant's: collections made for offline use, such as those of Zeal and Kiwix (not checked), and those behind cht.sh, whose `--standalone-install`
+    (the user's pointer) fetches them to `~/.cheat.sh/upstream`. Its docs say that some answers need the internet even then.
+- **Searching functions by type,** as Hoogle does: "pdog hoogle when". For our own Lua, "*for now*". The name counts too ("name still helps tho"), with "aliases/fuzzy search
+  esp. based on declared aliases/synonyms of the words in the name". The assistant's: synonyms are declared once for each word, not for each function; docs/vocabulary.md is
+  a start, but not each word that a term replaces is a synonym; matches through a synonym come below those with the word itself; checking names could use the same list.
+  Needs the declared types that the cleanup adds.
 
 ## LuaJIT
 
