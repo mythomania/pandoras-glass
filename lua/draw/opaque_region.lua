@@ -1,9 +1,9 @@
 -- Finds where a drawn image is visible, for a window that lets the pointer through elsewhere.
+local display_lists = require("draw.display_list")
 local memories = require("bind.memory")
-local popups = require("window.popup")
 local raster = require("draw.raster")
 
---: local Rect = popups.Rect
+--: local Rect = display_lists.LogicalRect
 --: local Bytes = memories.Bytes
 -- What find_input_rectangles needs of a surface. The pixels are premultiplied 0xAARRGGBB.
 --: PixelBuffer = { pixels = memories.UInt32s, width = Number, height = Number, stride = Number, memory = memories.Memory }
@@ -63,9 +63,9 @@ local function find_grid_rectangles(is_visible, width, height, grid_size, max_re
 			-- A rectangle of the row above that has the same left and right edge is extended.
 			local edges = left * 65536 + right
 			local rectangle = previous_row_by_edges[edges]
-			if rectangle then rectangle.h = bottom - rectangle.y else
+			if rectangle then rectangle.height = bottom - rectangle.y else
 				if #rectangles == max_rectangles then return nil end
-				local new_rectangle = { x = left, y = top, w = right - left, h = bottom - top } --: is(new_rectangle, Rect)
+				local new_rectangle = { x = left, y = top, width = right - left, height = bottom - top } --: is(new_rectangle, Rect)
 				rectangle, rectangles[#rectangles + 1] = new_rectangle, new_rectangle
 			end
 			row_by_edges[edges] = rectangle

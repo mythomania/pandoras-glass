@@ -53,7 +53,7 @@ local number, text_value, items = value.number, value.text, value.items
 --: InputMethodCallbacks = { on_update = Function({ InputMethodUpdate }, {}), on_key_forwarded = Function({ Number, Number, Boolean }, {}) }
 
 -- scale: Device pixels per logical pixel.
---: ScaledTextInputState = { text = String, cursor_byte = Number, anchor_byte = Number, caret_rect = display.LogicalRect, multiline = Optional(Boolean), purpose = Optional(String), scale = Number }
+--: ScaledTextInputState = { text = String, cursor_byte = Number, anchor_byte = Number, caret_rect = display.LogicalRect, multiline = Optional(Boolean), purpose = Optional(OneOf("normal", "password")), scale = Number }
 --: extends(ScaledTextInputState, text_inputs.TextInputState)
 --: InputMethodKeyEvent = { keysym = Number, keycode = Number, real_modifier_mask = Number, is_release = Boolean, time_ms = Number, is_repeat = Boolean }
 -- A key given and not delivered yet. deadline: until when it waits for an

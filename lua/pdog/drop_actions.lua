@@ -52,13 +52,13 @@ function M.new(o)
 		local holds = o.holds
 		if holds and holds(folder.address) then return "put" end
 		local trashes = o.trashes
-		if trashes and trashes(folder.address) then return (given.types[handed.OWN] or given.types[FILES]) and "trash" or nil end
-		local is_own, wanted = given.types[handed.OWN] == true, asked(given)
-		if wanted == "link" and not (o.can_link and (is_own or given.types[FILES])) then wanted = nil end
+		if trashes and trashes(folder.address) then return (given.media_types[handed.OWN] or given.media_types[FILES]) and "trash" or nil end
+		local is_own, wanted = given.media_types[handed.OWN] == true, asked(given)
+		if wanted == "link" and not (o.can_link and (is_own or given.media_types[FILES])) then wanted = nil end
 		if is_own then return not can_move_own and "copy" or wanted or usual end
 		-- Only files are moved, and only if the other program allows it: a text would be lost if saving it failed.
 		local can_move = given.is_move_allowed
-		if wanted == "move" and not (given.types[FILES] and can_move and can_move()) then wanted = nil end
+		if wanted == "move" and not (given.media_types[FILES] and can_move and can_move()) then wanted = nil end
 		return wanted or "copy"
 	end
 
@@ -75,9 +75,9 @@ function M.new(o)
 	end, verb = verb, text = function(given, folder)
 		local does = verb(given, folder)
 		if not folder or not does then return "" end
-		if does == "put" then return given.types[ON_SHELF] and "" or "Put on shelf" end
+		if does == "put" then return given.media_types[ON_SHELF] and "" or "Put on shelf" end
 		if does == "trash" then return "Move to trash" end
-		if does == "move" and given.types[handed.OWN] and from and from == thing.strip_version(folder.address) then return "" end
+		if does == "move" and given.media_types[handed.OWN] and from and from == thing.strip_version(folder.address) then return "" end
 		return (SAID[does] or "") .. " “" .. folder.name .. "”"
 	end }
 end

@@ -7,7 +7,7 @@
 --       its popups, relative to the window in logical pixels; nil for any other
 --     emit(event): receives the window's ime events
 --   text_input:set(state): the focused text field, or nil. state: as for the
---     window's set_text_input, but with caret_rect in logical pixels relative to the
+--     window's set_focused_text_field, but with caret_rect in logical pixels relative to the
 --     window's top left corner.
 local libc = require("c.libc")
 local input_methods = require("input.input_method")

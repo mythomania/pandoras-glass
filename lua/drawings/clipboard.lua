@@ -164,8 +164,8 @@ function M.new(options)
 		local board_text, plain_text = board_copying.write(source), board_copying.text_from_board(source)
 		local text_source = plain_text and data_exchange.create_text_source(plain_text) or nil
 		local types = { board_copying.TYPE } --: is(types, List(String))
-		for _, mime_type in ipairs(text_source and text_source.types or {}) do types[#types + 1] = mime_type end
-		options.write_clipboard({ types = types, provide_data = function(mime_type, callback)
+		for _, mime_type in ipairs(text_source and text_source.media_types or {}) do types[#types + 1] = mime_type end
+		options.write_clipboard({ media_types = types, provide_data = function(mime_type, callback)
 			if mime_type == board_copying.TYPE then callback(board_text) elseif text_source then text_source.provide_data(mime_type, callback) else callback(nil) end
 		end })
 		return true
@@ -191,14 +191,14 @@ function M.new(options)
 		options.read_clipboard(function(data_offer)
 			local board, read_pasted_items = options.get_board(), options.read_pasted_items
 			if not data_offer or not board then return options.show_message(NOTHING_TO_PASTE) end
-			if data_offer.types[board_copying.TYPE] then
+			if data_offer.media_types[board_copying.TYPE] then
 				return data_offer.read(board_copying.TYPE, function(text)
 					local source = text and board_copying.read(text)
 					if source then paste_board(source, 0, nil) else options.show_message(NOTHING_TO_PASTE) end
 				end)
 			end
 			if read_pasted_items then return read_pasted_items(data_offer, boards.supports_feature(board, "picture"), paste_items) end
-			if not data_exchange.find_text_type(data_offer.types) then return options.show_message(NOT_SUPPORTED) end
+			if not data_exchange.find_text_type(data_offer.media_types) then return options.show_message(NOT_SUPPORTED) end
 			data_exchange.read_text(data_offer, function(text) paste_items({ { text = text, link = nil, image_data_url = nil, width_px = 0, height_px = 0, path = nil, name = "" } }, nil) end)
 		end)
 	end }

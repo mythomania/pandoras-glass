@@ -336,7 +336,7 @@ end
 -- Draws and presents a frame of win, which must be ready for one.
 function M.draw(win)
 	assert(win:can_draw_frame(), "a frame can be drawn")
-	win:present_frame(list.new(), { { 0, 0, win.w, win.h } })
+	win:present_frame(list.new(), { { 0, 0, win.device_width, win.device_height } })
 end
 
 -- The first event of type among events, or nil.

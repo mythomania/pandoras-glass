@@ -97,7 +97,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 -- The size that the compositor requests in the next configure.
 --: Pending = { w = Number, h = Number, constrained = Boolean, maximized = Boolean }
 -- Scrolling since the last wl_pointer frame, in logical pixels.
---: Scrolling = { any = Boolean, x = Number, y = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean), time = Optional(Number) }
+--: Scrolling = { any = Boolean, x = Number, y = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(windows.ScrollSource), stop_x = Optional(Boolean), stop_y = Optional(Boolean), time = Optional(Number) }
 --: Size = { w = Number, h = Number }
 -- The window's current surface, for objects that were created with an earlier one.
 --: Here = { surface = Surface }
@@ -125,7 +125,7 @@ Window.__index = Window
 
 local BUTTONS = { [0x110] = 1, [0x112] = 2, [0x111] = 3, [0x113] = 4, [0x114] = 5, [0x116] = 4, [0x115] = 5 }
 -- wl_pointer.axis_source
-local SOURCES = { [0] = "wheel", "finger", "continuous", "wheel_tilt" }
+local SOURCES = { [0] = "wheel", "finger", "continuous", "wheel_tilt" } --: is(SOURCES, Map(Number, windows.ScrollSource))
 -- xdg_toplevel.resize_edge
 local EDGES = { n = 1, s = 2, w = 4, nw = 5, sw = 6, e = 8, ne = 9, se = 10 }
 
@@ -190,11 +190,11 @@ local function setup(conn, system, opts, where)
 	surface.pool:begin_later()
 	local above = popups(shared, { id = wm_base, version = wm_version }, surface, nil, function(what, popup)
 		if what == "resize" then
-			push(queue, { discriminator = "resize", w = popup.w, h = popup.h, popup = popup })
+			push(queue, { discriminator = "resize", device_width = popup.device_width, device_height = popup.device_height, popup = popup })
 		elseif what == "scale" then
 			push(queue, { discriminator = "scale", scale = popup.scale, popup = popup })
-		elseif what == "popup_done" then
-			push(queue, { discriminator = "popup_done", popup = popup })
+		elseif what == "popup_closed" then
+			push(queue, { discriminator = "popup_closed", popup = popup })
 		else
 			push(queue, { discriminator = "frame", popup = popup })
 		end
@@ -234,7 +234,7 @@ local function setup(conn, system, opts, where)
 		held_size = nil, window_size = nil,
 		-- constrained: whether the compositor determines the size; pending:
 		-- until a configure; opened: whether the first configure was processed.
-		w = opts.width, h = opts.height, scale = 1, uses_client_side_decorations = true, configured = false, opened = false, is_size_determined_by_desktop = false, is_maximized = false, can_blur = false, blurred = nil,
+		device_width = opts.width, device_height = opts.height, scale = 1, uses_client_side_decorations = true, configured = false, opened = false, is_size_determined_by_desktop = false, is_maximized = false, can_blur = false, blurred = nil,
 		-- own: Hyprland's functions for it. carrying: it's being moved with the pointer. pressed_beside: the button that is held was pressed on a popup.
 		-- place: the last known position. place_at: when to check it again. to_place: it hasn't been moved to its saved position yet, so the current one is ignored.
 		-- shaped_at: when to end a zoom if there are no further steps.
@@ -373,7 +373,7 @@ end
 function Window:hear_surface()
 	local surface = self.surface
 	surface:adopt(function(what)
-		self.w, self.h, self.scale = surface.w, surface.h, surface.scale
+		self.device_width, self.device_height, self.scale = surface.w, surface.h, surface.scale
 		if what == "showing" then
 			self:shift_now()
 			if self.extent then self:tell_extent() end
@@ -399,7 +399,7 @@ function Window:hear_surface()
 		elseif self.opened then
 			local is_ordinary = self.window_role.discriminator == "ordinary"
 			if is_ordinary and not self.is_size_determined_by_desktop then self.free = { w = surface.logical_w, h = surface.logical_h } end
-			push(self.queue, { discriminator = "resize", w = surface.w, h = surface.h })
+			push(self.queue, { discriminator = "resize", device_width = surface.w, device_height = surface.h })
 		end
 	end)
 end
@@ -527,7 +527,7 @@ function Window:look_around()
 	local question = {}
 	self.asked_around, self.asked_around_at = question, now
 	own.around(function(work_areas)
-		--: is(work_areas, Optional(List(placed.WindowBox)))
+		--: is(work_areas, Optional(List(lists.LogicalRect)))
 		if question ~= self.asked_around then return end
 		self.asked_around = nil
 		if self.around_at then self.around_at = math.min(self.around_at, self.system.now_ms() + AROUND_MS) end
@@ -535,8 +535,8 @@ function Window:look_around()
 		if not self.xdg_surface then return end
 		local surroundings = nil --: is(surroundings, Optional(popups.PopupSurroundings))
 		if work_areas and self:needs_surroundings() then
-			local areas = {} --: is(areas, List(window_popups.Rect))
-			for i, area in ipairs(work_areas) do areas[i] = { x = area.x, y = area.y, w = area.w, h = area.h } end
+			local areas = {} --: is(areas, List(lists.LogicalRect))
+			for i, area in ipairs(work_areas) do areas[i] = { x = area.x, y = area.y, width = area.width, height = area.height } end
 			surroundings = { work_areas = areas, is_attaching = self:can_attach() }
 			if surroundings.is_attaching then self:tell_extent() end
 		end
@@ -553,7 +553,7 @@ function Window:look_at_place(told)
 	if not own or not session or self.remembered or self.to_place or not self.is_shown then return told() end
 	own.place(function(now)
 		-- Hyprland says "maximized" to every window, so only its answer has the size of a floating one.
-		if now and now.is_floating then self.free = { w = now.w, h = now.h } end
+		if now and now.is_floating then self.free = { w = now.width, h = now.height } end
 		if now and own == self.placer and not self.to_place and not placed.is_same_placement(now, self.place) then
 			self.place = now
 			session.on_placement_changed(now)
@@ -608,7 +608,7 @@ function Window:move_and_resize(within, cannot)
 		self.shaped_at = self.system.now_ms() + PLACE_MS
 		return own.reshape(function(room)
 			local box = within(room)
-			if box then self.free = { w = box.w, h = box.h } end
+			if box then self.free = { w = box.width, h = box.height } end
 			-- The pointer stands still while the window's corner moves, and the compositor only says where it is in the window now once it moves or enters something: until then
 			-- the next turn of the wheel, which zooms around the pointer, would count from where it was.
 			local on = self:pointed()
@@ -619,8 +619,8 @@ function Window:move_and_resize(within, cannot)
 	if self.is_size_determined_by_desktop then return cannot() end
 	local surface = self.surface
 	local w, h = self:get_available_size()
-	local box = within({ x = 0, y = 0, w = w or surface.logical_w, h = h or surface.logical_h })
-	if box then self:shown_as(box.w, box.h) end
+	local box = within({ x = 0, y = 0, width = w or surface.logical_w, height = h or surface.logical_h })
+	if box then self:shown_as(box.width, box.height) end
 end
 
 function Window:get_unconstrained_size()
@@ -770,7 +770,7 @@ function Window:leave_place(w, h)
 	surface.pool:begin_later()
 	self.surface, self.here.surface = surface, surface
 	self:hear_surface()
-	self.w, self.h = surface.w, surface.h
+	self.device_width, self.device_height = surface.w, surface.h
 end
 
 -- Destroys the surface and its role.
@@ -873,7 +873,7 @@ function Window:list_visible_popups()
 		local w, h, list = surface.shown_w, surface.shown_h, surface.last
 		if w and h and list then
 			local x, y = popup:offset()
-			all[#all + 1] = { grab = popup.grab, display_list = list, x = x, y = y, box = { x = x + around.left, y = y + around.top, w = w - around.left - around.right, h = h - around.top - around.bottom } }
+			all[#all + 1] = { has_grab = popup.grab, display_list = list, x = x, y = y, box = { x = x + around.left, y = y + around.top, width = w - around.left - around.right, height = h - around.top - around.bottom } }
 		end
 	end
 	return all
@@ -1009,7 +1009,7 @@ function Window:resize(w, h)
 	if self.opened and self.placer then
 		-- Hyprland keeps a window at its size, whatever size its surface takes, and calls floating ones tiled as well. A "resize" follows, unless it really is.
 		self:move_and_resize(function(room)
-			return { x = min(0, max(room.x, room.x + room.w - w)), y = min(0, max(room.y, room.y + room.h - h)), w = w, h = h }
+			return { x = min(0, max(room.x, room.x + room.width - w)), y = min(0, max(room.y, room.y + room.height - h)), width = w, height = h }
 		end, nobody)
 		return false
 	end
@@ -1089,18 +1089,16 @@ function Window:request_activation(token)
 	if activator then self.conn:send(activator, 2, wire.string(token) .. u32(self.surface.id)) end -- activate
 end
 
-function Window:set_background_blur(w, h, round)
-	--: is(w, Optional(Number)); is(h, Number); is(round, Number)
+function Window:set_background_blur(rounded_rects)
+	--: is(rounded_rects, List(window_popups.RoundedRect))
 	--: returns(Boolean)
 	local blurred = self.blurred
-	if not blurred then return false end
-	if not w then return blurred:set(self.surface.id, nil, nil) end
-	local whole = { x = 0, y = 0, w = w, h = h, corner_radius_px = round } --: is(whole, window_popups.RoundedRect)
-	return blurred:set(self.surface.id, { whole }, nil)
+	return blurred ~= nil and blurred:set(self.surface.id, rounded_rects, nil)
 end
 
-function Window:set_input_region(rects)
-	--: is(rects, Optional(List(window_popups.Rect)))
+-- rects: nil: The whole window receives the pointer.
+local function apply_input_region(self, rects)
+	--: is(self, Window); is(rects, Optional(List(lists.LogicalRect)))
 	--: returns()
 	-- On Hyprland, an input region would keep the pointer from every window there (see let_through in wayland.hyprland_ipc).
 	if self.own then
@@ -1112,12 +1110,23 @@ function Window:set_input_region(rects)
 	if rects then
 		local new = conn:new_id()
 		conn:send(self.shared.compositor, 1, u32(new)) -- create_region
-		for _, one in ipairs(rects) do conn:send(new, 1, u32(one.x) .. u32(one.y) .. u32(one.w) .. u32(one.h)) end -- add
+		for _, one in ipairs(rects) do conn:send(new, 1, u32(one.x) .. u32(one.y) .. u32(one.width) .. u32(one.height)) end -- add
 		region = new
 	end
 	conn:send(id, 5, u32(region or 0)) -- set_input_region
 	if region then conn:destroy(region, 0) end
 	if self.is_shown then self.surface:commit() end
+end
+
+function Window:set_input_region(rects)
+	--: is(rects, List(lists.LogicalRect))
+	--: returns()
+	apply_input_region(self, rects)
+end
+
+function Window:reset_input_region()
+	--: returns()
+	apply_input_region(self, nil)
 end
 
 -- Whether the window receives the pointer at this point, in logical pixels.
@@ -1126,7 +1135,7 @@ local function is_had(self, x, y)
 	--: returns(Boolean)
 	local taking, surface = self.taking, self.surface
 	if not taking or x < 0 or y < 0 or x >= surface.logical_w or y >= surface.logical_h then return true end
-	for _, one in ipairs(taking) do if x >= one.x and x < one.x + one.w and y >= one.y and y < one.y + one.h then return true end end
+	for _, one in ipairs(taking) do if x >= one.x and x < one.x + one.width and y >= one.y and y < one.y + one.height then return true end end
 	for _, popup in ipairs(self.popups.list) do
 		local left, top = popup:get_position()
 		left, top = left / surface.scale, top / surface.scale
@@ -1201,7 +1210,7 @@ function Window:toggle_maximized()
 end
 
 function Window:begin_resize(edge, shape)
-	--: is(edge, String); is(shape, Optional(Number))
+	--: is(edge, windows.ResizeEdge); is(shape, Optional(Number))
 	--: returns()
 	local own, opts = self.own, self.opts
 	local function begin() grab(self, 6, u32(EDGES[edge] or error("a window has no edge " .. tostring(edge)))) end
@@ -1303,7 +1312,7 @@ function Window:pointer_moved(m, o, time)
 	on.is_outside = false
 	if asked_at and time and self.system.now_ms() - asked_at >= REFUSED_MS then
 		self.move_asked_at = nil
-		push(self.queue, { discriminator = "move_answered", is_moving = false, popup = nil })
+		push(self.queue, { discriminator = "window_move_response", is_moved_by_system = false, popup = nil })
 	end
 	local x, y = self:pointer_position(on)
 	push(self.queue, { discriminator = "pointer_move", x = x, y = y, time_ms = time, popup = on.popup, origin = self.origin })
@@ -1322,7 +1331,7 @@ function Window:pointer_event(seat, opcode, m)
 	-- A desktop that moves the window takes the pointer away.
 	if self.move_asked_at and (opcode == 0 or opcode == 1 or opcode == 3) then
 		self.move_asked_at = nil
-		if opcode ~= 3 then push(self.queue, { discriminator = "move_answered", is_moving = true, popup = nil }) end
+		if opcode ~= 3 then push(self.queue, { discriminator = "window_move_response", is_moved_by_system = true, popup = nil }) end
 	end
 	if opcode == 0 then -- enter
 		local surface, popup = self:find(read_u32(m, 4))
@@ -1406,7 +1415,11 @@ function Window:scrolled()
 		stop_y = s.stop_y, time_ms = s.time })
 end
 
-function Window:set_cursor(shape) self.cursor:set(shape) end
+function Window:set_cursor_shape(shape)
+	--: is(shape, windows.MouseCursorShape)
+	--: returns()
+	self.cursor:set(shape)
+end
 
 function Window:hide_cursor() self.cursor:hide() end
 
@@ -1419,7 +1432,7 @@ local function set_modifiers(kb, mods)
 	kb:set_modifiers_and_layout(mods.depressed, mods.latched, mods.locked, mods.group)
 end
 
--- The keys that only change others, by keysym (left and right), as a "modifier" event names them.
+-- The keys that only change others, by keysym (left and right), as a "modifier_or_dead_key" event names them.
 local MODIFIERS = { [0xffe1] = "shift", [0xffe2] = "shift", [0xffe3] = "ctrl", [0xffe4] = "ctrl", [0xffe9] = "alt", [0xffea] = "alt", [0xffeb] = "super", [0xffec] = "super" }
 --: is(MODIFIERS, Map(Number, String))
 
@@ -1527,7 +1540,7 @@ function Window:route_key(code, time, pressed, is_repeat)
 		elseif not is_repeat then
 			local name = MODIFIERS[kb:get_keysym(code)] or ""
 			self.down[code] = name
-			push(self.queue, { discriminator = "modifier", key = name, time_ms = time, kernel_number = kernel_number })
+			push(self.queue, { discriminator = "modifier_or_dead_key", key = name, time_ms = time, kernel_number = kernel_number })
 		end
 	end
 	local im = self.im
@@ -1561,19 +1574,20 @@ function Window:run_repeat(now)
 	end
 end
 
-function Window:set_text_input(state)
+function Window:set_focused_text_field(state)
 	--: is(state, Optional(Field))
+	--: returns()
 	local logical = nil
 	--: is(logical, Optional(LogicalField))
 	if state then
-		local r, s, x, y = state.rect, self.scale, 0, 0
+		local r, s, x, y = state.caret_rect, self.scale, 0, 0
 		local popup = state.popup and self.popups:own(state.popup)
 		if popup then
 			s = popup.scale
 			x, y = popup:offset()
 		end
-		logical = { text = state.text, cursor_byte = state.cursor, anchor_byte = state.anchor, multiline = state.multiline,
-			purpose = state.purpose, scale = s, caret_rect = { x = x + r.x / s, y = y + r.y / s, width = r.w / s, height = r.h / s } }
+		logical = { text = state.text, cursor_byte = state.cursor_byte, anchor_byte = state.anchor_byte, multiline = state.multiline,
+			purpose = state.purpose, scale = s, caret_rect = { x = x + r.x / s, y = y + r.y / s, width = r.width / s, height = r.height / s } }
 	end
 	if self.seat and self.seat.text_input then return self.seat.text_input:set(logical) end
 	self.field = logical
@@ -1615,10 +1629,6 @@ function Window:tell_input_method()
 	end
 end
 
-function Window:set_clipboard_text(which, text)
-	if self.seat then self.seat.selections:set(which, text, self.input_serial) end
-end
-
 function Window:read_clipboard_text(which, fn)
 	--: is(fn, Function({ Optional(String) }, {}))
 	--: returns()
@@ -1630,14 +1640,20 @@ function Window:read_clipboard_text(which, fn)
 end
 
 function Window:set_data_source(which, offered)
-	--: is(which, String)
-	--: is(offered, Optional(Offered))
+	--: is(which, window_selections.SelectionName)
+	--: is(offered, Offered)
 	--: returns()
 	if self.seat then self.seat.selections:offer(which, offered, self.input_serial) end
 end
 
+function Window:clear_selection(selection_name)
+	--: is(selection_name, window_selections.SelectionName)
+	--: returns()
+	if self.seat then self.seat.selections:offer(selection_name, nil, self.input_serial) end
+end
+
 function Window:get_data_offer(which)
-	--: is(which, String)
+	--: is(which, window_selections.SelectionName)
 	--: returns(Optional(Given))
 	return self.seat and self.seat.selections:given(which) or nil
 end
@@ -1653,7 +1669,7 @@ function Window:start_drag(offered, icon, popup)
 	local old = self.icon
 	if old then old:close() end
 	self.icon = nil
-	local along = icon and surfaces(self.shared, icon.w, icon.h, self.scale, true) or nil
+	local along = icon and surfaces(self.shared, icon.width, icon.height, self.scale, true) or nil
 	if along then along:resized() end
 	local keys = self:get_pressed_modifiers()
 	if not seat.selections:drag(offered, serial, on and on.surface.id or self.surface.id, along and along.id, keys) then

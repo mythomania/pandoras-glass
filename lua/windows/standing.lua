@@ -36,14 +36,14 @@ return function(sys)
 		end
 		local ours, standing = {}, { screens = {}, windows = {} } --: is(ours, Set(String)); is(standing, stands.DesktopSnapshot)
 		for window in pairs(sys.windows) do if window.tag then ours[window.tag] = true end end
-		for _, one in ipairs(screens) do standing.screens[#standing.screens + 1] = { name = one.name, x = one.all.x / scale, y = one.all.y / scale, w = one.all.w / scale, h = one.all.h / scale } end
+		for _, one in ipairs(screens) do standing.screens[#standing.screens + 1] = { name = one.name, x = one.all.x / scale, y = one.all.y / scale, width = one.all.width / scale, height = one.all.height / scale } end
 		for i = count - 1, 0, -1 do
 			local at = i * c.WIN_STAND
 			local number = numbers:get(at)
 			local tag = number ~= 0 and ("%d"):format(number) or nil
 			-- What of this program is pinned isn't there for whoever asks.
 			if not tag or ours[tag] then
-				standing.windows[#standing.windows + 1] = { tag = tag, x = numbers:get(at + 1) / scale, y = numbers:get(at + 2) / scale, w = numbers:get(at + 3) / scale, h = numbers:get(at + 4) / scale }
+				standing.windows[#standing.windows + 1] = { tag = tag, x = numbers:get(at + 1) / scale, y = numbers:get(at + 2) / scale, width = numbers:get(at + 3) / scale, height = numbers:get(at + 4) / scale }
 			end
 		end
 		told(standing)

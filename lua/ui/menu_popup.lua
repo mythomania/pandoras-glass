@@ -21,7 +21,7 @@ local MEASURING_SIZE_PX = 4000
 -- anchor_rect: where the menu opens in the window, in device pixels.
 --: MenuPopupOptions = {
 --:   window = windows.Window, user_preferences = elements.UserPreferences, now_ms = Function({}, { Number }), style_sheet = style_sheets.StyleSheet, accessible_name = String,
---:   list_items = Function({}, { List(page_description.MenuItem) }), anchor_rect = popups.Rect,
+--:   list_items = Function({}, { List(page_description.MenuItem) }), anchor_rect = popups.DeviceRect,
 --: }
 
 local MenuPopup = {}
@@ -77,8 +77,8 @@ function M.open(options)
 		return nil, "there is nothing in the menu"
 	end
 	local _, _, width, height = element_tree.compute_visible_box(menu)
-	local popup, error_message = window:open_popup({ rect = options.anchor_rect, w = ceil(width * window.scale), h = ceil(height * window.scale), anchor = "top_left",
-		gravity = "bottom_right", constraint_adjustments = { "flip_x", "flip_y", "slide_x", "slide_y" }, grab = true, is_translucent = true })
+	local popup, error_message = window:open_popup({ anchor_rect = options.anchor_rect, device_width = ceil(width * window.scale), device_height = ceil(height * window.scale), anchor = "top_left",
+		gravity = "bottom_right", constraint_adjustments = { "flip_x", "flip_y", "slide_x", "slide_y" }, has_grab = true, is_translucent = true })
 	if not popup then
 		ui:close()
 		return nil, error_message
@@ -93,14 +93,14 @@ function MenuPopup:handle_event(event)
 	--: returns(Boolean)
 	local popup, input = self.popup, self.input
 	if self.is_closed then return false end
-	if event.discriminator == "popup_done" and event.popup == popup then
+	if event.discriminator == "popup_closed" and event.popup == popup then
 		self.is_closed = true
 	elseif event.discriminator == "key" then
 		local key = { key_name = event.key, text = event.text, is_shift_pressed = event.shift, is_ctrl_pressed = event.ctrl, is_alt_pressed = event.alt, is_super_pressed = event.is_super_pressed, is_repeat = event["repeat"] or false, time_ms = event.time_ms }
 		--: is(key, controls.Key)
 		input:press_key(key)
 	elseif event.discriminator == "resize" and event.popup == popup then
-		self.ui:resize(popup.w / popup.scale, popup.h / popup.scale, popup.scale)
+		self.ui:resize(popup.device_width / popup.scale, popup.device_height / popup.scale, popup.scale)
 	elseif event.discriminator == "pointer_move" and event.popup == popup then
 		input:move_pointer(event.x / popup.scale, event.y / popup.scale)
 	elseif event.discriminator == "pointer_leave" and event.popup == popup then

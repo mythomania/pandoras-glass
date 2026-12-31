@@ -845,7 +845,7 @@ lua/web/server.lua: Connection Listener
 lua/model_weights/gguf.lua: Value Pair Header Kind
 lua/model_weights/model_weights.lua: Facts Read
 lua/model_weights/safetensors.lua: Pair Header
-lua/window/popup.lua: Rect Margin Popup
+lua/window/popup.lua: Margin Popup
 lua/window/window.lua: WindowOptions WindowRectCallback Window
 lua/windows/commands.lua: Options Seen Snapshot
 lua/windows/worker_process.lua: Options

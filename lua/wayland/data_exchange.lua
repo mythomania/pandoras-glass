@@ -12,18 +12,19 @@
 --   selections:given(which) -> the current content, including our own, or nil
 --   selections:set(which, text, serial), selections:get(which, fn): the same for text. fn(text or nil), from within poll
 --   selections:drag(offered, serial, from, icon, keys) -> whether it started. from: the wl_surface that was pressed; icon: a wl_surface to show
---     at the pointer, or nil; keys: the modifiers held. Calls offered.ended at the end
+--     at the pointer, or nil; keys: the modifiers held. Calls offered.on_offer_ended at the end
 --   selections.of_desktop(conn, seat, pipes, later, in_front) -> clipboard.system_clipboard's SystemClipboard, through data control, or nil if the compositor doesn't have that. The connection has to
 --     be one of its own, which stays. in_front() -> the find_program of a Change; called as soon as something is copied
 --   selections:keys_changed(): the modifiers are others now; what is dragged is told as moved, as it can depend on them
 --   selections:hear(on_drag, keys): keys() -> the modifiers held, or nil if this window doesn't get them now. on_drag(what, given, on, x, y) is called when something is dragged over our surfaces, by any program. what: "enter",
 --     "move", "leave", "drop"; on: the wl_surface; x, y: in it. After "drop", given.done() has to be called once
 --   selections:check_drops(is_meant): is_meant(on, told) is asked at each drop: told(whether the pointer is on that surface). For Hyprland, where a drop on nothing comes to the surface that
---     the pointer left last. If it isn't, "leave" is told instead of "drop", and a drag from this program ends with offered.ended(false, true)
+--     the pointer left last. If it isn't, "leave" is told instead of "drop", and a drag from this program ends with offered.on_offer_ended("dropped outside")
 local descriptors = require("linux.descriptors")
 local latin1 = require("window.latin1")
 local libc = require("c.libc")
 local selections = require("window.data_exchange")
+local windows = require("window.window")
 local system_clipboard = require("clipboard.system_clipboard")
 local wire = require("wayland.wire_format")
 
@@ -115,7 +116,7 @@ local function read(self, sel, offer, mime, fn, most)
 end
 
 function Selections:hear(on_drag, keys)
-	--: is(on_drag, Function({ String, Given, Number, Number, Number }, {}))
+	--: is(on_drag, Function({ windows.DragPhase, Given, Number, Number, Number }, {}))
 	--: is(keys, Function({}, { Optional(Keys) }))
 	--: returns()
 	self.on_drag, self.keys = on_drag, keys
@@ -130,7 +131,7 @@ end
 function Selections:keys_changed() self:over_here("move") end
 
 function Selections:over_here(what)
-	--: is(what, String)
+	--: is(what, windows.DragPhase)
 	--: returns()
 	local over = self.over
 	if over then self.on_drag(what, over.given, over.on, over.x, over.y) end
@@ -149,11 +150,11 @@ local function entered(self, sel, payload)
 	local conn = self.conn
 	local over = nil
 	--: is(over, Optional(Over))
-	local given = { types = types, get_pressed_modifiers = function()
+	local given = { media_types = types, get_pressed_modifiers = function()
 			local now = over
 			if now and now.is_dropped then return now.keys end
 			return self.keys() or started
-		end, is_move_allowed = function() return math.floor((allowed[types] or 0) / MOVE) % 2 == 1 end, read = function(mime, fn) read(self, sel, id, mime, fn, nil) end, read_with_limit = function(mime, most, fn) return read(self, sel, id, mime, fn, most) end, accept_type = function(mime)
+		end, is_move_allowed = function() return math.floor((allowed[types] or 0) / MOVE) % 2 == 1 end, read = function(mime, fn) read(self, sel, id, mime, fn, nil) end, read_with_limit = function(mime, most, fn) return read(self, sel, id, mime, fn, most) end, set_accepted_type = function(mime)
 			local now = over
 			if not now or not sel.offers[id] then return end
 			now.taken = mime ~= nil
@@ -253,7 +254,7 @@ local function source_of(self, sel, offered, ended, event)
 		else event(opcode, payload) end
 	end)
 	conn:send(sel.manager, 0, u32(source)) -- create_source
-	for _, mime in ipairs(offered.types) do conn:send(source, 0, wire.string(mime)) end
+	for _, mime in ipairs(offered.media_types) do conn:send(source, 0, wire.string(mime)) end
 	return source
 end
 
@@ -270,7 +271,7 @@ function Selections:offer(which, offered, serial)
 		conn:destroy(had, 1)
 		local tell = sel.ours and sel.ours.on_offer_ended
 		sel.source, sel.ours = nil, nil
-		if tell then tell(false, false) end
+		if tell then tell("replaced") end
 	end
 	if not offered then
 		if had then conn:send(sel.device, k.set_selection, u32(0) .. (k.has_serial and u32(serial) or "")) end
@@ -280,7 +281,7 @@ function Selections:offer(which, offered, serial)
 		if sel.source ~= gone then return end
 		sel.source, sel.ours = nil, nil
 		local tell = offered.on_offer_ended
-		if tell then tell(false, false) end
+		if tell then tell("replaced") end
 	end, nothing)
 	conn:send(sel.device, k.set_selection, u32(source) .. (k.has_serial and u32(serial) or ""))
 	sel.source, sel.ours = source, offered
@@ -309,26 +310,26 @@ function Selections:drag(offered, serial, from, icon, keys)
 	local sel = self.selections.clipboard
 	if not sel then return false end
 	local conn, is_over = self.conn, false
-	local function ended(is_taken, is_let_go)
-		--: is(is_taken, Boolean); is(is_let_go, Boolean)
+	local function ended(reason)
+		--: is(reason, selections.OfferEndReason)
 		--: returns()
 		if is_over then return end
 		is_over = true
 		if started == keys then started, let_go = nil, nil end
 		local tell = offered.on_offer_ended
-		if tell then tell(is_taken, is_let_go) end
+		if tell then tell(reason) end
 	end
 	local ours = nil
 	--: is(ours, Optional(Number))
-	local source = source_of(self, sel, offered, function() ended(false, false) end, function(opcode)
+	local source = source_of(self, sel, offered, function() ended("canceled") end, function(opcode)
 		if opcode ~= 4 or not ours then return end -- dnd_finished
 		conn:destroy(ours, 1)
-		ended(true, false)
+		ended("accepted")
 	end)
 	ours = source
 	if sel.version >= 3 then conn:send(source, 2, u32(offered.allows_move and keys.shift and COPY + MOVE or COPY)) end -- set_actions
 	conn:send(sel.device, 0, u32(source) .. u32(from) .. u32(icon or 0) .. u32(serial)) -- start_drag
-	started, let_go = keys, function() ended(false, true) end
+	started, let_go = keys, function() ended("dropped outside") end
 	return true
 end
 
@@ -340,7 +341,7 @@ function Selections:given(which)
 	local ours, offer = sel.ours, sel.offer
 	if ours then return selections.create_local_offer(ours, self.later) end
 	if not offer then return nil end
-	return { types = sel.offers[offer] or {}, read = function(mime, fn) read(self, sel, offer, mime, fn, nil) end, accept_type = nothing, finish_reading = nothing }
+	return { media_types = sel.offers[offer] or {}, read = function(mime, fn) read(self, sel, offer, mime, fn, nil) end, set_accepted_type = nothing, finish_reading = nothing }
 end
 
 function Selections:set(which, text, serial)
@@ -383,7 +384,7 @@ function M.new(conn, seat, pipes, later)
 	--: is(all, Map(String, Selection))
 	local self = setmetatable({ conn = conn, pipes = pipes, later = later, selections = all, over = nil, is_meant = nil, on_drag = function() end, keys = function() return nil end }, Selections)
 	--: is(self.over, Optional(Over)); is(self.is_meant, Optional(Function({ Number, Function({ Boolean }, {}) }, {})))
-	--: is(self.on_drag, Function({ String, Given, Number, Number, Number }, {})); is(self.keys, Function({}, { Optional(Keys) }))
+	--: is(self.on_drag, Function({ windows.DragPhase, Given, Number, Number, Number }, {})); is(self.keys, Function({}, { Optional(Keys) }))
 	for which, k in pairs(KINDS) do add(self, which, k, seat) end
 	return self
 end
@@ -393,7 +394,7 @@ function M.of_desktop(conn, seat, pipes, later, in_front)
 	--: returns(Optional(system_clipboard.SystemClipboard))
 	local all = {} --: is(all, Map(String, Selection))
 	local self = setmetatable({ conn = conn, pipes = pipes, later = later, selections = all, over = nil, is_meant = nil, on_drag = function() end, keys = function() return nil end }, Selections)
-	--: is(self.over, Optional(Over)); is(self.is_meant, Optional(Function({ Number, Function({ Boolean }, {}) }, {}))); is(self.on_drag, Function({ String, Given, Number, Number, Number }, {})); is(self.keys, Function({}, { Optional(Keys) }))
+	--: is(self.over, Optional(Over)); is(self.is_meant, Optional(Function({ Number, Function({ Boolean }, {}) }, {}))); is(self.on_drag, Function({ windows.DragPhase, Given, Number, Number, Number }, {})); is(self.keys, Function({}, { Optional(Keys) }))
 	local sel = nil --: is(sel, Optional(Selection))
 	for _, k in ipairs(DATA_CONTROLS) do sel = sel or add(self, "clipboard", k, seat) end
 	local own = sel

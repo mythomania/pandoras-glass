@@ -558,7 +558,7 @@ one wait. The rest follows from the protocol:
 - **With `grab`, a press on another program closes it.** Presses on the program's own window still arrive there, and it
   decides itself. That's what `on_outside_press` in `ui.md` needs. Mutter gives the grab only for the latest press of a button or finger, or for the
   latest event of a key; so that's what the window names. Refused, the popup is closed at once, by the same event.
-- **Closed from outside, it's gone when the event `popup_done` arrives**, with all popups in it, the innermost first. `popup:close()` also
+- **Closed from outside, it's gone when the event `popup_closed` arrives**, with all popups in it, the innermost first. `popup:close()` also
   closes those in it. Closing the outer one first would end the connection in Mutter and wlroots.
 - **The keyboard belongs to the window and its popups together.** On a grab Mutter moves it to the popup, and wlroots leaves
   it where it is. If the window told of this, a program would think that it lost the focus, and close the menu. So `focus` only

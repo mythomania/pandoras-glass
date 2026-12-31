@@ -190,10 +190,10 @@ return function(o)
 			by = -last.by
 		end
 		window.move_and_resize(function(room)
-			local w = by < 0 and before_w + by or math.max(before_w, math.min(before_w + by, room.w))
+			local w = by < 0 and before_w + by or math.max(before_w, math.min(before_w + by, room.width))
 			if w == before_w then return nil end
 			if by > 0 then options.remember(GREW, { discriminator = "object", fields = { w = w, by = w - before_w } }) end
-			return { x = by > 0 and math.min(0, math.max(room.x, room.x + room.w - w)) or 0, y = 0, w = w, h = before_h }
+			return { x = by > 0 and math.min(0, math.max(room.x, room.x + room.width - w)) or 0, y = 0, width = w, height = before_h }
 		end, function() end)
 	end
 

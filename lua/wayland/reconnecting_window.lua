@@ -78,7 +78,7 @@ Lasting.__index = Lasting
 -- Copies the public fields of the current window.
 function Lasting:mirror()
 	local inner = self.inner
-	self.w, self.h, self.scale, self.uses_client_side_decorations, self.needs_client_side_resize_edges = inner.w, inner.h, inner.scale, inner.uses_client_side_decorations, inner.needs_client_side_resize_edges
+	self.device_width, self.device_height, self.scale, self.uses_client_side_decorations, self.needs_client_side_resize_edges = inner.device_width, inner.device_height, inner.scale, inner.uses_client_side_decorations, inner.needs_client_side_resize_edges
 	self.is_size_determined_by_desktop, self.can_blur, self.is_maximized, self.window_role = inner.is_size_determined_by_desktop, inner.can_blur, inner.is_maximized, inner.window_role
 	self.tag = inner.tag
 	self.is_waiting_for_screen = inner.is_waiting_for_screen or self.lost_at ~= nil
@@ -128,7 +128,7 @@ function Lasting:come_back()
 	end
 	self.inner, self.lost_at, self.back_at = inner, nil, self.system.now_ms()
 	local shape, rects = self.shape, self.taking
-	if shape then inner:set_cursor(shape) else inner:hide_cursor() end
+	if shape then inner:set_cursor_shape(shape) else inner:hide_cursor() end
 	if rects then inner:set_input_region(rects) end
 	if self.is_edgeless then inner:set_borderless(true) end
 	if self.keeps_shape then inner:set_aspect_ratio_lock(true) end
@@ -162,7 +162,7 @@ function Lasting:poll(timeout_ms)
 	--: is(none, List(Event))
 	if now >= self.look_at or self.conn then
 		if self:come_back() then
-			return { { discriminator = "decoration", uses_client_side_decorations = self.uses_client_side_decorations }, { discriminator = "scale", scale = self.scale }, { discriminator = "resize", w = self.w, h = self.h } }
+			return { { discriminator = "decoration", uses_client_side_decorations = self.uses_client_side_decorations }, { discriminator = "scale", scale = self.scale }, { discriminator = "resize", device_width = self.device_width, device_height = self.device_height } }
 		elseif not self.conn and now - lost_at >= LONGEST then
 			self.disconnect_reason = self.why or "the compositor is gone"
 			return { { discriminator = "close" } }
@@ -202,11 +202,11 @@ function Lasting:set_title(title)
 	if not self.lost_at then self.inner:set_title(title) end
 end
 
-function Lasting:set_cursor(shape)
-	--: is(shape, String)
+function Lasting:set_cursor_shape(shape)
+	--: is(shape, windows.MouseCursorShape)
 	--: returns()
 	self.shape = shape
-	if not self.lost_at then self.inner:set_cursor(shape) end
+	if not self.lost_at then self.inner:set_cursor_shape(shape) end
 end
 
 function Lasting:hide_cursor()
@@ -215,10 +215,16 @@ function Lasting:hide_cursor()
 end
 
 function Lasting:set_input_region(rects)
-	--: is(rects, Optional(List(popups.Rect)))
+	--: is(rects, List(lists.LogicalRect))
 	--: returns()
 	self.taking = rects
 	if not self.lost_at then self.inner:set_input_region(rects) end
+end
+
+function Lasting:reset_input_region()
+	--: returns()
+	self.taking = nil
+	if not self.lost_at then self.inner:reset_input_region() end
 end
 
 function Lasting:set_borderless(whether)
@@ -277,10 +283,10 @@ function Lasting:create_activation_token()
 	return self.inner:create_activation_token()
 end
 
-function Lasting:set_background_blur(w, h, round)
-	--: is(w, Optional(Number)); is(h, Number); is(round, Number)
+function Lasting:set_background_blur(rounded_rects)
+	--: is(rounded_rects, List(popups.RoundedRect))
 	--: returns(Boolean)
-	return not self.lost_at and self.inner:set_background_blur(w, h, round)
+	return not self.lost_at and self.inner:set_background_blur(rounded_rects)
 end
 
 function Lasting:set_pinned_gaps(left, top)
@@ -303,35 +309,35 @@ function Lasting:start_drag(offered, icon, popup)
 end
 
 function Lasting:get_data_offer(which)
-	--: is(which, String)
+	--: is(which, selections.SelectionName)
 	--: returns(Optional(selections.DataOffer))
 	if self.lost_at then return nil end
 	return self.inner:get_data_offer(which)
 end
 
 function Lasting:read_clipboard_text(which, fn)
-	--: is(which, String); is(fn, Function({ Optional(String) }, {}))
+	--: is(which, selections.SelectionName); is(fn, Function({ Optional(String) }, {}))
 	--: returns()
 	if self.lost_at then return fn(nil) end
 	self.inner:read_clipboard_text(which, fn)
 end
 
-function Lasting:set_text_input(state)
+function Lasting:set_focused_text_field(state)
 	--: is(state, Optional(windows.FocusedTextField))
 	--: returns()
-	if not self.lost_at then self.inner:set_text_input(state) end
-end
-
-function Lasting:set_clipboard_text(which, text)
-	--: is(which, String); is(text, Optional(String))
-	--: returns()
-	if not self.lost_at then self.inner:set_clipboard_text(which, text) end
+	if not self.lost_at then self.inner:set_focused_text_field(state) end
 end
 
 function Lasting:set_data_source(which, offered)
-	--: is(which, String); is(offered, Optional(selections.DataSource))
+	--: is(which, selections.SelectionName); is(offered, selections.DataSource)
 	--: returns()
 	if not self.lost_at then self.inner:set_data_source(which, offered) end
+end
+
+function Lasting:clear_selection(selection_name)
+	--: is(selection_name, selections.SelectionName)
+	--: returns()
+	if not self.lost_at then self.inner:clear_selection(selection_name) end
 end
 
 function Lasting:get_available_size()
@@ -384,7 +390,7 @@ function Lasting:show_window_menu(x, y)
 	self.inner:show_window_menu(x, y)
 end
 function Lasting:begin_resize(edge, shape)
-	--: is(edge, String); is(shape, Optional(Number))
+	--: is(edge, windows.ResizeEdge); is(shape, Optional(Number))
 	--: returns()
 	self.inner:begin_resize(edge, shape)
 end
@@ -406,9 +412,9 @@ return function(system, opts, where)
 	-- shape: of the cursor, nil: hidden. lost_at: when the connection ended, nil while connected. look_at: when to try next. conn: one that isn't ready yet. back_at: when it last reconnected
 	local self = setmetatable({ conn = nil, system = system, opts = opts, inner = inner, title = opts.title, named = named, shape = "default", taking = nil,
 		is_edgeless = false, keeps_shape = false, lost_at = nil, back_at = nil, look_at = 0, kept_w = opts.width, kept_h = opts.height, why = nil, disconnect_reason = nil,
-		w = inner.w, h = inner.h, scale = inner.scale, uses_client_side_decorations = inner.uses_client_side_decorations, needs_client_side_resize_edges = inner.needs_client_side_resize_edges, is_size_determined_by_desktop = inner.is_size_determined_by_desktop, can_blur = inner.can_blur,
+		device_width = inner.device_width, device_height = inner.device_height, scale = inner.scale, uses_client_side_decorations = inner.uses_client_side_decorations, needs_client_side_resize_edges = inner.needs_client_side_resize_edges, is_size_determined_by_desktop = inner.is_size_determined_by_desktop, can_blur = inner.can_blur,
 		is_maximized = inner.is_maximized, window_role = inner.window_role, tag = inner.tag, is_waiting_for_screen = inner.is_waiting_for_screen }, Lasting)
-	--: is(self.shape, Optional(String)); is(self.taking, Optional(List(popups.Rect))); is(self.why, Optional(String)); is(self.disconnect_reason, Optional(String))
+	--: is(self.shape, Optional(windows.MouseCursorShape)); is(self.taking, Optional(List(lists.LogicalRect))); is(self.why, Optional(String)); is(self.disconnect_reason, Optional(String))
 	--: is(self.conn, Optional(Connection)); is(self.lost_at, Optional(Number)); is(self.back_at, Optional(Number))
 	return self
 end

@@ -167,7 +167,11 @@ end
 -- As in ui.adjacent_controls. raw: the bindings decide what a gesture on it does. at: it belongs to a box in the window.
 --: Stand = { raw = Boolean, make = Function({ String }, { elements.Element }) }
 local SIDES = { tabs = { "top_left", "top_right" }, top = { "top", "top" }, right = { "right", "right" }, bottom = { "bottom", "bottom" }, left = { "left", "left" }, top_left = { "top_left", "top_right" }, top_right = { "top_right", "bottom_right" }, bottom_left = { "bottom_left", "bottom_right" }, over_bottom = { "bottom", "top" }, below = { "bottom", "bottom" }, bottom_end = { "bottom_right", "bottom_left" } }
---: is(SIDES, Map(String, List(String)))
+--: is(SIDES, Map(String, List(popups.PopupAlignment)))
+-- The same alignment at the top and at the bottom.
+local AT_TOP = { bottom_left = "top_left", bottom = "top", bottom_right = "top_right" }
+local AT_BOTTOM = { top_left = "bottom_left", top = "bottom", top_right = "bottom_right" }
+--: is(AT_TOP, Map(String, popups.PopupAlignment)); is(AT_BOTTOM, Map(String, popups.PopupAlignment))
 
 -- over: what is in the window that it's to be shown in, or nil for a new one. is_added: what is in it stays, as another tab.
 local function open_window(o, options, over, is_added)
@@ -183,7 +187,7 @@ local function open_window(o, options, over, is_added)
 		local win, seen = inside and inside.window, options.get_theme()
 		local rects = {} --: is(rects, List(window_states.Rect))
 		if not win or not seen.readable then return { rects = rects, fade = 0 } end
-		local w, h, own = win.w / win.scale, win.h / win.scale, view.readable
+		local w, h, own = win.device_width / win.scale, win.device_height / win.scale, view.readable
 		if own then
 			for i, one in ipairs(own(w, h)) do rects[i] = { x = one.x, y = one.y, w = one.w, h = one.h } end
 		else rects[1] = { x = 0, y = 0, w = w, h = h } end
@@ -213,7 +217,7 @@ local function open_window(o, options, over, is_added)
 	end
 	-- taken: what the current input region was computed from. wants_taken, wanted_since: the same for the next one, and since when it's unchanged. In a window that had another content, that one decided last what the window takes.
 	local taken, wants_taken, wanted_since = over and "\0" or "", "", 0
-	local places, had_edges = nil, false --: is(places, Optional(List(popups.Rect)))
+	local places, had_edges = nil, false --: is(places, Optional(List(lists.LogicalRect)))
 	local function colors_now()
 		--: returns(markings.ControlColors)
 		return options.get_theme().colors
@@ -383,7 +387,7 @@ local function open_window(o, options, over, is_added)
 			local window = inside
 			noted:read("fits")
 			return choosers.create_chooser_button(chooser, { user_preferences = person, colors = colors_now(), is_panel_open = open_id == id, icon_name = now.sign, button_content = options.get_theme().button_content, on_hint_changed = hint_for(id),
-				max_button_width_px = window and math.max(LEAST_ROW, window.window.w / window.window.scale) - (begins[id] or 0) or nil, toggle_panel = function()
+				max_button_width_px = window and math.max(LEAST_ROW, window.window.device_width / window.window.scale) - (begins[id] or 0) or nil, toggle_panel = function()
 				local new = open_id ~= id and id or nil
 				open_chooser(new)
 			end })
@@ -416,7 +420,7 @@ local function open_window(o, options, over, is_added)
 			local bar, run = now and now.toolbar, now and now.run
 			if not bar or not run or not win then return nothing() end
 			local at = now and now.at
-			return toolbars.create_toolbar_element(bar, { user_preferences = person, colors = colors_now(), width_px = at and math.floor(at.width) or math.max(TOOLBAR, math.floor(win.w / win.scale)), run_action = run, on_hovered_tip_changed = function(new)
+			return toolbars.create_toolbar_element(bar, { user_preferences = person, colors = colors_now(), width_px = at and math.floor(at.width) or math.max(TOOLBAR, math.floor(win.device_width / win.scale)), run_action = run, on_hovered_tip_changed = function(new)
 				tip_of, tip_on, tip_ms = new, id, 0
 				noted:record_change("tip")
 			end, on_hint_changed = hint_for(id), on_slider_wheel = function(part) if turn_wheel then turn_wheel(part) end end })
@@ -440,7 +444,7 @@ local function open_window(o, options, over, is_added)
 			if now.is_cut and window then
 				noted:read("fits")
 				-- The button with everything comes after it.
-				room = math.max(LEAST_ROW, window.window.w / window.window.scale) - (begins[id] or 0) - AFTER_ROW
+				room = math.max(LEAST_ROW, window.window.device_width / window.window.scale) - (begins[id] or 0) - AFTER_ROW
 				local labels = {} --: is(labels, List(String))
 				for i, one in ipairs(all) do labels[i] = one.label end
 				sign = ("%d %s "):format(room, options.get_theme().button_content or "icon") .. table.concat(labels, "\0")
@@ -587,14 +591,14 @@ local function open_window(o, options, over, is_added)
 			--: is(pointer, Optional(nears.PointerEventCallback))
 			--: is(surface, Function({ seens.Backdrop }, { List(kinds.Effect) }))
 			--: returns(Optional(nears.AttachedPopup))
-			local near, why = nears.open({ window = win, copy_text = given.copy_text, user_preferences = person, now_ms = given.now_ms, ui_state = beside_kept:get_scoped_state("near " .. tostring(root)), create_content = root, placement = place, set_cursor = given.set_cursor_shape, on_pointer_event = pointer, get_backdrop_effects = function() return surface(options.get_theme().backdrop) end })
+			local near, why = nears.open({ window = win, copy_text = given.copy_text, user_preferences = person, now_ms = given.now_ms, ui_state = beside_kept:get_scoped_state("near " .. tostring(root)), create_content = root, placement = place, set_cursor_shape = given.set_cursor_shape, on_pointer_event = pointer, get_backdrop_effects = function() return surface(options.get_theme().backdrop) end })
 			if why and why ~= "what it belongs to isn't shown yet" then o.log(why) end
 			return near
 		end
 		-- The marking menu may lie across monitors like the bars: its entries are in directions from the pointer, so it has to stay there.
 		-- Everything else that opens is read as a whole, and stays on one monitor.
 		local marks = markings.new({ user_preferences = person, get_colors = function() return options.get_theme().marking end, now_ms = given.now_ms, open_popup = function(root, x, y, pointer)
-			return open_near(root, { anchor_rect = { x = x * win.scale, y = y * win.scale, w = 1, h = 1 }, anchor = "center", gravity = "center", constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }, pointer, function(all) return all.marking end)
+			return open_near(root, { anchor_rect = { x = x * win.scale, y = y * win.scale, width = 1, height = 1 }, anchor = "center", gravity = "center", constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }, pointer, function(all) return all.marking end)
 		end })
 		menu = marks
 		local shown_now = besides.new({ gap_px = GAP, list_controls = stand, now_ms = given.now_ms, has_open_popup = function() return open_id ~= nil or marks:is_open() or control("typed") ~= nil end, find_inner_row = function(control)
@@ -605,20 +609,20 @@ local function open_window(o, options, over, is_added)
 		end, compute_popup_placement = function(request)
 			local control, before, above, no_room, past, is_back = request.control, request.previous_box, request.inner_row_box, request.has_no_room_beyond_inner_row, request.previous_lines_box, request.is_on_other_side
 			local at, box, scale = SIDES[control.placement] or {}, control.anchor_box, win.scale
-			local anchor, gravity, dx, dy = at[1] or "bottom", at[2] or "bottom", 0, 0
+			local anchor, gravity, dx, dy = at[1] or "bottom", at[2] or "bottom", 0, 0 --: is(gravity, popups.PopupAlignment)
 			if before and box then
 				-- Away from that edge of the box.
-				dy = (control.placement == "below" and before.y + before.h + GAP * scale or before.y - GAP * scale) - (box.y + box.height) * scale
+				dy = (control.placement == "below" and before.y + before.height + GAP * scale or before.y - GAP * scale) - (box.y + box.height) * scale
 			elseif before then
 				-- An offset from the same corner of the window that the one before has.
 				local gap = GAP * scale
 				-- In a row that went to the other side of the rows between it and the window, the edges that are toward those are in a line.
-				if above and no_room then gravity = gravity:find("top") and gravity:gsub("top", "bottom") or gravity:gsub("bottom", "top") end
-				if gravity:find("left") then dx = before.x - gap - (anchor:find("right") and win.w or 0) else dx = before.x + before.w + gap - (anchor:find("right") and win.w or 0) end
-				dy = gravity:find("top") and before.y + before.h - (anchor:find("top") and 0 or win.h) or before.y - (anchor:find("top") and 0 or win.h)
+				if above and no_room then gravity = AT_BOTTOM[gravity] or AT_TOP[gravity] or gravity end
+				if gravity:find("left") then dx = before.x - gap - (anchor:find("right") and win.device_width or 0) else dx = before.x + before.width + gap - (anchor:find("right") and win.device_width or 0) end
+				dy = gravity:find("top") and before.y + before.height - (anchor:find("top") and 0 or win.device_height) or before.y - (anchor:find("top") and 0 or win.device_height)
 			end
 			-- The tab strip and the controls above the window are two rows: the outer one begins above the inner one.
-			local inner = nil --: is(inner, Optional(popups.Rect))
+			local inner = nil --: is(inner, Optional(popups.DeviceRect))
 			if not before and not box and not past and control.placement == "tabs" and o.tabs_above() then
 				for _, other in ipairs(controls_now()) do
 					local near = sides[other.id] == "top_left" and beside and beside:find_attached_popup(other.id)
@@ -632,10 +636,10 @@ local function open_window(o, options, over, is_added)
 			if inner then dy = inner.y - GAP * scale end
 			-- A line of its own begins where its row does, beyond what the row has: away from the window, which for a row that had no room below the window is upward.
 			if past and not box and (gravity:find("top") or gravity:find("bottom")) then
-				local from, gap = anchor:find("top") and 0 or anchor:find("bottom") and win.h or win.h / 2, GAP * scale
+				local from, gap = anchor:find("top") and 0 or anchor:find("bottom") and win.device_height or win.device_height / 2, GAP * scale
 				dx = 0
-				if ((gravity:find("top") ~= nil) ~= (above ~= nil and no_room)) ~= is_back then gravity, dy = gravity:gsub("bottom", "top"), past.y - gap - from
-				else gravity, dy = gravity:gsub("top", "bottom"), past.y + past.h + gap - from end
+				if ((gravity:find("top") ~= nil) ~= (above ~= nil and no_room)) ~= is_back then gravity, dy = AT_TOP[gravity] or gravity, past.y - gap - from
+				else gravity, dy = AT_BOTTOM[gravity] or gravity, past.y + past.height + gap - from end
 			end
 			local from = anchor:find("left") and dx / scale or 0
 			if begins[control.key] ~= from then
@@ -651,16 +655,16 @@ local function open_window(o, options, over, is_added)
 			end
 			if above and not before and not past and gravity:find("top") then
 				-- Above the window: with no room beyond the row between, it goes over the content below that.
-				if no_room then gravity, dy = gravity:gsub("top", "bottom"), above.y + above.h + GAP * scale end
+				if no_room then gravity, dy = AT_BOTTOM[gravity] or gravity, above.y + above.height + GAP * scale end
 			elseif above and not before and not past then
 				local gap = GAP * scale
 				-- At the edge of the screen, the one above it lies over the content, and then this one goes above that.
-				if no_room or above.y + above.h <= win.h + 1 then gravity, dy = gravity:gsub("^bottom", "top"), above.y - win.h - gap
+				if no_room or above.y + above.height <= win.device_height + 1 then gravity, dy = AT_TOP[gravity] or gravity, above.y - win.device_height - gap
 				else
-					return { anchor_rect = { x = 0, y = 0, w = win.w, h = win.h }, anchor = anchor, gravity = gravity, offset_x = 0, offset_y = above.y + above.h - win.h + gap, constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }
+					return { anchor_rect = { x = 0, y = 0, width = win.device_width, height = win.device_height }, anchor = anchor, gravity = gravity, offset_x = 0, offset_y = above.y + above.height - win.device_height + gap, constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }
 				end
 			end
-			return { anchor_rect = box and { x = box.x * scale, y = box.y * scale, w = box.width * scale, h = box.height * scale } or { x = 0, y = 0, w = win.w, h = win.h }, anchor = anchor, gravity = gravity, offset_x = dx, offset_y = dy, constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }
+			return { anchor_rect = box and { x = box.x * scale, y = box.y * scale, width = box.width * scale, height = box.height * scale } or { x = 0, y = 0, width = win.device_width, height = win.device_height }, anchor = anchor, gravity = gravity, offset_x = dx, offset_y = dy, constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }
 		end, open_popup = function(control, place, pointer) return open_near(control.create_content, place, pointer, function(all) return all.menu end) end, on_pointer_event = function(what, key, x, y)
 			local word = key:match("^%a+") or key
 			if what == "enter" or what == "leave" then
@@ -686,7 +690,7 @@ local function open_window(o, options, over, is_added)
 				local box = button and button:get_box() or nil
 				if sides[id] and not box then return end
 				local is_low = (sides[id] or ""):find("^bottom") ~= nil
-				panel, panel_of = open_near(panel_near, { anchor_rect = { x = 0, y = 0, w = win.w, h = win.h }, anchor = is_low and "bottom_left" or "top_left", gravity = is_low and "top_right" or "bottom_right", offset_x = box and box.x or 0, offset_y = (is_low and -GAP or GAP) * win.scale, constraint_adjustments = { "slide_x", "slide_y" } }, nil, function(all) return all.panel end), id
+				panel, panel_of = open_near(panel_near, { anchor_rect = { x = 0, y = 0, width = win.device_width, height = win.device_height }, anchor = is_low and "bottom_left" or "top_left", gravity = is_low and "top_right" or "bottom_right", offset_x = box and box.x or 0, offset_y = (is_low and -GAP or GAP) * win.scale, constraint_adjustments = { "slide_x", "slide_y" } }, nil, function(all) return all.panel end), id
 			end
 			if panel then panel:draw_if_changed() end
 		end
@@ -712,21 +716,21 @@ local function open_window(o, options, over, is_added)
 			-- What is said already may change at once.
 			if not tip and o.now_ms() < tip_ms then return end
 			local x = id and HINTED[id] and box.x or over_x * win.scale
-			local at = math.max(0, math.min(win.w - 1, x))
-			local place = { anchor_rect = { x = at, y = 0, w = 1, h = win.h }, anchor = "bottom", gravity = "top", offset_x = x - at, offset_y = box.y - win.h - GAP * win.scale, constraint_adjustments = { "slide_x", "slide_y" } } --: is(place, nears.AttachedPopupPlacement)
+			local at = math.max(0, math.min(win.device_width - 1, x))
+			local place = { anchor_rect = { x = at, y = 0, width = 1, height = win.device_height }, anchor = "bottom", gravity = "top", offset_x = x - at, offset_y = box.y - win.device_height - GAP * win.scale, constraint_adjustments = { "slide_x", "slide_y" } } --: is(place, nears.AttachedPopupPlacement)
 			-- At the top of the screen it would cover its own button. Then it is as far below the edge of the window as it would be above it.
-			if box.y < 0 then place = { anchor_rect = { x = at, y = 0, w = 1, h = 1 }, anchor = "top", gravity = "top", offset_x = 0, offset_y = box.y - GAP * win.scale, constraint_adjustments = { "flip_y", "slide_x", "slide_y" } } end
+			if box.y < 0 then place = { anchor_rect = { x = at, y = 0, width = 1, height = 1 }, anchor = "top", gravity = "top", offset_x = 0, offset_y = box.y - GAP * win.scale, constraint_adjustments = { "flip_y", "slide_x", "slide_y" } } end
 			-- Below the handle, so that neither covers the other, whichever edge of the screen is near.
-			if id == "handle" then place = { anchor_rect = { x = win.w - 1, y = 0, w = 1, h = 1 }, anchor = "top_left", gravity = "bottom_right", offset_x = box.x - win.w + 1, offset_y = box.y + box.h + GAP * win.scale, constraint_adjustments = { "slide_x", "slide_y" } } end
+			if id == "handle" then place = { anchor_rect = { x = win.device_width - 1, y = 0, width = 1, height = 1 }, anchor = "top_left", gravity = "bottom_right", offset_x = box.x - win.device_width + 1, offset_y = box.y + box.height + GAP * win.scale, constraint_adjustments = { "slide_x", "slide_y" } } end
 			if id == "name" or id == "copy_path" or id == "info" then
 				-- Below their row; above it where the row lies over the content, as there is no room below the window then.
-				local is_over, top, bottom = box.y < win.h - 1, box.y, box.y + box.h
+				local is_over, top, bottom = box.y < win.device_height - 1, box.y, box.y + box.height
 				for _, other in ipairs({ "copy_path", "info", "name", "said" }) do
 					local beside_it = shown_now:find_attached_popup(other)
 					local its = beside_it and beside_it:get_box()
-					if its then top, bottom = math.min(top, its.y), math.max(bottom, its.y + its.h) end
+					if its then top, bottom = math.min(top, its.y), math.max(bottom, its.y + its.height) end
 				end
-				place = { anchor_rect = { x = at, y = win.h - 1, w = 1, h = 1 }, anchor = "bottom_left", gravity = is_over and "top_right" or "bottom_right", offset_x = x - at, offset_y = is_over and top - win.h - GAP * win.scale or bottom - win.h + GAP * win.scale, constraint_adjustments = { "flip_y", "slide_x" } }
+				place = { anchor_rect = { x = at, y = win.device_height - 1, width = 1, height = 1 }, anchor = "bottom_left", gravity = is_over and "top_right" or "bottom_right", offset_x = x - at, offset_y = is_over and top - win.device_height - GAP * win.scale or bottom - win.device_height + GAP * win.scale, constraint_adjustments = { "flip_y", "slide_x" } }
 			end
 			if tip and (tip.is_closed or tip_id ~= id) then
 				tip:close()
@@ -765,7 +769,7 @@ local function open_window(o, options, over, is_added)
 				hovered = options.hover and options.hover(given.list_element_paths_at(hover_x, hover_y)) or nil
 				noted:record_change("hover")
 				if hovered then
-					hover = open_near(hover_near, { anchor_rect = { x = math.max(0, math.min(win.w - 1, math.floor(hover_x * win.scale))), y = math.max(0, math.min(win.h - 1, math.floor(hover_y * win.scale))), w = 1, h = 1 }, anchor = "bottom_right", gravity = "bottom_right",
+					hover = open_near(hover_near, { anchor_rect = { x = math.max(0, math.min(win.device_width - 1, math.floor(hover_x * win.scale))), y = math.max(0, math.min(win.device_height - 1, math.floor(hover_y * win.scale))), width = 1, height = 1 }, anchor = "bottom_right", gravity = "bottom_right",
 						offset_x = HOVER_GAP * win.scale, offset_y = HOVER_GAP * win.scale, constraint_adjustments = { "flip_x", "flip_y", "slide_x", "slide_y" }, is_pointer_transparent = true }, nil, function() return {} end)
 				end
 			end
@@ -784,7 +788,7 @@ local function open_window(o, options, over, is_added)
 		local took_ms, computed_at = 0, 0
 		local function take_pointer()
 			--: returns()
-			local w, h = math.floor(win.w / win.scale), math.floor(win.h / win.scale)
+			local w, h = math.floor(win.device_width / win.scale), math.floor(win.device_height / win.scale)
 			local look = options.get_theme()
 			local where = not marks:is_open() and not given.has_pointer_overlay() and look.through and way.get_input_region(view, look, w, h) or nil
 			local has_edges = shown_now.are_controls_visible
@@ -802,27 +806,27 @@ local function open_window(o, options, over, is_added)
 					computed_at = o.now_ms()
 					took_ms = computed_at - began
 				elseif where.is_part then
-					local all = {} --: is(all, List(popups.Rect))
+					local all = {} --: is(all, List(lists.LogicalRect))
 					local is_part, around = where.is_part, options.around
 					for _, one in ipairs(given.list_element_boxes(function(path) return is_part(path) or around ~= nil and around.is_part(path) end)) do
 						local x0, y0, x1, y1 = math.max(0, math.floor(one.x)), math.max(0, math.floor(one.y)), math.min(w, math.ceil(one.x + one.width)), math.min(h, math.ceil(one.y + one.height))
-						if x1 > x0 and y1 > y0 then all[#all + 1] = { x = x0, y = y0, w = x1 - x0, h = y1 - y0 } end
+						if x1 > x0 and y1 > y0 then all[#all + 1] = { x = x0, y = y0, width = x1 - x0, height = y1 - y0 } end
 					end
 					places = all
 				else
 					local list = given.get_display_list()
 					-- In a large window, half the resolution is exact enough, and takes a quarter of the time.
-					local by = win.w * win.h > HALVED_FROM and 2 or 1
-					places = list and opaque_regions.find_input_rectangles(o.picture_of(list, math.ceil(win.w / by), math.ceil(win.h / by), win.scale / by), win.scale / by, MOST_PLACES)
+					local by = win.device_width * win.device_height > HALVED_FROM and 2 or 1
+					places = list and opaque_regions.find_input_rectangles(o.picture_of(list, math.ceil(win.device_width / by), math.ceil(win.device_height / by), win.scale / by), win.scale / by, MOST_PLACES)
 					-- Without this, a window in which nothing is visible couldn't be reached with the pointer.
 					if places and #places == 0 then places = nil end
 					computed_at = o.now_ms()
 					took_ms = computed_at - began
 				end
 			end
-			local rects = nil --: is(rects, Optional(List(popups.Rect)))
+			local rects = nil --: is(rects, Optional(List(lists.LogicalRect)))
 			if places then
-				local all = {} --: is(all, List(popups.Rect))
+				local all = {} --: is(all, List(lists.LogicalRect))
 				for i, one in ipairs(places) do all[i] = one end
 				rects = all
 			end
@@ -831,7 +835,7 @@ local function open_window(o, options, over, is_added)
 				local function add(x, y, wide, high)
 					--: is(x, Number); is(y, Number); is(wide, Number); is(high, Number)
 					--: returns()
-					local one = { x = x, y = y, w = wide, h = high } --: is(one, popups.Rect)
+					local one = { x = x, y = y, width = wide, height = high } --: is(one, lists.LogicalRect)
 					rects[#rects + 1] = one
 				end
 				add(0, 0, w, EDGES)
@@ -839,7 +843,7 @@ local function open_window(o, options, over, is_added)
 				add(0, 0, EDGES, h)
 				add(w - EDGES, 0, EDGES, h)
 			end
-			win:set_input_region(rects)
+			if rects then win:set_input_region(rects) else win:reset_input_region() end
 		end
 		-- Something is dragged over a control beside the window: a tab or a file over the strip or the others joins the window's tabs.
 		local function drag_beside(e)
@@ -860,7 +864,7 @@ local function open_window(o, options, over, is_added)
 			if e.drag_phase == "leave" then return true end
 			local as = on and drops and drops.takes(e.data_offer) or nil
 			if e.drag_phase ~= "drop" then
-				e.data_offer.accept_type(as)
+				e.data_offer.set_accepted_type(as)
 				return true
 			end
 			if as and drops then drops.take(e.data_offer, index) else e.data_offer.finish_reading() end
@@ -983,7 +987,7 @@ local function open_window(o, options, over, is_added)
 				if ends and near and near.popup == e.popup then options.press("typed:click", false, { pointer_x = nil, pointer_y = nil, is_button_pressed = true, control_id = nil }) elseif ends then ends() end
 			else end
 			if e.discriminator == "resize" and not e.popup then
-				local now = ("%d %d"):format(e.w, e.h)
+				local now = ("%d %d"):format(e.device_width, e.device_height)
 				if now ~= size then
 					size = now
 					marks:close()
@@ -998,7 +1002,7 @@ local function open_window(o, options, over, is_added)
 				tell_moved(e.kernel_number, false)
 				bindings.release_keys(holding, e.key)
 				return true
-			elseif e.discriminator == "modifier" then
+			elseif e.discriminator == "modifier_or_dead_key" then
 				tell_moved(e.kernel_number, true)
 				-- Only a held binding can have it, and only where a key would get to the bindings.
 				if marks:is_open() or panel or shown_now:find_attached_popup("typed") then return true end
@@ -1019,8 +1023,8 @@ local function open_window(o, options, over, is_added)
 					shown_now:set_pointer_over_content(false)
 				end
 				return false
-			elseif e.discriminator == "move_answered" then
-				if e.is_moving then shown_now:cancel_press() else options.move_refused() end
+			elseif e.discriminator == "window_move_response" then
+				if e.is_moved_by_system then shown_now:cancel_press() else options.move_refused() end
 				return true
 			elseif e.discriminator == "pointer_move" and not e.popup then
 				local x, y = e.x / win.scale, e.y / win.scale
@@ -1097,7 +1101,7 @@ local function open_window(o, options, over, is_added)
 			show_hover()
 			show_panel()
 			local field, x, y = given.input:get_focused_text_field()
-			helps:update_popup(field, x, y, win.w / win.scale, win.h / win.scale)
+			helps:update_popup(field, x, y, win.device_width / win.scale, win.device_height / win.scale)
 			take_pointer()
 		end, list_backdrop_areas = function()
 			local out = {} --: is(out, List(behinds.BackdropArea))

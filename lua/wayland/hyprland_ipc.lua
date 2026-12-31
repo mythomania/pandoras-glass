@@ -23,6 +23,7 @@
 --
 -- Why carry is needed: xdg_toplevel.move only works for a press on the window or its subsurfaces (0.57.2, SeatManager.cpp, surfaceInTree), and outside of a window only its popups get the pointer
 -- (ViewHitTester.cpp). So a press on a popup beside the window can't move it.
+local display_lists = require("draw.display_list")
 local json = require("web.json")
 local placed = require("window.saved_position")
 local stands = require("window.desktop_window_positions")
@@ -41,13 +42,13 @@ local abs, floor, max = math.abs, math.floor, math.max
 --: HyprlandRequestFunction = Function({ String, Function({ Optional(String) }, {}) }, {})
 --: Options = { ask = HyprlandRequestFunction, pid = Number, log = Function({ String }, {}), subscribe_to_window_changes = Optional(Function({ Function({}, {}) }, {})) }
 --: Away = { address = String, workspace = String, screen = Optional(String), is_seen = Boolean, recency = Number }
---: Found = { address = String, x = Number, y = Number, w = Number, h = Number, floats = Boolean }
---: extends(Found, placed.WindowBox)
+--: Found = { address = String, x = Number, y = Number, width = Number, height = Number, floats = Boolean }
+--: extends(Found, display_lists.LogicalRect)
 --: Carry = { step = Function({}, {}), stop = Function({}, {}) }
 --: Shape = { shape = Number, least_w = Number, least_h = Number }
 -- Cursor position, and the window's position once its animation has ended.
 --: Glance = { x = Number, y = Number, left = Number, top = Number, workspace = String, floats = Boolean }
---: Own = { find_pointer = Function({ Function({ Optional(Number), Number }, {}) }, {}), carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}), place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.WindowRectCallback, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}), around = Function({ Function({ Optional(List(placed.WindowBox)) }, {}) }, {}) }
+--: Own = { find_pointer = Function({ Function({ Optional(Number), Number }, {}) }, {}), carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}), place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.WindowRectCallback, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}), around = Function({ Function({ Optional(List(display_lists.LogicalRect)) }, {}) }, {}) }
 -- on: the names of the workspaces, as used in commands, with the name of the monitor that each is on.
 -- seen: those that are visible on a monitor.
 --: Layout = { screens = List(Screen), by_id = Map(Number, Screen), on = Map(String, String), seen = Set(String) }
@@ -131,7 +132,7 @@ function M.new(o)
 			-- Without tags (older versions), the program's windows can't be distinguished.
 			if f.xdgTag ~= tag then return nil end
 			local x, y, w, h = box_in(f)
-			local new = { address = values.expect_text(f.address), x = x, y = y, w = w, h = h, floats = values.expect_boolean(f.floating) }
+			local new = { address = values.expect_text(f.address), x = x, y = y, width = w, height = h, floats = values.expect_boolean(f.floating) }
 			--: is(new, Found)
 			return new
 		end)
@@ -246,8 +247,8 @@ function M.new(o)
 		local function left_by(found, x, y)
 			--: is(found, Found); is(x, Number); is(y, Number)
 			--: returns(Optional(String))
-			local dx = x < found.x and x - found.x or x > found.x + found.w and x - found.x - found.w or 0
-			local dy = y < found.y and y - found.y or y > found.y + found.h and y - found.y - found.h or 0
+			local dx = x < found.x and x - found.x or x > found.x + found.width and x - found.x - found.width or 0
+			local dy = y < found.y and y - found.y or y > found.y + found.height and y - found.y - found.height or 0
 			if dx == 0 and dy == 0 then return nil end
 			if abs(dx) >= abs(dy) then return dx < 0 and "left" or "right" end
 			return dy < 0 and "up" or "down"
@@ -260,10 +261,10 @@ function M.new(o)
 				if not x then return rest() end
 				if how then
 					local dx, dy = x - from_x, y - from_y
-					local w = side == "e" and found.w + dx or side == "w" and found.w - dx or (side == "s" and found.h + dy or found.h - dy) * how.shape
+					local w = side == "e" and found.width + dx or side == "w" and found.width - dx or (side == "s" and found.height + dy or found.height - dy) * how.shape
 					w = max(w, how.least_w, how.least_h * how.shape)
 					local h = w / how.shape
-					return place(found, side == "w" and found.x + found.w - w or found.x, side == "n" and found.y + found.h - h or found.y, w, h, rest)
+					return place(found, side == "w" and found.x + found.width - w or found.x, side == "n" and found.y + found.height - h or found.y, w, h, rest)
 				end
 				if found.floats then return move_to(found, found.x + x - from_x, found.y + y - from_y, rest) end
 				find(tag, function(now)
@@ -459,7 +460,7 @@ function M.new(o)
 		if turned then wide, high = high, wide end
 		local x, y, w, h = values.expect_number(f.x), values.expect_number(f.y), rounded(wide), rounded(high)
 		local left, top, right, bottom = values.expect_number(reserved[1]), values.expect_number(reserved[2]), values.expect_number(reserved[3]), values.expect_number(reserved[4])
-		local new = { name = values.expect_text(f.name), monitor_description = values.expect_text(f.description), x = x, y = y, w = w, h = h, work_area = { x = x + left, y = y + top, w = w - left - right, h = h - top - bottom }, is_active = values.expect_boolean(f.focused) }
+		local new = { name = values.expect_text(f.name), monitor_description = values.expect_text(f.description), x = x, y = y, width = w, height = h, work_area = { x = x + left, y = y + top, width = w - left - right, height = h - top - bottom }, is_active = values.expect_boolean(f.focused) }
 		--: is(new, Screen)
 		return new, values.expect_number(f.id)
 	end
@@ -531,7 +532,7 @@ function M.new(o)
 		--: returns()
 		find(tag, function(found)
 			if not found then return done() end
-			wanted = placed.with_size_if_missing(wanted, found.w, found.h)
+			wanted = placed.with_size_if_missing(wanted, found.width, found.height)
 			local by, workspace, on, active = found.address, wanted.workspace, nil, nil
 			--: is(on, Optional(Screen)); is(active, Optional(Screen))
 			for _, s in ipairs(now.screens) do
@@ -541,7 +542,7 @@ function M.new(o)
 			local screen = on or placed.find_screen(wanted, now.screens) or active or now.screens[1]
 			if not screen then return done() end
 			local to = placed.compute_target_box(wanted, now.screens, screen)
-			local x, y, w, h = rounded(to.x), rounded(to.y), rounded(to.w), rounded(to.h)
+			local x, y, w, h = rounded(to.x), rounded(to.y), rounded(to.width), rounded(to.height)
 			-- The commands for 0.55 and later, and for earlier versions. Without animation, so that the move isn't visible.
 			local new, old = { ("/dispatch hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"1\", window = \"address:%s\" })"):format(by) }, {} --: is(new, List(String)); is(old, List(String))
 			local function add(a, b)
@@ -558,7 +559,7 @@ function M.new(o)
 					old[#old + 1] = ("/dispatch moveworkspacetomonitor %s %s"):format(workspace, screen.name)
 				end
 			end
-			if wanted.is_floating and (w ~= found.w or h ~= found.h) then add(("resize({ x = %d, y = %d"):format(w, h), ("resizewindowpixel exact %d %d,"):format(w, h)) end
+			if wanted.is_floating and (w ~= found.width or h ~= found.height) then add(("resize({ x = %d, y = %d"):format(w, h), ("resizewindowpixel exact %d %d,"):format(w, h)) end
 			add(("move({ x = %d, y = %d"):format(x, y), ("movewindowpixel exact %d %d,"):format(x, y))
 			-- It's shown as a floating window first, so that the tiled windows of the current workspace don't make room for it.
 			if not wanted.is_floating then add("float({ action = \"off\"", "settiled ") end
@@ -591,15 +592,15 @@ function M.new(o)
 		--: returns()
 		find(tag, function(found)
 			if not found or not found.floats then return cannot() end
-			local x, y, on = found.x + found.w / 2, found.y + found.h / 2, now.screens[1]
-			for _, s in ipairs(now.screens) do if x >= s.x and y >= s.y and x < s.x + s.w and y < s.y + s.h then on = s end end
+			local x, y, on = found.x + found.width / 2, found.y + found.height / 2, now.screens[1]
+			for _, s in ipairs(now.screens) do if x >= s.x and y >= s.y and x < s.x + s.width and y < s.y + s.height then on = s end end
 			if not on then return cannot() end
 			local work = on.work_area
-			local box = within({ x = work.x - found.x, y = work.y - found.y, w = work.w, h = work.h })
+			local box = within({ x = work.x - found.x, y = work.y - found.y, width = work.width, height = work.height })
 			if not box then return end
 			local function go()
 				--: returns()
-				place(found, found.x + box.x, found.y + box.y, box.w, box.h, nothing)
+				place(found, found.x + box.x, found.y + box.y, box.width, box.height, nothing)
 			end
 			if is_still then go() else set(found, "no_anim", "1", "noanim", go) end
 		end)
@@ -641,7 +642,7 @@ function M.new(o)
 		local standing, seen, filled = { screens = {}, windows = {} }, {}, {} --: is(standing, stands.DesktopSnapshot); is(seen, Set(String)); is(filled, Set(String))
 		for _, each in ipairs(values.expect_items(monitors)) do
 			local screen, f = screen_from(each), values.expect_fields(each)
-			standing.screens[#standing.screens + 1] = { name = screen.name, x = screen.x, y = screen.y, w = screen.w, h = screen.h }
+			standing.screens[#standing.screens + 1] = { name = screen.name, x = screen.x, y = screen.y, width = screen.width, height = screen.height }
 			for _, shown in ipairs({ f.activeWorkspace, f.specialWorkspace }) do seen[values.expect_text(values.expect_fields(shown).name)] = true end
 		end
 		local shown = {} --: is(shown, List(Map(String, Json)))
@@ -660,7 +661,7 @@ function M.new(o)
 				if rank_of(f, filled[values.expect_text(values.expect_fields(f.workspace).name)] or false) == rank then
 					local tag, x, y, w, h = nil, box_in(f) --: is(tag, Optional(String))
 					if f.pid == o.pid and type(f.xdgTag) == "string" and f.xdgTag ~= "" then tag = f.xdgTag end
-					standing.windows[#standing.windows + 1] = { tag = tag, x = x, y = y, w = w, h = h }
+					standing.windows[#standing.windows + 1] = { tag = tag, x = x, y = y, width = w, height = h }
 				end
 			end
 		end

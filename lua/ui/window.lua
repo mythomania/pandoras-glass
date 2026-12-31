@@ -67,7 +67,7 @@ local M = {}
 -- is_redraw_needed: whether it has to be drawn again although the window's display list is the same.
 --: WindowOverlay = {
 --:   uses_pointer = Boolean, on_unhandled_key = Function({ windows.KeyPressEvent }, { Boolean }),
---:   choose_cursor_shape = Function({ String }, { String }), filter_event = Function({ windows.WindowEvent }, { Optional(windows.WindowEvent) }),
+--:   choose_cursor_shape = Function({ windows.MouseCursorShape }, { windows.MouseCursorShape }), filter_event = Function({ windows.WindowEvent }, { Optional(windows.WindowEvent) }),
 --:   draw_over = Function({ display_lists.DisplayList, List(regions.PixelBounds) }, { display_lists.DisplayList, List(regions.PixelBounds) }),
 --:   is_redraw_needed = Function({}, { Boolean }),
 --: }
@@ -90,11 +90,11 @@ local M = {}
 --:   get_pixels_per_unit_at = Function({ Number, Number }, { Optional(Number) }), window = windows.Window, ui = element_tree.UI, input = input_handlers.Input,
 --:   now_ms = Function({}, { Number }), list_element_paths_at = Function({ Number, Number }, { List(String) }),
 --:   find_element_box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }),
---:   list_element_boxes = Function({ Function({ String }, { Boolean }) }, { List(Box) }), copy_text = Function({ String, String }, {}),
---:   set_cursor_shape = Function({ String }, {}), get_draw_count = Function({}, { Number }), get_display_list = Function({}, { Optional(display_lists.DisplayList) }),
+--:   list_element_boxes = Function({ Function({ String }, { Boolean }) }, { List(Box) }), copy_text = Function({ data_exchange.SelectionName, String }, {}),
+--:   set_cursor_shape = Function({ windows.MouseCursorShape }, {}), get_draw_count = Function({}, { Number }), get_display_list = Function({}, { Optional(display_lists.DisplayList) }),
 --:   start_drag = Function({ data_exchange.DataSource, Optional(popups.Popup) }, { Boolean }), set_overlay = Function({ Optional(WindowOverlay) }, {}),
 --:   has_pointer_overlay = Function({}, { Boolean }), paste_data_offer = Function({ data_exchange.DataOffer }, { Boolean }),
---:   get_cursor_shape = Function({}, { String }), dispatch_event = Function({ windows.WindowEvent }, {}),
+--:   get_cursor_shape = Function({}, { windows.MouseCursorShape }), dispatch_event = Function({ windows.WindowEvent }, {}),
 --: }
 -- Something that is added to a window from outside of its content, such as a menu around the pointer.
 -- list_faded_areas: the areas where the content is fainter (ui.window_fade).
@@ -159,15 +159,18 @@ local CLIPBOARD_FOCUS_TIMEOUT_MS = 1000
 local BUTTONS = { "left", "middle", "right" }
 --: is(BUTTONS, List(String))
 
+local RESIZE_EDGES = { n = "n", ne = "ne", e = "e", se = "se", s = "s", sw = "sw", w = "w", nw = "nw" }
+local RESIZE_CURSOR_SHAPES = { n = "n_resize", ne = "ne_resize", e = "e_resize", se = "se_resize", s = "s_resize", sw = "sw_resize", w = "w_resize", nw = "nw_resize" }
+--: is(RESIZE_EDGES, Map(String, windows.ResizeEdge)); is(RESIZE_CURSOR_SHAPES, Map(String, windows.MouseCursorShape))
+
 -- Returns the edge or corner at x, y, or nil if the point isn't at the edge.
 local function find_resize_edge(x, y, width, height)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(width, Number)
 	--: is(height, Number)
-	--: returns(Optional(String))
-	local edge = (y < RESIZE_EDGE_PX and "n" or y >= height - RESIZE_EDGE_PX and "s" or "") .. (x < RESIZE_EDGE_PX and "w" or x >= width - RESIZE_EDGE_PX and "e" or "")
-	return edge ~= "" and edge or nil
+	--: returns(Optional(windows.ResizeEdge))
+	return RESIZE_EDGES[(y < RESIZE_EDGE_PX and "n" or y >= height - RESIZE_EDGE_PX and "s" or "") .. (x < RESIZE_EDGE_PX and "w" or x >= width - RESIZE_EDGE_PX and "e" or "")]
 end
 
 -- Returns a picture of a part of a display list, reduced to at most MAX_DRAG_PICTURE_SIZE_PX in each direction.
@@ -182,7 +185,7 @@ local function create_drag_picture(display_list, x, y, width, height)
 	local scale = 1 / max(1, width / MAX_DRAG_PICTURE_SIZE_PX, height / MAX_DRAG_PICTURE_SIZE_PX)
 	local scaled_list = display_lists.new()
 	scaled_list:group(display_list, { clip_rect = { x = x, y = y, width = width, height = height }, transform = { a = scale, b = 0, c = 0, d = scale, e = -x * scale, f = -y * scale } })
-	return { w = ceil(width * scale), h = ceil(height * scale), display_list = scaled_list }
+	return { width = ceil(width * scale), height = ceil(height * scale), display_list = scaled_list }
 end
 
 -- Returns the state of a text field in the format in which window.window passes it to input methods.
@@ -190,7 +193,7 @@ local function text_input_from_field(input)
 	--: is(input, text_editors.InputMethodContext)
 	--: returns(windows.FocusedTextField)
 	local rect = input.caret_rectangle
-	return { text = input.text, cursor = input.cursor_byte, anchor = input.anchor_byte, rect = { x = rect.x, y = rect.y, w = rect.width, h = rect.height },
+	return { text = input.text, cursor_byte = input.cursor_byte, anchor_byte = input.anchor_byte, caret_rect = { x = rect.x, y = rect.y, width = rect.width, height = rect.height },
 		multiline = input.multiline, purpose = input.purpose }
 end
 
@@ -257,7 +260,7 @@ end
 
 -- All copies to the clipboard must use this function, so that they are reported. Selected text ("primary") isn't reported.
 local function set_data_source(window, on_data_copied, selection_name, data_source)
-	--: is(window, windows.Window); is(on_data_copied, Optional(DataSourceCallback)); is(selection_name, String); is(data_source, data_exchange.DataSource)
+	--: is(window, windows.Window); is(on_data_copied, Optional(DataSourceCallback)); is(selection_name, data_exchange.SelectionName); is(data_source, data_exchange.DataSource)
 	--: returns()
 	window:set_data_source(selection_name, on_data_copied and selection_name == "clipboard" and on_data_copied(data_source) or data_source)
 end
@@ -359,7 +362,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 	local data_transfer_callbacks = options.data_transfer_callbacks
 	local extension = nil --: is(extension, Optional(WindowExtension))
 	local ui = element_tree.new({ should_focus_first_element = true, user_preferences = options.user_preferences, ui_state = options.ui_state, create_root_element = create_root_element,
-		width = window.w / window.scale, height = window.h / window.scale, scale = window.scale })
+		width = window.device_width / window.scale, height = window.device_height / window.scale, scale = window.scale })
 	-- is_overlay_new: the overlay was added, replaced or removed since the window was last drawn.
 	local overlay, is_overlay_new = nil, false --: is(overlay, Optional(WindowOverlay)); is(is_overlay_new, Boolean)
 	-- What the window last showed, without the overlay.
@@ -404,7 +407,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 		close_menu()
 		local error_message
 		menu, error_message = menu_popups.open({ window = window, user_preferences = options.user_preferences, now_ms = system.now_ms, style_sheet = window_menu.style_sheet, accessible_name = title,
-			list_items = window_menu.list_items, anchor_rect = { x = x, y = y, w = 1, h = 1 } })
+			list_items = window_menu.list_items, anchor_rect = { x = x, y = y, width = 1, height = 1 } })
 		if error_message then options.log(error_message) end
 	end
 	-- The last result of compute_size(), and the size that the window got for it.
@@ -440,7 +443,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 		local current_width, current_height = window:get_unconstrained_size()
 		local is_followed = options.get_aspect_ratio ~= nil or math.abs(current_width - given_width) < 1 and math.abs(current_height - given_height) < 1
 		-- A tiled window keeps its size.
-		if is_followed and window:resize(width, height) then ui:resize(window.w / window.scale, window.h / window.scale, window.scale) end
+		if is_followed and window:resize(width, height) then ui:resize(window.device_width / window.scale, window.device_height / window.scale, window.scale) end
 		wanted_width, wanted_height, given_width, given_height = computed_width, computed_height, width, height
 	end
 	-- Returns whether a key concerns the whole window and not the element with the focus.
@@ -456,7 +459,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 			return offered ~= nil
 		elseif key_event.ctrl and key_event.key == "v" or key_event.shift and not key_event.ctrl and key_event.key == "insert" then
 			local data_offer = window:get_data_offer("clipboard")
-			if not data_offer or field and data_exchange.find_text_type(data_offer.types) or not data_transfer_callbacks.find_accepted_media_type(data_offer, false) then return false end
+			if not data_offer or field and data_exchange.find_text_type(data_offer.media_types) or not data_transfer_callbacks.find_accepted_media_type(data_offer, false) then return false end
 			data_transfer_callbacks.on_drop_or_paste(data_offer)
 			return true
 		end
@@ -473,11 +476,11 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 		if on_drag_moved then on_drag_moved(list_element_paths_at(x, y), x, y) end
 		local accepted_media_type = data_transfer_callbacks.find_accepted_media_type(drag_event.data_offer, true)
 		-- Text fields accept text but not files, even if the files are also offered as text.
-		local text = (not accepted_media_type or accepted_media_type == data_exchange.find_text_type(drag_event.data_offer.types)) and input:drag_over(x, y, drag_event.data_offer) or nil
+		local text = (not accepted_media_type or accepted_media_type == data_exchange.find_text_type(drag_event.data_offer.media_types)) and input:drag_over(x, y, drag_event.data_offer) or nil
 		if text then
 			data_transfer_callbacks.on_drag_over_changed(false)
 			if drag_event.drag_phase == "drop" then return input:drop_data_offer(x, y, drag_event.data_offer) end
-			return drag_event.data_offer.accept_type(text)
+			return drag_event.data_offer.set_accepted_type(text)
 		end
 		input:end_drag_over()
 		if drag_event.drag_phase == "drop" then
@@ -485,22 +488,22 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 			if accepted_media_type then return data_transfer_callbacks.on_drop_or_paste(drag_event.data_offer, x, y) end
 			return drag_event.data_offer.finish_reading()
 		end
-		drag_event.data_offer.accept_type(accepted_media_type)
+		drag_event.data_offer.set_accepted_type(accepted_media_type)
 		data_transfer_callbacks.on_drag_over_changed(accepted_media_type ~= nil)
 	end
 	-- has_pointer: the pointer is in this window and not in one of its popups (ui.attached_popup), which set the shape themselves.
-	local cursor_shape, has_pointer = "", false
+	local cursor_shape, has_pointer = nil, false --: is(cursor_shape, Optional(windows.MouseCursorShape))
 	local pointer_x, pointer_y = 0, 0
 	-- Called after drawing, because the positions of elements are only known then.
 	local function update_cursor_shape()
 		if not has_pointer then return end
 		local edge = (window.uses_client_side_decorations or window.needs_client_side_resize_edges) and not window.is_maximized and find_resize_edge(input.x, input.y, ui.width, ui.height)
-		local wanted_shape = edge and edge .. "_resize" or input:get_cursor_shape()
+		local wanted_shape = edge and RESIZE_CURSOR_SHAPES[edge] or input:get_cursor_shape()
 		local current_overlay = overlay
 		if current_overlay then wanted_shape = current_overlay.choose_cursor_shape(wanted_shape) end
 		if wanted_shape ~= cursor_shape then
 			cursor_shape = wanted_shape
-			window:set_cursor(cursor_shape)
+			window:set_cursor_shape(wanted_shape)
 		end
 	end
 	local last_title_press = nil --: is(last_title_press, Optional({ x = Number, y = Number, time = Number }))
@@ -568,7 +571,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 		elseif event.discriminator == "drag" then
 			dragged(event)
 		elseif event.discriminator == "resize" then
-			ui:resize(window.w / window.scale, window.h / window.scale, window.scale)
+			ui:resize(window.device_width / window.scale, window.device_height / window.scale, window.scale)
 		elseif event.discriminator == "decoration" then
 			frame_tracker:record_change("")
 		elseif event.discriminator == "focus" then
@@ -603,7 +606,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 			--: is(key, controls.Key)
 			if not input:does_focused_element_capture_key(key) and key_for_all(event) then return end
 			local is_taken = input:press_key(key)
-			if not is_taken and (event.key == "menu" or event.key == "f10" and event.shift) and not key.is_repeat then open_menu(window.w / 2, window.h / 2) end
+			if not is_taken and (event.key == "menu" or event.key == "f10" and event.shift) and not key.is_repeat then open_menu(window.device_width / 2, window.device_height / 2) end
 			local current_overlay = overlay
 			if not is_taken and not (current_overlay and current_overlay.on_unhandled_key(event)) and extension then extension.on_unhandled_event(event) end
 		elseif event.discriminator == "ime" then
@@ -634,7 +637,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 		if get_blur_corner_radius_px then
 			local corner_radius = get_blur_corner_radius_px(get_window_state())
 			-- The blur takes effect with the next frame.
-			if window:set_background_blur(corner_radius and ui.width or nil, ui.height, corner_radius or 0) then ui.tree_state.is_redraw_needed = true end
+			if window:set_background_blur(corner_radius and { { x = 0, y = 0, width = ui.width, height = ui.height, corner_radius_px = corner_radius } } or {}) then ui.tree_state.is_redraw_needed = true end
 		end
 		local list_backdrop_areas = extension and extension.list_backdrop_areas
 		if list_backdrop_areas and backdrops:update_areas(list_backdrop_areas()) then are_backdrops_new = true end
@@ -650,10 +653,10 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 			if drawn_list then
 				display_list = drawn_list
 				local current_overlay = overlay
-				if is_overlay_new then changed_areas, is_overlay_new = { { 0, 0, window.w, window.h } }, false end
+				if is_overlay_new then changed_areas, is_overlay_new = { { 0, 0, window.device_width, window.device_height } }, false end
 				if current_overlay then drawn_list, changed_areas = current_overlay.draw_over(drawn_list, changed_areas) end
-				drawn_list, changed_areas = backdrops:wrap(drawn_list, changed_areas, window.w / window.scale, window.h / window.scale, window.scale)
-				drawn_list, changed_areas = fade:apply_to_display_list(drawn_list, changed_areas, window.w / window.scale, window.h / window.scale, window.scale)
+				drawn_list, changed_areas = backdrops:wrap(drawn_list, changed_areas, window.device_width / window.scale, window.device_height / window.scale, window.scale)
+				drawn_list, changed_areas = fade:apply_to_display_list(drawn_list, changed_areas, window.device_width / window.scale, window.device_height / window.scale, window.scale)
 				are_backdrops_new = false
 				window:present_frame(drawn_list, changed_areas)
 				draw_count = draw_count + 1
@@ -672,7 +675,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 		local text_input_state = field and field.edited_text.can_change and text_input_from_field(text_field_renderer.get_editor(field):get_text_input_state(x * window.scale, y * window.scale, window.scale)) or nil
 		if text_input_state then text_input_state.popup = popup end
 		-- A field that was just created has no position until it's drawn. Report it then.
-		if not text_input_state or math.abs(text_input_state.rect.x) < math.huge and math.abs(text_input_state.rect.y) < math.huge then window:set_text_input(text_input_state) end
+		if not text_input_state or math.abs(text_input_state.caret_rect.x) < math.huge and math.abs(text_input_state.caret_rect.y) < math.huge then window:set_focused_text_field(text_input_state) end
 	end
 	local window_content = { options = options, on_hidden = function() end, on_shown = function() end, is_closed = false, shared_window = window_state, get_input_state = function() return { has_keyboard = has_keyboard, pointer_x = has_pointer and pointer_x or nil, pointer_y = has_pointer and pointer_y or nil } end, ui = ui, window = window, read_clipboard = read_clipboard, draw_if_changed = draw_if_changed, close = close, set_title = function(new_title)
 			if new_title == title then return end
@@ -721,7 +724,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 		end, copy_text = function(selection_name, text) set_data_source(window, on_data_copied, selection_name, data_exchange.create_text_source(text)) end, set_cursor_shape = function(wanted)
 			if wanted == cursor_shape then return end
 			cursor_shape = wanted
-			window:set_cursor(wanted)
+			window:set_cursor_shape(wanted)
 		end, get_draw_count = function() return draw_count end, get_display_list = function() return display_list end, start_drag = function(offered, popup)
 			return window:start_drag(offered, display_list and create_drag_picture(display_list, 0, 0, ui.width, ui.height) or nil, popup)
 		end, set_overlay = function(new_overlay) overlay, is_overlay_new = new_overlay, true end, has_pointer_overlay = function() return overlay ~= nil and overlay.uses_pointer end, paste_data_offer = function(data_offer)
@@ -729,7 +732,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 			if not data_transfer_callbacks or not data_transfer_callbacks.find_accepted_media_type(data_offer, false) then return false end
 			data_transfer_callbacks.on_drop_or_paste(data_offer)
 			return true
-		end, get_cursor_shape = function() return cursor_shape end, dispatch_event = function(event)
+		end, get_cursor_shape = function() return cursor_shape or "default" end, dispatch_event = function(event)
 			handle_event(event)
 			if options.on_events_handled then options.on_events_handled() end
 		end }
@@ -757,8 +760,8 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 		report_placement()
 		window:set_title(title)
 		-- The size of the window may have changed while it showed other content.
-		ui:resize(window.w / window.scale, window.h / window.scale, window.scale)
-		ui.tree_state.is_redraw_needed, is_overlay_new, cursor_shape = true, true, ""
+		ui:resize(window.device_width / window.scale, window.device_height / window.scale, window.scale)
+		ui.tree_state.is_redraw_needed, is_overlay_new, cursor_shape = true, true, nil
 		restore_input_state(previous_input_state)
 	end
 	if existing_window and not is_behind then restore_input_state(existing_window.input_state) end
@@ -885,7 +888,7 @@ local function create_content_handle(self, window_content, title, own_content)
 			local current_width, current_height = window:get_unconstrained_size()
 			local width, height = current_width, current_height
 			if initial_size then width, height = initial_size.width, initial_size.height elseif compute_size then width, height = compute_size(window:get_available_size()) end
-			if width ~= current_width or height ~= current_height then window:move_and_resize(function() return { x = 0, y = 0, w = width, h = height } end, function() end) end
+			if width ~= current_width or height ~= current_height then window:move_and_resize(function() return { x = 0, y = 0, width = width, height = height } end, function() end) end
 		end
 		self.has_freed = true
 		return create_content_handle(self, window_content, new_options.title, nil), nil
@@ -973,7 +976,7 @@ function Windows:clear_clipboard()
 	if not last_used_window then return end
 	-- Only the owner of the clipboard can clear it.
 	last_used_window:set_data_source("clipboard", data_exchange.create_text_source(""))
-	last_used_window:set_data_source("clipboard", nil)
+	last_used_window:clear_selection("clipboard")
 end
 
 -- Reports the position of each window again. Must be called before the program saves the positions for the last time.

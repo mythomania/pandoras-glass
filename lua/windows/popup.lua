@@ -1,6 +1,6 @@
 -- Popups on Windows: windows without a title bar that lie over their window and never have the keyboard, placed by window.popup_positioning.
 --
---   popups(sys, looks, tell, later) -> popups, those of a window. looks: of win.h, that each has besides its own; tell(what, popup): "resize" or "popup_done", or "open" as soon as
+--   popups(sys, looks, tell, later) -> popups, those of a window. looks: of win.h, that each has besides its own; tell(what, popup): "resize" or "popup_closed", or "open" as soon as
 --     there is one, and "gone" once there isn't; later(fn): runs it from within the next poll
 --   popups.root: the pane that they belong to, nil as long as there is none
 --   popups:open(parent, place), popups:own(popup), popups:close(told): as those of wayland.popup
@@ -34,10 +34,10 @@ local function placed(self, base, around, place)
 	--: is(self, Popups); is(base, Pane); is(around, Margin); is(place, Place)
 	--: returns(Number, Number, Number, Number)
 	base:look()
-	local r = place.rect
-	local rect = { x = base.x + r.x, y = base.y + r.y, w = r.w, h = r.h }
-	--: is(rect, popups.Rect)
-	local screen = self.sys.desk.screen_at(rect.x + rect.w / 2, rect.y + rect.h / 2)
+	local r = place.anchor_rect
+	local rect = { x = base.x + r.x, y = base.y + r.y, width = r.width, height = r.height }
+	--: is(rect, popups.DeviceRect)
+	local screen = self.sys.desk.screen_at(rect.x + rect.width / 2, rect.y + rect.height / 2)
 	local x, y, w, h = placing.compute_popup_rect(place, rect, screen and screen.free or rect)
 	return x - around.left, y - around.top, w + around.left + around.right, h + around.top + around.bottom
 end
@@ -50,7 +50,7 @@ function Popups:open(parent, place)
 	local base = parent and parent.pane or root
 	if parent and parent.is_popup_closed then return nil, "the popup that it belongs to is closed" end
 	if not base.is_drawn then return nil, "what it belongs to isn't shown yet" end
-	if place.grab then
+	if place.has_grab then
 		local top = nil
 		--: is(top, Optional(Popup))
 		for _, p in ipairs(self.list) do
@@ -65,7 +65,7 @@ function Popups:open(parent, place)
 	c.win_window_margin(pane.window, around.left, around.top, around.right, around.bottom)
 	pane:put(placed(self, base, around, place))
 	pane:look()
-	local popup = setmetatable({ popups = self, parent = parent, pane = pane, place = place, margin = around, grab = place.grab or false, w = pane.w, h = pane.h, scale = root.scale,
+	local popup = setmetatable({ popups = self, parent = parent, pane = pane, place = place, margin = around, grab = place.has_grab or false, device_width = pane.w, device_height = pane.h, scale = root.scale,
 		is_told = false, is_popup_closed = false }, Popup)
 	self.list[#self.list + 1] = popup
 	self.tell("open", popup)
@@ -157,7 +157,7 @@ end
 -- Its window may have another size now.
 function Popup:measure()
 	if not self.pane:look() then return end
-	self.w, self.h = self.pane.w, self.pane.h
+	self.device_width, self.device_height = self.pane.w, self.pane.h
 	if self.is_told then self.popups.tell("resize", self) end
 end
 
@@ -181,7 +181,7 @@ function Popup:finish(told)
 	end
 	popups.tell("gone", self)
 	self.pane:close()
-	if told then popups.tell("popup_done", self) end
+	if told then popups.tell("popup_closed", self) end
 end
 
 function Popup:close() self:finish(false) end

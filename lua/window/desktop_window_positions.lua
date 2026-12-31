@@ -1,10 +1,10 @@
 -- The current positions of the windows of all programs, on desktops that provide them. Wayland itself doesn't.
 -- All positions and sizes are in logical pixels, in the coordinate space shared by all screens.
 
---: DesktopScreen = { name = String, x = Number, y = Number, w = Number, h = Number }
+--: DesktopScreen = { name = String, x = Number, y = Number, width = Number, height = Number }
 -- tag: As in window.window; nil if the window belongs to another program or has none. x, y, w, h: The content, without the borders that the
 -- desktop draws.
---: DesktopWindow = { tag = Optional(String), x = Number, y = Number, w = Number, h = Number }
+--: DesktopWindow = { tag = Optional(String), x = Number, y = Number, width = Number, height = Number }
 -- windows: The visible windows, from back to front.
 --: DesktopSnapshot = { screens = List(DesktopScreen), windows = List(DesktopWindow) }
 -- Functions are nil if the desktop doesn't support them.

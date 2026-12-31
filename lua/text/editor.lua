@@ -1176,7 +1176,7 @@ end
 
 -- What input methods are told. caret_rectangle: In device pixels.
 --: DeviceRectangle = { x = Number, y = Number, width = Number, height = Number }
---: InputMethodContext = { text = String, cursor_byte = Number, anchor_byte = Number, caret_rectangle = DeviceRectangle, multiline = Optional(Boolean), purpose = Optional(String) }
+--: InputMethodContext = { text = String, cursor_byte = Number, anchor_byte = Number, caret_rectangle = DeviceRectangle, multiline = Optional(Boolean), purpose = Optional(OneOf("normal", "password")) }
 -- origin_x, origin_y: Where the layout begins, in device pixels.
 function TextEditor:get_text_input_state(origin_x, origin_y, scale)
 	--: is(origin_x, Number); is(origin_y, Number); is(scale, Number)

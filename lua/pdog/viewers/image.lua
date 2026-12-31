@@ -13,6 +13,7 @@
 --       replace: nil: the content is here. Otherwise it's on the computer of the file: puts it there, and what was there before into the trash. told(before, said): that back in its place, as another Replace, and what the user should know, or ""; told(nil, why)
 --   Again: opened: the new image. gone: why the file can't be read. why: why it can be read but not shown. All nil: the image is unchanged
 --   Showing: solid: image.opaque_region, for an animated image with transparency
+local display_lists = require("draw.display_list")
 local image_orientation = require("image.orientation")
 local changes = require("object_store.change_tracking")
 local invoking = require("actions.action")
@@ -33,7 +34,6 @@ local pictures = require("image.image_reader")
 local on_picture = require("drawings.image_drawing")
 local on_plane = require("pdog.zoomable_viewer")
 local planes = require("ui.zoomable_plane")
-local popups = require("window.popup")
 local results = require("results")
 local seens = require("pdog.theme")
 local shown = require("ui.window_renderer")
@@ -44,7 +44,7 @@ local way = require("pdog.viewer")
 
 --: local Json = json.Json
 --: local Part = image_orientation.ImageRectangle
---: Solid = { is_known = Function({}, { Boolean }), rects = Function({ Number, Number, Number, Number, Number, Number }, { Optional(List(popups.Rect)) }), rects_of = Function({ Function({ Number }, { Number }), Function({ Number }, { Number }), Number, Number, List(popups.Rect) }, { Optional(List(popups.Rect)) }) }
+--: Solid = { is_known = Function({}, { Boolean }), rects = Function({ Number, Number, Number, Number, Number, Number }, { Optional(List(display_lists.LogicalRect)) }), rects_of = Function({ Function({ Number }, { Number }), Function({ Number }, { Number }), Number, Number, List(display_lists.LogicalRect) }, { Optional(List(display_lists.LogicalRect)) }) }
 -- why(): why it can't be shown, or nil
 --: Showing = { large_image = shown.LargeImage, solid = Optional(Solid), get_error_message = Optional(Function({}, { Optional(String) })), stop = Function({}, {}) }
 --: FilledWith = { picture = OpenedImage, part = Part, shapes = List(boards.Item), is_mirrored = Boolean }
@@ -558,9 +558,9 @@ return function(o)
 						-- Animated pictures use the union of all frames.
 						if not all then return {} end
 						local x, y, scale = plane.left, plane.top, plane:get_scale()
-						local boxes, says = {}, solid_number --: is(boxes, List(popups.Rect))
-						for i, one in ipairs(drawing and drawing.list_item_bounds() or {}) do boxes[i] = { x = one.x, y = one.y, w = one.width, h = one.height } end
-						for _, one in ipairs(boxes) do says = says .. " " .. one.x .. " " .. one.y .. " " .. one.w .. " " .. one.h end
+						local boxes, says = {}, solid_number --: is(boxes, List(display_lists.LogicalRect))
+						for i, one in ipairs(drawing and drawing.list_item_bounds() or {}) do boxes[i] = { x = one.x, y = one.y, width = one.width, height = one.height } end
+						for _, one in ipairs(boxes) do says = says .. " " .. one.x .. " " .. one.y .. " " .. one.width .. " " .. one.height end
 						local how, of = mode(), filled
 						if how == "stretch" or filling.is_tiled(how) or filling.is_nine_patch(how) then
 							if not of then return nil end
@@ -574,9 +574,9 @@ return function(o)
 						return { says = says .. (all.is_known() and " known " or " ") .. x .. " " .. y .. " " .. scale .. " " .. w .. " " .. h, rects = function()
 							local out = all.rects(x, y, scale, NEAR, w, h)
 							if not out or #boxes == 0 then return out end
-							local with = {} --: is(with, List(popups.Rect))
+							local with = {} --: is(with, List(display_lists.LogicalRect))
 							for i, one in ipairs(out) do with[i] = one end
-							for _, one in ipairs(boxes) do with[#with + 1] = { x = x + one.x * scale - NEAR, y = y + one.y * scale - NEAR, w = one.w * scale + 2 * NEAR, h = one.h * scale + 2 * NEAR } end
+							for _, one in ipairs(boxes) do with[#with + 1] = { x = x + one.x * scale - NEAR, y = y + one.y * scale - NEAR, width = one.width * scale + 2 * NEAR, height = one.height * scale + 2 * NEAR } end
 							return with
 						end }
 					end,
