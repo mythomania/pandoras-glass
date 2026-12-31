@@ -60,8 +60,10 @@ local function append_path(destination, path)
 	for i = 1, #path do destination[length + i] = path[i] or 0 end
 end
 
+-- The startOffset of a <textPath>: offset_length + path_fraction * length of the path. Both can be negative.
+--: TextPathOffset = { offset_length = Number, path_fraction = Number }
 -- x, y, dx, dy, rotate: By the number of the character in the run, for those that have a value.
---: StyledTextRun = { text = String, style = Style, x = Map(Number, Number), y = Map(Number, Number), dx = Map(Number, Number), dy = Map(Number, Number), rotate = Map(Number, Number), text_path = Optional(Path), start_offset = Optional(Number), requested_length = Optional(Number), should_stretch_glyphs = Boolean }
+--: StyledTextRun = { text = String, style = Style, x = Map(Number, Number), y = Map(Number, Number), dx = Map(Number, Number), dy = Map(Number, Number), rotate = Map(Number, Number), text_path = Optional(Path), start_offset = Optional(TextPathOffset), requested_length = Optional(Number), should_stretch_glyphs = Boolean }
 
 -- Lays out a <text> element. Returns an outline for each run with the same style.
 function M.layout_text(element, text_style, context)
@@ -81,7 +83,7 @@ function M.layout_text(element, text_style, context)
 	local add_text_runs
 	local depth = 0
 	function add_text_runs(current_element, style, text_path, start_offset)
-		--: is(current_element, Element); is(style, Style); is(text_path, Optional(Path)); is(start_offset, Optional(Number))
+		--: is(current_element, Element); is(style, Style); is(text_path, Optional(Path)); is(start_offset, Optional(TextPathOffset))
 		--: returns()
 		if style.display == "none" then return end
 		depth = depth + 1
@@ -129,8 +131,8 @@ function M.layout_text(element, text_style, context)
 				local referenced_path = context.find_text_path(node.attributes.href)
 				if referenced_path then
 					local offset_text = node.attributes.startOffset
-					-- A percentage is stored as -1 minus the fraction until the length of the path is known.
-					local text_path_offset = offset_text and offset_text:find("%%") and -1 - css_cascade.parse_number_or_percentage(offset_text, 0) or css_cascade.parse_length(offset_text, 0, font_size_px) or 0
+					local text_path_offset = { offset_length = css_cascade.parse_length(offset_text, 0, font_size_px) or 0, path_fraction = 0 } --: is(text_path_offset, TextPathOffset)
+					if offset_text and offset_text:find("%", 1, true) then text_path_offset.path_fraction = css_cascade.parse_number_or_percentage(offset_text, 0) end
 					add_text_runs(node, context.compute_child_style(node, style), referenced_path, text_path_offset)
 				end
 			end
@@ -145,7 +147,7 @@ function M.layout_text(element, text_style, context)
 	local styled_outlines, x, y = {}, 0, 0 --: is(styled_outlines, List(StyledOutline))
 	-- text-anchor applies to a chunk: the glyphs from one absolute position to the next.
 	--: PlacedSvgGlyph = { glyph_path = Path, styled_outline = StyledOutline, x = Number, y = Number, rotation_degrees = Number, advance = Number, glyph_font_size = Number }
-	local anchored_chunk, chunk_x, anchor, text_path, path_start_offset, requested_length, should_stretch_glyphs = {}, 0, "start", nil, 0, nil, false --: is(anchored_chunk, List(PlacedSvgGlyph)); is(text_path, Optional(Path)); is(requested_length, Optional(Number))
+	local anchored_chunk, chunk_x, anchor, text_path, path_start_offset, requested_length, should_stretch_glyphs = {}, 0, "start", nil, nil, nil, false --: is(anchored_chunk, List(PlacedSvgGlyph)); is(text_path, Optional(Path)); is(path_start_offset, Optional(TextPathOffset)); is(requested_length, Optional(Number))
 	local function finish_anchored_chunk()
 		local glyph_count, chunk_length = #anchored_chunk, x - chunk_x
 		if glyph_count == 0 then return end
@@ -157,17 +159,17 @@ function M.layout_text(element, text_style, context)
 		end
 		local anchor_shift = anchor == "middle" and -chunk_length / 2 or anchor == "end" and -chunk_length or 0
 		local subpaths = text_path and paths.flatten_path(text_path, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }, 0.05)
-		local path_length = 0
+		local path_length, path_start_distance = 0, 0
 		if subpaths then
 			for _, subpath in ipairs(subpaths) do for i = 3, #subpath.points - 1, 2 do path_length = path_length + sqrt(((subpath.points[i] or 0) - (subpath.points[i - 2] or 0)) ^ 2 + ((subpath.points[i + 1] or 0) - (subpath.points[i - 1] or 0)) ^ 2) end end
-			if path_start_offset < 0 then path_start_offset = (-1 - path_start_offset) * path_length end
+			if path_start_offset then path_start_distance = path_start_offset.offset_length + path_start_offset.path_fraction * path_length end
 		end
 		for i, glyph in ipairs(anchored_chunk) do
 			local glyph_x = chunk_x + (glyph.x - chunk_x) * scale + (i - 1) * extra_spacing + anchor_shift
 			local rotation_radians, transform = math.rad(glyph.rotation_degrees), nil --: is(transform, Optional(harfbuzz.Affine))
 			if subpaths then
 				-- The middle of a glyph is on the path. Glyphs beyond its ends aren't rendered.
-				local path_distance = glyph_x + path_start_offset + glyph.advance * scale / 2
+				local path_distance = glyph_x + path_start_distance + glyph.advance * scale / 2
 				if path_distance >= 0 and path_distance <= path_length then
 					local previous_length = 0
 					for _, subpath in ipairs(subpaths) do
