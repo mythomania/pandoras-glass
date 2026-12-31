@@ -5,6 +5,7 @@
 -- The callbacks of handle_get, handle_post and find_response_or_block_call are called once, now or later. The returned function cancels the callback.
 -- If is_patient is false and there is no response after ACCEPTED_RESPONSE_DELAY_MS, the response is a 202 with { "discriminator": "later",
 -- "call": key }, and subscribe_to_completion(key) reports when the real one is ready.
+local codec = require("web.codec")
 local hash = require("web.hash")
 local json = require("web.json")
 local resource_server = require("web.resource_server")
@@ -222,12 +223,23 @@ function CallRegistry:subscribe_to_completion(key, listener)
 	end
 end
 
-function CallRegistry:subscribe_to_events(address, name, callback) return self.resource_server:subscribe_to_events(address, name, callback) end
+function CallRegistry:subscribe_to_events(address, name, callback)
+	--: is(address, String); is(name, String); is(callback, Function({ codec.EncodedSubscriptionEvent }, {}))
+	--: returns(results.Operation)
+	return self.resource_server:subscribe_to_events(address, name, callback)
+end
 
-function CallRegistry:open_content(address, callback) return self.resource_server:open_content(address, callback) end
+function CallRegistry:open_content(address, callback)
+	--: is(address, String); is(callback, results.ResultCallback(resource_server.ContentReader))
+	--: returns(results.Operation)
+	return self.resource_server:open_content(address, callback)
+end
 
 -- Has to be called while the device is connected, so that the registry doesn't expire.
-function CallRegistry:mark_used() self.last_used_at_ms = self.now_ms() end
+function CallRegistry:mark_used()
+	--: returns()
+	self.last_used_at_ms = self.now_ms()
+end
 
 -- Sends due 202 responses and forgets expired calls. Returns after how many milliseconds it has to be called again, or nil.
 function CallRegistry:process_pending_work()
@@ -272,6 +284,7 @@ end
 
 -- Cancels running reads and files that a page hasn't finished writing.
 function CallRegistry:close()
+	--: returns()
 	for _, call in pairs(self.calls_by_key) do
 		local operation = call.running_operation
 		if call.read_request and operation then operation.cancel() end

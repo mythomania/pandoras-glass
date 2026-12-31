@@ -152,6 +152,7 @@ end
 -- Waiting for a slow disk doesn't count, but the process is also killed if it neither computes nor reads for 30 seconds. If it's killed,
 -- all pending requests fail. The time before the process is ready doesn't count.
 function SandboxedProcess:send_request(numbers, text, max_cpu_ms, callback)
+	--: is(numbers, List(Number)); is(text, String); is(max_cpu_ms, Number)
 	--: is(callback, SandboxResponseCallback)
 	--: returns()
 	local error_message = self.end_error_message
@@ -168,34 +169,51 @@ end
 -- Fills destination with the bytes from this offset (0-based). Returns false if the shared memory is shorter, or if the process has ended.
 -- The content is untrusted, and can change while a request is running.
 function SandboxedProcess:read_from_shared_memory(offset, destination)
+	--: is(offset, Number)
 	--: is(destination, memories.Bytes)
 	--: returns(Boolean)
 	return not self.end_error_message and self.process_handle.read_shared_memory(offset, destination)
 end
 
 -- Returns the CPU time used so far, or 0 if it's unknown or the process has ended. On Linux, in steps of 10 ms.
-function SandboxedProcess:get_cpu_ms() return self.end_error_message and 0 or (self.process_handle.get_progress()) or 0 end
+function SandboxedProcess:get_cpu_ms()
+	--: returns(Number)
+	return self.end_error_message and 0 or (self.process_handle.get_progress()) or 0
+end
 
 -- Returns why the process has ended, or nil while it runs.
-function SandboxedProcess:find_exit_error_message() return self.end_error_message end
+function SandboxedProcess:find_exit_error_message()
+	--: returns(Optional(String))
+	return self.end_error_message
+end
 
 -- Returns whether all restrictions of the newest systems are active, such as Landlock on Linux. false until the process is ready.
-function SandboxedProcess:is_fully_sandboxed() return self.is_fully_enforced end
+function SandboxedProcess:is_fully_sandboxed()
+	--: returns(Boolean)
+	return self.is_fully_enforced
+end
 
 -- Kills the process. Pending requests fail.
-function SandboxedProcess:close() terminate(self, "it was closed") end
+function SandboxedProcess:close()
+	--: returns()
+	terminate(self, "it was closed")
+end
 
 -- Returns start(options), which returns a SandboxedProcess, or nil and the error.
 return function(dependencies)
 	--: is(dependencies, ProcessStarterDependencies)
+	--: returns(Function({ SandboxedProcessOptions }, { Optional(SandboxedProcess), Optional(String) }))
 	local function start_sandboxed_process(options)
 		--: is(options, SandboxedProcessOptions)
 		--: returns(Optional(SandboxedProcess), Optional(String))
 		local process_handle, error_message = dependencies.start_process(options)
 		if not process_handle then return nil, error_message end
 		-- received_bytes: The start of a message that isn't complete yet.
+		local function check_nothing()
+			--: returns()
+		end
 		local self = setmetatable({ dependencies = dependencies, process_handle = process_handle, received_bytes = "", pending_requests = {}, is_ready = false, is_fully_enforced = false, is_waiting_for_exit = false, end_error_message = nil,
-			check_time_limits = function() end, allowed_cpu_ms = 0, time_limit_started_at_ms = 0, last_activity_at_ms = 0, current_cpu_ms = 0, initial_cpu_ms = 0, read_byte_count = 0 }, SandboxedProcess)
+			check_time_limits = check_nothing, allowed_cpu_ms = 0, time_limit_started_at_ms = 0, last_activity_at_ms = 0, current_cpu_ms = 0, initial_cpu_ms = 0, read_byte_count = 0 }, SandboxedProcess)
 		--: is(self.pending_requests, List(PendingRequest))
 		--: is(self.end_error_message, Optional(String))
 		--: is(self.current_cpu_ms, Optional(Number))

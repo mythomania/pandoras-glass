@@ -47,7 +47,7 @@ lua/bind/records.lua: return
 lua/bind/struct_calling_convention.lua: passing.create_argument_classifier
 lua/bind/tokens.lua: Reader.skip_line Reader.skip_to_directive
 lua/boards/random_ids.lua: return
-lua/brotli.lua: return Decoder.fill_bit_buffer Decoder.is_input_exhausted Decoder.return_unused_bytes Decoder.build_code Decoder.read_type_count Decoder.read_context_map Decoder.read_stream_header Decoder.skip_to_byte_boundary Decoder.read_meta_block_header Decoder.read_command Decoder.copy_from_dictionary Decoder.read_distance Decoder.run_next_step Decoder.push Decoder.finish
+lua/brotli.lua: return
 lua/browser_client/opening_boards.lua: return
 lua/browser_client/opening_fonts.lua: return
 lua/browser_client/opening_images.lua: return
@@ -63,12 +63,6 @@ lua/collections/folder_collection.lua: return
 lua/collections/s3_collection.lua: return
 lua/collections/store_collection.lua: return
 lua/collections/tmsu.lua: return
-lua/commands/command_description_builder.lua: return
-lua/commands/fish_completions.lua: return
-lua/commands/help_text_reader.lua: return
-lua/commands/lua_writer.lua: return
-lua/commands/path_capabilities.lua: return
-lua/commands/roff.lua: return
 lua/data/data_outline.lua: M.new
 lua/data/ini.lua: return
 lua/data/json.lua: return
@@ -137,12 +131,6 @@ lua/files/save_queue.lua: return
 lua/files/save_worker.lua: return
 lua/files/save_worker_tasks.lua: return
 lua/files/temporary_files.lua: M.new
-lua/folders/disk_folder.lua: return
-lua/folders/file_watcher.lua: return
-lua/folders/path_locations.lua: M.never_same
-lua/folders/s3_folder.lua: return
-lua/folders/sftp_folder.lua: return
-lua/folders/webdav_folder.lua: return
 lua/font/view.lua: View.close
 lua/games/built_in_games.lua: return
 lua/games/game_launcher.lua: return
@@ -178,7 +166,7 @@ lua/image/metadata/remove_metadata.lua: return
 lua/image/opaque_region.lua: Solid.cancel
 lua/image/sandboxed_image_decoder.lua: return
 lua/image/sandboxed_image_encoder.lua: return
-lua/inflate.lua: return Decoder.read_header Decoder.read_block_header Decoder.read_trailer Decoder.push Decoder.finish
+lua/inflate.lua: return
 lua/input/compose.lua: M.locale_file nfc State.feed State.reset
 lua/input/compose_files.lua: return
 lua/input/dbus.lua: Conn.call Conn.signal Conn.route Conn.pump Conn.pump_until Conn.close return
@@ -302,7 +290,6 @@ lua/pages/selectors.lua: M.key
 lua/pages/watched_file.lua: Following.trouble Following.close
 lua/pages/webdriver_page.lua: return
 lua/pages/webkit.lua: return
-lua/path.lua: M.join M.normalize M.dirname
 lua/pdf/fonts.lua: return
 lua/pdf/open_pdf.lua: return
 lua/pdf/view.lua: View.refill View.scale View.page View.select_all View.ask View.close
@@ -441,7 +428,6 @@ lua/repositories/jj.lua: return
 lua/repositories/pijul.lua: return
 lua/repositories/repository_implementation.lua: return
 lua/repositories/svn.lua: return
-lua/sandboxed_process/process.lua: SandboxedProcess.send_request SandboxedProcess.read_from_shared_memory SandboxedProcess.get_cpu_ms SandboxedProcess.find_exit_error_message SandboxedProcess.is_fully_sandboxed SandboxedProcess.close return SandboxedProcess.check_time_limits
 lua/scheduled_calls.lua: return
 lua/schedules/cron_tasks.lua: return
 lua/schedules/listed_services.lua: return
@@ -456,11 +442,6 @@ lua/screens/mutter_screens.lua: return
 lua/screens/opened_address.lua: return
 lua/screens/picked_color.lua: return
 lua/screens/wlr_screens.lua: return
-lua/search/index_worker.lua: return
-lua/search/indexes.lua: return
-lua/search/stored_editable_properties.lua: return
-lua/search/stored_property_types.lua: return
-lua/search/text_editable_properties.lua: return
 lua/secrets/keepass.lua: return
 lua/secrets/secret_service.lua: return
 lua/settings/git.lua: return
@@ -575,15 +556,7 @@ lua/wayland/text_input.lua: TextInput.leave TextInput.event TextInput.update ret
 lua/wayland/touch.lua: Touch.at Touch.frame Touch.are_down Touch.cancel Touch.event return
 lua/wayland/window.lua: M.open Window.hear_surface Window.leave_session Window.discard_saved_position Window.may_have_moved Window.tell_extent Window.look_around Window.report_placement_change Window.put_back Window.switch_to_window Window.move_and_resize Window.take_place Window.drop_surface Window.lost_screen Window.look_for_screen Window.shift_now Window.know_origin Window.toplevel_event Window.remove_output Window.update_scales Window.open_popup Window.begin_move Window.get_modifiers Window.seat_capabilities Window.pointed Window.pointer_moved Window.pointer_event Window.scrolled Window.set_cursor Window.hide_cursor Window.keyboard_event Window.keyboard_focus Window.drain Window.route_key Window.push_key Window.run_repeat Window.set_text_input Window.tell_input_method Window.set_clipboard_text Window.read_clipboard_text Window.can_draw_frame Window.let_grow Window.get_next_poll_deadline_ms Window.run_timers Window.poll Window.close
 lua/wayland/wire_format.lua: M.u32 M.read_u32 M.read_i32 M.read_fixed M.read_string
-lua/web/call_registry.lua: CallRegistry.subscribe_to_events CallRegistry.open_content CallRegistry.mark_used CallRegistry.close
-lua/web/codec.lua: M.reset_sensitivity
-lua/web/device_registry.lua: DeviceRegistry.list_devices DeviceRegistry.revoke_invitations
-lua/web/event_stream.lua: Connection.on_connection_closed Connection.on_data_received EventStream.stop
-lua/web/hash.lua: M.create_sha256_digest M.sha256
-lua/web/json_validation.lua: M.reject M.expect_argument_count M.reject_unknown_fields
-lua/web/resource_server.lua: ResourceServer.close
-lua/web/server.lua: HttpConnection.on_ready HostedSite.schedule_processing on_timer HostedSite.count_connected_pages HostedSite.stop
-lua/web/shared_object_server.lua: SharedObjectServer.has_running_changes Connection.on_data_received Connection.on_connection_closed SharedObjectServer.stop
+lua/web/json_validation.lua: M.reject
 lua/windows/buffer_strings.lua: return
 lua/windows/commands.lua: return
 lua/windows/data_exchange.lua: return

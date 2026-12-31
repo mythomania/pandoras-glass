@@ -82,6 +82,7 @@ local NONE = process_protocol.NONE
 
 return function(options)
 	--: is(options, DiskFoldersOptions)
+	--: returns(DiskFolders)
 	local acquire_disk_client, close_disks = disks({ start = options.start_worker_process, schedule = options.schedule, now_ms = options.now_ms, is_low = options.is_low_priority })
 	local event_loop = { now_ms = options.now_ms, schedule = options.schedule } --: is(event_loop, results.EventLoop)
 	-- Contains all returned folders, so that entries can be moved into them.

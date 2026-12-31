@@ -22,6 +22,7 @@ local OBJECT_TYPE, NAMES_OBJECT_NAME = "property kind", "property kinds"
 
 return function(options)
 	--: is(options, PropertyTypeStoreOptions)
+	--: returns(PropertyTypeStore)
 	local store = options.store
 	-- Contains all declared names, each on its own line, so that listing them doesn't need a search in the store.
 	local names_object = store.named(NAMES_OBJECT_NAME)

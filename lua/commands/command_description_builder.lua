@@ -279,6 +279,7 @@ return function(source_blocks, command_path, source_name)
 	--: is(source_blocks, text_blocks.Blocks)
 	--: is(command_path, List(String))
 	--: is(source_name, String)
+	--: returns(List(command_description.Command))
 	local page_blocks = parse_column_lines(source_blocks)
 	local commands = {} --: is(commands, List(Command))
 

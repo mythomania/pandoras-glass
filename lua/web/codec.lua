@@ -63,7 +63,10 @@ M.DATA_ONLY_ENDPOINT = { register_object = reject_object, find_object = function
 
 -- The highest sensitivity since reset_sensitivity(). One variable is enough, because nothing else is written before a result is complete.
 local current_sensitivity = "nothing private" --: is(current_sensitivity, Sensitivity)
-function M.reset_sensitivity() current_sensitivity = "nothing private" end
+function M.reset_sensitivity()
+	--: returns()
+	current_sensitivity = "nothing private"
+end
 function M.get_sensitivity()
 	--: returns(Sensitivity)
 	return current_sensitivity

@@ -18,6 +18,7 @@ local BATCH_DELAY_MS = 200
 --   while the system doesn't report their changes, or if listing them has failed. A file can then be reported as changed twice.
 return function(event_loop, get_folder, folder_path, get_file_type, max_watched_folders)
 	--: is(event_loop, folder_search.FolderSearchEventLoop); is(get_folder, ignore_rules.GetFolder); is(folder_path, String); is(get_file_type, Function({ String }, { Optional(String) })); is(max_watched_folders, Number)
+	--: returns(WatchFiles)
 	local function start_watching(callback)
 		--: is(callback, Function({ Optional(List(commands.ProcessFileChange)) }, {}))
 		local is_stopped = false

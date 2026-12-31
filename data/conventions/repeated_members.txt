@@ -1877,6 +1877,7 @@ lua/search/stored_editable_properties.lua PropertyMove: source_key destination_k
 lua/search/sorted_texts.lua SortedTexts: insert remove
 lua/search/index_source.lua IndexSource: list_changes find_items_by_keys subscribe_to_item_changes is_notified_immediately check_interval_ms version
 lua/search/index_source.lua ListSourceOptions: event_loop subscribe_to_item_changes is_notified_immediately check_interval_ms
+lua/search/indexes.lua IndexFileOpener: open close
 lua/folders/folder_search.lua FolderSearchResult: entry folder_names
 lua/folders/folder_search.lua FolderSearchEventLoop: now_unix_seconds
 lua/folders/folder_search.lua FolderSourceOptions: get_entry_skip_reasons event_loop folder read_text read_properties max_watched_folders
@@ -4742,6 +4743,7 @@ lua/web/server.lua ContentTransfer: read_byte_range
 lua/web/server.lua IncompleteRequest: request parts
 lua/web/event_stream.lua EventStreamOptions: now_ms log schedule_processing
 lua/web/weak_map.lua WeakTable: get set
+lua/web/hash.lua Sha256Digest: finish
 lua/model_weights/gguf.lua Value: type json text number count texts numbers
 lua/model_weights/gguf.lua Pair: key value
 lua/model_weights/gguf.lua Header: version is_big_endian pairs by_key tensors ends_at

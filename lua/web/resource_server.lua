@@ -438,6 +438,7 @@ end
 
 -- Cancels every results.ContentWriter that is neither finished nor canceled.
 function ResourceServer:close()
+	--: returns()
 	local content_writers = self.content_writers
 	self.content_writers = {}
 	for _, content_writer in pairs(content_writers) do

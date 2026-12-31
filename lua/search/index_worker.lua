@@ -11,6 +11,7 @@ local index_protocol = require("search.index_protocol")
 -- Returns when the parent process has ended or closed the connection.
 return function(options)
 	--: is(options, IndexWorkerOptions)
+	--: returns()
 	local worker_context = options.worker_context
 	local encoded_requests, decode, is_disconnected = {}, index_protocol.create_decoder(), false
 	--: is(encoded_requests, List(String))

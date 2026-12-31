@@ -58,6 +58,7 @@ end
 
 return function(options)
 	--: is(options, EditablePropertyStoreOptions)
+	--: returns(EditablePropertyStore)
 	local store, event_loop = options.store, options.event_loop
 
 	local listeners = {} --: is(listeners, Map(Function({ List(String) }, {}), Boolean))

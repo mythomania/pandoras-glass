@@ -23,9 +23,11 @@ local path = require("path")
 --:   create_child = Function({ String }, { Optional(PathCapability) }),
 --:   create_restricted_child = Function({ String, Access }, { Optional(PathCapability) }),
 --: }
+--: PathCapabilityIssuer = { issue_capability = Function({ String, Access }, { PathCapability }), is_issued_capability = Function({ PathCapability }, { Boolean }) }
 --: IssuedState = { issued_path = String, issued_root_path = String, issued_access = Access }
 
 return function()
+	--: returns(PathCapabilityIssuer)
 	-- What was issued, by capability. The fields of a capability are only a copy, which its holder could overwrite, so they decide nothing.
 	-- A capability has no metatable, because its holder could change that for all of them.
 	local issued_states = weak_map() --: is(issued_states, Map(PathCapability, IssuedState))
@@ -56,8 +58,7 @@ return function()
 		return path_capability
 	end
 
-	local M = {}
-	function M.issue_capability(absolute_path, access)
+	local function issue_capability(absolute_path, access)
 		--: is(absolute_path, String)
 		--: is(access, Access)
 		--: returns(PathCapability)
@@ -65,11 +66,12 @@ return function()
 		absolute_path = path.normalize(absolute_path)
 		return issue(absolute_path, absolute_path, access)
 	end
-	function M.is_issued_capability(path_capability)
+	local function is_issued_capability(path_capability)
 		--: is(path_capability, PathCapability)
 		--: returns(Boolean)
 		local state = issued_states[path_capability]
 		return state ~= nil and path_capability.path == state.issued_path and path_capability.root_path == state.issued_root_path and path_capability.access == state.issued_access
 	end
-	return M
+	local issuer = { issue_capability = issue_capability, is_issued_capability = is_issued_capability } --: is(issuer, PathCapabilityIssuer)
+	return issuer
 end

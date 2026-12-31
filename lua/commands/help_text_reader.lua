@@ -22,6 +22,7 @@ end
 
 return function(text)
 	--: is(text, String)
+	--: returns(text_blocks.Blocks)
 	local parsed_blocks = {}
 	--: is(parsed_blocks, text_blocks.Blocks)
 	local can_continue = false

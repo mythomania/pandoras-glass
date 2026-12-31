@@ -87,7 +87,7 @@ tests.the_type_checker_of_this_repository = with_world(function(world, eq)
 	eq(own.said[1] or "Searching…", "Searching…", "said")
 	local lines = {}
 	for i, one in ipairs(own.list.items) do lines[i] = one.label end
-	eq(own.list.title .. ": " .. lines[1] .. " | " .. #lines, "Uses: local function trail_of(field) | 5", "uses")
+	eq(own.list.title .. ": " .. lines[1] .. " | " .. #lines, "Uses: local function trail_of(field) | 4", "uses")
 	eq(count_running(world, ROOT) > before, true, "it runs")
 	-- Into another file, which opens in a window of its own.
 	put_caret(field, "fields.", "Field")

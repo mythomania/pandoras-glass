@@ -721,6 +721,7 @@ local function process_request(self, request)
 end
 
 function HttpConnection:on_ready()
+	--: returns()
 	local previous_unsent_byte_count = self.unsent_byte_count
 	write_pending(self)
 	-- The listener may be waiting for unsent data to become less.
@@ -777,6 +778,7 @@ end
 -- Requests a call of process_pending_work. If that is running, it schedules the next call at its end, so the request is also remembered in
 -- is_processing_scheduled.
 function HostedSite:schedule_processing()
+	--: returns()
 	self.is_processing_scheduled = true
 	self.schedule(self.on_timer, self.now_ms())
 end
@@ -922,7 +924,10 @@ function WebServer:host_site(site)
 	local process_work, schedule_processing = function() end, function() end
 	--: is(process_work, Function({}, {}))
 	--: is(schedule_processing, Function({}, {}))
-	local function on_timer() process_work() end
+	local function on_timer()
+		--: returns()
+		process_work()
+	end
 	local object_server = shared_object_server.new({ create_shared_objects = site.create_shared_objects, page_build_id = site.page_build_id, now_ms = options.now_ms, log = options.log, schedule_processing = function() schedule_processing() end, page_state_store = site.page_state_store, has_running_changes = site.has_running_changes })
 	local find_call_registry = function() return nil end
 	--: is(find_call_registry, Function({ String }, { Optional(call_registry.CallRegistry) }))
@@ -957,6 +962,7 @@ end
 
 function HostedSite:count_connected_pages(device_id)
 	--: is(device_id, String)
+	--: returns(Number)
 	return self.shared_object_server:count_connected_pages(device_id)
 end
 
@@ -978,6 +984,7 @@ end
 
 -- Closes all connections and stops listening. Devices stay connected for the next start, but unused invitation links become invalid.
 function HostedSite:stop()
+	--: returns()
 	if self.is_stopped then return end
 	self.is_stopped = true
 	self.schedule(self.on_timer, nil)

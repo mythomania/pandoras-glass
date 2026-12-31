@@ -18,6 +18,7 @@ local reject = M.reject
 function M.expect_argument_count(arguments, expected_count)
 	--: is(arguments, List(Json))
 	--: is(expected_count, Number)
+	--: returns()
 	if #arguments ~= expected_count then error("not as many arguments as it takes", 0) end
 end
 
@@ -73,6 +74,7 @@ end
 function M.reject_unknown_fields(fields, allowed_names)
 	--: is(fields, Map(String, Json))
 	--: is(allowed_names, Map(String, Boolean))
+	--: returns()
 	for name in pairs(fields) do
 		if not allowed_names[name] then error("a field too many", 0) end
 	end
