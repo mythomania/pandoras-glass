@@ -105,7 +105,7 @@ end
 local function in_small_pieces(f)
 	local before = {}
 	for amounts, small in pairs({ [require("object_store.query_results").WORK_LIMITS] = { max_updated_objects = 2, rows_per_step = 4, scanned_objects_per_step = 3, checked_objects_per_step = 2, initial_step_count = 1 },
-		[require("object_store.store_database").AMOUNTS] = { things = 2, pieces = 1 } }) do
+		[require("object_store.store_database").WORK_LIMITS] = { objects_per_step = 2 } }) do
 		local usual = {}
 		for name, value in pairs(small) do usual[name], amounts[name] = amounts[name], value end
 		before[amounts] = usual
