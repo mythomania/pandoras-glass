@@ -33,7 +33,7 @@ function M.framed(fields, body)
 	--: is(body, String)
 	--: returns(String)
 	-- Names and paths can have any bytes in them.
-	return messages.framed(json.serialize_surrogateescape({ discriminator = "object", fields = fields }) .. "\n" .. body)
+	return messages.encode_message(json.serialize_surrogateescape({ discriminator = "object", fields = fields }) .. "\n" .. body)
 end
 
 -- nil for what isn't one.

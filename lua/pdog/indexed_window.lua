@@ -26,7 +26,7 @@ function M.open(o, pending)
 	local noted = folders.changes
 	local function page()
 		--: returns(things.Page)
-		noted:read("folders")
+		noted:record_read("folders")
 		local look = o.seen().sharing
 		local children = { { discriminator = "heading", key = "title", style_rule = look.heading, text = "Indexed folders" },
 			{ discriminator = "text", key = "about", style_rule = look.about, text = "An index makes searching a folder's text fast. It's a copy of the text that only you can read." } } --: is(children, List(things.PageElement))

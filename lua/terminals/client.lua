@@ -34,7 +34,7 @@ return function(options)
 	local function say(out)
 		--: is(out, wire.Out)
 		--: returns()
-		if way then way.send_framed(messages.framed(out:bytes())) end
+		if way then way.send_framed(messages.encode_message(out:bytes())) end
 	end
 
 	local function send(id, one)

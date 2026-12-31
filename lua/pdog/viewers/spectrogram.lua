@@ -33,7 +33,7 @@ local way = require("pdog.viewer")
 
 --: Playing = {
 --:   view = way.View,
---:   changes = changes.Changes,
+--:   changes = changes.ChangeLog,
 --:   open = Function({ films.VideoOpenedCallback }, {}),
 --:   track = Function({}, { Optional(Number) }),
 --:   length = Function({}, { Number }),
@@ -84,7 +84,7 @@ end
 return function(o)
 	--: is(o, Options)
 	local playing_of = weak_map() --: is(playing_of, Map(way.ViewerContext, Playing))
-	local styles = changes.new()
+	local styles = changes.create_change_log()
 
 	local function open(around, told)
 		--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))
@@ -103,7 +103,7 @@ return function(o)
 			local all = around.kept:timers()
 			local of = o.tiles.of(film, track, ceil(seconds * sound.samples_per_second), all)
 			local width, height = of.width, of.height
-			local seen = changes.new()
+			local seen = changes.create_change_log()
 			local placed = nil --: is(placed, Optional(on_plane.OnPlane))
 			local function go_to(p)
 				--: is(p, controls.PressEvent)
@@ -126,7 +126,7 @@ return function(o)
 
 			-- inner: the tiles with the rows and colors `look` names. timer: draws the line again.
 			local look, inner, timer, is_closed = "", nil, nil, false --: is(inner, Optional(larges.LargeImageView)); is(timer, Optional(timers.Timer))
-			local follower = changes.reader(function() seen:record_change("") end)
+			local follower = changes.create_change_reader(function() seen:record_change("") end)
 			local is_followed = false
 			local texts, kept_texts = {}, 0 --: is(texts, Map(String, layouts.Layout))
 			local function laid(text)
@@ -181,7 +181,7 @@ return function(o)
 				end
 			end
 			-- Where the pointer is on the picture, in its columns and rows as it's seen first.
-			local over, over_x, over_y = changes.new(), nil, nil --: is(over_x, Optional(Number)); is(over_y, Optional(Number))
+			local over, over_x, over_y = changes.create_change_log(), nil, nil --: is(over_x, Optional(Number)); is(over_y, Optional(Number))
 			on.plane:set_pointer_move_callback(function(x, y)
 				if x == over_x and y == over_y then return end
 				over_x, over_y = x, y
@@ -219,9 +219,9 @@ return function(o)
 				if follower.is_invalidated or not is_followed then
 					is_followed = true
 					changes.track_reads(follower, function()
-						now.changes:read("")
-						playing.changes:read("now")
-						styles:read("")
+						now.changes:record_read("")
+						playing.changes:record_read("now")
+						styles:record_read("")
 						return true
 					end)
 				end
@@ -247,8 +247,8 @@ return function(o)
 			local view = { page = function() return on.page(width, height, "nothing", nil) end, size = function(w, h) return on.size(width, height, width, height, w, h) end,
 				shape = function() return on.shape(width, height) end, zoom = on.zoom, find_large_image = function() return large end, about = film_view.about, toolbars = film_view.toolbars,
 				choosers = film_view.choosers, label = film_view.label, get_status_message = film_view.get_status_message, notes = function()
-					over:read("")
-					styles:read("")
+					over:record_read("")
+					styles:record_read("")
 					local x, y = over_x, over_y
 					if not x or not y or x < 0 or x > width or y < 0 or y > height then
 						local others = film_view.notes
@@ -270,7 +270,7 @@ return function(o)
 					if waiting then all:cancel_timer(waiting) end
 					if now then now:release() end
 					timer, inner = nil, nil
-					changes.forget(follower)
+					changes.stop_tracking_reads(follower)
 					on.plane:set_pointer_move_callback(nil)
 					of.close()
 					on.close()

@@ -99,7 +99,7 @@ function M.new(o)
 	local function add(node)
 		--: is(node, Element)
 		--: returns(One)
-		local one = { node = node, reader = changes.reader(o.soon), style = "", at = nil, wide = 0, tiles = nil, drawn = "", seen = nil } --: is(one, One)
+		local one = { node = node, reader = changes.create_change_reader(o.soon), style = "", at = nil, wide = 0, tiles = nil, drawn = "", seen = nil } --: is(one, One)
 		all[#all + 1] = one
 		return one
 	end
@@ -162,10 +162,10 @@ function M.new(o)
 			one.tiles = of and tiles.new(browser, of, o.share) or nil
 		end
 		changes.track_reads(one.reader, function()
-			plane.changes:read("wanted")
+			plane.changes:record_read("wanted")
 			plane:follow(el)
 			if of then
-				of.changes:read("")
+				of.changes:record_read("")
 				o.share()
 			end
 			return true
@@ -372,7 +372,7 @@ function M.new(o)
 			if one and not one.node.isConnected then
 				local shown = one.tiles
 				if shown then shown.stop() end
-				changes.forget(one.reader)
+				changes.stop_tracking_reads(one.reader)
 				sizes.unobserve(one.node)
 				table.remove(all, i)
 			end

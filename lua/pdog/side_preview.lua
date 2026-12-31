@@ -85,7 +85,7 @@ local EMPTY = { discriminator = "group", arrange = FULL, children = {} } --: is(
 
 return function(o)
 	--: is(o, presentations.SidePreviewContext)
-	local options, side, noted = o.main_window_options, o.preview_panel, changes.new()
+	local options, side, noted = o.main_window_options, o.preview_panel, changes.create_change_log()
 	local all_timers = options.ui_state:timers()
 	local dragged = nil --: is(dragged, Optional(Number))
 	-- currents: those that are shown, in the order of what is chosen. currents_at: their addresses, each followed by a line break.
@@ -201,8 +201,8 @@ return function(o)
 	local function page(is_whole)
 		--: is(is_whole, Boolean)
 		--: returns(things.Page)
-		noted:read("says")
-		noted:read("facts")
+		noted:record_read("says")
+		noted:record_read("facts")
 		local ask = side.get_width_px() and side.several
 		local several = ask and ask() or nil
 		if not is_whole then several_shown = several end
@@ -260,8 +260,8 @@ return function(o)
 	end })
 	local function pane()
 		--: returns(elements.Element)
-		noted:read("current")
-		noted:read("tight")
+		noted:record_read("current")
+		noted:record_read("tight")
 		local chosen = o.contained_items.list_selected_resources()
 		-- Asked also for what it reads: this is described again when something of the chosen things is different.
 		local several = side.several and side.several() or nil
@@ -332,7 +332,7 @@ return function(o)
 		local content = elements.create_part("content", root)
 		content.key = nil
 		return function()
-			noted:read("wide")
+			noted:record_read("wide")
 			local wide = side.get_width_px()
 			if (wide ~= nil) ~= was_shown then
 				was_shown = wide ~= nil

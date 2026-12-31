@@ -9,7 +9,7 @@ return function(now_ms)
 	local later, moved, is_slow = {}, 0, true
 	local done = {}
 	local songs = { a = { id = "a", title = "A" }, b = { id = "b", title = "B", seconds = 12 }, c = { id = "c", title = "C" } }
-	local noted = changes.new()
+	local noted = changes.create_change_log()
 
 	local function ids()
 		local list = {}
@@ -20,17 +20,17 @@ return function(now_ms)
 
 	local its = { titles = {} }
 	function its.get(id)
-		noted:read(id)
+		noted:record_read(id)
 		if id == "bad" then error("/home/secret can't be read") end
 		if id == "slow" and is_slow then return { discriminator = "waiting" } end
 		return songs[id] and { discriminator = "here", song = songs[id] } or { discriminator = "gone" }
 	end
 	function its.ids()
-		noted:read("*")
+		noted:record_read("*")
 		return { discriminator = "here", ids = ids() }
 	end
 	function its.find(set, from)
-		noted:read("*")
+		noted:record_read("*")
 		local by, first = {}, nil
 		for i, id in ipairs(ids()) do
 			if set[id] then by[i + (from or 0)], first = songs[id], first or id end
@@ -66,7 +66,7 @@ return function(now_ms)
 		if now then answer() else later[#later + 1] = { at = now_ms() + 3000, act = answer } end
 	end
 	function its.titles.count()
-		noted:read("moved")
+		noted:record_read("moved")
 		return moved == 0 and { discriminator = "waiting" } or moved
 	end
 

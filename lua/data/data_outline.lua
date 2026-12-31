@@ -89,7 +89,7 @@ local holds_others = language.holds_others
 
 function M.new(o)
 	--: is(o, Options)
-	local field, choice, noted = o.field, o.choice, changes.new()
+	local field, choice, noted = o.field, o.choice, changes.create_change_log()
 	local long = o.is_derived and math.huge or LONG
 	-- Read once somebody looks: the file may be shown as text, and be large.
 	local doc, is_begun = o.language.read(pieces.from_text(""), nil, nil), false
@@ -330,7 +330,7 @@ function M.new(o)
 	-- The lines as they are now.
 	local function up_to_date()
 		--: returns(Lines)
-		noted:read("lines")
+		noted:record_read("lines")
 		field:get_edit_revision()
 		local content, was = field.edited_text.content, now_seen
 		if content ~= doc.content and not (is_begun and pieces.is_equal(content, doc.content)) then
@@ -1003,10 +1003,10 @@ function M.new(o)
 		can_change = so
 		again()
 	end, can_change = function()
-		noted:read("lines")
+		noted:record_read("lines")
 		return can_change
 	end, typing = function()
-		noted:read("typing")
+		noted:record_read("typing")
 		return typing
 	end, done = done, give_up = function()
 		if not typing then return false end

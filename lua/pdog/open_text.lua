@@ -55,7 +55,7 @@ local M = {}
 -- starts_over: it reads otherwise now, so nothing that was done to it can be undone. is_recoded: the earlier version may read otherwise, too. is_again: it's to be read once it's written.
 -- hearers: of the next reading. closers: hear once nothing more is going to be written.
 --: File = { at = String, waiting = List(Function({}, {})), views = List(View_), state = Optional(State) }
---: State = { given = Version, form = text_files.Form, coming = Optional(Version), theirs = Optional(Version), trouble = Optional(String), is_again = Boolean, is_unwritable = Boolean, starts_over = Boolean, version = Optional(String), hearers = List(Function({ Optional(String) }, {})), closers = List(Function({}, {})), is_recoded = Boolean, encoding = encoded.Encoded, noted = changes.Changes, applying = Optional(way.Applying) }
+--: State = { given = Version, form = text_files.Form, coming = Optional(Version), theirs = Optional(Version), trouble = Optional(String), is_again = Boolean, is_unwritable = Boolean, starts_over = Boolean, version = Optional(String), hearers = List(Function({ Optional(String) }, {})), closers = List(Function({}, {})), is_recoded = Boolean, encoding = encoded.Encoded, noted = changes.ChangeLog, applying = Optional(way.Applying) }
 
 -- It's in memory once, with an index of about 13 %, and a second and third time only for a moment, such as while it's read, saved or compared. It isn't mapped: if another program
 -- shortened the file, reading the missing part would end this program, and if it changed the file, what is typed would belong to another text.
@@ -434,14 +434,14 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	local function top(sheet)
 		--: is(sheet, looks.Sheet)
 		--: returns(List(things.PageElement))
-		noted:read("trouble")
+		noted:record_read("trouble")
 		local out, now = s.encoding.top(sheet.trouble), s.trouble --: is(out, List(things.PageElement))
 		local why = applied and applied.problem()
 		if why then out[#out + 1] = { discriminator = "text", key = "problem", style_rule = sheet.trouble, text = why } end
 		if now then out[#out + 1] = { discriminator = "text", key = "trouble", style_rule = sheet.trouble, text = now, live = "alert" } end
 		local choices = {} --: is(choices, List(String))
 		if s.theirs then
-			noted:read("unsaved")
+			noted:record_read("unsaved")
 			choices[1], choices[2] = "keep_mine", "take_theirs"
 			if not against then choices[#choices + 1] = is_comparing and "hide_changes" or "show_changes" end
 		end
@@ -468,7 +468,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		if not old or old.wraps ~= now.wraps or old.guides ~= now.guides or old.spaces ~= now.spaces or old.has_selection_match_highlights ~= now.has_selection_match_highlights or old.is_cursor_position_visible ~= now.is_cursor_position_visible or old.place_stays ~= now.place_stays then shows = now end
 		return { title = around.resource.name, style_sheet = sheet, top = above, main = { discriminator = "field", key = "text", label = around.resource.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil, should_indent_wrapped_lines = is_code, numbers = numbers, display_options = shows } }
 	end, is_troubled = function()
-		noted:read("trouble")
+		noted:record_read("trouble")
 		return s.trouble ~= nil or #s.encoding.top(nil) > 0
 	end, bytes = function() return text_files.write(on:text(), s.form) end, file_bytes = function() return text_files.write(fields.get_version_text(s.given), s.form) end, now = function(file, mine)
 		--: is(file, String); is(mine, String)
@@ -502,8 +502,8 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		end
 		settled()
 	end, unsaved = function()
-		noted:read("unsaved")
-		noted:read("trouble")
+		noted:record_read("unsaved")
+		noted:record_read("trouble")
 		return is_changed()
 	end, out = function(out)
 		--: is(out, Map(String, json.Json))
@@ -523,7 +523,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		if now then out.coming = text_files.digest_of(now) end
 		return { discriminator = "object", fields = out }
 	end, actions = function()
-		noted:read("unsaved")
+		noted:record_read("unsaved")
 		local other, out, is_unsaved = s.theirs, {}, is_changed()
 		--: is(out, List(invoking.Action))
 		local function add(id, run)
@@ -646,7 +646,7 @@ function open(around, coloring, join, told, given_encoding)
 			return go_on()
 		end
 		local file = begun or { at = shares and at or "", waiting = {}, views = {}, state = nil } --: is(file, File)
-		local state = { given = read.content, form = read.form, coming = nil, theirs = nil, trouble = nil, is_again = false, is_unwritable = false, starts_over = false, version = around.version and around.version() or nil, hearers = {}, closers = {}, is_recoded = false, encoding = encoding, noted = changes.new(), applying = nil } --: is(state, State)
+		local state = { given = read.content, form = read.form, coming = nil, theirs = nil, trouble = nil, is_again = false, is_unwritable = false, starts_over = false, version = around.version and around.version() or nil, hearers = {}, closers = {}, is_recoded = false, encoding = encoding, noted = changes.create_change_log(), applying = nil } --: is(state, State)
 		file.state = state
 		if not given_encoding then
 			encoding.on(function() if file.views[1] then file.views[1].recoded() end end, function() return file.views[1] ~= nil and file.views[1].is_changed() end)

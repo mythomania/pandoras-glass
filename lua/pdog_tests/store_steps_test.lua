@@ -270,7 +270,7 @@ local function random_steps(seed, count, is_slow)
 			return not trouble, trouble or later or true
 		end
 
-		local writer = assert(require("object_store.sqlite_database").open(support.sqlite, path))
+		local writer = assert(require("object_store.sqlite_database").open_database(support.sqlite, path))
 		for step = 1, count do
 			local ok, why = xpcall(function()
 				local k = random(2)
@@ -281,7 +281,7 @@ local function random_steps(seed, count, is_slow)
 				if random(5) == 1 and #carried[k] < 6 then
 					-- Asked for while somebody else is writing.
 					local query = { object_type = one_of({ "song", "page", false }) or nil, order = one_of(FIELDS) }
-					eq(writer:change(function()
+					eq(writer:run_transaction(function()
 						local list = keepers[k].person.find_objects(query)
 						list.count()
 						for _ = 1, random(3) do keepers[k].work(1) end

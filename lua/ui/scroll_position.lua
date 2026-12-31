@@ -16,7 +16,7 @@ function M.new(at)
 	--: is(at, Optional(ScrollAnchor))
 	--: returns(Place)
 	return setmetatable({ key = at and at.key, index = at and at.index or 1, offset = at and at.offset or 0, x = at and at.x,
-		changes = changes.new() }, Place)
+		changes = changes.create_change_log() }, Place)
 end
 
 function Place:set(at)

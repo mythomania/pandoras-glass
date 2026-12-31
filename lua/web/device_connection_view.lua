@@ -32,7 +32,7 @@ DeviceConnectionView.__index = DeviceConnectionView
 function M.new(options)
 	--: is(options, DeviceConnectionViewOptions)
 	--: returns(DeviceConnectionView)
-	return setmetatable({ options = options, invitation_link = "", qr_code_image = nil, copied_link = "", change_log = changes.new(), is_clock_scheduled = false, current_unix_seconds = 0 }, DeviceConnectionView)
+	return setmetatable({ options = options, invitation_link = "", qr_code_image = nil, copied_link = "", change_log = changes.create_change_log(), is_clock_scheduled = false, current_unix_seconds = 0 }, DeviceConnectionView)
 end
 
 -- Always dark on light, also in a dark theme, because some cameras can't read inverted codes.
@@ -63,7 +63,7 @@ local function get_current_link(self)
 	--: is(self, DeviceConnectionView)
 	--: returns(String)
 	local options, change_log = self.options, self.change_log
-	change_log:read("link")
+	change_log:record_read("link")
 	local remaining_ms = options.hosted_site:find_remaining_link_ms(self.invitation_link)
 	if not remaining_ms then
 		self.invitation_link = options.create_custom_invitation_link and options.create_custom_invitation_link() or options.hosted_site:create_invitation_link()
@@ -118,7 +118,7 @@ M.format_elapsed_time = format_elapsed_time
 local function get_displayed_unix_seconds(self)
 	--: is(self, DeviceConnectionView)
 	--: returns(Number)
-	self.change_log:read("time")
+	self.change_log:record_read("time")
 	if not self.is_clock_scheduled then
 		self.is_clock_scheduled, self.current_unix_seconds = true, self.options.hosted_site.device_registry.unix_time()
 		self.options.timers:schedule_after(MINUTE_MS, function()
@@ -137,7 +137,7 @@ function DeviceConnectionView:create_elements(style_sheet)
 	--: returns(List(page_description.PageElement))
 	local options, change_log = self.options, self.change_log
 	local connected_devices, invitation_link = options.hosted_site.device_registry:list_devices(), get_current_link(self)
-	change_log:read("copied")
+	change_log:record_read("copied")
 	local link_elements = {
 		{ discriminator = "text", key = "how", text = self.qr_code_image and "Scan the code or open the link on the other device. The link works once and expires after 5 minutes."
 			or "Open this link in a browser on this computer. It works once and expires after 5 minutes. Other devices can't reach this address." },

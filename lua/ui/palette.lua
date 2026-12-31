@@ -48,7 +48,7 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Palette)
-	local kept, noted, order, by_key, running, token, has_moved = o.ui_state, changes.new(), {}, {}, nil, 0, false
+	local kept, noted, order, by_key, running, token, has_moved = o.ui_state, changes.create_change_log(), {}, {}, nil, 0, false
 	--: is(order, List(Item)); is(by_key, Map(String, Number)); is(running, Optional(results.Operation)); is(token, Number)
 	local function item_of(key)
 		--: is(key, Optional(String))
@@ -57,7 +57,7 @@ function M.new(o)
 		return at and order[at] or nil
 	end
 	local source = { count = function()
-		noted:read("all")
+		noted:record_read("all")
 		return #order
 	end, key_at = function(i)
 		local item = order[i]
@@ -183,7 +183,7 @@ function M.new(o)
 	local function row(key)
 		--: is(key, String)
 		--: returns(List(things.Cell))
-		noted:read("all")
+		noted:record_read("all")
 		local item, small = item_of(key), small_of(key)
 		local look = o.get_style_sheet()
 		local seen = { style_rule = look.small or NONE, text = small and small.symbol_text or "" } --: is(seen, things.Cell)
@@ -208,7 +208,7 @@ function M.new(o)
 	end, caret = function() return field.edited_text.caret end, replace = function(from, to, text)
 		if field:replace(from, to, text) then field:ask() end
 	end, select_all = function() field.edited_text:select_all() end, repeat_search = function() ask(field:text(), false) end, invalidate_page = function() noted:record_change("all") end, page = function()
-		noted:read("all")
+		noted:record_read("all")
 		local look = o.get_style_sheet()
 		local like = { { style_rule = look.small or NONE, page_element = { discriminator = "picture", key = "picture", style_rule = look.seen, picture = "", label = "" } }, { style_rule = look.label or NONE, text = "" }, { style_rule = look.note or NONE, text = "" }, { style_rule = look.hint or NONE, text = "" } } --: is(like, List(things.Cell))
 		local main = { discriminator = "table", key = "all", like = like, style_rule = look.table, row_look = look.row, name = o.label, columns = { { name = "Preview" }, { name = "Name" }, { name = "Details" }, { name = "Shortcut" } }, source = source, row = row, list = list } --: is(main, things.PageElement)

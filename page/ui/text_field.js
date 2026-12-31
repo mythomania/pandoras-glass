@@ -1,7 +1,7 @@
 // The state of a text field in a page: its text, and what the page should do with its element, such as focus it. The browser handles
 // typing, the caret, undo and the clipboard. In a page, this replaces lua/ui/text_field.lua, which describes the functions.
 // lua/annotated_lua/javascript/stands_in.lua checks that it has everything that compiled code can use.
-import { Changes } from "../object_store/change_tracking.js";
+import { ChangeLog } from "../object_store/change_tracking.js";
 import { difference } from "../differences.js";
 /** @import { Difference, Region } from "../differences.js" */
 /** A named range of the text, in bytes. @typedef {{ from_byte: number, to_byte: number, name: string }} Mark */
@@ -184,7 +184,7 @@ export class Field {
 	constructor(options, saved, beside) {
 		this.#has_lines = beside ? beside.has_lines() : options.multiline ?? false;
 		this.#can_change = options.can_change ?? true;
-		this.changes = new Changes();
+		this.changes = new ChangeLog();
 		this.changed = options.on_text_changed;
 		this.edited_text = new Text(saved?.content ?? options.content ?? options.text ?? "", this.#has_lines, beside?.edited_text);
 		if (options.password) this.edited_text.password = true;
@@ -329,7 +329,7 @@ export class Field {
 	}
 
 	text() {
-		this.changes.read("");
+		this.changes.record_read("");
 		return this.edited_text.text;
 	}
 
@@ -350,7 +350,7 @@ export class Field {
 
 	/** Returns whether the user can edit the text. */
 	can_change() {
-		this.changes.read("");
+		this.changes.record_read("");
 		return this.#can_change;
 	}
 
@@ -369,7 +369,7 @@ export class Field {
 
 	/** Returns a number that changes when only colors, change marks or tokens have changed. */
 	colored() {
-		this.changes.read("");
+		this.changes.record_read("");
 		return this.color_stamp;
 	}
 
@@ -381,7 +381,7 @@ export class Field {
 
 	/** Returns a number that changes with each edit. */
 	get_edit_revision() {
-		this.changes.read("");
+		this.changes.record_read("");
 		return this.stamp;
 	}
 

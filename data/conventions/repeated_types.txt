@@ -853,7 +853,6 @@ lua/text/regular_expression.lua: Span Match Range At Several Group Row Either No
 lua/text/piece_tree.lua: Measured Base
 lua/text/source_edits.lua: Edit Piece
 lua/text/system_fonts.lua: Record Directory Files Options Fresh
-lua/object_store/change_tracking.lua: Noted
 lua/object_store/store_worker.lua: Options
 lua/object_store/blob_files.lua: Options Step
 lua/object_store/query_results.lua: Result Link Leading Wanted Things Job Stream Base Before Way
@@ -862,8 +861,6 @@ lua/object_store/open_store.lua: Options
 lua/object_store/store_database.lua: Options Making Changed Maker Current Row Item Order Side Going
 lua/object_store/record_encoding.lua: Plain Statement Address
 lua/object_store/fragment_selectors.lua: Area Words Place
-lua/object_store/lua_table_text.lua: Value
-lua/object_store/sqlite_database.lua: Value Column
 lua/object_store/text_sorted_keys.lua: Search
 lua/object_store/store.lua: Author Plain Word Scope Given Meant Content Named Look Said Entry Left Back Doing Then Store Options Waiting Shared There
 lua/ui/item_queries.lua: Step All Next Among Answers Asked Question Now
@@ -995,7 +992,7 @@ lua/pdog_tests/by_hand/plane_test.lua: State
 lua/pdog_tests/connecting_test.lua: Written Started
 lua/pdog_tests/html_test.lua: Line
 lua/pdog_tests/handed.lua: Request Size Directory
-lua/pdog_tests/noted.lua: Saved Noted
+lua/pdog_tests/noted.lua: Saved
 lua/pdog_tests/page/plane.lua: Model
 lua/pdog_tests/page/things.lua: Tree Got Ids Found Ended Place Songs Handed
 lua/pdog_tests/pages/lines.lua: Line

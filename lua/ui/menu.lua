@@ -36,13 +36,13 @@ local function new(o)
 	--: returns(Menu)
 	local subs = {}
 	--: is(subs, Map(String, Menu))
-	return setmetatable({ o = o, items = o.items, changes = changes.new(), open = false, x = nil, y = nil, active = nil, is_focus_requested = false,
+	return setmetatable({ o = o, items = o.items, changes = changes.create_change_log(), open = false, x = nil, y = nil, active = nil, is_focus_requested = false,
 		above = nil, subs = subs, ahead = type_ahead.new(), timer = nil, rested = nil, from = nil, closed = nil, of = nil }, Menu)
 end
 M.new = new
 
 function Menu:opened()
-	self.changes:read("open")
+	self.changes:record_read("open")
 	return self.open, self.x, self.y
 end
 
@@ -312,7 +312,7 @@ function Menu:item(item)
 	--: is(item, Item)
 	--: returns(controls.ControlProperties)
 	local key = item.key
-	self.changes:read(key)
+	self.changes:record_read(key)
 	local sub, open = item.items and self:get_submenu(item), nil
 	--: is(open, Optional(Boolean))
 	if sub then open = sub:opened() end

@@ -10,13 +10,13 @@
 --     it ends. Answers of a kind come in the order of what was asked
 local M = {}
 
-function M.framed(text)
+function M.encode_message(text)
 	--: is(text, String)
 	--: returns(String)
 	return ("%d:"):format(#text) .. text
 end
 
-function M.reader()
+function M.create_message_decoder()
 	-- wanted: how many bytes there have to be before there is anything to do, so that a long message isn't copied with each piece of it that comes.
 	local parts, size, wanted = {}, 0, 0
 	--: is(parts, List(String))

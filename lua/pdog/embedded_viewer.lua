@@ -31,7 +31,7 @@ function M.new(o)
 	--: is(o, Options)
 	--: returns(Nested)
 	count = count + 1
-	local key, noted, is_over = "nested " .. count, changes.new(), false
+	local key, noted, is_over = "nested " .. count, changes.create_change_log(), false
 	local given, guest, element, chooser = nil, nil, nil, nil
 	--: is(given, Optional(presentations.WindowOptions)); is(guest, Optional(elements.NestedUiContext)); is(element, Optional(elements.Element)); is(chooser, Optional(String))
 	local function within(path)
@@ -114,7 +114,7 @@ function M.new(o)
 		end, presentation_actions = {} }, nil
 	end
 	return { presentation = { preview_beside = nil, REMEMBERED = {}, open = open, open_palette = function() return nil, "there is no room for it here" end }, element = function()
-		noted:read("element")
+		noted:record_read("element")
 		return element
 	end, has_focus = function()
 		local is_in = guest ~= nil and guest.state.focused_path ~= nil

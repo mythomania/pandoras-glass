@@ -38,7 +38,7 @@ local CHECKS = { { id = "case", text = "Match case" }, { id = "word", text = "Wh
 function M.new(kept)
 	--: is(kept, keeping.Kept)
 	--: returns(Search)
-	local self = setmetatable({ kept = kept, changes = changes.new(), name = "", searched = nil, back = nil, mode = "find", returns = nil, said = "" }, Search)
+	local self = setmetatable({ kept = kept, changes = changes.create_change_log(), name = "", searched = nil, back = nil, mode = "find", returns = nil, said = "" }, Search)
 	--: is(self.searched, Optional(Searched)); is(self.back, Optional(String)); is(self.returns, Optional(Function({}, {})))
 	return self
 end
@@ -149,7 +149,7 @@ end
 function Search:bar(own)
 	--: is(own, looks.Sheet)
 	--: returns(Optional(things.Group))
-	self.changes:read("")
+	self.changes:record_read("")
 	local searched = self.searched
 	if not searched then return nil end
 	local field = field_of(self)

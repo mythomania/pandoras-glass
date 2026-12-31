@@ -100,7 +100,7 @@ function M.new(o)
 		if not path then return told(nil) end
 		local file, name = path, around.resource.name
 		local folder = file:match("^(.+)/[^/]*$") or "/"
-		local noted = changes.new()
+		local noted = changes.create_change_log()
 		local saved = around.saved_state
 		-- has_run: this window has started it before, also before a restart. trouble: why nothing runs.
 		local has_run = type(saved) == "table" and saved.discriminator == "object" and saved.fields.ran == true
@@ -210,7 +210,7 @@ function M.new(o)
 		local AGAIN = { id = "run_again", required_parameters = {}, run = begin } --: is(AGAIN, invoking.Action)
 
 		local view = { page = function()
-			noted:read("state")
+			noted:record_read("state")
 			local sheet = around.get_theme("unknown", around.resource).unknown
 			if part then return { title = name, style_sheet = sheet, top = {}, main = { discriminator = "document", key = "terminal", document = "terminal", label = name } } end
 			return { title = name, style_sheet = sheet, top = {}, main = { discriminator = "text", key = "state", text = trouble or is_starting and "Starting…" or has_run and "Not running." or "Not started." } }
@@ -219,7 +219,7 @@ function M.new(o)
 			if not now then error("nothing runs", 0) end
 			return setmetatable({ part = now, bar = now.bar, searched = now.searched, has_fixed_size = nil }, Seen)
 		end, notes = function()
-			noted:read("state")
+			noted:record_read("state")
 			local ended = ending
 			if ended then return said_of(ended), true end
 			if terminal then return is_told_to_end and "Stopping…" or "Running", true end
@@ -239,7 +239,7 @@ function M.new(o)
 			local out = { discriminator = "object", fields = { ran = true } } --: is(out, json.Json)
 			return out
 		end, check_for_changes = ignore_look, actions = function()
-			noted:read("state")
+			noted:record_read("state")
 			if is_starting then return {} end
 			return { terminal and not ending and STOP or AGAIN }
 		end } --: is(view, way.View)

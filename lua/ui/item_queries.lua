@@ -115,13 +115,13 @@ function M.new()
 	--: is(due, List(Question))
 	-- waits: whether the first query has been started, but has no result yet. round: incremented by let_go, to recognize late results.
 	-- changes: "busy" is written when it changes.
-	local self = setmetatable({ due = due, waits = false, is_answering = false, round = 0, inside = nil, busy = false, changes = changes.new() }, Asking)
+	local self = setmetatable({ due = due, waits = false, is_answering = false, round = 0, inside = nil, busy = false, changes = changes.create_change_log() }, Asking)
 	--: is(self.inside, Optional(List(Question)))
 	return self
 end
 
 function Asking:is_busy()
-	self.changes:read("busy")
+	self.changes:record_read("busy")
 	return self.busy
 end
 

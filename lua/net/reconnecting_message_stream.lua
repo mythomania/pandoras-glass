@@ -43,7 +43,7 @@ return function(tools, reach, uses, gone)
 			cancel = nil
 			if not stream then return broke(why or "nobody is there") end
 			is_opening = false
-			local read = messages.reader()
+			local read = messages.create_message_decoder()
 			local own = nil --: is(own, Optional(streams.Link))
 			own = streams.link(stream, { on_data = function(data)
 				for _, message in ipairs(read(data)) do

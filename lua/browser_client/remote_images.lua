@@ -61,7 +61,7 @@ function M.give(own)
 	--: is(own, Shown)
 	--: returns(shown.LargeImage)
 	local large = own.large
-	local new = setmetatable({ changes = large and large.changes or changes.new() }, Given)
+	local new = setmetatable({ changes = large and large.changes or changes.create_change_log() }, Given)
 	larges.set(new, own)
 	return new
 end

@@ -187,23 +187,23 @@ local function listen(self)
 	--: returns()
 	self.version = self.from.version
 	changes.track_reads(self.reader, function()
-		self.from:read("*")
+		self.from:record_read("*")
 		return true
 	end)
 end
 
 function M.new(from, keys, words)
-	--: is(from, changes.Changes)
+	--: is(from, changes.ChangeLog)
 	--: is(keys, Function({}, { List(String) }))
 	--: is(words, Function({ String }, { Optional(String) }))
 	--: returns(Sorted)
-	local filed, gone, all, searches, noted = {}, {}, {}, {}, changes.new()
+	local filed, gone, all, searches, noted = {}, {}, {}, {}, changes.create_change_log()
 	--: is(filed, Filed)
 	--: is(gone, Filed)
 	--: is(all, List(String))
 	--: is(searches, Map(String, Search))
 	local self = setmetatable({ from = from, keys = keys, words = words, filed = filed, gone = gone, all = all, searches = searches,
-		uses = 0, version = 0, changes = noted, reader = changes.reader(function() noted:record_change("order") end) }, Sorted)
+		uses = 0, version = 0, changes = noted, reader = changes.create_change_reader(function() noted:record_change("order") end) }, Sorted)
 	move_many(self, keys())
 	listen(self)
 	return self
@@ -214,7 +214,7 @@ local function catch_up(self)
 	--: is(self, Sorted)
 	--: returns()
 	if not self.reader.is_invalidated then return end
-	local keys = self.from:since(self.version)
+	local keys = self.from:list_changed_keys_since(self.version)
 	listen(self)
 	if keys and #keys <= FEW then
 		for _, key in ipairs(keys) do move(self, key) end
@@ -233,7 +233,7 @@ local function search_for(self, text)
 	--: is(self, Sorted)
 	--: is(text, String)
 	--: returns(Search)
-	self.changes:read("order")
+	self.changes:record_read("order")
 	catch_up(self)
 	local wanted = texts.fold(text)
 	self.uses = self.uses + 1

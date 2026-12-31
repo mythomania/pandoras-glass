@@ -7,7 +7,7 @@
 -- twice.
 local M = {}
 
---: Value = OneOf(String, Number, Boolean, Map(OneOf(String, Number), Value))
+--: PlainValue = OneOf(String, Number, Boolean, Map(OneOf(String, Number), PlainValue))
 
 local function number(value)
 	--: is(value, Number)
@@ -25,7 +25,7 @@ local function write_key(key)
 end
 
 function write(value, indent, out)
-	--: is(value, Value)
+	--: is(value, PlainValue)
 	--: is(indent, String)
 	--: is(out, List(String))
 	--: returns()
@@ -65,8 +65,8 @@ function write(value, indent, out)
 	end
 end
 
-function M.write(value)
-	--: is(value, Value)
+function M.serialize_value(value)
+	--: is(value, PlainValue)
 	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
@@ -112,9 +112,9 @@ end
 local function read_table(text, at)
 	--: is(text, String)
 	--: is(at, Number)
-	--: returns(Map(OneOf(String, Number), Value), Number)
+	--: returns(Map(OneOf(String, Number), PlainValue), Number)
 	local data, index = {}, 1
-	--: is(data, Map(OneOf(String, Number), Value))
+	--: is(data, Map(OneOf(String, Number), PlainValue))
 	at = skip(text, at + 1)
 	while text:sub(at, at) ~= "}" do
 		local key = nil
@@ -140,7 +140,7 @@ end
 function read_value(text, at)
 	--: is(text, String)
 	--: is(at, Number)
-	--: returns(Value, Number)
+	--: returns(PlainValue, Number)
 	at = skip(text, at)
 	local first = text:sub(at, at)
 	if first == "{" then return read_table(text, at) end
@@ -151,9 +151,9 @@ function read_value(text, at)
 	return tonumber(word) or error("expected a value at byte " .. at, 0), at + #word
 end
 
-function M.read(text)
+function M.parse_value(text)
 	--: is(text, String)
-	--: returns(Optional(Value), Optional(String))
+	--: returns(Optional(PlainValue), Optional(String))
 	local worked, value_or_why = pcall(function()
 		local value, after = read_value(text, 1)
 		if skip(text, after) <= #text then error("more after the value", 0) end

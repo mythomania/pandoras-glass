@@ -77,7 +77,7 @@ return function(o)
 		--: returns()
 		o.opener.open_viewed_image(around, function(opened)
 				if not opened then return told(nil) end
-				local picture, kept, noted = opened, around.kept, changes.new()
+				local picture, kept, noted = opened, around.kept, changes.create_change_log()
 				--: is(picture, OpenedImage)
 				local whole, gone, token = { x = 0, y = 0, width = picture.width, height = picture.height }, nil, 0
 				--: is(whole, image_orientation.ImageRectangle); is(gone, Optional(String)); is(token, Number)
@@ -424,7 +424,7 @@ return function(o)
 				-- How it fills its window. While it's edited, all of it is seen as it is.
 				local function mode()
 					--: returns(String)
-					noted:read("")
+					noted:record_read("")
 					return (is_cropping or is_drawing()) and "fit" or around.get_theme("picture", around.resource).picture_mode
 				end
 				local last_mode, is_settled = "fit", false
@@ -472,10 +472,10 @@ return function(o)
 					return filled
 				end
 				told({ about = function()
-						noted:read("")
+						noted:record_read("")
 						return ("%d × %d"):format(part.width, part.height)
 					end, page = function()
-						noted:read("")
+						noted:record_read("")
 						local now, how = visible(), mode()
 						settle(how)
 						is_settled = true
@@ -485,7 +485,7 @@ return function(o)
 						else empty() end
 						return placed.page(now.width, now.height, behind(), left_out(), drawing and (#shapes > 0 or is_drawing()) and drawing.create_overlay(now.width) or nil)
 					end, size = function(w, h)
-						noted:read("")
+						noted:record_read("")
 						local now = visible()
 						return placed.size(now.width, now.height, whole.width, whole.height, w, h)
 					end, zoom = placed.zoom, close = function(done)
@@ -497,20 +497,20 @@ return function(o)
 						picture.close()
 						done()
 					end, get_status_message = function()
-						noted:read("")
-						noted:read("says")
+						noted:record_read("")
+						noted:record_read("says")
 						local large = showing and showing.large_image
-						if large then large.changes:read("") end
+						if large then large.changes:record_read("") end
 						local why = showing and showing.get_error_message and showing.get_error_message() or nil
 						return gone or why and "Can't show the image: " .. why .. "." or nil
 					end, notes = function()
-						noted:read("")
+						noted:record_read("")
 						return picture.problem, picture.shows_preview == true
 					end, unsaved = function()
-						noted:read("")
+						noted:record_read("")
 						return is_changed() or around.is_draft
 					end, choosers = drawing and drawing.list_choosers or nil, hold = drawing and drawing.handle_held_key or nil, shape = function()
-						noted:read("")
+						noted:record_read("")
 						local now = visible()
 						if mode() ~= "fit" then return nil end
 						return placed.shape(now.width, now.height)
@@ -534,7 +534,7 @@ return function(o)
 						if drawing then fields.drawing = drawing.serialize_state() end
 						return { discriminator = "object", fields = fields }
 					end, find_large_image = function()
-						noted:read("")
+						noted:record_read("")
 						return showing and showing.large_image
 					end, pictures = function(name)
 						local colors = around.get_theme("picture", around.resource).checkers
@@ -544,7 +544,7 @@ return function(o)
 						if is_cropping or is_drawing() then return nil end
 						return mode()
 					end, is_shaped = function()
-						noted:read("")
+						noted:record_read("")
 						-- While cropping, the whole picture has to be visible, including the corners.
 						if is_cropping or is_drawing() then return true end
 						if not picture.has_alpha or behind() ~= "nothing" then return false end
@@ -552,7 +552,7 @@ return function(o)
 						local small = around.small(around.resource)
 						return not small or small.is_shaped ~= false
 					end, takes = function(w, h)
-						noted:read("")
+						noted:record_read("")
 						local all = showing and showing.solid
 						if is_cropping or is_drawing() or not picture.has_alpha or behind() ~= "nothing" then return nil end
 						-- Animated pictures use the union of all frames.

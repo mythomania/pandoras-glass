@@ -14,7 +14,7 @@ local Radios = {}
 Radios.__index = Radios
 
 -- wants: the key of the radio button that should get the focus as soon as possible.
-function M.new() return setmetatable({ wants = nil, changes = changes.new() }, Radios) end
+function M.new() return setmetatable({ wants = nil, changes = changes.create_change_log() }, Radios) end
 
 local STEPS = { up = -1, down = 1, left = -1, right = 1 }
 --: is(STEPS, Map(String, Number))
@@ -29,7 +29,7 @@ function Radios:radio(o, key)
 	--: is(o, Options)
 	--: is(key, String)
 	--: returns(controls.ControlProperties)
-	self.changes:read("")
+	self.changes:record_read("")
 	local source, chosen = o.source, o.value == key
 	return {
 		role = "radio", name = source.name(key), checked = chosen and "true" or "false", disabled = o.disabled,

@@ -9,16 +9,16 @@ local memories = require("bind.memory")
 local band, bor, bxor, ror, rshift, bswap, tobit = bit.band, bit.bor, bit.bxor, bit.ror, bit.rshift, bit.bswap, bit.tobit
 
 -- The first 32 bits of the fractions of the square roots of the first 8 primes and of the cube roots of the first 64.
-local START, ROUND = {}, {}
---: is(START, List(Number))
---: is(ROUND, List(Number))
+local INITIAL_HASH, ROUND_CONSTANTS = {}, {}
+--: is(INITIAL_HASH, List(Number))
+--: is(ROUND_CONSTANTS, List(Number))
 local candidate = 2
-while #ROUND < 64 do
+while #ROUND_CONSTANTS < 64 do
 	local is_prime = true
 	for d = 2, math.floor(candidate ^ 0.5) do if candidate % d == 0 then is_prime = false end end
 	if is_prime then
-		if #START < 8 then START[#START + 1] = tobit(math.floor(candidate ^ 0.5 % 1 * 2 ^ 32)) end
-		ROUND[#ROUND + 1] = tobit(math.floor(candidate ^ (1 / 3) % 1 * 2 ^ 32))
+		if #INITIAL_HASH < 8 then INITIAL_HASH[#INITIAL_HASH + 1] = tobit(math.floor(candidate ^ 0.5 % 1 * 2 ^ 32)) end
+		ROUND_CONSTANTS[#ROUND_CONSTANTS + 1] = tobit(math.floor(candidate ^ (1 / 3) % 1 * 2 ^ 32))
 	end
 	candidate = candidate + 1
 end
@@ -26,11 +26,11 @@ end
 return function(memory)
 	--: is(memory, memories.Memory)
 	local round, w, h = memory.Int32s(64), memory.Int32s(64), memory.Int32s(8)
-	for i, n in ipairs(ROUND) do round:set(i - 1, n) end
-	for i, n in ipairs(START) do h:set(i - 1, n) end
+	for i, n in ipairs(ROUND_CONSTANTS) do round:set(i - 1, n) end
+	for i, n in ipairs(INITIAL_HASH) do h:set(i - 1, n) end
 	local total, last = 0, memory.Bytes(128)
 
-	local function blocks(bytes, count)
+	local function process_blocks(bytes, count)
 		--: is(bytes, memories.Bytes)
 		--: is(count, Number)
 		--: returns()
@@ -61,7 +61,7 @@ return function(memory)
 			--: is(bytes, memories.Bytes)
 			--: is(count, Number)
 			local whole = count - count % 64
-			blocks(bytes, whole)
+			process_blocks(bytes, whole)
 			total = total + count
 			if whole < count then last:copy(0, bytes, whole, count - whole) end
 		end,
@@ -75,7 +75,7 @@ return function(memory)
 				last:set(size - i, bits % 256)
 				bits = math.floor(bits / 256)
 			end
-			blocks(last, size)
+			process_blocks(last, size)
 			for i = 0, 7 do h:set(i, bswap(h:get(i))) end
 			return h:bytes():text(0, 32)
 		end,

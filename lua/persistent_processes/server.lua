@@ -177,7 +177,7 @@ return function(kept, tools)
 			for _, one in ipairs(own_programs) do one.end_program(PATIENCE_MS, function() one.remove_program(function() end) end) end
 			ended()
 		end
-		local read = messages.reader()
+		local read = messages.create_message_decoder()
 		link = streams.link(stream, { on_data = function(data)
 			for _, message in ipairs(read(data)) do if not is_over then heard(message) end end
 		end, on_ended = finish, on_bytes_sent = function()

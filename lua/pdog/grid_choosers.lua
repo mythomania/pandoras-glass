@@ -163,14 +163,14 @@ function M.new(grid, around)
 
 	local label_up, label_down = around.label("sort_ascending"), around.label("sort_descending")
 	return function()
-		grid.changes:read("")
-		grid.changes:read("about")
+		grid.changes:record_read("")
+		grid.changes:record_read("about")
 		local by, is_down = sorted_by()
 		local sorting = { id = "sort", label = around.label("sort"), field = #grid.table.columns > COLUMNS and wanted or nil, get_value_text = function()
 			local one = by and grid.table.columns[by]
 			return one and grids.get_column_label(one) .. (is_down and " ↓" or " ↑") or nil
 		end, is_kept = function() return false end, clear = by and unsorted or nil, groups = function()
-			grid.changes:read("")
+			grid.changes:record_read("")
 			return { choices_of(grid, wanted:text(), by, "type a name"), { label = "", discriminator = "one", choices = { { id = "up", label = label_up, is_checked = by ~= nil and not is_down }, { id = "down", label = label_down, is_checked = by ~= nil and is_down } } } }
 		end, pick = function(id)
 			local index = tonumber((id:match("^column (%d+)$")))
@@ -188,7 +188,7 @@ function M.new(grid, around)
 			starts_over()
 			grid:set_filter_conditions({})
 		end or nil, groups = function()
-			grid.changes:read("")
+			grid.changes:record_read("")
 			local index = filtered()
 			local out = { choices_of(grid, "", index, "select a cell there"), { label = "Values", discriminator = "any", choices = values_of(index) } } --: is(out, List(choosers.Group))
 			-- What was set in another way, or in another column, can be removed on its own.

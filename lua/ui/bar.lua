@@ -19,13 +19,13 @@ Bar.__index = Bar
 -- position in the thumb where the pointer holds it.
 -- changes: "" when the visible part changes, "wanted" for the view.
 function M.new()
-	local bar = setmetatable({ from = 0, to = 1, view = nil, requested_scroll_position = nil, held = nil, changes = changes.new() }, Bar)
+	local bar = setmetatable({ from = 0, to = 1, view = nil, requested_scroll_position = nil, held = nil, changes = changes.create_change_log() }, Bar)
 	--: is(bar.held, Optional(Number))
 	return bar
 end
 
 function Bar:shows()
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.from, self.to
 end
 

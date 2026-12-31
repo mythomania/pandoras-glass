@@ -25,19 +25,19 @@ Select.__index = Select
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Select)
-	return setmetatable({ o = o, source = o.source, changes = changes.new(), open = false, active = nil, asked = 0, asks = false,
+	return setmetatable({ o = o, source = o.source, changes = changes.create_change_log(), open = false, active = nil, asked = 0, asks = false,
 		ahead = type_ahead.new() }, Select)
 end
 
 function Select:opened()
-	self.changes:read("open")
+	self.changes:record_read("open")
 	return self.open
 end
 
 function Select:is_active(key)
 	--: is(key, String)
 	--: returns(Boolean)
-	self.changes:read("active")
+	self.changes:record_read("active")
 	return self.active == key
 end
 
@@ -115,7 +115,7 @@ end
 
 function Select:list()
 	--: returns(controls.ControlProperties)
-	self.changes:read("active")
+	self.changes:record_read("active")
 	local o = self.o
 	return {
 		role = "listbox", name = o.name, focusable = true, active = self.active, scroll_request_id = self.asked, is_focus_requested = self.asks,

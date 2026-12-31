@@ -314,7 +314,7 @@ function searched(self)
 		if key then self:show(key) end
 	end, state = function()
 		local borrowed, other = self.options.borrowed, engine()
-		if borrowed then borrowed.changes:read("") end
+		if borrowed then borrowed.changes:record_read("") end
 		if other ~= before then
 			-- An engine has taken over, or is gone.
 			before = other

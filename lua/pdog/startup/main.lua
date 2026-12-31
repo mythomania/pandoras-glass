@@ -243,10 +243,10 @@ return function(outside, start)
 	starting_kept.back_up_previous_version_files(sys.files, state, log)
 	-- Whether what people do is lost with the next start of the computer: by where it's kept, or as a file of the state can't be written at the moment. By the places alone, so what is saved elsewhere isn't meant, and nor is the cache.
 	local is_kept_for_good = state_place.is_lasting and place_for("data").is_lasting and place_for("settings").is_lasting
-	local unwritten, losing = {}, changes.new() --: is(unwritten, Set(String))
+	local unwritten, losing = {}, changes.create_change_log() --: is(unwritten, Set(String))
 	local function loses()
 		--: returns(Boolean)
-		losing:read("losing")
+		losing:record_read("losing")
 		return not is_kept_for_good or next(unwritten) ~= nil
 	end
 	local saving, MOST_WAITING = sys.create_save_queue(function(path, is_failing)

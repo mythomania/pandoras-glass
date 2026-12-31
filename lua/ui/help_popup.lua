@@ -161,7 +161,7 @@ function Popup:update_popup(field, x, y, w, h)
 		local read = { ink = 0, texts = {} } --: is(read, Read)
 		local function root()
 			--: returns(elements.Element)
-			help.changes:read("")
+			help.changes:record_read("")
 			local popup = help.popup
 			if not popup then return { discriminator = "drawing", w = 1, h = 1, draw = function() end, args = {} } end
 			return described(self.o, help, popup, read)

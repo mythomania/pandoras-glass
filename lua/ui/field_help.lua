@@ -83,7 +83,7 @@ function M.new(o)
 	local all = helped.new({ event_loop = o.event_loop, content = function() return on.content end, on_problems_changed = told })
 	local popup, stop, hovered = nil, nothing, nil --: is(popup, Optional(Popup)); is(stop, Function({}, {})); is(hovered, Optional(Number))
 	-- stop: ends the question that the next popup waits for. moves: another number each time that the pointer moves to something else.
-	local self = setmetatable({ o = o, on = on, helped = all, popup = popup, stop = stop, hovered = hovered, moves = 0, is_held = false, is_edited = false, unfollow = nothing, changes = changes.new() }, Help)
+	local self = setmetatable({ o = o, on = on, helped = all, popup = popup, stop = stop, hovered = hovered, moves = 0, is_held = false, is_edited = false, unfollow = nothing, changes = changes.create_change_log() }, Help)
 	self.unfollow = on:follow(function(from, to, text)
 		all:replaced(from, to, text)
 		self.is_edited = true
@@ -492,7 +492,7 @@ end
 
 function Help:says()
 	--: returns(String)
-	self.changes:read("")
+	self.changes:record_read("")
 	local popup = self.popup
 	if not popup then return "" end
 	local active, count, out = popup.items[popup.active], #popup.items, {} --: is(out, List(String))

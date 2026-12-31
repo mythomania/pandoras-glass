@@ -42,7 +42,7 @@ local max, min, huge = math.max, math.min, math.huge
 
 -- draw(list, w, h, seen, scale): what is there of it by now, as large as w and h; seen: which part of that is, scale: how many device pixels
 -- a logical one has. changes: "" when it would draw something else.
---: LargeImage = { changes = changes.Changes, draw = Method({ display.DisplayList, Number, Number, controls.Box, Number }, {}) }
+--: LargeImage = { changes = changes.ChangeLog, draw = Method({ display.DisplayList, Number, Number, controls.Box, Number }, {}) }
 -- A document: its element, which if the second argument says so is only as high as what is in it, and the bar that it shows where it is with. pages.document_element's Part is one.
 -- searched: what Ctrl+F looks through, unless a button or the menu of the page has these keys; nil: it can't be searched. is_still: it's as large as it says and never scrolls, so it has no bar.
 --: DocumentView = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), has_fixed_size = Optional(Boolean) }
@@ -899,7 +899,7 @@ function M.new(o)
 		end
 		local version = 0
 		if large then
-			large.changes:read("")
+			large.changes:record_read("")
 			version = large.changes.version
 		end
 		return { discriminator = "drawing", w = 0, h = 0, parted = large ~= nil, args = { version }, draw = known.draw }

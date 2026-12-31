@@ -13,7 +13,7 @@ local streams = require("net.streams")
 return function(opts)
 	--: is(opts, Options)
 	local sys = opts.sys
-	local heard, read, is_gone = {}, messages.reader(), false
+	local heard, read, is_gone = {}, messages.create_message_decoder(), false
 	--: is(heard, List(String))
 	local link = streams.link(sys.parent_stream, { on_data = function(data) for _, message in ipairs(read(data)) do heard[#heard + 1] = message end end, on_ended = function() is_gone = true end })
 	local function random()
@@ -29,11 +29,11 @@ return function(opts)
 			local said = heard
 			heard = {}
 			return said
-		end, say = function(text) link:send(messages.framed(text)) end })
+		end, say = function(text) link:send(messages.encode_message(text)) end })
 	end)
 	-- Whoever is there says it: nobody hears this process.
 	if not ok and not is_gone then
-		link:send(messages.framed("e" .. (why or "")))
+		link:send(messages.encode_message("e" .. (why or "")))
 		while link:get_buffered_byte_count() > 0 and not is_gone do sys.wait(-1) end
 	end
 end

@@ -244,7 +244,7 @@ local function open_one(system, o, where, heard, uses, native)
 			now.on_placement_restored(workspace)
 		end } or nil, constrain_size = o.shape and fit or nil, is_undecorated_and_transparent = o.bare, prefers_floating = o.floats }, where) end
 	if not opened then return nil, why end
-	local win, open, frame, title = opened, true, changes.new(), o.title
+	local win, open, frame, title = opened, true, changes.create_change_log(), o.title
 	--: is(win, windows.Window)
 	local lasting = held or { win = win, o = o, stands = { has_keyboard = false }, count = 0, is_closing = false, place = nil --[=[ not heard yet ]=] } --: is(lasting, Native)
 	-- The window was moved while it showed something else: the place is the window's.
@@ -266,7 +266,7 @@ local function open_one(system, o, where, heard, uses, native)
 	end
 	local function root(given)
 		--: is(given, String)
-		frame:read("")
+		frame:record_read("")
 		local edge = o.bare and o.wrap_in_border
 		if edge then
 			local program = elements.create_part("program", o.root)

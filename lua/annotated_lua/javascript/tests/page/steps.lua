@@ -155,8 +155,8 @@ function M.run(seed, count, line)
 		local parts = { tostring(step), taken, said, table.concat(saved.keys, ","), saved.active or "-", saved.from or "-",
 			("%d"):format(choice.count), sorted(list:list_selected_keys()), text_of(list:is()), text_of(list:option(ids[1] or "nothing")), value or "-",
 			text_of(select:is()), text_of(select:list()), menu:opened() and "menu" or "-", open, ("%d"):format(next_ms or -1),
-			sorted(choice.changes:since(before[1] or 0)), sorted(select.changes:since(before[2] or 0)),
-			sorted(menu.changes:since(before[3] or 0)) }
+			sorted(choice.changes:list_changed_keys_since(before[1] or 0)), sorted(select.changes:list_changed_keys_since(before[2] or 0)),
+			sorted(menu.changes:list_changed_keys_since(before[3] or 0)) }
 		--: is(parts, List(String))
 		line(table.concat(parts, "|"))
 	end

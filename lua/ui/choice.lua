@@ -37,7 +37,7 @@ function M.new(saved)
 		for _, key in ipairs(many and saved.but or {}) do but[key], count = true, count - 1 end
 	end
 	return setmetatable({ keys = keys, many = many, but = but, count = count, active = saved and saved.active, from = saved and saved.from,
-		asked = 0, changes = changes.new(), is_in = everything }, Choice)
+		asked = 0, changes = changes.create_change_log(), is_in = everything }, Choice)
 end
 
 local function sorted(set)
@@ -59,7 +59,7 @@ end
 
 -- The selection, with keys sorted, without looking up what is in the set.
 function Choice:some()
-	self.changes:read("*")
+	self.changes:record_read("*")
 	local some = { keys = sorted(self.keys), many = self.many, but = self.many and sorted(self.but) }
 	--: is(some, Some)
 	return some
@@ -76,20 +76,20 @@ end
 function Choice:is_key_selected(key)
 	--: is(key, String)
 	--: returns(Boolean)
-	self.changes:read(key)
+	self.changes:record_read(key)
 	return self.keys[key] == true or is_of_many(self, key)
 end
 
 function Choice:is_active(key)
 	--: is(key, String)
 	--: returns(Boolean)
-	self.changes:read(key)
+	self.changes:record_read(key)
 	return self.active == key
 end
 
 -- The active key, and a number that changes each time it should be scrolled into view.
 function Choice:the_active()
-	self.changes:read("active")
+	self.changes:record_read("active")
 	return self.active, self.asked
 end
 
@@ -133,7 +133,7 @@ local function set_all(self, wanted)
 	for key in pairs(wanted) do keys[key], count = true, count + 1 end
 	self.keys, self.count = keys, count
 	-- The keys in the previous set are unknown.
-	if was_many then return self.changes:wrote_much() end
+	if was_many then return self.changes:record_change_to_all_keys() end
 	for key in pairs(before) do
 		if not wanted[key] then self.changes:record_change(key) end
 	end
@@ -144,7 +144,7 @@ end
 
 -- The selected keys, without order and without those in a set.
 function Choice:get_selected_keys()
-	self.changes:read("*")
+	self.changes:record_read("*")
 	return self.keys
 end
 
@@ -168,7 +168,7 @@ function Choice:take(some)
 	if not many then return end
 	for _, key in ipairs(some.but or {}) do self.but[key] = true end
 	self.many, self.count = many, self.count + many.count - #(some.but or {})
-	self.changes:wrote_much()
+	self.changes:record_change_to_all_keys()
 end
 
 -- Selects exactly these keys, and makes the first one active.

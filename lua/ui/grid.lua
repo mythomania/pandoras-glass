@@ -188,7 +188,7 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Grid)
-	local self = setmetatable({ grid_options = o, table = o.table, changes = changes.new(), order = {}, conditions = NONE, lines = {}, fixed = {}, top = 0, left = 0, is_first = false, is_last = false, from = 0, to = 1, rows = 20, letters = 80, shape = NO_SHAPE, extras = NO_EXTRAS, by_hand = {}, fitting = {}, offsets = { 0 },
+	local self = setmetatable({ grid_options = o, table = o.table, changes = changes.create_change_log(), order = {}, conditions = NONE, lines = {}, fixed = {}, top = 0, left = 0, is_first = false, is_last = false, from = 0, to = 1, rows = 20, letters = 80, shape = NO_SHAPE, extras = NO_EXTRAS, by_hand = {}, fitting = {}, offsets = { 0 },
 		first_column = 1, last_column = 0, active = nil, areas = {}, queue = {}, is_busy = false, is_begun = false, turn = 0, running = nil, waits = nil, answered = nil, trouble = nil, count = nil, high = nil, tops = { 0 }, by_number = {}, is_dragged = false, can_change = false, edited_cell = nil, copied_last = nil, cut = nil, hint = nil, is_focus_requested = false, changing = 0, sought = "", hits = nil, hit = nil, searched = nil, said = "", hint_told = nil, from_saved = nil }, Grid)
 	--: is(self.table, tables.Table); is(self.order, List(tables.Order)); is(self.conditions, List(property.Condition)); is(self.lines, List(Line)); is(self.fixed, List(Line)); is(self.shape, tables.Shape); is(self.extras, tables.TableLayoutDetails); is(self.by_hand, Map(Number, Number)); is(self.fitting, Map(Number, Number)); is(self.offsets, List(Number))
 	--: is(self.active, Optional(Place)); is(self.areas, List(Area)); is(self.queue, List(Command)); is(self.running, Optional(results.Operation)); is(self.trouble, Optional(String)); is(self.count, Optional(Number)); is(self.hits, Optional(Number)); is(self.hit, Optional(Number)); is(self.searched, Optional(searching.Searched)); is(self.edited_cell, Optional(Typed)); is(self.copied_last, Optional(Copied)); is(self.cut, Optional(Cut)); is(self.hint, Optional(String)); is(self.high, Optional(Function({ Line }, { Number }))); is(self.tops, List(Number)); is(self.by_number, Map(Number, Number)); is(self.waits, Optional(Waits)); is(self.answered, Optional(Answered))
@@ -2126,7 +2126,7 @@ function Grid:search()
 			tell(self)
 		end)
 	end, move_by_matches = function(by) seek(self, by) end, state = function()
-		self.changes:read("")
+		self.changes:record_read("")
 		local hits = self.hits
 		return { count = hits or 0, current_match_index = self.hit, is_complete = hits ~= nil, current_match_text = self:get_status().text }
 	end } --: is(made, searching.Searched)
@@ -2181,7 +2181,7 @@ end
 
 function Grid:seen()
 	--: returns(Seen)
-	self.changes:read("")
+	self.changes:record_read("")
 	local columns, offsets, lines = self.table.columns, self.offsets, self.lines
 	local held, held_high = fixed_rows(self)
 	local held_columns = fixed_columns(self)

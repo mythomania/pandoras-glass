@@ -22,12 +22,12 @@ local way = require("pdog.viewer")
 local M = {}
 
 -- own_scale: the one that the person has chosen; nil: as wide as the window.
---: Shown = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), has_fixed_size = Optional(Boolean), changes = changes.Changes, ask = Method({}, {}), zoom = Method({ Optional(Number) }, {}), own_scale = Optional(Number), set_scale = Method({ Optional(Number) }, {}),
+--: Shown = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), has_fixed_size = Optional(Boolean), changes = changes.ChangeLog, ask = Method({}, {}), zoom = Method({ Optional(Number) }, {}), own_scale = Optional(Number), set_scale = Method({ Optional(Number) }, {}),
 --:     page = Method({}, { Number }), go = Method({ Number, Number }, {}), follow_target = Method({ pdfs.Target }, {}), close = Method({}, {}) }
 --: extends(Shown, shown.DocumentView)
 --: Opened = { document = pdfs.Document, shown = Shown }
 --: About = { host = String, bytes = Number }
---: Opener = { changes = changes.Changes, state = Function({}, { String, Optional(String) }), about = Function({}, { Optional(About) }), fetch = Function({}, {}), stop = Function({}, {}),
+--: Opener = { changes = changes.ChangeLog, state = Function({}, { String, Optional(String) }), about = Function({}, { Optional(About) }), fetch = Function({}, {}), stop = Function({}, {}),
 --:     open = Function({ way.ViewerContext, Optional(String), Function({ Optional(Opened), Optional(String), Optional(Boolean) }, {}) }, {}), small = Function({ Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {}) }
 
 -- Logical pixels: the window at opening, if there's room, and while it only says something. A point is 4/3 of one at 100 %.
@@ -52,7 +52,7 @@ function M.new(opener)
 			around.refuse("PDF files aren't supported on this computer.")
 			return told(nil)
 		end
-		local noted, saved = changes.new(), around.saved_state
+		local noted, saved = changes.create_change_log(), around.saved_state
 		local before = type(saved) == "table" and saved.discriminator == "object" and saved.fields or {} --: is(before, Map(String, json.Json))
 		local kept_scale = before.scale
 		local scale_before = type(kept_scale) == "number" and kept_scale or nil --: is(scale_before, Optional(Number))
@@ -141,7 +141,7 @@ function M.new(opener)
 		end
 
 		local view = { page = function()
-			noted:read("")
+			noted:record_read("")
 			local now, sheet = opened, around.get_theme("pdf", around.resource).document.sheet
 			local name = around.resource.name
 			if now then return { title = name, style_sheet = sheet, top = {}, main = { discriminator = "document", key = "pdf", document = "pdf", label = name } } end
@@ -164,7 +164,7 @@ function M.new(opener)
 			if not scale then return nil end
 			return { discriminator = "object", fields = { scale = scale } }
 		end, actions = function()
-			noted:read("")
+			noted:record_read("")
 			local now, ask = opened, around.ask_text
 			if not now or not ask then return {} end
 			return { { id = "go_to_page", required_parameters = {}, run = function(_, context)
@@ -182,10 +182,10 @@ function M.new(opener)
 			end
 			return out
 		end, notes = function()
-			noted:read("")
+			noted:record_read("")
 			local now = opened
 			if not now then return nil, false end
-			now.shown.changes:read("")
+			now.shown.changes:record_read("")
 			return ("%d / %d"):format(now.shown:page(), now.document.count), false
 		end, zoom = function(by)
 			local now = opened

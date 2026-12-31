@@ -63,7 +63,7 @@ local function searched(self)
 		next_by = (next_by or 0) + by
 		ask()
 	end, state = function()
-		self.changes:read("found")
+		self.changes:record_read("found")
 		local found = now
 		if not found then return { count = 0, current_match_index = nil, is_complete = false, current_match_text = "" } end
 		return { count = found.count, current_match_index = found.at > 0 and found.at or nil, is_complete = true, current_match_text = found.said }
@@ -75,7 +75,7 @@ function M.new(viewing, options)
 	--: returns(Borrowed)
 	local spoken = {}
 	--: is(spoken, List(engines.Spoken))
-	local self = setmetatable({ viewing = viewing, options = options, changes = changes.new(), bar = bars.new(), view = nil, image = nil, running = nil, shown = nil, trouble = nil, copied = "", spoken = spoken, list = nil, arranged = nil, fill = nil, stamp = 0, w = 0, h = 0, density = 1, dark = false, searched = nil }, Borrowed)
+	local self = setmetatable({ viewing = viewing, options = options, changes = changes.create_change_log(), bar = bars.new(), view = nil, image = nil, running = nil, shown = nil, trouble = nil, copied = "", spoken = spoken, list = nil, arranged = nil, fill = nil, stamp = 0, w = 0, h = 0, density = 1, dark = false, searched = nil }, Borrowed)
 	--: is(self.arranged, Optional(elements.LayoutManager)); is(self.fill, Optional(elements.ScrollingLayout)); is(self.list, Optional(elements.Draw)); is(self.view, Optional(engines.View)); is(self.image, Optional(pixel_images.PixelImage)); is(self.running, Optional(results.Operation)); is(self.shown, Optional(viewings.Source)); is(self.trouble, Optional(String)); is(self.searched, Optional(searching.Searched))
 	self.searched = searched(self)
 	return self
@@ -179,7 +179,7 @@ local function start(self, source)
 end
 
 function Borrowed:why()
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.trouble
 end
 
@@ -234,8 +234,8 @@ local ONE = { count = function() return 1 end, key_at = function() return "all" 
 
 function Borrowed:element()
 	--: returns(Optional(elements.Element))
-	self.changes:read("")
-	self.bar.changes:read("wanted")
+	self.changes:record_read("")
+	self.bar.changes:record_read("wanted")
 	local source = self.viewing:now()
 	if not source or not self:is_wanted() then
 		if self.shown then self:close() end

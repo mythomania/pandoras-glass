@@ -671,14 +671,14 @@ function T.differences_give_back_what_they_were_made_from()
 		local old = "s" .. table.concat(parts):rep(random(40))
 		local from, to = random(#old), random(#old)
 		local new = "s" .. (old:sub(2, from) .. ("b"):rep(random(9) - 1) .. old:sub(to + 1)):sub(1, random(20000))
-		local difference = packed.difference(old, new)
+		local difference = packed.encode_difference(old, new)
 		if difference then
-			eq(packed.undiffer(difference, new), old)
+			eq(packed.apply_difference(difference, new), old)
 			assert(#difference < #old)
 		end
 	end
-	eq(packed.difference("s" .. ("x"):rep(100), "s"), nil)
-	for _, n in ipairs({ 0, 1, 127, 128, 300, 2 ^ 31, 2 ^ 53 }) do eq(packed.read(packed.number(n), 1), n) end
+	eq(packed.encode_difference("s" .. ("x"):rep(100), "s"), nil)
+	for _, n in ipairs({ 0, 1, 127, 128, 300, 2 ^ 31, 2 ^ 53 }) do eq(packed.decode_leb128(packed.encode_leb128(n), 1), n) end
 end
 
 -- While another process writes -----------------------------------------------------------------------------------------------------------
@@ -687,9 +687,9 @@ function T.a_change_waits_its_turn_while_another_process_writes()
 	with_store(function(store, keeper, path)
 		local page = store.create_object()
 		store.change({ "begin" }, function() page.set("title", "One") page.set("size", 1) end)
-		local other = assert(require("object_store.sqlite_database").open(support.sqlite, path))
+		local other = assert(require("object_store.sqlite_database").open_database(support.sqlite, path))
 		local ended, back = {}, nil
-		other:change(function()
+		other:run_transaction(function()
 			eq(store.change({ "two" }, function() page.set("title", "Two") end, function(why) ended[#ended + 1] = why or "two" end), false)
 			eq(page.text("title"), "One") eq(keeper.waiting(), 1)
 			-- Later ones come after it, and each reads what the one before wrote.
@@ -704,11 +704,11 @@ function T.a_change_waits_its_turn_while_another_process_writes()
 		eq(table.concat(ended, " "), "two size no") eq(page.text("title"), "Two") eq(page.number("size"), 13)
 		eq(#opened.logged, 1) assert(opened.logged[1]:find("nobody waits for this", 1, true))
 		eq(store.log()[1].says, "size") eq(#store.log(), 3)
-		other:change(function() eq(store.doing("d").step(false, function(why, what) back = why or what end), nil) end)
+		other:run_transaction(function() eq(store.doing("d").step(false, function(why, what) back = why or what end), nil) end)
 		-- What is done next goes after it, though nobody is in the way any more.
 		eq(store.change({ "three" }, function() page.set("title", "Three") end), true)
 		eq(back.changed[1], page.id) eq(page.number("size"), 1) eq(page.text("title"), "Three")
-		other:change(function() store.change({ "last" }, function() page.set("title", "Last") end) end)
+		other:run_transaction(function() store.change({ "last" }, function() page.set("title", "Last") end) end)
 		eq(keeper.close(), 0)
 		other:close()
 		local again = open(path)
@@ -721,11 +721,11 @@ end
 
 function T.settling_goes_on_after_another_process_wrote()
 	with_store(function(store, keeper, path)
-		local other = assert(require("object_store.sqlite_database").open(support.sqlite, path))
+		local other = assert(require("object_store.sqlite_database").open_database(support.sqlite, path))
 		store.change({ "x" }, function() store.create_object().set("a", 1) end)
 		finish(keeper)
 		local settled = 0
-		other:change(function()
+		other:run_transaction(function()
 			eq(keeper.settle(function() settled = settled + 1 end), false)
 			eq(keeper.work(1), 20) eq(settled, 0)
 		end)
@@ -737,10 +737,10 @@ end
 
 function T.closing_says_what_it_could_not_store()
 	with_store(function(store, keeper, path)
-		local other = assert(require("object_store.sqlite_database").open(support.sqlite, path))
+		local other = assert(require("object_store.sqlite_database").open_database(support.sqlite, path))
 		store.change({ "x" }, function() store.create_object().set("a", 1) end)
 		opened.logged, opened.tick = {}, 1000
-		local ok, why = pcall(other.change, other, function()
+		local ok, why = pcall(other.run_transaction, other, function()
 			for _ = 1, 2 do store.change({ "x" }, function() store.create_object().set("a", 2) end) end
 			eq(keeper.close(), 2)
 		end)
@@ -772,8 +772,8 @@ end
 function T.a_newer_store_is_left_alone()
 	with_file(function(path)
 		open(path).close()
-		local database = assert(require("object_store.sqlite_database").open(support.sqlite, path))
-		database:run("pragma user_version = 99")
+		local database = assert(require("object_store.sqlite_database").open_database(support.sqlite, path))
+		database:execute("pragma user_version = 99")
 		database:close()
 		local keeper, why = stores.open(options(path))
 		eq(keeper, nil) assert(why:find("newer", 1, true), why)

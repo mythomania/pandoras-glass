@@ -341,7 +341,7 @@ local function drop(node)
 	local hub, seen = node.hub, node.seen
 	if above_of(node.el) then raise(node, false) end
 	if as_of(node.el) then hub.wholes = hub.wholes - 1 end
-	if node.reader then changes.forget(node.reader) end
+	if node.reader then changes.stop_tracking_reads(node.reader) end
 	if node.drawn then spoil(hub, node.drawn) end
 	local is_last = hub.by_path[node.path] == node
 	if is_last then
@@ -445,7 +445,7 @@ local function make(node)
 	if el.discriminator ~= "part" then return end
 	hub.stale = true
 	if not reader then
-		reader = changes.reader(function() hub.waiting[#hub.waiting + 1] = node end)
+		reader = changes.create_change_reader(function() hub.waiting[#hub.waiting + 1] = node end)
 		node.reader = reader
 	end
 	local result, why = changes.track_reads(reader, function() return el.make(el.given) end)
@@ -475,7 +475,7 @@ local function new_seen(node, at, before)
 		count = 0, pass = before and before.pass or 0, due = before ~= nil and before.due, filling = false, reveal = nil }
 	--: is(seen, Seen)
 	node.seen = seen
-	node.reader = node.reader or changes.reader(function()
+	node.reader = node.reader or changes.create_change_reader(function()
 		refill(node)
 		if tells(node.el) then unfit(node) end
 	end)
@@ -905,7 +905,7 @@ local function fill_items(node, seen, el)
 	--: is(el, elements.View)
 	--: returns()
 	local hub, source, item, spot = node.hub, el.source, el.item, seen.place
-	spot.changes:read("")
+	spot.changes:record_read("")
 	if seen.version ~= spot.changes.version then seen.at, seen.version = spot:get_scroll_anchor(), spot.changes.version end
 	seen.pass = seen.pass + 1
 	local nodes, pass, count, at = {}, seen.pass, source.count(), seen.at
@@ -1005,7 +1005,7 @@ local function fill_items(node, seen, el)
 	end
 	local bar = el.bar
 	if bar then
-		bar.changes:read("wanted")
+		bar.changes:record_read("wanted")
 		-- Another width wraps the items anew.
 		if seen.wide ~= node.w then seen.high, seen.wide = heights.new(), node.w end
 		bar:set(node.path, extent(seen.high, shown, first, count, node.h))

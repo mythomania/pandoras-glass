@@ -112,7 +112,7 @@ function M.new(saved)
 	--: returns(Plane)
 	local plane = setmetatable({ fits = saved and saved.fits, scale = saved and saved.scale or 1, displayed_scale = nil, at = nil, moved = nil, held = nil, left = 0, top = 0, sight = nil, choice = nil, followed = 0, pressed_mark_key = nil, is_focus_requested = false,
 		giving = nil, hand = nil, is_held = false, pointer = nil, w = 0, h = 0, room = NO_ROOM, frame = nil, next = nil, zooming = nil, is_asked = false, pans = false, told = nil,
-		rest = "whole", centers = false, fitted_area = nil, is_new = saved == nil, put_at = nil, changes = changes.new() }, Plane)
+		rest = "whole", centers = false, fitted_area = nil, is_new = saved == nil, put_at = nil, changes = changes.create_change_log() }, Plane)
 	--: is(plane.displayed_scale, Optional(Number))
 	--: is(plane.at, Optional(Point))
 	--: is(plane.moved, Optional(Point))
@@ -135,7 +135,7 @@ function Plane:out()
 end
 
 function Plane:get_scale()
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.displayed_scale or self.scale
 end
 
@@ -419,18 +419,18 @@ function Plane:cancel_drag()
 end
 
 function Plane:is_selecting_area()
-	self.changes:read("area")
+	self.changes:record_read("area")
 	return self.giving ~= nil
 end
 
 function Plane:area()
 	--: returns(Optional(Area))
-	self.changes:read("area")
+	self.changes:record_read("area")
 	local giving = self.giving
 	if not giving then return nil end
 	local corner = giving.corner
 	if not corner then return giving.area end
-	self.changes:read("")
+	self.changes:record_read("")
 	local size = max(1, floor(CORNER / (self.displayed_scale or 1) + 0.5))
 	local out = { x = corner.x - floor(size / 2), y = corner.y - floor(size / 2), w = size, h = size }
 	--: is(out, Area)
@@ -763,7 +763,7 @@ end
 -- Whether some of the plane isn't visible, or won't be after the requested resize.
 function Plane:is_part()
 	--: returns(Boolean)
-	self.changes:read("pans")
+	self.changes:record_read("pans")
 	local wanted = self.next
 	if wanted then return not wanted.is_whole end
 	return self.pans
@@ -779,8 +779,8 @@ end
 function Plane:is(on)
 	--: is(on, On)
 	--: returns(controls.ControlProperties)
-	self.changes:read("asks")
-	self.changes:read("pans")
+	self.changes:record_read("asks")
+	self.changes:record_read("pans")
 	return {
 		role = "group", name = on.label, focusable = true, is_focus_requested = self.is_focus_requested, scale = function() return self.w > 1 and self.displayed_scale or nil end,
 		focused = function(got) if got then self.is_focus_requested = false end end,

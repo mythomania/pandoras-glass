@@ -12,12 +12,12 @@ local M = {}
 
 --: Known = { disk = String, name = String }
 --: Done = Function({ Optional(String) }, {})
---: PermanentDrives = { is_permanent = Function({ String }, { Boolean }), list = Function({}, { List(Known) }), set = Function({ String, String, Done }, {}), take_back = Function({ String, Done }, {}), changes = changes.Changes }
+--: PermanentDrives = { is_permanent = Function({ String }, { Boolean }), list = Function({}, { List(Known) }), set = Function({ String, String, Done }, {}), take_back = Function({ String, Done }, {}), changes = changes.ChangeLog }
 
 function M.new(path, saving)
 	--: is(path, String); is(saving, savings.Saving)
 	--: returns(PermanentDrives)
-	local known, noted = {}, changes.new()
+	local known, noted = {}, changes.create_change_log()
 	--: is(known, List(Known))
 	for disk, name in (saving.read(path) or ""):gmatch("([^\t\n]+)\t([^\n]*)\n") do known[#known + 1] = { disk = disk, name = name } end
 	-- one: the new entry for this disk, or nil to remove it.
@@ -37,7 +37,7 @@ function M.new(path, saving)
 	local function has(disk)
 		--: is(disk, String)
 		--: returns(Boolean)
-		noted:read(disk)
+		noted:record_read(disk)
 		for _, each in ipairs(known) do if each.disk == disk then return true end end
 		return false
 	end
@@ -49,7 +49,7 @@ function M.new(path, saving)
 		write(disk, one, done)
 	end
 	return { is_permanent = has, list = function()
-		noted:read("*")
+		noted:record_read("*")
 		return known
 	end, set = set, take_back = function(disk, done)
 		--: is(disk, String); is(done, Done)

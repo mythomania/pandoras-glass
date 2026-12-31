@@ -588,7 +588,7 @@ local function searched_of(self)
 		self.origin = nil
 		if #self.hits > 0 then bring(self, ((self.at or 1) - 1 - by) % #self.hits + 1) end
 	end, state = function()
-		self.changes:read("found")
+		self.changes:record_read("found")
 		local at, count = self.at, #self.hits
 		local hit = at and self.hits[at]
 		local row = hit and row_at(self, hit.row)
@@ -820,7 +820,7 @@ function M.new(terminal, options)
 	--: is(terminal, Terminal)
 	--: is(options, Options)
 	--: returns(Part)
-	local self = setmetatable({ asks = false, terminal = terminal, options = options, drawn = drawing.new(options.style, options.colors), bar = bars.new(), changes = changes.new(), latest = nil, shown = nil, above = {}, more = nil, is_all = false,
+	local self = setmetatable({ asks = false, terminal = terminal, options = options, drawn = drawing.new(options.style, options.colors), bar = bars.new(), changes = changes.create_change_log(), latest = nil, shown = nil, above = {}, more = nil, is_all = false,
 		fetching = nil, up = 0, wanted_up = 0, turn = 0, finding = nil, found_before = nil, hits = {}, sought = 0, version = 0, at = nil, origin = nil, began = nil, searched = nil, first = 1, left = 0, w = 0, h = 0, room_rows = 24, under = 1, grows = false, is_used = false, sizing = nil, dragging = nil, selection = nil, start = nil, is_theirs = false, finger_y = nil, has_moved = false,
 		wheel_x = 0, wheel_y = 0, last_row = 0, last_column = 0, seen = {}, draws = {}, images = weak_map(), last_image = 0, below = layer(), over = layer(), trouble = nil, is = nil, make = nil, following = nil, arrange = nil }, Part)
 	--: is(self.latest, Optional(Screen)); is(self.shown, Optional(Screen)); is(self.above, List(Row)); is(self.more, Optional(Function({ results.ResultCallback(results.ListPage(terminals.Line)) }, { results.Operation })))
@@ -867,7 +867,7 @@ end
 
 function Part:state()
 	--: returns(State)
-	self.changes:read("state")
+	self.changes:record_read("state")
 	local screen = self.latest
 	return { title = screen and screen.title or "", directory = screen and screen.directory or "", waits_for = screen and screen.waits_for, progress = screen and screen.progress, ending = screen and screen.ending, trouble = self.trouble }
 end
@@ -990,8 +990,8 @@ end
 local function make(self)
 	--: is(self, Part)
 	--: returns(elements.Element)
-	self.changes:read("")
-	self.bar.changes:read("wanted")
+	self.changes:record_read("")
+	self.bar.changes:record_read("wanted")
 	local screen, drawn, wanted = self.shown, self.drawn, self.bar.requested_scroll_position
 	if wanted then
 		self.bar.requested_scroll_position = nil

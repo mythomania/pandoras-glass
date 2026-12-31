@@ -122,7 +122,7 @@ end
 local function place_for(list, one, by_of)
 	--: is(list, Things)
 	--: is(one, Sorted)
-	--: is(by_of, Function({ Number }, { rows.Value }))
+	--: is(by_of, Function({ Number }, { rows.SqliteValue }))
 	--: returns(Number)
 	local low, high = 0, list.count
 	while low < high do
@@ -163,7 +163,7 @@ local function put_in(memory, list, few, by_of)
 	--: is(memory, memories.Memory)
 	--: is(list, Things)
 	--: is(few, List(Sorted))
-	--: is(by_of, Function({ Number }, { rows.Value }))
+	--: is(by_of, Function({ Number }, { rows.SqliteValue }))
 	--: returns()
 	table.sort(few, before)
 	local places = {}
@@ -702,7 +702,7 @@ local function look_back(self, now, change, order)
 	-- By what they were sorted by when the list was taken, as they can change later.
 	local function by_of(thing)
 		--: is(thing, Number)
-		--: returns(rows.Value)
+		--: returns(rows.SqliteValue)
 		return kept:sorted_by(thing, order, last)
 	end
 	return job(self, order, function()
@@ -838,7 +838,7 @@ end
 
 local function by_now(self)
 	--: is(self, Found)
-	--: returns(Function({ Number }, { rows.Value }))
+	--: returns(Function({ Number }, { rows.SqliteValue }))
 	local kept, order = self.lists.kept, self.order
 	return function(thing)
 		--: is(thing, Number)
@@ -863,7 +863,7 @@ local function changed_after(self, version)
 			thing = with_parts and kept:on(thing, nil) or nil
 		end
 	end
-	local keys = kept.changes:since(version)
+	local keys = kept.changes:list_changed_keys_since(version)
 	if not keys then return nil end
 	for _, key in ipairs(keys) do
 		-- What isn't an id says that something was put on a thing, or is about undo.
@@ -905,7 +905,7 @@ end
 
 function Found:tell()
 	self.told_at = self.lists.now_ms()
-	self.lists.kept.changes:tell(self.key)
+	self.lists.kept.changes:notify_readers(self.key)
 end
 
 local function finish(self, job)
@@ -1074,8 +1074,8 @@ local function source(self)
 	--: returns(Result)
 	local lists, kept = self.lists, self.lists.kept
 	local function now()
-		kept.changes:read("*")
-		kept.changes:read(self.key)
+		kept.changes:record_read("*")
+		kept.changes:record_read(self.key)
 		lists.asked = lists.asked + 1
 		lists.all[self] = lists.asked
 		self:look()
@@ -1083,7 +1083,7 @@ local function source(self)
 	end
 	local function by(thing)
 		--: is(thing, Number)
-		--: returns(rows.Value)
+		--: returns(rows.SqliteValue)
 		return kept:sorted_by(thing, self.order, self.change)
 	end
 	local list = { count = function()

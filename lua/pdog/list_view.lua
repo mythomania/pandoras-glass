@@ -162,7 +162,7 @@ end
 function M.new(o, around, feed)
 	--: is(o, Options); is(around, way.ViewerContext); is(feed, Feed)
 	--: returns(Shown)
-	local types, kept, noted, kind = around.types, around.kept, changes.new(), feed.kind
+	local types, kept, noted, kind = around.types, around.kept, changes.create_change_log(), feed.kind
 	local BEGINS_DOWN = {} --: is(BEGINS_DOWN, Set(String))
 	for _, one in ipairs(kind.parts) do if one.begins_down then BEGINS_DOWN[one.id] = true end end
 	local function said_now()
@@ -229,7 +229,7 @@ function M.new(o, around, feed)
 		return ask ~= nil and is_there(key) and ask(feed.at_of(key))
 	end
 	local source = { count = function()
-		noted:read("all")
+		noted:record_read("all")
 		return order.count()
 	end, key_at = function(i) return order.key_at(i) end, index_of = function(key) return order.index_of(key) end, name = function(key) return has.supply.name(key) .. (is_cut(key) and ", cut" or "") end, find_scroll_anchor = function(key)
 		if not stays_due then return nil, false end
@@ -473,7 +473,7 @@ function M.new(o, around, feed)
 	local function row(key, is_unseen)
 		--: is(key, String); is(is_unseen, Boolean)
 		--: returns(List(things.Cell))
-		noted:read("entry " .. key)
+		noted:record_read("entry " .. key)
 		local one = thing_at(key)
 		local small = nil --: is(small, Optional(way.Thumbnail))
 		if not is_unseen then small = small_of(key) end
@@ -499,7 +499,7 @@ function M.new(o, around, feed)
 	local function list_row(key, is_unseen)
 		--: is(key, String); is(is_unseen, Boolean)
 		--: returns(List(things.Cell))
-		noted:read("entry " .. key)
+		noted:record_read("entry " .. key)
 		local one, icon = thing_at(key), { discriminator = "group", key = "box", style_rule = rule("icon_other"), children = {} } --: is(icon, things.PageElement)
 		local small = nil --: is(small, Optional(way.Thumbnail))
 		if not is_unseen then small = small_of(key) end
@@ -844,15 +844,15 @@ function M.new(o, around, feed)
 		end
 	end
 	local laying = { id = "layout", label = around.label("layout"), get_value_text = function()
-		noted:read("page")
+		noted:record_read("page")
 		local how = is_squares() and "Squares" or wides and "List" or "Tiles"
 		return how
 	end, is_kept = function()
-		noted:read("all")
+		noted:record_read("all")
 		local is_needed, by_sort = needs_measured()
 		return measured ~= nil and is_needed and not by_sort and measured.is_running()
 	end, clear = function() if measured then measured.stop() end end, groups = function()
-		noted:read("page")
+		noted:record_read("page")
 		local is_on, choices = {}, {} --: is(is_on, Set(String)); is(choices, List(choosers.Choice))
 		for _, one in ipairs(parts) do is_on[one.id] = true end
 		for i, one in ipairs(arranging.list_available_columns(kind, has.supply)) do choices[i] = { id = "show_" .. one.id, label = one.label, is_checked = is_on[one.id] == true } end
@@ -886,17 +886,17 @@ function M.new(o, around, feed)
 		return out
 	end
 	local sorting = { id = "sort", label = around.label("sort"), get_value_text = function()
-		noted:read("all")
+		noted:record_read("all")
 		local how = around.label("sort_by_" .. said("by")) .. (said("direction") == "descending" and " ↓" or " ↑")
 		return how
 	end, is_kept = function()
-		noted:read("all")
+		noted:record_read("all")
 		return to_read > 0 or measured ~= nil and MEASURED[said("by")] == true and measured.is_running()
 	end, clear = function()
 		if to_read > 0 then stop_reading() end
 		if measured then measured.stop() end
 	end, groups = function()
-		noted:read("all")
+		noted:record_read("all")
 		local by = {} --: is(by, List(choosers.Choice))
 		for i, id in ipairs(arranging.list_sort_keys(kind, has.supply)) do by[i] = { id = "sort_by_" .. id, label = around.label("sort_by_" .. id), is_checked = said("by") == id } end
 		local out = { { label = "", discriminator = "one", choices = by }, { label = "", discriminator = "one", choices = choices_of({ "sort_ascending", "sort_descending" }) },
@@ -918,7 +918,7 @@ function M.new(o, around, feed)
 		return is_same(filter, said_now().filter)
 	end
 	local filtering = { id = "filter", label = around.label("filter"), field = words, get_value_text = function()
-		noted:read("all")
+		noted:record_read("all")
 		if not next(filter) then return nil end
 		local says = order.count() .. " of " .. order.total() .. " · " .. arranging.describe_filter(kind, filter)
 		-- The sort control counts if the files are read for it too.
@@ -928,7 +928,7 @@ function M.new(o, around, feed)
 		if to_read == 0 or by_read then return says end
 		return says .. " · read " .. json.serialize_number(to_read - left_to_read) .. " of " .. json.serialize_number(to_read) .. " files"
 	end, is_kept = function()
-		noted:read("all")
+		noted:record_read("all")
 		return next(filter) ~= nil
 	end, clear = function()
 		-- What was only read for the filter isn't needed any more.
@@ -946,7 +946,7 @@ function M.new(o, around, feed)
 	end, fill = function(id)
 		for i, one in ipairs(offered) do if tostring(i) == id and words:replace(one.from_byte, one.to_byte, one.text) then words:ask() end end
 	end, groups = function()
-		noted:read("all")
+		noted:record_read("all")
 		local out = {} --: is(out, List(choosers.Group))
 		for _, group in ipairs(kind.groups) do
 			local choices, inside, there = {}, group.of, has.supply.there --: is(choices, List(choosers.Choice))
@@ -1083,7 +1083,7 @@ function M.new(o, around, feed)
 	local function beside_row(key, is_unseen)
 		--: is(key, String); is(is_unseen, Boolean)
 		--: returns(List(things.Cell))
-		noted:read("entry " .. key)
+		noted:record_read("entry " .. key)
 		local small = nil --: is(small, Optional(way.Thumbnail))
 		if not is_unseen then small = small_of(key) end
 		return { seen_of(key, small, beside_rule, BESIDE) }
@@ -1092,9 +1092,9 @@ function M.new(o, around, feed)
 	local beside_keys, beside_source = {}, nil --: is(beside_keys, List(String)); is(beside_source, Optional(controls.Source))
 	local function several()
 		--: returns(Optional(way.Several))
-		noted:read("page")
-		noted:read("all")
-		noted:read("taken")
+		noted:record_read("page")
+		noted:record_read("all")
+		noted:record_read("taken")
 		if searching or is_squares() then return nil end
 		local keys = made:list_selected_keys()
 		if #keys < 2 then return nil end
@@ -1123,10 +1123,10 @@ function M.new(o, around, feed)
 	end
 	local is_due = false
 	local view = { page = function()
-		noted:read("page")
+		noted:record_read("page")
 		local in_search = searching
 		if in_search then return in_search.page(around.get_theme(kind.id, around.resource).search(scale)) end
-		noted:read("all")
+		noted:record_read("all")
 		lay_out()
 		measure_if_needed(false)
 		-- The settings were changed elsewhere, such as for all lists of this kind.
@@ -1164,8 +1164,8 @@ function M.new(o, around, feed)
 		if is_closed then return end
 		if is_all then took(nil) elseif #keys > 0 then took(keys) end
 	end, notes = function()
-		noted:read("page")
-		noted:read("all")
+		noted:record_read("page")
+		noted:record_read("all")
 		-- How far reading and measuring are is said here and not in the controls that started them: a control keeps its width while the window loads, so that what is
 		-- right of it stays where it's clicked.
 		if to_read > 0 then return "Read " .. json.serialize_number(to_read - left_to_read) .. " of " .. json.serialize_number(to_read) .. " files", true end
@@ -1190,7 +1190,7 @@ function M.new(o, around, feed)
 		return { discriminator = "object", fields = fields }
 	end,
 		actions = actions, choosers = function()
-			noted:read("page")
+			noted:record_read("page")
 			if searching then return {} end
 			if arrange_here then return { sorting, filtering, laying } end
 			return { filtering }
@@ -1220,8 +1220,8 @@ function M.new(o, around, feed)
 			around.small_again(all)
 			feed.reload(done)
 		end, is_paper = true, takes = function()
-			noted:read("page")
-			noted:read("all")
+			noted:record_read("page")
+			noted:record_read("all")
 			-- An empty folder takes the pointer everywhere, otherwise the window could not be dragged.
 			if searching or order.count() == 0 or is_squares() or around.get_theme(kind.id, around.resource).window > 0 then return nil end
 			return { is_part = function(path)
@@ -1232,7 +1232,7 @@ function M.new(o, around, feed)
 			end }
 		end,
 		side_preview = around.has_side_preview and { get_width_px = function()
-			noted:read("page")
+			noted:record_read("page")
 			local wide = layout and layout.preview == "true" and json.parse(layout.preview_wide or kind.layout.preview_wide or "") or nil
 			return type(wide) == "number" and wide or nil
 		end, set_wide = function(wide) change_layout(function(new) new.preview_wide = tostring(wide) end) end, several = several } or nil,

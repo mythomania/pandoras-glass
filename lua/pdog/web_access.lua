@@ -29,7 +29,7 @@ local M = {}
 --: local Done = scopes.Done
 -- written_block: what `block` was in the file, which is written back, as it can have mistakes and nothing here changes it.
 --: Entry = { is_folder = Boolean, path = String, device = Number, number = Number, born = String, allow = List(Rule), block = List(Rule), written_block = Optional(Json) }
---: Access = { may = Function({ Optional(String), String, Kind }, { Boolean }), allow = Function({ Optional(String), Scope, String, Done }, {}), has_own = Function({ String }, { Boolean }), forget = Function({ String, Done }, {}), changes = changes.Changes }
+--: Access = { may = Function({ Optional(String), String, Kind }, { Boolean }), allow = Function({ Optional(String), Scope, String, Done }, {}), has_own = Function({ String }, { Boolean }), forget = Function({ String, Done }, {}), changes = changes.ChangeLog }
 --: Options = { settings = Function({}, { Settings }), allow = Function({ Rule }, { Optional(String) }), files = on_disk.Files, saving = savings.Saving, path = String, log = Function({ String }, {}) }
 
 function M.properties(text, kind)
@@ -86,7 +86,7 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Access)
-	local entries, noted = {}, changes.new() --: is(entries, List(Entry))
+	local entries, noted = {}, changes.create_change_log() --: is(entries, List(Entry))
 	local text = o.saving.read(o.path)
 	local value = text and json.parse_surrogateescape(text)
 	if type(value) == "table" and value.discriminator == "list" then
@@ -162,7 +162,7 @@ function M.new(o)
 	end
 
 	local own = { may = function(path, address, kind)
-		noted:read("*")
+		noted:record_read("*")
 		local properties, settings = M.properties(address, kind), o.settings()
 		if not properties or any(settings.block, properties) then return false end
 		local is_allowed = any(settings.allow, properties)
@@ -199,7 +199,7 @@ function M.new(o)
 		save(done)
 		noted:record_change("*")
 	end, has_own = function(path)
-		noted:read("*")
+		noted:record_read("*")
 		return #all_for(path) > 0
 	end, forget = function(path, done)
 		local gone, left = {}, {} --: is(gone, Set(Entry)); is(left, List(Entry))

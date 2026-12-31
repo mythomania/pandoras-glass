@@ -1173,8 +1173,8 @@ local function make(self)
 	--: is(self, Shown)
 	--: returns(elements.Element)
 	local grid, bar, across, colors = self.grid, self.bar, self.across, self.options.colors()
-	bar.changes:read("wanted")
-	across.changes:read("wanted")
+	bar.changes:record_read("wanted")
+	across.changes:record_read("wanted")
 	self.colors = colors
 	local down, right = bar.requested_scroll_position, across.requested_scroll_position
 	bar.requested_scroll_position, across.requested_scroll_position = nil, nil

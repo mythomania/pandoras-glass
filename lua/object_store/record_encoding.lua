@@ -16,14 +16,14 @@ local byte, char, floor, sub = string.byte, string.char, math.floor, string.sub
 --: Address = { thing = Number, field = Number, source = Number, item = Number }
 
 -- Texts shorter than this are kept whole.
-local WORTH_IT = 64
+local MIN_DIFFERENCE_SOURCE_BYTES = 64
 -- How much is compared at once.
-local BLOCK = 4096
+local COMPARED_BLOCK_BYTES = 4096
 
-M.NOTHING = "-"
+M.ENCODED_NULL = "-"
 
 -- n: whole, from 0 up to 2^53
-function M.number(n)
+function M.encode_leb128(n)
 	--: is(n, Number)
 	--: returns(String)
 	if n < 128 then return char(n) end
@@ -40,7 +40,7 @@ function M.number(n)
 end
 
 -- -> the number at `at`, and where the next thing begins
-function M.read(bytes, at)
+function M.decode_leb128(bytes, at)
 	--: is(bytes, String)
 	--: is(at, Number)
 	--: returns(Number, Number)
@@ -54,10 +54,10 @@ function M.read(bytes, at)
 	end
 end
 
-local number, read = M.number, M.read
+local number, read = M.encode_leb128, M.decode_leb128
 
 -- Whether a text is UTF-8 (RFC 3629): only that can be shown, searched and written into an export.
-local function is_text(s)
+local function is_utf8(s)
 	--: is(s, String)
 	--: returns(Boolean)
 	local at = string.find(s, "[\128-\255]")
@@ -83,13 +83,13 @@ local function is_text(s)
 	return true
 end
 
-M.is_text = is_text
+M.is_utf8 = is_utf8
 
-function M.value(value)
+function M.encode_value(value)
 	--: is(value, Plain)
 	--: returns(String)
 	if type(value) == "string" then
-		if not is_text(value) then error("not a text: it isn't UTF-8", 0) end
+		if not is_utf8(value) then error("not a text: it isn't UTF-8", 0) end
 		return "s" .. value
 	end
 	if type(value) == "boolean" then return value and "t" or "f" end
@@ -98,14 +98,14 @@ function M.value(value)
 	return "n" .. ("%.17g"):format(value)
 end
 
-function M.link(thing)
+function M.encode_link(thing)
 	--: is(thing, Number)
 	--: returns(String)
 	return "l" .. number(thing)
 end
 
 -- hash: 32 bytes
-function M.content(hash, size)
+function M.encode_content_reference(hash, size)
 	--: is(hash, String)
 	--: is(size, Number)
 	--: returns(String)
@@ -113,7 +113,7 @@ function M.content(hash, size)
 end
 
 -- -> hash, size; nil if it isn't one
-function M.contained(bytes)
+function M.decode_content_reference(bytes)
 	--: is(bytes, String)
 	--: returns(Optional(String), Number)
 	if sub(bytes, 1, 1) ~= "c" then return nil, 0 end
@@ -122,7 +122,7 @@ function M.contained(bytes)
 end
 
 -- nil for a link, a content and nothing
-function M.plain(bytes)
+function M.decode_plain_value(bytes)
 	--: is(bytes, String)
 	--: returns(Optional(Plain))
 	local kind = sub(bytes, 1, 1)
@@ -134,14 +134,14 @@ function M.plain(bytes)
 end
 
 -- nil if it isn't one
-function M.linked(bytes)
+function M.decode_link(bytes)
 	--: is(bytes, String)
 	--: returns(Optional(Number))
 	if sub(bytes, 1, 1) ~= "l" then return nil end
 	return (read(bytes, 2))
 end
 
-function M.statements(record)
+function M.decode_record(record)
 	--: is(record, String)
 	--: returns(List(Statement))
 	local list, at = {}, 1
@@ -159,7 +159,7 @@ function M.statements(record)
 	return list
 end
 
-function M.record(statements)
+function M.encode_record(statements)
 	--: is(statements, List(Statement))
 	--: returns(String)
 	local parts = {}
@@ -172,7 +172,7 @@ function M.record(statements)
 end
 
 -- What one change wrote, one address after another -> to be put together. previous: the thing of the address before, 0 at first
-function M.address(one, previous)
+function M.encode_address(one, previous)
 	--: is(one, Address)
 	--: is(previous, Number)
 	--: returns(String)
@@ -181,7 +181,7 @@ function M.address(one, previous)
 end
 
 -- Gives each address that was written, in that order; one can come twice. A change can have millions, so they aren't made into a list.
-function M.each_address(wrote, f)
+function M.for_each_address(wrote, f)
 	--: is(wrote, String)
 	--: is(f, Function({ Number, Number, Number, Number }, {}))
 	--: returns()
@@ -206,11 +206,11 @@ local function common(a, b, most, from_end)
 	--: is(from_end, Boolean)
 	--: returns(Number)
 	local same = 0
-	while same + BLOCK <= most do
-		local one = from_end and sub(a, #a - same - BLOCK + 1, #a - same) or sub(a, same + 1, same + BLOCK)
-		local other = from_end and sub(b, #b - same - BLOCK + 1, #b - same) or sub(b, same + 1, same + BLOCK)
+	while same + COMPARED_BLOCK_BYTES <= most do
+		local one = from_end and sub(a, #a - same - COMPARED_BLOCK_BYTES + 1, #a - same) or sub(a, same + 1, same + COMPARED_BLOCK_BYTES)
+		local other = from_end and sub(b, #b - same - COMPARED_BLOCK_BYTES + 1, #b - same) or sub(b, same + 1, same + COMPARED_BLOCK_BYTES)
 		if one ~= other then break end
-		same = same + BLOCK
+		same = same + COMPARED_BLOCK_BYTES
 	end
 	if from_end then
 		while same < most and byte(a, #a - same) == byte(b, #b - same) do same = same + 1 end
@@ -221,10 +221,10 @@ local function common(a, b, most, from_end)
 end
 
 -- The value `old` as what is different from `new`, both whole; nil if that isn't worth it.
-function M.difference(old, new)
+function M.encode_difference(old, new)
 	--: is(old, String); is(new, String)
 	--: returns(Optional(String))
-	if #old < WORTH_IT or sub(old, 1, 1) ~= "s" or sub(new, 1, 1) ~= "s" then return nil end
+	if #old < MIN_DIFFERENCE_SOURCE_BYTES or sub(old, 1, 1) ~= "s" or sub(new, 1, 1) ~= "s" then return nil end
 	local most = math.min(#old, #new)
 	local start = common(old, new, most, false)
 	local rest = common(old, new, most - start, true)
@@ -239,7 +239,7 @@ function M.is_difference(bytes)
 end
 
 -- difference, new -> old
-function M.undiffer(difference, new)
+function M.apply_difference(difference, new)
 	--: is(difference, String); is(new, String)
 	--: returns(String)
 	local start, rest, at

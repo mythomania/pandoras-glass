@@ -4094,8 +4094,7 @@ lua/text/system_fonts.lua Files: list find_file_type stat realpath open
 lua/text/system_fonts.lua Cache: read write
 lua/text/system_fonts.lua Options: hb memory files config cache
 lua/text/system_fonts.lua Fresh: directories changed
-lua/object_store/change_tracking.lua Noted: by count key of
-lua/object_store/change_tracking.lua ChangeReader: reads
+lua/object_store/change_tracking.lua KeyReaders: key
 lua/object_store/store_worker.lua Options: sys library path
 lua/object_store/blob_files.lua Options: files memory directory random_bytes clock
 lua/object_store/query_results.lua Result: is_complete ids
@@ -4130,8 +4129,8 @@ lua/object_store/record_encoding.lua Address: thing field source item
 lua/object_store/fragment_selectors.lua Area: x y width height
 lua/object_store/fragment_selectors.lua Words: from to before after
 lua/object_store/fragment_selectors.lua Place: field area span words from to
-lua/object_store/sqlite_database.lua Value: discriminator bytes
-lua/object_store/sqlite_database.lua Column: discriminator digits
+lua/object_store/sqlite_database.lua SqliteValue: discriminator bytes
+lua/object_store/sqlite_database.lua ColumnValue: discriminator digits
 lua/object_store/text_sorted_keys.lua Search: wanted shown left stale used
 lua/object_store/store.lua Author: program version
 lua/object_store/store.lua Word: thing field after

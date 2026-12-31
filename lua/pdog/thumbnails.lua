@@ -36,7 +36,7 @@ local NAMES = 12
 
 return function(o)
 	--: is(o, Options)
-	local reach, noted, known, count, last, waiting, busy = o.resource_client, changes.new(), {}, 0, 0, {}, 0
+	local reach, noted, known, count, last, waiting, busy = o.resource_client, changes.create_change_log(), {}, 0, 0, {}, 0
 	--: is(known, Map(String, One)); is(waiting, List(Function({ Function({}, {}) }, {}))); is(busy, Number)
 	local function go_on()
 		--: returns()
@@ -170,7 +170,7 @@ return function(o)
 		end
 		local looked = o.get_preview_settings_key(one)
 		if looked ~= "" then
-			noted:read("looked")
+			noted:record_read("looked")
 			key = key .. " " .. looked
 		end
 		return key
@@ -189,7 +189,7 @@ return function(o)
 		end
 		local key = key_of(one)
 		if not key then return nil end
-		noted:read(key)
+		noted:record_read(key)
 		local there = known[key]
 		last = last + 1
 		if there then
@@ -256,7 +256,7 @@ return function(o)
 	function small_at(at)
 		--: is(at, String)
 		--: returns(Optional(way.Thumbnail))
-		noted:read("at " .. at)
+		noted:record_read("at " .. at)
 		local one = by_at[at]
 		if one then return small_of(one) end
 		look_at(at)

@@ -144,7 +144,7 @@ function M.new(dependencies)
 	local function show(context, folder_address, show_files_action, callback)
 		--: is(context, way.ViewerContext); is(folder_address, String); is(show_files_action, String); is(callback, Function({ Optional(way.View) }, {}))
 		--: returns()
-		local change_log, is_closed, load_count = changes.new(), false, 0
+		local change_log, is_closed, load_count = changes.create_change_log(), false, 0
 		local plane = context.kept:plane("keyboard")
 		local pack, open_error_message, icon = nil, nil, nil --: is(pack, Optional(mechvibes_pack.KeySoundPack)); is(open_error_message, Optional(String)); is(icon, Optional(pixel_images.PixelImage))
 		local decoded_pack, player = nil, nil --: is(decoded_pack, Optional(decoded_sounds.DecodedSounds)); is(player, Optional(typed_sounds.KeySoundPlayer))
@@ -292,7 +292,7 @@ function M.new(dependencies)
 
 		local function build_page()
 			--: returns(things.Page)
-			change_log:read("")
+			change_log:record_read("")
 			local style_sheet, document = current_styles()
 			if plane.hand ~= pointer_handler then
 				plane:set_tool(pointer_handler)
@@ -353,7 +353,7 @@ function M.new(dependencies)
 			open_view_count = open_view_count + 1
 			sound_output:set_kept_ready(true)
 			local view = { page = build_page, pictures = function(picture_name)
-				change_log:read("")
+				change_log:record_read("")
 				return picture_name == "icon" and icon or nil
 			end, size = function(available_width, available_height) return math.min(available_width or 960, 960), math.min(available_height or 560, 560) end, zoom = function(factor) if factor then plane:zoom_by(factor) else plane:be_original() end end, serialize_state = function() return nil end, actions = way.no_actions, check_for_changes = way.do_nothing, reload = function(reload_callback)
 				load(function(is_pack_now) reload_callback(not is_pack_now and "No longer a sound pack." or nil) end)

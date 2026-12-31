@@ -30,7 +30,7 @@ local MIN_FRAME_DURATION_MS, REPLACED_FRAME_DURATION_MS = 10, 100
 -- get_image(): Returns nil until the image is loaded.
 -- width, height: The natural size, which can be larger than the pixels of the image.
 -- nine_patch_insets: From the marks, or nil.
---: BackgroundImage = { changes = changes.Changes, get_image = Function({}, { Optional(pixel_images.PixelImage) }), width = Number, height = Number, nine_patch_insets = Optional(List(Number)), error_message = Optional(String), release = Function({}, {}) }
+--: BackgroundImage = { changes = changes.ChangeLog, get_image = Function({}, { Optional(pixel_images.PixelImage) }), width = Number, height = Number, nine_patch_insets = Optional(List(Number)), error_message = Optional(String), release = Function({}, {}) }
 
 -- Blends premultiplied colors.
 local function blend_pixel(bottom_argb, top_argb)
@@ -76,10 +76,10 @@ function M.create_background_image(source_image, background_options)
 	local max_pixels = is_mirrored and MAX_PIXELS / 4 or MAX_PIXELS
 	-- Nine-patch marks are single pixels, and an overlay has one pixel per image pixel, so neither can be reduced.
 	local scale = (background_options.is_nine_patch_file or render_overlay) and 1 or min(1, sqrt(max_pixels / (crop_rectangle.width * crop_rectangle.height)))
-	local background_image = { changes = changes.new(), get_image = function() return nil end, width = crop_rectangle.width, height = crop_rectangle.height, nine_patch_insets = nil, error_message = nil, release = function() end } --: is(background_image, BackgroundImage)
+	local background_image = { changes = changes.create_change_log(), get_image = function() return nil end, width = crop_rectangle.width, height = crop_rectangle.height, nine_patch_insets = nil, error_message = nil, release = function() end } --: is(background_image, BackgroundImage)
 	local schedule_next_frame = nil --: is(schedule_next_frame, Optional(Function({}, {})))
 	background_image.get_image = function()
-		background_image.changes:read("")
+		background_image.changes:record_read("")
 		-- An animation only continues while it's being drawn.
 		local schedule_frame = schedule_next_frame
 		schedule_next_frame = nil

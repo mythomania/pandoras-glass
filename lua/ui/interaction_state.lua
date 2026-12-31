@@ -30,7 +30,7 @@ function M.new()
 	--: is(over, Names)
 	--: is(down, Names)
 	--: is(asked, Set(Number))
-	return setmetatable({ over = over, down = down, asked = asked, w = 0, focused_path = nil, by_key = false, wanted = nil, changes = changes.new() }, State)
+	return setmetatable({ over = over, down = down, asked = asked, w = 0, focused_path = nil, by_key = false, wanted = nil, changes = changes.create_change_log() }, State)
 end
 
 -- Requests the focus for an element, which gets it if it exists after the next update.
@@ -43,21 +43,21 @@ end
 function State:hovered(name)
 	--: is(name, String)
 	--: returns(Boolean)
-	self.changes:read("over " .. name)
+	self.changes:record_read("over " .. name)
 	return self.over[name] == true
 end
 
 function State:pressed(name)
 	--: is(name, String)
 	--: returns(Boolean)
-	self.changes:read("down " .. name)
+	self.changes:record_read("down " .. name)
 	return self.down[name] == true
 end
 
 function State:active(name)
 	--: is(name, String)
 	--: returns(Boolean, Boolean)
-	self.changes:read("at " .. name)
+	self.changes:record_read("at " .. name)
 	local active = self.focused_path == name
 	return active, active and self.by_key
 end
@@ -65,14 +65,14 @@ end
 function State:has_focus_within(name)
 	--: is(name, String)
 	--: returns(Boolean)
-	self.changes:read("in " .. name)
+	self.changes:record_read("in " .. name)
 	return self.focused_path ~= nil and lies_in(self.focused_path, name)
 end
 
 function State:below(w)
 	--: is(w, Number)
 	--: returns(Boolean)
-	self.changes:read(("w %d"):format(w))
+	self.changes:record_read(("w %d"):format(w))
 	self.asked[w] = true
 	return self.w < w
 end

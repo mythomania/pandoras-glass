@@ -282,12 +282,12 @@ local function cell(self, place)
 	return elements.create_part("cell " .. place, function()
 		local code = characters.code_point_at_index(self.face.ranges, place)
 		local colors, words = self.options.colors(), said(self.options.names, code)
-		self.changes:read("over " .. place)
+		self.changes:record_read("over " .. place)
 		local chunk = chunk_at(self, place)
 		local glyph = chunk.glyphs[place - chunk.first + 1] or -1
-		self.changes:read("chunk " .. chunk.first)
-		self.changes:read("epoch")
-		self.changes:read("painted " .. glyph)
+		self.changes:record_read("chunk " .. chunk.first)
+		self.changes:record_read("epoch")
+		self.changes:record_read("painted " .. glyph)
 		local children = { { discriminator = "drawing", key = "back", w = 0, h = 0, draw = back, args = { colors.hover_background_color } }, { discriminator = "drawing", key = "glyph", w = CELL, h = CELL, draw = self.draw_cell, args = { place, chunk.stamp, self.epoch, self.painted[glyph] or 0, colors.ink }, parted = true } } --: is(children, List(elements.Element))
 		if self.over == place then
 			children[3] = { discriminator = "group", key = "hint", arrange = HINTED, overlay = { measure_and_place = arrange.place_below, on_outside_press = nil }, children = { { discriminator = "drawing", key = "plate", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line } }, text(self, "name", words, HINT, colors.ink) } }
@@ -319,7 +319,7 @@ end
 local function axis_row(self, axis)
 	--: is(self, View); is(axis, faces.Axis)
 	--: returns(elements.Element)
-	self.changes:read("epoch")
+	self.changes:record_read("epoch")
 	local value, range = self.axes[axis.tag] or axis.default, axis.max - axis.min
 	local label, widest = axis.name ~= "" and axis.name or axis.tag, "" --: is(widest, String)
 	for _, one in ipairs(self.face.axes) do
@@ -337,7 +337,7 @@ local function item(self, key)
 	--: is(self, View); is(key, String)
 	--: returns(elements.Element)
 	return elements.create_part(key, function()
-		self.changes:read("rows")
+		self.changes:record_read("rows")
 		local row, colors = self.rows[key], self.options.colors()
 		if not row then return { discriminator = "drawing", w = 0, h = 0, draw = space, args = {} } end
 		local section = row.section
@@ -346,9 +346,9 @@ local function item(self, key)
 			if not axis then return { discriminator = "drawing", w = 0, h = 0, draw = space, args = {} } end
 			return { discriminator = "group", arrange = PADDED, children = { { discriminator = "group", key = "in", arrange = COLUMN, children = { axis_row(self, axis), { discriminator = "drawing", key = "below", w = 0, h = 4, draw = space, args = {} } } } } }
 		elseif row.discriminator == "size" then
-			self.changes:read("size " .. row.size)
-			self.changes:read("epoch")
-			self.changes:read("painted")
+			self.changes:record_read("size " .. row.size)
+			self.changes:record_read("epoch")
+			self.changes:record_read("painted")
 			local one = nil --: is(one, Optional(Size))
 			for _, each in ipairs(self.sizes) do if each.size == row.size then one = each end end
 			if not one then return { discriminator = "drawing", w = 0, h = 0, draw = space, args = {} } end
@@ -376,7 +376,7 @@ function View:element(key)
 	local known = self.own
 	if known then return known end
 	local source = { count = function()
-		self.changes:read("rows")
+		self.changes:record_read("rows")
 		return #self.keys
 	end, key_at = function(index) return self.keys[index] end, index_of = function(name) return self.places[name], self.places[name] ~= nil end, name = function(name) return name end }
 	--: is(source, controls.Source)
@@ -434,7 +434,7 @@ end
 
 function View:get_error_message()
 	--: returns(Optional(String))
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.why
 end
 
@@ -446,7 +446,7 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(View)
-	local self = setmetatable({ options = o, face = o.face, text = o.face.sample, bar = bars.new(), changes = changes.new(), searched = nil, has_fixed_size = nil, sections = characters.sections(o.face.ranges, o.names.blocks), columns = 16, epoch = 0, w = 600, axes = {}, features = {},
+	local self = setmetatable({ options = o, face = o.face, text = o.face.sample, bar = bars.new(), changes = changes.create_change_log(), searched = nil, has_fixed_size = nil, sections = characters.sections(o.face.ranges, o.names.blocks), columns = 16, epoch = 0, w = 600, axes = {}, features = {},
 		sizes = {}, chunks = {}, wanted_sizes = {}, wanted_chunks = {}, wanted_colors = {}, colored = {}, painted = {}, paintings = 0, drawn = weak_map(), keys = {}, rows = {}, places = {}, over = nil, why = nil, own = nil,
 		is_busy = false, is_waiting = false, is_closed = false, draw_cell = space }, View)
 	--: is(self.searched, Optional(searching.Searched)); is(self.has_fixed_size, Optional(Boolean))

@@ -109,7 +109,7 @@ function M.new(o, saved, beside)
 	local outline = nil
 	--: is(outline, Optional(Outline))
 	local tokens = nil --: is(tokens, Optional(editors.Tokens))
-	local new = setmetatable({ edited_text = on, together = together, outline = outline, help = help, tokens = tokens, comparison = comparison, marks = marks, stop_marking = stop_marking, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.on_text_changed, before = on.content,
+	local new = setmetatable({ edited_text = on, together = together, outline = outline, help = help, tokens = tokens, comparison = comparison, marks = marks, stop_marking = stop_marking, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.create_change_log(), changed = o.on_text_changed, before = on.content,
 		is_focus_requested = false, sought = false, worn = worn, finds = finds, try_begin_editing = opens, initial_scroll_position = begins }, Field)
 	together = new.together
 	if other and #together == 0 then together[1] = other end
@@ -231,7 +231,7 @@ end
 function Field:can_step(is_forth)
 	--: is(is_forth, Boolean)
 	--: returns(Boolean)
-	self.changes:read("")
+	self.changes:record_read("")
 	return #(is_forth and self.edited_text.redo_stack or self.edited_text.undo_stack) > 0
 end
 
@@ -252,7 +252,7 @@ function Field:adopt(o)
 end
 
 function Field:can_change()
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.edited_text.can_change
 end
 
@@ -500,7 +500,7 @@ function Field:color(colored)
 end
 
 function Field:colored()
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.color_stamp
 end
 
@@ -511,7 +511,7 @@ function Field:recolored()
 end
 
 function Field:get_edit_revision()
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.stamp
 end
 

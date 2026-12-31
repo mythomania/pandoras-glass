@@ -50,7 +50,7 @@ end
 function M.new(first)
 	--: is(first, Fields)
 	--: returns(AppearanceLayers)
-	local noted, own, known, held, is_blurred, wants_dark = changes.new(), {}, {}, {}, false, false
+	local noted, own, known, held, is_blurred, wants_dark = changes.create_change_log(), {}, {}, {}, false, false
 	--: is(own, List(Fields)); is(known, Map(String, seens.Theme)); is(held, Map(String, Map(String, String)))
 	-- By what counts of what was asked: a state whose tables say nothing gives the same Seen as without it, so that nothing is drawn again when a window gets into it.
 	local settled = {} --: is(settled, Map(String, seens.Theme))
@@ -60,7 +60,7 @@ function M.new(first)
 	end
 	local function scheme()
 		--: returns(String)
-		noted:read("")
+		noted:record_read("")
 		for i = #own, 1, -1 do
 			local one = own[i] or {} --: is(one, Fields)
 			local said = one.color_scheme
@@ -97,7 +97,7 @@ function M.new(first)
 	local function seen(type_name, key, least, states, is_paper)
 		--: is(type_name, Optional(String)); is(key, Optional(String)); is(least, Optional(Number)); is(states, List(String)); is(is_paper, Boolean)
 		--: returns(seens.Theme)
-		noted:read("")
+		noted:record_read("")
 		local own_key = nil --: is(own_key, Optional(String))
 		for _, one in ipairs(own) do if key and next(declared.fields_at(one, { "by_path", key })) ~= nil then own_key = key end end
 		local of = (type_name or "") .. "\0" .. (own_key or "")
@@ -134,10 +134,10 @@ function M.new(first)
 		own = tables
 		other()
 	end, own = function()
-		noted:read("")
+		noted:record_read("")
 		return own
 	end, get_theme = function(type_name, key, least) return seen(type_name, key, least, NO_STATES, false) end, scheme = scheme, is_dark = is_dark, placed = function(names)
-		noted:read("")
+		noted:record_read("")
 		local layers, at = {}, { "appearance" } --: is(layers, List(Fields)); is(at, List(String))
 		for _, one in ipairs(own) do
 			local fields = declared.fields_at(one, names)

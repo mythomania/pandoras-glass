@@ -43,7 +43,7 @@ M.NONE = { names = {}, is_unfocused = false, is_over = false, holes = {}, key = 
 function M.new(o)
 	--: is(o, Options)
 	--: returns(States)
-	local noted, members, states, focused = changes.new(), {}, {}, {}
+	local noted, members, states, focused = changes.create_change_log(), {}, {}, {}
 	--: is(members, Map(String, Member)); is(states, Map(String, State)); is(focused, Map(String, Boolean))
 	-- is_wanted: another look follows the one under way. until_ms: a move goes on until then; 0: none. last: where all windows were at the last look.
 	local is_looking, is_wanted, is_waiting, is_heard, until_ms, last = false, false, false, false, 0, ""
@@ -163,7 +163,7 @@ function M.new(o)
 		noted:record_change(tag)
 		look()
 	end, focus = focus, of = function(tag)
-		noted:read(tag)
+		noted:record_read(tag)
 		return states[tag] or M.NONE
 	end, look = look, move = function()
 		until_ms = o.now_ms() + STILL_MS

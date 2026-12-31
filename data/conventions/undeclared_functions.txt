@@ -205,9 +205,9 @@ lua/notes/notebook_implementation.lua: return
 lua/notifications/desktop.lua: return
 lua/notifications/desktop_notices.lua: return
 lua/object_store/blob_files.lua: Contents.new_name Incoming.write Incoming.close Contents.drop Contents.erase
-lua/object_store/change_tracking.lua: M.new M.track_reads M.run_untracked Changes.wrote_much
+lua/object_store/change_tracking.lua: M.create_change_log M.track_reads M.run_untracked ChangeLog.record_change_to_all_keys
 lua/object_store/incremental_sha256.lua: return
-lua/object_store/length_prefixed_messages.lua: M.reader
+lua/object_store/length_prefixed_messages.lua: M.create_message_decoder
 lua/object_store/open_store.lua: return
 lua/object_store/query_results.lua: Found.tell Found.step Found.is_whole Found.look Lists.leave
 lua/object_store/sqlite_database.lua: Database.close

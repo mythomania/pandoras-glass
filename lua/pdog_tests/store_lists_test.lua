@@ -217,7 +217,7 @@ function T.a_list_by_a_field_that_nothing_has_yet_is_sorted_once_something_has()
 		finish(keeper)
 		eq(words(list_of(list)), words({ first.id, second.id })) eq(list.is_complete(), true)
 		local changes = require("object_store.change_tracking")
-		local reader = changes.reader(function() told = told + 1 end)
+		local reader = changes.create_change_reader(function() told = told + 1 end)
 		changes.track_reads(reader, function() list_of(list) return true end)
 		store.change({ "sizes" }, function()
 			first.set("size", 2) second.set("size", 1)
@@ -390,14 +390,14 @@ function T.a_list_is_sorted_though_another_process_wrote_when_it_was_asked_for()
 				given.helper = { tidy = function() end, settle = function() end, is_there = function() return is_there end, close = function() end }
 			end
 			local keeper, second = assert(stores.open(given)), open(path)
-			local other = assert(require("object_store.sqlite_database").open(support.sqlite, path))
+			local other = assert(require("object_store.sqlite_database").open_database(support.sqlite, path))
 			local store, last = keeper.person, nil
 			store.change({ "x" }, function()
 				for i = 1, 5 do last = store.create_object() last.set("kind", "song") last.set("title", "Song " .. i) last.set("size", -i) end
 			end)
 			finish(second)
 			local list = store.find_objects({ object_type = "song", order = "size" })
-			other:change(function()
+			other:run_transaction(function()
 				eq(list.count(), 5)
 				for _ = 1, 3 do eq(keeper.work(1), 20) end
 				eq(list.is_complete(), false)

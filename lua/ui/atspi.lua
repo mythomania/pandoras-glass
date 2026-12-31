@@ -620,8 +620,8 @@ local function chosen_in(o)
 	if not choice then return {} end
 	local known = window.chosen
 	if known and known.id == o.id and not known.reader.is_invalidated then return known.keys end
-	if known then changes.forget(known.reader) end
-	local reader = changes.reader(function() end)
+	if known then changes.stop_tracking_reads(known.reader) end
+	local reader = changes.create_change_reader(function() end)
 	local keys = changes.track_reads(reader, function() return choice.keys() end) or {}
 	window.chosen = { id = o.id, keys = keys, reader = reader, told = false }
 	return keys

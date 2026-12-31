@@ -101,15 +101,15 @@ function M.new(o)
 	local chosen, closed, keys, rows, index_of, by_text = {}, {}, {}, {}, {}, {}
 	--: is(chosen, edit_set.SelectedEntryIndices); is(closed, Set(Number)); is(keys, List(String)); is(rows, Map(String, Row)); is(index_of, Map(String, Number)); is(by_text, List(List(Row)))
 	for i in ipairs(o.set.entries) do chosen[i] = true end
-	local noted, choice, field, shown, reader, previewed, wrong = changes.new(), choices.new(nil), nil, nil, nil, nil, nil
+	local noted, choice, field, shown, reader, previewed, wrong = changes.create_change_log(), choices.new(nil), nil, nil, nil, nil, nil
 	--: is(field, Optional(fields.Field)); is(shown, Optional(Number)); is(reader, Optional(changes.ChangeReader)); is(previewed, Optional(String)); is(wrong, Optional(String))
 	local self = setmetatable({ o = o, set = o.set, picked = chosen, closed = closed, keys = keys, rows = rows, index_of = index_of, by_text = by_text, proposes = o.proposes ~= false, given = "", noted = noted, choice = choice, field = field, shown = shown, reader = reader, previewed = previewed, wrong = wrong }, Review)
 	index_rows(self)
 	local source = {
-		count = function() noted:read("rows") return #self.keys end,
-		key_at = function(index) noted:read("rows") return self.keys[index] end,
+		count = function() noted:record_read("rows") return #self.keys end,
+		key_at = function(index) noted:record_read("rows") return self.keys[index] end,
 		index_of = function(key)
-			noted:read("rows")
+			noted:record_read("rows")
 			local index = self.index_of[key]
 			return index or 1, index ~= nil
 		end,
@@ -134,7 +134,7 @@ function M.new(o)
 		end
 		return false
 	end, level = function(key)
-		noted:read("rows")
+		noted:record_read("rows")
 		local row = self.rows[key]
 		if not row then return nil, nil end
 		local level = { level = row.entry and 2 or 1, index = row.at, count = row.count } --: is(level, controls.Level)
@@ -145,7 +145,7 @@ function M.new(o)
 	local function row(key)
 		--: is(key, String)
 		--: returns(List(things.Cell))
-		self.noted:read("proposes")
+		self.noted:record_read("proposes")
 		local own = self.rows[key]
 		local label = self:label(key)
 		if not self.proposes then
@@ -159,7 +159,7 @@ function M.new(o)
 	end
 	-- Kept, as a table with another function is shown anew.
 	self.row = row
-	self.reader = changes.reader(function() self:follow() end)
+	self.reader = changes.create_change_reader(function() self:follow() end)
 	self:show(self.keys[2] or self.keys[1])
 	self:follow()
 	return self
@@ -170,7 +170,7 @@ function Review:follow()
 	local reader, choice, active = self.reader, self.choice, nil --: is(active, Optional(String))
 	if not reader then return end
 	changes.track_reads(reader, function()
-		choice.changes:read("active")
+		choice.changes:record_read("active")
 		active = choice.active
 	end)
 	if active and active ~= self.previewed then
@@ -204,7 +204,7 @@ end
 function Review:checked(key)
 	--: is(key, String)
 	--: returns(String)
-	self.noted:read("chosen")
+	self.noted:record_read("chosen")
 	local all, count = self:entries_of(key), 0
 	for _, index in ipairs(all) do if self.picked[index] then count = count + 1 end end
 	return count == 0 and "false" or count == #all and "true" or "mixed"
@@ -231,14 +231,14 @@ end
 
 function Review:active()
 	--: returns(Optional(Number))
-	self.choice.changes:read("active")
+	self.choice.changes:record_read("active")
 	local active = self.choice.active
 	local row = active and self.rows[active]
 	return row and row.entry
 end
 
 function Review:get_selected_entries()
-	self.noted:read("chosen")
+	self.noted:record_read("chosen")
 	return self.picked
 end
 
@@ -376,9 +376,9 @@ function Review:replace(set, left_out)
 end
 
 function Review:status()
-	self.noted:read("chosen")
-	self.noted:read("rows")
-	self.noted:read("proposes")
+	self.noted:record_read("chosen")
+	self.noted:record_read("rows")
+	self.noted:record_read("proposes")
 	local count, all, texts, seen = 0, #self.set.entries, 0, {} --: is(seen, Set(Number))
 	for i, entry in ipairs(self.set.entries) do
 		if self.picked[i] or not self.proposes then
@@ -394,13 +394,13 @@ function Review:status()
 end
 
 function Review:find_error_message()
-	self.noted:read("shown")
+	self.noted:record_read("shown")
 	return self.wrong
 end
 
 function Review:main()
 	--: returns(things.PageElement)
-	self.noted:read("shown")
+	self.noted:record_read("shown")
 	local field, index = self.field, self.shown
 	local text = index and self.set.texts[index]
 	if not field or not index or not text then return { discriminator = "text", key = "none", text = "No changes" } end
@@ -412,7 +412,7 @@ end
 function Review:create_side_panel(row_look)
 	--: is(row_look, Optional(looks.Rule))
 	--: returns(Optional(things.Group))
-	self.noted:read("shown")
+	self.noted:record_read("shown")
 	if not self.field then return nil end
 	local table_, list, row = {}, self.list, self.row --: is(table_, List(things.PageElement))
 	if list and row then table_[1] = { discriminator = "table", key = "list", name = self.set.title, columns = { { name = "Change" } }, source = list.list_options.source, row = row, row_look = row_look, list = list } end

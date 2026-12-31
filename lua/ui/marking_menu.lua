@@ -40,7 +40,7 @@ Menu.__index = Menu
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Menu)
-	local menu = setmetatable({ o = o, shown = nil, attached_popup = nil, changes = changes.new() }, Menu)
+	local menu = setmetatable({ o = o, shown = nil, attached_popup = nil, changes = changes.create_change_log() }, Menu)
 	--: is(menu.shown, Optional(Shown)); is(menu.attached_popup, Optional(nears.Near))
 	return menu
 end
@@ -104,7 +104,7 @@ end } --: is(BESIDE, elements.LayoutManager)
 local function element(self)
 	--: is(self, Menu)
 	--: returns(elements.Element)
-	self.changes:read("")
+	self.changes:record_read("")
 	local shown, colors, person = self.shown, self.o.colors(), self.o.person
 	if not shown then return { discriminator = "drawing", w = 1, h = 1, draw = dot, args = { colors.fill, colors.line } } end
 	local children, numbers = { { discriminator = "drawing", key = "middle", w = 0, h = 0, draw = dot, args = { colors.fill, colors.line } } }, {}

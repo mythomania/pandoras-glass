@@ -39,7 +39,7 @@ return function(opts)
 			--: is(text, String)
 			--: returns()
 			local own = link
-			if own then own:send(messages.framed(text)) end
+			if own then own:send(messages.encode_message(text)) end
 		end
 		-- Whether it was told lately that there is something to do, and whether there was more since.
 		local is_told, is_more = false, false
@@ -69,7 +69,7 @@ return function(opts)
 		end
 		local trouble = nil
 		--: is(trouble, Optional(String))
-		local read = messages.reader()
+		local read = messages.create_message_decoder()
 		link = streams.link(stream, { on_data = function(data)
 			for _, message in ipairs(read(data)) do
 				local kind, rest = message:sub(1, 1), message:sub(2)

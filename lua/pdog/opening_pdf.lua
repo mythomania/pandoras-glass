@@ -23,7 +23,7 @@ local MOST_SMALL = 256 * 2 ^ 20
 return function(o)
 	--: is(o, Options)
 	local reader, library, network = o.pdf.reader, o.pdf.library, o.network
-	local noted, running, trouble = changes.new(), nil, nil --: is(running, Optional(results.Operation)); is(trouble, Optional(String))
+	local noted, running, trouble = changes.create_change_log(), nil, nil --: is(running, Optional(results.Operation)); is(trouble, Optional(String))
 	local function fetch()
 		--: returns()
 		if not library or not network or running then return end
@@ -48,7 +48,7 @@ return function(o)
 		noted:record_change("")
 	end
 	local own = { changes = noted, state = function()
-		noted:read("")
+		noted:record_read("")
 		if not library then return "none", nil end
 		if library.path() then return "ready", nil end
 		return running and "fetching" or network and "missing" or "none", trouble

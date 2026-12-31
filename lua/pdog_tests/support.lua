@@ -134,7 +134,7 @@ end
 -- What becomes of plain data that is written down and read again.
 function M.through_text(value)
 	local plain = require("object_store.lua_table_text")
-	return assert(plain.read(plain.write(value)))
+	return assert(plain.parse_value(plain.serialize_value(value)))
 end
 
 function M.eq(got, want, what)
