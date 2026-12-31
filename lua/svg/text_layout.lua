@@ -222,7 +222,10 @@ function M.layout_text(element, own, place)
 			local function underline()
 				local decoration = (its["text-decoration"] or "") .. " " .. (its["text-decoration-line"] or "")
 				if x <= line_x or along then return end
-				for name, at in pairs({ underline = 0.12, ["line-through"] = -shaped.x_height * 0.55, overline = -shaped.ascent * 0.9 }) do
+				local offsets = { underline = 0.12, overline = -shaped.ascent * 0.9, ["line-through"] = -shaped.x_height * 0.55 } --: is(offsets, Map(String, Number))
+				-- In a fixed order, so that a file always yields the same scene.
+				for _, name in ipairs({ "underline", "overline", "line-through" }) do
+					local at = offsets[name] or 0
 					if decoration:find(name, 1, true) then
 						-- It's a letter without an advance, so that text-anchor moves it, too.
 						local bar = paths.rectangle(0, at + down, (x - line_x) / px, 0.06, 0, 0)
