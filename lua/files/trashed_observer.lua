@@ -7,11 +7,11 @@ local property_observer = require("search.property_observer")
 
 --: Place = OneOf("TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read")
 --: Row = { key = String, name = String, properties = List(property_observer.Property) }
---: Changes = { rows = List(Row), gone = List(String) }
+--: Changes = { changed_rows = List(Row), gone = List(String) }
 --: Listing_list = { does = "trashed.Listing.list", on = trashed.Listing, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Row))) }
---: Listing_find_one = { does = "trashed.Listing.find_one", on = trashed.Listing, given = String, result = Optional(results.Result(Optional(Row))) }
+--: Listing_find_row_by_key = { does = "trashed.Listing.find_row_by_key", on = trashed.Listing, given = String, result = Optional(results.Result(Optional(Row))) }
 --: Listing_subscribe_to_changes = { does = "trashed.Listing.subscribe_to_changes", on = trashed.Listing, heard = Optional(call_observer.SubscriptionEvent(Changes)) }
---: Call = OneOf(Listing_list, Listing_find_one, Listing_subscribe_to_changes, property_observer.Call)
+--: Call = OneOf(Listing_list, Listing_find_row_by_key, Listing_subscribe_to_changes, property_observer.Call)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Listing = Optional(Function({ trashed.Listing }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})) }
 
@@ -66,7 +66,7 @@ function kinds.Changes(watcher)
 	local function create_observed_value(value)
 		--: is(value, trashed.Changes)
 		--: returns(Changes)
-		local own = { rows = call_observer.create_list_wrapper(kinds.Row(watcher)).create_observed_value(value.rows), gone = value.gone } --: is(own, Changes)
+		local own = { changed_rows = call_observer.create_list_wrapper(kinds.Row(watcher)).create_observed_value(value.changed_rows), gone = value.gone } --: is(own, Changes)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -74,7 +74,7 @@ end
 function texts.Changes(value)
 	--: is(value, Changes)
 	--: returns(String)
-	return call_observer.format_record("Changes", call_observer.format_field("rows", call_observer.create_list_formatter(texts.Row)(value.rows)) .. call_observer.format_field("gone", call_observer.create_list_formatter(call_observer.quote_text)(value.gone)))
+	return call_observer.format_record("Changes", call_observer.format_field("changed_rows", call_observer.create_list_formatter(texts.Row)(value.changed_rows)) .. call_observer.format_field("gone", call_observer.create_list_formatter(call_observer.quote_text)(value.gone)))
 end
 
 function kinds.Listing(watcher)
@@ -89,7 +89,7 @@ function kinds.Listing(watcher)
 		--: is(value, trashed.Listing)
 		--: returns(trashed.Listing)
 		local own_list = value.list
-		local own_find_one = value.find_one
+		local own_find_row_by_key = value.find_row_by_key
 		local own_subscribe_to_changes = value.subscribe_to_changes
 		local kept = {} --: is(kept, List(trashed.Listing))
 		local function on() return kept[1] or value end
@@ -98,14 +98,14 @@ function kinds.Listing(watcher)
 				local call = { does = "trashed.Listing.list", on = on(), part = part, result = result } --: is(call, Listing_list)
 				return call
 			end, 1),
-			find_one = function(given, told)
+			find_row_by_key = function(given, told)
 			local given_noted = call_observer.text_wrapper.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text_wrapper.unwrap(given), own_told) end, call_observer.create_optional_wrapper(kinds.Row(watcher)), watcher.began, function(result)
-				local call = { does = "trashed.Listing.find_one", on = on(), given = given_noted, result = result } --: is(call, Listing_find_one)
+			return call_observer.wrap_async_function(function(own_told) return own_find_row_by_key(call_observer.text_wrapper.unwrap(given), own_told) end, call_observer.create_optional_wrapper(kinds.Row(watcher)), watcher.began, function(result)
+				local call = { does = "trashed.Listing.find_row_by_key", on = on(), given = given_noted, result = result } --: is(call, Listing_find_row_by_key)
 				return call
 			end)(told)
 		end,
-			subscribe_to_changes = own_subscribe_to_changes and call_observer.observe_subscription(own_subscribe_to_changes, kinds.Changes(watcher), watcher.began, function(heard)
+			subscribe_to_changes = own_subscribe_to_changes and call_observer.wrap_subscription(own_subscribe_to_changes, kinds.Changes(watcher), watcher.began, function(heard)
 				local call = { does = "trashed.Listing.subscribe_to_changes", on = on(), heard = heard } --: is(call, Listing_subscribe_to_changes)
 				return call
 			end) or nil,
@@ -144,7 +144,7 @@ function M.visit(call, visitor)
 		property_observer.visit(call, property_visitor(visitor))
 	elseif call.does == "trashed.Listing.list" then
 		walks.Listing(call.on, visitor)
-	elseif call.does == "trashed.Listing.find_one" then
+	elseif call.does == "trashed.Listing.find_row_by_key" then
 		walks.Listing(call.on, visitor)
 	else
 		walks.Listing(call.on, visitor)
@@ -158,8 +158,8 @@ function M.to_text(call)
 		return property_observer.to_text(call)
 	elseif call.does == "trashed.Listing.list" then
 		return texts.Listing(call.on) .. ": list(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Row))(call.result)
-	elseif call.does == "trashed.Listing.find_one" then
-		return texts.Listing(call.on) .. ": find_one(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Row))(call.result)
+	elseif call.does == "trashed.Listing.find_row_by_key" then
+		return texts.Listing(call.on) .. ": find_row_by_key(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Row))(call.result)
 	else
 		return texts.Listing(call.on) .. ": subscribe_to_changes()" .. call_observer.create_subscription_event_formatter(texts.Changes)(call.heard)
 	end

@@ -371,10 +371,10 @@ function M.new(o)
 			local own, types = base, { handed.OWN } --: is(types, List(String))
 			for _, one in ipairs(content and content.types or {}) do types[#types + 1] = one end
 			if not content or not first.copy.text then types[#types + 1] = "text/uri-list" end
-			base = { types = types, types_to_store = { "text/uri-list" }, write = function(mime, give)
-				if mime == handed.OWN then return own.write(mime, give) end
+			base = { types = types, types_to_store = { "text/uri-list" }, provide_data = function(mime, give)
+				if mime == handed.OWN then return own.provide_data(mime, give) end
 				if mime == "text/uri-list" then return give(files_of(items)) end
-				if content then return content.write(mime, give) end
+				if content then return content.provide_data(mime, give) end
 				give(nil)
 			end }
 		end
@@ -382,7 +382,7 @@ function M.new(o)
 		local now, types = base, {} --: is(types, List(String))
 		for i, one in ipairs(now.types) do types[i] = one end
 		types[#types + 1] = M.MARK
-		return { allows_move = now.allows_move and usual == "move", types = types, types_to_store = now.types_to_store, write = function(mime, give) if mime == M.MARK then give("") else now.write(mime, give) end end }, usual
+		return { allows_move = now.allows_move and usual == "move", types = types, types_to_store = now.types_to_store, provide_data = function(mime, give) if mime == M.MARK then give("") else now.provide_data(mime, give) end end }, usual
 	end
 
 	return { holds = function(at)

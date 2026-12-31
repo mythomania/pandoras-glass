@@ -59,7 +59,7 @@ function M.new(o)
 	local record = o.record
 	local stamps = weak.create() --: is(stamps, weak.WeakTable(Change, Stamp))
 	local count, last_order, is_restored = 0, 0, false
-	local opened_at = record and record.unix_time() or 0
+	local opened_at = record and record.now_unix_seconds() or 0
 	-- The id of the step that was the last one done before the last jump.
 	local left = nil --: is(left, Optional(String))
 
@@ -157,7 +157,7 @@ function M.new(o)
 	local own = { did = function(change)
 		--: is(change, Change)
 		-- Before the restored ones are looked for: the window has it in its list already.
-		stamp(change, record and record.unix_time() or nil)
+		stamp(change, record and record.now_unix_seconds() or nil)
 		restore()
 		left = nil
 		changed()

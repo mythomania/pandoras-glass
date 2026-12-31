@@ -24,7 +24,7 @@ end
 -- wakes: what waits for its time, which only comes when somebody says so.
 local function started(on_disk, saved)
 	local wakes = {}
-	return writtens.new({ journal = journals.new(on_disk, error), saved = saved, unix_time = function() return 0 end, now_ms = function() return 0 end, wake = function(f, at) wakes[f] = at end, changed = function() end, trouble = error }), wakes
+	return writtens.new({ journal = journals.new(on_disk, error), saved = saved, now_unix_seconds = function() return 0 end, now_ms = function() return 0 end, wake = function(f, at) wakes[f] = at end, changed = function() end, trouble = error }), wakes
 end
 local function typed_in(written, text)
 	local field = fields.new({ text = text, multiline = true, now_ms = function() return 0 end })

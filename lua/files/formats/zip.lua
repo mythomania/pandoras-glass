@@ -1,6 +1,6 @@
 -- ZIP archives (APPNOTE.TXT 6.3.10 of PKWARE), so also jar, docx, epub and what else is one: a Format of lua/files/container_formats.lua.
 --
---   zip(tools) -> the Format. tools: { now_ms, wake, unix_time(), memory: bind.memory }. An empty file is an archive with nothing in it
+--   zip(tools) -> the Format. tools: { now_ms, wake, now_unix_seconds(), memory: bind.memory }. An empty file is an archive with nothing in it
 --
 -- What nothing here can do: read content that is encrypted or compressed with another method than "deflate". Such entries are there, and are renamed and kept as they are.
 -- When something was changed is known if the archive says it in UTC, as Info-ZIP does; else it has a time without a time zone.
@@ -15,7 +15,7 @@ local parts = require("files.formats.zip_parts")
 local results = require("results")
 local unpacked = require("files.decompressed_random_access")
 
---: ZipFormatDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), memory = memories.Memory }
+--: ZipFormatDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), memory = memories.Memory }
 --: extends(ZipFormatDependencies, unpacked.Tools)
 --: extends(ZipFormatDependencies, results.EventLoop)
 --: local Running = results.Operation
@@ -351,7 +351,7 @@ return function(tools)
 			crc = inflate.crc32(crc, piece) % 2 ^ 32
 			-- Films and pictures are packed already: it's tried only as long as it helps.
 			if at == #piece or packed_bytes < (at - #piece) * 0.95 then
-				local part = deflate.compress_chunk(piece, at >= #whole)
+				local part = deflate.deflate_chunk(piece, at >= #whole)
 				packed[#packed + 1], packed_bytes = part, packed_bytes + #part
 			else packed_bytes = math.huge end
 			return nil
@@ -398,7 +398,7 @@ return function(tools)
 			local is_folder, own = new.discriminator == "folder", new
 			local path = is_folder and own.path .. "/" or own.path
 			if #path > ALL_ONES_16 then return fail(results.failed("the name is too long for a ZIP archive")) end
-			local now = math.floor(tools.unix_time())
+			local now = math.floor(tools.now_unix_seconds())
 			local when, extra = written_time(now), "UT" .. two(5) .. "\1" .. four(now)
 			local mode = is_folder and FOLDER + 493 or own.discriminator == "link" and LINK + 511 or FILE + (own.is_program and 493 or 420)
 			-- 4.4.15: the lower half of the outer attributes is for MS-DOS, where 16 says that it's a folder
@@ -420,11 +420,11 @@ return function(tools)
 			local from, ones = at, is_long and four(ALL_ONES) or four(0)
 			put(archives.text(ENTRY .. two(entry.version_needed_to_extract) .. two(entry.flags) .. two(DEFLATED) .. when .. four(0) .. ones .. ones .. two(#path) .. two(#long + #extra) .. path .. long .. extra))
 			next_({ before = before, size_bytes = nil, piece = function(text)
-				local packed = deflate.compress_chunk(text, false)
+				local packed = deflate.deflate_chunk(text, false)
 				entry.crc, entry.size, entry.packed_bytes = inflate.crc32(entry.crc, text) % 2 ^ 32, entry.size + #text, entry.packed_bytes + #packed
 				return packed
 			end, after = function()
-				local last = deflate.compress_chunk("", true)
+				local last = deflate.deflate_chunk("", true)
 				entry.packed_bytes = entry.packed_bytes + #last
 				local sizes = is_long and eight(entry.packed_bytes) .. eight(entry.size) or four(entry.packed_bytes) .. four(entry.size)
 				local text = last .. AFTER .. four(entry.crc) .. sizes

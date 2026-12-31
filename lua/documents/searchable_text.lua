@@ -124,7 +124,7 @@ function M.new(options)
 				local one = listed.value[at]
 				if not one then return told(results.success(table.concat(lines, "\n"))) end
 				lines[#lines + 1] = one.name
-				steps.set_current_operation(results.list_all(tables.list_rows(one, {}), function(rows)
+				steps.set_current_operation(results.list_all_ignoring_data_losses(tables.list_rows(one, {}), function(rows)
 					--: is(rows, results.Result(List(tables.Row)))
 					if rows.discriminator ~= "done" then return told(rows) end
 					for _, row in ipairs(rows.value) do for _, value in ipairs(row.values) do lines[#lines + 1] = tables.text(value) end end

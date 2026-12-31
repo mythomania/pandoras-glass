@@ -511,7 +511,7 @@ return function(options)
 						end
 						local content, kept = is_coarse and images.text_of_8_bits(memory, image) or images.text(image), by_number[number]
 						number = number + 1
-						progress.report_progress({ completed_count = number, total = total_pictures, unit = "pictures" })
+						progress.report_progress({ completed_count = number, total_count = total_pictures, unit = "pictures" })
 						if kept then return bench.add(kept.name, images.text(image), function() give(content) end) end
 						give(content)
 					end))
@@ -597,7 +597,7 @@ return function(options)
 							end
 							if is_rounded then losses[#losses + 1] = { lost_item_description = "what is finer than 24 bits, or louder than 1", reason = format.name .. " only has that" } end
 						end
-						if not picture then progress.report_progress({ completed_count = before + at / rate, total = film.seconds * count_of_sounds, unit = "seconds" }) end
+						if not picture then progress.report_progress({ completed_count = before + at / rate, total_count = film.seconds * count_of_sounds, unit = "seconds" }) end
 						give(result.value.values:bytes():text(0, count * channels * 4), nil)
 					end))
 				end, function(written)

@@ -48,7 +48,7 @@ local function create_steam_library(options)
 		--: is(on_error, ErrorCallback)
 		--: is(continuation, Function({ Optional(String) }, {}))
 		--: returns()
-		operation_sequence.set_current_operation(folder.find_one(file_name, function(find_result)
+		operation_sequence.set_current_operation(folder.find_entry_by_name(file_name, function(find_result)
 			if find_result.discriminator ~= "done" then return on_error(find_result) end
 			local folder_entry = find_result.value
 			if not folder_entry or folder_entry.discriminator ~= "file" then return continuation(nil) end
@@ -69,7 +69,7 @@ local function create_steam_library(options)
 		local remaining_names = {}
 		--: is(remaining_names, List(String))
 		for i = 2, #folder_names do remaining_names[i - 1] = folder_names[i] or "" end
-		operation_sequence.set_current_operation(folder.find_one(folder_name, function(find_result)
+		operation_sequence.set_current_operation(folder.find_entry_by_name(folder_name, function(find_result)
 			if find_result.discriminator ~= "done" then return on_error(find_result) end
 			local folder_entry = find_result.value
 			if folder_entry and folder_entry.discriminator == "folder" then return find_subfolder(operation_sequence, folder_entry, remaining_names, on_error, continuation) end
@@ -233,7 +233,7 @@ local function create_steam_library(options)
 					read_steamapps_folders(steamapps_folders, folder_index + 1)
 				end)
 			end
-			operation_sequence.set_current_operation(results.list_all(steamapps_folder.list, function(list_result)
+			operation_sequence.set_current_operation(results.list_all_ignoring_data_losses(steamapps_folder.list, function(list_result)
 				--: is(list_result, results.Result(List(folders.Entry)))
 				if list_result.discriminator ~= "done" then
 					data_losses[#data_losses + 1] = { lost_item_description = "a Steam library folder", reason = results.error_message_from_result(list_result) }

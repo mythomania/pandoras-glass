@@ -100,12 +100,12 @@ return function(o)
 					sections = all
 					return hear(results.success(entries.write(all)))
 				end
-				set(around.resource).list(function(listed)
+				set(around.resource).list_properties(function(listed)
 					local names, said = {}, {} --: is(names, List(String)); is(said, Map(String, String))
 					for _, one in ipairs(listed.discriminator == "done" and listed.value or {}) do
 						local before = said[one.name]
 						if not before then names[#names + 1] = one.name end
-						said[one.name] = (before and before .. ", " or "") .. property_kind.format_value(one)
+						said[one.name] = (before and before .. ", " or "") .. property_kind.display_text_from_property(one)
 					end
 					local own, with = {}, {} --: is(own, List(Entry)); is(with, List(Entry))
 					for i, name in ipairs(names) do own[i] = entries.text(name, said[name] or "") end

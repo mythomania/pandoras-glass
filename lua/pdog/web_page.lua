@@ -111,7 +111,7 @@ function M.serve(o)
 	local function begin(device)
 		--: is(device, String)
 		--: returns(Optional(Beginning), Optional(String))
-		local gives = handing and handing.device_registry:get_granted_access(device)
+		local gives = handing and handing.device_registry:find_granted_access(device)
 		if not gives then return nil, "Nothing is shared with this device." end
 		return o.begin(gives, device, handing and handing.device_registry:is_connection_private(device) or false)
 	end
@@ -122,9 +122,9 @@ function M.serve(o)
 		local look, at = look_for_page(o.look(), name_of), AT
 		if one and one.shows then at = AT .. one.shows end
 		local scripts = {} --: is(scripts, List(String))
-		if one then scripts[1] = files:get_file_url("pdog.js") end
+		if one then scripts[1] = files:get_relative_url("pdog.js") end
 		return pages.html({ title = "Pandora's Glass", style_sheet = {}, top = {}, main = { discriminator = "text", key = "loading", text = one and "Loading…" or trouble or "", live = "status" } }, { language = "en", rtl = false, rows = 0,
-			styles = { files:get_file_url("base.css") }, scripts = scripts, initial_data_json = '{"look":' .. json.serialize_text(look) .. ',"begins":' .. json.serialize_surrogateescape_text(at) .. ',"name":' .. json.serialize_surrogateescape_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
+			styles = { files:get_relative_url("base.css") }, scripts = scripts, initial_data_json = '{"look":' .. json.serialize_text(look) .. ',"begins":' .. json.serialize_surrogateescape_text(at) .. ',"name":' .. json.serialize_surrogateescape_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
 	end
 	handing, why = o.web:host_site({ site_name = "pdog", port = o.port, listen_addresses = o.places, saved_devices = o.devices, save_devices = o.keep, get_base_urls = function(port)
 		local all = {} --: is(all, List(String))

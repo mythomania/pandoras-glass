@@ -229,9 +229,9 @@ function M.new(o)
 		local function tell(changes)
 			--: is(changes, Changes)
 			--: returns()
-			for from = 1, math.max(#changes.rows, 1), PART do
-				local part = { rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
-				for i = from, math.min(from + PART - 1, #changes.rows) do part.rows[#part.rows + 1] = changes.rows[i] end
+			for from = 1, math.max(#changes.changed_rows, 1), PART do
+				local part = { changed_rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
+				for i = from, math.min(from + PART - 1, #changes.changed_rows) do part.changed_rows[#part.changed_rows + 1] = changes.changed_rows[i] end
 				for _, follower in ipairs({ unpack(followers) }) do follower.on_event(part) end
 			end
 		end
@@ -268,13 +268,13 @@ function M.new(o)
 			if is_looking then return end
 			is_looking, is_stale, stale = true, false, { these = {}, with_inside = {}, keys = {} }
 			local began = tools.now_ms()
-			local now, found, changes = {}, {}, { rows = {}, gone = {} } --: is(now, Map(String, Row)); is(found, List(Row)); is(changes, Changes)
+			local now, found, changes = {}, {}, { changed_rows = {}, gone = {} } --: is(now, Map(String, Row)); is(found, List(Row)); is(changes, Changes)
 			local function take(at, called)
 				--: is(at, String); is(called, String)
 				--: returns()
 				local row, is_new = row_of(at, called)
 				if not row or now[row.key] then return end
-				if is_new then changes.rows[#changes.rows + 1] = row end
+				if is_new then changes.changed_rows[#changes.changed_rows + 1] = row end
 				now[row.key], found[#found + 1] = row, row
 			end
 			local left = 2
@@ -314,7 +314,7 @@ function M.new(o)
 			--: returns()
 			is_looking = true
 			local began = tools.now_ms()
-			local now, changes, has_known = {}, { rows = {}, gone = {} }, false --: is(now, Map(String, Row)); is(changes, Changes)
+			local now, changes, has_known = {}, { changed_rows = {}, gone = {} }, false --: is(now, Map(String, Row)); is(changes, Changes)
 			local function is_meant(path)
 				--: is(path, String)
 				--: returns(Boolean)
@@ -331,7 +331,7 @@ function M.new(o)
 				-- A folder on the way to a path is found by its name as well, but wasn't asked about.
 				if not row or now[row.key] or not is_meant(path_in(row)) then return end
 				now[row.key] = row
-				if is_new then changes.rows[#changes.rows + 1] = row else has_known = true end
+				if is_new then changes.changed_rows[#changes.changed_rows + 1] = row else has_known = true end
 			end
 			local left = 2
 			local function ended()
@@ -343,10 +343,10 @@ function M.new(o)
 					if now[row.key] or not is_meant(path_in(row)) then still[#still + 1] = row
 					else changes.gone[#changes.gone + 1], known[row.key] = row.key, nil end
 				end
-				for _, row in ipairs(changes.rows) do still[#still + 1], known[row.key] = row, row end
+				for _, row in ipairs(changes.changed_rows) do still[#still + 1], known[row.key] = row, row end
 				rows, is_looking, looked_ms = still, false, tools.now_ms()
 				took_ms = looked_ms - began
-				local is_other = #changes.rows + #changes.gone > 0
+				local is_other = #changes.changed_rows + #changes.gone > 0
 				if is_other then follow_folders() end
 				-- A row that is still found can be another size now; a change to what isn't a row and doesn't become one is nothing to the list.
 				if is_other or has_known then tell(changes) end
@@ -401,7 +401,7 @@ function M.new(o)
 					for i = from, math.min(from + PART - 1, #found) do items[#items + 1] = found[i] end
 					local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })))
 					if from + PART <= #found then more = function(hear) return results.deliver_later(tools, hear, part(from + PART)) end end
-					return results.list_page_result(items, more, {})
+					return results.success_with_list_page(items, more, {})
 				end
 				results.deliver_later(tools, told, part(1))
 			end)
@@ -410,7 +410,7 @@ function M.new(o)
 				is_over = true
 				told({ discriminator = "stopped" })
 			end }
-		end, find_one = function(key, told)
+		end, find_row_by_key = function(key, told)
 			local is_over = false
 			current(function()
 				if is_over then return end

@@ -62,7 +62,7 @@ end
 function M.read(folder, name, steps, fail, next_)
 	--: is(folder, folders.Folder); is(name, String); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ String }, {}))
 	--: returns()
-	steps.set_current_operation(folders.get_entry(folder, name, function(found)
+	steps.set_current_operation(folders.get_entry_by_name(folder, name, function(found)
 		if found.discriminator ~= "done" then return fail(found) end
 		local entry = found.value
 		if entry.discriminator ~= "file" then return fail(results.failed(name .. " isn't a file")) end

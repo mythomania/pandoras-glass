@@ -58,7 +58,7 @@ return function(options)
 			--: is(name, String)
 			--: is(next_, Function({ folders.Folder }, {}))
 			--: returns()
-			steps.set_current_operation(folders.get_entry(at, name, function(found)
+			steps.set_current_operation(folders.get_entry_by_name(at, name, function(found)
 				if found.discriminator == "done" and found.value.discriminator == "folder" then return next_(found.value) end
 				-- Most have none.
 				if found.discriminator == "done" or found.discriminator == "failed" then return told(results.success(all)) end
@@ -68,7 +68,7 @@ return function(options)
 		local function read_all(at)
 			--: is(at, folders.Folder)
 			--: returns()
-			steps.set_current_operation(results.list_all(at.list, function(result)
+			steps.set_current_operation(results.list_all_ignoring_data_losses(at.list, function(result)
 				--: is(result, results.Result(List(folders.Entry)))
 				if result.discriminator ~= "done" then return told(result) end
 				local left = {}
@@ -188,10 +188,10 @@ return function(options)
 					local more = result.value.more
 					if more and not state.is_over then
 						if #all == 0 then return go(more) end
-						return told(results.list_page_result(all, function(hear) return list(state, more, theirs, hear) end))
+						return told(results.success_with_list_page(all, function(hear) return list(state, more, theirs, hear) end))
 					end
 					if state.wanted then all[#all + 1] = known.unknown({ session = id, id = "beginning" }, "missing", "What came before isn't in the file.") end
-					told(results.list_page_result(all, nil))
+					told(results.success_with_list_page(all, nil))
 				end))
 			end
 			go(end_byte)
@@ -254,7 +254,7 @@ return function(options)
 				told(results.success(usage))
 			end
 			if is_side then next_one() else
-				steps.set_current_operation(folders.get_entry(source.folder, id, function(own)
+				steps.set_current_operation(folders.get_entry_by_name(source.folder, id, function(own)
 					local inner = own.discriminator == "done" and own.value.discriminator == "folder" and own.value
 					if not inner then return next_one() end
 					steps.set_current_operation(listing.newest_first(inner, "^agent%-.*%.jsonl$", 1, function(result)

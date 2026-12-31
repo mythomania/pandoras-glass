@@ -9,7 +9,7 @@
 --   Folders are only identified by their name, so another folder with this name counts as the same.
 --   Tags can't be set conditionally, so they can be set for an object that has just replaced this one.
 --
--- S3 can't rename, so only folder.move_by_copying works. Links, the executable permission and subscribe_to_changes aren't supported.
+-- S3 can't rename, so only folder.move_file_by_copying works. Links, the executable permission and subscribe_to_changes aren't supported.
 -- If the program is killed during an upload in parts, the uploaded parts remain and cost money until they are removed.
 local folders = require("folders.folder")
 local results_from_responses = require("services.results_from_responses")
@@ -21,7 +21,7 @@ local services = require("net.service")
 local times = require("services.times")
 
 -- path: The prefix of all keys in the folder, such as "photos/2026/", or "" for the whole bucket.
---: S3FolderOptions = { event_loop = results.EventLoop, connection = services.Connection, bucket = String, path = String }
+--: S3FolderOptions = { event_loop = results.EventLoop, connection = services.Connection, bucket = String, key_prefix = String }
 --: local Operation = results.Operation
 --: local NoValue = results.NoValue
 --: local S3ObjectSummary = s3_objects.S3ObjectSummary
@@ -95,7 +95,7 @@ return function(options)
 					local name = key:sub(#key_prefix + 1)
 					if not folders.find_name_error(name) then entries[#entries + 1] = M.create_file_entry(key, { name = name, size = object.Size or 0, changed_at_unix_seconds = times.seconds(object.LastModified or ""), tag = object.ETag or "" }) end
 				end
-				callback(results.list_page_result(entries, next_token and function(page_callback) return list(next_token, page_callback) end))
+				callback(results.success_with_list_page(entries, next_token and function(page_callback) return list(next_token, page_callback) end))
 			end))
 		end
 		local function create_entry_factory(name)
@@ -105,7 +105,7 @@ return function(options)
 		end
 		return {
 			-- Listing the prefix returns the exact name first. The folder needs a second request, because "NAME-other" can come before "NAME/".
-			find_one = function(name, callback)
+			find_entry_by_name = function(name, callback)
 				if folders.find_name_error(name) then return results.deliver_later(event_loop, callback, results.success(nil)) end
 				local operation_sequence = results.create_operation_sequence()
 				operation_sequence.set_current_operation(s3.ListObjectsV2(connection, { Bucket = bucket, Prefix = key_prefix .. name, MaxKeys = 1 }, results_from_responses.expect(false, callback, function(response)
@@ -161,5 +161,5 @@ return function(options)
 		}
 	end
 
-	return M.folder(options.path)
+	return M.folder(options.key_prefix)
 end

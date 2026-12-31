@@ -65,7 +65,7 @@ function T.two_fingers()
 	touch.move(1, 500, -3, 120) touch.frame()
 	local events = win:poll(-1)
 	eq(shown(events), "move 1 31,41; move 0 9,19; move 1 500,-3")
-	eq(events[3].time - events[1].time, 10, "ms between them")
+	eq(events[3].time_ms - events[1].time_ms, 10, "ms between them")
 	touch.up(1) touch.frame()
 	eq(shown(win:poll(-1)), "up 1 500,-3")
 	-- Its number is used again, and the last finger goes without a frame.
@@ -117,7 +117,7 @@ function T.time_goes_on()
 	touch.down(0, 1, 1, nil, 2 ^ 32 - 5) touch.frame() touch.move(0, 2, 2, 11) touch.frame() touch.up(0, 20)
 	local events = win:poll(-1)
 	while #events < 3 do events[#events + 1] = win:poll(-1)[1] end
-	eq(events[2].time - events[1].time, 16) eq(events[3].time - events[2].time, 9)
+	eq(events[2].time_ms - events[1].time_ms, 16) eq(events[3].time_ms - events[2].time_ms, 9)
 end
 
 function T.a_finger_on_a_popup()

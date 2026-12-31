@@ -48,7 +48,7 @@ local function parse(text, data_at)
 	--: is(text, String); is(data_at, Number)
 	--: returns(Header)
 	if not json.is_utf8(text) then error(WRONG, 0) end
-	local all = json.parse_in_order(text)
+	local all = json.parse_with_field_order(text)
 	if type(all) ~= "table" or all.discriminator ~= "object" then return error(WRONG, 0) end
 	local header = { metadata = {}, tensors = {}, ends_at = data_at } --: is(header, Header)
 	for _, name in ipairs(all.field_order or {}) do

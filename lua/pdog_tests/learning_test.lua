@@ -12,7 +12,7 @@ local IMPLS, CHECKS, CHECKS_OF = {}, {}, {}
 
 function IMPLS.in_notes(world)
 	local own, beside = world.directory(), world.directory()
-	local canvas = require("boards.canvas").reader({ now_ms = world.tools.now_ms, schedule = world.tools.schedule, random = world.tools.random, unix_time = function() return NOW end })
+	local canvas = require("boards.canvas").reader({ now_ms = world.tools.now_ms, schedule = world.tools.schedule, random_bytes = world.tools.random_bytes, now_unix_seconds = function() return NOW end })
 	local function start()
 		local notebook = world.value(function(told) return require("notes.obsidian").open({ tools = world.tools, clock = clock(), name = "made up", folder = world.folder(own.path), boards = canvas, unfinished = require("notes.note_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
 		local module = require("flashcards.note_flashcards")
@@ -30,7 +30,7 @@ end
 
 local function text(own_text, marks) return { { discriminator = "paragraph", text = own_text, marks = marks or {} } } end
 local function plain(blocks) return (documents.plain(blocks):gsub("%s+$", "")) end
-local function all_cards(world, deck, wanted) return world.value(function(told) return results.list_all(function(hear) return deck.find_items(wanted or {}, hear) end, told) end) end
+local function all_cards(world, deck, wanted) return world.value(function(told) return results.list_all_ignoring_data_losses(function(hear) return deck.find_items(wanted or {}, hear) end, told) end) end
 local function due(world, deck)
 	local all = {}
 	for i, one in ipairs(world.value(deck.list_due)) do all[i] = plain(one.question) end

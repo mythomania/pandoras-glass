@@ -113,7 +113,7 @@ local function write(of, written, name, row, list_at)
 		local lines = {} --: is(lines, List(String))
 		for line in (type(said) == "string" and said or ""):gmatch("[^\n]+") do
 			local key, called = line:match("^([^\t]*)\t(.*)$")
-			if key and called then lines[#lines + 1] = "- " .. link(called, ROW, at .. "/list/" .. percent.encode_key(key)) end
+			if key and called then lines[#lines + 1] = "- " .. link(called, ROW, at .. "/list/" .. percent.encode_resource_address_part(key)) end
 		end
 		return lines
 	end

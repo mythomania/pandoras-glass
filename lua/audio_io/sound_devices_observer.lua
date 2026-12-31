@@ -312,11 +312,11 @@ function kinds.SoundDevices(watcher)
 				local call = { does = "sound_devices.SoundDevices.list_playing", on = on(), result = result } --: is(call, SoundDevices_list_playing)
 				return call
 			end),
-			list_recording = call_observer.wrap_async_function(own_list_recording, call_observer.create_data_losses_wrapper(call_observer.create_list_wrapper(kinds.Recording(watcher))), watcher.began, function(result)
+			list_recording = call_observer.wrap_async_function(own_list_recording, call_observer.create_with_data_losses_wrapper(call_observer.create_list_wrapper(kinds.Recording(watcher))), watcher.began, function(result)
 				local call = { does = "sound_devices.SoundDevices.list_recording", on = on(), result = result } --: is(call, SoundDevices_list_recording)
 				return call
 			end),
-			follow = own_follow and call_observer.observe_subscription(own_follow, kinds.SomethingChanged(watcher), watcher.began, function(heard)
+			follow = own_follow and call_observer.wrap_subscription(own_follow, kinds.SomethingChanged(watcher), watcher.began, function(heard)
 				local call = { does = "sound_devices.SoundDevices.follow", on = on(), heard = heard } --: is(call, SoundDevices_follow)
 				return call
 			end) or nil,
@@ -442,7 +442,7 @@ function M.to_text(call)
 	elseif call.does == "sound_devices.SoundDevices.list_playing" then
 		return texts.SoundDevices(call.on) .. ": list_playing()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Playing))(call.result)
 	elseif call.does == "sound_devices.SoundDevices.list_recording" then
-		return texts.SoundDevices(call.on) .. ": list_recording()" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(call_observer.create_list_formatter(texts.Recording)))(call.result)
+		return texts.SoundDevices(call.on) .. ": list_recording()" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(call_observer.create_list_formatter(texts.Recording)))(call.result)
 	else
 		return texts.SoundDevices(call.on) .. ": follow()" .. call_observer.create_subscription_event_formatter(texts.SomethingChanged)(call.heard)
 	end

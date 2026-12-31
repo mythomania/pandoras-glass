@@ -117,7 +117,7 @@ return function(options)
 				table.sort(found, function(a, b) return a.name > b.name end)
 				return next_(found)
 			end
-			steps.set_current_operation(results.list_all(directory.folder.list, function(listed)
+			steps.set_current_operation(results.list_all_ignoring_data_losses(directory.folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.discriminator ~= "done" then return fail(listed) end
 				local left = listed.value
@@ -278,6 +278,6 @@ return function(options)
 		--: is(told, results.ResultCallback(results.ListPage(settings.Setting)))
 		local all = {} --: is(all, List(settings.Setting))
 		for i, below in ipairs(kernel.list()) do all[i] = setting_of(below) end
-		return results.deliver_later(tools, told, results.list_page_result(all, nil))
+		return results.deliver_later(tools, told, results.success_with_list_page(all, nil))
 	end }
 end

@@ -55,7 +55,7 @@ return function(options)
 		local open_pictures = nil
 		if worker_context and requested_libraries.harfbuzz then
 			open_pictures = function(image_options)
-				return require("linux.worker_images")({ c = system_options.c, own_harfbuzz = requested_libraries.harfbuzz, memory = system_options.memory, architecture = architecture, root = options.root, socket = socket, now_ms = worker_context.now_ms, seconds_since_1970 = worker_context.unix_time }, image_options)
+				return require("linux.worker_images")({ c = system_options.c, own_harfbuzz = requested_libraries.harfbuzz, memory = system_options.memory, architecture = architecture, root = options.root, socket = socket, now_ms = worker_context.now_ms, seconds_since_1970 = worker_context.now_unix_seconds }, image_options)
 			end
 		end
 		return worker_context, requested_libraries, open_pictures

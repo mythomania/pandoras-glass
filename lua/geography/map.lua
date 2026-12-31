@@ -86,11 +86,11 @@ function M.create_geocoder(options)
 	--: returns(places.Places)
 	local tools, map, positions = options.tools, options.map, {}
 	--: is(positions, List(Position))
-	local pieces = by_pieces.new() --: is(pieces, by_pieces.TrigramIndex(Number))
+	local pieces = by_pieces.create_trigram_index() --: is(pieces, by_pieces.TrigramIndex(Number))
 	for i, one in ipairs(map.named) do
 		local texts = { one.name, one.address } --: is(texts, List(String))
 		for _, tag in ipairs(one.tags) do texts[#texts + 1] = tag end
-		pieces.add(i, texts)
+		pieces.index_item(i, texts)
 		positions[i] = one.position
 	end
 	local nearest = nearest_of(positions)
@@ -101,7 +101,7 @@ function M.create_geocoder(options)
 		local whole, wanted = folding(text), {}
 		--: is(wanted, List(String))
 		for word in text:gmatch("%S+") do wanted[#wanted + 1] = word end
-		for _, i in ipairs(#wanted > 0 and pieces.find(wanted) or {}) do
+		for _, i in ipairs(#wanted > 0 and pieces.find_items_containing_all(wanted) or {}) do
 			local one = map.named[i]
 			if one then
 				all[#all + 1] = one
@@ -110,7 +110,7 @@ function M.create_geocoder(options)
 			end
 		end
 		table.sort(all, function(a, b) return (order[a] or 0) < (order[b] or 0) end)
-		return results.deliver_later(tools, told, results.list_page_result(all, nil))
+		return results.deliver_later(tools, told, results.success_with_list_page(all, nil))
 	end, find_at = function(position, told)
 		local best = map.named[nearest(position) or 0]
 		-- What is further away isn't there.

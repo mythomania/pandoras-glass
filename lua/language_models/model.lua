@@ -29,7 +29,7 @@ function M.collect_answer(ask, told)
 	--: is(ask, Function({ results.ResultCallback(results.ListPage(Piece)) }, { Running }))
 	--: is(told, results.ResultCallback(Answer))
 	--: returns(Running)
-	return results.list_all(ask, function(result)
+	return results.list_all_ignoring_data_losses(ask, function(result)
 		--: is(result, results.Result(List(Piece)))
 		if result.discriminator ~= "done" then return told(result) end
 		local parts, answer = {}, { text = "", why = "finished" }

@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local file_codec = require("files.file_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "3a3c45c0"
+local TYPES_HASH = "c7478e0f"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local NewFileWriter_by_registered_object = weak_maps.create() --: is(NewFileWriter_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, folder.NewFileWriter))
@@ -271,13 +271,13 @@ function M.Folder(endpoint)
 		if address then return codec.serialize_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local list_function = value.list
-		remote_methods["list"] = { side_effects = "reads", item_method_name = "find_one", call = function(_, result_path, callback)
+		remote_methods["list"] = { side_effects = "reads", item_method_name = "find_entry_by_name", call = function(_, result_path, callback)
 			return codec.serve_call(list_function, codec.list_page(M.Entry(endpoint), endpoint), result_path, callback)
 		end }
-		local find_one_function = value.find_one
-		remote_methods["find_one"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+		local find_entry_by_name_function = value.find_entry_by_name
+		remote_methods["find_entry_by_name"] = { side_effects = "reads", call = function(json_value, result_path, callback)
 			local argument = codec.text.read(json_value)
-			return codec.serve_call(function(on_result) return find_one_function(argument, on_result) end, codec.optional(M.Entry(endpoint)), result_path, callback)
+			return codec.serve_call(function(on_result) return find_entry_by_name_function(argument, on_result) end, codec.optional(M.Entry(endpoint)), result_path, callback)
 		end }
 		local add_file_function = value.add_file
 		if add_file_function then
@@ -334,7 +334,7 @@ function M.Folder(endpoint)
 		local method_names = codec.read_method_names(fields.can)
 		local remote_object = {
 			list = function(callback) return codec.call_remote_method(endpoint, address, "list", "reads", nil, codec.list_page(M.Entry(endpoint), endpoint), callback) end,
-			find_one = function(argument, callback) return codec.call_remote_method(endpoint, address, "find_one", "reads", codec.text.write(argument, ""), codec.optional(M.Entry(endpoint)), callback) end,
+			find_entry_by_name = function(argument, callback) return codec.call_remote_method(endpoint, address, "find_entry_by_name", "reads", codec.text.write(argument, ""), codec.optional(M.Entry(endpoint)), callback) end,
 			add_file = method_names["add_file"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "add_file", "changes", M.NewFile(endpoint).write(argument, ""), M.FileEntry(endpoint), callback) end or nil,
 			add_file_in_chunks = method_names["add_file_in_chunks"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "add_file_in_chunks", "changes", M.NewFileMetadata(endpoint).write(argument, ""), M.NewFileWriter(endpoint), callback) end or nil,
 			add_hard_link = method_names["add_hard_link"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "add_hard_link", "changes", M.NewHardLink(endpoint).write(argument, ""), M.FileEntry(endpoint), callback) end or nil,
@@ -427,13 +427,13 @@ function M.Subfolder(endpoint)
 			end }
 		end
 		local list_function = value.list
-		remote_methods["list"] = { side_effects = "reads", item_method_name = "find_one", call = function(_, result_path, callback)
+		remote_methods["list"] = { side_effects = "reads", item_method_name = "find_entry_by_name", call = function(_, result_path, callback)
 			return codec.serve_call(list_function, codec.list_page(M.Entry(endpoint), endpoint), result_path, callback)
 		end }
-		local find_one_function = value.find_one
-		remote_methods["find_one"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+		local find_entry_by_name_function = value.find_entry_by_name
+		remote_methods["find_entry_by_name"] = { side_effects = "reads", call = function(json_value, result_path, callback)
 			local argument = codec.text.read(json_value)
-			return codec.serve_call(function(on_result) return find_one_function(argument, on_result) end, codec.optional(M.Entry(endpoint)), result_path, callback)
+			return codec.serve_call(function(on_result) return find_entry_by_name_function(argument, on_result) end, codec.optional(M.Entry(endpoint)), result_path, callback)
 		end }
 		local add_file_function = value.add_file
 		if add_file_function then
@@ -501,7 +501,7 @@ function M.Subfolder(endpoint)
 			rename = method_names["rename"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "rename", "changes", codec.text.write(argument, ""), M.Subfolder(endpoint), callback) end or nil,
 			move_to = method_names["move_to"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "move_to", "changes", M.EntryDestination(endpoint).write(argument, ""), M.Subfolder(endpoint), callback) end or nil,
 			list = function(callback) return codec.call_remote_method(endpoint, address, "list", "reads", nil, codec.list_page(M.Entry(endpoint), endpoint), callback) end,
-			find_one = function(argument, callback) return codec.call_remote_method(endpoint, address, "find_one", "reads", codec.text.write(argument, ""), codec.optional(M.Entry(endpoint)), callback) end,
+			find_entry_by_name = function(argument, callback) return codec.call_remote_method(endpoint, address, "find_entry_by_name", "reads", codec.text.write(argument, ""), codec.optional(M.Entry(endpoint)), callback) end,
 			add_file = method_names["add_file"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "add_file", "changes", M.NewFile(endpoint).write(argument, ""), M.FileEntry(endpoint), callback) end or nil,
 			add_file_in_chunks = method_names["add_file_in_chunks"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "add_file_in_chunks", "changes", M.NewFileMetadata(endpoint).write(argument, ""), M.NewFileWriter(endpoint), callback) end or nil,
 			add_hard_link = method_names["add_hard_link"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "add_hard_link", "changes", M.NewHardLink(endpoint).write(argument, ""), M.FileEntry(endpoint), callback) end or nil,

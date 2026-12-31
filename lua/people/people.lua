@@ -40,7 +40,7 @@ local M
 --: PersonChanged = { discriminator = "changed", person = Person }
 --: PersonRemoved = { discriminator = "removed", person = Person }
 --: PersonHappening = OneOf(PersonAdded, PersonChanged, PersonRemoved)
---: AddressBook = { name = String, list_people = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Person)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Person)) }, { Running })), add_person = Optional(Function({ NewPerson, results.ResultCallback(Person) }, { Running })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(PersonHappening) }, { Running }))), remove_with_all_people = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
+--: AddressBook = { name = String, list_people = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Person)) }, { Running })), find_one = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Person)) }, { Running })), add_person = Optional(Function({ NewPerson, results.ResultCallback(Person) }, { Running })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(PersonHappening) }, { Running }))), remove_with_all_people = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
 --: AddressBookAccount = { list_address_books = results.ReadOnly(Function({ results.ResultCallback(List(AddressBook)) }, { Running })), add_address_book = Optional(Function({ String, results.ResultCallback(AddressBook) }, { Running })) }
 
 -- Who only has a name.
@@ -92,7 +92,7 @@ function M.source(tools, book)
 	--: is(follow, Optional(sources.SubscribeToChanges)); is(is_heard, Optional(Function({}, { Boolean })))
 	if known then return known end
 	if subscribe_to_changes then follow, is_heard = sources.create_change_subscription(subscribe_to_changes, function(happening) return happening.person.key end) end
-	return sources.create_source_from_list({ event_loop = tools, list_all_items = book.list_people, get_key = function(person) return person.key end, find_one = book.find_one, properties_from_item = M.properties_of,
+	return sources.create_index_source_from_list({ event_loop = tools, list_all_items = book.list_people, get_key = function(person) return person.key end, find_item_by_key = book.find_one, properties_from_item = M.properties_of,
 		subscribe_to_item_changes = follow, is_notified_immediately = is_heard, check_interval_ms = sources.DEFAULT_CHECK_INTERVAL_MS })
 end
 

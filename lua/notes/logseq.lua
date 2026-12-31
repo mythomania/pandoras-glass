@@ -839,7 +839,7 @@ function M.open(graph, told)
 		if found.discriminator ~= "done" then return told(found) end
 		local text = found.value[CONFIG] or ""
 		local settings = M.settings(text)
-		local keeping = in_folder.create_notebook_backend({ tools = tools, unix_time = graph.clock.now_unix_seconds, folder = graph.folder, is_note = function(path)
+		local keeping = in_folder.create_notebook_backend({ tools = tools, now_unix_seconds = graph.clock.now_unix_seconds, folder = graph.folder, is_note = function(path)
 			local folder = paths.folder(path)
 			return (folder == settings.pages or folder == settings.journals) and path:find("%.md$") ~= nil
 		end, is_hidden = function(path) return ("/" .. path):find("/%.") ~= nil or path == "logseq" or path:sub(1, 7) == "logseq/" end, trash = "logseq/.recycle", files_in = "assets" })

@@ -45,7 +45,7 @@ function M.open_file(tools, original, told)
 	local function look(folder, before, next_)
 		--: is(folder, folders.Folder); is(before, String); is(next_, Function({}, {}))
 		--: returns()
-		steps.set_current_operation(results.list_all(folder.list, function(listed)
+		steps.set_current_operation(results.list_all_ignoring_data_losses(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.discriminator ~= "done" then return told(listed) end
 			local left = listed.value
@@ -81,7 +81,7 @@ function M.open_file(tools, original, told)
 				--: is(folder, folders.Folder); is(names, List(String)); is(text, String)
 				--: returns()
 				local name = table.remove(names, 1) or ""
-				writing.set_current_operation(results.list_all(folder.list, function(listed)
+				writing.set_current_operation(results.list_all_ignoring_data_losses(folder.list, function(listed)
 					--: is(listed, results.Result(List(folders.Entry)))
 					if listed.discriminator ~= "done" then return heard(listed) end
 					local function replaced(result)

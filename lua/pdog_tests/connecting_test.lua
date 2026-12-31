@@ -78,7 +78,7 @@ local function start(origin)
 	local function unix_time() return time.now end
 	local function nothing() end
 	local server = servers.new({ listen = function(port) return Listener.new(port), nil end, schedule = nothing, memory = support.memory,
-		now_ms = now_ms, unix_time = unix_time, log = function(message) error(message, 0) end, random = function(bytes)
+		now_ms = now_ms, now_unix_seconds = unix_time, log = function(message) error(message, 0) end, random_bytes = function(bytes)
 			count = count + 1
 			return (string.char(count % 256)):rep(bytes)
 		end })
@@ -97,9 +97,9 @@ local function start(origin)
 		--: is(all, things.Page)
 		return all
 	end
-	local function picture() return view:get_image("code") end
+	local function picture() return view:find_image("code") end
 	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, w = 640, h = 900, clock = clock,
-		root = shown.new({ person = person, ui_state = kept, page = page, pictures = function(name) return view:get_image(name) end }) })
+		root = shown.new({ person = person, ui_state = kept, page = page, pictures = function(name) return view:find_image(name) end }) })
 	return { trial = trial, handing = handing, copied = copied, picture = picture, time = time }
 end
 
@@ -117,10 +117,10 @@ function T.a_link_is_there_until_it_was_used_or_is_too_old()
 	local first, picture = copied[1] or "", one.picture()
 	assert((first:find("^https://songs%.example/#%x+$")))
 	-- A press takes a second.
-	eq(handing:get_remaining_link_ms(first), 299000)
+	eq(handing:find_remaining_link_ms(first), 299000)
 	-- Too old: another one, and another picture.
 	t:wait(298999) t:need("button", "Copied") eq(one.picture(), picture)
-	t:wait(1) eq(t:find("button", "Copied"), nil) eq(handing:get_remaining_link_ms(first), nil) eq(one.picture() ~= picture, true)
+	t:wait(1) eq(t:find("button", "Copied"), nil) eq(handing:find_remaining_link_ms(first), nil) eq(one.picture() ~= picture, true)
 	t:press("button", "Copy link")
 	local second = copied[2] or ""
 	eq(second ~= first, true)
@@ -128,9 +128,9 @@ function T.a_link_is_there_until_it_was_used_or_is_too_old()
 	eq(handing.device_registry:register_device(word_of(first), FIREFOX), nil)
 	assert((handing.device_registry:register_device(word_of(second), FIREFOX))) t:settle()
 	t:need("heading", "1 device") t:need("button", "Disconnect Firefox on Android") t:press("button", "Copy link")
-	eq(copied[3] ~= second, true) eq(handing:get_remaining_link_ms(second), nil) eq(handing:get_remaining_link_ms(copied[3] or ""), 299000)
+	eq(copied[3] ~= second, true) eq(handing:find_remaining_link_ms(second), nil) eq(handing:find_remaining_link_ms(copied[3] or ""), 299000)
 	-- The timer of the one that was used changes nothing for its successor.
-	t:wait(200000) eq(handing:get_remaining_link_ms(copied[3] or ""), 99000) t:need("button", "Copied")
+	t:wait(200000) eq(handing:find_remaining_link_ms(copied[3] or ""), 99000) t:need("button", "Copied")
 end
 
 -- A picture to scan would lead a phone to itself.
@@ -138,7 +138,7 @@ function T.a_link_for_this_computer_only_says_so()
 	for link, is in pairs({ ["http://localhost:80/#a"] = true, ["https://songs.localhost/#a"] = true, ["http://127.0.0.1:80/#a"] = true, ["http://127.1.2.3/#a"] = true,
 		["http://[::1]:80/#a"] = true, ["https://machine.example.ts.net/#a"] = false, ["http://localhost.example/#a"] = false, ["http://127.0.0.1.example/#a"] = false,
 		["http://192.168.1.5:80/#a"] = false, ["http://[fd7a::1]:80/#a"] = false }) do
-		eq(connecting.is_local_link(link), is, link)
+		eq(connecting.is_loopback_link(link), is, link)
 	end
 	local one = start("http://localhost:8443")
 	local t = one.trial

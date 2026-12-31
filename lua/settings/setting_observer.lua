@@ -369,7 +369,7 @@ function kinds.Setting(watcher)
 				local call = { does = "setting.Setting.reset", on = on(), result = result } --: is(call, Setting_reset)
 				return call
 			end),
-			follow = own_follow and call_observer.observe_subscription(own_follow, kinds.State(watcher), watcher.began, function(heard)
+			follow = own_follow and call_observer.wrap_subscription(own_follow, kinds.State(watcher), watcher.began, function(heard)
 				local call = { does = "setting.Setting.follow", on = on(), heard = heard } --: is(call, Setting_follow)
 				return call
 			end) or nil,

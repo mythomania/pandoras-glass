@@ -15,7 +15,7 @@ local file_properties = require("pdog.file_properties")
 return function(sys)
 	--: is(sys, worker_processes.WorkerContext)
 	local disk = nil --: is(disk, Optional(worker_processes.DiskFolders))
-	local tools = { now_ms = sys.now_ms, unix_time = sys.unix_time, schedule = sys.schedule } --: is(tools, finding_indexed.EventLoopWithUnixTime)
+	local tools = { now_ms = sys.now_ms, now_unix_seconds = sys.now_unix_seconds, schedule = sys.schedule } --: is(tools, finding_indexed.EventLoopWithUnixTime)
 	return keeping.create_server({ now_ms = sys.now_ms, schedule = sys.schedule, create_index_maintainer = folder_indexed.create_index_maintainer({ dependencies = tools, get_folder = function(path)
 		local own = disk or sys.disk_folders(true)
 		disk = own

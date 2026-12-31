@@ -110,7 +110,7 @@ function kinds.Log(watcher)
 				return call
 			end, 1)(told)
 		end,
-			follow = own_follow and call_observer.observe_subscription(own_follow, kinds.Entry(watcher), watcher.began, function(heard)
+			follow = own_follow and call_observer.wrap_subscription(own_follow, kinds.Entry(watcher), watcher.began, function(heard)
 				local call = { does = "log.Log.follow", on = on(), heard = heard } --: is(call, Log_follow)
 				return call
 			end) or nil,

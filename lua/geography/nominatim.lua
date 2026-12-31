@@ -37,7 +37,7 @@ return function(options)
 			local all = {}
 			--: is(all, List(places.Place))
 			for _, one in ipairs(answer) do all[#all + 1] = place_of(one.name, one.display_name, one.lat, one.lon, one.type) end
-			told(results.list_page_result(all, nil))
+			told(results.success_with_list_page(all, nil))
 		end)
 	end, find_at = function(position, told)
 		--: is(position, places.Position)

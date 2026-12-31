@@ -395,7 +395,7 @@ function kinds.AddressBook(watcher)
 				return call
 			end)(told)
 		end or nil,
-			subscribe_to_changes = own_subscribe_to_changes and call_observer.observe_subscription(own_subscribe_to_changes, kinds.PersonHappening(watcher), watcher.began, function(heard)
+			subscribe_to_changes = own_subscribe_to_changes and call_observer.wrap_subscription(own_subscribe_to_changes, kinds.PersonHappening(watcher), watcher.began, function(heard)
 				local call = { does = "people.AddressBook.subscribe_to_changes", on = on(), heard = heard } --: is(call, AddressBook_subscribe_to_changes)
 				return call
 			end) or nil,

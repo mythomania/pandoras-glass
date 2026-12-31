@@ -521,7 +521,7 @@ function M.new(browser, bridge, shared)
 			local link = row and browser.HTMLAnchorElement.of(row.querySelector("a[href]"))
 			if link then data.setData("text/uri-list", link.href) end
 			for _, mime in ipairs(offered.types) do
-				if mime:find("/x-", 1, true) or mime == offering.DOWNLOAD then offered.write(mime, function(text) if text then data.setData(mime, text) end end) end
+				if mime:find("/x-", 1, true) or mime == offering.DOWNLOAD then offered.provide_data(mime, function(text) if text then data.setData(mime, text) end end) end
 			end
 		end, { signal = signal })
 		root.listen.dragover(function(e)

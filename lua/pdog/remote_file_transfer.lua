@@ -52,7 +52,7 @@ return function(o)
 			local name = names[i]
 			if not name then return next_(nil, from) end
 			local is_last = not names[i + 1]
-			steps.set_current_operation(folders.get_unchanged_entry(from, name, is_last and seen or nil, function(found)
+			steps.set_current_operation(folders.get_entry_if_unchanged(from, name, is_last and seen or nil, function(found)
 				if found.discriminator ~= "done" then return fail(results.error_message_from_result(found)) end
 				local entry = found.value
 				if is_last then return next_(entry, from) end
@@ -107,7 +107,7 @@ return function(o)
 								told(nil, result.value.data_losses, nil)
 							end
 							--: is(copied, results.ResultCallback(results.WithDataLosses(folders.FileEntry)))
-							return follow(takes and folders.move_by_copying(entry, place, copied) or folders.copy_file(entry.file, place, copied))
+							return follow(takes and folders.move_file_by_copying(entry, place, copied) or folders.copy_file(entry.file, place, copied))
 						end
 						local part = name .. ".part"
 						follow(folders.copy_folder(entry, { folder = target, name = part }, nil, function(copied)

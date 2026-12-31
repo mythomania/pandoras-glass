@@ -75,7 +75,7 @@ function T.what_another_start_hands_over_is_found_where_it_could_write()
 	-- It only has what was asked for, and nothing that a run kept.
 	eq(again.find_unmerged_fallback_folder(), nil)
 	-- One that can't be removed would come again each time.
-	local asked = require("pdog.open_requests").new({ files = support.files.on_disk(), directory = own.path .. "/asked", unix_time = function() return 0 end, random = support.files.random })
+	local asked = require("pdog.open_requests").new({ files = support.files.on_disk(), directory = own.path .. "/asked", now_unix_seconds = function() return 0 end, random_bytes = support.files.random })
 	assert(asked.put({ "/one" }))
 	rights("500", own.path .. "/asked") eq(#asked.take(), 0)
 	rights("700", own.path .. "/asked") eq(#asked.take(), 1) eq(#asked.take(), 0)

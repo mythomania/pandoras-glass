@@ -4,7 +4,7 @@
 --   words.label(name): "changed_at_unix_seconds" -> "Changed at"
 --   words.type(name): the display name of a type
 --   words.line(text) -> its first line, without invisible characters, shortened to fit a table row
---   words.new({ zone, unix_time }) -> Words: of(name, value) -> the text for a simple value, or nil
+--   words.new({ zone, now_unix_seconds }) -> Words: of(name, value) -> the text for a simple value, or nil
 local days = require("times.days")
 local json = require("web.json")
 local zones = require("times.time_zones")
@@ -12,7 +12,7 @@ local zones = require("times.time_zones")
 local M = {}
 
 --: local Json = json.Json
---: Options = { zone = zones.TimeZone, unix_time = Function({}, { Number }) }
+--: Options = { zone = zones.TimeZone, now_unix_seconds = Function({}, { Number }) }
 --: Words = { of = Function({ String, Optional(Json) }, { Optional(String) }) }
 
 local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
@@ -75,7 +75,7 @@ function M.new(o)
 		--: is(at, Number)
 		--: returns(String)
 		local day, hour, minute = days.date_and_time_from_clock(zones.clock_from_unix_seconds(o.zone, at))
-		local today = days.date_and_time_from_clock(zones.clock_from_unix_seconds(o.zone, o.unix_time()))
+		local today = days.date_and_time_from_clock(zones.clock_from_unix_seconds(o.zone, o.now_unix_seconds()))
 		local clock = (" %02d:%02d"):format(hour, minute)
 		if day.year == today.year and day.month == today.month and day.day == today.day then return "Today" .. clock end
 		return ("%s %d, %d%s"):format(MONTHS[day.month] or "", day.day, day.year, clock)

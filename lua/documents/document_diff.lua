@@ -305,10 +305,10 @@ function M.find_data_losses(before, after)
 	local losses, gone = {}, {}
 	--: is(losses, List(results.DataLoss)); is(gone, List(String))
 	for _, word in ipairs(words.order) do for _ = 1, (words.count[word] or 0) - (new_words.count[word] or 0) do gone[#gone + 1] = word end end
-	if #gone > 0 then losses[1] = { lost_item_description = #gone == 1 and "a word" or #gone .. " words", content = table.concat(gone, " ", 1, math.min(#gone, 20)) .. (#gone > 20 and " ..." or ""), reason = "the new document doesn't have it" } end
+	if #gone > 0 then losses[1] = { lost_item_description = #gone == 1 and "a word" or #gone .. " words", identifying_content = table.concat(gone, " ", 1, math.min(#gone, 20)) .. (#gone > 20 and " ..." or ""), reason = "the new document doesn't have it" } end
 	for _, key in ipairs(own.order) do
 		local count = (own.count[key] or 0) - (new.count[key] or 0)
-		if count > 0 then losses[#losses + 1] = { lost_item_description = (own.named[key] or key) .. (count > 1 and ", " .. count .. " times" or ""), content = own.content[key], reason = "the new document doesn't have it" } end
+		if count > 0 then losses[#losses + 1] = { lost_item_description = (own.named[key] or key) .. (count > 1 and ", " .. count .. " times" or ""), identifying_content = own.content[key], reason = "the new document doesn't have it" } end
 	end
 	return losses
 end

@@ -87,7 +87,7 @@ function M.create_desktop_window_service(desktop)
 	--: returns(stands.DesktopWindowService)
 	-- The program's windows at the last look, by tag.
 	local ids = {} --: is(ids, Map(String, String))
-	return { read_pointer_position = nil, set_hidden = desktop.set_hidden, has_press_relative_pointer_positions = desktop.keeps_press, has_popups_above_pinned_windows = desktop.popups_above, animates_gap_changes = false, read_desktop_snapshot = function(told)
+	return { read_pointer_position = nil, set_windows_hidden = desktop.set_hidden, has_press_relative_pointer_positions = desktop.keeps_press, has_popups_above_pinned_windows = desktop.popups_above, animates_gap_changes = false, read_desktop_snapshot = function(told)
 		desktop.look(function(seen)
 			--: is(seen, Optional(Seen))
 			if not seen then return told(nil) end
@@ -138,7 +138,7 @@ function M.window(desktop, mark, found)
 		look(function(own, seen)
 			--: is(own, Optional(Shown)); is(seen, Optional(Seen))
 			if not own or not seen then return done() end
-			local to = placed.with_size(goal, own.w, own.h)
+			local to = placed.with_size_if_missing(goal, own.w, own.h)
 			local workspace, on, active, is_there = to.workspace, nil, nil, seen.on == nil
 			--: is(on, Optional(Screen)); is(active, Optional(Screen))
 			for _, s in ipairs(seen.screens) do
@@ -165,7 +165,7 @@ function M.window(desktop, mark, found)
 			end
 			told(nil)
 		end)
-	end, prepare = function(to) wanted = placed.for_desktop(to, desktop.name) end, put = put, reshape = function(within, cannot)
+	end, prepare = function(to) wanted = placed.adapt_to_desktop(to, desktop.name) end, put = put, reshape = function(within, cannot)
 		look(function(own, seen)
 			--: is(own, Optional(Shown)); is(seen, Optional(Seen))
 			if not own or not seen or not own.floats or own.is_full then return cannot() end

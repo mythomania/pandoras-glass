@@ -315,7 +315,7 @@ function M.listing(o)
 				if listed.discriminator == "done" then
 					for i, package in ipairs(listed.value.value) do members[i] = { source = source, package = package } end
 					for _, loss in ipairs(listed.value.data_losses) do losses[#losses + 1] = loss end
-				else losses[#losses + 1] = { lost_item_description = source.name, content = nil, reason = results.error_message_from_result(listed), since_unix_seconds = nil } end
+				else losses[#losses + 1] = { lost_item_description = source.name, identifying_content = nil, reason = results.error_message_from_result(listed), changes_missing_since_unix_seconds = nil } end
 				lists[#lists + 1] = members
 				next_source()
 			end))
@@ -334,7 +334,7 @@ function M.listing(o)
 		end
 		local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(rows.Row)) }, { Running })))
 		if from + PART <= #all then more = function(hear) return results.deliver_later(tools, hear, part(all, from + PART)) end end
-		return results.list_page_result(items, more, from == 1 and known_losses or {})
+		return results.success_with_list_page(items, more, from == 1 and known_losses or {})
 	end
 
 	-- told once; stopping tells "stopped".
@@ -361,7 +361,7 @@ function M.listing(o)
 		return after_reading(told, function() return part(known or {}, 1) end)
 	end
 
-	local listing = { list = list, find_one = function(key, told)
+	local listing = { list = list, find_row_by_key = function(key, told)
 		--: is(key, String); is(told, results.ResultCallback(Optional(rows.Row)))
 		local function answer()
 			--: returns(results.Success(Optional(rows.Row)))

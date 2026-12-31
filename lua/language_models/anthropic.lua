@@ -13,7 +13,7 @@ local schema = require("net.schema")
 local streams = require("net.streams")
 
 --: local Json = json.Json
---: Options = { tools = http.HttpClientDependencies, reach = streams.Connector, key = results.Password(String), silent_ms = Number, effort = Optional(OneOf("low", "medium", "high")) }
+--: Options = { tools = http.HttpClientDependencies, reach = streams.Connector, key = results.Confidential(String), silent_ms = Number, effort = Optional(OneOf("low", "medium", "high")) }
 
 local VERSION = "2026-10-21"
 -- One has to be said. More than an answer usually needs, as what it thinks counts, too.

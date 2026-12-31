@@ -41,7 +41,7 @@ function M.placement_from_box(box, screens, screen, desktop_state)
 		is_floating = desktop_state.is_floating, is_sticky = desktop_state.is_sticky, desktop_name = desktop_state.desktop_name }
 end
 
--- Returns the placement of a new window with its center at this position, or as close to it as the whole window fits. It needs with_size()
+-- Returns the placement of a new window with its center at this position, or as close to it as the whole window fits. It needs with_size_if_missing()
 -- before it's used.
 function M.placement_from_center_position(center_position)
 	--: is(center_position, ScreenPosition)
@@ -51,7 +51,7 @@ function M.placement_from_center_position(center_position)
 end
 
 -- Sets the size if the placement comes from placement_from_center_position(). Returns others unchanged.
-function M.with_size(placement, w, h)
+function M.with_size_if_missing(placement, w, h)
 	--: is(placement, WindowPlacement); is(w, Number); is(h, Number)
 	--: returns(WindowPlacement)
 	if placement.w > 0 then return placement end
@@ -60,7 +60,7 @@ function M.with_size(placement, w, h)
 end
 
 -- Removes the values that are specific to another desktop.
-function M.for_desktop(placement, desktop_name)
+function M.adapt_to_desktop(placement, desktop_name)
 	--: is(placement, WindowPlacement); is(desktop_name, String)
 	--: returns(WindowPlacement)
 	if (placement.desktop_name or desktop_name) == desktop_name then return placement end
@@ -106,7 +106,7 @@ function M.is_same_placement(placement, other_placement)
 		and placement.workspace == other_placement.workspace and placement.is_floating == other_placement.is_floating and placement.is_sticky == other_placement.is_sticky and placement.desktop_name == other_placement.desktop_name
 end
 
-function M.serialize_placement(placement)
+function M.json_from_placement(placement)
 	--: is(placement, WindowPlacement)
 	--: returns(Json)
 	local fields = { screen = placement.monitor_connector_name, about = placement.saved_monitor_description, screen_w = placement.screen_w, screen_h = placement.screen_h, x = placement.x, y = placement.y, w = placement.w, h = placement.h, shows = placement.visible_fraction, workspace = placement.workspace,

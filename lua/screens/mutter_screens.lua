@@ -195,7 +195,7 @@ return function(tools, service)
 		return steps.operation
 	end, follow = function(follower)
 		--: is(follower, results.EventListener(List(screens.Screen)))
-		local steady, steps = results.create_deduplicating_listener(follower), nil
+		local steady, steps = results.create_order_enforcing_listener(follower), nil
 		--: is(steps, Optional(results.OperationSequence))
 		local is_stopped, is_there = false, false
 		-- Whatever is asked for later is newer, so what comes for an earlier one is left out.

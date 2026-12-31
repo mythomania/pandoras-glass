@@ -12,11 +12,11 @@ local M = {}
 --: local Operation = results.Operation
 -- folder_names: The names of the folders that lead to the entry, outermost first.
 --: FolderSearchResult = { entry = folders.Entry, folder_names = List(String) }
---: FolderSearchEventLoop = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: FolderSearchEventLoop = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(FolderSearchEventLoop, results.EventLoop)
 -- get_entry_skip_reasons(entry): Part of the entry's stamp. Folders for which it isn't "" aren't watched.
--- max_subscribed_folders: nil for MAX_WATCHED_FOLDERS.
---: FolderSourceOptions = { get_entry_skip_reasons = Optional(Function({ folders.Entry }, { String })), max_subscribed_folders = Optional(Number), event_loop = FolderSearchEventLoop, folder = folders.Folder, read_text = Optional(file_search.ReadText), read_properties = Optional(file_search.ReadProperties) }
+-- max_watched_folders: nil for MAX_WATCHED_FOLDERS.
+--: FolderSourceOptions = { get_entry_skip_reasons = Optional(Function({ folders.Entry }, { String })), max_watched_folders = Optional(Number), event_loop = FolderSearchEventLoop, folder = folders.Folder, read_text = Optional(file_search.ReadText), read_properties = Optional(file_search.ReadProperties) }
 -- A path that was reported and isn't reported again for delay_ms.
 --: PendingChange = { delay_ms = Number, has_changed_again = Boolean }
 --: RequestEntryPage = Function({ results.ResultCallback(results.ListPage(folders.Entry)) }, { Operation })
@@ -55,7 +55,7 @@ function M.create_recursive_lister(event_loop, folder)
 			else remaining_work = { folder_names = remaining_work.folder_names, list = nil, search_results = remaining_work.search_results, start_index = remaining_work.start_index + PAGE_SIZE, next_work = remaining_work.next_work } end
 		end
 		local next_work = remaining_work
-		return results.list_page_result(items, next_work and list_next and function(page_callback) return list_next(next_work, page_callback) end or nil, data_losses)
+		return results.success_with_list_page(items, next_work and list_next and function(page_callback) return list_next(next_work, page_callback) end or nil, data_losses)
 	end
 	list_remaining = function(remaining_work, callback)
 		local list_entries, folder_names, no_data_losses = remaining_work.list, remaining_work.folder_names, {}
@@ -66,7 +66,7 @@ function M.create_recursive_lister(event_loop, folder)
 			if result.discriminator == "stopped" then return callback(result) end
 			if result.discriminator ~= "done" then
 				if #folder_names == 0 then return callback(result) end
-				return callback(create_page(remaining_work.next_work, { { lost_item_description = M.UNREADABLE_FOLDER_DESCRIPTION, content = table.concat(folder_names, "/"), reason = results.error_message_from_result(result) } }))
+				return callback(create_page(remaining_work.next_work, { { lost_item_description = M.UNREADABLE_FOLDER_DESCRIPTION, identifying_content = table.concat(folder_names, "/"), reason = results.error_message_from_result(result) } }))
 			end
 			local entry_page = result.value
 			--: is(entry_page, results.ListPage(folders.Entry))
@@ -135,7 +135,7 @@ function M.create_searchable_source(event_loop, folder, read_text, read_properti
 end
 
 -- Decides whether the texts of a folder's files are indexed: by default, only if the user has opened it as a source (docs/finding.md).
-function M.read_text_if_opened(is_opened, read_text)
+function M.text_reader_if_opened(is_opened, read_text)
 	--: is(is_opened, Boolean); is(read_text, file_search.ReadText)
 	--: returns(Optional(file_search.ReadText))
 	return is_opened and read_text or nil
@@ -154,7 +154,7 @@ local function join_path(folder_path, name)
 end
 
 -- source(options): Returns the source for an index. Keys are paths relative to the folder.
-function M.source(options)
+function M.create_index_source(options)
 	--: is(options, FolderSourceOptions)
 	--: returns(index_source.IndexSource(FolderSearchResult))
 	local event_loop, root_folder = options.event_loop, options.folder
@@ -162,11 +162,11 @@ function M.source(options)
 	local notify_listener, subscriptions_by_path, watched_folder_count, has_unwatched_folders, is_retry_scheduled, pending_changes_by_path = nil, {}, 0, false, false, {}
 	--: is(notify_listener, Optional(index_source.ChangeCallback)); is(subscriptions_by_path, Map(String, Operation)); is(has_unwatched_folders, Boolean); is(is_retry_scheduled, Boolean); is(pending_changes_by_path, Map(String, PendingChange))
 
-	local get_entry_skip_reasons, max_subscribed_folders = options.get_entry_skip_reasons or function() return "" end, options.max_subscribed_folders or MAX_WATCHED_FOLDERS
+	local get_entry_skip_reasons, max_subscribed_folders = options.get_entry_skip_reasons or function() return "" end, options.max_watched_folders or MAX_WATCHED_FOLDERS
 	local function stamp_from_entry(entry)
 		--: is(entry, folders.Entry)
 		--: returns(String)
-		local entry_stamp = entry.discriminator == "file" and change_detection.stamp_from_file(entry.file, event_loop.unix_time()) or entry.discriminator ~= "file" and entry.discriminator or ""
+		local entry_stamp = entry.discriminator == "file" and change_detection.stamp_from_file(entry.file, event_loop.now_unix_seconds()) or entry.discriminator ~= "file" and entry.discriminator or ""
 		return entry_stamp ~= "" and entry_stamp .. get_entry_skip_reasons(entry) or ""
 	end
 	local function path_from_search_result(folder_search_result)
@@ -236,7 +236,7 @@ function M.source(options)
 			report_keys({ changed_path }, false)
 			schedule_repeated_report(changed_path, new_pending_change)
 		end
-		folder.find_one(name, function(entry_result)
+		folder.find_entry_by_name(name, function(entry_result)
 			if entry_result.discriminator ~= "done" or not notify_listener then return end
 			local entry = entry_result.value
 			if not entry then return unsubscribe_below(changed_path) end
@@ -279,9 +279,9 @@ function M.source(options)
 				if page_result.discriminator ~= "done" then return change_set_callback(page_result) end
 				local stamped_keys, search_results_by_path, change_set, list_more = {}, {}, change_detection.create_empty_change_set(true), page_result.value.list_more
 				--: is(stamped_keys, List(change_detection.StampedKey)); is(search_results_by_path, Map(String, FolderSearchResult)); is(change_set, change_detection.ChangeSet(FolderSearchResult))
-				change_set.losses = page_result.value.data_losses
+				change_set.data_losses = page_result.value.data_losses
 				for _, data_loss in ipairs(page_result.value.data_losses) do
-					if data_loss.lost_item_description == M.UNREADABLE_FOLDER_DESCRIPTION and data_loss.content then change_set.unknown_key_prefixes[#change_set.unknown_key_prefixes + 1] = data_loss.content .. "/" else change_set.is_complete = false end
+					if data_loss.lost_item_description == M.UNREADABLE_FOLDER_DESCRIPTION and data_loss.identifying_content then change_set.unknown_key_prefixes[#change_set.unknown_key_prefixes + 1] = data_loss.identifying_content .. "/" else change_set.is_complete = false end
 				end
 				for i, item in ipairs(page_result.value.items) do
 					local path, entry = path_from_search_result(item), item.entry
@@ -315,7 +315,7 @@ function M.source(options)
 		end
 		operation_sequence.set_current_operation(M.create_recursive_lister(event_loop, root_folder)(create_page_callback(callback)))
 		return operation_sequence.operation
-	end, find_by_keys = function(keys, callback)
+	end, find_items_by_keys = function(keys, callback)
 		-- Looks up each folder once, even if several keys are in it.
 		local lookups_by_path, lookup_operations = { [""] = { folder = root_folder, error_result = nil, waiting_callbacks = nil } }, {} --: is(lookups_by_path, Map(String, FolderLookup)); is(lookup_operations, List(Operation))
 		local function find_folder(path, continuation)
@@ -340,7 +340,7 @@ function M.source(options)
 					new_lookup.error_result = parent_lookup.error_result
 					return complete_lookup()
 				end
-				lookup_operations[#lookup_operations + 1] = folder.find_one(path:match("[^/]*$") or "", function(entry_result)
+				lookup_operations[#lookup_operations + 1] = folder.find_entry_by_name(path:match("[^/]*$") or "", function(entry_result)
 					if entry_result.discriminator ~= "done" then new_lookup.error_result = entry_result else
 						local entry = entry_result.value
 						new_lookup.folder = entry and entry.discriminator == "folder" and entry or nil
@@ -349,12 +349,12 @@ function M.source(options)
 				end)
 			end)
 		end
-		local lookup_operation = index_source.create_find_by_keys(function(key, lookup_callback)
+		local lookup_operation = index_source.create_find_items_by_keys(function(key, lookup_callback)
 			local operation_sequence, path = results.create_operation_sequence(), key:match("^(.*)/[^/]*$") or ""
 			find_folder(path, function(lookup)
 				local folder = lookup.folder
 				if not folder then return lookup_callback(lookup.error_result or results.success(nil)) end
-				operation_sequence.set_current_operation(folder.find_one(key:match("[^/]*$") or "", function(entry_result)
+				operation_sequence.set_current_operation(folder.find_entry_by_name(key:match("[^/]*$") or "", function(entry_result)
 					if entry_result.discriminator ~= "done" then return lookup_callback(entry_result) end
 					local entry, folder_names = entry_result.value, {} --: is(folder_names, List(String))
 					if not entry then return lookup_callback(results.success(nil)) end

@@ -195,7 +195,7 @@ return function(c, memory, log)
 			for other in pairs(refused) do
 				if other ~= fd then list[#list + 1] = other end
 			end
-			local time = wakes.get_earliest_time()
+			local time = wakes.find_earliest_time()
 			if time then
 				local left = math.max(0, math.ceil(time - now_ms()))
 				timeout_ms = timeout_ms < 0 and left or math.min(timeout_ms, left)

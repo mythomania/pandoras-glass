@@ -20,7 +20,7 @@ local M = {}
 --: local Found = folder_search.FolderSearchResult
 --: extends(indexed_source.EventLoopWithUnixTime, folder_search.FolderSearchEventLoop)
 -- hidden, ignored: Skipped entries. The other counts are files whose texts aren't in the index.
---: IndexCounts = { count = Number, count_unread = Number, count_failed = Number, hidden = Number, ignored = Number, private = Number, binary = Number, encoded = Number, too_large_count = Number }
+--: IndexCounts = { item_count = Number, unread_text_count = Number, failed_text_count = Number, hidden_count = Number, ignored_count = Number, private_count = Number, binary_count = Number, encoded_count = Number, too_large_count = Number }
 -- indexer_private_rules_text: If given, the index is kept up to date in the process that writes it (search.index_maintenance), and this
 --   FolderIndex only searches. The text from which private_file_rules was parsed. nil: this FolderIndex indexes.
 -- get_folder(path): Returns the folder for work in the background.
@@ -28,24 +28,24 @@ local M = {}
 -- read_text(bytes): Returns the text, or nil and the reason: "binary" or "encoded".
 -- max_indexed_bytes: Larger files are searched without the index.
 -- max_searched_bytes: The texts of larger files aren't searched at all.
---: FolderIndexOptions = { indexer_private_rules_text = Optional(String), dependencies = indexed_source.EventLoopWithUnixTime, path = String, get_folder = ignore_rules.GetFolder, private_file_rules = gitignore.Rules, index_file = index_process.IndexFileClient, storage_properties = indexed_source.StorageProperties, is_index_allowed = Boolean, log = Function({ String }, {}), on_index_state_changed = Function({}, {}),
+--: FolderIndexOptions = { indexer_private_rules_text = Optional(String), dependencies = indexed_source.EventLoopWithUnixTime, folder_path = String, get_folder = ignore_rules.GetFolder, private_file_rules = gitignore.Rules, index_file = index_process.IndexFileClient, storage_properties = indexed_source.StorageProperties, is_indexing_private_storage_allowed = Boolean, log = Function({ String }, {}), on_index_state_changed = Function({}, {}),
 --:     max_watched_folders = Number, read_text = Function({ String }, { Optional(String), String }), max_indexed_bytes = Number, max_searched_bytes = Number, read_properties = Optional(file_search.ReadProperties) }
--- find_entries: Returns what matches according to the index, without hidden and ignored entries. Together with the matches among
---   list_unread, these are all matches.
--- list_unread: Returns the files that have to be read to find out whether they match: new and changed ones, private ones, and large ones.
+-- find_indexed_entries: Returns what matches according to the index, without hidden and ignored entries. Together with the matches among
+--   list_files_not_indexed, these are all matches.
+-- list_files_not_indexed: Returns the files that have to be read to find out whether they match: new and changed ones, private ones, and large ones.
 --   Returns nil if all files have to be read, because there are too many of them or the index isn't complete yet. Call it before
---   find_entries, because files can move from here into the index in the meantime.
--- find_names(folder_prefix, words, max_keys, callback): Returns the paths of entries with one of these words in their name, according to
+--   find_indexed_entries, because files can move from here into the index in the meantime.
+-- find_paths_by_name_words(folder_prefix, words, max_keys, callback): Returns the paths of entries with one of these words in their name, according to
 --   the index and without reading the disk. Without hidden and ignored entries.
 -- find_entries_by_paths: Returns the current entries at these paths, in this order, without missing, hidden and ignored ones.
--- look_up(folder_prefix, paths, names, callback): Returns what the index has for each path, without reading the disk.
--- list_skipped(folder_prefix, skip_reason, callback): skip_reason: "hidden" or "ignored". An entry can have both.
+-- read_indexed_items(folder_prefix, paths, names, callback): Returns what the index has for each path, without reading the disk.
+-- list_skipped_entries(folder_prefix, skip_reason, callback): skip_reason: "hidden" or "ignored". An entry can have both.
 -- get_skip_reasons: get_entry_skip_reasons of folders.ignore_rules.
 -- The other functions are those of search.indexed_source.
---: FolderIndex = { index_maintainer = index_maintenance.IndexMaintainer, find_names = Function({ String, List(String), Number, results.ResultCallback(indexed_source.FoundKeys) }, { Operation }), find_entries_by_paths = Function({ String, List(String), results.ResultCallback(List(Found)) }, { Operation }), find_entries = Function({ String, List(property.Condition), results.ResultCallback(results.ListPage(Found)) }, { Operation }), list_unread = Function({ String, results.ResultCallback(Optional(List(Found))) }, { Operation }),
---:     list_skipped = Function({ String, String, results.ResultCallback(List(Found)) }, { Operation }), get_skip_reasons = Function({ folders.Entry }, { String }), count = Function({ results.ResultCallback(IndexCounts) }, { Operation }), state = Function({}, { indexed_source.IndexState }),
+--: FolderIndex = { index_maintainer = index_maintenance.IndexMaintainer, find_paths_by_name_words = Function({ String, List(String), Number, results.ResultCallback(indexed_source.FoundKeys) }, { Operation }), find_entries_by_paths = Function({ String, List(String), results.ResultCallback(List(Found)) }, { Operation }), find_indexed_entries = Function({ String, List(property.Condition), results.ResultCallback(results.ListPage(Found)) }, { Operation }), list_files_not_indexed = Function({ String, results.ResultCallback(Optional(List(Found))) }, { Operation }),
+--:     list_skipped_entries = Function({ String, String, results.ResultCallback(List(Found)) }, { Operation }), get_skip_reasons = Function({ folders.Entry }, { String }), count_items = Function({ results.ResultCallback(IndexCounts) }, { Operation }), get_index_state = Function({}, { indexed_source.IndexState }),
 --:     refresh = Function({ results.ResultCallback(results.NoValue) }, { Operation }), set_indexing_paused = Function({ Boolean }, {}), erase_deleted_items = Function({ List(String), results.ResultCallback(results.NoValue) }, { Operation }), delete_index = Function({ results.ResultCallback(results.NoValue) }, { Operation }), close = Function({}, {}),
---:     look_up = Function({ String, List(String), List(String), results.ResultCallback(List(index_file.IndexedItem)) }, { Operation }) }
+--:     read_indexed_items = Function({ String, List(String), List(String), results.ResultCallback(List(index_file.IndexedItem)) }, { Operation }) }
 
 -- With more files to read than this, listing the whole folder is faster than looking up each file by its path.
 local MAX_UNREAD_FILES = 500
@@ -73,14 +73,14 @@ function M.open(options)
 	--: is(options, FolderIndexOptions)
 	--: returns(Optional(FolderIndex), Optional(String))
 	local event_loop = options.dependencies
-	local annotated_folder = ignore_rules.create_annotated_folder({ event_loop = event_loop, get_folder = options.get_folder, root_folder_path = options.path, private_file_rules = options.private_file_rules })
+	local annotated_folder = ignore_rules.create_annotated_folder({ event_loop = event_loop, get_folder = options.get_folder, root_folder_path = options.folder_path, private_file_rules = options.private_file_rules })
 	-- Reasons that were found while reading a file, until they are stored in the index.
 	local skip_reasons_from_content = weak_map() --: is(skip_reasons_from_content, Map(folders.Entry, String))
 
-	local source = folder_search.source({ event_loop = event_loop, folder = annotated_folder.folder, read_properties = options.read_properties, get_entry_skip_reasons = function(entry)
+	local source = folder_search.create_index_source({ event_loop = event_loop, folder = annotated_folder.folder, read_properties = options.read_properties, get_entry_skip_reasons = function(entry)
 		local skip_reasons = annotated_folder.get_entry_skip_reasons(entry)
 		return skip_reasons ~= "" and " " .. skip_reasons or ""
-	end, max_subscribed_folders = options.max_watched_folders })
+	end, max_watched_folders = options.max_watched_folders })
 	local request_folder_properties, list_folder_changes, subscribe_to_folder_changes = source.request_item_properties, source.list_changes, source.subscribe_to_item_changes
 	source.version = source.version .. SKIP_RULES_VERSION
 	source.request_item_properties = function(operation_sequence, folder_search_result, on_error, continuation)
@@ -147,8 +147,8 @@ function M.open(options)
 	end
 
 	local private_rules_text = options.indexer_private_rules_text
-	local remote_indexer = private_rules_text and index_maintenance.create_client({ event_loop = event_loop, index_file = options.index_file, index_maintainer_arguments = { options.path, private_rules_text, ("%d"):format(options.max_watched_folders), ("%d"):format(options.max_indexed_bytes), ("%d"):format(options.max_searched_bytes) }, on_state_changed = options.on_index_state_changed, log = options.log, on_source_revision_changed = annotated_folder.invalidate_rules }) or nil
-	local new_index, error_message = indexed_source.new({ event_loop = event_loop, storage_properties = options.storage_properties, is_allowed_by_user = options.is_index_allowed, index_file = options.index_file, source = source, log = options.log, on_state_changed = options.on_index_state_changed, remote_indexer = remote_indexer })
+	local remote_indexer = private_rules_text and index_maintenance.create_client({ event_loop = event_loop, index_file = options.index_file, index_maintainer_arguments = { options.folder_path, private_rules_text, ("%d"):format(options.max_watched_folders), ("%d"):format(options.max_indexed_bytes), ("%d"):format(options.max_searched_bytes) }, on_state_changed = options.on_index_state_changed, log = options.log, on_source_revision_changed = annotated_folder.invalidate_rules }) or nil
+	local new_index, error_message = indexed_source.create_indexed_source({ event_loop = event_loop, storage_properties = options.storage_properties, is_indexing_private_storage_allowed = options.is_indexing_private_storage_allowed, index_file = options.index_file, source = source, log = options.log, on_state_changed = options.on_index_state_changed, remote_indexer = remote_indexer })
 	if not new_index then
 		if remote_indexer then remote_indexer.close() end
 		return nil, error_message
@@ -185,17 +185,17 @@ function M.open(options)
 				--: is(page_result, results.Result(results.ListPage(Found)))
 				if page_result.discriminator ~= "done" then return page_callback(page_result) end
 				local list_more = page_result.value.list_more
-				page_callback(results.list_page_result(results_relative_to(folder_prefix, page_result.value.items, is_not_skipped), list_more and function(more_callback) return list_more(create_page_callback(more_callback)) end or nil, page_result.value.data_losses))
+				page_callback(results.success_with_list_page(results_relative_to(folder_prefix, page_result.value.items, is_not_skipped), list_more and function(more_callback) return list_more(create_page_callback(more_callback)) end or nil, page_result.value.data_losses))
 			end
 		end
-		return opened_index.find_items_below(folder_prefix, conditions, create_page_callback(callback))
+		return opened_index.find_items_by_key_prefix(folder_prefix, conditions, create_page_callback(callback))
 	end
 	local function list_with_skip_reasons(folder_prefix, skip_reasons, callback)
 		--: is(folder_prefix, String); is(skip_reasons, List(String)); is(callback, results.ResultCallback(List(Found)))
 		--: returns(Operation)
 		local reason_conditions = {} --: is(reason_conditions, List(property.Condition))
 		for condition_index, skip_reason in ipairs(skip_reasons) do reason_conditions[condition_index] = { discriminator = "is so", name = property_name_from_skip_reason(skip_reason), is_true = true } end
-		return results.list_all(function(page_callback) return opened_index.find_items_below(folder_prefix, { { discriminator = "any of", conditions = reason_conditions } }, page_callback, true) end, callback)
+		return results.list_all_ignoring_data_losses(function(page_callback) return opened_index.find_items_by_key_prefix(folder_prefix, { { discriminator = "any of", conditions = reason_conditions } }, page_callback, true) end, callback)
 	end
 
 	local function find_names(folder_prefix, words, max_keys, callback)
@@ -205,7 +205,7 @@ function M.open(options)
 		for i, word in ipairs(words) do word_conditions[i] = { discriminator = "text has", name = property.names.title, text = word } end
 		local conditions = { { discriminator = "any of", conditions = word_conditions } } --: is(conditions, List(property.Condition))
 		for _, skip_reason in ipairs({ "hidden", "ignored" }) do conditions[#conditions + 1] = { discriminator = "not", condition = { discriminator = "is so", name = property_name_from_skip_reason(skip_reason), is_true = true } } end
-		return opened_index.list_keys(folder_prefix, conditions, max_keys, function(keys_result)
+		return opened_index.find_indexed_keys(folder_prefix, conditions, max_keys, function(keys_result)
 			if keys_result.discriminator ~= "done" then return callback(keys_result) end
 			local keys = {} --: is(keys, List(String))
 			for i, key in ipairs(keys_result.value.keys) do keys[i] = key:sub(#folder_prefix + 1) end
@@ -218,7 +218,7 @@ function M.open(options)
 		--: returns(Operation)
 		local keys = {} --: is(keys, List(String))
 		for i, path in ipairs(paths) do keys[i] = folder_prefix .. path end
-		return opened_index.find_by_keys(keys, function(items_result)
+		return opened_index.find_items_by_keys(keys, function(items_result)
 			if items_result.discriminator ~= "done" then return callback(items_result) end
 			local search_results = {} --: is(search_results, List(Found))
 			for _, key in ipairs(keys) do
@@ -230,8 +230,8 @@ function M.open(options)
 		end)
 	end
 
-	local index_maintainer = { get_state_with_data_losses = opened_index.get_state_with_data_losses, list_pending_keys = opened_index.list_pending_keys, queue_keys = opened_index.queue_keys, refresh = opened_index.refresh, set_indexing_paused = opened_index.set_indexing_paused, close = opened_index.close, get_source_revision = function() return tostring(invalidation_count) end } --: is(index_maintainer, index_maintenance.IndexMaintainer)
-	return { index_maintainer = index_maintainer, get_skip_reasons = annotated_folder.get_entry_skip_reasons, find_names = find_names, find_entries_by_paths = find_entries_by_paths, find_entries = find_entries, list_unread = function(folder_prefix, callback)
+	local index_maintainer = { get_index_state_with_data_losses = opened_index.get_index_state_with_data_losses, list_pending_keys = opened_index.list_pending_keys, queue_keys = opened_index.queue_keys, refresh = opened_index.refresh, set_indexing_paused = opened_index.set_indexing_paused, close = opened_index.close, get_source_revision = function() return tostring(invalidation_count) end } --: is(index_maintainer, index_maintenance.IndexMaintainer)
+	return { index_maintainer = index_maintainer, get_skip_reasons = annotated_folder.get_entry_skip_reasons, find_paths_by_name_words = find_names, find_entries_by_paths = find_entries_by_paths, find_indexed_entries = find_entries, list_files_not_indexed = function(folder_prefix, callback)
 		if not opened_index.get_index_state().has_completed_pass then return results.deliver_later(event_loop, callback, results.success(nil)) end
 		local operation_sequence = results.create_operation_sequence()
 		operation_sequence.set_current_operation(opened_index.list_keys_not_indexed(MAX_UNREAD_FILES + 1, function(unread_result)
@@ -240,7 +240,7 @@ function M.open(options)
 			for _, key in ipairs(unread_result.value) do if is_ignore_rules_path(key) then return callback(results.success(nil)) end end
 			local keys = {} --: is(keys, List(String))
 			for _, key in ipairs(unread_result.value) do if key:sub(1, #folder_prefix) == folder_prefix then keys[#keys + 1] = key end end
-			operation_sequence.set_current_operation(opened_index.find_by_keys(keys, function(items_result)
+			operation_sequence.set_current_operation(opened_index.find_items_by_keys(keys, function(items_result)
 				if items_result.discriminator ~= "done" then return callback(items_result) end
 				operation_sequence.set_current_operation(list_with_skip_reasons(folder_prefix, { "private", "directly" }, function(skipped_result)
 					if skipped_result.discriminator ~= "done" then return callback(skipped_result) end
@@ -256,12 +256,12 @@ function M.open(options)
 			end))
 		end))
 		return operation_sequence.operation
-	end, list_skipped = function(folder_prefix, skip_reason, callback)
+	end, list_skipped_entries = function(folder_prefix, skip_reason, callback)
 		return list_with_skip_reasons(folder_prefix, { skip_reason }, function(skipped_result)
 			if skipped_result.discriminator ~= "done" then return callback(skipped_result) end
 			callback(results.success(results_relative_to(folder_prefix, skipped_result.value, nil)))
 		end)
-	end, count = function(callback)
+	end, count_items = function(callback)
 		local names = {} --: is(names, List(String))
 		for reason_index, skip_reason in ipairs(SKIP_REASONS) do names[reason_index] = property_name_from_skip_reason(skip_reason) end
 		return opened_index.count_items(names, function(counts_result)
@@ -272,14 +272,14 @@ function M.open(options)
 				--: returns(Number)
 				return property_counts.true_counts_by_name[property_name_from_skip_reason(skip_reason)] or 0
 			end
-			local index_counts = { count = property_counts.item_count, count_unread = property_counts.unread_text_count, count_failed = property_counts.failed_text_count, hidden = count_skipped("hidden"), ignored = count_skipped("ignored"), private = count_skipped("private"), binary = count_skipped("binary"), encoded = count_skipped("encoded"), too_large_count = count_skipped("large") } --: is(index_counts, IndexCounts)
+			local index_counts = { item_count = property_counts.item_count, unread_text_count = property_counts.unread_text_count, failed_text_count = property_counts.failed_text_count, hidden_count = count_skipped("hidden"), ignored_count = count_skipped("ignored"), private_count = count_skipped("private"), binary_count = count_skipped("binary"), encoded_count = count_skipped("encoded"), too_large_count = count_skipped("large") } --: is(index_counts, IndexCounts)
 			callback(results.success(index_counts))
 		end)
-	end, look_up = function(folder_prefix, paths, names, callback)
+	end, read_indexed_items = function(folder_prefix, paths, names, callback)
 		local keys = {} --: is(keys, List(String))
 		for path_index, path in ipairs(paths) do keys[path_index] = folder_prefix .. path end
 		return opened_index.read_indexed_items(keys, names, callback)
-	end, state = opened_index.get_index_state, refresh = opened_index.refresh, set_indexing_paused = opened_index.set_indexing_paused, erase_deleted_items = opened_index.erase_deleted_items, delete_index = opened_index.delete_index, close = opened_index.close }, nil
+	end, get_index_state = opened_index.get_index_state, refresh = opened_index.refresh, set_indexing_paused = opened_index.set_indexing_paused, erase_deleted_items = opened_index.erase_deleted_items, delete_index = opened_index.delete_index, close = opened_index.close }, nil
 end
 
 --: IndexMaintainerDependencies = { dependencies = indexed_source.EventLoopWithUnixTime, get_folder = ignore_rules.GetFolder, read_text = Function({ String }, { Optional(String), String }), read_properties = Optional(file_search.ReadProperties) }
@@ -293,8 +293,8 @@ function M.create_index_maintainer(dependencies)
 		local path, max_watched_folders, max_indexed_bytes, max_searched_bytes = arguments[1], tonumber(arguments[3]), tonumber(arguments[4]), tonumber(arguments[5])
 		if not path or not max_watched_folders or not max_indexed_bytes or not max_searched_bytes then return nil, "what to index wasn't said" end
 		-- The process that requested the index has already checked whether texts may be stored on this computer.
-		local storage_properties = { is_encrypted = false, is_removable = false, needs_password = false, disk = nil } --: is(storage_properties, indexed_source.StorageProperties)
-		local index, error_message = M.open({ dependencies = dependencies.dependencies, path = path, get_folder = dependencies.get_folder, private_file_rules = gitignore.parse_comma_separated(arguments[2] or ""), index_file = index_file_client, storage_properties = storage_properties, is_index_allowed = true, log = function(_) end, on_index_state_changed = on_index_state_changed,
+		local storage_properties = { is_encrypted = false, is_removable = false, needs_password = false, disk_id = nil } --: is(storage_properties, indexed_source.StorageProperties)
+		local index, error_message = M.open({ dependencies = dependencies.dependencies, folder_path = path, get_folder = dependencies.get_folder, private_file_rules = gitignore.parse_comma_separated(arguments[2] or ""), index_file = index_file_client, storage_properties = storage_properties, is_indexing_private_storage_allowed = true, log = function(_) end, on_index_state_changed = on_index_state_changed,
 			max_watched_folders = max_watched_folders, read_text = dependencies.read_text, max_indexed_bytes = max_indexed_bytes, max_searched_bytes = max_searched_bytes, read_properties = dependencies.read_properties, indexer_private_rules_text = nil })
 		if not index then return nil, error_message end
 		return index.index_maintainer, nil
@@ -302,7 +302,7 @@ function M.create_index_maintainer(dependencies)
 end
 
 --: SearchableFolderOptions = { event_loop = results.EventLoop, index = FolderIndex, path_prefix = String, unindexed_source = searchable.SearchableSource(Found), read_text = file_search.ReadText, read_properties = Optional(file_search.ReadProperties) }
--- create_searchable_source(options): Combines find_entries and list_unread.
+-- create_searchable_source(options): Combines find_indexed_entries and list_files_not_indexed.
 -- unindexed_source: Searches by reading all files. Used while the index can't be.
 function M.create_searchable_source(options)
 	--: is(options, SearchableFolderOptions)
@@ -328,16 +328,16 @@ function M.create_searchable_source(options)
 					if list_more then remaining_operations.set_current_operation(list_more(skip_reported(more_callback, list_next_source))) elseif list_next_source then list_next_source(more_callback) end
 					return remaining_operations.operation
 				end end
-				page_callback(results.list_page_result(folder_search_results, list_remaining, page_result.value.data_losses))
+				page_callback(results.success_with_list_page(folder_search_results, list_remaining, page_result.value.data_losses))
 			end
 		end
-		operation_sequence.set_current_operation(options.index.list_unread(options.path_prefix, function(unread_result)
+		operation_sequence.set_current_operation(options.index.list_files_not_indexed(options.path_prefix, function(unread_result)
 			if unread_result.discriminator == "stopped" then return callback(unread_result) end
 			local unread_files = unread_result.discriminator == "done" and unread_result.value or nil
 			if not unread_files then return operation_sequence.set_current_operation(options.unindexed_source.find_items(conditions, callback)) end
 			local listed_files = unread_files
-			operation_sequence.set_current_operation(searchable.create_searchable_from_requests(function(list_callback) return results.deliver_later(options.event_loop, list_callback, results.list_page_result(listed_files, nil, {})) end, folder_search.create_property_reader(options.read_text, options.read_properties, conditions)).find_items(conditions, skip_reported(callback, function(more_callback)
-				operation_sequence.set_current_operation(options.index.find_entries(options.path_prefix, conditions, skip_reported(more_callback, nil)))
+			operation_sequence.set_current_operation(searchable.create_searchable_from_requests(function(list_callback) return results.deliver_later(options.event_loop, list_callback, results.success_with_list_page(listed_files, nil, {})) end, folder_search.create_property_reader(options.read_text, options.read_properties, conditions)).find_items(conditions, skip_reported(callback, function(more_callback)
+				operation_sequence.set_current_operation(options.index.find_indexed_entries(options.path_prefix, conditions, skip_reported(more_callback, nil)))
 			end)))
 		end))
 		return operation_sequence.operation

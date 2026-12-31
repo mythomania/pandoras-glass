@@ -1,8 +1,8 @@
 -- Compresses data to the DEFLATE and gzip formats (RFC 1951 and RFC 1952) without a C library.
 --
--- deflate(memory) -> { gzip, compress_chunk }. memory: bind.memory
+-- deflate(memory) -> { gzip, deflate_chunk }. memory: bind.memory
 -- gzip(data): Returns the data in gzip format. All of it is one block with one set of codes, so this is meant for texts and not for videos.
--- compress_chunk(data, is_last): Returns a part of a DEFLATE stream, as gzip and ZIP files contain it. The parts for consecutive chunks can
+-- deflate_chunk(data, is_last): Returns a part of a DEFLATE stream, as gzip and ZIP files contain it. The parts for consecutive chunks can
 --   be concatenated, so not all of the data has to be in memory.
 local create_inflate = require("inflate")
 local memories = require("bind.memory")
@@ -146,7 +146,7 @@ return function(memory)
 		return 0
 	end
 
-	local function compress_chunk(data, is_last)
+	local function deflate_chunk(data, is_last)
 		--: is(data, String); is(is_last, Boolean)
 		--: returns(String)
 		local size = #data
@@ -308,8 +308,8 @@ return function(memory)
 			--: returns(String)
 			return string.char(value % 256, floor(value / 256) % 256, floor(value / 65536) % 256, floor(value / 16777216) % 256)
 		end
-		return "\31\139\8\0\0\0\0\0\0\255" .. compress_chunk(data, true) .. uint32_bytes(crc32(0, data)) .. uint32_bytes(#data)
+		return "\31\139\8\0\0\0\0\0\0\255" .. deflate_chunk(data, true) .. uint32_bytes(crc32(0, data)) .. uint32_bytes(#data)
 	end
 
-	return { gzip = gzip, compress_chunk = compress_chunk }
+	return { gzip = gzip, deflate_chunk = deflate_chunk }
 end

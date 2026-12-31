@@ -2,7 +2,7 @@
 local M = {}
 
 local PRIMITIVE_DESCRIPTIONS = { String = '{ discriminator = "text", sensitivity = "nothing private" }', Number = '{ discriminator = "number" }', Boolean = '{ discriminator = "yes or no" }' }
-local RESULTS_DESCRIPTIONS = { NoValue = '{ discriminator = "nothing" }', Credentials = '{ discriminator = "login" }', DataLoss = '{ discriminator = "loss" }', Content = '{ discriminator = "text", sensitivity = "content" }', Password = '{ discriminator = "text", sensitivity = "a password" }' }
+local RESULTS_DESCRIPTIONS = { NoValue = '{ discriminator = "nothing" }', Credentials = '{ discriminator = "login" }', DataLoss = '{ discriminator = "loss" }', Content = '{ discriminator = "text", sensitivity = "content" }', Confidential = '{ discriminator = "text", sensitivity = "a password" }' }
 local GENERIC_DESCRIPTION_FORMATS = { List = '{ discriminator = "list", element_type = %s }', Optional = '{ discriminator = "optional", value_type = %s }', ["results.WithDataLosses"] = '{ discriminator = "with losses", value_type = %s }' }
 
 -- Returns the source of the module. For the parameters, see M.write in generate_codec.lua, which also reports types that can't be encoded.
@@ -59,7 +59,7 @@ function M.write(wrapper_generator, parse, module_name, read_module)
 		end
 		local extended_type_names = {}
 		for index, extended_type_name in ipairs(interface.declared.extended[type_name] or {}) do extended_type_names[index] = ('"%s.%s"'):format(module_name, extended_type_name) end
-		add_line('\t\tkey = %s, extended_type_names = { %s } },', key_field_name and ("%q"):format(key_field_name) or "nil", table.concat(extended_type_names, ", "))
+		add_line('\t\tkey_field_name = %s, extended_type_names = { %s } },', key_field_name and ("%q"):format(key_field_name) or "nil", table.concat(extended_type_names, ", "))
 	end
 	for _, type_name in ipairs(interface.declared.order) do
 		local node = types[type_name]

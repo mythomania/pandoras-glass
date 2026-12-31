@@ -37,6 +37,6 @@ return function(o)
 		for first, last in allowed:gmatch("(%d+)%-?(%d*)") do count = count + (tonumber(last) or tonumber(first) or 0) - (tonumber(first) or 0) + 1 end
 		-- proc_meminfo(5)
 		local free = tonumber((files.read_file("/proc/meminfo") or ""):match("MemAvailable:%s*(%d+) kB"))
-		return { usable_processors = math.max(1, count), free_memory_bytes = free and free * 1024 }
+		return { usable_processor_count = math.max(1, count), free_memory_bytes = free and free * 1024 }
 	end }
 end

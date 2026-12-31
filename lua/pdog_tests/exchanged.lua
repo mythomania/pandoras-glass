@@ -21,7 +21,7 @@ end
 function M.places.in_a_file(world, support, kind)
 	local own = world.directory()
 	local name = kind == "calendar" and "all.ics" or "all.vcf"
-	return { own = own, file_name = name, cards = require("icalendar_vcard.in_file").of({ unix_time = world.tools.unix_time, folder = world.folder(own.path), name = name, kind = kind }), put = function(_, text)
+	return { own = own, file_name = name, cards = require("icalendar_vcard.in_file").of({ now_unix_seconds = world.tools.now_unix_seconds, folder = world.folder(own.path), name = name, kind = kind }), put = function(_, text)
 		local before = support.read(own.path .. "/" .. name) or ""
 		if kind == "calendar" and before ~= "" then
 			local inner = text:match("^.-(BEGIN:V[ETJ].*)END:VCALENDAR%s*$")

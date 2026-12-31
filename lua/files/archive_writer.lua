@@ -1,6 +1,6 @@
 -- New archives of files and folders, written once from the first byte to the last, so that nothing has to hold all of one (docs/archives.md, "Compress…").
 --
---   packing({ tools, libarchive }) -> Packing. tools: { now_ms, wake, unix_time(), memory: bind.memory }. libarchive: files.libarchive's, or nil where the system has none
+--   packing({ tools, libarchive }) -> Packing. tools: { now_ms, wake, now_unix_seconds(), memory: bind.memory }. libarchive: files.libarchive's, or nil where the system has none
 --     formats(): what can be written here, in the order in which it's offered. What needs libarchive is only in it once the library has packed something, which is tried when this
 --       is first asked, so the first answer is without it. id: such as "tar.gz"; ending: of the archive's name, with the dot; label: what people call it
 --     writer(id) -> a Writer, or nil for a format that isn't in `formats`
@@ -26,7 +26,7 @@ local results = require("results")
 local unpacked = require("files.decompressed_random_access")
 
 --: local Running = results.Operation
---: ArchiveWriterDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), memory = memories.Memory }
+--: ArchiveWriterDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), memory = memories.Memory }
 --: extends(ArchiveWriterDependencies, results.EventLoop)
 --: extends(ArchiveWriterDependencies, gzip_packer.Tools)
 --: Options = { dependencies = ArchiveWriterDependencies, libarchive = Optional(libarchives.Libarchive) }
@@ -48,7 +48,7 @@ return function(o)
 		--: returns(Raw)
 		local size = 0
 		local out = { add = function(head)
-			local seconds = math.floor(head.seconds or tools.unix_time())
+			local seconds = math.floor(head.seconds or tools.now_unix_seconds())
 			if head.discriminator == "folder" then return heads.write_head(heads.new_header(heads.FOLDER, 493, 0, seconds), {}, head.path .. "/", nil), nil end
 			if head.discriminator == "link" then return heads.write_head(heads.new_header(heads.LINK, 511, 0, seconds), {}, head.path, head.leads_to or ""), nil end
 			local bytes = head.size_bytes
@@ -79,7 +79,7 @@ return function(o)
 			local is_folder = head.discriminator == "folder"
 			local path = is_folder and head.path .. "/" or head.path
 			if #path > parts.ALL_ONES_16 then return nil, "the name “" .. head.path .. "” is too long for a ZIP archive" end
-			local seconds = math.floor(head.seconds or tools.unix_time())
+			local seconds = math.floor(head.seconds or tools.now_unix_seconds())
 			local when, extra = parts.written_time(seconds), "UT" .. two(5) .. "\1" .. four(seconds % 2 ^ 32)
 			local mode = is_folder and parts.FOLDER + 493 or head.discriminator == "link" and parts.LINK + 511 or parts.FILE + (head.is_program and 493 or 420)
 			-- 4.4.15: the lower half of the outer attributes is for MS-DOS, where 16 says that it's a folder
@@ -103,12 +103,12 @@ return function(o)
 			return put(parts.ENTRY .. two(new.version_needed_to_extract) .. two(new.flags) .. two(parts.DEFLATED) .. when .. four(0) .. ones .. ones .. two(#path) .. two(#long + #extra) .. path .. long .. extra), nil
 		end, piece = function(text)
 			local now = assert(entry)
-			local packed = deflate.compress_chunk(text, false)
+			local packed = deflate.deflate_chunk(text, false)
 			now.crc, now.size, now.packed_bytes = crc32(now.crc, text) % 2 ^ 32, now.size + #text, now.packed_bytes + #packed
 			return put(packed)
 		end, end_file = function()
 			local now = assert(entry)
-			local last = deflate.compress_chunk("", true)
+			local last = deflate.deflate_chunk("", true)
 			now.packed_bytes = now.packed_bytes + #last
 			count = count + 1
 			listed[#listed + 1] = parts.encode_central_directory_header(now, now.path, from)
@@ -181,7 +181,7 @@ return function(o)
 		--: is(id, String)
 		--: returns(Optional(Writer))
 		if id == "zip" then return writer_of(zip(), true, nil) end
-		if id == "tar.gz" then return writer_of(tar(), false, gzip_packer(tools, deflate.compress_chunk, crc32, nil, nil)) end
+		if id == "tar.gz" then return writer_of(tar(), false, gzip_packer(tools, deflate.deflate_chunk, crc32, nil, nil)) end
 		if id == "tar.zst" and libarchive and is_loaded then return writer_of(tar(), false, libarchive.packer("zstd")) end
 		return nil
 	end
@@ -219,7 +219,7 @@ return function(o)
 			if not item then return put(to.finish, function() told(results.success(losses)) end) end
 			local entry, path = item.entry, item.path
 			if entry.discriminator == "folder" then
-				return steps.set_current_operation(results.list_all(entry.list, function(listed)
+				return steps.set_current_operation(results.list_all_ignoring_data_losses(entry.list, function(listed)
 					--: is(listed, results.Result(List(folders.Entry)))
 					if listed.discriminator ~= "done" then return fail(listed) end
 					local all = listed.value
@@ -230,7 +230,7 @@ return function(o)
 			end
 			if entry.discriminator == "link" then return put(function(got) return to.add({ discriminator = "link", path = path, leads_to = entry.link_target }, got) end, go_on) end
 			if entry.discriminator ~= "file" then
-				losses[#losses + 1] = { lost_item_description = "a special file", content = path, reason = "only files, folders and links can be in an archive" }
+				losses[#losses + 1] = { lost_item_description = "a special file", identifying_content = path, reason = "only files, folders and links can be in an archive" }
 				return tools.schedule(go_on, tools.now_ms())
 			end
 			local file = entry.file
@@ -252,7 +252,7 @@ return function(o)
 				local follow = reading.subscribe_to_progress
 				if follow then follow(function(progress)
 					read = progress.completed_count
-					steps.report_progress({ completed_count = before + read, total = total, unit = "bytes" })
+					steps.report_progress({ completed_count = before + read, total_count = total, unit = "bytes" })
 				end) end
 				steps.set_current_operation(reading)
 			end)

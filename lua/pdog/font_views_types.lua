@@ -10,14 +10,14 @@ local own_types = {
 			{ name = "count", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.font_views.ToDescribe"] = { discriminator = "record",
 		fields = {
 			{ name = "file", data_type = { discriminator = "type", name = "files.file.File" } },
 			{ name = "index", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.font_views.FontDescription"] = { discriminator = "record",
 		fields = {
 			{ name = "faces", data_type = { discriminator = "number" } },
@@ -26,19 +26,19 @@ local own_types = {
 			{ name = "sections", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "pdog.font_views.Section" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.font_views.Codes"] = { discriminator = "record",
 		fields = {
 			{ name = "codes", data_type = { discriminator = "list", element_type = { discriminator = "number" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.font_views.Named"] = { discriminator = "record",
 		fields = {
 			{ name = "names", data_type = { discriminator = "list", element_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.font_views.Letters"] = { discriminator = "record",
 		fields = {
 			{ name = "text", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -49,7 +49,7 @@ local own_types = {
 			{ name = "height", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.font_views.FontViews"] = { discriminator = "record",
 		fields = {},
 		functions = {
@@ -57,7 +57,7 @@ local own_types = {
 			{ name = "names", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.font_views.Codes" }, result_type = { discriminator = "type", name = "pdog.font_views.Named" }, is_optional = false },
 			{ name = "letters", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "type", name = "pdog.font_views.Letters" }, is_optional = false },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 } --: is(own_types, type_descriptions.TypeDescriptions)
 
 return type_descriptions.merge(own_types, { file_types })

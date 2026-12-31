@@ -159,7 +159,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 	local function ask(asked, hear, content)
 		--: is(asked, carried.CallRequest); is(hear, Hear); is(content, Content)
 		--: returns(results.Operation)
-		local at, name, given, version = asked.address, asked.name, asked.argument_json, asked.types_hash
+		local at, name, given, version = asked.address, asked.method_name, asked.argument_json, asked.types_hash
 		local thing = "to/" .. browser.encodeURIComponent(at) .. (name ~= "" and "/" .. name or "")
 		local hearing = {} --: is(hearing, List(Follow))
 		local function tell_progress(progress)

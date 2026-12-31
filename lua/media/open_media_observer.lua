@@ -253,7 +253,7 @@ function kinds.PictureOpener(watcher)
 		local wrapped = {
 			open = function(given, told)
 			local given_noted = kind_file_File(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_open(kind_file_File(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(kinds.OpenedPicture(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_open(kind_file_File(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.OpenedPicture(watcher)), watcher.began, function(result)
 				local call = { does = "open_media.PictureOpener.open", on = on(), given = given_noted, result = result } --: is(call, PictureOpener_open)
 				return call
 			end)(told)
@@ -367,7 +367,7 @@ function kinds.FilmOpener(watcher)
 		local wrapped = {
 			open = function(given, told)
 			local given_noted = kind_file_File(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_open(kind_file_File(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(kinds.OpenedFilm(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_open(kind_file_File(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.OpenedFilm(watcher)), watcher.began, function(result)
 				local call = { does = "open_media.FilmOpener.open", on = on(), given = given_noted, result = result } --: is(call, FilmOpener_open)
 				return call
 			end)(told)
@@ -578,7 +578,7 @@ function M.to_text(call)
 	elseif call.does == "open_media.OpenedPicture.close" then
 		return texts.OpenedPicture(call.on) .. ": close" .. "()"
 	elseif call.does == "open_media.PictureOpener.open" then
-		return texts.PictureOpener(call.on) .. ": open(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(texts.OpenedPicture))(call.result)
+		return texts.PictureOpener(call.on) .. ": open(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.OpenedPicture))(call.result)
 	elseif call.does == "open_media.OpenedFilm.list_problems" then
 		return texts.OpenedFilm(call.on) .. ": list_problems(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Problem))(call.result)
 	elseif call.does == "open_media.OpenedFilm.start_player" then
@@ -586,7 +586,7 @@ function M.to_text(call)
 	elseif call.does == "open_media.OpenedFilm.close" then
 		return texts.OpenedFilm(call.on) .. ": close" .. "()"
 	else
-		return texts.FilmOpener(call.on) .. ": open(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(texts.OpenedFilm))(call.result)
+		return texts.FilmOpener(call.on) .. ": open(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.OpenedFilm))(call.result)
 	end
 end
 

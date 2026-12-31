@@ -620,7 +620,7 @@ function M.NeedsLogin(endpoint)
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local go_on_function = value.go_on
 		remote_methods["go_on"] = { side_effects = "changes", call = function(json_value, result_path, callback)
-			local argument = codec.login.read(json_value)
+			local argument = codec.credentials.read(json_value)
 			return codec.serve_call(function(on_result) return go_on_function(argument, on_result) end, M.Got(endpoint), result_path, callback)
 		end }
 		local registered_object = endpoint.register_object(path, "repositories.repository.NeedsLogin", codec.join_fields({ codec.serialize_field("discriminator", "\"needs login\""), codec.serialize_field("for_what", codec.text.write(value.for_what, path .. "/for_what")) }), remote_methods)
@@ -639,7 +639,7 @@ function M.NeedsLogin(endpoint)
 		local remote_object = {
 			discriminator = "needs login",
 			for_what = codec.text.read(fields.for_what),
-			go_on = function(argument, callback) return codec.call_remote_method(endpoint, address, "go_on", "changes", codec.login.write(argument, ""), M.Got(endpoint), callback) end,
+			go_on = function(argument, callback) return codec.call_remote_method(endpoint, address, "go_on", "changes", codec.credentials.write(argument, ""), M.Got(endpoint), callback) end,
 		} --: is(remote_object, repository.NeedsLogin)
 		NeedsLogin_addresses.set(remote_object, address)
 		return remote_object

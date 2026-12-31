@@ -28,7 +28,7 @@ return function(c, memory, place, say)
 		local function decompress(data)
 			--: is(data, String)
 			--: returns(Optional(String))
-			local decoder, pieces, size = inflate.decoder(), {}, 0
+			local decoder, pieces, size = inflate.create_decoder(), {}, 0
 			--: is(pieces, List(String))
 			local function add(chunk)
 				--: is(chunk, String)

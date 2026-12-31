@@ -153,7 +153,7 @@ function M.find_in_history(own, text, told)
 			for _, line in ipairs(result.value.items) do if M.text_from_row(line):find(text, 1, true) then list[#list + 1] = line end end
 			local next_part = nil --: is(next_part, Optional(Function({ results.ResultCallback(results.ListPage(Line)) }, { Running })))
 			if more then next_part = function(later_told) return more(sieve(later_told)) end end
-			own_told(results.list_page_result(list, next_part))
+			own_told(results.success_with_list_page(list, next_part))
 		end
 		--: is(hear, results.ResultCallback(results.ListPage(Line)))
 		return hear

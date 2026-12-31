@@ -115,7 +115,7 @@ function M.get_setting(list, name, told)
 	--: is(name, String)
 	--: is(told, results.ResultCallback(Setting))
 	--: returns(Running)
-	return results.list_all(list.list, function(result)
+	return results.list_all_ignoring_data_losses(list.list, function(result)
 		--: is(result, results.Result(List(Setting)))
 		if result.discriminator ~= "done" then return told(result) end
 		for _, one in ipairs(result.value) do if one.name == name then return told(results.success(one)) end end

@@ -8,15 +8,15 @@ local function create_single_entry_folder(folder, visible_name)
 	--: returns(folders.Folder)
 	local follow_folder_changes = folder.subscribe_to_changes
 	return { list = function(callback)
-		return folder.find_one(visible_name, function(entry_result)
+		return folder.find_entry_by_name(visible_name, function(entry_result)
 			if entry_result.discriminator ~= "done" then return callback(entry_result) end
 			local entries = {} --: is(entries, List(folders.Entry))
 			entries[1] = entry_result.value
-			callback(results.list_page_result(entries))
+			callback(results.success_with_list_page(entries))
 		end)
-	end, find_one = function(requested_name, callback)
-		if requested_name ~= visible_name then return folder.find_one(visible_name, function(entry_result) callback(entry_result.discriminator == "done" and results.success(nil) or entry_result) end) end
-		return folder.find_one(visible_name, callback)
+	end, find_entry_by_name = function(requested_name, callback)
+		if requested_name ~= visible_name then return folder.find_entry_by_name(visible_name, function(entry_result) callback(entry_result.discriminator == "done" and results.success(nil) or entry_result) end) end
+		return folder.find_entry_by_name(visible_name, callback)
 	end, subscribe_to_changes = follow_folder_changes and function(listener)
 		--: is(listener, results.EventListener(String))
 		-- The names of other entries stay private.

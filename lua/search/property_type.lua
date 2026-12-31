@@ -199,7 +199,7 @@ function M.properties_from_input(property_type, name, input)
 		local parsed_property, error_message = parse_value(property_type, name, text)
 		if not parsed_property then return nil, error_message end
 		local is_present = false
-		for _, present_property in ipairs(properties) do is_present = is_present or M.text_from_property(present_property) == M.text_from_property(parsed_property) end
+		for _, present_property in ipairs(properties) do is_present = is_present or M.stored_text_from_property(present_property) == M.stored_text_from_property(parsed_property) end
 		if not is_present then properties[#properties + 1] = parsed_property end
 	end
 	if #properties == 0 then return nil, "it has no value" end
@@ -207,7 +207,7 @@ function M.properties_from_input(property_type, name, input)
 end
 
 -- Returns the value as text for storage that only holds text, such as "4.5", "2026-12-27" or "yes".
-function M.text_from_property(this_property)
+function M.stored_text_from_property(this_property)
 	--: is(this_property, Property)
 	--: returns(String)
 	if this_property.discriminator == "text" then return this_property.text
@@ -217,14 +217,14 @@ function M.text_from_property(this_property)
 end
 
 -- Returns the value as text for the user interface.
-function M.format_value(this_property)
+function M.display_text_from_property(this_property)
 	--: is(this_property, Property)
 	--: returns(String)
 	if this_property.discriminator == "yes or no" then return this_property.is_true and "Yes" or "No" end
-	return M.text_from_property(this_property)
+	return M.stored_text_from_property(this_property)
 end
 
--- Parses a text written by text_from_property. If the text doesn't have this type, returns it unchanged as a text property, so that nothing
+-- Parses a text written by stored_text_from_property. If the text doesn't have this type, returns it unchanged as a text property, so that nothing
 -- is lost.
 function M.properties_from_stored_text(property_type, name, text)
 	--: is(property_type, PropertyType); is(name, String); is(text, String)
@@ -263,13 +263,13 @@ function M.get_sort_key(properties)
 	local first_property, texts = properties[1], {} --: is(texts, List(String))
 	if not first_property then return nil end
 	if first_property.discriminator == "number" then return first_property.number elseif first_property.discriminator == "time" then return first_property.unix_seconds elseif first_property.discriminator == "yes or no" then return first_property.is_true and 1 or 0 end
-	for i, listed_property in ipairs(properties) do texts[i] = fold(M.text_from_property(listed_property)) end
+	for i, listed_property in ipairs(properties) do texts[i] = fold(M.stored_text_from_property(listed_property)) end
 	return table.concat(texts, ", ")
 end
 
 -- Parses a year, a month or a day ("2026", "2026-12", "2026-12-27"). Returns its first second and the first second after it, in UTC, or
 -- nil.
-function M.parse_date_range(text)
+function M.parse_utc_date_range(text)
 	--: is(text, String)
 	--: returns(Optional(Number), Optional(Number))
 	local year, month, day_text = text:match("^(%d%d%d%d)$"), nil, nil --: is(month, Optional(String)); is(day_text, Optional(String))
@@ -324,7 +324,7 @@ function M.number_conditions_from_bounds(name, bounds)
 	return conditions
 end
 
--- The bounds have to come from parse_date_range, whose ranges end with the first second after them. "time from before" excludes that
+-- The bounds have to come from parse_utc_date_range, whose ranges end with the first second after them. "time from before" excludes that
 -- second, so inclusive_max is used as its exclusive end, and a range after exclusive_min starts there.
 function M.time_conditions_from_bounds(name, bounds)
 	--: is(name, String); is(bounds, ComparisonBounds)
@@ -350,7 +350,7 @@ function M.conditions_from_search_value(property_type, name, input)
 		local bounds = M.parse_comparison(input, parse_number_range)
 		return bounds and M.number_conditions_from_bounds(name, bounds) or nil
 	elseif property_type.discriminator == "date" then
-		local bounds = M.parse_comparison(input, M.parse_date_range)
+		local bounds = M.parse_comparison(input, M.parse_utc_date_range)
 		return bounds and M.time_conditions_from_bounds(name, bounds) or nil
 	elseif property_type.discriminator == "yes or no" then
 		local folded_input = fold(input)

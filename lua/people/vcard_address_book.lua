@@ -16,7 +16,7 @@ local schema = require("net.schema")
 
 local M = {}
 
---: AddressBookDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
+--: AddressBookDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
 --: extends(AddressBookDependencies, results.EventLoop)
 --: Options = { dependencies = AddressBookDependencies, card_store = card.Cards, format = content_lines.Format, name = String, poll_ms = Number }
 --: local Component = schema.Fields
@@ -129,7 +129,7 @@ function M.address_book(options)
 				--: is(parameters, Map(String, String))
 				if label:find("^[%w-]+$") then parameters.TYPE = label:upper()
 				elseif label ~= "" then
-					local group = "item" .. hash.hex_from_bytes(tools.random(3))
+					local group = "item" .. hash.hex_from_bytes(tools.random_bytes(3))
 					parameters.group = group
 					local labeled = fields.list_properties(own, "X-ABLABEL")
 					labeled[#labeled + 1] = fields.property(label, { group = group })
@@ -299,7 +299,7 @@ function M.address_book(options)
 				if person then all[#all + 1] = person else losses[#losses + 1] = { lost_item_description = one.key, reason = "it isn't a contact" } end
 			end
 			table.sort(all, function(a, b) return a.name:lower() < b.name:lower() end)
-			told(results.list_page_result(all, nil, losses))
+			told(results.success_with_list_page(all, nil, losses))
 		end)
 	end
 	local add = cards.add_card
@@ -315,7 +315,7 @@ function M.address_book(options)
 		end)
 	end
 	local book = { name = options.name, list_people = list, find_one = find_one, add_person = add and function(person, told)
-		local uid, own = hash.hex_from_bytes(tools.random(16)), {}
+		local uid, own = hash.hex_from_bytes(tools.random_bytes(16)), {}
 		--: is(own, Component)
 		fields.set_property(own, "VERSION", fields.property("3.0", nil))
 		fields.set_property(own, "UID", fields.property(uid, nil))

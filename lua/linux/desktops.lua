@@ -170,7 +170,7 @@ local function desktops(o)
 		if signature and desktop then return desktop.desktop_window_service end
 		return other_stands
 	end, set_hidden = function(so, done)
-		local set = signature and desktop and desktop.desktop_window_service.set_hidden or other and other.set_hidden
+		local set = signature and desktop and desktop.desktop_window_service.set_windows_hidden or other and other.set_hidden
 		if not set then return done(false, "not supported on this desktop") end
 		-- GNOME itself has no way to bring a window back; the extension has.
 		local needs = other and other.name == "GNOME" and "needs the app's GNOME Shell extension" or nil

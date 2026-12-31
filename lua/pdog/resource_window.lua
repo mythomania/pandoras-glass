@@ -837,7 +837,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local go, by = program.save_as, own
 		if go and by then go(by, name, content, folder_at, taken, finished) else finished() end
 	end
-	local invoke = invoking.create_invoker({ request_argument = invoking.combine_argument_request_handlers({ ask_view, ask_choice, ask_text, ask_place, ask_press, ask_palette }), start_operation = work.start })
+	local invoke = invoking.create_invoker({ request_argument = invoking.combine_argument_request_handlers({ ask_view, ask_choice, ask_text, ask_place, ask_press, ask_palette }), start_operation = work.start_operation })
 	-- The field for the name of what is given a place, and whose it is.
 	local place_field, place_of = nil, nil --: is(place_field, Optional(fields.Field)); is(place_of, Optional(Placing))
 
@@ -2692,7 +2692,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if id and id ~= now then say("“" .. label_of(id) .. "” isn't available for “" .. mine.name .. "”.") end
 			return
 		end
-		local started, is_shown = work.start(), false
+		local started, is_shown = work.start_operation(), false
 		shown_as = id
 		action.run({}, { trigger = { input_surface = "key", position_px = nil }, cancelable_operation = started, finish = function()
 			started.mark_finished()

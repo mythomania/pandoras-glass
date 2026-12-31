@@ -331,7 +331,7 @@ function kinds.NearbyDevices(watcher)
 				local call = { does = "nearby_device.NearbyDevices.list", on = on(), result = result } --: is(call, NearbyDevices_list)
 				return call
 			end),
-			look_around = call_observer.observe_subscription(own_look_around, kinds.NearbyDevice(watcher), watcher.began, function(heard)
+			look_around = call_observer.wrap_subscription(own_look_around, kinds.NearbyDevice(watcher), watcher.began, function(heard)
 				local call = { does = "nearby_device.NearbyDevices.look_around", on = on(), heard = heard } --: is(call, NearbyDevices_look_around)
 				return call
 			end),

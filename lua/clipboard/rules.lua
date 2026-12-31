@@ -61,7 +61,7 @@ end
 function M.decide(settings)
 	--: is(settings, Settings)
 	--: returns(Function({ List(property.Property) }, { Optional(Rule) }))
-	local rules = by.new() --: is(rules, by.ConditionMatcher(Number))
+	local rules = by.create_condition_matcher() --: is(rules, by.ConditionMatcher(Number))
 	for i, one in ipairs(settings.rules) do rules.add_conditions(one.when, i) end
 	return function(properties)
 		local first = math.huge

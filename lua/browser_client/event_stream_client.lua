@@ -89,7 +89,7 @@ function M.new(browser)
 			elseif is == "progress" and type(count) == "number" and type(unit) == "string" then
 				local known = UNITS[unit]
 				if not known then return end
-				for _, one in ipairs(waiting_for(call)) do one.progress({ completed_count = count, total = type(total) == "number" and total or nil, unit = known }) end
+				for _, one in ipairs(waiting_for(call)) do one.progress({ completed_count = count, total_count = type(total) == "number" and total or nil, unit = known }) end
 			end
 			return
 		end

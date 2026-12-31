@@ -143,7 +143,7 @@ return function(memory)
 	local Decoder = {}
 	Decoder.__index = Decoder
 
-	function inflate.decoder()
+	function inflate.create_decoder()
 		return setmetatable({ input = "", input_position = 1, bit_buffer = 0, bit_count = 0, output = new_bytes(CHUNK_SIZE + WINDOW_SIZE + MAX_MATCH_LENGTH), output_size = 0,
 			emitted_size = 0, total_size = 0, step = "header", is_gzip = false, is_last_block = false, checksum = 0, checksum_high = 0, remaining_stored_bytes = 0,
 			code_lengths = new_bytes(320), literal_codes = new_shorts(32768), distance_codes = new_shorts(32768),
@@ -573,7 +573,7 @@ return function(memory)
 
 	function inflate.decompress(data)
 		--: is(data, String)
-		local decoder = inflate.decoder()
+		local decoder = inflate.create_decoder()
 		local parts = {}
 		--: is(parts, List(String))
 		local is_ok, error_message = decoder:push(data, function(chunk)

@@ -152,7 +152,7 @@ function M.new(o)
 		local function try(free, number)
 			--: is(free, String); is(number, Number)
 			--: returns()
-			reach.call(folder_at, "find_one", free, function(found)
+			reach.call(folder_at, "find_entry_by_name", free, function(found)
 				if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
 				if values.is_null_or_missing(found.value.value) then return told(free, "") end
 				try(before .. " " .. number + 1 .. after, number + 1)
@@ -536,7 +536,7 @@ function M.new(o)
 			names[#names + 1] = name
 			if now.name ~= name then new_names[name] = now.name end
 			if now.version_tag:match("^%a+") ~= "file" then marks[name] = now.version_tag end
-			if i % BATCH == 0 or i == many.count then steps.report_progress({ completed_count = i, total = many.count, unit = "files" }) end
+			if i % BATCH == 0 or i == many.count then steps.report_progress({ completed_count = i, total_count = many.count, unit = "files" }) end
 		end, steps.is_canceled, function(why)
 			local change = #names > 0 and moves_of_many(called(verb, all, #names), from_at, to_at, names, new_names, marks, 0) or nil
 			if steps.is_canceled() then return told(change, "Moving was stopped.") end
@@ -575,7 +575,7 @@ function M.new(o)
 					if lost then notes[#notes + 1] = "“" .. name .. "” was moved, but " .. lost end
 					steps[#steps + 1] = { folder_at = folder_at, name = name, to_folder_at = to_place, to_name = free, entity_tag = entity_tag, noted = noted }
 					moved[#moved + 1] = one
-					if #all > 1 then running.report_progress({ completed_count = i, total = #all, unit = "files" }) end
+					if #all > 1 then running.report_progress({ completed_count = i, total_count = #all, unit = "files" }) end
 					done(nil)
 				end) end)
 			end)
@@ -806,7 +806,7 @@ function M.new(o)
 				local place = thing.strip_version(folder_at)
 				o.on_folder_content_changed(place)
 				names[#names + 1] = name
-				if #all > 1 then steps.report_progress({ completed_count = i, total = #all, unit = "files" }) end
+				if #all > 1 then steps.report_progress({ completed_count = i, total_count = #all, unit = "files" }) end
 				look(thing.in_folder(reach, place, name), function(there)
 					marks[#marks + 1] = there and thing.find_entity_tag(there) or ""
 					done(text)

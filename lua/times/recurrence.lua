@@ -15,7 +15,7 @@ local M = {}
 -- days_of_month, days_of_year, weeks_of_year, positions: From 1, or from -1 backward from the end. positions: Keeps only these occurrences
 --   of each period (BYSETPOS).
 -- week_starts_on: 1 for Monday.
---: RecurrenceRule = { unit = RecurrenceUnit, interval = Number, occurrence_count = Optional(Number), last_clock = Optional(Number), months = List(Number), weeks_of_year = List(Number), days_of_year = List(Number), days_of_month = List(Number), weekdays = List(RecurrenceWeekday), hours = List(Number), minutes = List(Number), seconds = List(Number), positions = List(Number), week_starts_on = Number }
+--: RecurrenceRule = { unit = RecurrenceUnit, interval = Number, occurrence_count = Optional(Number), last_clock = Optional(Number), months = List(Number), weeks_of_year = List(Number), days_of_year = List(Number), days_of_month = List(Number), weekdays = List(RecurrenceWeekday), hours = List(Number), minutes = List(Number), seconds = List(Number), set_positions = List(Number), week_starts_on = Number }
 
 -- The most occurrences that list_occurrence_clocks returns.
 M.MAX_OCCURRENCES = 10000
@@ -28,7 +28,7 @@ function M.create_rule(unit, interval)
 	--: is(unit, RecurrenceUnit)
 	--: is(interval, Number)
 	--: returns(RecurrenceRule)
-	return { unit = unit, interval = interval, occurrence_count = nil, last_clock = nil, months = {}, weeks_of_year = {}, days_of_year = {}, days_of_month = {}, weekdays = {}, hours = {}, minutes = {}, seconds = {}, positions = {}, week_starts_on = 1 }
+	return { unit = unit, interval = interval, occurrence_count = nil, last_clock = nil, months = {}, weeks_of_year = {}, days_of_year = {}, days_of_month = {}, weekdays = {}, hours = {}, minutes = {}, seconds = {}, set_positions = {}, week_starts_on = 1 }
 end
 
 local function set_from_list(numbers)
@@ -146,10 +146,10 @@ function M.list_occurrence_clocks(rule, first_clock, start_clock, end_clock)
 	local function add_period(period_clocks)
 		--: is(period_clocks, List(Number))
 		--: returns()
-		if #rule.positions > 0 then
+		if #rule.set_positions > 0 then
 			local seen, selected_clocks = {}, {}
 			--: is(seen, Set(Number)); is(selected_clocks, List(Number))
-			for _, position in ipairs(rule.positions) do
+			for _, position in ipairs(rule.set_positions) do
 				local clock = period_clocks[position > 0 and position or #period_clocks + position + 1]
 				if clock and not seen[clock] then
 					seen[clock] = true

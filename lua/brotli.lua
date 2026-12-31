@@ -174,7 +174,7 @@ return function(memory, load_dictionary)
 	local Decoder = {}
 	Decoder.__index = Decoder
 
-	function brotli.decoder(max_size)
+	function brotli.create_decoder(max_size)
 		--: is(max_size, Number)
 		--: returns(Decoder)
 		local last_distances = memory.Int32s(4)
@@ -709,7 +709,7 @@ return function(memory, load_dictionary)
 
 	function brotli.decompress(data, max_size)
 		--: is(data, String); is(max_size, Number)
-		local decoder, parts = brotli.decoder(max_size), {} --: is(parts, List(String))
+		local decoder, parts = brotli.create_decoder(max_size), {} --: is(parts, List(String))
 		local is_ok, error_message = decoder:push(data, function(chunk) parts[#parts + 1] = chunk end)
 		if is_ok then is_ok, error_message = decoder:finish() end
 		if not is_ok then return nil, error_message end

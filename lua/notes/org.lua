@@ -791,7 +791,7 @@ function M.open(files, told)
 	--: is(files, Files); is(told, results.ResultCallback(notebooks.Notebook))
 	--: returns(results.Operation)
 	local tools = files.tools
-	local keeping = in_folder.create_notebook_backend({ tools = tools, unix_time = files.clock.now_unix_seconds, folder = files.folder, is_note = function(path) return path:find("%.org$") ~= nil end, is_hidden = function(path) return ("/" .. path):find("/%.") ~= nil end, trash = ".trash", files_in = "files" })
+	local keeping = in_folder.create_notebook_backend({ tools = tools, now_unix_seconds = files.clock.now_unix_seconds, folder = files.folder, is_note = function(path) return path:find("%.org$") ~= nil end, is_hidden = function(path) return ("/" .. path):find("/%.") ~= nil end, trash = ".trash", files_in = "files" })
 	return results.deliver_later(tools, told, results.success(kept({ tools = tools, name = files.name, keeping = keeping, notation = M.notation({ event_loop = tools, clock = files.clock, file_conventions = files.habits }), unfinished = files.unfinished })))
 end
 

@@ -25,7 +25,7 @@ local function same_server(a, b)
 	--: is(a, String); is(b, String)
 	--: returns(Boolean)
 	local first, second = addresses.parse_address(a, true), addresses.parse_address(b, true)
-	return first ~= nil and second ~= nil and addresses.server_from_address(first) == addresses.server_from_address(second)
+	return first ~= nil and second ~= nil and addresses.server_key_from_address(first) == addresses.server_key_from_address(second)
 end
 
 return function(o)
@@ -57,7 +57,7 @@ return function(o)
 			--: returns()
 			local name = names[i]
 			if not name then return next_(nil, from) end
-			steps.set_current_operation(folders.get_entry(from, name, function(found)
+			steps.set_current_operation(folders.get_entry_by_name(from, name, function(found)
 				if found.discriminator ~= "done" then return fail(results.error_message_from_result(found)) end
 				local entry = found.value
 				if not names[i + 1] then return next_(entry, from) end
@@ -79,7 +79,7 @@ return function(o)
 			local from = table.remove(waiting)
 			if not from then return next_(total) end
 			if steps.is_canceled() then return fail("it was stopped") end
-			steps.set_current_operation(results.list_all(from.list, function(listed)
+			steps.set_current_operation(results.list_all_ignoring_data_losses(from.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.discriminator ~= "done" then return fail(results.error_message_from_result(listed)) end
 				for _, entry in ipairs(listed.value) do
@@ -134,7 +134,7 @@ return function(o)
 					local function discard(why)
 						--: is(why, String)
 						--: returns()
-						folders.get_entry(target, part, function(found)
+						folders.get_entry_by_name(target, part, function(found)
 							if found.discriminator ~= "done" or found.value.discriminator ~= "folder" then return told(why, {}, part) end
 							folders.remove_with_contents(found.value, function(removed) told(why, {}, removed.discriminator ~= "done" and part or nil) end)
 						end)
@@ -175,7 +175,7 @@ return function(o)
 		if not parent or not own_name then return nil end
 		local steps = results.create_operation_sequence_with_progress()
 		local seen = thing.find_entity_tag(one)
-		steps.set_current_operation(folders.get_unchanged_entry(o.folder(parent == "" and "/" or parent), own_name, seen ~= "" and seen or nil, function(found)
+		steps.set_current_operation(folders.get_entry_if_unchanged(o.folder(parent == "" and "/" or parent), own_name, seen ~= "" and seen or nil, function(found)
 			if found.discriminator ~= "done" then return told(results.error_message_from_result(found), {}, nil) end
 			local entry, place = found.value, { folder = o.folder(to), name = name } --: is(place, folders.EntryDestination)
 			if entry.discriminator ~= "folder" and entry.discriminator ~= "file" then return told(takes and "Only files and folders can be moved to another file system." or "Only files and folders can be copied.", {}, nil) end
@@ -236,7 +236,7 @@ return function(o)
 			if (to .. "/"):sub(1, #path + 1) == path .. "/" then return fail("An archive can't be made inside a folder that it contains.") end
 			taken[own_name] = true
 			local seen = thing.find_entity_tag(one)
-			steps.set_current_operation(folders.get_unchanged_entry(o.folder(parent == "" and "/" or parent), own_name, seen ~= "" and seen or nil, function(found)
+			steps.set_current_operation(folders.get_entry_if_unchanged(o.folder(parent == "" and "/" or parent), own_name, seen ~= "" and seen or nil, function(found)
 				if found.discriminator ~= "done" then return fail(results.error_message_from_result(found)) end
 				local entry = found.value
 				items[#items + 1] = { path = own_name, entry = entry }

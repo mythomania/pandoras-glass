@@ -9,35 +9,35 @@ local own_types = {
 			{ name = "content", data_type = { discriminator = "text", sensitivity = "content" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["folders.folder.NewFileMetadata"] = { discriminator = "record",
 		fields = {
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 			{ name = "size_bytes", data_type = { discriminator = "optional", value_type = { discriminator = "number" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["folders.folder.NewLink"] = { discriminator = "record",
 		fields = {
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 			{ name = "link_target", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["folders.folder.EntryDestination"] = { discriminator = "record",
 		fields = {
 			{ name = "folder", data_type = { discriminator = "type", name = "folders.folder.Folder" } },
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["folders.folder.NewHardLink"] = { discriminator = "record",
 		fields = {
 			{ name = "file", data_type = { discriminator = "type", name = "files.file.File" } },
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["folders.folder.NewFileWriter"] = { discriminator = "record",
 		fields = {},
 		functions = {
@@ -45,7 +45,7 @@ local own_types = {
 			{ name = "finish", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "type", name = "folders.folder.FileEntry" }, is_optional = false },
 			{ name = "cancel", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "nothing" }, is_optional = false },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["folders.folder.FileEntry"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "file" } },
@@ -61,12 +61,12 @@ local own_types = {
 			{ name = "move_to", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "folders.folder.EntryDestination" }, result_type = { discriminator = "type", name = "folders.folder.FileEntry" }, is_optional = true },
 			{ name = "break_hard_link", side_effects = "can repeat", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "type", name = "folders.folder.FileEntry" }, is_optional = true },
 		},
-		key = "name", extended_type_names = {  } },
+		key_field_name = "name", extended_type_names = {  } },
 	["folders.folder.Folder"] = { discriminator = "record",
 		fields = {},
 		functions = {
 			{ name = "list", side_effects = "reads", can_destroy_data = false, response_type = "listed", parameter_type = nil, result_type = { discriminator = "part", element_type = { discriminator = "type", name = "folders.folder.Entry" } }, is_optional = false },
-			{ name = "find_one", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "text", sensitivity = "nothing private" }, result_type = { discriminator = "optional", value_type = { discriminator = "type", name = "folders.folder.Entry" } }, is_optional = false },
+			{ name = "find_entry_by_name", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "text", sensitivity = "nothing private" }, result_type = { discriminator = "optional", value_type = { discriminator = "type", name = "folders.folder.Entry" } }, is_optional = false },
 			{ name = "add_file", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "folders.folder.NewFile" }, result_type = { discriminator = "type", name = "folders.folder.FileEntry" }, is_optional = true },
 			{ name = "add_file_in_chunks", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "folders.folder.NewFileMetadata" }, result_type = { discriminator = "type", name = "folders.folder.NewFileWriter" }, is_optional = true },
 			{ name = "add_hard_link", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "folders.folder.NewHardLink" }, result_type = { discriminator = "type", name = "folders.folder.FileEntry" }, is_optional = true },
@@ -74,7 +74,7 @@ local own_types = {
 			{ name = "add_link", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "folders.folder.NewLink" }, result_type = { discriminator = "type", name = "folders.folder.Link" }, is_optional = true },
 			{ name = "subscribe_to_changes", side_effects = "reads", can_destroy_data = false, response_type = "followed", parameter_type = nil, result_type = { discriminator = "text", sensitivity = "nothing private" }, is_optional = true },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["folders.folder.EntryMoveRequest"] = { discriminator = "record",
 		fields = {
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -82,14 +82,14 @@ local own_types = {
 			{ name = "destination_name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["folders.folder.MovedEntry"] = { discriminator = "record",
 		fields = {
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 			{ name = "version_tag", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["folders.folder.Subfolder"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "folder" } },
@@ -103,7 +103,7 @@ local own_types = {
 			{ name = "rename", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "text", sensitivity = "nothing private" }, result_type = { discriminator = "type", name = "folders.folder.Subfolder" }, is_optional = true },
 			{ name = "move_to", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "folders.folder.EntryDestination" }, result_type = { discriminator = "type", name = "folders.folder.Subfolder" }, is_optional = true },
 			{ name = "list", side_effects = "reads", can_destroy_data = false, response_type = "listed", parameter_type = nil, result_type = { discriminator = "part", element_type = { discriminator = "type", name = "folders.folder.Entry" } }, is_optional = false },
-			{ name = "find_one", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "text", sensitivity = "nothing private" }, result_type = { discriminator = "optional", value_type = { discriminator = "type", name = "folders.folder.Entry" } }, is_optional = false },
+			{ name = "find_entry_by_name", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "text", sensitivity = "nothing private" }, result_type = { discriminator = "optional", value_type = { discriminator = "type", name = "folders.folder.Entry" } }, is_optional = false },
 			{ name = "add_file", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "folders.folder.NewFile" }, result_type = { discriminator = "type", name = "folders.folder.FileEntry" }, is_optional = true },
 			{ name = "add_file_in_chunks", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "folders.folder.NewFileMetadata" }, result_type = { discriminator = "type", name = "folders.folder.NewFileWriter" }, is_optional = true },
 			{ name = "add_hard_link", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "folders.folder.NewHardLink" }, result_type = { discriminator = "type", name = "folders.folder.FileEntry" }, is_optional = true },
@@ -111,7 +111,7 @@ local own_types = {
 			{ name = "add_link", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "folders.folder.NewLink" }, result_type = { discriminator = "type", name = "folders.folder.Link" }, is_optional = true },
 			{ name = "subscribe_to_changes", side_effects = "reads", can_destroy_data = false, response_type = "followed", parameter_type = nil, result_type = { discriminator = "text", sensitivity = "nothing private" }, is_optional = true },
 		},
-		key = "name", extended_type_names = { "folders.folder.Folder" } },
+		key_field_name = "name", extended_type_names = { "folders.folder.Folder" } },
 	["folders.folder.Link"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "link" } },
@@ -123,7 +123,7 @@ local own_types = {
 		functions = {
 			{ name = "remove", side_effects = "can repeat", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "nothing" }, is_optional = true },
 		},
-		key = "name", extended_type_names = {  } },
+		key_field_name = "name", extended_type_names = {  } },
 	["folders.folder.OtherEntry"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "other" } },
@@ -134,7 +134,7 @@ local own_types = {
 		functions = {
 			{ name = "remove", side_effects = "can repeat", can_destroy_data = true, response_type = "called", parameter_type = nil, result_type = { discriminator = "nothing" }, is_optional = true },
 		},
-		key = "name", extended_type_names = {  } },
+		key_field_name = "name", extended_type_names = {  } },
 	["folders.folder.Entry"] = { discriminator = "cases", discriminator_field = "discriminator", case_names = { "folders.folder.FileEntry", "folders.folder.Subfolder", "folders.folder.Link", "folders.folder.OtherEntry" } },
 	["folders.folder.SubfolderOnlyFields"] = { discriminator = "record",
 		fields = {
@@ -147,7 +147,7 @@ local own_types = {
 			{ name = "rename", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "text", sensitivity = "nothing private" }, result_type = { discriminator = "type", name = "folders.folder.Subfolder" }, is_optional = true },
 			{ name = "move_to", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "folders.folder.EntryDestination" }, result_type = { discriminator = "type", name = "folders.folder.Subfolder" }, is_optional = true },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 } --: is(own_types, type_descriptions.TypeDescriptions)
 
 return type_descriptions.merge(own_types, { file_types })

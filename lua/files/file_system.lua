@@ -44,7 +44,7 @@ local path = require("path")
 -- is_in_memory(path): whether the file system that it's on is only in memory, so that all of it is gone when the computer starts anew. Where there is no such function, none is known to be.
 -- is_sticky: a directory in which only the owner of an item can remove or rename it (the sticky bit); nil: not so, or the system has nothing like it.
 -- places: the number of hard links. ctime: the time of the last change of content or metadata. Programs can't set it
---: Status = { file_type = OneOf("file", "dir", "link", "other"), rights = Number, number = Number, device = Number, hard_link_count = Number, size = Number, mtime = Number, mtime_ns = Number, ctime = Number, ctime_ns = Number, born = String, is_hidden = Optional(Boolean), is_sticky = Optional(Boolean) }
+--: Status = { file_type = OneOf("file", "dir", "link", "other"), rights = Number, number = Number, device = Number, hard_link_count = Number, size = Number, mtime = Number, mtime_nsec = Number, ctime = Number, ctime_nsec = Number, born = String, is_hidden = Optional(Boolean), is_sticky = Optional(Boolean) }
 --: DirectoryIterator = {
 --:   device = Number,
 --:   next = Function({}, { Optional(String), Boolean, Number }),

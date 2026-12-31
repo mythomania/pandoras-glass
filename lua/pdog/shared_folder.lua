@@ -106,10 +106,10 @@ function M.new(o)
 			local part, all = result.value, {} --: is(all, List(folders.Entry))
 			for i, one in ipairs(part.items) do all[i] = entry_of and entry_of(one, path) or one end
 			local list_more = part.list_more
-			told(results.list_page_result(all, list_more and function(next_told) return list_more(function(more) given_part(more, next_told) end) end or nil, part.data_losses))
+			told(results.success_with_list_page(all, list_more and function(next_told) return list_more(function(more) given_part(more, next_told) end) end or nil, part.data_losses))
 		end
-		local given = { list = function(told) return folder.list(function(result) given_part(result, told) end) end, find_one = function(name, told)
-			return folder.find_one(name, function(result)
+		local given = { list = function(told) return folder.list(function(result) given_part(result, told) end) end, find_entry_by_name = function(name, told)
+			return folder.find_entry_by_name(name, function(result)
 				if result.discriminator ~= "done" then return told(result) end
 				local one = result.value
 				told(results.success(one and entry_of and entry_of(one, path) or nil))
@@ -248,7 +248,7 @@ function M.new(o)
 		local gone, steps = results.failed("The original isn't in the trash anymore."), results.create_operation_sequence()
 		local place, name = path:match("^(.*)/([^/]+)$")
 		if not place or not name then return results.deliver_later(o.tools, told, gone) end
-		steps.set_current_operation(change.at(place).find_one(name, function(found)
+		steps.set_current_operation(change.at(place).find_entry_by_name(name, function(found)
 			if found.discriminator ~= "done" then return told(found) end
 			local there = found.value
 			if not there or there.discriminator ~= "file" then return told(gone) end
@@ -265,7 +265,7 @@ function M.new(o)
 		local one = history.thrown[id]
 		local place, name = (one and one.path or ""):match("^(.*)/([^/]+)$")
 		if not one or not place or not name then return results.deliver_later(o.tools, told, results.success(nil)) end
-		return change.at(place).find_one(name, function(result)
+		return change.at(place).find_entry_by_name(name, function(result)
 			if result.discriminator ~= "done" then return told(result) end
 			local there = result.value
 			if not there or there.entity_tag ~= one.entity_tag then return told(results.success(nil)) end
@@ -289,7 +289,7 @@ function M.new(o)
 				given.move_to = function(to, hear)
 					return back(to, function(result)
 						if result.discriminator ~= "done" then return hear(result) end
-						change.at(result.value.path).find_one(result.value.name, function(found)
+						change.at(result.value.path).find_entry_by_name(result.value.name, function(found)
 							local now = found.discriminator == "done" and found.value
 							if not now or now.discriminator ~= "file" or not placed_of then return hear({ discriminator = "unclear", error_message = "It was put back, but isn't there anymore." }) end
 							hear(results.success(placed_of(now, result.value.path)))
@@ -298,11 +298,11 @@ function M.new(o)
 				end
 				return told(results.success(given))
 			elseif there.discriminator == "folder" then
-				local inside = { list = there.list, find_one = there.find_one } --: is(inside, folders.Folder)
+				local inside = { list = there.list, find_entry_by_name = there.find_entry_by_name } --: is(inside, folders.Folder)
 				local given = folders.subfolder_from_folder(id, inside, { entity_tag = there.entity_tag, is_same_as = function(_) return false end, has_same_path = function(_) return false end, move_to = function(to, hear)
 					return back(to, function(result)
 						if result.discriminator ~= "done" then return hear(result) end
-						change.at(result.value.path).find_one(result.value.name, function(found)
+						change.at(result.value.path).find_entry_by_name(result.value.name, function(found)
 							local now = found.discriminator == "done" and found.value
 							if not now or now.discriminator ~= "folder" or not subfolder_of then return hear({ discriminator = "unclear", error_message = "It was put back, but isn't there anymore." }) end
 							hear(results.success(subfolder_of(now, result.value.path)))
@@ -321,7 +321,7 @@ function M.new(o)
 		if not from or not to then return results.deliver_later(o.tools, told, results.failed(NOT_HERE)) end
 		if folders.find_name_error(what.to_name) then return results.deliver_later(o.tools, told, results.failed("“" .. what.to_name .. "” isn't a valid name.")) end
 		local steps = results.create_operation_sequence_with_progress()
-		steps.set_current_operation(folders.get_unchanged_entry(from.folder, what.name, what.entity_tag ~= "" and what.entity_tag or nil, function(found)
+		steps.set_current_operation(folders.get_entry_if_unchanged(from.folder, what.name, what.entity_tag ~= "" and what.entity_tag or nil, function(found)
 			if found.discriminator ~= "done" then return told(found) end
 			local one, place = found.value, { folder = to.folder, name = what.to_name } --: is(place, folders.EntryDestination)
 			if one.discriminator ~= "folder" and one.discriminator ~= "file" then return told(results.failed("Only files and folders can be copied.")) end
@@ -331,7 +331,7 @@ function M.new(o)
 				local copied = { losses = result.value.data_losses } --: is(copied, remote_files.Copied)
 				if one.discriminator == "folder" then return told(results.success(copied)) end
 				-- Its content is from this device, so nothing has to be kept if that saves over it.
-				to.folder.find_one(what.to_name, function(there)
+				to.folder.find_entry_by_name(what.to_name, function(there)
 					local new = there.discriminator == "done" and there.value
 					if not new or new.discriminator ~= "file" then return told(results.success(copied)) end
 					history.written[below(to.path, new.name)] = new.file.version
@@ -345,7 +345,7 @@ function M.new(o)
 		end))
 		return steps.operation
 	end
-	return { folder = folder, removed = { list = function(told) return results.deliver_later(o.tools, told, results.list_page_result({})) end, find_one = find_thrown }, files = { copy = copy, put_in_trash = function(what, told)
+	return { folder = folder, removed = { list = function(told) return results.deliver_later(o.tools, told, results.success_with_list_page({})) end, find_entry_by_name = find_thrown }, files = { copy = copy, put_in_trash = function(what, told)
 		local place = places[what.folder]
 		if not place then return results.deliver_later(o.tools, told, results.failed(NOT_HERE)) end
 		if what.entity_tag == "" or folders.find_name_error(what.name) then return results.deliver_later(o.tools, told, results.failed("It can't be moved to the trash.")) end

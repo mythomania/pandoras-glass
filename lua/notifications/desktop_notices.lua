@@ -12,7 +12,7 @@ local services = require("dbus.service")
 local values = require("dbus.variant_values")
 local wire = require("dbus.marshaling")
 
---: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: Tools = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(Tools, results.EventLoop)
 --: Shown = { notice = notices.Notice, keys = List(String) }
 
@@ -33,7 +33,7 @@ return function(tools, connection)
 	local ids = weak_map() --: is(ids, Map(notices.Notice, Number))
 	return { follow = function(follower)
 		--: is(follower, results.EventListener(notices.Happening))
-		local steady, is_stopped, shown, has_missed = results.create_deduplicating_listener(follower), false, {}, false
+		local steady, is_stopped, shown, has_missed = results.create_order_enforcing_listener(follower), false, {}, false
 		--: is(shown, Map(Number, Shown))
 		local release = function() end
 		local function signal_closed(id, reason)
@@ -83,7 +83,7 @@ return function(tools, connection)
 				signal_closed(id, DISMISSED)
 			end)(told) end
 			local notice = { sender_name = program ~= "" and program or nil, title = title, text = text, urgency = URGENCIES[urgency and values.as_number(urgency) or 1] or "normal", answers = answers,
-				sent_at_unix_seconds = tools.unix_time(), dismiss = dismiss, choose = #answers > 0 and function(answer, told)
+				sent_at_unix_seconds = tools.now_unix_seconds(), dismiss = dismiss, choose = #answers > 0 and function(answer, told)
 					--: is(answer, Number)
 					--: is(told, results.ResultCallback(results.NoValue))
 					local key = keys[answer]

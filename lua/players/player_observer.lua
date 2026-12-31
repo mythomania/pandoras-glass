@@ -106,7 +106,7 @@ function kinds.Player(watcher)
 				return call
 			end)(told)
 		end or nil,
-			follow = own_follow and call_observer.observe_subscription(own_follow, kinds.Playing(watcher), watcher.began, function(heard)
+			follow = own_follow and call_observer.wrap_subscription(own_follow, kinds.Playing(watcher), watcher.began, function(heard)
 				local call = { does = "player.Player.follow", on = on(), heard = heard } --: is(call, Player_follow)
 				return call
 			end) or nil,

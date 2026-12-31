@@ -109,7 +109,7 @@ function M.saver(options)
 			steps.set_current_operation(mixing.mix({ tools = tools, memory = options.memory, mixer = options.mixer }, { sound = track.sound, samples_per_second = rate, channels = channels, first = at, count = count }, function(result)
 				if result.discriminator ~= "done" then return give(nil, result) end
 				at = at + count
-				steps.report_progress({ completed_count = at / rate, total = film.seconds, unit = "seconds" })
+				steps.report_progress({ completed_count = at / rate, total_count = film.seconds, unit = "seconds" })
 				give(result.value.values:bytes():text(0, count * channels * 4), nil)
 			end))
 		end, finish)
@@ -232,7 +232,7 @@ local function copy(form, ranges, to, told)
 			if part.discriminator ~= "done" then return give(nil, part) end
 			if #part.value ~= count then return give(nil, results.failed("a file is shorter than expected")) end
 			at, done = at + count, done + count
-			steps.report_progress({ completed_count = done, total = size, unit = "bytes" })
+			steps.report_progress({ completed_count = done, total_count = size, unit = "bytes" })
 			give(part.value, nil)
 		end))
 	end, told)

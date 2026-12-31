@@ -273,7 +273,7 @@ function M.read(text)
 	local source = entries.json_of(text)
 	if not source then return nil, "it isn't valid JSON" end
 	-- Seeds have more digits than a Number.
-	local value, why = json.parse_in_order(entries.exact(source), nil)
+	local value, why = json.parse_with_field_order(entries.exact(source), nil)
 	if type(value) ~= "table" or value.discriminator ~= "object" then return nil, why or "it isn't a graph" end
 	if value.fields.nodes and value.fields.links then return workflow_of(value.fields), nil end
 	return prompt_of(value.fields, value.field_order or {}), nil

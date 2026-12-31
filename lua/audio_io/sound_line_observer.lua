@@ -93,7 +93,7 @@ function kinds.Line(watcher)
 			samples_per_second = value.samples_per_second,
 			channels = value.channels,
 			has_exclusive_access = value.has_exclusive_access,
-			follow = call_observer.observe_subscription_selectively(own_follow, kinds.SoundLineEvent(watcher), watcher.began, function(heard)
+			follow = call_observer.wrap_subscription_selectively(own_follow, kinds.SoundLineEvent(watcher), watcher.began, function(heard)
 				local call = { does = "sound_line.Line.follow", on = on(), heard = heard } --: is(call, Line_follow)
 				return call
 			end, function(value) return value.discriminator ~= "room" and value.discriminator ~= "samples" end),

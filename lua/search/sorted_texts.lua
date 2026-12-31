@@ -11,7 +11,7 @@ local M = {}
 --:   find_exact_and_prefix_matches = Function({ String, String }, { List(String) }),
 --: }
 
-function M.new()
+function M.create_sorted_texts()
 	--: returns(SortedTexts)
 	local sorted = {} --: is(sorted, List(String))
 	-- Returns the index of the first text that isn't less than `text`.

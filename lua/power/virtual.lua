@@ -67,7 +67,7 @@ return function(tools, conversation)
 		return steps.operation
 	end, sleep = nil, hibernate = nil, keep_awake = nil, follow = function(follower)
 		--: is(follower, results.EventListener(computers.Happening))
-		local steady, is_stopped, is_first = results.create_deduplicating_listener(follower), false, true
+		local steady, is_stopped, is_first = results.create_order_enforcing_listener(follower), false, true
 		local again = function() end
 		local function fail(why)
 			--: is(why, String)

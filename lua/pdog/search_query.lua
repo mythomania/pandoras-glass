@@ -52,7 +52,7 @@ end
 local function taken(value)
 	--: is(value, String)
 	--: returns(Optional(List(property.Condition)))
-	local name, bounds = NAMES.taken, property_kind.parse_comparison(value, property_kind.parse_date_range)
+	local name, bounds = NAMES.taken, property_kind.parse_comparison(value, property_kind.parse_utc_date_range)
 	return name and bounds and property_kind.time_conditions_from_bounds(name, bounds) or nil
 end
 

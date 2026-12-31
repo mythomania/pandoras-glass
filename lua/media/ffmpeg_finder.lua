@@ -37,7 +37,7 @@ return function(workshop, memory)
 				bench.steps.set_current_operation(source.read({ first = at, count = count }, function(result)
 					if result.discriminator ~= "done" then return bench.tell(result) end
 					at = at + count
-					progress.report_progress({ completed_count = at / rate, total = seconds, unit = "seconds" })
+					progress.report_progress({ completed_count = at / rate, total_count = seconds, unit = "seconds" })
 					give(result.value.values:bytes():text(0, count * source.channels * 4))
 				end))
 			end, function(_, said) bench.tell(results.success(said)) end)
@@ -125,7 +125,7 @@ return function(workshop, memory)
 					local brightness, values = images.brightness(memory, result.value), memory.UInt16s(count)
 					for i = 0, count - 1 do values:set(i, math.floor(brightness:get(i) * 65535 + 0.5)) end
 					number = number + 1
-					progress.report_progress({ completed_count = number, total = total, unit = "pictures" })
+					progress.report_progress({ completed_count = number, total_count = total, unit = "pictures" })
 					give(values:bytes():text(0, count * 2))
 				end))
 			end, function(output)

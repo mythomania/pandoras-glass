@@ -66,7 +66,7 @@ end
 
 function T.a_place_for_others_is_used_again_and_tidied()
 	local directory, now = support.directory(), assert((support.files.stat(support.root))).mtime
-	local passed = passing.new({ files = support.files.on_disk(), unix_time = function() return now end, directory = directory.path .. "/handed" })
+	local passed = passing.new({ files = support.files.on_disk(), now_unix_seconds = function() return now end, directory = directory.path .. "/handed" })
 	local first = assert((passed.put("a.png", "1")))
 	local second = assert((passed.put("a.png", "2")))
 	assert(first ~= second and first:find("/a%.png$") and second:find("/a%.png$"))
@@ -86,7 +86,7 @@ function T.what_others_ask_for_is_made_once_and_only_then()
 			done("/x/a b.gif")
 		end })
 	eq(made, 0)
-	for _, mime in ipairs(offered.types) do offered.write(mime, function(bytes) got[mime] = bytes end) end
+	for _, mime in ipairs(offered.types) do offered.provide_data(mime, function(bytes) got[mime] = bytes end) end
 	eq(made, 1)
 	eq(got["text/uri-list"], "file:///x/a%20b.gif\r\n") eq(got["x-special/gnome-copied-files"], "copy\nfile:///x/a%20b.gif")
 	eq(got["image/gif"], "bytes of /x/a b.gif") eq(got["image/png"], "P")

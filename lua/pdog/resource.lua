@@ -123,7 +123,7 @@ function M.in_folder(reach, folder_at, name)
 	--: is(folder_at, String)
 	--: is(name, String)
 	--: returns(String)
-	return reach.create_sibling_address(reach.create_call_address(folder_at, "list", nil) .. "/", name)
+	return reach.create_sibling_address(reach.create_read_result_address(folder_at, "list", nil) .. "/", name)
 end
 
 -- All pages of the list, combined.

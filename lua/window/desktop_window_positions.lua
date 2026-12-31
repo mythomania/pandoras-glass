@@ -13,13 +13,13 @@
 -- subscribe_to_window_changes(callback): Calls callback() from then on whenever windows open, close, or change their order or workspace.
 --   Not when a window is moved or resized.
 -- read_pointer_position(callback): Calls callback(x, y), or callback(nil) if it couldn't be read.
--- set_hidden(is_hidden, callback): Hides all windows of this program without closing them, or shows them again on their workspaces, at
+-- set_windows_hidden(is_hidden, callback): Hides all windows of this program without closing them, or shows them again on their workspaces, at
 --   their positions, with the last used one focused. Calls callback(has_succeeded).
 -- has_press_relative_pointer_positions: While a button is pressed, pointer positions are relative to where the surface was when it was
 --   pressed, not to its current position.
 -- has_popups_above_pinned_windows: The popups of windows are above windows that are pinned "above all".
 -- animates_gap_changes: Changing the gaps of a pinned window is animated, and pointer positions are relative to its position during the
 --   animation.
---: DesktopWindowService = { subscribe_to_window_changes = Optional(Function({ Function({}, {}) }, {})), set_hidden = Optional(Function({ Boolean, Function({ Boolean }, {}) }, {})), read_pointer_position = Optional(Function({ Function({ Optional(Number), Number }, {}) }, {})), read_desktop_snapshot = Function({ Function({ Optional(DesktopSnapshot) }, {}) }, {}), focus_window = Function({ String, Number, Number }, {}), has_press_relative_pointer_positions = Boolean, has_popups_above_pinned_windows = Boolean, animates_gap_changes = Boolean }
+--: DesktopWindowService = { subscribe_to_window_changes = Optional(Function({ Function({}, {}) }, {})), set_windows_hidden = Optional(Function({ Boolean, Function({ Boolean }, {}) }, {})), read_pointer_position = Optional(Function({ Function({ Optional(Number), Number }, {}) }, {})), read_desktop_snapshot = Function({ Function({ Optional(DesktopSnapshot) }, {}) }, {}), focus_window = Function({ String, Number, Number }, {}), has_press_relative_pointer_positions = Boolean, has_popups_above_pinned_windows = Boolean, animates_gap_changes = Boolean }
 
 return {}

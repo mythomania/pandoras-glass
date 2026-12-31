@@ -112,7 +112,7 @@ function kinds.Computer(watcher)
 				return call
 			end)(told)
 		end or nil,
-			follow = own_follow and call_observer.observe_subscription(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
+			follow = own_follow and call_observer.wrap_subscription(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
 				local call = { does = "power_control.Computer.follow", on = on(), heard = heard } --: is(call, Computer_follow)
 				return call
 			end) or nil,

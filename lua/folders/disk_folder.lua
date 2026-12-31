@@ -28,7 +28,7 @@ local disk_usage = require("disks.disk_usage")
 -- on_entry_found(path, status): Called for every entry that is listed or found.
 -- is_low_priority: For work in the background.
 -- watch(path, callback): Returns a function that stops watching, or nil and an error message. If it's nil, subscribe_to_changes isn't supported.
---: DiskFoldersOptions = { on_entry_found = Optional(Function({ String, file_system.Status }, {})), is_low_priority = Optional(Boolean), start = worker_process.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), watch = Optional(Function({ String, file_system.FileSystemEventCallback }, { Optional(Function({}, {})), Optional(String) })) }
+--: DiskFoldersOptions = { on_entry_found = Optional(Function({ String, file_system.Status }, {})), is_low_priority = Optional(Boolean), start_worker_process = worker_process.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), watch_folder = Optional(Function({ String, file_system.FileSystemEventCallback }, { Optional(Function({}, {})), Optional(String) })) }
 --: local Operation = results.Operation
 -- The entries of a folder with little data for each, for long lists. The maps have no value where something doesn't apply.
 -- changed_at_unix_seconds_by_index: Only for files and folders.
@@ -60,15 +60,15 @@ local NONE = process_protocol.NONE
 --   fails or is canceled, this remains. Reports the number of copied files, or the bytes for a single file.
 -- is_move: Moves between file systems, which move_to can't do. Removes the originals once everything was copied, and otherwise the copy
 --   (files.disk_worker_tasks).
--- move_all(source_folder_path, destination_folder_path, requests, callback): Moves the entries in this order and stops at the first
+-- move_entries(source_folder_path, destination_folder_path, requests, callback): Moves the entries in this order and stops at the first
 --   failure. Calls back with the new names and version tags of the moved ones, and with an error message or "".
 -- read_compact_listing, read_folder_summary: Call back with nil and an error message if they fail.
 -- measure_disk_usage(path, min_share, max_depth, callback): Measures as disks.disk_usage does, but in the process for disk access. Calls
 --   back repeatedly until State.is_finished. Returns a function that stops it.
 --: DiskFolders = {
 --:   get_folder = Function({ String }, { folders.Folder }),
---:   copy = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)), Optional(Boolean) }, { Optional(results.Operation) }),
---:   move_all = Function({ String, String, List(folders.EntryMoveRequest), Function({ List(folders.MovedEntry), String }, {}) }, {}),
+--:   copy_entry = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)), Optional(Boolean) }, { Optional(results.Operation) }),
+--:   move_entries = Function({ String, String, List(folders.EntryMoveRequest), Function({ List(folders.MovedEntry), String }, {}) }, {}),
 --:   read_compact_listing = Function({ String, Function({ Optional(CompactListing), String }, {}) }, {}),
 --:   read_folder_summary = Function({ String, Number, Function({ Optional(FolderSummary), String }, {}) }, {}),
 --:   measure_disk_usage = Function({ String, Number, Number, Function({ disk_usage.State }, {}) }, { Function({}, {}) }),
@@ -77,7 +77,7 @@ local NONE = process_protocol.NONE
 
 return function(options)
 	--: is(options, DiskFoldersOptions)
-	local acquire_disk_client, close_disks = disks({ start = options.start, schedule = options.schedule, now_ms = options.now_ms, is_low = options.is_low_priority })
+	local acquire_disk_client, close_disks = disks({ start = options.start_worker_process, schedule = options.schedule, now_ms = options.now_ms, is_low = options.is_low_priority })
 	local event_loop = { now_ms = options.now_ms, schedule = options.schedule } --: is(event_loop, results.EventLoop)
 	-- Contains all returned folders, so that entries can be moved into them.
 	local references_by_folder = weak_map() --: is(references_by_folder, Map(folders.Folder, FolderReference))
@@ -101,7 +101,7 @@ return function(options)
 		--: is(status, Status)
 		--: returns(String)
 		local item_tag = ("%s %.0f %.0f %s"):format(status.file_type, status.device, status.number, status.born)
-		return status.file_type == "file" and ("%s %.0f %.0f.%09.0f"):format(item_tag, status.size, status.mtime, status.mtime_ns) or item_tag
+		return status.file_type == "file" and ("%s %.0f %.0f.%09.0f"):format(item_tag, status.size, status.mtime, status.mtime_nsec) or item_tag
 	end
 
 	local function create_root_folder(disk, root_path)
@@ -178,7 +178,7 @@ return function(options)
 						content_parts[#content_parts + 1], read_byte_count, last_status = chunk, read_byte_count + #chunk, current_status
 						local error_message = files.problem_of_size(read_byte_count)
 						if error_message then return finish(results.failed(error_message)) end
-						operation_sequence.report_progress({ completed_count = read_byte_count, total = requested_byte_count or current_status and current_status.size - start_offset or nil, unit = "bytes" })
+						operation_sequence.report_progress({ completed_count = read_byte_count, total_count = requested_byte_count or current_status and current_status.size - start_offset or nil, unit = "bytes" })
 						if #chunk < chunk_size then return finish(results.success(table.concat(content_parts))) end
 						read_next_chunk()
 					end)
@@ -333,7 +333,7 @@ return function(options)
 				return M.file(path, name, new_status, latest_status)
 			end
 			local known_file = { path = path, identity = identities.get_identity(path), status = status } --: is(known_file, KnownFile)
-			local file = { is_same_as = function(other_file) return is_same_file(known_file, known_files_by_file[other_file]) end, size_bytes = status.size, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, version = disk_worker_tasks.version_of(status), is_program = status.rights % 128 >= 64,
+			local file = { is_same_as = function(other_file) return is_same_file(known_file, known_files_by_file[other_file]) end, size_bytes = status.size, changed_at_unix_seconds = status.mtime + status.mtime_nsec / 1e9, version = disk_worker_tasks.version_of(status), is_program = status.rights % 128 >= 64,
 				unpacks_before_bytes = nil, data_losses_on_change = {},
 				read = function(callback) return read(path, nil, 0, nil, callback) end,
 				read_part = function(range, callback) return read(path, status, range.from_byte, range.count_bytes, callback) end,
@@ -430,7 +430,7 @@ return function(options)
 			--: is(status, Status)
 			--: returns(folders.Subfolder)
 			local known_folder = { identity = identities.get_identity(path), status = status } --: is(known_folder, KnownFolder)
-			local subfolder = folders.subfolder_from_folder(name, M.folder({ discriminator = "listed", path = path, status = status }), { is_hidden = status.is_hidden, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, entity_tag = entity_tag_from_status(status), is_same_as = function(other_subfolder)
+			local subfolder = folders.subfolder_from_folder(name, M.folder({ discriminator = "listed", path = path, status = status }), { is_hidden = status.is_hidden, changed_at_unix_seconds = status.mtime + status.mtime_nsec / 1e9, entity_tag = entity_tag_from_status(status), is_same_as = function(other_subfolder)
 				local other_known_folder = known_folders_by_subfolder[other_subfolder]
 				return other_known_folder ~= nil and other_known_folder.identity == known_folder.identity and disk_worker_tasks.is_same(other_known_folder.status, status)
 			end, has_same_path = function(other_subfolder)
@@ -462,10 +462,10 @@ return function(options)
 		local function create_change_subscriber(folder_reference)
 			--: is(folder_reference, FolderReference)
 			--: returns(Optional(Function({ results.EventListener(String) }, { Operation })))
-			local path, watch = folder_reference.path, options.watch
+			local path, watch = folder_reference.path, options.watch_folder
 			if not watch then return nil end
 			return function(listener)
-				local steady_listener, stop_watching, is_canceled, is_first_start = results.create_deduplicating_listener(listener), nil, false, true
+				local steady_listener, stop_watching, is_canceled, is_first_start = results.create_order_enforcing_listener(listener), nil, false, true
 				--: is(stop_watching, Optional(Function({}, {})))
 				local function start_watching()
 					--: returns()
@@ -594,7 +594,7 @@ return function(options)
 				end)
 			end
 			local folder = {
-				find_one = function(name, callback)
+				find_entry_by_name = function(name, callback)
 					if folders.find_name_error(name) then return results.deliver_later(event_loop, callback, results.success(nil)) end
 					return run_read_only(function(finish)
 						run_task("find_one", { folder_path, folder_status, name }, false, finish, function(values) finish(results.success(entry_from_value(values[1] or NONE))) end)
@@ -622,11 +622,11 @@ return function(options)
 									if not name then name = page_value continue end
 									entries[#entries + 1], name = create_entry(name, disk_worker_tasks.from_text(page_value)), nil
 									if index < #page_values and #entries % 32 == 0 and event_loop.now_ms() >= turn_end_ms then
-										return results.list_page_result(entries, function(page_callback) return results.deliver_later(event_loop, page_callback, create_page(packed_text_index, index + 1, page_values)) end)
+										return results.success_with_list_page(entries, function(page_callback) return results.deliver_later(event_loop, page_callback, create_page(packed_text_index, index + 1, page_values)) end)
 									end
 								end
-								if packed_text_index >= #packed_texts then return results.list_page_result(entries, nil) end
-								return results.list_page_result(entries, function(page_callback) return results.deliver_later(event_loop, page_callback, create_page(packed_text_index + 1, 1, nil)) end)
+								if packed_text_index >= #packed_texts then return results.success_with_list_page(entries, nil) end
+								return results.success_with_list_page(entries, function(page_callback) return results.deliver_later(event_loop, page_callback, create_page(packed_text_index + 1, 1, nil)) end)
 							end
 							finish(create_page(1, 1, nil))
 						end)
@@ -716,7 +716,7 @@ return function(options)
 					if not values then return finish_with_error(copy_error_message) end
 					local copied_file_count, copied_bytes, lost_items, data_losses = values[2], values[3], values[5], {} --: is(data_losses, List(results.DataLoss))
 					if type(copied_file_count) == "number" and type(copied_bytes) == "number" then
-						operation_sequence.report_progress(entry.discriminator == "file" and { completed_count = copied_bytes, total = copied_status.size, unit = "bytes" } or { completed_count = copied_file_count, total = nil, unit = "files" })
+						operation_sequence.report_progress(entry.discriminator == "file" and { completed_count = copied_bytes, total_count = copied_status.size, unit = "bytes" } or { completed_count = copied_file_count, total_count = nil, unit = "files" })
 					end
 					if values[1] ~= true then
 						is_past_cancellation = values[4] == true
@@ -797,7 +797,7 @@ return function(options)
 		end
 	end
 
-	local disk_folders = { copy = copy, measure_disk_usage = measure_disk_usage, get_folder = function(path)
+	local disk_folders = { copy_entry = copy, measure_disk_usage = measure_disk_usage, get_folder = function(path)
 		--: is(path, String)
 		return create_root_folder(acquire_disk_client(), path)
 	end, read_compact_listing = function(path, callback)
@@ -808,7 +808,7 @@ return function(options)
 		--: is(path, String); is(max_names, Number); is(callback, Function({ Optional(FolderSummary), String }, {}))
 		local compact_readers = compact_readers_by_folder[create_root_folder(acquire_disk_client(), path)]
 		if compact_readers then compact_readers.summarize(max_names, callback) end
-	end, move_all = function(source_folder_path, destination_folder_path, move_requests, callback)
+	end, move_entries = function(source_folder_path, destination_folder_path, move_requests, callback)
 		--: is(source_folder_path, String); is(destination_folder_path, String); is(move_requests, List(folders.EntryMoveRequest)); is(callback, Function({ List(folders.MovedEntry), String }, {}))
 		local request_values = {} --: is(request_values, List(Value))
 		for _, move_request in ipairs(move_requests) do request_values[#request_values + 1], request_values[#request_values + 2], request_values[#request_values + 3] = move_request.name, move_request.version_tag, move_request.destination_name end

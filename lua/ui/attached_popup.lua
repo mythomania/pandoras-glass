@@ -153,7 +153,7 @@ function Near:event(e)
 	elseif e.discriminator == "pointer_button" then
 		if told(e.is_pressed and "press" or "release", e.x, e.y) then return true end
 		local x, y, name = e.x / popup.scale, e.y / popup.scale, BUTTONS[e.button]
-		local how = { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time } --: is(how, inputs.How)
+		local how = { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time_ms } --: is(how, inputs.How)
 		if name and e.is_pressed then input:down(x, y, name, how) elseif name then input:up(x, y, name) end
 	elseif e.discriminator == "scroll" then
 		input:wheel(e.x / popup.scale, e.y / popup.scale, e.steps_y and e.steps_y * STEP or e.dy / popup.scale, e.steps_x and e.steps_x * STEP or e.dx / popup.scale)

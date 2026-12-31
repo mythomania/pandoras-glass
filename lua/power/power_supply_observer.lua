@@ -66,7 +66,7 @@ function kinds.PowerSupply(watcher)
 				local call = { does = "power_supply.PowerSupply.find_state", on = on(), result = result } --: is(call, PowerSupply_find_state)
 				return call
 			end),
-			follow = own_follow and call_observer.observe_subscription(own_follow, kinds.PowerState(watcher), watcher.began, function(heard)
+			follow = own_follow and call_observer.wrap_subscription(own_follow, kinds.PowerState(watcher), watcher.began, function(heard)
 				local call = { does = "power_supply.PowerSupply.follow", on = on(), heard = heard } --: is(call, PowerSupply_follow)
 				return call
 			end) or nil,

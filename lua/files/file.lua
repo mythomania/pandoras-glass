@@ -86,7 +86,7 @@ function M.write_whole(begin, content, piece_bytes, told)
 			steps.set_current_operation(writing.write(content:sub(at + 1, at + piece_bytes), function(result)
 				if result.discriminator ~= "done" then return writing.cancel(function() told(result) end) end
 				at = math.min(at + piece_bytes, #content)
-				steps.report_progress({ completed_count = at, total = #content, unit = "bytes" })
+				steps.report_progress({ completed_count = at, total_count = #content, unit = "bytes" })
 				go_on()
 			end))
 		end
@@ -115,7 +115,7 @@ function M.read_in_pieces(file, piece_bytes, take, told)
 			steps.set_current_operation(take(piece, function(taken)
 				if taken.discriminator ~= "done" then return told(taken) end
 				at = at + #piece
-				steps.report_progress({ completed_count = at, total = size, unit = "bytes" })
+				steps.report_progress({ completed_count = at, total_count = size, unit = "bytes" })
 				if size and at >= size then return told(results.success_without_value) end
 				go_on()
 			end))
@@ -140,7 +140,7 @@ function M.read_whole(file, told)
 			count = count + #piece
 			local why = M.problem_of_size(count)
 			if why then return told(results.failed(why)) end
-			steps.report_progress({ completed_count = count, total = file.size_bytes, unit = "bytes" })
+			steps.report_progress({ completed_count = count, total_count = file.size_bytes, unit = "bytes" })
 			if #piece < M.PIECE then return told(results.success(table.concat(pieces))) end
 			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			go_on()

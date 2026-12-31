@@ -24,7 +24,7 @@ local stores = require("object_store.store")
 
 --: Options = {
 --:   files = on_disk.Files,
---:   random = Function({ Number }, { String }),
+--:   random_bytes = Function({ Number }, { String }),
 --:   open_database = Optional(Function({ String }, { sqlite.DatabaseClient })),
 --:   cache = Optional(String),
 --:   home = String,
@@ -54,7 +54,7 @@ local function is_same(one, other)
 	--: is(one, Optional(path.Stat)); is(other, Optional(path.Stat))
 	--: returns(Boolean)
 	if not one or not other then return one == other end
-	return one.size == other.size and one.mtime == other.mtime and one.mtime_ns == other.mtime_ns
+	return one.size == other.size and one.mtime == other.mtime and one.mtime_nsec == other.mtime_nsec
 end
 
 return function(o)
@@ -124,7 +124,7 @@ return function(o)
 		if not own or not open then return results.deliver_later(tools, told, results.failed("there is no folder for a copy")) end
 		local bytes, log, why = bytes_of(profile.reads)
 		if not bytes then return results.deliver_later(tools, told, results.failed(why or "it can't be read")) end
-		local folder = own .. "/bookmark import " .. o.random(8):gsub(".", function(one)
+		local folder = own .. "/bookmark import " .. o.random_bytes(8):gsub(".", function(one)
 			--: is(one, String)
 			return ("%02x"):format(one:byte() or 0)
 		end)

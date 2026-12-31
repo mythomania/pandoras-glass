@@ -10,10 +10,10 @@ local streams = require("net.streams")
 return function(sys)
 	--: is(sys, worker_processes.WorkerContext)
 	local read, is_gone = apart_values.reader(), false
-	local work, go_on = disk_work.work(sys.files, sys.memory, sys.random, sys.now_ms)
+	local work, go_on = disk_work.work(sys.files, sys.memory, sys.random_bytes, sys.now_ms)
 	local link = nil
 	--: is(link, Optional(streams.Link))
-	link = streams.link(sys.parent, { on_data = function(data)
+	link = streams.link(sys.parent_stream, { on_data = function(data)
 		local messages, own = read(data), link
 		if not messages or not own then
 			is_gone = true

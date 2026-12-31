@@ -80,8 +80,8 @@ function M.ask(options, body, understand, told)
 		if #pieces == 0 and trouble then return own(trouble) end
 		local some = pieces --: is(some, List(model.Piece))
 		pieces = {}
-		if is_done then return own(results.list_page_result(some, nil)) end
-		own(results.list_page_result(some, function(told_more)
+		if is_done then return own(results.success_with_list_page(some, nil)) end
+		own(results.success_with_list_page(some, function(told_more)
 			waiting = told_more
 			tools.schedule(tell, tools.now_ms())
 			return { cancel = function()

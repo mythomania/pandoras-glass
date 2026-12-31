@@ -144,7 +144,7 @@ function M.fetch(o, told)
 		local function unpack_()
 			--: returns()
 			if hash.hex_from_bytes(sum.finish()) ~= build.sha256 then return told(results.failed("The PDFium download has the wrong checksum.")) end
-			local decoder = create_inflate(o.dependencies.memory).decoder()
+			local decoder = create_inflate(o.dependencies.memory).create_decoder()
 			local take = untar(function(path) return path == build.member or path:find("^licenses/[%w_.-]+$") ~= nil or path == "LICENSE" end, function(path, one)
 				if path == build.member then found = M.shortened(build, one) else texts[#texts + 1] = { path = path == "LICENSE" and "licenses/pdfium-binaries.txt" or path, content = one } end
 			end)

@@ -276,7 +276,7 @@ local function new_text(language, reading, block, place, change, losses)
 				edits[#edits + 1] = { part_index = at.part, source_start_byte = at.source_start_byte, source_end_byte = at.inner_from, text = "" }
 				edits[#edits + 1] = { part_index = at.part, source_start_byte = at.inner_to, source_end_byte = at.source_end_byte, text = "" }
 			end
-			if text ~= "" then losses[#losses + 1] = { lost_item_description = mark.discriminator == "look" and "that something is " .. mark.text_style or "the " .. mark.discriminator, content = block.text:sub(mark.from_byte + 1, mark.to_byte), reason = "the new text looks like the first letter that it replaced" } end
+			if text ~= "" then losses[#losses + 1] = { lost_item_description = mark.discriminator == "look" and "that something is " .. mark.text_style or "the " .. mark.discriminator, identifying_content = block.text:sub(mark.from_byte + 1, mark.to_byte), reason = "the new text looks like the first letter that it replaced" } end
 		end
 	end
 	return edits, nil

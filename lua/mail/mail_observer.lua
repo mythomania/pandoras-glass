@@ -313,13 +313,13 @@ function kinds.Draft(watcher)
 		local kept = {} --: is(kept, List(mail.Draft))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			read = call_observer.wrap_async_function(own_read, call_observer.create_data_losses_wrapper(kinds.NewMail(watcher)), watcher.began, function(result)
+			read = call_observer.wrap_async_function(own_read, call_observer.create_with_data_losses_wrapper(kinds.NewMail(watcher)), watcher.began, function(result)
 				local call = { does = "mail.Draft.read", on = on(), result = result } --: is(call, Draft_read)
 				return call
 			end),
 			replace = own_replace and function(given, told)
 			local given_noted = kinds.NewMail(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_replace(kinds.NewMail(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(kinds.Mail(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_replace(kinds.NewMail(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.Mail(watcher)), watcher.began, function(result)
 				local call = { does = "mail.Draft.replace", on = on(), given = given_noted, result = result } --: is(call, Draft_replace)
 				return call
 			end)(told)
@@ -415,7 +415,7 @@ function kinds.Mailbox(watcher)
 				return call
 			end)(told)
 		end,
-			follow_new_mails = call_observer.observe_subscription(own_follow_new_mails, kinds.Mail(watcher), watcher.began, function(heard)
+			follow_new_mails = call_observer.wrap_subscription(own_follow_new_mails, kinds.Mail(watcher), watcher.began, function(heard)
 				local call = { does = "mail.Mailbox.follow_new_mails", on = on(), heard = heard } --: is(call, Mailbox_follow_new_mails)
 				return call
 			end),
@@ -748,9 +748,9 @@ function M.to_text(call)
 	elseif call.does == "mail.Mail.remove_for_good" then
 		return texts.Mail(call.on) .. ": remove_for_good()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "mail.Draft.read" then
-		return texts.Draft(call.on) .. ": read()" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(texts.NewMail))(call.result)
+		return texts.Draft(call.on) .. ": read()" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.NewMail))(call.result)
 	elseif call.does == "mail.Draft.replace" then
-		return texts.Draft(call.on) .. ": replace(" .. texts.NewMail(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(texts.Mail))(call.result)
+		return texts.Draft(call.on) .. ": replace(" .. texts.NewMail(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.Mail))(call.result)
 	elseif call.does == "mail.Mailbox.list_mails" then
 		return texts.Mailbox(call.on) .. ": list_mails(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Mail))(call.result)
 	elseif call.does == "mail.Mailbox.find_one" then

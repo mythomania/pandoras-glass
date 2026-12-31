@@ -10,7 +10,7 @@ local own_types = {
 			{ name = "description", data_type = { discriminator = "text", sensitivity = "content" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["repositories.repository.FileThen"] = { discriminator = "record",
 		fields = {
 			{ name = "path", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -19,7 +19,7 @@ local own_types = {
 			{ name = "read", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "text", sensitivity = "content" }, is_optional = false },
 			{ name = "list_lines", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "list", element_type = { discriminator = "type", name = "repositories.repository.Line" } }, is_optional = true },
 		},
-		key = "path", extended_type_names = {  } },
+		key_field_name = "path", extended_type_names = {  } },
 	["repositories.repository.Change"] = { discriminator = "record",
 		fields = {
 			{ name = "path", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -27,7 +27,7 @@ local own_types = {
 			{ name = "after", data_type = { discriminator = "optional", value_type = { discriminator = "type", name = "repositories.repository.FileThen" } } },
 		},
 		functions = {},
-		key = "path", extended_type_names = {  } },
+		key_field_name = "path", extended_type_names = {  } },
 	["repositories.repository.Version"] = { discriminator = "record",
 		fields = {
 			{ name = "key", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -41,7 +41,7 @@ local own_types = {
 			{ name = "list_changes_since", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "repositories.repository.Version" }, result_type = { discriminator = "list", element_type = { discriminator = "type", name = "repositories.repository.Change" } }, is_optional = false },
 			{ name = "add_name", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "text", sensitivity = "nothing private" }, result_type = { discriminator = "nothing" }, is_optional = true },
 		},
-		key = "key", extended_type_names = {  } },
+		key_field_name = "key", extended_type_names = {  } },
 	["repositories.repository.NamedVersion"] = { discriminator = "record",
 		fields = {
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -50,28 +50,28 @@ local own_types = {
 		functions = {
 			{ name = "remove", side_effects = "can repeat", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "nothing" }, is_optional = false },
 		},
-		key = "name", extended_type_names = {  } },
+		key_field_name = "name", extended_type_names = {  } },
 	["repositories.repository.SomeToSave"] = { discriminator = "record",
 		fields = {
 			{ name = "description", data_type = { discriminator = "text", sensitivity = "content" } },
 			{ name = "changes", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "repositories.repository.Change" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["repositories.repository.PartToSave"] = { discriminator = "record",
 		fields = {
 			{ name = "change", data_type = { discriminator = "type", name = "repositories.repository.Change" } },
 			{ name = "content", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "content" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["repositories.repository.PartsToSave"] = { discriminator = "record",
 		fields = {
 			{ name = "description", data_type = { discriminator = "text", sensitivity = "content" } },
 			{ name = "parts", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "repositories.repository.PartToSave" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["repositories.repository.Conflict"] = { discriminator = "record",
 		fields = {
 			{ name = "path", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -83,7 +83,7 @@ local own_types = {
 			{ name = "settle", side_effects = "can repeat", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "text", sensitivity = "content" }, result_type = { discriminator = "nothing" }, is_optional = false },
 			{ name = "settle_by_removing", side_effects = "can repeat", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "nothing" }, is_optional = false },
 		},
-		key = "path", extended_type_names = {  } },
+		key_field_name = "path", extended_type_names = {  } },
 	["repositories.repository.Conflicted"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "conflicted" } },
@@ -93,20 +93,20 @@ local own_types = {
 			{ name = "finish", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "text", sensitivity = "content" }, result_type = { discriminator = "type", name = "repositories.repository.Version" }, is_optional = false },
 			{ name = "give_up", side_effects = "changes", can_destroy_data = true, response_type = "called", parameter_type = nil, result_type = { discriminator = "nothing" }, is_optional = true },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["repositories.repository.MergedVersion"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "merged" } },
 			{ name = "version", data_type = { discriminator = "type", name = "repositories.repository.Version" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["repositories.repository.NothingNew"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "nothing new" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["repositories.repository.Merged"] = { discriminator = "cases", discriminator_field = "discriminator", case_names = { "repositories.repository.MergedVersion", "repositories.repository.NothingNew", "repositories.repository.Conflicted" } },
 	["repositories.repository.Branch"] = { discriminator = "record",
 		fields = {
@@ -119,20 +119,20 @@ local own_types = {
 			{ name = "switch_to", side_effects = "can repeat", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "nothing" }, is_optional = true },
 			{ name = "remove", side_effects = "can repeat", can_destroy_data = true, response_type = "called", parameter_type = nil, result_type = { discriminator = "nothing" }, is_optional = true },
 		},
-		key = "name", extended_type_names = {  } },
+		key_field_name = "name", extended_type_names = {  } },
 	["repositories.repository.Branches"] = { discriminator = "record",
 		fields = {},
 		functions = {
 			{ name = "list", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "list", element_type = { discriminator = "type", name = "repositories.repository.Branch" } }, is_optional = false },
 			{ name = "add", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "text", sensitivity = "nothing private" }, result_type = { discriminator = "type", name = "repositories.repository.Branch" }, is_optional = false },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["repositories.repository.GotAll"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "done" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["repositories.repository.NeedsLogin"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "needs login" } },
@@ -141,7 +141,7 @@ local own_types = {
 		functions = {
 			{ name = "go_on", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "login" }, result_type = { discriminator = "type", name = "repositories.repository.Got" }, is_optional = false },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["repositories.repository.Got"] = { discriminator = "cases", discriminator_field = "discriminator", case_names = { "repositories.repository.GotAll", "repositories.repository.NeedsLogin" } },
 	["repositories.repository.Source"] = { discriminator = "record",
 		fields = {
@@ -153,21 +153,21 @@ local own_types = {
 			{ name = "send_versions", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "type", name = "repositories.repository.Got" }, is_optional = false },
 			{ name = "remove", side_effects = "can repeat", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "nothing" }, is_optional = true },
 		},
-		key = "name", extended_type_names = {  } },
+		key_field_name = "name", extended_type_names = {  } },
 	["repositories.repository.NewSource"] = { discriminator = "record",
 		fields = {
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 			{ name = "address", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["repositories.repository.Sources"] = { discriminator = "record",
 		fields = {},
 		functions = {
 			{ name = "list", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "list", element_type = { discriminator = "type", name = "repositories.repository.Source" } }, is_optional = false },
 			{ name = "add", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "repositories.repository.NewSource" }, result_type = { discriminator = "type", name = "repositories.repository.Source" }, is_optional = true },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["repositories.repository.Repository"] = { discriminator = "record",
 		fields = {
 			{ name = "is_seen_by_others", data_type = { discriminator = "yes or no" } },
@@ -185,7 +185,7 @@ local own_types = {
 			{ name = "undo_last", side_effects = "changes", can_destroy_data = true, response_type = "called", parameter_type = nil, result_type = { discriminator = "nothing" }, is_optional = true },
 			{ name = "list_names", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "list", element_type = { discriminator = "type", name = "repositories.repository.NamedVersion" } }, is_optional = true },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 } --: is(own_types, type_descriptions.TypeDescriptions)
 
 return type_descriptions.merge(own_types, {  })

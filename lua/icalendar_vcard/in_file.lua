@@ -1,6 +1,6 @@
 -- Cards in one file, all together, as programs export them and as calendars are published on the web.
 --
---   in_file.of({ folder, name, kind, unix_time }) -> card.Cards. The file is made when the first card is added. kind: "calendar" or "contacts"
+--   in_file.of({ folder, name, kind, now_unix_seconds }) -> card.Cards. The file is made when the first card is added. kind: "calendar" or "contacts"
 --   in_file.only_read(read, kind) -> card.Cards that can't be changed. read(told): the text of all
 --
 -- What is changed is the lines of that card alone: all others stay byte for byte. If the file isn't such a one, or ends too early, nothing in it is told or changed.
@@ -16,7 +16,7 @@ local M = {}
 --: local Card = card.Card
 --: local Running = results.Operation
 --: Kind = OneOf("calendar", "contacts")
---: Options = { folder = folders.Folder, name = String, kind = Kind, unix_time = Function({}, { Number }) }
+--: Options = { folder = folders.Folder, name = String, kind = Kind, now_unix_seconds = Function({}, { Number }) }
 -- before: the lines that are in no block, such as "VERSION:2.0" of a calendar, with what begins and ends it.
 --: Block = { name = String, uid = String, text = String }
 --: Whole = { head = String, blocks = List(Block), foot = String }
@@ -201,10 +201,10 @@ function M.of(options)
 	local compare = own.list_changes
 	own.list_changes = function(known, told)
 		local steps = results.create_operation_sequence()
-		steps.set_current_operation(options.folder.find_one(options.name, function(found)
+		steps.set_current_operation(options.folder.find_entry_by_name(options.name, function(found)
 			if found.discriminator ~= "done" then return told(found) end
 			local placed = found.value
-			local token = placed and placed.discriminator == "file" and changes.stamp_from_file(placed.file, options.unix_time()) or ""
+			local token = placed and placed.discriminator == "file" and changes.stamp_from_file(placed.file, options.now_unix_seconds()) or ""
 			if token ~= "" and token == known.token then
 				local none = changes.create_empty_change_set(false) --: is(none, changes.ChangeSet(Card))
 				none.token = token

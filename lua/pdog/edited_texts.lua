@@ -1,6 +1,6 @@
 -- Keeps the edited texts of each thing, including unsaved changes and undo steps, so that they're restored when the thing is opened again, even after its window was closed. The things' own files are only changed by "Save".
 --
---   written.new({ journal, saved, unix_time, now_ms, wake, changed, trouble }) -> Written_
+--   written.new({ journal, saved, now_unix_seconds, now_ms, wake, changed, trouble }) -> Written_
 --     saved: an earlier out(), or nil. changed(): out() has changed. trouble(why): writing failed
 --     In all functions, key is the location of the thing. Things that weren't opened for DAYS are forgotten, unless they have unsaved changes
 --     texts(key) -> its texts, by field, with their undo steps
@@ -35,7 +35,7 @@ local M = {}
 --: Fresh = { before = Optional(Number) }
 -- A text that was edited since the program started. waiting: the part of its last step that isn't written yet. since: when that began.
 --: Live = { key = String, name = String, number = Optional(Number), waiting = Optional(OneOf(journals.New, journals.More)), since = Number }
---: Options = { journal = journals.Journal, saved = Optional(Json), unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), changed = Function({}, {}), trouble = Function({ String }, {}) }
+--: Options = { journal = journals.Journal, saved = Optional(Json), now_unix_seconds = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), changed = Function({}, {}), trouble = Function({ String }, {}) }
 --: Written_ = { stands = Function({ String, Json, Boolean }, {}), took = Function({ String }, {}), left = Function({ String, Json, Boolean, Boolean }, {}), forget = Function({ Function({ String }, { Boolean }) }, {}), unsaved = Function({}, { List(String) }), is_unsaved = Function({ String }, { Boolean }), texts = Function({ String }, { Map(String, fields.SavedFieldState) }), heard = Function({ String, String, String, edits.Edit, fields.Field }, {}), adopt = Function({ String, String, fields.SavedFieldState }, {}), before = Function({ String }, { Optional(Json) }), closed = Function({ String, Json, Boolean, Boolean }, {}), settle = Function({}, {}), moved = Function({ Function({ String }, { Optional(String) }) }, {}), out = Function({}, { Json }) }
 
 local DAYS = 60
@@ -61,7 +61,7 @@ function M.new(o)
 	local function entry_of(key)
 		--: is(key, String)
 		--: returns(Entry)
-		local one = all[key] or { texts = {}, how = nil, more = {}, is_unsaved = false, seen = o.unix_time() }
+		local one = all[key] or { texts = {}, how = nil, more = {}, is_unsaved = false, seen = o.now_unix_seconds() }
 		--: is(one, Entry)
 		all[key] = one
 		return one
@@ -91,7 +91,7 @@ function M.new(o)
 		end
 	end
 	for key, one in pairs(all) do
-		if not one.is_unsaved and one.seen < o.unix_time() - DAYS * 86400 then
+		if not one.is_unsaved and one.seen < o.now_unix_seconds() - DAYS * 86400 then
 			for _, number in pairs(one.texts) do journal:forget(number) end
 			all[key] = nil
 		end
@@ -231,14 +231,14 @@ function M.new(o)
 		end end
 		if not is_wanted and not all[key] then return end
 		local entry = entry_of(key)
-		entry.how, entry.is_unsaved, entry.seen = how, is_unsaved, o.unix_time()
+		entry.how, entry.is_unsaved, entry.seen = how, is_unsaved, o.now_unix_seconds()
 		o.changed()
 	end
 	local out = {
 		texts = function(key)
 			local found, entry = {}, all[key] --: is(found, Map(String, fields.SavedFieldState))
 			if entry then
-				entry.seen = o.unix_time()
+				entry.seen = o.now_unix_seconds()
 				for name, number in pairs(entry.texts) do
 					finish(number)
 					local one = journal:text(number)
@@ -321,7 +321,7 @@ function M.new(o)
 		stands = function(key, how, is_unsaved)
 			if not is_unsaved and not all[key] then return end
 			local entry = entry_of(key)
-			entry.how, entry.is_unsaved, entry.seen = how, is_unsaved, o.unix_time()
+			entry.how, entry.is_unsaved, entry.seen = how, is_unsaved, o.now_unix_seconds()
 		end,
 		settle = function()
 			for _, one in pairs(live) do settle_one(one) end

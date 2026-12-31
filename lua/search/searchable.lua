@@ -8,7 +8,7 @@ local M = {}
 -- find_items(conditions, callback): Finds the items that match all conditions, in pages. The order depends on the source. The data losses
 --   are items that couldn't be examined, so it's unknown whether they match.
 --: function SearchableSource(T) return { find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(T)) }, { Operation })) } end
---: function NamedSource(T) return { name = String, findable = SearchableSource(T) } end
+--: function NamedSource(T) return { name = String, searchable_source = SearchableSource(T) } end
 --: function ItemFromSource(T) return { discriminator = "found", source_name = String, item = T } end
 -- The source failed and won't return more results.
 --: SourceError = { discriminator = "trouble", source_name = String, source_error_result = results.ErrorResult }
@@ -31,7 +31,7 @@ function M.check_conditions(steps, properties, unread, conditions, fail, continu
 	if not first_undecided_text then return continuation(is_match == true, nil) end
 	local undecided_text = first_undecided_text
 	steps.set_current_operation(undecided_text.read(function(result)
-		if result.discriminator == "failed" then return continuation(false, { lost_item_description = "the " .. undecided_text.name .. " of something", content = property.list_texts(properties, property.names.title)[1], reason = result.error_message }) end
+		if result.discriminator == "failed" then return continuation(false, { lost_item_description = "the " .. undecided_text.name .. " of something", identifying_content = property.list_texts(properties, property.names.title)[1], reason = result.error_message }) end
 		if result.discriminator ~= "done" then return fail(result) end
 		local known_properties, remaining_texts, text = {}, {}, result.value
 		--: is(known_properties, List(property.Property)); is(remaining_texts, List(property.UnreadText))
@@ -72,7 +72,7 @@ function M.create_searchable_from_requests(list_items, request_properties)
 					if item == nil then
 						-- Skips empty pages.
 						if #matching_items + #losses == 0 and list_more then return check_next_page(steps, list_more, page_callback) end
-						return page_callback(results.list_page_result(matching_items, list_more and function(more_callback)
+						return page_callback(results.success_with_list_page(matching_items, list_more and function(more_callback)
 							local later_steps = results.create_operation_sequence()
 							check_next_page(later_steps, list_more, more_callback)
 							return later_steps.operation
@@ -82,7 +82,7 @@ function M.create_searchable_from_requests(list_items, request_properties)
 						--: is(result, results.ErrorResult)
 						--: returns()
 						if result.discriminator ~= "failed" then return page_callback(result) end
-						losses[#losses + 1] = { lost_item_description = "an item's properties", content = nil, reason = result.error_message }
+						losses[#losses + 1] = { lost_item_description = "an item's properties", identifying_content = nil, reason = result.error_message }
 						return check_next_item()
 					end
 					return request_properties(steps, item, fail, function(properties, unread)
@@ -131,7 +131,7 @@ function M.map_results(findable, map_item)
 			local mapped_items, list_more = {}, result.value.list_more
 			--: is(mapped_items, List(U))
 			for i, item in ipairs(result.value.items) do mapped_items[i] = map_item(item) end
-			callback(results.list_page_result(mapped_items, list_more and function(more_callback) return list_more(create_page_callback(more_callback)) end or nil, result.value.data_losses))
+			callback(results.success_with_list_page(mapped_items, list_more and function(more_callback) return list_more(create_page_callback(more_callback)) end or nil, result.value.data_losses))
 		end
 	end
 	return { find_items = function(conditions, callback) return findable.find_items(conditions, create_page_callback(callback)) end }
@@ -169,7 +169,7 @@ function M.combine_sources(event_loop, sources)
 						waiting_results[#waiting_results + 1] = found_item
 					end
 					for _, loss in ipairs(result.value.data_losses) do
-						local data_loss = { lost_item_description = source.name .. ": " .. loss.lost_item_description, content = loss.content, reason = loss.reason, since_unix_seconds = loss.since_unix_seconds } --: is(data_loss, results.DataLoss)
+						local data_loss = { lost_item_description = source.name .. ": " .. loss.lost_item_description, identifying_content = loss.identifying_content, reason = loss.reason, changes_missing_since_unix_seconds = loss.changes_missing_since_unix_seconds } --: is(data_loss, results.DataLoss)
 						losses[#losses + 1] = data_loss
 					end
 					list_more_by_source[source_index] = result.value.list_more
@@ -204,10 +204,10 @@ function M.combine_sources(event_loop, sources)
 				schedule_notification()
 				return { cancel = stop }
 			end
-			page_callback(results.list_page_result(combined_results, not is_complete and list_more or nil, reported_losses))
+			page_callback(results.success_with_list_page(combined_results, not is_complete and list_more or nil, reported_losses))
 		end
 		schedule_notification = function() event_loop.schedule(notify_listener, event_loop.now_ms()) end
-		for i, source in ipairs(sources) do request_page(i, source, function(page_callback) return source.findable.find_items(conditions, page_callback) end) end
+		for i, source in ipairs(sources) do request_page(i, source, function(page_callback) return source.searchable_source.find_items(conditions, page_callback) end) end
 		if #sources == 0 then schedule_notification() end
 		return { cancel = stop }
 	end }

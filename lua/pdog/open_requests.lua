@@ -3,7 +3,7 @@
 --
 --   asked.files_in(args, tools) -> paths, problems: reads command line arguments: absolute or relative paths, or file:// addresses. problems: a message for each invalid one
 --     tools: written, kind: files.file_system's
---   asked.new({ files, directory, unix_time, random }) -> { put, put_given, put_action, take, has_ticket }; files: files.file_system's Files; random(n) -> n random bytes
+--   asked.new({ files, directory, now_unix_seconds, random }) -> { put, put_given, put_action, take, has_ticket }; files: files.file_system's Files; random(n) -> n random bytes
 --   put(paths, token) -> true, or nil and why. token: allows the new windows to come to the front (window.window's ask_to_show), or nil
 --   put_given(text, token): the same for something that was dropped on another program, as pdog.external_drop reads it
 --   asked.action_in(args) -> id, arguments, the other args: reads `do ID [ARGUMENTS]`
@@ -14,7 +14,7 @@
 --   asked.input_path(directory, ticket): where that input is handed over, in the same directory
 --   asked.EXIT: how `pdog do` ends, by what became of its action (docs/asking.md)
 --   asked.result_path(directory, ticket): where the result of an action is left for a caller that isn't connected, in the same directory
---   asked.forget_results(files, directory, unix_time): removes those that nobody has fetched for a day, as their caller was killed
+--   asked.forget_results(files, directory, now_unix_seconds): removes those that nobody has fetched for a day, as their caller was killed
 --   take(only) -> all requests since the last call, oldest first, and removes them. One that can't be removed isn't taken, as it would be again each time. only: an action's id: others stay
 --   has_ticket(ticket): whether an action with this ticket waits to be taken
 local on_disk = require("files.file_system")
@@ -23,7 +23,7 @@ local taking = require("data_transfer.received_data")
 -- given: the text that put_given got. Then there are no paths.
 --: Action = { id = String, args = String, ticket = Optional(String) }
 --: Asked = { paths = List(String), action = Optional(Action), given = Optional(String), token = Optional(String) }
---: Options = { files = on_disk.Files, directory = String, unix_time = Function({}, { Number }), random = Function({ Number }, { String }) }
+--: Options = { files = on_disk.Files, directory = String, now_unix_seconds = Function({}, { Number }), random_bytes = Function({ Number }, { String }) }
 --: Tools = { path_from_native_path = Function({ String }, { Optional(String) }), find_file_type = Function({ String }, { Optional(String) }) }
 --: Asking = { put_action = Function({ String, String, Optional(String), String }, { Optional(Boolean), Optional(String), Optional(String) }), put_given = Function({ String, Optional(String) }, { Optional(Boolean), Optional(String) }), put = Function({ List(String), Optional(String) }, { Optional(Boolean), Optional(String) }), take = Function({ Optional(String) }, { List(Asked) }), has_ticket = Function({ String }, { Boolean }) }
 
@@ -104,7 +104,7 @@ function M.new(o)
 		if not ok then return nil, why end
 		count = count + 1
 		-- The names sort by time.
-		local name = ("%s/%014d %03d %s"):format(directory, o.unix_time(), count, (o.random(8):gsub(".", function(c) return ("%02x"):format(c:byte() or 0) end)))
+		local name = ("%s/%014d %03d %s"):format(directory, o.now_unix_seconds(), count, (o.random_bytes(8):gsub(".", function(c) return ("%02x"):format(c:byte() or 0) end)))
 		ok, why = files.replace_file(name .. UNFINISHED, text)
 		if ok then ok, why = files.rename(name .. UNFINISHED, name .. ending) end
 		return ok, why, ok and name .. ending or nil

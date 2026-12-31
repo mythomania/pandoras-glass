@@ -44,7 +44,7 @@ local M = {}
 --: TaskChanged = { discriminator = "changed", task = Task }
 --: TaskRemoved = { discriminator = "removed", task = Task }
 --: TaskHappening = OneOf(TaskAdded, TaskChanged, TaskRemoved)
---: TaskList = { name = String, list_tasks = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Task))) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Task)) }, { Running })), add_task = Optional(Function({ NewTask, results.ResultCallback(Task) }, { Running })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(TaskHappening) }, { Running }))), remove_with_all_tasks = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
+--: TaskList = { name = String, list_tasks = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Task))) }, { Running })), find_one = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Task)) }, { Running })), add_task = Optional(Function({ NewTask, results.ResultCallback(Task) }, { Running })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(TaskHappening) }, { Running }))), remove_with_all_tasks = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
 --: TaskAccount = { list_task_lists = results.ReadOnly(Function({ results.ResultCallback(List(TaskList)) }, { Running })), add_task_list = Optional(Function({ String, results.ResultCallback(TaskList) }, { Running })) }
 
 -- What only has a title.
@@ -89,7 +89,7 @@ local function listing(list)
 			local all = {}
 			--: is(all, List(Task))
 			add_with_parts(all, listed.value.value)
-			told(results.list_page_result(all, nil, listed.value.data_losses))
+			told(results.success_with_list_page(all, nil, listed.value.data_losses))
 		end)
 	end
 end
@@ -114,7 +114,7 @@ function M.source(tools, list, unix_of)
 	--: is(follow, Optional(sources.SubscribeToChanges)); is(is_heard, Optional(Function({}, { Boolean })))
 	if known then return known end
 	if subscribe_to_changes then follow, is_heard = sources.create_change_subscription(subscribe_to_changes, function(happening) return happening.task.key end) end
-	return sources.create_source_from_list({ event_loop = tools, list_all_items = listing(list), get_key = function(task) return task.key end, find_one = list.find_one, properties_from_item = function(task) return M.properties_of(task, unix_of) end,
+	return sources.create_index_source_from_list({ event_loop = tools, list_all_items = listing(list), get_key = function(task) return task.key end, find_item_by_key = list.find_one, properties_from_item = function(task) return M.properties_of(task, unix_of) end,
 		subscribe_to_item_changes = follow, is_notified_immediately = is_heard, check_interval_ms = sources.DEFAULT_CHECK_INTERVAL_MS })
 end
 

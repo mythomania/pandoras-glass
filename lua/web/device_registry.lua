@@ -15,14 +15,14 @@ local MAX_USER_AGENT_BYTES = 400
 -- credentials_hash: The hash of the path and the key.
 -- granted_access: The access_to_grant of the invitation.
 -- is_connection_private: Whether nobody between the device and the computer can read what is sent.
---: Device = { id = String, connected_at_unix_seconds = Number, user_agent = String, credentials_hash = String, granted_access = Optional(String), is_connection_private = Optional(Boolean) }
+--: Device = { id = String, registered_at_unix_seconds = Number, user_agent = String, credentials_hash = String, granted_access = Optional(String), is_connection_private = Optional(Boolean) }
 --: DeviceInvitation = { valid_until_ms = Number, access_to_grant = Optional(String) }
 --: SavedDevices = List(Device)
 -- random(count): Returns random bytes that can't be predicted.
--- unix_time(): Returns seconds since 1970.
+-- now_unix_seconds(): Returns seconds since 1970.
 -- initial_devices: What on_devices_changed received last.
 -- on_devices_changed(devices): Called immediately with all devices when one was added or removed. Invitations aren't included.
---: DeviceRegistryOptions = { random = Function({ Number }, { String }), now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), initial_devices = Optional(SavedDevices), on_devices_changed = Optional(Function({ SavedDevices }, {})) }
+--: DeviceRegistryOptions = { random_bytes = Function({ Number }, { String }), now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), initial_devices = Optional(SavedDevices), on_devices_changed = Optional(Function({ SavedDevices }, {})) }
 
 local DeviceRegistry = {}
 DeviceRegistry.__index = DeviceRegistry
@@ -39,8 +39,8 @@ function M.new(options)
 	local devices, invitations_by_token_hash = {}, {}
 	--: is(devices, List(Device))
 	--: is(invitations_by_token_hash, Map(String, DeviceInvitation))
-	for index, device in ipairs(options.initial_devices or {}) do devices[index] = { id = device.id, connected_at_unix_seconds = device.connected_at_unix_seconds, user_agent = device.user_agent, credentials_hash = device.credentials_hash, granted_access = device.granted_access, is_connection_private = device.is_connection_private } end
-	return setmetatable({ devices = devices, invitations_by_token_hash = invitations_by_token_hash, on_devices_changed = options.on_devices_changed, random = options.random, now_ms = options.now_ms, unix_time = options.unix_time, changes = changes.new() }, DeviceRegistry)
+	for index, device in ipairs(options.initial_devices or {}) do devices[index] = { id = device.id, registered_at_unix_seconds = device.registered_at_unix_seconds, user_agent = device.user_agent, credentials_hash = device.credentials_hash, granted_access = device.granted_access, is_connection_private = device.is_connection_private } end
+	return setmetatable({ devices = devices, invitations_by_token_hash = invitations_by_token_hash, on_devices_changed = options.on_devices_changed, random = options.random_bytes, now_ms = options.now_ms, unix_time = options.now_unix_seconds, changes = changes.new() }, DeviceRegistry)
 end
 
 local function notify_devices_changed(self)
@@ -48,7 +48,7 @@ local function notify_devices_changed(self)
 	--: returns()
 	local devices = {}
 	--: is(devices, SavedDevices)
-	for index, device in ipairs(self.devices) do devices[index] = { id = device.id, connected_at_unix_seconds = device.connected_at_unix_seconds, user_agent = device.user_agent, credentials_hash = device.credentials_hash, granted_access = device.granted_access, is_connection_private = device.is_connection_private } end
+	for index, device in ipairs(self.devices) do devices[index] = { id = device.id, registered_at_unix_seconds = device.registered_at_unix_seconds, user_agent = device.user_agent, credentials_hash = device.credentials_hash, granted_access = device.granted_access, is_connection_private = device.is_connection_private } end
 	if self.on_devices_changed then self.on_devices_changed(devices) end
 	self.changes:record_change("list")
 end
@@ -68,7 +68,7 @@ function DeviceRegistry:create_invitation_token(access_to_grant)
 end
 
 -- Returns how long a token remains valid, or nil if it was used, has expired or is unknown.
-function DeviceRegistry:get_remaining_token_ms(token)
+function DeviceRegistry:find_remaining_token_ms(token)
 	--: is(token, String)
 	--: returns(Optional(Number))
 	self.changes:read("words")
@@ -90,7 +90,7 @@ function DeviceRegistry:register_device(token, user_agent, is_connection_private
 	if not invitation or invitation.valid_until_ms <= self.now_ms() then return nil end
 	local path, secret_key = hash.hex_from_bytes(self.random(16)), hash.hex_from_bytes(self.random(32))
 	if #user_agent > MAX_USER_AGENT_BYTES or not json.is_utf8(user_agent) then user_agent = "" end
-	local device = { id = hash.hex_from_bytes(self.random(8)), connected_at_unix_seconds = self.unix_time(), user_agent = user_agent, credentials_hash = hash_secret(path .. "/" .. secret_key), granted_access = invitation.access_to_grant, is_connection_private = is_connection_private == true }
+	local device = { id = hash.hex_from_bytes(self.random(8)), registered_at_unix_seconds = self.unix_time(), user_agent = user_agent, credentials_hash = hash_secret(path .. "/" .. secret_key), granted_access = invitation.access_to_grant, is_connection_private = is_connection_private == true }
 	--: is(device, Device)
 	self.devices[#self.devices + 1] = device
 	notify_devices_changed(self)
@@ -109,7 +109,7 @@ function DeviceRegistry:find_device_id(path, secret_key)
 	return nil
 end
 
-function DeviceRegistry:get_granted_access(device_id)
+function DeviceRegistry:find_granted_access(device_id)
 	--: is(device_id, String)
 	--: returns(Optional(String))
 	for _, device in ipairs(self.devices) do if device.id == device_id then return device.granted_access end end
@@ -123,13 +123,13 @@ function DeviceRegistry:is_connection_private(device_id)
 	return false
 end
 
---: DeviceInfo = { id = String, connected_since_unix_seconds = Number, reported_user_agent = String, granted_access = Optional(String), is_connection_private = Boolean }
+--: DeviceInfo = { id = String, registered_since_unix_seconds = Number, reported_user_agent = String, granted_access = Optional(String), is_connection_private = Boolean }
 -- Returns the devices, the one that was connected first at the start. Readers of `changes` are notified when the list changes.
 function DeviceRegistry:list_devices()
 	self.changes:read("list")
 	local devices = {}
 	--: is(devices, List(DeviceInfo))
-	for index, device in ipairs(self.devices) do devices[index] = { id = device.id, connected_since_unix_seconds = device.connected_at_unix_seconds, reported_user_agent = device.user_agent, granted_access = device.granted_access, is_connection_private = device.is_connection_private == true } end
+	for index, device in ipairs(self.devices) do devices[index] = { id = device.id, registered_since_unix_seconds = device.registered_at_unix_seconds, reported_user_agent = device.user_agent, granted_access = device.granted_access, is_connection_private = device.is_connection_private == true } end
 	return devices
 end
 

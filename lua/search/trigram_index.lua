@@ -8,9 +8,9 @@ local M = {}
 
 -- find(parts): Returns the items for which each part occurs in one of their texts, in the order they were added. Ignores case, as
 --   unicode.folding does. Parts of one or two bytes can't use the index: if there are only such parts, all texts are checked.
---: function TrigramIndex(T) return { add = Function({ T, List(String) }, {}), find = Function({ List(String) }, { List(T) }) } end
+--: function TrigramIndex(T) return { index_item = Function({ T, List(String) }, {}), find_items_containing_all = Function({ List(String) }, { List(T) }) } end
 
-function M.new()
+function M.create_trigram_index()
 	--: returns(TrigramIndex(T))
 	local items, texts_by_number, numbers_by_trigram = {}, {}, {}
 	--: is(items, List(T)); is(texts_by_number, List(List(String))); is(numbers_by_trigram, Map(String, List(Number)))
@@ -20,7 +20,7 @@ function M.new()
 		for _, text in ipairs(texts) do if text:find(part, 1, true) then return true end end
 		return false
 	end
-	return { add = function(item, texts)
+	return { index_item = function(item, texts)
 		--: is(item, T); is(texts, List(String))
 		local item_number, folded_texts, seen = #items + 1, {}, {}
 		--: is(folded_texts, List(String)); is(seen, Set(String))
@@ -36,7 +36,7 @@ function M.new()
 			end
 		end
 		items[item_number], texts_by_number[item_number] = item, folded_texts
-	end, find = function(parts)
+	end, find_items_containing_all = function(parts)
 		--: is(parts, List(String))
 		local folded_parts, rarest_item_numbers, found_items = {}, nil, {}
 		--: is(folded_parts, List(String)); is(rarest_item_numbers, Optional(List(Number))); is(found_items, List(T))

@@ -115,7 +115,7 @@ end
 local function in_address(path)
 	--: is(path, String)
 	--: returns(String)
-	return percent.encode_key(json.serialize_surrogateescape(path):sub(2, -2))
+	return percent.encode_resource_address_part(json.serialize_surrogateescape(path):sub(2, -2))
 end
 
 function M.steps_at(text, places)

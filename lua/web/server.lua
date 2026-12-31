@@ -78,9 +78,9 @@ local REVALIDATED_CACHE_CONTROL = "private, no-cache"
 -- listen(port, on_connection, listen_address): The function that linux.listeners returns.
 -- schedule(callback, time_ms): Calls back at this time of now_ms(). Replaces the earlier time of the callback; nil removes it.
 -- now_ms(): A clock that never goes back. All timeouts use it.
--- unix_time(): The current time in seconds since 1970. Only used to show when a device was connected.
+-- now_unix_seconds(): The current time in seconds since 1970. Only used to show when a device was connected.
 -- random(count): Returns cryptographically secure random bytes.
---: WebServerOptions = { listen = Function({ Number, Function({ Connection }, {}), Optional(String) }, { Optional(Listener), Optional(String) }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), random = Function({ Number }, { String }), log = Function({ String }, {}) }
+--: WebServerOptions = { listen = Function({ Number, Function({ Connection }, {}), Optional(String) }, { Optional(Listener), Optional(String) }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), random_bytes = Function({ Number }, { String }), log = Function({ String }, {}) }
 -- origin: Such as "https://example.org". url_path_prefix: "" or a path such as "/files".
 --: BaseUrl = { origin = String, url_path_prefix = String }
 -- site_name: Part of the name of the cookie, because programs on the same host receive each other's cookies. Consists of lowercase letters,
@@ -158,7 +158,7 @@ local function is_local_link(link)
 	local host = link:match("^%l+://(%[[^%]]*%])") or link:match("^%l+://([^:/]+)") or ""
 	return host == "localhost" or host:sub(-10) == ".localhost" or host == "[::1]" or host:find("^127%.%d+%.%d+%.%d+$") ~= nil
 end
-M.is_local_link = is_local_link
+M.is_loopback_link = is_local_link
 
 local HostedSite = {}
 HostedSite.__index = HostedSite
@@ -541,7 +541,7 @@ local function get_call_registry(self, device_id)
 	if not device_calls then
 		local root_writers = get_root_writers and get_root_writers(device_id)
 		if not root_writers then return nil end
-		device_calls = call_registry.new({ now_ms = self.now_ms, random = self.random, program_started_at_ms = self.started_at_ms, schedule_processing = function() self:schedule_processing() end,
+		device_calls = call_registry.new({ now_ms = self.now_ms, random_bytes = self.random, program_started_at_ms = self.started_at_ms, schedule_processing = function() self:schedule_processing() end,
 			resource_server = resource_server.new({ root_writers = root_writers, log = self.log, create_change_key = not (is_device_read_only and is_device_read_only(device_id)) and function() return hash.hex_from_bytes(self.random(16)) end or nil }) })
 		self.registries_by_device[device_id] = device_calls
 	end
@@ -572,7 +572,7 @@ local function handle_resource_request(self, request, device_id, path)
 	if call_key and #call_key == 32 and path_suffix == "/stop" and is_change then
 		device_calls:cancel_call(call_key)
 		return send_response(self, 204, {}, "", nil, nil, nil, DATA_SECURITY_HEADERS)
-	elseif call_key and #call_key == 32 and path_suffix == "" and not is_change then stop_waiting = device_calls:find_response(call_key, is_patient, function(response)
+	elseif call_key and #call_key == 32 and path_suffix == "" and not is_change then stop_waiting = device_calls:find_response_or_block_call(call_key, is_patient, function(response)
 			-- Not cacheable: the call can still be running, and its result is forgotten after a while.
 			self.stop_waiting = nil
 			if self.connection_state == "asked" then send_resource_response(self, request, response, false) end
@@ -586,8 +586,8 @@ local function handle_resource_request(self, request, device_id, path)
 		if headers["content-type"] == "application/octet-stream" then argument = request.body
 		elseif request.body ~= "" then argument, parse_error_message = json.parse_surrogateescape(request.body) end
 		if parse_error_message then return send_plain_text(self, 400, "Invalid JSON.") end
-		stop_waiting = device_calls:handle_change(change_key or hash.hex_from_bytes(self.hosted_site.random(16)), percent_encoding.decode(encoded_address), method_name, argument, is_patient, on_response)
-	else stop_waiting = device_calls:handle_read(percent_encoding.decode(encoded_address), method_name, request.query, is_patient, on_response) end
+		stop_waiting = device_calls:handle_post(change_key or hash.hex_from_bytes(self.hosted_site.random(16)), percent_encoding.decode(encoded_address), method_name, argument, is_patient, on_response)
+	else stop_waiting = device_calls:handle_get(percent_encoding.decode(encoded_address), method_name, request.query, is_patient, on_response) end
 	if self.connection_state == "asked" then self.stop_waiting = stop_waiting end
 end
 
@@ -788,7 +788,7 @@ local function accept_connection(self, connection)
 	if #self.http_connections >= MAX_CONNECTIONS then return connection:close() end
 	local now_ms, unsent_chunks = self.now_ms(), {}
 	--: is(unsent_chunks, List(String))
-	local http_connection = setmetatable({ hosted_site = self, connection = connection, connection_state = "request", received_text = "", frame_reader = websocket_frames.new(self.memory, MAX_MESSAGE_BYTES), websocket_listener = nil, stop_waiting = nil, incomplete_request = nil, content_transfer = nil, is_content_response = false,
+	local http_connection = setmetatable({ hosted_site = self, connection = connection, connection_state = "request", received_text = "", frame_reader = websocket_frames.create_frame_reader(self.memory, MAX_MESSAGE_BYTES), websocket_listener = nil, stop_waiting = nil, incomplete_request = nil, content_transfer = nil, is_content_response = false,
 		device_id = nil, unsent_chunks = unsent_chunks, written_offset = 0, unsent_byte_count = 0, last_progress_at_ms = now_ms, is_websocket = false, is_reading_paused = false, deadline_ms = now_ms + REQUEST_TIMEOUT_MS, watch_mode = nil,
 		now_ms = self.now_ms, log = self.log }, HttpConnection)
 	--: is(http_connection.websocket_listener, Optional(event_stream.ConnectionListener))
@@ -906,7 +906,7 @@ function WebServer:host_site(site)
 	for index, base_url_text in ipairs(site.get_base_urls(port)) do
 		base_urls[index] = parse_base_url(base_url_text) or error("not an address: " .. base_url_text, 0)
 	end
-	local devices_of_site = device_registry.new({ random = options.random, now_ms = options.now_ms, unix_time = options.unix_time, initial_devices = site.saved_devices, on_devices_changed = site.save_devices })
+	local devices_of_site = device_registry.new({ random_bytes = options.random_bytes, now_ms = options.now_ms, now_unix_seconds = options.now_unix_seconds, initial_devices = site.saved_devices, on_devices_changed = site.save_devices })
 	local compressed_bodies = {}
 	--: is(compressed_bodies, Map(String, String))
 	local registries_by_device = {}
@@ -927,7 +927,7 @@ function WebServer:host_site(site)
 	local find_call_registry = function() return nil end
 	--: is(find_call_registry, Function({ String }, { Optional(call_registry.CallRegistry) }))
 	local site_event_stream = event_stream.new({ find_call_registry = function(device_id) return find_call_registry(device_id) end, now_ms = options.now_ms, log = options.log, schedule_processing = function() schedule_processing() end })
-	local hosted_site = setmetatable({ event_stream = site_event_stream, listeners = listeners, error_messages = error_messages, base_urls = base_urls, is_reachable_from_network = is_reachable_from_network, http_connections = http_connections, device_registry = devices_of_site, shared_object_server = object_server, get_content = site.get_content, gzip = deflate(options.memory).gzip, calculate_sha256 = calculate_sha256, get_root_writers = site.get_root_writers, is_device_read_only = site.is_device_read_only, registries_by_device = registries_by_device, random = options.random, started_at_ms = options.now_ms(), compressed_bodies = compressed_bodies,
+	local hosted_site = setmetatable({ event_stream = site_event_stream, listeners = listeners, error_messages = error_messages, base_urls = base_urls, is_reachable_from_network = is_reachable_from_network, http_connections = http_connections, device_registry = devices_of_site, shared_object_server = object_server, get_content = site.get_content, gzip = deflate(options.memory).gzip, calculate_sha256 = calculate_sha256, get_root_writers = site.get_root_writers, is_device_read_only = site.is_device_read_only, registries_by_device = registries_by_device, random = options.random_bytes, started_at_ms = options.now_ms(), compressed_bodies = compressed_bodies,
 		cookie_name = "key-" .. site.site_name, port = port, is_stopped = false, is_processing_scheduled = false, on_timer = on_timer, schedule = options.schedule, memory = options.memory, now_ms = options.now_ms,
 		log = options.log }, HostedSite)
 	process_work, schedule_processing = function() process_pending_work(hosted_site) end, function() hosted_site:schedule_processing() end
@@ -949,10 +949,10 @@ function HostedSite:create_invitation_link(access_to_grant, base_url_text)
 end
 
 -- Returns how long an invitation link remains valid, or nil if it was used or has expired.
-function HostedSite:get_remaining_link_ms(link)
+function HostedSite:find_remaining_link_ms(link)
 	--: is(link, String)
 	--: returns(Optional(Number))
-	return self.device_registry:get_remaining_token_ms(link:match("#(%x+)$") or "")
+	return self.device_registry:find_remaining_token_ms(link:match("#(%x+)$") or "")
 end
 
 function HostedSite:count_connected_pages(device_id)
@@ -961,7 +961,7 @@ function HostedSite:count_connected_pages(device_id)
 end
 
 -- Revokes the access of a device and closes all of its connections.
-function HostedSite:disconnect_device(device_id)
+function HostedSite:remove_device(device_id)
 	--: is(device_id, String)
 	--: returns()
 	self.device_registry:remove_device(device_id)

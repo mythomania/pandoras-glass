@@ -2,7 +2,7 @@
 -- time, and kept in the cache folder by the file's path, size and modification time. A long file, which is whole after its first round (video.peaks), gives way
 -- to files of which nothing is known yet: its measuring is ended and begun anew when no such file waits, and what is shown of it meanwhile stays.
 --
---   sound_peaks.new({ open, files, memory, place_of, cache, most_bytes, unix_time, log }) -> Service
+--   sound_peaks.new({ open, files, memory, place_of, cache, most_bytes, now_unix_seconds, log }) -> Service
 --     open: linux.system's open_film. cache: the app's cache folder, or nil: nothing is kept. place_of: linux.system's: nothing is kept of a file on an
 --       encrypted or removable disk, as with thumbnails
 --     most_bytes(): the limit for the cache folder's files together. Above it the least recently used are removed; 0: none are kept
@@ -32,7 +32,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --:   place_of = indexed.GetStorageProperties,
 --:   cache = Optional(String),
 --:   most_bytes = Function({}, { Number }),
---:   unix_time = Function({}, { Number }),
+--:   now_unix_seconds = Function({}, { Number }),
 --:   log = Function({ String }, {}),
 --: }
 --: Service = {
@@ -240,7 +240,7 @@ function M.new(o)
 		local bits = ceil(pairs / 8)
 		if each < 1 or a_second < 1 or pairs > 4096 or #bytes - from + 1 ~= 6 * pairs + bits then return nil end
 		local found = { pairs = bytes:sub(from, from + 2 * pairs - 1), clipped = bytes:sub(from + 2 * pairs, from + 2 * pairs + bits - 1), fine = bytes:sub(from + 2 * pairs + bits), count = pairs, per = each, rate = a_second, is_complete = true, covers_full_track = true, decoded = pairs } --: is(found, films.Peaks)
-		local before, now = all()[name], o.unix_time()
+		local before, now = all()[name], o.now_unix_seconds()
 		if not before or now - before.seen_at >= A_DAY then note(name, { bytes = #bytes, seen_at = now }) end
 		return found
 	end
@@ -269,7 +269,7 @@ function M.new(o)
 			if not ok then files.remove(to .. ".new") end
 		end
 		if not file or not ok then return o.log("can't save a waveform: " .. tostring(why)) end
-		note(name, { bytes = #bytes, seen_at = o.unix_time() })
+		note(name, { bytes = #bytes, seen_at = o.now_unix_seconds() })
 		make_room(name)
 	end
 

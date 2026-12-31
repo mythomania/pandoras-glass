@@ -138,7 +138,7 @@ function M.record_to_memory(options, live, most, told)
 		--: is(until_seconds, Number)
 		--: returns()
 		bytes, ends_at = bytes + size, max(ends_at, until_seconds)
-		steps.report_progress({ completed_count = min(ends_at, most.seconds), total = most.seconds, unit = "seconds" })
+		steps.report_progress({ completed_count = min(ends_at, most.seconds), total_count = most.seconds, unit = "seconds" })
 		if ends_at >= most.seconds or bytes >= most.bytes then
 			if ends_at < most.seconds then losses[#losses + 1] = { lost_item_description = ("what came after %.2f s"):format(ends_at), reason = "there's no more room for it" } end
 			-- Not while the source is in the middle of calling.

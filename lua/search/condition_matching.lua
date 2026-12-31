@@ -32,7 +32,7 @@ local COMMON_CONDITION_COST = 16
 -- When a bucket reaches this number of sets, and each time the number doubles, sets that can be indexed elsewhere are moved.
 local MIN_REBALANCE_COUNT = 32
 
-function M.new()
+function M.create_condition_matcher()
 	--: returns(ConditionMatcher(T))
 	local buckets_by_text, buckets_by_substring, buckets_by_name, buckets_by_boolean, interval_trees_by_name, unindexed_bucket, bucket_counts_by_length = {}, {}, {}, {}, {}, nil, {}
 	--: is(buckets_by_text, Map(String, IndexBucket(T))); is(buckets_by_substring, Map(String, IndexBucket(T))); is(buckets_by_name, Map(String, IndexBucket(T))); is(buckets_by_boolean, Map(String, IndexBucket(T)))
@@ -64,7 +64,7 @@ function M.new()
 		return { estimated_cost = set_count + 1, get_buckets = function()
 			local tree = interval_trees_by_name[name]
 			if not tree then
-				local new_tree = interval_tree.new(function() return create_bucket(function() end) end) --: is(new_tree, interval_tree.IntervalTree(IndexBucket(T)))
+				local new_tree = interval_tree.create_interval_tree(function() return create_bucket(function() end) end) --: is(new_tree, interval_tree.IntervalTree(IndexBucket(T)))
 				tree = new_tree
 				interval_trees_by_name[name] = new_tree
 			end

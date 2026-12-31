@@ -177,7 +177,7 @@ end
 function SandboxedProcess:get_cpu_ms() return self.end_error_message and 0 or (self.process_handle.get_progress()) or 0 end
 
 -- Returns why the process has ended, or nil while it runs.
-function SandboxedProcess:get_error_message() return self.end_error_message end
+function SandboxedProcess:find_exit_error_message() return self.end_error_message end
 
 -- Returns whether all restrictions of the newest systems are active, such as Landlock on Linux. false until the process is ready.
 function SandboxedProcess:is_fully_sandboxed() return self.is_fully_enforced end

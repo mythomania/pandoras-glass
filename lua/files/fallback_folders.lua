@@ -50,7 +50,7 @@ function M.new(files, view)
 		--: returns(Optional(String))
 		local there = files.status(path)
 		if not there or there.file_type ~= "file" and there.file_type ~= "link" then return nil end
-		return ("%s %.0f %.0f.%09.0f %.0f"):format(there.file_type, there.size, there.mtime, there.mtime_ns, there.number)
+		return ("%s %.0f %.0f.%09.0f %.0f"):format(there.file_type, there.size, there.mtime, there.mtime_nsec, there.number)
 	end
 	-- fill(file) -> why it can't be written, or nil
 	local function made(to, fill, coming)

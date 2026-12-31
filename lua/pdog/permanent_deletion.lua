@@ -86,7 +86,7 @@ function M.new(o)
 		local function look()
 			local one = table.remove(left)
 			if not one then return counted(nil) end
-			steps.set_current_operation(results.list_all(one.folder.list, function(listed)
+			steps.set_current_operation(results.list_all_ignoring_data_losses(one.folder.list, function(listed)
 				if listed.discriminator == "stopped" then return end
 				if listed.discriminator ~= "done" then return counted("Can't read “" .. o.shown(one.path) .. "”: " .. results.error_message_from_result(listed)) end
 				for _, entry in ipairs(listed.value) do
@@ -103,7 +103,7 @@ function M.new(o)
 			if not item then return look() end
 			local parent, name = split(item.path)
 			if not parent or not name then return counted("The root folder can't be deleted.") end
-			steps.set_current_operation(folders.get_unchanged_entry(o.folder(parent), name, seen_of(item), function(found)
+			steps.set_current_operation(folders.get_entry_if_unchanged(o.folder(parent), name, seen_of(item), function(found)
 				if found.discriminator == "stopped" then return end
 				if found.discriminator ~= "done" then return counted(results.error_message_from_result(found)) end
 				local entry = found.value
@@ -156,7 +156,7 @@ function M.new(o)
 			--: is(told, trashes.TrashCompletionCallback)
 			if o.trash.is_in_trash(item.path) then steps.set_current_operation(o.trash.delete(item.path, seen, told))
 			else
-				steps.set_current_operation(folders.remove_unchanged_entry(o.folder(parent or "/"), name or "", seen, function(removed)
+				steps.set_current_operation(folders.remove_entry_with_contents_if_unchanged(o.folder(parent or "/"), name or "", seen, function(removed)
 					told(removed.discriminator ~= "done" and results.error_message_from_result(removed) or nil)
 				end))
 			end

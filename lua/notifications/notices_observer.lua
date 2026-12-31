@@ -309,7 +309,7 @@ function kinds.Notices(watcher)
 		local kept = {} --: is(kept, List(notices.Notices))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			follow = call_observer.observe_subscription(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
+			follow = call_observer.wrap_subscription(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
 				local call = { does = "notices.Notices.follow", on = on(), heard = heard } --: is(call, Notices_follow)
 				return call
 			end),

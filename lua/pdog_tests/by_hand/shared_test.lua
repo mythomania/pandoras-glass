@@ -49,14 +49,14 @@ local function check(kind)
 			own = function() program.own("c", "by itself") end,
 			stop = stop, ["stop and lose"] = function() stop(true) end, start = start,
 			["other stamp"] = function() stop() start("another") end, ["same stamp"] = function() stop() start() end,
-			["end"] = function() for _, device in ipairs(handing.device_registry:list_devices()) do handing:disconnect_device(device.id) end end,
+			["end"] = function() for _, device in ipairs(handing.device_registry:list_devices()) do handing:remove_device(device.id) end end,
 		}
 		support.run(LONGEST, "sh", "-c", 'timeout -k 5 "$0" "$@" > /dev/null 2> "$5/errors" &', tostring(LONGEST), bun, support.root .. "/data/tests/shared.js",
 			kind, browser, directory.path)
 		local done, last = 0, sys.now_ms() + (LONGEST + 6) * 1000
 		local function has(name) return (pcall(directory.read, name)) end
 		while not has("out") and sys.now_ms() < last do
-			sys.wait(20)
+			sys.wait_for_events(20)
 			program.turn()
 			if has("ask") then
 				local number, what = directory.read("ask"):match("^(%d+) (.*)$")

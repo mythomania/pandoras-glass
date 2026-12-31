@@ -26,7 +26,7 @@ return function(text_properties, find_property_type)
 	local function contains_property(properties, this_property)
 		--: is(properties, List(Property)); is(this_property, Property)
 		--: returns(Boolean)
-		for _, listed_property in ipairs(properties) do if editable_properties.is_same(listed_property, this_property) then return true end end
+		for _, listed_property in ipairs(properties) do if editable_properties.is_same_property(listed_property, this_property) then return true end end
 		return false
 	end
 	local function create_change(operation_name)
@@ -38,12 +38,12 @@ return function(text_properties, find_property_type)
 			local declared_type = name ~= TAG and find_property_type(name) or nil
 			local is_list = declared_type ~= nil and declared_type.is_list
 			if this_property.discriminator == "text" and not is_list then
-				if operation_name == "set" then return text_properties.set(this_property, callback) elseif operation_name == "remove" then return text_properties.remove(this_property, callback) else return text_properties.add_another(this_property, callback) end
+				if operation_name == "set" then return text_properties.set_property(this_property, callback) elseif operation_name == "remove" then return text_properties.remove_property(this_property, callback) else return text_properties.add_another_property(this_property, callback) end
 			end
-			local text = property_type.text_from_property(this_property)
-			if operation_name == "set" then return text_properties.set({ discriminator = "text", name = name, text = text }, callback) end
+			local text = property_type.stored_text_from_property(this_property)
+			if operation_name == "set" then return text_properties.set_property({ discriminator = "text", name = name, text = text }, callback) end
 			local operation = { cancel = function() end } --: is(operation, Operation)
-			operation = text_properties.list(function(list_result)
+			operation = text_properties.list_properties(function(list_result)
 				if list_result.discriminator ~= "done" then return callback(list_result) end
 				local stored_text = nil --: is(stored_text, Optional(property.TextProperty))
 				for _, listed_property in ipairs(list_result.value) do if listed_property.discriminator == "text" then if listed_property.name == name and listed_property.text ~= "" then stored_text = listed_property end else continue end end
@@ -51,26 +51,26 @@ return function(text_properties, find_property_type)
 				if operation_name == "add another" then
 					if contains_property(current_properties, this_property) then return callback(results.success_without_value) end
 					local existing_text = stored_text and is_list and stored_text.text .. ", " or ""
-					operation = (existing_text ~= "" and text_properties.set or text_properties.add_another)({ discriminator = "text", name = name, text = existing_text .. text }, callback)
+					operation = (existing_text ~= "" and text_properties.set_property or text_properties.add_another_property)({ discriminator = "text", name = name, text = existing_text .. text }, callback)
 					return
 				end
 				if not stored_text or not contains_property(current_properties, this_property) then return callback(results.success_without_value) end
 				local remaining_texts = {} --: is(remaining_texts, List(String))
-				for _, current_property in ipairs(current_properties) do if not editable_properties.is_same(current_property, this_property) then remaining_texts[#remaining_texts + 1] = property_type.text_from_property(current_property) end end
-				if #remaining_texts == 0 then operation = text_properties.remove(stored_text, callback) else operation = text_properties.set({ discriminator = "text", name = name, text = table.concat(remaining_texts, ", ") }, callback) end
+				for _, current_property in ipairs(current_properties) do if not editable_properties.is_same_property(current_property, this_property) then remaining_texts[#remaining_texts + 1] = property_type.stored_text_from_property(current_property) end end
+				if #remaining_texts == 0 then operation = text_properties.remove_property(stored_text, callback) else operation = text_properties.set_property({ discriminator = "text", name = name, text = table.concat(remaining_texts, ", ") }, callback) end
 			end)
 			return { cancel = function() operation.cancel() end }
 		end
 		--: is(change, editable_properties.ChangeProperty)
 		return change
 	end
-	local editable = { list = function(callback)
-		return text_properties.list(function(list_result)
+	local editable = { list_properties = function(callback)
+		return text_properties.list_properties(function(list_result)
 			if list_result.discriminator ~= "done" then return callback(list_result) end
 			local properties = {} --: is(properties, List(Property))
 			for _, listed_property in ipairs(list_result.value) do for _, parsed_property in ipairs(parse_property(listed_property)) do properties[#properties + 1] = parsed_property end end
 			callback(results.success(properties))
 		end)
-	end, set = create_change("set"), add_another = create_change("add another"), remove = create_change("remove") } --: is(editable, editable_properties.EditableProperties)
+	end, set_property = create_change("set"), add_another_property = create_change("add another"), remove_property = create_change("remove") } --: is(editable, editable_properties.EditableProperties)
 	return editable
 end

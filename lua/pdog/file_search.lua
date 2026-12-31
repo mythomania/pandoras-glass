@@ -108,10 +108,10 @@ function M.new(o)
 					local out = ahead(items)
 					local list_more = nil --: is(list_more, Optional(Function({ Told }, { results.Operation })))
 					if more then list_more = function(told_more) return more(hear(told_more, now)) end end
-					told(results.list_page_result(out, list_more, listed.value.data_losses))
+					told(results.success_with_list_page(out, list_more, listed.value.data_losses))
 				end
 			end
-			return { find_one = folder.find_one, list = function(told)
+			return { find_entry_by_name = folder.find_entry_by_name, list = function(told)
 				if wanted.has_ignored then return folder.list(hear(told, levels)) end
 				local own = results.create_operation_sequence()
 				own.set_current_operation(left_out.add_folder_rules(folder, from, levels, function(now) own.set_current_operation(folder.list(hear(told, now))) end))
@@ -315,7 +315,7 @@ function M.new(o)
 							for _, name in ipairs(one.folder_names) do names[#names + 1] = name end
 							items[i] = { entry = one.entry, folder_names = names }
 						end
-						told(results.list_page_result(items, more and function(told_more) return more(placed(told_more)) end or nil, part.value.data_losses))
+						told(results.success_with_list_page(items, more and function(told_more) return more(placed(told_more)) end or nil, part.value.data_losses))
 					end
 				end
 				steps.set_current_operation(findable.find_items(conditions, placed(heard)))
@@ -338,7 +338,7 @@ function M.new(o)
 				--: is(place, Place); is(unread, List(folder_finding.FolderSearchResult))
 				--: returns()
 				local index = place.index
-				local state = index.state()
+				local state = index.get_index_state()
 				skipped.by_index, skipped.is_checking = true, not state.is_up_to_date or not state.is_notified_immediately
 				local function hear(told)
 					--: is(told, results.ResultCallback(results.ListPage(folder_finding.FolderSearchResult)))
@@ -347,15 +347,15 @@ function M.new(o)
 						--: is(part, results.Result(results.ListPage(folder_finding.FolderSearchResult)))
 						if part.discriminator ~= "done" then return told(part) end
 						local more = part.value.list_more
-						told(results.list_page_result(narrowed(part.value.items), more and function(told_more) return more(hear(told_more)) end or nil, {}))
+						told(results.success_with_list_page(narrowed(part.value.items), more and function(told_more) return more(hear(told_more)) end or nil, {}))
 					end
 				end
-				left[1] = function() steps.set_current_operation(index.find_entries(place.below, conditions, hear(heard))) end
+				left[1] = function() steps.set_current_operation(index.find_indexed_entries(place.below, conditions, hear(heard))) end
 				-- What is left out isn't in the index, but where it is.
 				for _, what in ipairs({ "hidden", "ignored" }) do
 					if what == "hidden" and not wanted.has_hidden or what == "ignored" and not wanted.has_ignored then continue end
 					left[#left + 1] = function()
-						steps.set_current_operation(index.list_skipped(place.below, what, function(all)
+						steps.set_current_operation(index.list_skipped_entries(place.below, what, function(all)
 							if all.discriminator == "stopped" then return end
 							local found = {} --: is(found, List(folder_finding.FolderSearchResult))
 							for _, one in ipairs(all.discriminator == "done" and all.value or found) do
@@ -373,25 +373,25 @@ function M.new(o)
 									end
 								else continue end
 							end
-							heard(results.list_page_result(narrowed(found), nil, {}))
+							heard(results.success_with_list_page(narrowed(found), nil, {}))
 						end))
 					end
 				end
-				steps.set_current_operation(index.count(function(counted)
+				steps.set_current_operation(index.count_items(function(counted)
 					if counted.discriminator == "stopped" then return end
 					local now = counted.discriminator == "done" and place.below == "" and counted.value or nil
 					if now then
-						skipped.hidden, skipped.ignored = wanted.has_hidden and 0 or now.hidden, wanted.has_ignored and 0 or now.ignored
-						skipped.binary, skipped.encoded, skipped.large, skipped.unreadable = now.binary, now.encoded, now.too_large_count, now.count_failed
+						skipped.hidden, skipped.ignored = wanted.has_hidden and 0 or now.hidden_count, wanted.has_ignored and 0 or now.ignored_count
+						skipped.binary, skipped.encoded, skipped.large, skipped.unreadable = now.binary_count, now.encoded_count, now.too_large_count, now.failed_text_count
 					end
-					heard(results.list_page_result(narrowed(unread), nil, {}))
+					heard(results.success_with_list_page(narrowed(unread), nil, {}))
 				end))
 			end
 			add_changed(levels, function()
 				local place = o.index and o.index(path)
 				-- Without a text that is in every match, the index would only say that all files have to be read.
 				if not place or #conditions == 0 then return go_through("", levels) end
-				steps.set_current_operation(place.index.list_unread(place.below, function(unread)
+				steps.set_current_operation(place.index.list_files_not_indexed(place.below, function(unread)
 					if unread.discriminator == "stopped" then return end
 					local list = unread.discriminator == "done" and unread.value
 					if list then by_index(place, list) else go_through("", levels) end

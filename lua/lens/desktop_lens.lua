@@ -159,8 +159,8 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 					local box = { tag = nil, x = stand.x + one.box.x, y = stand.y + one.box.y, w = one.box.w, h = one.box.h } --: is(box, Stand)
 					if is_reached(box) then
 						local before = above[#over + 1]
-						is_same_over = is_same_over and before ~= nil and before.list == one.list and before.box.x == box.x and before.box.y == box.y
-						over[#over + 1] = { box = box, list = one.list, x = stand.x + one.x, y = stand.y + one.y }
+						is_same_over = is_same_over and before ~= nil and before.list == one.display_list and before.box.x == box.x and before.box.y == box.y
+						over[#over + 1] = { box = box, list = one.display_list, x = stand.x + one.x, y = stand.y + one.y }
 					end
 				end
 			else
@@ -517,7 +517,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			held = held + 1
 		elseif held == 0 then return end
 		local x, y = place_in(to)
-		to.inside.dispatch_event({ discriminator = "pointer_button", button = e.button, is_pressed = e.is_pressed, x = x, y = y, time = e.time, shift = e.shift, ctrl = e.ctrl, alt = e.alt, is_super_pressed = e.is_super_pressed, popup = nil })
+		to.inside.dispatch_event({ discriminator = "pointer_button", button = e.button, is_pressed = e.is_pressed, x = x, y = y, time_ms = e.time_ms, shift = e.shift, ctrl = e.ctrl, alt = e.alt, is_super_pressed = e.is_super_pressed, popup = nil })
 		if not e.is_pressed then
 			held = held - 1
 			if held == 0 then
@@ -543,7 +543,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			local to = target
 			if to then
 				local x, y = place_in(to)
-				to.inside.dispatch_event({ discriminator = "pointer_move", x = x, y = y, time = e.time, popup = nil, origin = nil })
+				to.inside.dispatch_event({ discriminator = "pointer_move", x = x, y = y, time_ms = e.time_ms, popup = nil, origin = nil })
 			end
 			return nil
 		elseif e.discriminator == "pointer_button" then
@@ -557,7 +557,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 				local x, y = place_in(to)
 				-- By how the pointer's device counts, which is in the pixels of this window.
 				local by = to.inside.win.scale / win.scale
-				to.inside.dispatch_event({ discriminator = "scroll", x = x, y = y, dx = e.dx * by, dy = e.dy * by, steps_x = e.steps_x, steps_y = e.steps_y, source = e.source, stop_x = e.stop_x, stop_y = e.stop_y, time = e.time, popup = nil })
+				to.inside.dispatch_event({ discriminator = "scroll", x = x, y = y, dx = e.dx * by, dy = e.dy * by, steps_x = e.steps_x, steps_y = e.steps_y, source = e.source, stop_x = e.stop_x, stop_y = e.stop_y, time_ms = e.time_ms, popup = nil })
 			elseif lens:part_at(at_x, at_y) ~= "inside" then
 				lens:strengthen(-(e.steps_y or e.dy / win.scale / lenses.SCROLLED))
 				moved()

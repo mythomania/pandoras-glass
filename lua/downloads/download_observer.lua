@@ -85,7 +85,7 @@ function kinds.Download(watcher)
 				local call = { does = "download.Download.read_state", on = on(), result = result } --: is(call, Download_read_state)
 				return call
 			end),
-			follow = call_observer.observe_subscription(own_follow, kinds.State(watcher), watcher.began, function(heard)
+			follow = call_observer.wrap_subscription(own_follow, kinds.State(watcher), watcher.began, function(heard)
 				local call = { does = "download.Download.follow", on = on(), heard = heard } --: is(call, Download_follow)
 				return call
 			end),

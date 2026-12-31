@@ -2,9 +2,9 @@
 -- result with the key of the request. A slow response doesn't block its connection. docs/interfaces.md, "When the connection breaks", has
 -- the reasons for this design.
 --
--- The callbacks of handle_read, handle_change and find_response are called once, now or later. The returned function cancels the callback.
+-- The callbacks of handle_get, handle_post and find_response_or_block_call are called once, now or later. The returned function cancels the callback.
 -- If is_patient is false and there is no response after ACCEPTED_RESPONSE_DELAY_MS, the response is a 202 with { "discriminator": "later",
--- "call": key }, and wait_for_completion(key) reports when the real one is ready.
+-- "call": key }, and subscribe_to_completion(key) reports when the real one is ready.
 local hash = require("web.hash")
 local json = require("web.json")
 local resource_server = require("web.resource_server")
@@ -30,7 +30,7 @@ local MAX_RUNNING_CALLS = 256
 --: TrackedCall = { call_key = String, read_request = Optional(String), is_accepted_response_sent = Boolean, running_operation = Optional(Operation), call_response = Optional(HttpResponse), pending_responses = List(PendingResponse), completion_listeners = List(CompletionListener), expires_at_ms = Optional(Number) }
 -- program_started_at_ms: No call from before this time is known.
 -- schedule_processing(): Has to make the event loop call process_pending_work() soon.
---: CallRegistryOptions = { resource_server = resource_server.ResourceServer, now_ms = Function({}, { Number }), random = Function({ Number }, { String }), program_started_at_ms = Number, schedule_processing = Function({}, {}) }
+--: CallRegistryOptions = { resource_server = resource_server.ResourceServer, now_ms = Function({}, { Number }), random_bytes = Function({ Number }, { String }), program_started_at_ms = Number, schedule_processing = Function({}, {}) }
 
 local CallRegistry = {}
 CallRegistry.__index = CallRegistry
@@ -40,7 +40,7 @@ function M.new(options)
 	--: returns(CallRegistry)
 	local calls_by_key = {}
 	--: is(calls_by_key, Map(String, TrackedCall))
-	return setmetatable({ calls_by_key = calls_by_key, resource_server = options.resource_server, now_ms = options.now_ms, random = options.random, program_started_at_ms = options.program_started_at_ms, schedule_processing = options.schedule_processing, last_used_at_ms = options.now_ms() }, CallRegistry)
+	return setmetatable({ calls_by_key = calls_by_key, resource_server = options.resource_server, now_ms = options.now_ms, random = options.random_bytes, program_started_at_ms = options.program_started_at_ms, schedule_processing = options.schedule_processing, last_used_at_ms = options.now_ms() }, CallRegistry)
 end
 
 local function create_json_response(status, body)
@@ -148,7 +148,7 @@ end
 
 -- Handles a request that only reads. It is canceled when nobody waits for it anymore. After a 202, the same request returns the response of
 -- the first one.
-function CallRegistry:handle_read(address, name, query, is_patient, callback)
+function CallRegistry:handle_get(address, name, query, is_patient, callback)
 	--: is(address, String)
 	--: is(name, String)
 	--: is(query, String)
@@ -164,7 +164,7 @@ end
 
 -- Handles a request that can change something. The device chooses the key, 32 hexadecimal digits. If a request with this key was received
 -- before, doesn't repeat it, but returns its response.
-function CallRegistry:handle_change(key, address, name, argument, is_patient, callback)
+function CallRegistry:handle_post(key, address, name, argument, is_patient, callback)
 	--: is(key, String)
 	--: is(address, String)
 	--: is(name, String)
@@ -179,7 +179,7 @@ end
 
 -- Returns the response of an earlier change. If the key is unknown, returns a 404 with { "discriminator": "unknown", "knows_ms" }: if the
 -- request was sent less than knows_ms ago, it was never received, and it won't be executed if it still arrives.
-function CallRegistry:find_response(key, is_patient, callback)
+function CallRegistry:find_response_or_block_call(key, is_patient, callback)
 	--: is(key, String)
 	--: is(is_patient, Boolean)
 	--: is(callback, HttpResponseCallback)
@@ -205,7 +205,7 @@ function CallRegistry:cancel_call(key)
 end
 
 -- Reports the progress and the end of a call. on_call_finished is also called for an unknown key. The returned function ends the reports.
-function CallRegistry:wait_for_completion(key, listener)
+function CallRegistry:subscribe_to_completion(key, listener)
 	--: is(key, String)
 	--: is(listener, CompletionListener)
 	--: returns(Function({}, {}))
@@ -222,7 +222,7 @@ function CallRegistry:wait_for_completion(key, listener)
 	end
 end
 
-function CallRegistry:subscribe(address, name, callback) return self.resource_server:subscribe(address, name, callback) end
+function CallRegistry:subscribe_to_events(address, name, callback) return self.resource_server:subscribe_to_events(address, name, callback) end
 
 function CallRegistry:open_content(address, callback) return self.resource_server:open_content(address, callback) end
 

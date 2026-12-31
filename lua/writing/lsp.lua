@@ -430,7 +430,7 @@ function M.helper(options)
 			local function find(at, i)
 				--: is(at, folders.Folder); is(i, Number)
 				--: returns()
-				steps.set_current_operation(folders.get_entry(at, names[i] or "", function(found)
+				steps.set_current_operation(folders.get_entry_by_name(at, names[i] or "", function(found)
 					if found.discriminator ~= "done" then return fail(found) end
 					local entry = found.value
 					if entry.discriminator == "folder" then return find(entry, i + 1) end

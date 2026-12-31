@@ -3,7 +3,7 @@
 --
 --   set_time(handler, time): Sets the time of a handler, replacing an earlier one. nil removes the handler.
 --   find_time(handler): Returns its time, or nil if it has none.
---   get_earliest_time(): Returns the earliest time, or nil if there are no handlers.
+--   find_earliest_time(): Returns the earliest time, or nil if there are no handlers.
 --   list_due_handlers(now_ms): Returns the handlers whose time has come, in no particular order. They keep their times.
 return function()
 	-- A binary heap: the entries at 2 * index and 2 * index + 1 are not earlier than the one at index.
@@ -55,7 +55,7 @@ return function()
 		return times[indices_by_handler[handler] or 0]
 	end
 
-	local function get_earliest_time() return times[1] end
+	local function find_earliest_time() return times[1] end
 
 	local function list_due_handlers(now_ms)
 		--: is(now_ms, Number)
@@ -73,5 +73,5 @@ return function()
 		return due_handlers
 	end
 
-	return { set_time = set_time, find_time = find_time, get_earliest_time = get_earliest_time, list_due_handlers = list_due_handlers }
+	return { set_time = set_time, find_time = find_time, find_earliest_time = find_earliest_time, list_due_handlers = list_due_handlers }
 end

@@ -24,7 +24,7 @@ local M = {}
 --: MediumType = OneOf("sound", "film", "other")
 --: Medium = { discriminator = MediumType, label = String, content_type = String, size_bytes = Optional(Number), seconds = Optional(Number), height_pixels = Optional(Number), save = Function({ folders.EntryDestination, results.ResultCallback(folders.FileEntry) }, { Running }) }
 --: Entry = { key = results.Key(String), title = String, text = results.Content(String), page_address = String, authors = List(String), tags = List(String), published_at_unix_seconds = Optional(Number), list_media = results.ReadOnly(Function({ results.ResultCallback(List(Medium)) }, { Running })) }
---: Feed = { read_about = results.ReadOnly(Function({ results.ResultCallback(About) }, { Running })), list_entries = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Entry)) }, { Running })), follow_new_entries = results.ReadOnly(Function({ results.EventListener(Entry) }, { Running })) }
+--: Feed = { read_about = results.ReadOnly(Function({ results.ResultCallback(About) }, { Running })), list_entries = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Running })), find_one = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Entry)) }, { Running })), follow_new_entries = results.ReadOnly(Function({ results.EventListener(Entry) }, { Running })) }
 
 function M.properties_of(entry)
 	--: is(entry, Entry)
@@ -48,7 +48,7 @@ end
 function M.source(tools, feed)
 	--: is(tools, results.EventLoop); is(feed, Feed)
 	--: returns(sources.IndexSource(Entry))
-	return sources.create_source_from_list({ event_loop = tools, list_all_items = feed.list_entries, get_key = function(entry) return entry.key end, find_one = nil, properties_from_item = M.properties_of, subscribe_to_item_changes = nil, check_interval_ms = sources.DEFAULT_CHECK_INTERVAL_MS })
+	return sources.create_index_source_from_list({ event_loop = tools, list_all_items = feed.list_entries, get_key = function(entry) return entry.key end, find_item_by_key = nil, properties_from_item = M.properties_of, subscribe_to_item_changes = nil, check_interval_ms = sources.DEFAULT_CHECK_INTERVAL_MS })
 end
 
 -- For impls whose source can only be asked for all.
@@ -71,7 +71,7 @@ function M.following(tools, list, every_ms, follower)
 	--: is(every_ms, Number)
 	--: is(follower, results.EventListener(Entry))
 	--: returns(Running)
-	local steps, own, known = results.create_operation_sequence(), results.create_deduplicating_listener(follower), nil
+	local steps, own, known = results.create_operation_sequence(), results.create_order_enforcing_listener(follower), nil
 	--: is(known, Optional(Set(String)))
 	local function look()
 		--: returns()

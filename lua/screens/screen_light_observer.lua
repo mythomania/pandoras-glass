@@ -97,7 +97,7 @@ function kinds.ScreenLight(watcher)
 			end)(told)
 		end,
 			contrast = call_observer.create_optional_wrapper(kinds.Contrast(watcher)).wrap(value.contrast),
-			follow = own_follow and call_observer.observe_subscription(own_follow, call_observer.number_wrapper, watcher.began, function(heard)
+			follow = own_follow and call_observer.wrap_subscription(own_follow, call_observer.number_wrapper, watcher.began, function(heard)
 				local call = { does = "screen_light.ScreenLight.follow", on = on(), heard = heard } --: is(call, ScreenLight_follow)
 				return call
 			end) or nil,

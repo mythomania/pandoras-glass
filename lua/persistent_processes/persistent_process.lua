@@ -33,7 +33,7 @@ local M = {}
 --: MessageFraming = OneOf("lines", "content lengths")
 --: WrittenBy = OneOf("program", "us")
 --: ProgramAbout = { kept_id = results.Key(String), program_kind = String, program_note = results.Content(String), runs_in_directory = String }
---: NewProgram = { kept_id = String, program_kind = String, program_note = results.Content(String), runs_in_directory = String, program_path = String, program_words = List(String), program_variables = results.Password(List(String)), message_framing = MessageFraming, lives_on = Boolean }
+--: NewProgram = { kept_id = String, program_kind = String, program_note = results.Content(String), runs_in_directory = String, program_path = String, program_words = List(String), program_variables = results.Confidential(List(String)), message_framing = MessageFraming, lives_on = Boolean }
 --: KeptMessage = { discriminator = "message", message_number = Number, stands_from = Number, written_by = WrittenBy, message_text = results.Content(String), told_at_unix_seconds = Number }
 --: UpToNow = { discriminator = "up to now", last_by_us = Number, lost_messages = Number, is_ended_by_then = Boolean }
 --: Fullness = { discriminator = "full", has_to_wait = Boolean, kept_until = Number }

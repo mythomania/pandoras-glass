@@ -107,7 +107,7 @@ return function(sys, settings, shipped, path_of, folder_at)
 			for i, one in ipairs(start.start_words) do list[i] = words.create_raw_argument(one) end
 			local limit = sys.get_max_watched_folders()
 			local new = lsp.helper({ event_loop = tools, server_name = entry.people_name, program = program, call = words.create_call(program.name, {}, list), folder = folder_at(root), folder_capability = commands.create_path_capability(root, "read"), work = nil,
-				languages = entry.language_ids, patience_ms = PATIENCE_MS, most_memory_bytes = most_bytes, follow_files = followed_files({ now_ms = sys.now_ms, unix_time = sys.unix_time, schedule = sys.schedule }, folder_at,
+				languages = entry.language_ids, patience_ms = PATIENCE_MS, most_memory_bytes = most_bytes, follow_files = followed_files({ now_ms = sys.now_ms, now_unix_seconds = sys.now_unix_seconds, schedule = sys.schedule }, folder_at,
 					root, sys.files.find_file_type, limit and math.min(MOST_FOLLOWED, math.floor(limit * SHARE)) or MOST_FOLLOWED), on_refresh_needed = function() each_open(function(one) one.field_helps:ask_again(own) end) end })
 			made, made_for = new, id
 			return new, nil

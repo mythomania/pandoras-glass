@@ -187,20 +187,20 @@ function M.listing(options)
 			options.windows(function(windows)
 				if is_over then return end
 				is_over = true
-				local new, rows, changes = {}, {}, { rows = {}, gone = {} } --: is(new, Map(String, Known)); is(rows, List(Row)); is(changes, Changes)
+				local new, rows, changes = {}, {}, { changed_rows = {}, gone = {} } --: is(new, Map(String, Known)); is(rows, List(Row)); is(changes, Changes)
 				for i, one in ipairs(rows_of(sound_connections.graph_of(looked.value), windows or {})) do
 					local before = known[one.row.key]
 					-- The row that was told stays the one that is found, so that its functions are the ones that were handed out.
-					if before and before.sign == one.sign then one = before else changes.rows[#changes.rows + 1] = one.row end
+					if before and before.sign == one.sign then one = before else changes.changed_rows[#changes.changed_rows + 1] = one.row end
 					new[one.row.key], rows[i] = one, one.row
 				end
 				for key in pairs(known) do if not new[key] then changes.gone[#changes.gone + 1] = key end end
 				local was_listed = is_listed
 				known, is_listed = new, true
-				if was_listed and (#changes.rows > 0 or #changes.gone > 0) then
-					for from = 1, math.max(#changes.rows, 1), PART do
-						local part = { rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
-						for i = from, math.min(from + PART - 1, #changes.rows) do part.rows[#part.rows + 1] = changes.rows[i] end
+				if was_listed and (#changes.changed_rows > 0 or #changes.gone > 0) then
+					for from = 1, math.max(#changes.changed_rows, 1), PART do
+						local part = { changed_rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
+						for i = from, math.min(from + PART - 1, #changes.changed_rows) do part.changed_rows[#part.changed_rows + 1] = changes.changed_rows[i] end
 						for _, follower in ipairs({ unpack(followers) }) do follower.on_event(part) end
 					end
 				end
@@ -228,7 +228,7 @@ function M.listing(options)
 				for i = from, math.min(from + PART - 1, #found) do items[#items + 1] = found[i] end
 				local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })))
 				if from + PART <= #found then more = function(hear) return results.deliver_later(tools, hear, part(from + PART)) end end
-				return results.list_page_result(items, more, {})
+				return results.success_with_list_page(items, more, {})
 			end
 			told(part(1))
 		end)
@@ -238,7 +238,7 @@ function M.listing(options)
 			running.cancel()
 			told({ discriminator = "stopped" })
 		end }
-	end, find_one = function(key, told)
+	end, find_row_by_key = function(key, told)
 		--: is(key, String)
 		--: is(told, results.ResultCallback(Optional(Row)))
 		local function answer()

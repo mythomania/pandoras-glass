@@ -670,7 +670,7 @@ local function begin(self, place, next_)
 		end)
 		local own = self.running
 		if own and own.subscribe_to_progress and turn == self.turn then own.subscribe_to_progress(function(progress)
-			local total = progress.total
+			local total = progress.total_count
 			local part = total and total > 0 and floor(progress.completed_count / total * 100) or nil
 			if self.waits ~= waits or part == waits.part then return end
 			waits.part = part

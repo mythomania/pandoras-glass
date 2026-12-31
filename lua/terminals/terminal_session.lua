@@ -259,7 +259,7 @@ function M.new(options)
 		end
 		local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(terminal.Line)) }, { results.Operation })))
 		if number >= history.first then more = function(own_told) return list_from(number, own_told) end end
-		return results.deliver_later(tools, told, results.list_page_result(lines, more))
+		return results.deliver_later(tools, told, results.success_with_list_page(lines, more))
 	end
 
 	local made = {

@@ -1,7 +1,7 @@
 -- Pictures that a document has on the web: fetched, and kept for a while as they came. docs/web_access.md has the reasons.
 --
 --   remote_pictures.new(options) -> a RemotePictures
---     to, secure, tools: linux.network's. files, saving, folder: where they are kept; folder nil: nowhere. unix_time
+--     to, secure, tools: linux.network's. files, saving, folder: where they are kept; folder nil: nowhere. now_unix_seconds
 --   RemotePictures:
 --     get(address, wanted, told) -> a Running: told(bytes), or told(nil, why), later. address: http: is asked over https first
 --       wanted.may(address): whether that may be asked; also asked where a redirect leads. wanted.may_keep: whether anything may be left behind of what this document has in it
@@ -21,7 +21,7 @@ local M = {}
 --: Wanted = { may = May, may_keep = Boolean }
 --: Heard = Function({ Optional(String), Optional(String) }, {})
 --: Allowed = Optional(Function({ String }, { Boolean }))
---: Options = { to = Function({ String, Number, Allowed }, { streams.Connector }), secure = Function({ String, Number, Allowed }, { Optional(streams.Connector), Optional(String) }), tools = visiting.UrlFetcherDependencies, files = on_disk.Files, saving = savings.Saving, folder = Optional(String), unix_time = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { to = Function({ String, Number, Allowed }, { streams.Connector }), secure = Function({ String, Number, Allowed }, { Optional(streams.Connector), Optional(String) }), tools = visiting.UrlFetcherDependencies, files = on_disk.Files, saving = savings.Saving, folder = Optional(String), now_unix_seconds = Function({}, { Number }), log = Function({ String }, {}) }
 --: RemotePictures = { get = Function({ String, Wanted, Heard }, { results.Operation }) }
 -- hears: who waits for it. stop: ends the fetching once nobody does.
 --: Fetching = { address = String, hears = List(Heard), stop = Function({}, {}), wanted = Wanted }
@@ -196,7 +196,7 @@ function M.new(o)
 			local address = addresses.write(goal)
 			local path = path_of(address)
 			local known = path and o.files.status(path)
-			if path and known and o.unix_time() - known.mtime < FRESH then
+			if path and known and o.now_unix_seconds() - known.mtime < FRESH then
 				local content = o.saving.read(path)
 				if content then return hear(content, nil) end
 			end

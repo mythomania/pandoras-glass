@@ -97,7 +97,7 @@ function M.new(o)
 		end
 		local place, name = path:match("^(.*)/([^/]+)/*$")
 		if not place or not name then return told(link_to(item, path)) end
-		o.folder_at(place == "" and "/" or place).find_one(name, function(found)
+		o.folder_at(place == "" and "/" or place).find_entry_by_name(name, function(found)
 			local one = found.discriminator == "done" and found.value or nil
 			if not one then return told(link_to(item, path)) end
 			-- Without the functions that rename or move it: those go by its own address (pdog.shelf).
@@ -152,7 +152,7 @@ function M.new(o)
 					--: is(i, Number)
 					--: returns()
 					local item = all[i]
-					if not item then return tell(results.list_page_result(out)) end
+					if not item then return tell(results.success_with_list_page(out)) end
 					find(item, function(entry)
 						out[i] = entry
 						go_on(i + 1)
@@ -161,7 +161,7 @@ function M.new(o)
 				go_on(1)
 			end)
 		end, told)
-	end, find_one = function(name, told)
+	end, find_entry_by_name = function(name, told)
 		return answer(function(tell)
 			local function look()
 				local item = by_name[name]

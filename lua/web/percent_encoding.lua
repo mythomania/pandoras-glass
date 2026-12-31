@@ -15,7 +15,7 @@ end
 
 -- Encodes a key or an argument for use in an address of lua/web/resource_addresses.lua. Only encodes control characters, the characters
 -- that have a meaning in such an address, and, if the text isn't valid UTF-8, all bytes that aren't ASCII, as JSON can't contain them.
-function M.encode_key(text)
+function M.encode_resource_address_part(text)
 	--: is(text, String)
 	--: returns(String)
 	local function encode_character(character)

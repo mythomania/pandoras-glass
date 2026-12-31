@@ -62,12 +62,12 @@ function M.offer(all, verb, path_of, shown, read, files_of)
 	for _, mime in ipairs(text and text.types or {}) do types[#types + 1] = mime end
 	local keeps, plain = { M.OWN }, text and text.types[1] --: is(keeps, List(String))
 	if plain then keeps[#keeps + 1] = plain end
-	return { allows_move = verb == "carry" and #addresses > 0, types = types, types_to_store = keeps, write = function(mime, give)
+	return { allows_move = verb == "carry" and #addresses > 0, types = types, types_to_store = keeps, provide_data = function(mime, give)
 		if mime == M.OWN then give(own)
 		elseif mime == "text/uri-list" then as_files(function(files) give(files and table.concat(files, "\r\n") .. "\r\n") end)
 		elseif mime == "x-special/gnome-copied-files" then as_files(function(files) give(files and (verb == "take" and "cut" or "copy") .. "\n" .. table.concat(files, "\n")) end)
 		elseif mime == picture and picture_path then give((read(picture_path)))
-		elseif text then text.write(mime, give)
+		elseif text then text.provide_data(mime, give)
 		else give(nil) end
 	end }
 end
@@ -77,8 +77,8 @@ function M.instead(offered, given, address)
 	--: is(given, way.Given)
 	--: is(address, Function({ String, String }, { Optional(String) }))
 	--: returns(selections.DataSource)
-	return { types = { M.OWN, "text/uri-list", given.type }, types_to_store = { M.OWN, given.type }, write = function(mime, give)
-		if mime == M.OWN then return offered.write(mime, give) end
+	return { types = { M.OWN, "text/uri-list", given.type }, types_to_store = { M.OWN, given.type }, provide_data = function(mime, give)
+		if mime == M.OWN then return offered.provide_data(mime, give) end
 		given.write(function(content)
 			if not content or mime == given.type then return give(content) end
 			local at = address(given.name, content)

@@ -529,7 +529,7 @@ function kinds.Chat(watcher)
 				local call = { does = "chat.Chat.list_people", on = on(), result = result } --: is(call, Chat_list_people)
 				return call
 			end),
-			follow_messages = call_observer.observe_subscription(own_follow_messages, kinds.Happening(watcher), watcher.began, function(heard)
+			follow_messages = call_observer.wrap_subscription(own_follow_messages, kinds.Happening(watcher), watcher.began, function(heard)
 				local call = { does = "chat.Chat.follow_messages", on = on(), heard = heard } --: is(call, Chat_follow_messages)
 				return call
 			end),

@@ -129,7 +129,7 @@ function kinds.Connections(watcher)
 				local call = { does = "connections.Connections.list_ports", on = on(), result = result } --: is(call, Connections_list_ports)
 				return call
 			end),
-			follow = call_observer.observe_subscription(own_follow, kinds.SomethingChanged(watcher), watcher.began, function(heard)
+			follow = call_observer.wrap_subscription(own_follow, kinds.SomethingChanged(watcher), watcher.began, function(heard)
 				local call = { does = "connections.Connections.follow", on = on(), heard = heard } --: is(call, Connections_follow)
 				return call
 			end),

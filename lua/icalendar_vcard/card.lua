@@ -36,7 +36,7 @@ function M.source(options)
 	--: is(ask_for, sources.RequestProperties(T))
 	return { list_changes = function(known, told)
 		return options.card_store.list_changes(known, function(new) if new.discriminator == "done" then told(results.success(changes.map_items(new.value, options.item_from_card))) else told(new) end end)
-	end, find_by_keys = sources.create_find_by_keys(function(key, told)
+	end, find_items_by_keys = sources.create_find_items_by_keys(function(key, told)
 		return find_one(key, function(one)
 			if one.discriminator ~= "done" then return told(one) end
 			local thing = one.value
@@ -63,7 +63,7 @@ function M.subscribe_by_polling(tools, poll_ms, cards, given)
 	--: is(cards, Cards)
 	--: is(given, results.EventListener(Changed))
 	--: returns(Running)
-	local steps, follower, is_over, known, stamps, token, is_first = results.create_operation_sequence(), results.create_deduplicating_listener(given), false, {}, {}, "", true
+	local steps, follower, is_over, known, stamps, token, is_first = results.create_operation_sequence(), results.create_order_enforcing_listener(given), false, {}, {}, "", true
 	--: is(known, Map(String, Card)); is(stamps, Map(String, String)); is(token, String)
 	local look
 	local function again()

@@ -17,15 +17,15 @@ return function(sys, settings, log)
 	--: returns(converting.ManyConverting)
 	local start, room_for_work = sys.start_image_converter, sys.get_available_capacity
 	local function quality() return settings.now().edited_jpeg_quality.value end
-	return converting.new({ part_files = sys.files, random_text = sys.random, log_converting = log, new_converter = function()
+	return converting.new({ part_files = sys.files, random_text = sys.random_bytes, log_converting = log, new_converter = function()
 		if start then return apart.start(function() return start(quality()) end) end
-		return converting_here({ image_files = sys.files, memory = sys.memory, now_ms = sys.now_ms, schedule = sys.schedule, unix_time = sys.unix_time, open_to_convert = function(from, told) return sys.open_image_source(from, told, nil) end, image_writing = sys.image_encoder, new_jpeg_quality = quality }), nil
+		return converting_here({ image_files = sys.files, memory = sys.memory, now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds, open_to_convert = function(from, told) return sys.open_image_source(from, told, nil) end, image_writing = sys.image_encoder, new_jpeg_quality = quality }), nil
 	end, converting_room = function()
 		local room = room_for_work and room_for_work()
 		if not start or not room then return 1, LEAST_PIXELS end
 		local bytes = (room.free_memory_bytes or 0) * SHARE
 		-- Half of it for the pictures.
-		local wanted = settings.now().most_conversions_at_once.value or math.min(room.usable_processors, math.floor(bytes / 2 / FOR_HAND))
+		local wanted = settings.now().most_conversions_at_once.value or math.min(room.usable_processor_count, math.floor(bytes / 2 / FOR_HAND))
 		return math.max(1, wanted), math.max(LEAST_PIXELS, bytes / 2 / FOR_PIXEL)
 	end })
 end

@@ -499,7 +499,7 @@ function M.open(vault, told)
 			for path, content in pairs(more.value) do settings[path] = content end
 			-- "./": beside the note that shows it; but here it's for all of them.
 			local files_in = (schema.text(fields_of(settings, APP).attachmentFolderPath) or ""):gsub("^%./.*$", ""):gsub("^/+", ""):gsub("/+$", "")
-			local keeping = in_folder.create_notebook_backend({ tools = tools, unix_time = vault.clock.now_unix_seconds, folder = vault.folder, is_note = function(path) return M.is_note(path) or M.is_canvas(path) end, is_hidden = M.is_hidden, trash = ".trash", files_in = files_in })
+			local keeping = in_folder.create_notebook_backend({ tools = tools, now_unix_seconds = vault.clock.now_unix_seconds, folder = vault.folder, is_note = function(path) return M.is_note(path) or M.is_canvas(path) end, is_hidden = M.is_hidden, trash = ".trash", files_in = files_in })
 			told(results.success(kept({ tools = tools, name = vault.name, keeping = keeping, notation = M.notation({ event_loop = tools, clock = vault.clock, settings = settings, boards = vault.boards }), unfinished = vault.unfinished })))
 		end))
 	end))

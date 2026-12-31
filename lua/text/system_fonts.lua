@@ -191,7 +191,7 @@ end
 local function stamp_of(st)
 	--: is(st, Stat)
 	--: returns(String)
-	return st.mtime .. "." .. st.mtime_ns .. ":" .. st.size
+	return st.mtime .. "." .. st.mtime_nsec .. ":" .. st.size
 end
 
 -- A language tag as fontconfig names languages: an ISO 639 language and

@@ -60,7 +60,7 @@ local ONE = { title = true, added_at = true } --: is(ONE, Map(String, Boolean))
 local function has(list, one)
 	--: is(list, List(Property)); is(one, Property)
 	--: returns(Boolean)
-	for _, other in ipairs(list) do if settable.is_same(one, other) then return true end end
+	for _, other in ipairs(list) do if settable.is_same_property(one, other) then return true end end
 	return false
 end
 
@@ -134,7 +134,7 @@ function M.new(o)
 			local list, noted = of(key), did[key]
 			if has(wanted[key] or {}, one) then return false end
 			for i, other in ipairs(list) do
-				if settable.is_same(one, other) then
+				if settable.is_same_property(one, other) then
 					table.remove(list, i)
 					if noted then noted.taken[#noted.taken + 1] = one end
 					return true
@@ -146,7 +146,7 @@ function M.new(o)
 			--: is(key, String); is(one, Property)
 			--: returns(Boolean)
 			local list, noted = of(key), did[key]
-			for _, other in ipairs(list) do if settable.is_same(one, other) or ONE[one.name] and other.name == one.name then return false end end
+			for _, other in ipairs(list) do if settable.is_same_property(one, other) or ONE[one.name] and other.name == one.name then return false end end
 			list[#list + 1] = one
 			if noted then noted.put[#noted.put + 1] = one end
 			return true
@@ -199,7 +199,7 @@ function M.new(o)
 				for _, one in ipairs(kept.get_properties(step.key)) do if not has(gone, one) then list[#list + 1] = one end end
 				for _, one in ipairs(come) do
 					local is_there = false
-					for _, other in ipairs(list) do is_there = is_there or settable.is_same(one, other) or ONE[one.name] and other.name == one.name or false end
+					for _, other in ipairs(list) do is_there = is_there or settable.is_same_property(one, other) or ONE[one.name] and other.name == one.name or false end
 					if not is_there then list[#list + 1] = one end
 				end
 				to[#to + 1] = { key = step.key, properties = list }

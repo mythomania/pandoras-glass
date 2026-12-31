@@ -45,7 +45,7 @@ return function(options)
 					end)
 				end }
 			end
-			told(results.list_page_result(all, nil))
+			told(results.success_with_list_page(all, nil))
 		end)
 	end }
 end

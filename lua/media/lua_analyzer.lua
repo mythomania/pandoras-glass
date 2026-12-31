@@ -237,7 +237,7 @@ return function(tools, memory)
 					difference = own
 				end
 				before, number = now, number + 1
-				steps.report_progress({ completed_count = number, total = total, unit = "pictures" })
+				steps.report_progress({ completed_count = number, total_count = total, unit = "pictures" })
 				go_on()
 			end))
 		end

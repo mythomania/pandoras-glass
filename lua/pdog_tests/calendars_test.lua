@@ -353,16 +353,16 @@ function tests.repeats_as_others_understand_them()
 		local start, rule, from, before, all = line:match("^(.-)|(.-)|(.-)|(.-)|(.*)$")
 		local words = {}
 		for name, value in rule:gmatch("(%w+)=([^;]+)") do words[name] = value end
-		local read = assert(rules.parse(words, function() end))
+		local read = assert(rules.rule_from_parts(words, function() end))
 		eq(table.concat(repeats.list_occurrence_clocks(read, tonumber(start), tonumber(from), tonumber(before)), " "), all, rule)
-		local again = assert(rules.parse(rules.serialize(read, function() return "" end), function() end))
+		local again = assert(rules.rule_from_parts(rules.parts_from_rule(read, function() return "" end), function() end))
 		eq(table.concat(repeats.list_occurrence_clocks(again, tonumber(start), tonumber(from), tonumber(before)), " "), all, rule)
 		count = count + 1
 	end
 	eq(count, 400)
-	eq(rules.parse({ FREQ = "DAILY", BYMONTH = "13" }, function() end), nil)
-	eq(rules.parse({ FREQ = "DAILY", BYDAY = "XX" }, function() end), nil)
-	eq(rules.parse({}, function() end), nil)
+	eq(rules.rule_from_parts({ FREQ = "DAILY", BYMONTH = "13" }, function() end), nil)
+	eq(rules.rule_from_parts({ FREQ = "DAILY", BYDAY = "XX" }, function() end), nil)
+	eq(rules.rule_from_parts({}, function() end), nil)
 	-- What never comes up again ends.
 	local never = repeats.create_rule("year", 1)
 	never.months, never.days_of_month = { 2 }, { 30 }

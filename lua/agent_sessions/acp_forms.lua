@@ -112,7 +112,7 @@ end
 function M.read(message_text)
 	--: is(message_text, String)
 	--: returns(Optional(AskedForm))
-	local given = fields_of((fields_of((json.parse_in_order(message_text, DEEPEST))) or NONE).params) or NONE
+	local given = fields_of((fields_of((json.parse_with_field_order(message_text, DEEPEST))) or NONE).params) or NONE
 	local form = fields_of(given.requestedSchema)
 	if given.mode ~= "form" or not form then return nil end
 	local properties, required, all, questions = form.properties, {}, {}, {}

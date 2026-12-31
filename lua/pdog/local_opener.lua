@@ -81,7 +81,7 @@ local function opening(o)
 			--: returns()
 			local name = names[i]
 			if not name then return fail(results.failed("“" .. path .. "” isn't a file.")) end
-			steps.set_current_operation(folders.get_entry(from, name, function(found)
+			steps.set_current_operation(folders.get_entry_by_name(from, name, function(found)
 				if found.discriminator ~= "done" then return fail(found) end
 				local entry = found.value
 				if entry.discriminator == "folder" then return go_on(entry, i + 1) end
@@ -104,7 +104,7 @@ local function opening(o)
 		local parent, name = (path or ""):match("^(.*)/([^/]+)$")
 		if not path or not parent or not name then return results.deliver_later(o.tools, told, results.failed(why or "“" .. where.path .. "” isn't a file.")) end
 		local steps = results.create_operation_sequence()
-		steps.set_current_operation(folders.get_entry(o.at(parent == "" and "/" or parent), name, function(found)
+		steps.set_current_operation(folders.get_entry_by_name(o.at(parent == "" and "/" or parent), name, function(found)
 			if found.discriminator ~= "done" then return told(found) end
 			local entry = found.value
 			if entry.discriminator ~= "file" then return told(results.failed("“" .. path .. "” isn't a file.")) end

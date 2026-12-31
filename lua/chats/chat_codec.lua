@@ -6,7 +6,7 @@ local json_validation = require("web.json_validation")
 local weak_maps = require("web.weak_map")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "5b348b2a"
+local TYPES_HASH = "dab79a27"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local SentFile_by_registered_object = weak_maps.create() --: is(SentFile_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, chat.SentFile))

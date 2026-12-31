@@ -96,7 +96,7 @@ return function(options)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(String) }, {}))
 		--: returns()
-		steps.set_current_operation(results.list_all(options.settings.list, function(result)
+		steps.set_current_operation(results.list_all_ignoring_data_losses(options.settings.list, function(result)
 			--: is(result, results.Result(List(folders.Entry)))
 			if result.discriminator ~= "done" then return fail(result) end
 			for _, one in ipairs(result.value) do
@@ -239,7 +239,7 @@ return function(options)
 					for word in text:lower():gmatch("%S+") do is_found = is_found and where:find(word, 1, true) ~= nil end
 					if is_found then all[#all + 1] = { name = name, version = one.version, about = one.about, is_installed = is_installed[name] == true, plan_installation = planner(apk.add.call({ apk.add.text(name) }), name) } end
 				end
-				told_(results.list_page_result(all, nil))
+				told_(results.success_with_list_page(all, nil))
 			end) end)
 		end, told)
 	end, plan_updates = planner(upgrade_all, nil), list_earlier = nil }

@@ -1072,12 +1072,12 @@ local function offered_of(self, cut)
 		grid:end_cut(id)
 		local now = cut_last
 		if now and now.id == id then cut_last = nil end
-	end or nil, write = function(type_, give)
+	end or nil, provide_data = function(type_, give)
 		local function go_on()
 			local read = values
 			if not read or read.discriminator ~= "done" then return give(nil) end
 			if type_ == copied.OWN then return give(copied.write(read.value, id)) elseif type_ == "text/html" then return give(copied.html(read.value)) end
-			selections.create_text_source(grids.text_of_values(read.value)).write(type_, give)
+			selections.create_text_source(grids.text_of_values(read.value)).provide_data(type_, give)
 		end
 		if values then return go_on() end
 		waiting[#waiting + 1] = go_on

@@ -1,7 +1,7 @@
 -- Fetches a URL, following redirects.
 --
 --   visiting(options) -> a Visitor. options: { tools, reach_of, headers, keeps_cookies }
---     tools: net.http's, with unix_time. reach_of(scheme, host, port) -> a Reach, or nil: access there isn't allowed. Redirections go through it, too
+--     tools: net.http's, with now_unix_seconds. reach_of(scheme, host, port) -> a Reach, or nil: access there isn't allowed. Redirections go through it, too
 --     follows(address): whether a redirect to it is followed; nil: always
 --     headers: sent everywhere, such as { "User-Agent", ... }. keeps_cookies: whether it's told again to a site what it wanted to be told, as long as this is
 --   Visitor:
@@ -16,7 +16,7 @@ local results = require("results")
 local streams = require("net.streams")
 
 --: local Address = addresses.Address
---: UrlFetcherDependencies = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
+--: UrlFetcherDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
 --: extends(UrlFetcherDependencies, http.HttpClientDependencies)
 --: extends(UrlFetcherDependencies, results.EventLoop)
 --: Options = { dependencies = UrlFetcherDependencies, reach_of = Function({ String, String, Number }, { Optional(streams.Connector) }), headers = List(http.Header), keeps_cookies = Boolean, should_follow_redirect = Optional(Function({ Address }, { Boolean })) }
@@ -63,7 +63,7 @@ return function(options)
 						new.host, new.is_for_below = host, true
 					elseif small == "path" and said:sub(1, 1) == "/" then new.path = said:gsub("/$", "")
 					elseif small == "secure" then new.needs_tls = true
-					elseif small == "max-age" then new.until_unix_seconds = tools.unix_time() + (tonumber(said) or 0)
+					elseif small == "max-age" then new.until_unix_seconds = tools.now_unix_seconds() + (tonumber(said) or 0)
 					elseif small == "expires" and not new.until_unix_seconds then new.until_unix_seconds = http.seconds(said) end
 				end
 				if is_fine then
@@ -79,7 +79,7 @@ return function(options)
 	local function cookies_for(address)
 		--: is(address, Address)
 		--: returns(List(String))
-		local all, now = {}, tools.unix_time()
+		local all, now = {}, tools.now_unix_seconds()
 		--: is(all, List(String))
 		for _, one in ipairs(cookies) do
 			local last = one.until_unix_seconds
@@ -183,7 +183,7 @@ return function(options)
 			heard_ms = tools.now_ms()
 			from, kind = at, head.headers["content-type"] or ""
 			if head.status < 200 or head.status > 299 then
-				local after = http.after_ms(head.headers, tools.unix_time())
+				local after = http.after_ms(head.headers, tools.now_unix_seconds())
 				problem = (head.status == 429 or head.status == 503) and { discriminator = "not now", error_message = head.reason, retry_after_ms = after } or results.failed(("%d %s"):format(head.status, head.reason))
 			end
 		end, body = function(bytes)

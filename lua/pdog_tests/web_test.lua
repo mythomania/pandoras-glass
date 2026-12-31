@@ -92,7 +92,7 @@ function T.values_from_strangers()
 		function(v) assert(values.is_null_or_missing(v)) end, function(v) eq(#values.expect_items(v), 2) end, function(v) values.reject_unknown_fields(values.expect_fields(v), { a = true }) end }) do
 		for i, text in ipairs(every) do eq(reads(text, how), i == right, text .. " for " .. (every[right] or "")) end
 	end
-	eq(reads('{"a":1,"b":2}', function(v) values.reject_unknown_fields(values.expect_fields(v), { a = true }) end), false) eq(reads("[1]", function(v) values.expect_count(values.expect_items(v), 2) end), false)
+	eq(reads('{"a":1,"b":2}', function(v) values.reject_unknown_fields(values.expect_fields(v), { a = true }) end), false) eq(reads("[1]", function(v) values.expect_argument_count(values.expect_items(v), 2) end), false)
 	eq(values.is_null_or_missing(nil), true) eq((pcall(function() return values.expect_text(nil) end)), false)
 end
 
@@ -117,7 +117,7 @@ local function things_of(songs)
 	--: is(songs, Songs)
 	--: returns(lines.SharedObjects)
 	local get = { discriminator = "read", prepare = function(given)
-		values.expect_count(given, 1)
+		values.expect_argument_count(given, 1)
 		local id = values.expect_text(given[1])
 		return function()
 			songs.changes:read(id)
@@ -129,7 +129,7 @@ local function things_of(songs)
 	end }
 	--: is(get, lines.ReadMethod)
 	local rename = { discriminator = "change", prepare = function(given)
-		values.expect_count(given, 2)
+		values.expect_argument_count(given, 2)
 		local id, to = values.expect_text(given[1]), values.expect_text(given[2])
 		return function(ended)
 			songs.during(id)
@@ -154,7 +154,7 @@ local function things_of(songs)
 	end }
 	--: is(rename, lines.ChangeMethod)
 	local all = { discriminator = "ask", prepare = function(given)
-		values.expect_count(given, 0)
+		values.expect_argument_count(given, 0)
 		return function(answer) songs.waiting[#songs.waiting + 1] = answer end
 	end }
 	--: is(all, lines.QueryMethod)
@@ -625,7 +625,7 @@ local function house_of(saved, songs, content)
 	--: is(clock, Clock)
 	--: is(said, List(String))
 	local server = servers.new({ listen = listen, schedule = function(handler, time) sockets.schedule(handler, time and (time <= clock.now and 0 or nil)) end, memory = support.memory,
-		now_ms = function() return clock.now end, unix_time = function() return 1000 end, random = function(n)
+		now_ms = function() return clock.now end, now_unix_seconds = function() return 1000 end, random_bytes = function(n)
 			count = count + 1
 			return hash.sha256("secret " .. count):sub(1, n)
 		end, log = function(message) said[#said + 1] = message end })
@@ -765,7 +765,7 @@ function T.getting_in_and_being_ended()
 	eq(#fetch(house, request("GET", at(cookie, "/large"), cookie)) > 3000000, true)
 	local list = house.handing.device_registry:list_devices()
 	local device = list[2]
-	assert(device and #list == 2) eq(device.reported_user_agent, "Telephone") eq(device.connected_since_unix_seconds, 1000)
+	assert(device and #list == 2) eq(device.reported_user_agent, "Telephone") eq(device.registered_since_unix_seconds, 1000)
 	-- What is saved lets nobody in who reads it.
 	eq((house.devices()[2] or error("nobody")).credentials_hash:find(cookie:match("=(%x+)") or "", 1, true), nil)
 	-- Two pages of it, one with a message on its way, are ended at once.
@@ -775,7 +775,7 @@ function T.getting_in_and_being_ended()
 	eq(house.handing:count_connected_pages(device.id), 2)
 	house.songs.during = function()
 		--: returns()
-		house.handing:disconnect_device(device.id)
+		house.handing:remove_device(device.id)
 	end
 	two:send(masked('[["change",1,"songs","rename",["a","First"]],["change",2,"songs","rename",["a","Second"]]]'))
 	eq((hear(two)), frames.encode_close_frame(4001)) eq((hear(one)), frames.encode_close_frame(4001))
@@ -823,7 +823,7 @@ function T.nobody_is_told_the_path_of_a_device()
 	eq(text:find(path, 1, true), nil) eq(text:find(key, 1, true), nil) eq(text:find(hash.hex_from_bytes(hash.sha256(path)), 1, true), nil)
 	-- Once it's ended, its path is like any other.
 	has(fetch(house, request("GET", own .. "/", cookie)), "HTTP/1.1 200 ")
-	house.handing:disconnect_device(device.id)
+	house.handing:remove_device(device.id)
 	eq(fetch(house, request("GET", own .. "/", cookie)), no) eq(line_at(own, cookie):match("\r\n\r\n(.*)$"), frames.encode_close_frame(4001))
 	house.handing:stop() eq(#house.log, 0)
 end
@@ -851,9 +851,9 @@ function T.what_a_browser_may_keep()
 	--: returns()
 	local program = ("const a = 1;\n"):rep(200)
 	local files = files_of.new({ ["page.js"] = program, ["page.js.map"] = "{}", ["look.css"] = "p {}" })
-	local address = files:get_file_url("page.js")
+	local address = files:get_relative_url("page.js")
 	eq(address:find("^page%.%x+%.js$"), 1) eq(#address, 40)
-	eq(files_of.new({ ["page.js"] = program }):get_file_url("page.js"), address) eq(files_of.new({ ["page.js"] = program .. " " }):get_file_url("page.js") == address, false)
+	eq(files_of.new({ ["page.js"] = program }):get_relative_url("page.js"), address) eq(files_of.new({ ["page.js"] = program .. " " }):get_relative_url("page.js") == address, false)
 	local house = house_of(nil, nil, function(path) return path == "/" and { media_type = "text/html; charset=utf-8", body = ("<p>Songs"):rep(500) } or files:find_content(path) end)
 	local cookie = enter(house)
 	local KEPT, FRESH = "\r\nCache-Control: private, max-age=31536000, immutable\r\n", "\r\nCache-Control: no-store\r\n"
@@ -866,7 +866,7 @@ function T.what_a_browser_may_keep()
 	has(get("/"), FRESH)
 	local plain = get("/" .. address)
 	has(plain, KEPT) has(plain, "\r\nVary: Accept-Encoding\r\n") has(plain, "\r\nContent-Type: text/javascript; charset=utf-8\r\n") has(plain, "\r\n\r\n" .. program)
-	has(get("/" .. files:get_file_url("look.css")), KEPT) has(get("/page.js.map"), FRESH)
+	has(get("/" .. files:get_relative_url("look.css")), KEPT) has(get("/page.js.map"), FRESH)
 	for _, path in ipairs({ "/page.js", "/other." .. address:sub(6), "/look." .. address:sub(6) }) do has(get(path), "HTTP/1.1 404 ") end
 	-- The script of a program that was replaced since. It isn't kept, as it says something else.
 	local old = get("/page." .. ("0"):rep(32) .. ".js")
@@ -884,7 +884,7 @@ function T.what_a_browser_may_keep()
 			eq(tonumber(head:match("\r\nContent%-Length: (%d+)")), #body)
 			if is_packed then eq((inflate(support.memory).decompress(body)), path == "/" and ("<p>Songs"):rep(500) or program) end
 		end
-		eq(get("/" .. files:get_file_url("look.css"), more):find("gzip", 1, true), nil)
+		eq(get("/" .. files:get_relative_url("look.css"), more):find("gzip", 1, true), nil)
 	end
 	eq(#house.log, 0)
 end
@@ -1007,7 +1007,7 @@ function T.a_reader_that_takes_nothing()
 	has((hear(one)), "z50") house.songs.titles.a = ("z"):rep(30000000) house.songs.changes:record_change("a") pump()
 	-- Part of it has left; so nothing more follows, not even the reason.
 	local list = house.handing.device_registry:list_devices()
-	house.handing:disconnect_device((list[1] or error("nobody")).id)
+	house.handing:remove_device((list[1] or error("nobody")).id)
 	local got, is_closed = hear(one) eq(is_closed, true) eq(#got < 30000000, true)
 	-- Who takes nothing at all is given up.
 	local other = open(house, enter(house))

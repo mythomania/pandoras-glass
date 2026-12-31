@@ -29,7 +29,7 @@ return function(o)
 	for _, one in ipairs(all) do
 		local own = (given or "") .. "/" .. one.name
 		local there = sys.files.status(own)
-		if there and there.file_type == "dir" and there.mtime < sys.unix_time() - KEPT_FOR then remove_given(own) end
+		if there and there.file_type == "dir" and there.mtime < sys.now_unix_seconds() - KEPT_FOR then remove_given(own) end
 	end
 	local function file_with(name, content)
 		--: is(name, String); is(content, String)

@@ -1,6 +1,6 @@
 -- tar archives: a Format of lua/files/container_formats.lua. POSIX ustar and pax (IEEE Std 1003.1-2024, "pax"), and the long names and large numbers of GNU tar.
 --
---   tar(tools) -> the Format. tools: { now_ms, wake, unix_time() }. An empty file is an archive with nothing in it
+--   tar(tools) -> the Format. tools: { now_ms, wake, now_unix_seconds() }. An empty file is an archive with nothing in it
 --
 -- One file can be there under several names (hard links); only the first of them has the content. When that one goes, the next one gets it.
 -- There is no directory: to list what is in it, all of it is gone through, and decompressed if it's gzipped.
@@ -11,7 +11,7 @@ local heads = require("files.formats.tar_heads")
 local results = require("results")
 
 --: local Running = results.Operation
---: EventLoopWithUnixTime = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: EventLoopWithUnixTime = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }) }
 --: extends(EventLoopWithUnixTime, results.EventLoop)
 -- One in the archive. at: where it begins, with what is only about it; next_at: where that of the next one begins. records: what pax says about it. first: whose content it has. leads_to: of a link that is there once more
 --: Entry = { header = String, records = Map(String, String), at = Number, content_at = Number, count_bytes = Number, next_at = Number, path = String, first = Optional(archives.Item), problem = Optional(String), leads_to = Optional(String) }
@@ -286,7 +286,7 @@ return function(tools)
 		end
 		if new then
 			local content_bytes = new.content and #new.content or new.size_bytes or 0
-			local same_as, now, records, kind = new.same_as, tools.unix_time(), {}, FILE
+			local same_as, now, records, kind = new.same_as, tools.now_unix_seconds(), {}, FILE
 			--: is(records, Map(String, String))
 			local leads_to, path = new.leads_to, new.path
 			if same_as then

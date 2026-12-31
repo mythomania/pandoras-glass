@@ -19,7 +19,7 @@ local function in_folder(steps, at, name, fail, next_)
 	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ Optional(folders.Entry) }, {}))
 	--: returns()
-	steps.set_current_operation(results.list_all(at.list, function(listed)
+	steps.set_current_operation(results.list_all_ignoring_data_losses(at.list, function(listed)
 		--: is(listed, results.Result(List(folders.Entry)))
 		if listed.discriminator ~= "done" then return fail(listed) end
 		for _, one in ipairs(listed.value) do if one.name == name then return next_(one) end end
@@ -91,7 +91,7 @@ function M.set(steps, at, path, content, fail, next_)
 				--: returns()
 				M.set(steps, folder_there, rest, content, fail, function()
 					if content then return next_() end
-					steps.set_current_operation(results.list_all(folder_there.list, function(left)
+					steps.set_current_operation(results.list_all_ignoring_data_losses(folder_there.list, function(left)
 						--: is(left, results.Result(List(folders.Entry)))
 						if left.discriminator ~= "done" then return fail(left) end
 						if #left.value > 0 then return next_() end

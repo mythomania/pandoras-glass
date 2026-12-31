@@ -74,7 +74,7 @@ return function(tools, service, app_id)
 		--: is(wishes, List(Wish))
 		--: is(follower, results.EventListener(Heard))
 		--: returns(results.Operation)
-		local steady = results.create_deduplicating_listener(follower)
+		local steady = results.create_order_enforcing_listener(follower)
 		local is_over, was_there, session = false, false, nil
 		--: is(session, Optional(String))
 		local stops = {} --: is(stops, List(Function({}, {})))

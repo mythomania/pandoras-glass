@@ -1215,7 +1215,7 @@ function kinds.Session(watcher)
 				local call = { does = "session.Session.find_usage", on = on(), result = result } --: is(call, Session_find_usage)
 				return call
 			end) or nil,
-			follow = own_follow and call_observer.observe_subscription(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
+			follow = own_follow and call_observer.wrap_subscription(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
 				local call = { does = "session.Session.follow", on = on(), heard = heard } --: is(call, Session_follow)
 				return call
 			end) or nil,
@@ -1463,7 +1463,7 @@ function kinds.Permissions(watcher)
 		local kept = {} --: is(kept, List(session.Permissions))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			follow_requests = call_observer.observe_subscription(own_follow_requests, kinds.Asking(watcher), watcher.began, function(heard)
+			follow_requests = call_observer.wrap_subscription(own_follow_requests, kinds.Asking(watcher), watcher.began, function(heard)
 				local call = { does = "session.Permissions.follow_requests", on = on(), heard = heard } --: is(call, Permissions_follow_requests)
 				return call
 			end),

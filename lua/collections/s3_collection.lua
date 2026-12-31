@@ -47,7 +47,7 @@ return function(options)
 				if fits(key) then items[#items + 1] = objects.file(key, { name = key, size = one.Size or 0, changed_at_unix_seconds = times.seconds(one.LastModified or ""), tag = one.ETag or "" }, nil) end
 			end
 			local next_token = answer.NextContinuationToken
-			told(results.list_page_result(items, next_token and function(more) return list(fits, next_token, more) end))
+			told(results.success_with_list_page(items, next_token and function(more) return list(fits, next_token, more) end))
 		end))
 	end
 

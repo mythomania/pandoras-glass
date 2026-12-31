@@ -28,7 +28,7 @@ local function find(steps, source, told, next_)
 	--: is(told, results.ResultCallback(T))
 	--: is(next_, Function({ folders.FileEntry, Number }, {}))
 	--: returns()
-	steps.set_current_operation(folders.get_entry(source.folder, source.name, function(result)
+	steps.set_current_operation(folders.get_entry_by_name(source.folder, source.name, function(result)
 		if result.discriminator ~= "done" then return told(result) end
 		local entry = result.value
 		if entry.discriminator ~= "file" then return told(results.failed(source.name .. " isn't a file")) end
@@ -147,7 +147,7 @@ function M.follow(folder_changes, source, follower)
 	--: is(source, Source)
 	--: is(follower, results.EventListener(Line))
 	--: returns(Running)
-	local steps, own, is_over, at, piece, is_looking, is_wanted, is_another = results.create_operation_sequence(), results.create_deduplicating_listener(follower), false, nil, PIECE, false, false, false
+	local steps, own, is_over, at, piece, is_looking, is_wanted, is_another = results.create_operation_sequence(), results.create_order_enforcing_listener(follower), false, nil, PIECE, false, false, false
 	--: is(at, Optional(Number))
 	local look
 	local function trouble(result)

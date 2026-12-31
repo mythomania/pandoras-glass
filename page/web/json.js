@@ -1,10 +1,9 @@
 // Replaces lua/web/json.lua in a page, with the browser's JSON parser and serializer. Unlike the Lua module, it accepts duplicate field
 // names, of which the last one counts, and lone surrogates in every text.
-/** @typedef {{ discriminator: "null" }} Null */
+/** @typedef {{ discriminator: "null" }} JsonNull */
 /** @typedef {{ discriminator: "list", items: Json[] }} JsonArray */
 /** @typedef {{ discriminator: "object", fields: Map<string, Json>, field_order?: string[] }} JsonObject */
-// The cases are repeated here because TypeScript reads `Null` in a JSDoc type as `null`, not as the typedef.
-/** @typedef {{ discriminator: "null" } | { discriminator: "list", items: Json[] } | { discriminator: "object", fields: Map<string, Json>, field_order?: string[] }} JsonTableValue */
+/** @typedef {JsonNull | JsonArray | JsonObject} JsonTableValue */
 /** @typedef {string | number | boolean | JsonTableValue} Json */
 
 /** How many levels of lists and objects `parse` accepts by default, as in the Lua module. */

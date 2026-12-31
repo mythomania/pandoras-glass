@@ -11,14 +11,14 @@ local own_types = {
 			{ name = "turned_radians", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.Point"] = { discriminator = "record",
 		fields = {
 			{ name = "x", data_type = { discriminator = "number" } },
 			{ name = "y", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.Dash"] = { discriminator = "choice", allowed_values = { "dashed", "dotted" } },
 	["boards.board.Align"] = { discriminator = "choice", allowed_values = { "left", "center", "right" } },
 	["boards.board.ItemStyle"] = { discriminator = "record",
@@ -33,7 +33,7 @@ local own_types = {
 			{ name = "is_rounded", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.ItemMetadata"] = { discriminator = "record",
 		fields = {
 			{ name = "groups", data_type = { discriminator = "list", element_type = { discriminator = "text", sensitivity = "nothing private" } } },
@@ -42,7 +42,7 @@ local own_types = {
 			{ name = "is_locked", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.ShapeKind"] = { discriminator = "choice", allowed_values = { "rectangle", "ellipse", "diamond" } },
 	["boards.board.Text"] = { discriminator = "record",
 		fields = {
@@ -52,7 +52,7 @@ local own_types = {
 			{ name = "is_wrapped", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.Shape"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "shape" } },
@@ -60,7 +60,7 @@ local own_types = {
 			{ name = "text", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "content" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.FileThere"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "file" } },
@@ -68,21 +68,21 @@ local own_types = {
 			{ name = "subpath", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "content" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.Address"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "address" } },
 			{ name = "address", data_type = { discriminator = "text", sensitivity = "content" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.Group"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "group" } },
 			{ name = "text", data_type = { discriminator = "text", sensitivity = "content" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.Crop"] = { discriminator = "record",
 		fields = {
 			{ name = "x", data_type = { discriminator = "number" } },
@@ -93,7 +93,7 @@ local own_types = {
 			{ name = "of_height", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.Picture"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "picture" } },
@@ -103,7 +103,7 @@ local own_types = {
 			{ name = "is_mirrored_down", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.Stroke"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "stroke" } },
@@ -111,7 +111,7 @@ local own_types = {
 			{ name = "is_free", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.LineEnd"] = { discriminator = "record",
 		fields = {
 			{ name = "connected_item_id", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
@@ -119,7 +119,7 @@ local own_types = {
 			{ name = "is_aimed", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.Line"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "line" } },
@@ -130,14 +130,14 @@ local own_types = {
 			{ name = "is_square", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.Unknown"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "unknown" } },
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.ItemContent"] = { discriminator = "cases", discriminator_field = "discriminator", case_names = { "boards.board.Text", "boards.board.Shape", "boards.board.FileThere", "boards.board.Address", "boards.board.Group", "boards.board.Picture", "boards.board.Stroke", "boards.board.Line", "boards.board.Unknown" } },
 	["boards.board.Item"] = { discriminator = "record",
 		fields = {
@@ -148,7 +148,7 @@ local own_types = {
 			{ name = "content", data_type = { discriminator = "type", name = "boards.board.ItemContent" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.Add"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "add" } },
@@ -156,14 +156,14 @@ local own_types = {
 			{ name = "above_item_id", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.Remove"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "remove" } },
 			{ name = "id", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.RectangleEdit"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "place" } },
@@ -171,7 +171,7 @@ local own_types = {
 			{ name = "rectangle", data_type = { discriminator = "type", name = "boards.board.RotatedRectangle" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.ContentEdit"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "what" } },
@@ -179,7 +179,7 @@ local own_types = {
 			{ name = "content", data_type = { discriminator = "type", name = "boards.board.ItemContent" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.StyleEdit"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "look" } },
@@ -187,7 +187,7 @@ local own_types = {
 			{ name = "style", data_type = { discriminator = "type", name = "boards.board.ItemStyle" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.MetadataEdit"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "belongs" } },
@@ -195,7 +195,7 @@ local own_types = {
 			{ name = "metadata", data_type = { discriminator = "type", name = "boards.board.ItemMetadata" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.OrderEdit"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "order" } },
@@ -203,7 +203,7 @@ local own_types = {
 			{ name = "above_item_id", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.Edit"] = { discriminator = "cases", discriminator_field = "discriminator", case_names = { "boards.board.Add", "boards.board.Remove", "boards.board.RectangleEdit", "boards.board.ContentEdit", "boards.board.StyleEdit", "boards.board.MetadataEdit", "boards.board.OrderEdit" } },
 	["boards.board.Board"] = { discriminator = "record",
 		fields = {
@@ -212,7 +212,7 @@ local own_types = {
 			{ name = "background", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.Changed"] = { discriminator = "record",
 		fields = {
 			{ name = "board", data_type = { discriminator = "type", name = "boards.board.Board" } },
@@ -220,7 +220,7 @@ local own_types = {
 			{ name = "unfit", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "boards.board.Edit" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["boards.board.File"] = { discriminator = "record",
 		fields = {
 			{ name = "format", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -228,7 +228,7 @@ local own_types = {
 			{ name = "board", data_type = { discriminator = "type", name = "boards.board.Board" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 } --: is(own_types, type_descriptions.TypeDescriptions)
 
 return type_descriptions.merge(own_types, {  })

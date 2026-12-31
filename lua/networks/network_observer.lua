@@ -260,7 +260,7 @@ function kinds.Networks(watcher)
 				return call
 			end) or nil,
 			radio = call_observer.create_optional_wrapper(kinds.Radio(watcher)).wrap(value.radio),
-			follow = own_follow and call_observer.observe_subscription(own_follow, call_observer.create_list_wrapper(kinds.Network(watcher)), watcher.began, function(heard)
+			follow = own_follow and call_observer.wrap_subscription(own_follow, call_observer.create_list_wrapper(kinds.Network(watcher)), watcher.began, function(heard)
 				local call = { does = "network.Networks.follow", on = on(), heard = heard } --: is(call, Networks_follow)
 				return call
 			end) or nil,

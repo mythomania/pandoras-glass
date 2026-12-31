@@ -15,7 +15,7 @@ local results = require("results")
 local schema = require("net.schema")
 local services = require("net.service")
 
---: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), random = Function({ Number }, { String }) }
+--: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), random_bytes = Function({ Number }, { String }) }
 --: extends(Tools, results.EventLoop)
 --: Options = { tools = Tools, connection = services.Connection, room = String, user = String }
 --: local Message = chats.Message
@@ -147,7 +147,7 @@ return function(options)
 		--: is(next_, Function({ String }, {}))
 		--: returns()
 		check(steps, told, function()
-			steps.set_current_operation(matrix.sendMessage(connection, { roomId = room, eventType = kind, txnId = hash.hex_from_bytes(tools.random(16)), body = content }, outcomes.expect(true, told, function(answer)
+			steps.set_current_operation(matrix.sendMessage(connection, { roomId = room, eventType = kind, txnId = hash.hex_from_bytes(tools.random_bytes(16)), body = content }, outcomes.expect(true, told, function(answer)
 				--: is(answer, matrix.SendMessage_gives)
 				next_(answer.event_id)
 			end)))
@@ -157,7 +157,7 @@ return function(options)
 		--: is(id, String)
 		--: is(told, results.ResultCallback(results.NoValue))
 		--: returns(results.Operation)
-		return matrix.redactEvent(connection, { roomId = room, eventId = id, txnId = hash.hex_from_bytes(tools.random(16)), body = { reason = nil } }, outcomes.expect(true, told, function() told(results.success_without_value) end))
+		return matrix.redactEvent(connection, { roomId = room, eventId = id, txnId = hash.hex_from_bytes(tools.random_bytes(16)), body = { reason = nil } }, outcomes.expect(true, told, function() told(results.success_without_value) end))
 	end
 	local function problem_of(text)
 		--: is(text, String)
@@ -174,7 +174,7 @@ return function(options)
 		--: returns(results.Operation)
 		local steps = results.create_operation_sequence()
 		send(steps, "m.room.message", content, told, function(id)
-			local message = message_of({ type = "m.room.message", event_id = id, sender = user, origin_server_ts = tools.unix_time() * 1000, content = content }, content, quoted)
+			local message = message_of({ type = "m.room.message", event_id = id, sender = user, origin_server_ts = tools.now_unix_seconds() * 1000, content = content }, content, quoted)
 			if message then told(results.success(message)) else told(outcomes.no_answer(true)) end
 		end)
 		return steps.operation
@@ -200,7 +200,7 @@ return function(options)
 				steps.set_current_operation(matrix.getContentAuthed(connection, { serverName = server, mediaId = media, timeout_ms = nil }, outcomes.expect(false, told, function(value)
 					local own = schema.text(value)
 					if own then told(results.success(own)) else told(outcomes.no_answer(false)) end
-				end), { part = nil, progress = function(done, total) steps.report_progress({ completed_count = done, total = total, unit = "bytes" }) end }))
+				end), { part = nil, progress = function(done, total) steps.report_progress({ completed_count = done, total_count = total, unit = "bytes" }) end }))
 				return steps.operation
 			end }
 			if name == text then text = "" end
@@ -398,7 +398,7 @@ return function(options)
 					steps.set_current_operation(say(content, nil, told))
 				end), { part = nil, progress = function(done, total)
 					-- That of the answer comes here, too.
-					if total == #file.content then steps.report_progress({ completed_count = done, total = total, unit = "bytes" }) end
+					if total == #file.content then steps.report_progress({ completed_count = done, total_count = total, unit = "bytes" }) end
 				end }))
 			end)
 			return steps.operation
@@ -415,7 +415,7 @@ return function(options)
 		end,
 		follow_messages = function(given)
 			--: is(given, results.EventListener(Happening))
-			local steps, is_over, follower = results.create_operation_sequence(), false, results.create_deduplicating_listener(given)
+			local steps, is_over, follower = results.create_operation_sequence(), false, results.create_order_enforcing_listener(given)
 			-- What the server calls the place up to which all was heard.
 			local since = nil
 			--: is(since, Optional(String))
@@ -507,7 +507,7 @@ return function(options)
 						all[#all + 1] = message
 						go_on()
 					end)
-				end, function() told(results.list_page_result(all, more and function(next_) return list(more, edited, next_) end or nil)) end)
+				end, function() told(results.success_with_list_page(all, more and function(next_) return list(more, edited, next_) end or nil)) end)
 			end)
 		end)
 		return steps.operation

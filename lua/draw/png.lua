@@ -310,7 +310,7 @@ return function(new, zlib)
 		-- The rows of all passes. filled: how many bytes have been inflated so far.
 		local rows, filled = nil, 0
 		--: is(rows, Optional(Bytes))
-		local decoder = zlib.decoder()
+		local decoder = zlib.create_decoder()
 		local kind, body, at, previous = nil, nil, 9, nil
 		while kind ~= "IEND" do
 			previous = kind

@@ -99,7 +99,7 @@ function M.new(tools, service)
 			return steps.operation
 		end } or nil, follow = function(follower)
 			--: is(follower, results.EventListener(schedules.ServiceState))
-			local steady, is_first, last = results.create_deduplicating_listener(follower), true, nil
+			local steady, is_first, last = results.create_order_enforcing_listener(follower), true, nil
 			--: is(last, Optional(String))
 			local stop = units.follow(name, function(both, why)
 				if not both then

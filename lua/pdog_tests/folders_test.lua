@@ -25,7 +25,7 @@ function M.a_disk_whose_process_ends()
 		local ok, printed = support.run(10, "sh", "-c", [[for p in /proc/[0-9]*; do if { tr '\0' ' ' < $p/cmdline; } 2>/dev/null | grep -q "disk_worker_start\.lua [^ ]* $1 $"; then kill -9 ${p#/proc/}; echo killed; fi; done]], "sh", ("%d"):format(support.libc.getpid()))
 		assert(ok and printed == "killed", printed)
 	end
-	local function find() return world.value(function(told) return folders.get_entry(folder, "a", told) end).file end
+	local function find() return world.value(function(told) return folders.get_entry_by_name(folder, "a", told) end).file end
 	world.value(function(told) return folder.add_file({ name = "a", content = "1" }, told) end)
 	local file = find()
 	local function while_it_ends(start) return world.ask(function(told)

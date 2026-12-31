@@ -78,7 +78,7 @@ function M.find(sessions, path, lines, told)
 			--: is(result, results.Result(results.ListPage(session.Entry)))
 			if result.discriminator == "stopped" then return told(result) end
 			if result.discriminator ~= "done" then
-				losses[#losses + 1] = { lost_item_description = "a session of " .. own.about.program_name, content = own.about.title, reason = results.error_message_from_result(result) }
+				losses[#losses + 1] = { lost_item_description = "a session of " .. own.about.program_name, identifying_content = own.about.title, reason = results.error_message_from_result(result) }
 				return next_one()
 			end
 			for _, loss in ipairs(result.value.data_losses) do losses[#losses + 1] = loss end

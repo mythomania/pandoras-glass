@@ -262,7 +262,7 @@ return function(options)
 				if content and property.matches_conditions(properties_of(thing), conditions) then found[#found + 1] = M.file(id, content) end
 			end
 		end
-		return results.deliver_later(tools, told, results.list_page_result(found, last < #ids and function(more) return tell(ids, last + 1, conditions, more) end or nil))
+		return results.deliver_later(tools, told, results.success_with_list_page(found, last < #ids and function(more) return tell(ids, last + 1, conditions, more) end or nil))
 	end
 
 	local function adding(properties)

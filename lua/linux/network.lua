@@ -1,7 +1,7 @@
 -- What leads out of this program, for the modules of net. Whoever has this can reach everything, so it's for the part of a program that decides who
 -- may reach what; the others get a Reach, or a Connection made with one.
 --
---   network(opts) -> { to, secure, program, tools }; opts: { c, memory, socket, now_ms, unix_time, read_file, random, decoder, tls }: as linux.system has
+--   network(opts) -> { to, secure, program, tools }; opts: { c, memory, socket, now_ms, now_unix_seconds, read_file, random, decoder, tls }: as linux.system has
 --     them; tls: c.tls, or nil if the program was started without it
 --   to(host, port, is_allowed) -> a Reach (net.streams): what is said can be read on the way
 --   secure(host, port, is_allowed) -> a Reach inside TLS, with the certificates that this system trusts; or nil and why there can't be one
@@ -22,7 +22,7 @@ local tls = require("net.tls")
 -- Debian and its kin, Arch, NixOS, Alpine; Fedora and its kin; openSUSE.
 local CERTIFICATES = { "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem" }
 
---: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random = Function({ Number }, { String }), decoder = Function({}, { net_http.Decoder }), tls = Optional(c_tls.Library) }
+--: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random_bytes = Function({ Number }, { String }), decoder = Function({}, { net_http.Decoder }), tls = Optional(c_tls.Library) }
 
 --: local Tools = networks.NetworkClientDependencies
 --: extends(Tools, routes.HttpServiceDependencies)
@@ -30,9 +30,9 @@ local CERTIFICATES = { "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs
 
 return function(opts)
 	--: is(opts, Options)
-	local tools = { now_ms = opts.now_ms, unix_time = opts.unix_time, schedule = opts.socket.schedule, decoder = opts.decoder, random = opts.random }
+	local tools = { now_ms = opts.now_ms, now_unix_seconds = opts.now_unix_seconds, schedule = opts.socket.schedule, decoder = opts.decoder, random_bytes = opts.random_bytes }
 	--: is(tools, Tools)
-	local to = dialing({ c = opts.c, memory = opts.memory, socket = opts.socket, now_ms = opts.now_ms, read_file = opts.read_file, random = opts.random })
+	local to = dialing({ c = opts.c, memory = opts.memory, socket = opts.socket, now_ms = opts.now_ms, read_file = opts.read_file, random_bytes = opts.random_bytes })
 	local trusted = nil
 	--: is(trusted, Optional(tls.Trust))
 	local function trust()

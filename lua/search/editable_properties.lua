@@ -11,15 +11,15 @@ local M = {}
 --: local ListProperties = results.ReadOnly(Function({ results.ResultCallback(List(property.Property)) }, { Operation }))
 --: ChangeProperty = Function({ property.Property, results.ResultCallback(NoValue) }, { Operation })
 -- set(property, callback): Replaces all properties with this name.
--- add_another(property, callback): Keeps the others with this name. Succeeds if the property already exists, and fails if the storage only
+-- add_another_property(property, callback): Keeps the others with this name. Succeeds if the property already exists, and fails if the storage only
 --   allows one property for each name.
 -- remove(property, callback): Removes exactly this property. Succeeds if it doesn't exist.
 -- All three fail without changing anything if the property can't be stored.
 --: EditableProperties = {
---:   list = ListProperties,
---:   set = ChangeProperty,
---:   add_another = ChangeProperty,
---:   remove = ChangeProperty,
+--:   list_properties = ListProperties,
+--:   set_property = ChangeProperty,
+--:   add_another_property = ChangeProperty,
+--:   remove_property = ChangeProperty,
 --: }
 
 local function is_same(this_property, other_property)
@@ -31,7 +31,7 @@ local function is_same(this_property, other_property)
 	elseif this_property.discriminator == "time" then return other_property.discriminator == "time" and this_property.unix_seconds == other_property.unix_seconds
 	else return other_property.discriminator == "yes or no" and this_property.is_true == other_property.is_true end
 end
-M.is_same = is_same
+M.is_same_property = is_same
 
 -- Returns the EditableProperties of an item whose own storage can't hold everything. `fallback` stores what `primary` rejects. Lists the
 -- properties of both without duplicates.
@@ -41,8 +41,8 @@ function M.combine_with_fallback(primary, fallback)
 	local function list(callback)
 		--: is(callback, results.ResultCallback(List(property.Property)))
 		local operation = { cancel = function() end } --: is(operation, Operation)
-		operation = primary.list(function(primary_result)
-			operation = fallback.list(function(fallback_result)
+		operation = primary.list_properties(function(primary_result)
+			operation = fallback.list_properties(function(fallback_result)
 				if fallback_result.discriminator ~= "done" then return callback(fallback_result) end
 				local properties = {} --: is(properties, List(property.Property))
 				for _, primary_property in ipairs(primary_result.discriminator == "done" and primary_result.value or {}) do properties[#properties + 1] = primary_property end
@@ -61,13 +61,13 @@ function M.combine_with_fallback(primary, fallback)
 	local function set(this_property, callback)
 		--: is(this_property, property.Property); is(callback, results.ResultCallback(NoValue))
 		local operation = { cancel = function() end } --: is(operation, Operation)
-		operation = primary.set(this_property, function(result)
+		operation = primary.set_property(this_property, function(result)
 			if result.discriminator == "stopped" then return callback(result) end
 			if result.discriminator ~= "done" then
-				operation = fallback.set(this_property, callback)
+				operation = fallback.set_property(this_property, callback)
 				return
 			end
-			operation = fallback.list(function(list_result)
+			operation = fallback.list_properties(function(list_result)
 				local obsolete_properties = {} --: is(obsolete_properties, List(property.Property))
 				for _, fallback_property in ipairs(list_result.discriminator == "done" and list_result.value or {}) do if fallback_property.name == this_property.name then obsolete_properties[#obsolete_properties + 1] = fallback_property end end
 				local function remove_next(index)
@@ -75,7 +75,7 @@ function M.combine_with_fallback(primary, fallback)
 					--: returns()
 					local obsolete_property = obsolete_properties[index]
 					if not obsolete_property then return callback(results.success_without_value) end
-					operation = fallback.remove(obsolete_property, function() remove_next(index + 1) end)
+					operation = fallback.remove_property(obsolete_property, function() remove_next(index + 1) end)
 				end
 				remove_next(1)
 			end)
@@ -86,9 +86,9 @@ function M.combine_with_fallback(primary, fallback)
 	local function add_another(this_property, callback)
 		--: is(this_property, property.Property); is(callback, results.ResultCallback(NoValue))
 		local operation = { cancel = function() end } --: is(operation, Operation)
-		operation = primary.add_another(this_property, function(result)
+		operation = primary.add_another_property(this_property, function(result)
 			if result.discriminator == "done" or result.discriminator == "stopped" then return callback(result) end
-			operation = fallback.add_another(this_property, callback)
+			operation = fallback.add_another_property(this_property, callback)
 		end)
 		return { cancel = function() operation.cancel() end }
 	end
@@ -96,20 +96,20 @@ function M.combine_with_fallback(primary, fallback)
 	local function remove(this_property, callback)
 		--: is(this_property, property.Property); is(callback, results.ResultCallback(NoValue))
 		local operation = { cancel = function() end } --: is(operation, Operation)
-		operation = fallback.remove(this_property, function(result)
+		operation = fallback.remove_property(this_property, function(result)
 			if result.discriminator ~= "done" then return callback(result) end
 			-- Only removes a property that `primary` has: a read-only item would fail for a property that it never had.
-			operation = primary.list(function(list_result)
+			operation = primary.list_properties(function(list_result)
 				local is_present = false
 				for _, primary_property in ipairs(list_result.discriminator == "done" and list_result.value or {}) do is_present = is_present or is_same(primary_property, this_property) end
 				if not is_present then return callback(results.success_without_value) end
-				operation = primary.remove(this_property, callback)
+				operation = primary.remove_property(this_property, callback)
 			end)
 		end)
 		return { cancel = function() operation.cancel() end }
 	end
 	--: is(remove, ChangeProperty)
-	local combined = { list = list, set = set, add_another = add_another, remove = remove } --: is(combined, EditableProperties)
+	local combined = { list_properties = list, set_property = set, add_another_property = add_another, remove_property = remove } --: is(combined, EditableProperties)
 	return combined
 end
 

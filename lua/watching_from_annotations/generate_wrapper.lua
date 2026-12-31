@@ -18,7 +18,7 @@
 -- OneOf are told apart by a field that has a different text in each; numbers, texts and booleans can be cases, too. A type with a parameter
 -- of another module is wrapped only under a name for the type with its argument, as Shelf = marks.Shelf(Thing).
 --
--- The watcher never gets results.Password(String), and gets results.Content(T) only if it asks for it. T is String or a type of
+-- The watcher never gets results.Confidential(String), and gets results.Content(T) only if it asks for it. T is String or a type of
 -- bind.memory. results.Unobserved(T) is passed on unchanged, and the watcher is not told of it. A case of a OneOf that an EventListener
 -- receives can be Unobserved, too. Types that are `local` to the file belong to its own functions, not to the interface, and can contain
 -- anything.
@@ -191,7 +191,7 @@ function analyzed(own_declared)
 		node = named(node)
 		if node.type == "Call" then
 			local called, args = call_of(node, aliases)
-			local special = called == "results.Content" and "Content" or called == "results.Password" and "Password" or nil
+			local special = called == "results.Content" and "Content" or called == "results.Confidential" and "Confidential" or nil
 			if not special then return nil end
 			local of = named(args[1])
 			if special == "Content" and of.type == "Index" and own_declared.memories[of.object.name] then return special, of.key.value end
@@ -238,7 +238,7 @@ function analyzed(own_declared)
 		local special = of_results(node)
 		local other, other_name = other_of(node)
 		if other then other.places_in(other.types[other_name], other_name, found, { [other_name] = true })
-		elseif special == "Content" or special == "Password" or special == "Credentials" then found[special == "Content" and where or ""] = true
+		elseif special == "Content" or special == "Confidential" or special == "Credentials" then found[special == "Content" and where or ""] = true
 		elseif node.type == "Name" and types[node.name] and not seen[node.name] then
 			seen[node.name] = true
 			places_in(types[node.name], node.name, found, seen)
@@ -385,8 +385,8 @@ function M.write(parse, name, read)
 	local OWN = { kind = "kinds.%s(watcher)", text = "texts.%s", walk = "walks.%s" }
 	local GIVEN = { kind = { String = "call_observer.text_wrapper", Number = "call_observer.number_wrapper", Boolean = "call_observer.boolean_wrapper", NoValue = "call_observer.no_value_wrapper", Credentials = "call_observer.credentials_wrapper", DataLoss = "call_observer.data_loss_wrapper" },
 		text = { String = "call_observer.quote_text", Number = "call_observer.text_from_number", Boolean = "call_observer.text_from_boolean", NoValue = "call_observer.text_from_no_value", Credentials = "call_observer.text_from_credentials", Content = "call_observer.text_from_content", DataLoss = "call_observer.text_from_data_loss" }, walk = {} }
-	local AROUND = { kind = { List = "call_observer.create_list_wrapper", Map = "call_observer.create_map_wrapper", Optional = "call_observer.create_optional_wrapper", ["results.WithDataLosses"] = "call_observer.create_data_losses_wrapper" },
-		text = { List = "call_observer.create_list_formatter", Map = "call_observer.create_map_formatter", Optional = "call_observer.create_optional_formatter", ["results.WithDataLosses"] = "call_observer.create_data_losses_formatter" },
+	local AROUND = { kind = { List = "call_observer.create_list_wrapper", Map = "call_observer.create_map_wrapper", Optional = "call_observer.create_optional_wrapper", ["results.WithDataLosses"] = "call_observer.create_with_data_losses_wrapper" },
+		text = { List = "call_observer.create_list_formatter", Map = "call_observer.create_map_formatter", Optional = "call_observer.create_optional_formatter", ["results.WithDataLosses"] = "call_observer.create_with_data_losses_formatter" },
 		walk = { List = "call_observer.walk_list", Map = "call_observer.walk_map", Optional = "call_observer.walk_optional", ["results.WithDataLosses"] = "call_observer.walk_with_data_losses" } }
 	-- For types of other interfaces. The generated module has local functions with the names of "kind" and "walk".
 	local OF_OTHERS = { kind = "kind_%s_%s(watcher)", text = "%s_observer.texts.%s", walk = "walk_%s_%s" }
@@ -455,7 +455,7 @@ function M.write(parse, name, read)
 			if node.type == "Table" then
 				local fields = {}
 				for _, item in ipairs(node.items) do
-					if of_results(item.value) ~= "Password" then fields[#fields + 1] = item.key.value .. " = " .. noted(item.value) end
+					if of_results(item.value) ~= "Confidential" then fields[#fields + 1] = item.key.value .. " = " .. noted(item.value) end
 				end
 				put("--: %s = { %s }", own, table.concat(fields, ", "))
 			else put("--: %s = %s", own, noted(node)) end
@@ -618,7 +618,7 @@ function M.write(parse, name, read)
 		local parameters = call.way == "followed" and "heard" or call.way == "listed" and "part, result" or "result"
 		local function finish(prefix, asked, suffix)
 			local only = call.way == "followed" and watched_ones(call.gives) or nil
-			add("%scall_observer.%s(%s, %s, watcher.began, function(%s)", prefix, only and "observe_subscription_selectively" or call.way == "called" and "wrap_async_function" or call.way == "listed" and "wrap_list_function" or "observe_subscription", asked, gives, parameters)
+			add("%scall_observer.%s(%s, %s, watcher.began, function(%s)", prefix, only and "wrap_subscription_selectively" or call.way == "called" and "wrap_async_function" or call.way == "listed" and "wrap_list_function" or "wrap_subscription", asked, gives, parameters)
 			add("\t\t\t\tlocal call = %s --: is(call, %s)", made, call.type)
 			add("\t\t\t\treturn call")
 			add("\t\t\tend%s)%s", call.way == "listed" and ", 1" or only and ", " .. only or "", suffix)
@@ -659,7 +659,7 @@ function M.write(parse, name, read)
 					local same = ("%s = %q"):format(field, value.value)
 					wraps[#wraps + 1], unwraps[#unwraps + 1], notes[#notes + 1] = same, same, same
 				elseif unwatched(value) then wraps[#wraps + 1], unwraps[#unwraps + 1], notes[#notes + 1] = plain, plain, plain
-				elseif of_results(value) == "Password" then wraps[#wraps + 1], unwraps[#unwraps + 1] = plain, plain
+				elseif of_results(value) == "Confidential" then wraps[#wraps + 1], unwraps[#unwraps + 1] = plain, plain
 				else
 					local how, inner = what_for("kind", value, own .. "." .. field), has_functions(value, {})
 					wraps[#wraps + 1] = inner and ("%s = %s.wrap(value.%s)"):format(field, how, field) or plain
@@ -780,7 +780,7 @@ function M.write(parse, name, read)
 			local shown, walked = {}, {}
 			for _, item in ipairs(node.items) do
 				local field, value = item.key.value, item.value
-				if not function_of(value) and not unwatched(value) and value.type ~= "String" and of_results(value) ~= "Password" then
+				if not function_of(value) and not unwatched(value) and value.type ~= "String" and of_results(value) ~= "Confidential" then
 					shown[#shown + 1] = ('"%s", %s(value.%s)'):format(field, what_for("text", value), field)
 					local walk = what_for("walk", value)
 					if walk then walked[#walked + 1] = ("\t%s(value.%s, visitor)"):format(walk, field) end

@@ -21,7 +21,7 @@ return function(sys)
 	local memory = sys.memory
 	local unpacker = create_inflate(memory)
 	local function decoder()
-		local own = unpacker.decoder()
+		local own = unpacker.create_decoder()
 		return function(data, emit) return own:push(data, emit) end
 	end
 	--: is(decoder, git_objects.Decoder)

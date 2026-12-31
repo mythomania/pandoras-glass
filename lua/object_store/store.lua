@@ -121,7 +121,7 @@ local M = {}
 --: StoreManager = { person = Store, for_program = Function({ Author, Optional(StoredObject) }, { Store }), notice = Function({}, { Boolean }), work = Function({ Number }, { Optional(Number) }),
 --:     take_in = Function({ String, Function({ Optional(Content), Optional(String) }, {}) }, {}), taking = Function({}, { Number }), path_of = Function({ Content }, { String }),
 --:     erase = Function({ List(StoredObject), List(Word), Optional(CompletionCallback) }, { Boolean }), waiting = Function({}, { Number, Optional(Number), Optional(Number) }), settle = Function({ Function({}, {}) }, { Boolean }), close = Function({}, { Number }) }
---: Options = { library = c_sqlite.Library, memory = memories.Memory, path = String, random = Function({ Number }, { String }), clock = Function({}, { Number }),
+--: Options = { library = c_sqlite.Library, memory = memories.Memory, path = String, random_bytes = Function({ Number }, { String }), clock = Function({}, { Number }),
 --:     contents = Optional(contents_of_stores.Contents), now_ms = Function({}, { Number }), log = Function({ String }, {}), later = Optional(Function({}, {})), helper = Optional(Helper) }
 -- Another process, which does for this one what takes long. tidy(): there may be something. settle(done): calls done() once all that was
 -- written until now is on the disk. is_there() -> false once it has ended; then this process does it. What it was asked, too: done(false)
@@ -1397,7 +1397,7 @@ end
 function M.open(options)
 	--: is(options, Options)
 	--: returns(Optional(StoreManager), Optional(String))
-	local opened, why = kept_things.open({ library = options.library, memory = options.memory, path = options.path, random = options.random, clock = options.clock,
+	local opened, why = kept_things.open({ library = options.library, memory = options.memory, path = options.path, random_bytes = options.random_bytes, clock = options.clock,
 		now_ms = options.now_ms, is_helped = options.helper ~= nil })
 	if not opened then return nil, why end
 	local kept, things, words, named = opened, weak_map(), weak_map(), weak_map()

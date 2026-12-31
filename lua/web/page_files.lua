@@ -35,7 +35,7 @@ function M.new(contents_by_file_name)
 end
 
 -- Returns the URL relative to the page, such as "songs_page.0f3a….js".
-function PageFiles:get_file_url(file_name)
+function PageFiles:get_relative_url(file_name)
 	--: is(file_name, String)
 	--: returns(String)
 	return self.urls_by_file_name[file_name] or error("no such file of a page: " .. file_name, 0)

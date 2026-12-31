@@ -41,7 +41,7 @@ local function in_mails(options)
 				all[#all + 1] = person
 			end
 			table.sort(all, function(a, b) return a.name:lower() < b.name:lower() end)
-			told(results.list_page_result(all, nil, losses))
+			told(results.success_with_list_page(all, nil, losses))
 		end
 		local function next_mailbox()
 			--: returns()

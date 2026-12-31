@@ -41,7 +41,7 @@ local function list(list_found, seen, told)
 			else continue end
 		end
 		local now_seen = seen
-		told(results.list_page_result(found, list_more and function(more) return list(list_more, now_seen, more) end or nil, listed.value.data_losses))
+		told(results.success_with_list_page(found, list_more and function(more) return list(list_more, now_seen, more) end or nil, listed.value.data_losses))
 	end)
 end
 

@@ -125,7 +125,7 @@ function M.new(o)
 		local is_working = false
 		for _, one in pairs(open) do
 			local counts = one.counts
-			is_working = is_working or not one.index.state().has_completed_pass or counts ~= nil and counts.count_unread > 0
+			is_working = is_working or not one.index.get_index_state().has_completed_pass or counts ~= nil and counts.unread_text_count > 0
 		end
 		-- While there's nothing to write, nobody has to look.
 		if not is_working then return end
@@ -152,7 +152,7 @@ function M.new(o)
 	end
 	count = function(one)
 		one.is_due = false
-		one.index.count(function(now)
+		one.index.count_items(function(now)
 			one.is_counting = false
 			if one.stopped then return end
 			one.counts = now.discriminator == "done" and now.value or one.counts
@@ -175,7 +175,7 @@ function M.new(o)
 		--: is(one, Optional(Open))
 		local trouble = why_not(place)
 		if trouble and not entry.is_allowed then return trouble end
-		local index, why = folder_indexed.open({ dependencies = tools, path = entry.path, get_folder = o.folder_at, private_file_rules = ignoring.parse_comma_separated(settings.private), index_file = o.open_index(o.directory .. "/" .. name), storage_properties = place, is_index_allowed = entry.is_allowed,
+		local index, why = folder_indexed.open({ dependencies = tools, folder_path = entry.path, get_folder = o.folder_at, private_file_rules = ignoring.parse_comma_separated(settings.private), index_file = o.open_index(o.directory .. "/" .. name), storage_properties = place, is_indexing_private_storage_allowed = entry.is_allowed,
 			max_watched_folders = share, read_text = o.read_text, max_indexed_bytes = MOST_INDEXED, max_searched_bytes = o.most_searched, read_properties = o.read_properties, indexer_private_rules_text = o.keeps_apart and settings.private or nil, log = function(text) o.log("Index: " .. text) end, on_index_state_changed = function() if one then count_soon(one) end end })
 		if not index then return why end
 		local new = { entry = entry, index = index, name = name, counts = nil, bytes = 0, is_counting = false, is_due = false, stopped = false } --: is(new, Open)
@@ -262,17 +262,17 @@ function M.new(o)
 	local function said(one)
 		--: is(one, Open)
 		--: returns(String, Boolean)
-		local state, counts = one.index.state(), one.counts
-		local left = counts and counts.count_unread or 0
+		local state, counts = one.index.get_index_state(), one.counts
+		local left = counts and counts.unread_text_count or 0
 		if state.error_message then return "Not up to date: " .. state.error_message, false end
 		if state.has_completed_pass and left == 0 then
 			if not state.is_up_to_date then return "Checking for changes…", true end
-			local text = counts and counted(counts.count - counts.hidden - counts.ignored) or ""
+			local text = counts and counted(counts.item_count - counts.hidden_count - counts.ignored_count) or ""
 			if not state.is_notified_immediately then text = text .. " · some folders are rescanned every 15 minutes: inotify watch limit reached" end
 			return text, true
 		end
 		local progress = "Looking for files…"
-		if state.has_completed_pass and counts then progress = ("Indexing: %s of %s"):format(grouped(counts.count - left), counted(counts.count)) end
+		if state.has_completed_pass and counts then progress = ("Indexing: %s of %s"):format(grouped(counts.item_count - left), counted(counts.item_count)) end
 		if one.entry.is_paused then return "Paused · " .. progress:gsub("^Indexing: ", ""), false end
 		if on_battery then return "Paused while on battery · " .. progress:gsub("^Indexing: ", ""), false end
 		if is_full then return "Paused: less than 5 GB of disk space free", false end
@@ -282,7 +282,7 @@ function M.new(o)
 		--: is(one, Open)
 		--: returns(Info)
 		local text, is_done = said(one)
-		local info = { path = one.entry.path, said = text, is_paused = one.entry.is_paused, is_done = is_done, bytes = one.bytes, private = one.counts and one.counts.private or 0, replaced = replaced_in[one.entry.path] or {} } --: is(info, Info)
+		local info = { path = one.entry.path, said = text, is_paused = one.entry.is_paused, is_done = is_done, bytes = one.bytes, private = one.counts and one.counts.private_count or 0, replaced = replaced_in[one.entry.path] or {} } --: is(info, Info)
 		return info
 	end
 

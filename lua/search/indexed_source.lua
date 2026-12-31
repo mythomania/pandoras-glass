@@ -15,8 +15,8 @@ local permanent_drives = require("files.permanent_drives")
 local M = {}
 
 --: local Operation = results.Operation
--- unix_time(): Returns the current time in Unix seconds.
---: EventLoopWithUnixTime = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+-- now_unix_seconds(): Returns the current time in Unix seconds.
+--: EventLoopWithUnixTime = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(EventLoopWithUnixTime, results.EventLoop)
 --: extends(IndexStateWithDataLosses, IndexState)
 -- get_storage_properties(path, index_directory, permanent_drives): Compares the disk of the path with the disk of the directory where the
@@ -26,29 +26,29 @@ local M = {}
 -- Describes where the items are stored. A value is nil if it's unknown.
 -- disk: The ID of the disk in files.permanent_drives, also nil if the items aren't on a disk. If the user revokes that this disk is
 --   permanent, the owner of the index has to call delete_index.
---: StorageProperties = { is_encrypted = Optional(Boolean), is_removable = Optional(Boolean), needs_password = Optional(Boolean), disk = Optional(String) }
+--: StorageProperties = { is_encrypted = Optional(Boolean), is_removable = Optional(Boolean), needs_password = Optional(Boolean), disk_id = Optional(String) }
 -- has_completed_pass: Whether all items have been listed at least once, so that the index has everything except later changes.
 -- is_up_to_date: Whether all changes since then are known. is_notified_immediately: Whether later changes will be known as well.
 -- error_message: Why indexing can't continue at the moment, or nil.
 --: IndexState = { has_completed_pass = Boolean, is_up_to_date = Boolean, is_notified_immediately = Boolean, is_working = Boolean, error_message = Optional(String) }
 -- losses: What couldn't be listed in the last pass.
---: IndexStateWithDataLosses = { has_completed_pass = Boolean, is_up_to_date = Boolean, is_notified_immediately = Boolean, is_working = Boolean, error_message = Optional(String), losses = List(results.DataLoss) }
+--: IndexStateWithDataLosses = { has_completed_pass = Boolean, is_up_to_date = Boolean, is_notified_immediately = Boolean, is_working = Boolean, error_message = Optional(String), data_losses = List(results.DataLoss) }
 -- Keeps the index of the same source and file up to date in another process (search.index_maintenance).
 -- request_pending_keys(max_count, callback): As IndexedSource.list_pending_keys. The other functions are those of IndexedSource.
---: RemoteIndexer = { get_indexer_state = Function({}, { IndexStateWithDataLosses }), request_pending_keys = Function({ Number, results.ResultCallback(List(String)) }, { Operation }), queue_keys = Function({ List(String) }, {}), refresh = Function({ results.ResultCallback(results.NoValue) }, { Operation }), set_indexing_paused = Function({ Boolean }, {}), close = Function({}, {}) }
+--: RemoteIndexer = { get_index_state_with_data_losses = Function({}, { IndexStateWithDataLosses }), request_pending_keys = Function({ Number, results.ResultCallback(List(String)) }, { Operation }), queue_keys = Function({ List(String) }, {}), refresh = Function({ results.ResultCallback(results.NoValue) }, { Operation }), set_indexing_paused = Function({ Boolean }, {}), close = Function({}, {}) }
 -- remote_indexer: If set, this IndexedSource only searches, and passes everything that concerns indexing on to it. nil: this one does the
 --   indexing.
 -- on_state_changed(): Called when the state may have changed. log(line): The line never has any content of items.
--- is_allowed_by_user: Whether the user has allowed an index for this source although its storage is private, see M.new.
---: function IndexedSourceOptions(T) return { remote_indexer = Optional(RemoteIndexer), on_state_changed = Optional(Function({}, {})), event_loop = EventLoopWithUnixTime, storage_properties = StorageProperties, is_allowed_by_user = Boolean, index_file = index_process.IndexFileClient, source = index_source.IndexSource(T), log = Function({ String }, {}) } end
+-- is_indexing_private_storage_allowed: Whether the user has allowed an index for this source although its storage is private, see M.new.
+--: function IndexedSourceOptions(T) return { remote_indexer = Optional(RemoteIndexer), on_state_changed = Optional(Function({}, {})), event_loop = EventLoopWithUnixTime, storage_properties = StorageProperties, is_indexing_private_storage_allowed = Boolean, index_file = index_process.IndexFileClient, source = index_source.IndexSource(T), log = Function({ String }, {}) } end
 -- is_complete: Whether these are all matches.
 --: FoundKeys = { keys = List(String), is_complete = Boolean }
 -- findable: Returns the same results as checking each item. Each result has just been fetched from the source again and still matches. The
 --   data losses say what isn't indexed yet and, if there may be changes since the last check, the time of that check.
--- find_items_below(key_prefix, conditions, callback, accepts_indexed_state): Like findable, only for items whose keys start with
+-- find_items_by_key_prefix(key_prefix, conditions, callback, accepts_indexed_state): Like findable, only for items whose keys start with
 --   key_prefix. accepts_indexed_state: Returns the items that matched when they were indexed, without checking them again. For properties
 --   from the source's list_properties_found_while_reading.
--- list_keys(key_prefix, conditions, max_count, callback): Returns the keys of items that matched when they were indexed. Doesn't access the
+-- find_indexed_keys(key_prefix, conditions, max_count, callback): Returns the keys of items that matched when they were indexed. Doesn't access the
 --   source, so it's fast. Suitable if the keys themselves have what is needed, such as a file name.
 -- list_keys_not_indexed(max_count, callback): Returns the keys of items whose current texts aren't in the index. To search these, they have
 --   to be read.
@@ -62,8 +62,8 @@ local M = {}
 -- erase_deleted_items(keys, callback): For items that were just permanently deleted. Calls back when their data can't be recovered from the
 --   index file anymore.
 -- delete_index(callback): Closes the index and deletes its file. close(): Stops indexing, but keeps the file for the next time.
---: function IndexedSource(T) return { get_state_with_data_losses = Function({}, { IndexStateWithDataLosses }), list_pending_keys = Function({}, { List(String) }), queue_keys = Function({ List(String) }, {}), list_keys = Function({ String, List(property.Condition), Number, results.ResultCallback(FoundKeys) }, { Operation }), find_items_below = Function({ String, List(property.Condition), results.ResultCallback(results.ListPage(T)), Optional(Boolean) }, { Operation }), get_index_state = Function({}, { IndexState }), list_keys_not_indexed = Function({ Number, results.ResultCallback(List(String)) }, { Operation }),
---:     count_items = Function({ List(String), results.ResultCallback(index_process.IndexedItemCounts) }, { Operation }), set_indexing_paused = Function({ Boolean }, {}), find_by_keys = index_source.FindByKeys(T), findable = searchable.SearchableSource(T), refresh = Function({ results.ResultCallback(results.NoValue) }, { Operation }), erase_deleted_items = Function({ List(String), results.ResultCallback(results.NoValue) }, { Operation }),
+--: function IndexedSource(T) return { get_index_state_with_data_losses = Function({}, { IndexStateWithDataLosses }), list_pending_keys = Function({}, { List(String) }), queue_keys = Function({ List(String) }, {}), find_indexed_keys = Function({ String, List(property.Condition), Number, results.ResultCallback(FoundKeys) }, { Operation }), find_items_by_key_prefix = Function({ String, List(property.Condition), results.ResultCallback(results.ListPage(T)), Optional(Boolean) }, { Operation }), get_index_state = Function({}, { IndexState }), list_keys_not_indexed = Function({ Number, results.ResultCallback(List(String)) }, { Operation }),
+--:     count_items = Function({ List(String), results.ResultCallback(index_process.IndexedItemCounts) }, { Operation }), set_indexing_paused = Function({ Boolean }, {}), find_items_by_keys = index_source.FindItemsByKeys(T), searchable_source = searchable.SearchableSource(T), refresh = Function({ results.ResultCallback(results.NoValue) }, { Operation }), erase_deleted_items = Function({ List(String), results.ResultCallback(results.NoValue) }, { Operation }),
 --:     delete_index = Function({ results.ResultCallback(results.NoValue) }, { Operation }), close = Function({}, {}),
 --:     read_indexed_items = Function({ List(String), List(String), results.ResultCallback(List(index_file.IndexedItem)) }, { Operation }) } end
 
@@ -87,11 +87,11 @@ local RETRY_MS = 60 * 1000
 
 -- Returns nil and an error message if the items are on encrypted, removable or password-protected storage, or if any of these is unknown,
 -- unless the user has allowed it: their content could then be read from this computer's own disk.
-function M.new(options)
+function M.create_indexed_source(options)
 	--: is(options, IndexedSourceOptions(T))
 	--: returns(Optional(IndexedSource(T)), Optional(String))
 	local reason = find_privacy_reason(options.storage_properties)
-	if reason and not options.is_allowed_by_user then return nil, reason .. ": its content isn't indexed without your permission" end
+	if reason and not options.is_indexing_private_storage_allowed then return nil, reason .. ": its content isn't indexed without your permission" end
 	local event_loop, index_client, source, remote_indexer = options.event_loop, options.index_file, options.source, options.remote_indexer
 	-- is_up_to_date is false until the first complete pass since the start, and after a gap in change notifications. has_completed_pass is
 	-- only known once has_started_pass is true. current_keys were taken from the queue and aren't in the index yet.
@@ -237,7 +237,7 @@ function M.new(options)
 		--: returns()
 		needs_pass = false
 		current_pass_callbacks, waiting_callbacks = waiting_callbacks, {}
-		local started_unix_seconds = event_loop.unix_time()
+		local started_unix_seconds = event_loop.now_unix_seconds()
 		local function fail_pass(error_result)
 			--: is(error_result, results.ErrorResult)
 			--: returns()
@@ -269,7 +269,7 @@ function M.new(options)
 				--: is(change_set_result, results.Result(change_detection.ChangeSet(T)))
 				if change_set_result.discriminator ~= "done" then return fail_pass(change_set_result) end
 				local change_set = change_set_result.value
-				for _, loss in ipairs(change_set.losses) do losses[#losses + 1] = loss end
+				for _, loss in ipairs(change_set.data_losses) do losses[#losses + 1] = loss end
 				is_complete = is_complete and change_set.is_complete
 				index_items(change_set.changed_items, function()
 					local existing_keys = change_set.unchanged_keys
@@ -298,7 +298,7 @@ function M.new(options)
 	local function recheck_keys(keys)
 		--: is(keys, List(String))
 		--: returns()
-		steps.set_current_operation(source.find_by_keys(keys, function(result)
+		steps.set_current_operation(source.find_items_by_keys(keys, function(result)
 			if result.discriminator ~= "done" then
 				queue_keys(keys)
 				return fail(result)
@@ -307,7 +307,7 @@ function M.new(options)
 			--: is(deleted_keys, List(String)); is(existing_items, List(change_detection.ChangedItem(T)))
 			for _, key in ipairs(keys) do
 				local changed_item = result.value.items_by_key[key]
-				if changed_item then existing_items[#existing_items + 1] = { key = key, stamp = changed_item.stamp, item = changed_item.item } elseif not result.value.losses[key] then deleted_keys[#deleted_keys + 1] = key end
+				if changed_item then existing_items[#existing_items + 1] = { key = key, stamp = changed_item.stamp, item = changed_item.item } elseif not result.value.error_messages_by_key[key] then deleted_keys[#deleted_keys + 1] = key end
 			end
 			index_items(existing_items, function()
 				if #deleted_keys == 0 then return finish_step() end
@@ -326,7 +326,7 @@ function M.new(options)
 				has_unread_texts = false
 				return finish_step()
 			end
-			steps.set_current_operation(source.find_by_keys(keys, function(fetch_result)
+			steps.set_current_operation(source.find_items_by_keys(keys, function(fetch_result)
 				if fetch_result.discriminator ~= "done" then return fail(fetch_result) end
 				local batch, deleted_keys, failed_keys, batch_bytes, index = {}, {}, {}, 0, 0
 				--: is(batch, List(index_file.ItemToIndex)); is(deleted_keys, List(String)); is(failed_keys, List(String))
@@ -352,7 +352,7 @@ function M.new(options)
 					-- Texts beyond the limit stay unread until the next batch.
 					if not key or batch_bytes > MAX_BYTES_PER_BATCH then return write_batch() end
 					local changed_item = fetch_result.value.items_by_key[key]
-					if fetch_result.value.losses[key] then
+					if fetch_result.value.error_messages_by_key[key] then
 						failed_keys[#failed_keys + 1] = key
 						return read_next_key()
 					end
@@ -421,8 +421,8 @@ function M.new(options)
 
 	local function get_state_with_losses()
 		--: returns(IndexStateWithDataLosses)
-		if remote_indexer then return remote_indexer.get_indexer_state() end
-		local state = { has_completed_pass = has_completed_pass, is_up_to_date = is_up_to_date, is_notified_immediately = source.is_notified_immediately(), is_working = is_busy, error_message = last_error_message, losses = listing_losses } --: is(state, IndexStateWithDataLosses)
+		if remote_indexer then return remote_indexer.get_index_state_with_data_losses() end
+		local state = { has_completed_pass = has_completed_pass, is_up_to_date = is_up_to_date, is_notified_immediately = source.is_notified_immediately(), is_working = is_busy, error_message = last_error_message, data_losses = listing_losses } --: is(state, IndexStateWithDataLosses)
 		return state
 	end
 	local function find_below(key_prefix, conditions, callback, accepts_indexed_state)
@@ -438,15 +438,15 @@ function M.new(options)
 				local losses, matching_items, keys = {}, {}, {}
 				--: is(losses, List(results.DataLoss)); is(matching_items, List(T)); is(keys, List(String))
 				local state = get_state_with_losses()
-				if is_first then for i, loss in ipairs(state.losses) do losses[i] = loss end end
+				if is_first then for i, loss in ipairs(state.data_losses) do losses[i] = loss end end
 				for i, found_item in ipairs(search_response.found_items) do keys[i] = found_item.key end
 				-- Skips empty pages.
 				if #keys + #losses == 0 and request_more then return operation_sequence.set_current_operation(request_more(create_search_callback(operation_sequence, page_callback, false))) end
 				if not request_more then
 					local since_unix_seconds = search_response.last_pass_started_unix_seconds
 					if not since_unix_seconds then losses[#losses + 1] = { lost_item_description = "items not indexed yet", reason = "the index is being created" } end
-					if since_unix_seconds and not state.is_up_to_date then losses[#losses + 1] = { lost_item_description = "anything added or changed since the last check", reason = state.error_message or "it's being checked again", since_unix_seconds = since_unix_seconds }
-					elseif since_unix_seconds and not state.is_notified_immediately then losses[#losses + 1] = { lost_item_description = "anything added or changed since the last check", reason = "no change notifications; it's checked periodically", since_unix_seconds = since_unix_seconds } end
+					if since_unix_seconds and not state.is_up_to_date then losses[#losses + 1] = { lost_item_description = "anything added or changed since the last check", reason = state.error_message or "it's being checked again", changes_missing_since_unix_seconds = since_unix_seconds }
+					elseif since_unix_seconds and not state.is_notified_immediately then losses[#losses + 1] = { lost_item_description = "anything added or changed since the last check", reason = "no change notifications; it's checked periodically", changes_missing_since_unix_seconds = since_unix_seconds } end
 					for _, text_count in ipairs(search_response.unread_text_counts) do
 						local is_affected = false
 						for _, condition in ipairs(conditions) do is_affected = is_affected or property.condition_depends_on_text(condition, text_count.name) end
@@ -456,14 +456,14 @@ function M.new(options)
 				end
 				local index = 0
 				local function finish()
-					page_callback(results.list_page_result(matching_items, request_more and function(more_callback)
+					page_callback(results.success_with_list_page(matching_items, request_more and function(more_callback)
 						local later_sequence = results.create_operation_sequence()
 						later_sequence.set_current_operation(request_more(create_search_callback(later_sequence, more_callback, false)))
 						return later_sequence.operation
 					end or nil, losses))
 				end
 				if #keys == 0 then return finish() end
-				operation_sequence.set_current_operation(source.find_by_keys(keys, function(fetch_result)
+				operation_sequence.set_current_operation(source.find_items_by_keys(keys, function(fetch_result)
 					if fetch_result.discriminator ~= "done" then return page_callback(fetch_result) end
 					local changed_keys = {}
 					--: is(changed_keys, List(String))
@@ -475,7 +475,7 @@ function M.new(options)
 							if #changed_keys > 0 then queue_keys(changed_keys) end
 							return finish()
 						end
-						local changed_item, error_message, found_item = fetch_result.value.items_by_key[key], fetch_result.value.losses[key], search_response.found_items[index]
+						local changed_item, error_message, found_item = fetch_result.value.items_by_key[key], fetch_result.value.error_messages_by_key[key], search_response.found_items[index]
 						if error_message then losses[#losses + 1] = { lost_item_description = "a previous result", reason = error_message } end
 						local source_item = changed_item and changed_item.item
 						if not changed_item or source_item == nil then
@@ -563,7 +563,7 @@ function M.new(options)
 		for _, callback in ipairs(callbacks) do callback({ discriminator = "stopped" }) end
 		notify_pass_callbacks({ discriminator = "stopped" })
 	end
-	return { get_state_with_data_losses = get_state_with_losses, list_pending_keys = list_pending_keys, queue_keys = queue_keys, list_keys = list_keys, find_by_keys = source.find_by_keys, find_items_below = find_below, get_index_state = function()
+	return { get_index_state_with_data_losses = get_state_with_losses, list_pending_keys = list_pending_keys, queue_keys = queue_keys, find_indexed_keys = list_keys, find_items_by_keys = source.find_items_by_keys, find_items_by_key_prefix = find_below, get_index_state = function()
 		local state = get_state_with_losses()
 		return { has_completed_pass = state.has_completed_pass, is_up_to_date = state.is_up_to_date, is_notified_immediately = state.is_notified_immediately, is_working = state.is_working, error_message = state.error_message }
 	end, count_items = index_client.count_items, read_indexed_items = function(keys, names, callback)
@@ -601,7 +601,7 @@ function M.new(options)
 			end))
 		else add_unread_keys(list_pending_keys()) end
 		return operation_sequence.operation
-	end, findable = { find_items = find_items }, refresh = function(callback)
+	end, searchable_source = { find_items = find_items }, refresh = function(callback)
 		if remote_indexer then return remote_indexer.refresh(callback) end
 		waiting_callbacks[#waiting_callbacks + 1] = callback
 		needs_pass = true

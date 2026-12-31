@@ -14,7 +14,7 @@ local folder_observer = require("folders.folder_observer")
 --: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriter.write", "TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read", "Writing.write")
 --: Format_recognize = { does = "container_formats.Format.recognize", on = container_formats.Format, given = file.File, result = Optional(results.Result(Boolean)) }
 --: Format_look_inside = { does = "container_formats.Format.look_inside", on = container_formats.Format, given = file.File, result = Optional(results.Result(container_formats.Inside)) }
---: Call = OneOf(Format_recognize, Format_look_inside, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, collection_observer.Collection_find_items, collection_observer.Collection_add_file, collection_observer.Collection_add_file_in_chunks, collection_observer.Collection_list_property_names, folder_observer.NewFileWriter_write, folder_observer.NewFileWriter_finish, folder_observer.NewFileWriter_cancel, folder_observer.FileEntry_remove, folder_observer.FileEntry_rename, folder_observer.FileEntry_move_to, folder_observer.FileEntry_break_hard_link, folder_observer.Folder_list, folder_observer.Folder_find_one, folder_observer.Folder_add_file, folder_observer.Folder_add_file_in_chunks, folder_observer.Folder_add_hard_link, folder_observer.Folder_add_folder, folder_observer.Folder_add_link, folder_observer.Folder_subscribe_to_changes, folder_observer.Subfolder_remove_if_empty, folder_observer.Subfolder_rename, folder_observer.Subfolder_move_to, folder_observer.Subfolder_list, folder_observer.Subfolder_find_one, folder_observer.Subfolder_add_file, folder_observer.Subfolder_add_file_in_chunks, folder_observer.Subfolder_add_hard_link, folder_observer.Subfolder_add_folder, folder_observer.Subfolder_add_link, folder_observer.Subfolder_subscribe_to_changes, folder_observer.Link_remove, folder_observer.OtherEntry_remove, folder_observer.SubfolderOnlyFields_remove_if_empty, folder_observer.SubfolderOnlyFields_rename, folder_observer.SubfolderOnlyFields_move_to)
+--: Call = OneOf(Format_recognize, Format_look_inside, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, collection_observer.Collection_find_items, collection_observer.Collection_add_file, collection_observer.Collection_add_file_in_chunks, collection_observer.Collection_list_property_names, folder_observer.NewFileWriter_write, folder_observer.NewFileWriter_finish, folder_observer.NewFileWriter_cancel, folder_observer.FileEntry_remove, folder_observer.FileEntry_rename, folder_observer.FileEntry_move_to, folder_observer.FileEntry_break_hard_link, folder_observer.Folder_list, folder_observer.Folder_find_entry_by_name, folder_observer.Folder_add_file, folder_observer.Folder_add_file_in_chunks, folder_observer.Folder_add_hard_link, folder_observer.Folder_add_folder, folder_observer.Folder_add_link, folder_observer.Folder_subscribe_to_changes, folder_observer.Subfolder_remove_if_empty, folder_observer.Subfolder_rename, folder_observer.Subfolder_move_to, folder_observer.Subfolder_list, folder_observer.Subfolder_find_entry_by_name, folder_observer.Subfolder_add_file, folder_observer.Subfolder_add_file_in_chunks, folder_observer.Subfolder_add_hard_link, folder_observer.Subfolder_add_folder, folder_observer.Subfolder_add_link, folder_observer.Subfolder_subscribe_to_changes, folder_observer.Link_remove, folder_observer.OtherEntry_remove, folder_observer.SubfolderOnlyFields_remove_if_empty, folder_observer.SubfolderOnlyFields_rename, folder_observer.SubfolderOnlyFields_move_to)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Format = Optional(Function({ container_formats.Format }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), Collection = Optional(Function({ collection.Collection }, {})), NewFileWriter = Optional(Function({ folder.NewFileWriter }, {})), FileEntry = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})) }
 
@@ -352,7 +352,7 @@ function M.visit(call, visitor)
 		folder_observer.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Folder.list" then
 		folder_observer.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.Folder.find_one" then
+	elseif call.does == "folder.Folder.find_entry_by_name" then
 		folder_observer.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Folder.add_file" then
 		folder_observer.visit(call, folder_visitor(visitor))
@@ -374,7 +374,7 @@ function M.visit(call, visitor)
 		folder_observer.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Subfolder.list" then
 		folder_observer.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.Subfolder.find_one" then
+	elseif call.does == "folder.Subfolder.find_entry_by_name" then
 		folder_observer.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Subfolder.add_file" then
 		folder_observer.visit(call, folder_visitor(visitor))
@@ -465,7 +465,7 @@ function M.to_text(call)
 		return folder_observer.to_text(call)
 	elseif call.does == "folder.Folder.list" then
 		return folder_observer.to_text(call)
-	elseif call.does == "folder.Folder.find_one" then
+	elseif call.does == "folder.Folder.find_entry_by_name" then
 		return folder_observer.to_text(call)
 	elseif call.does == "folder.Folder.add_file" then
 		return folder_observer.to_text(call)
@@ -487,7 +487,7 @@ function M.to_text(call)
 		return folder_observer.to_text(call)
 	elseif call.does == "folder.Subfolder.list" then
 		return folder_observer.to_text(call)
-	elseif call.does == "folder.Subfolder.find_one" then
+	elseif call.does == "folder.Subfolder.find_entry_by_name" then
 		return folder_observer.to_text(call)
 	elseif call.does == "folder.Subfolder.add_file" then
 		return folder_observer.to_text(call)

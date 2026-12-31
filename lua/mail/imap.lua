@@ -23,7 +23,7 @@ local results = require("results")
 local schema = require("net.schema")
 local services = require("net.service")
 
---: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), random = Function({ Number }, { String }) }
+--: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), random_bytes = Function({ Number }, { String }) }
 --: extends(Tools, results.EventLoop)
 --: Options = { tools = results.EventLoop, connect = Function({}, { services.Connection }), name = String, close_after_ms = Optional(Number) }
 --: AccountOptions = { tools = Tools, connect = Function({}, { services.Connection }), from = Optional(mails.Person), close_after_ms = Optional(Number) }
@@ -553,7 +553,7 @@ local function mailbox_of(options, surroundings)
 				fetch(steps, { number }, { object({ ["BODY.PEEK"] = object({ section = object({}) }) }) }, fail, function(found)
 					local bytes = schema.text(field(found[number] and found[number].BODY, "nstring"))
 					if bytes then next_(bytes) else fail(results.failed("the mail no longer exists")) end
-				end, function(done, all) steps.report_progress({ completed_count = done, total = all, unit = "bytes" }) end)
+				end, function(done, all) steps.report_progress({ completed_count = done, total_count = all, unit = "bytes" }) end)
 			end)
 		end
 		local flagged = nil
@@ -631,7 +631,7 @@ local function mailbox_of(options, surroundings)
 		--: is(now, List(Number))
 		for i = at, math.min(at + PART - 1, #numbers) do now[#now + 1] = numbers[i] end
 		mails_of(steps, own, now, told, function(found)
-			told(results.list_page_result(found, at + PART <= #numbers and function(more)
+			told(results.success_with_list_page(found, at + PART <= #numbers and function(more)
 				local others = results.create_operation_sequence()
 				open_again(others, own, more, function() part(others, own, numbers, at + PART, more) end)
 				return others.operation
@@ -748,7 +748,7 @@ local function mailbox_of(options, surroundings)
 		remove_with_all_mails = around and around.remove,
 		follow_new_mails = function(given)
 			--: is(given, results.EventListener(Mail))
-			local steps, is_over, follower = results.create_operation_sequence(), false, results.create_deduplicating_listener(given)
+			local steps, is_over, follower = results.create_operation_sequence(), false, results.create_order_enforcing_listener(given)
 			-- from: the number from which on mails are new, among those of `own`.
 			local own, from, is_looking, is_again = nil, 0, false, false
 			--: is(own, Optional(Number))
@@ -859,8 +859,8 @@ local function account(options)
 		--: returns(Running)
 		local sent = given.sent
 		local reference = sent and sent.reference
-		local id = reference and reference.message_id or message.new_id(from, hash.hex_from_bytes(tools.random(16)))
-		local bytes = message.write(given.mail, from, { unix_time = sent and sent.sent_at_unix_seconds or tools.unix_time(), message_id = id, shows_hidden = true })
+		local id = reference and reference.message_id or message.new_id(from, hash.hex_from_bytes(tools.random_bytes(16)))
+		local bytes = message.write(given.mail, from, { unix_time = sent and sent.sent_at_unix_seconds or tools.now_unix_seconds(), message_id = id, shows_hidden = true })
 		return imap.append(own, { mailbox = given.name, ["flag-list"] = sent and { "\\Seen" } or { "\\Draft", "\\Seen" }, ["date-time"] = nil, literal = bytes }, outcomes.expect(true, fail, function(answer)
 			--: is(answer, imap.Append_gives)
 			local at = field(answer.said["resp-text-code"], "APPENDUID")

@@ -17,7 +17,7 @@ local M = {}
 -- A placeholder for is_same_as and has_same_path until the object is registered.
 function M.never_same() return false end
 
-function M.new()
+function M.create_path_locations()
 	--: returns(PathLocations)
 	local path_identities = identities.new()
 	local locations_by_file = weak_map() --: is(locations_by_file, Map(files.File, PathLocation))

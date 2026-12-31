@@ -17,7 +17,7 @@ local streams = require("net.streams")
 
 local M = {}
 
---: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
+--: Tools = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
 --: extends(Tools, results.EventLoop)
 --: extends(Tools, http.HttpClientDependencies)
 --: Topic = { path = String, name = String, token = Optional(String) }
@@ -127,7 +127,7 @@ function M.notices(tools, reach, topic)
 	local ids = weak_map() --: is(ids, Map(notices.Notice, String))
 	return { follow = function(follower)
 		--: is(follower, results.EventListener(notices.Happening))
-		local steady, is_stopped, last, has_been = results.create_deduplicating_listener(follower), false, nil, false
+		local steady, is_stopped, last, has_been = results.create_order_enforcing_listener(follower), false, nil, false
 		--: is(last, Optional(String))
 		local known = {} --: is(known, Map(String, notices.Notice))
 		local stop = function() end
@@ -158,7 +158,7 @@ function M.notices(tools, reach, topic)
 			local priority = schema.number(fields.priority) or 3
 			local title, message = schema.text(fields.title), schema.text(fields.message) or ""
 			local notice = { sender_name = topic.name, title = title or message, text = title and message or "", urgency = priority < 3 and "low" or priority > 4 and "critical" or "normal", answers = {},
-				sent_at_unix_seconds = schema.number(fields.time) or tools.unix_time(), choose = nil, dismiss = function(told)
+				sent_at_unix_seconds = schema.number(fields.time) or tools.now_unix_seconds(), choose = nil, dismiss = function(told)
 					local steps = results.create_operation_sequence()
 					send(tools, reach, topic, steps, "PUT", target_of(topic, "/" .. http.escape(which) .. "/clear"), "", told, function() told(results.success_without_value) end)
 					return steps.operation

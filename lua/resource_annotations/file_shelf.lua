@@ -108,7 +108,7 @@ local function in_file(options)
 			--: is(fitting, List(Entry))
 			for _, one in ipairs(own.entries) do if property.matches_conditions(one.properties, conditions) then fitting[#fitting + 1] = one end end
 			return fitting
-		end, function(result) if result.discriminator == "done" then told(results.list_page_result(result.value.value, nil, result.value.data_losses)) else told(result) end end)
+		end, function(result) if result.discriminator == "done" then told(results.success_with_list_page(result.value.value, nil, result.value.data_losses)) else told(result) end end)
 	end }
 end
 

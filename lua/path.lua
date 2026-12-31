@@ -1,7 +1,7 @@
 -- Operations on paths as text, without access to the file system.
 
--- mtime: Time of the last change, in seconds since the epoch. mtime_ns: The nanoseconds after that.
---: Stat = { size = Number, mtime = Number, mtime_ns = Number }
+-- mtime: Time of the last change, in seconds since the epoch. mtime_nsec: The nanoseconds after that.
+--: Stat = { size = Number, mtime = Number, mtime_nsec = Number }
 -- file_type: "dir", "link" or "file" (anything else).
 --: DirectoryEntry = { name = String, file_type = String }
 

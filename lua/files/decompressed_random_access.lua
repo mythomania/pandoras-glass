@@ -48,7 +48,7 @@ function M.inflating(tools, file, from_byte, count_bytes, head, tail)
 	--: is(count_bytes, Optional(Number))
 	--: is(head, String); is(tail, String)
 	--: returns(Stream)
-	local decoder, packed, packed_at, read, is_all, is_over = create_inflate(tools.memory).decoder(), head, 0, 0, false, false
+	local decoder, packed, packed_at, read, is_all, is_over = create_inflate(tools.memory).create_decoder(), head, 0, 0, false, false
 	return { close = function() is_over = true end, read = function(told)
 		local steps, parts = results.create_operation_sequence(), {}
 		--: is(parts, List(String))

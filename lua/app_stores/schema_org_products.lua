@@ -88,7 +88,7 @@ function M.store(options)
 		--: is(next_link, Optional(pages.Link))
 		for _, link in ipairs(page.links) do if (" " .. link.relation .. " "):find(" next ", 1, true) then next_link = link end end
 		local following = next_link
-		return results.list_page_result(M.offers(web, page), following and function(told)
+		return results.success_with_list_page(M.offers(web, page), following and function(told)
 			return following.open(function(result) if result.discriminator == "done" then told(part_of(result.value)) else told(result) end end)
 		end or nil)
 	end

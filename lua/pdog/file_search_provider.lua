@@ -29,7 +29,7 @@ local function in_parts(tools, told, start)
 		local items = found
 		found = {}
 		if not is_over then tools.schedule(give_up, tools.now_ms() + UNUSED_MS) end
-		next_told(results.list_page_result(items, (not is_over or failed) and more and more() or nil, is_over and losses or nil))
+		next_told(results.success_with_list_page(items, (not is_over or failed) and more and more() or nil, is_over and losses or nil))
 	end
 	local function ask(new)
 		--: is(new, results.ResultCallback(results.ListPage(T)))
@@ -98,7 +98,7 @@ local function searched(tools, look, others)
 				add(out)
 			end, function(is_left_out)
 				local losses = {} --: is(losses, List(results.DataLoss))
-				if is_left_out then losses[1] = { lost_item_description = "contents", content = nil, reason = "Folders without an index are only searched by name.", since_unix_seconds = nil } end
+				if is_left_out then losses[1] = { lost_item_description = "contents", identifying_content = nil, reason = "Folders without an index are only searched by name.", changes_missing_since_unix_seconds = nil } end
 				ended(nil, losses)
 			end, wanted.content_search_mode)
 		end)

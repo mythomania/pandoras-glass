@@ -45,7 +45,7 @@ local LEFT_OUT = { XDG_ACTIVATION_TOKEN = true, DESKTOP_STARTUP_ID = true, SSH_A
 return function(o)
 	--: is(o, Options)
 	local sys = o.sys
-	local tools = { now_ms = sys.now_ms, unix_time = sys.unix_time, schedule = sys.schedule, random = sys.random } --: is(tools, remotes.RemoteFoldersDependencies)
+	local tools = { now_ms = sys.now_ms, now_unix_seconds = sys.now_unix_seconds, schedule = sys.schedule, random_bytes = sys.random_bytes } --: is(tools, remotes.RemoteFoldersDependencies)
 	local ssh = sys.installed_programs and installed.find_program_path(sys.installed_programs, "ssh")
 	local network, answering, list_environment = sys.network, sys.serve_requests, sys.list_environment
 	if not ssh or not network or not answering or not list_environment then
@@ -80,7 +80,7 @@ return function(o)
 		o.confirm(asked)
 	end)
 	if not stop then o.log("Can't ask for passwords of servers: " .. tostring(trouble)) end
-	local made = remotes.new({ dependencies = tools, protocol_description = sftp.service(assert((sys.files.read_file(o.root .. "/data/net/sftp.packets")))), on_server_state_changed = function(server)
+	local made = remotes.create_remote_folders({ dependencies = tools, protocol_description = sftp.service(assert((sys.files.read_file(o.root .. "/data/net/sftp.packets")))), on_server_state_changed = function(server)
 		if remote and remote.get_server_state(server).discriminator == "there" then for key in pairs(asked_before) do if key:sub(1, #server + 1) == server .. "\0" then asked_before[key] = nil end end end
 		o.changed(server)
 	end, create_ssh_connector = function(arguments, token)

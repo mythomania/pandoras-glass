@@ -68,7 +68,7 @@ local function create_desktop_entry_library(options)
 			folder_index = folder_index + 1
 			local folder = options.desktop_entry_folders[folder_index]
 			if not folder then return callback(results.success_with_data_losses(library_entries, data_losses)) end
-			operation_sequence.set_current_operation(results.list_all(folder.list, function(list_result)
+			operation_sequence.set_current_operation(results.list_all_ignoring_data_losses(folder.list, function(list_result)
 				--: is(list_result, results.Result(List(folders.Entry)))
 				if list_result.discriminator ~= "done" then
 					data_losses[#data_losses + 1] = { lost_item_description = "a folder with .desktop files", reason = results.error_message_from_result(list_result) }
@@ -102,7 +102,7 @@ local function create_desktop_entry_library(options)
 			folder_index = folder_index + 1
 			local folder = options.desktop_entry_folders[folder_index]
 			if not folder then return callback(results.success(nil)) end
-			operation_sequence.set_current_operation(folder.find_one(key, function(find_result)
+			operation_sequence.set_current_operation(folder.find_entry_by_name(key, function(find_result)
 				if find_result.discriminator ~= "done" then return callback(find_result) end
 				local folder_entry = find_result.value
 				if not folder_entry or folder_entry.discriminator ~= "file" then return search_next_folder() end

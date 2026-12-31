@@ -27,7 +27,7 @@ local SLICE, HEAD = 10, 2 ^ 16
 -- As other new files (files.disk_worker_tasks): read by everybody, written by the user.
 local RIGHTS = 420
 
---: FileConvertingTools = { image_files = on_disk.Files, memory = memories.Memory, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), open_to_convert = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }) }
+--: FileConvertingTools = { image_files = on_disk.Files, memory = memories.Memory, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), open_to_convert = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }) }
 --: extends(FileConvertingTools, packings.ArchiveWriterDependencies)
 -- taken_names: in this folder, with those of the copies that are planned. closed_why: nothing can be written there
 --: CopyPlace = { taken_names = Set(String), closed_why = Optional(String) }

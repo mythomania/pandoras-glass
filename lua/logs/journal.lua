@@ -220,12 +220,12 @@ function M.new(options)
 				local entries = {} --: is(entries, List(logs.Entry))
 				for _, raw in ipairs(raws) do
 					local entry = entry_of(raw)
-					if from and entry.at_unix_seconds < from then return hear(results.list_page_result(entries, nil)) end
+					if from and entry.at_unix_seconds < from then return hear(results.success_with_list_page(entries, nil)) end
 					entries[#entries + 1] = entry
 				end
 				local last = raws[PAGE]
 				local cursor = last and last.first_value_by_name.__CURSOR
-				hear(results.list_page_result(entries, cursor and function(more) return part(cursor, more) end or nil))
+				hear(results.success_with_list_page(entries, cursor and function(more) return part(cursor, more) end or nil))
 			end)
 			return steps.operation
 		end
@@ -239,7 +239,7 @@ function M.new(options)
 				if property.matches_conditions({ { discriminator = "text", name = "program_name", text = name } }, of_program) then wanted[#wanted + 1], has_one = own_words.identifier(name), true end
 			end, function(trouble)
 				if trouble then return hear(trouble) end
-				if not has_one then return hear(results.list_page_result({}, nil)) end
+				if not has_one then return hear(results.success_with_list_page({}, nil)) end
 				steps.set_current_operation(part(nil, hear))
 			end))
 			return steps.operation
@@ -250,7 +250,7 @@ function M.new(options)
 	local function follow(follower)
 		--: is(follower, results.EventListener(logs.Entry))
 		--: returns(results.Operation)
-		local steady, is_stopped, is_begun, last, current = results.create_deduplicating_listener(follower), false, false, nil, nil
+		local steady, is_stopped, is_begun, last, current = results.create_order_enforcing_listener(follower), false, false, nil, nil
 		--: is(last, Optional(String)); is(current, Optional(results.Operation))
 		local begin = function() end
 		local function fail(trouble)

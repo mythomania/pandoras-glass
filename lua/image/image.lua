@@ -240,7 +240,7 @@ local function begin(self)
 		end
 	end
 	local process = self.process
-	if process and not process:get_error_message() then return job.run(process, finish) end
+	if process and not process:find_exit_error_message() then return job.run(process, finish) end
 	if process then stop(self) end
 	local file, why = self.file, nil
 	if not file then

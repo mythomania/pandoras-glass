@@ -16,7 +16,7 @@ local streams = require("net.streams")
 
 local M = {}
 
---: RemoteFoldersDependencies = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
+--: RemoteFoldersDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
 --: extends(RemoteFoldersDependencies, sftp_folder.EventLoopWithRandom)
 --: extends(RemoteFoldersDependencies, reconnecting_session.EventLoop)
 -- create_ssh_connector(arguments, token): Returns a connector that starts `ssh` with these arguments. token: Identifies the server in the
@@ -30,7 +30,7 @@ local M = {}
 --: ServerConnection = { token = String, current_state = ServerState, is_login_blocked = Boolean, login_connection = Optional(services.Connection), host = String }
 -- open_remote_folder(address_text, callback): Calls back with the folder once the server has confirmed that it exists. While logins are
 --   blocked, calls back immediately with a folder whose operations fail with the reason.
--- allow_login(address_text): Lets the next request to the server of this address log in. Until then no request does, so that the user
+-- allow_login_to_address(address_text): Lets the next request to the server of this address log in. Until then no request does, so that the user
 --   isn't asked for a password without having requested it, for example by a window that is restored at the start.
 -- reconnect(server): Lets the next request log in again after a connection has ended. A window that refreshes itself doesn't do that.
 -- disconnect(server): Ends the login and blocks further ones.
@@ -38,7 +38,7 @@ local M = {}
 -- find_opened_folder(address_text): Returns the folder that open_remote_folder returned for this address, or nil.
 -- list_servers(): Returns all servers that were used.
 -- find_server_by_token(token): Returns the server, or nil.
---: RemoteFolders = { open_remote_folder = Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation }), folder_from_address = Function({ String }, { Optional(folders.Folder) }), find_opened_folder = Function({ String }, { Optional(folders.Folder) }), allow_login = Function({ String }, {}), get_server_state = Function({ String }, { ServerState }), reconnect = Function({ String }, {}), disconnect = Function({ String }, {}), list_servers = Function({}, { List(String) }), find_server_by_token = Function({ String }, { Optional(String) }), close = Function({}, {}) }
+--: RemoteFolders = { open_remote_folder = Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation }), folder_from_address = Function({ String }, { Optional(folders.Folder) }), find_opened_folder = Function({ String }, { Optional(folders.Folder) }), allow_login_to_address = Function({ String }, {}), get_server_state = Function({ String }, { ServerState }), allow_login_to_server = Function({ String }, {}), disconnect_and_block_login = Function({ String }, {}), list_servers = Function({}, { List(String) }), find_server_by_token = Function({ String }, { Optional(String) }), close = Function({}, {}) }
 
 local NOT_REQUESTED = { discriminator = "none", error_message = "" } --: is(NOT_REQUESTED, ServerState)
 local NO_FIELDS = {} --: is(NO_FIELDS, Map(String, json.Json))
@@ -81,7 +81,7 @@ end
 function ObservedStream:close() self.stream:close() end
 --: extends(ObservedStream, streams.Stream)
 
-function M.new(options)
+function M.create_remote_folders(options)
 	--: is(options, RemoteFoldersOptions)
 	--: returns(RemoteFolders)
 	local event_loop = options.dependencies
@@ -110,12 +110,12 @@ function M.new(options)
 	local function get_server(address)
 		--: is(address, remote_address.RemoteAddress)
 		--: returns(ServerConnection, services.Connection)
-		local server_name = remote_address.server_from_address(address)
+		local server_name = remote_address.server_key_from_address(address)
 		local known_server, connection = servers_by_name[server_name], connections_by_name[server_name]
 		if known_server and connection then return known_server, connection end
-		local token = (event_loop.random(16):gsub(".", function(random_byte) return ("%02x"):format(random_byte:byte() or 0) end))
+		local token = (event_loop.random_bytes(16):gsub(".", function(random_byte) return ("%02x"):format(random_byte:byte() or 0) end))
 		local ssh_connector = options.create_ssh_connector(ssh_arguments_from_address(address), token)
-		-- Blocked until allow_login is called.
+		-- Blocked until allow_login_to_address is called.
 		local new_server = { token = token, current_state = { discriminator = "away", error_message = "Not connected to “" .. address.host .. "”." }, is_login_blocked = true, login_connection = nil, host = address.host } --: is(new_server, ServerConnection)
 		-- Creates a new connection for each login, because a failed one waits longer and longer before it reconnects
 		-- (net.reconnecting_session). Here the user decides when to reconnect.
@@ -175,7 +175,7 @@ function M.new(options)
 	local function get_folder(address, connection, path)
 		--: is(address, remote_address.RemoteAddress); is(connection, services.Connection); is(path, String)
 		--: returns(folders.Folder)
-		local server_name = remote_address.server_from_address(address)
+		local server_name = remote_address.server_key_from_address(address)
 		local create_folder = folder_factories_by_server[server_name]
 		if not create_folder then
 			local _, create_folder_at = sftp_folder({ event_loop = event_loop, connection = connection, path = "." })
@@ -244,22 +244,22 @@ function M.new(options)
 	end, get_server_state = function(server_name)
 		local server = servers_by_name[server_name]
 		return server and server.current_state or NOT_REQUESTED
-	end, allow_login = function(text)
+	end, allow_login_to_address = function(text)
 		local address = remote_address.parse_address(text, true)
 		if not address then return end
 		local server = get_server(address)
 		if server.is_login_blocked then
 			close_login_connection(server)
 			server.is_login_blocked = false
-			set_server_state(remote_address.server_from_address(address), server, NOT_REQUESTED)
+			set_server_state(remote_address.server_key_from_address(address), server, NOT_REQUESTED)
 		end
-	end, reconnect = function(server_name)
+	end, allow_login_to_server = function(server_name)
 		local server = servers_by_name[server_name]
 		if not server or not server.is_login_blocked then return end
 		close_login_connection(server)
 		server.is_login_blocked = false
 		set_server_state(server_name, server, NOT_REQUESTED)
-	end, disconnect = function(server_name)
+	end, disconnect_and_block_login = function(server_name)
 		local server = servers_by_name[server_name]
 		if not server then return end
 		close_login_connection(server)

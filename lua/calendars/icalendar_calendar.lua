@@ -20,7 +20,7 @@ local zones = require("times.time_zones")
 
 local M = {}
 
---: CalendarDependencies = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
+--: CalendarDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
 --: extends(CalendarDependencies, results.EventLoop)
 --: Options = { dependencies = CalendarDependencies, card_store = card.Cards, format = content_lines.Format, zones_of = fields.ZonesOf, local_time_zone = zones.TimeZone, name = String, poll_ms = Number, my_addresses = List(String) }
 --: local Component = schema.Fields
@@ -115,7 +115,7 @@ function M.create_with_event_lookup(options)
 			found.start, found.length = start, length_of(master, start, moments)
 			local rule = fields.find_property(master, "RRULE")
 			if rule then
-				local read_rule, why = rules.parse(fields.rule_parts_from_property(rule), function(text)
+				local read_rule, why = rules.rule_from_parts(fields.rule_parts_from_property(rule), function(text)
 					local clock, _, is_utc = fields.clock_of(text)
 					if clock and is_utc and not start.is_day then return zones.clock_from_unix_seconds(start.zone or here, clock) end
 					return clock
@@ -238,7 +238,7 @@ function M.create_with_event_lookup(options)
 		--: is(is_new, Boolean)
 		--: is(is_answer, Boolean)
 		--: returns()
-		local now = fields.date_time_text_from_clock(math.floor(tools.unix_time()), false) .. "Z"
+		local now = fields.date_time_text_from_clock(math.floor(tools.now_unix_seconds()), false) .. "Z"
 		fields.set_property(component, "DTSTAMP", fields.property(now, nil))
 		if is_new then return fields.set_property(component, "CREATED", fields.property(now, nil)) end
 		fields.set_property(component, "LAST-MODIFIED", fields.property(now, nil))
@@ -314,13 +314,13 @@ function M.create_with_event_lookup(options)
 		--: is(rule, repeats.RecurrenceRule)
 		--: is(start, fields.DateOrDateTime)
 		--: returns(Optional(String))
-		local words = rules.serialize(rule, function(clock)
+		local words = rules.parts_from_rule(rule, function(clock)
 			if start.is_day then return fields.date_time_text_from_clock(clock, true) end
 			local zone = start.zone
 			return fields.date_time_text_from_clock(zone and zones.unix_seconds_from_clock(zone, clock) or clock, false) .. (zone and "Z" or "")
 		end)
 		-- What nobody could read again isn't written.
-		local again, why = rules.parse(words, function() return 0 end)
+		local again, why = rules.rule_from_parts(words, function() return 0 end)
 		if not again then return why or "it can't repeat like that" end
 		fields.set_property(component, "RRULE", fields.property_from_rule_parts(words))
 		return nil
@@ -394,7 +394,7 @@ function M.create_with_event_lookup(options)
 		--: is(others, Map(Number, Component))
 		if rule then
 			local by_days = math.floor(start.clock / 86400) - math.floor(before.clock / 86400)
-			local has_days = #rule.days_of_month + #rule.days_of_year + #rule.weeks_of_year + #rule.months + #rule.positions > 0
+			local has_days = #rule.days_of_month + #rule.days_of_year + #rule.weeks_of_year + #rule.months + #rule.set_positions > 0
 			local weekdays = {}
 			--: is(weekdays, List(repeats.RecurrenceWeekday))
 			for i, one in ipairs(rule.weekdays) do
@@ -405,7 +405,7 @@ function M.create_with_event_lookup(options)
 			if start.clock % 86400 ~= before.clock % 86400 and #rule.hours + #rule.minutes + #rule.seconds > 0 then return nil, {}, "it repeats at certain times, so it has to be said how it repeats then" end
 			local last = rule.last_clock
 			local new = { unit = rule.unit, interval = rule.interval, occurrence_count = rule.occurrence_count, last_clock = last and last + by, months = rule.months, weeks_of_year = rule.weeks_of_year, days_of_year = rule.days_of_year, days_of_month = rule.days_of_month,
-				weekdays = by_days == 0 and rule.weekdays or weekdays, hours = rule.hours, minutes = rule.minutes, seconds = rule.seconds, positions = rule.positions, week_starts_on = rule.week_starts_on } --: is(new, repeats.RecurrenceRule)
+				weekdays = by_days == 0 and rule.weekdays or weekdays, hours = rule.hours, minutes = rule.minutes, seconds = rule.seconds, set_positions = rule.set_positions, week_starts_on = rule.week_starts_on } --: is(new, repeats.RecurrenceRule)
 			local why = set_rule(own, new, start)
 			if why then return nil, {}, why end
 		end
@@ -447,7 +447,7 @@ function M.create_with_event_lookup(options)
 			local count = times and #repeats.list_occurrence_clocks(rule, start.clock, start.clock, clock) or 0
 			local last = rule.last_clock
 			local new = { unit = rule.unit, interval = rule.interval, occurrence_count = times and not is_before and times - count or nil, last_clock = last, months = rule.months, weeks_of_year = rule.weeks_of_year, days_of_year = rule.days_of_year,
-				days_of_month = rule.days_of_month, weekdays = rule.weekdays, hours = rule.hours, minutes = rule.minutes, seconds = rule.seconds, positions = rule.positions, week_starts_on = rule.week_starts_on } --: is(new, repeats.RecurrenceRule)
+				days_of_month = rule.days_of_month, weekdays = rule.weekdays, hours = rule.hours, minutes = rule.minutes, seconds = rule.seconds, set_positions = rule.set_positions, week_starts_on = rule.week_starts_on } --: is(new, repeats.RecurrenceRule)
 			if is_before then new.last_clock = clock - (start.is_day and 86400 or 1) end
 			set_rule(own, new, start)
 		end
@@ -476,7 +476,7 @@ function M.create_with_event_lookup(options)
 		--: returns()
 		for _, one in ipairs(fields.list_components(whole, "VEVENT")) do fields.set_property(one, "UID", fields.property(uid, nil)) end
 	end
-	local function new_uid() return hash.hex_from_bytes(tools.random(16)) end
+	local function new_uid() return hash.hex_from_bytes(tools.random_bytes(16)) end
 
 	local function is_invited(component)
 		--: is(component, Component)
@@ -702,7 +702,7 @@ function M.create_with_event_lookup(options)
 					continue
 				end
 				local problem, master = found.problem, found.master
-				if problem then losses[#losses + 1] = { lost_item_description = one.key, content = master and fields.text(master, "SUMMARY") or nil, reason = problem } end
+				if problem then losses[#losses + 1] = { lost_item_description = one.key, identifying_content = master and fields.text(master, "SUMMARY") or nil, reason = problem } end
 				local wanted = {}
 				--: is(wanted, Set(Number))
 				-- A day more on both sides, as it's by the clocks of its zone.

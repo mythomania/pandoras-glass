@@ -22,7 +22,7 @@ local text_input = require("window.text_input")
 -- on_session_id_received(id): Receives the value to save. Never called if the desktop doesn't support this.
 -- saved_placement: The last value that on_placement_changed received; nil: a new window.
 -- on_placement_restored(workspace): The window was moved to its saved position, which is on this workspace, if that isn't visible.
---: WindowSession = { initial_position = Optional(saved_position.ScreenPosition), id = Optional(String), on_session_id_received = Function({ String }, {}), saved_placement = Optional(saved_position.WindowPlacement), on_placement_changed = Function({ saved_position.WindowPlacement }, {}), on_placement_restored = Function({ Optional(String) }, {}) }
+--: WindowSession = { initial_position = Optional(saved_position.ScreenPosition), desktop_session_id = Optional(String), on_session_id_received = Function({ String }, {}), saved_placement = Optional(saved_position.WindowPlacement), on_placement_changed = Function({ saved_position.WindowPlacement }, {}), on_placement_restored = Function({ Optional(String) }, {}) }
 -- All sizes are in logical pixels.
 -- compute_initial_size(available_w, available_h): Returns the initial width and height, instead of `width` and `height`. The parameters are
 --   the results of get_available_size().
@@ -40,17 +40,17 @@ local text_input = require("window.text_input")
 -- popup: The popup that contains the text field; nil: the window.
 --: FocusedTextField = { text = String, cursor = Number, anchor = Number, rect = Rect, multiline = Optional(Boolean), purpose = Optional(String), popup = Optional(Popup) }
 -- The image that is dragged with the pointer, in logical pixels.
---: DragIcon = { w = Number, h = Number, list = display_list.DisplayList }
+--: DragIcon = { w = Number, h = Number, display_list = display_list.DisplayList }
 -- Something is dragged over the window or a popup, by any program.
 -- drag_phase: "enter", "move", "leave" or "drop". Call data_offer.accept_type() after "enter" or "move", and data_offer.finish_reading()
 -- once after "drop".
 --: DataDragEvent = { discriminator = "drag", drag_phase = String, data_offer = DataOffer, x = Number, y = Number, popup = Optional(Popup) }
 
 -- id: Identifies the finger until it's lifted. It can be reused afterwards.
---: TouchDownEvent = { discriminator = "touch_down", id = Number, x = Number, y = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, is_super_pressed = Boolean, popup = Optional(Popup) }
---: TouchUpEvent = { discriminator = "touch_up", id = Number, x = Number, y = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, is_super_pressed = Boolean, popup = Optional(Popup) }
+--: TouchDownEvent = { discriminator = "touch_down", id = Number, x = Number, y = Number, time_ms = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, is_super_pressed = Boolean, popup = Optional(Popup) }
+--: TouchUpEvent = { discriminator = "touch_up", id = Number, x = Number, y = Number, time_ms = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, is_super_pressed = Boolean, popup = Optional(Popup) }
 -- All events of a touch go to the window or popup where it started, also when it moves outside.
---: TouchMoveEvent = { discriminator = "touch_move", id = Number, x = Number, y = Number, time = Number, popup = Optional(Popup) }
+--: TouchMoveEvent = { discriminator = "touch_move", id = Number, x = Number, y = Number, time_ms = Number, popup = Optional(Popup) }
 -- The system has taken over the touch, for example for a gesture, so it must have no effect.
 --: TouchCancelEvent = { discriminator = "touch_cancel", id = Number, popup = Optional(Popup) }
 -- Everything has to be drawn again.
@@ -73,18 +73,18 @@ local text_input = require("window.text_input")
 -- has_press_relative_pointer_positions, those when the button was pressed.
 --: PinnedWindowOrigin = { left = Number, top = Number }
 -- time: nil if the pointer has only entered.
---: PointerMoveEvent = { discriminator = "pointer_move", origin = Optional(PinnedWindowOrigin), x = Number, y = Number, time = Optional(Number), popup = Optional(Popup) }
+--: PointerMoveEvent = { discriminator = "pointer_move", origin = Optional(PinnedWindowOrigin), x = Number, y = Number, time_ms = Optional(Number), popup = Optional(Popup) }
 --: PointerLeaveEvent = { discriminator = "pointer_leave", popup = Optional(Popup) }
 -- Follows begin_move() with a button pressed on a popup. is_moving: The system now handles the pointer, and the release of the button isn't
 -- reported. false: It refuses to move the window.
 --: WindowMoveResponseEvent = { discriminator = "move_answered", is_moving = Boolean, popup = Optional(Popup) }
 -- button: 1 left, 2 middle, 3 right, 4 back, 5 forward. Windows doesn't report the last two yet.
---: PointerButtonEvent = { discriminator = "pointer_button", button = Number, is_pressed = Boolean, x = Number, y = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, is_super_pressed = Boolean, popup = Optional(Popup) }
+--: PointerButtonEvent = { discriminator = "pointer_button", button = Number, is_pressed = Boolean, x = Number, y = Number, time_ms = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, is_super_pressed = Boolean, popup = Optional(Popup) }
 -- x, y: The position of the pointer. dx, dy: The distance, positive to the right and down.
 -- steps_x, steps_y: Wheel steps, with fractions for high-resolution wheels; nil if the device has none.
 -- source: "wheel", "finger", "continuous", "wheel_tilt" or nil.
 -- stop_x, stop_y: Scrolling with a touchpad in this direction has ended.
---: PointerScrollEvent = { discriminator = "scroll", x = Number, y = Number, dx = Number, dy = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean), time = Optional(Number), popup = Optional(Popup) }
+--: PointerScrollEvent = { discriminator = "scroll", x = Number, y = Number, dx = Number, dy = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean), time_ms = Optional(Number), popup = Optional(Popup) }
 -- kernel_number: The position of the key on the keyboard, whatever it types, as the Linux key code (linux/input-event-codes.h). nil if the
 -- system doesn't provide it, and for keys generated by an input method.
 --: KeyWithKernelNumber = {
@@ -97,14 +97,14 @@ local text_input = require("window.text_input")
 --   lowercase character without modifiers in the active layout, or if that isn't ASCII, in the first layout where it is, so that shortcuts
 --   work in non-Latin layouts; nil if there is none.
 -- text: The typed UTF-8 text, after dead keys and compose sequences, or nil. While Ctrl is pressed, the text that the key types without it.
---: KeyPressEvent = { discriminator = "key", kernel_number = Optional(Number), key = Optional(String), text = Optional(String), time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, is_super_pressed = Boolean, ["repeat"] = Optional(Boolean) }
+--: KeyPressEvent = { discriminator = "key", kernel_number = Optional(Number), key = Optional(String), text = Optional(String), time_ms = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, is_super_pressed = Boolean, ["repeat"] = Optional(Boolean) }
 -- A key was pressed for which there is no "key" event. key: "shift", "ctrl", "alt" or "super", or "" for any other, such as Caps Lock or a
 -- dead key.
---: ModifierPressEvent = { discriminator = "modifier", key = String, time = Number, kernel_number = Optional(Number) }
+--: ModifierPressEvent = { discriminator = "modifier", key = String, time_ms = Number, kernel_number = Optional(Number) }
 -- The key of an earlier "key" or "modifier" event was released. key: The name that it had then. If the window loses the focus, no such
 -- events follow: the "focus" event releases all keys.
 -- Systems that can't detect this send neither "modifier" nor "key_up", and lacks_key_release_events is true.
---: KeyReleaseEvent = { discriminator = "key_up", key = String, time = Number, kernel_number = Optional(Number) }
+--: KeyReleaseEvent = { discriminator = "key_up", key = String, time_ms = Number, kernel_number = Optional(Number) }
 --: extends(KeyPressEvent, KeyWithKernelNumber); extends(ModifierPressEvent, KeyWithKernelNumber); extends(KeyReleaseEvent, KeyWithKernelNumber)
 -- Positions are in device pixels from the top left corner of the window, or of `popup`, which all events in popups have.
 -- time: When it happened according to the system, in ms since an arbitrary start. It wraps around after 2^32.
@@ -114,7 +114,7 @@ local text_input = require("window.text_input")
 
 -- In logical pixels. x, y: The top left corner of the content relative to the window. box: The position without the margin. grab: As in
 -- PopupPlacement.
---: VisiblePopup = { grab = Boolean, list = display_list.DisplayList, x = Number, y = Number, box = Rect }
+--: VisiblePopup = { grab = Boolean, display_list = display_list.DisplayList, x = Number, y = Number, box = Rect }
 -- Receives the available area on the window's screen, and returns the new position and size, or nil to change nothing. Both are in logical
 -- pixels relative to the window's top left corner.
 --: WindowRectCallback = Function({ Rect }, { Optional(Rect) })
@@ -199,6 +199,6 @@ local text_input = require("window.text_input")
 -- Popups:
 -- open_popup(placement): Opens a popup above the window. Returns nil and the error if it failed.
 -- list_visible_popups(): Returns the popups from back to front.
---: Window = { lacks_key_release_events = Optional(Boolean), move_and_resize = Method({ WindowRectCallback, Function({}, {}) }, {}), tag = Optional(String), set_pinned_gaps = Method({ Number, Number }, {}), list_visible_popups = Method({}, { List(VisiblePopup) }), switch_to_window = Method({}, {}), report_placement_change = Method({}, {}), w = Number, h = Number, scale = Number, uses_client_side_decorations = Boolean, needs_client_side_resize_edges = Boolean, set_input_region = Method({ Optional(List(Rect)) }, {}), set_borderless = Method({ Boolean }, {}), set_aspect_ratio_lock = Method({ Boolean }, {}), is_size_determined_by_desktop = Boolean, can_blur = Boolean, is_maximized = Boolean, set_background_blur = Method({ Optional(Number), Number, Number }, { Boolean }), window_role = WindowRole, is_waiting_for_screen = Boolean, disconnect_reason = Optional(String), set_window_role = Method({ WindowRole }, { Boolean, Optional(String) }), find_role_error = Method({ WindowRole }, { Optional(String) }), poll = Method({ Number }, { List(WindowEvent) }), can_draw_frame = Method({}, { Boolean }), present_frame = Method({ display_list.DisplayList, List(PixelRect) }, {}), get_available_size = Method({}, { Optional(Number), Optional(Number) }), get_unconstrained_size = Method({}, { Number, Number }), discard_saved_position = Method({}, {}), create_activation_token = Method({}, { Optional(String) }), request_activation = Method({ String }, {}), resize = Method({ Number, Number }, { Boolean }), set_title = Method({ String }, {}), begin_move = Method({}, { Boolean }), maximize = Method({ Optional(Boolean) }, {}), show_window_menu = Method({ Number, Number }, {}), begin_resize = Method({ String, Optional(Number) }, {}), set_cursor = Method({ String }, {}), hide_cursor = Method({}, {}), set_text_input = Method({ Optional(FocusedTextField) }, {}), set_clipboard_text = Method({ String, Optional(String) }, {}), read_clipboard_text = Method({ String, Function({ Optional(String) }, {}) }, {}), set_data_source = Method({ String, Optional(DataSource) }, {}), get_data_offer = Method({ String }, { Optional(DataOffer) }), get_modifiers = Method({}, { Boolean, Boolean, Boolean, Boolean }), get_next_poll_deadline_ms = Method({}, { Optional(Number) }), start_drag = Method({ DataSource, Optional(DragIcon), Optional(Popup) }, { Boolean }), open_popup = Method({ popups.PopupPlacement }, { Optional(Popup), Optional(String) }), close = Method({}, {}) }
+--: Window = { lacks_key_release_events = Optional(Boolean), move_and_resize = Method({ WindowRectCallback, Function({}, {}) }, {}), tag = Optional(String), set_pinned_gaps = Method({ Number, Number }, {}), list_visible_popups = Method({}, { List(VisiblePopup) }), switch_to_window = Method({}, {}), report_placement_change = Method({}, {}), w = Number, h = Number, scale = Number, uses_client_side_decorations = Boolean, needs_client_side_resize_edges = Boolean, set_input_region = Method({ Optional(List(Rect)) }, {}), set_borderless = Method({ Boolean }, {}), set_aspect_ratio_lock = Method({ Boolean }, {}), is_size_determined_by_desktop = Boolean, can_blur = Boolean, is_maximized = Boolean, set_background_blur = Method({ Optional(Number), Number, Number }, { Boolean }), window_role = WindowRole, is_waiting_for_screen = Boolean, disconnect_reason = Optional(String), set_window_role = Method({ WindowRole }, { Boolean, Optional(String) }), find_role_error = Method({ WindowRole }, { Optional(String) }), poll = Method({ Number }, { List(WindowEvent) }), can_draw_frame = Method({}, { Boolean }), present_frame = Method({ display_list.DisplayList, List(PixelRect) }, {}), get_available_size = Method({}, { Optional(Number), Optional(Number) }), get_unconstrained_size = Method({}, { Number, Number }), discard_saved_position = Method({}, {}), create_activation_token = Method({}, { Optional(String) }), request_activation = Method({ String }, {}), resize = Method({ Number, Number }, { Boolean }), set_title = Method({ String }, {}), begin_move = Method({}, { Boolean }), set_maximized = Method({ Optional(Boolean) }, {}), show_window_menu = Method({ Number, Number }, {}), begin_resize = Method({ String, Optional(Number) }, {}), set_cursor = Method({ String }, {}), hide_cursor = Method({}, {}), set_text_input = Method({ Optional(FocusedTextField) }, {}), set_clipboard_text = Method({ String, Optional(String) }, {}), read_clipboard_text = Method({ String, Function({ Optional(String) }, {}) }, {}), set_data_source = Method({ String, Optional(DataSource) }, {}), get_data_offer = Method({ String }, { Optional(DataOffer) }), get_modifiers = Method({}, { Boolean, Boolean, Boolean, Boolean }), get_next_poll_deadline_ms = Method({}, { Optional(Number) }), start_drag = Method({ DataSource, Optional(DragIcon), Optional(Popup) }, { Boolean }), open_popup = Method({ popups.PopupPlacement }, { Optional(Popup), Optional(String) }), close = Method({}, {}) }
 
 return {}

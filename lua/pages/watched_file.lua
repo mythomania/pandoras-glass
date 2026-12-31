@@ -89,7 +89,7 @@ local function read(self)
 			self.changes:record_change("")
 		end
 	end
-	steps.set_current_operation(folders.get_entry(options.folder, options.name, function(found)
+	steps.set_current_operation(folders.get_entry_by_name(options.folder, options.name, function(found)
 		--: is(found, results.Result(folders.Entry))
 		if found.discriminator ~= "done" then return ended(results.error_message_from_result(found)) end
 		local entry = found.value
@@ -182,7 +182,7 @@ function M.create_folder_loader(tools, folder, most_bytes)
 		local function go(place, i)
 			--: is(place, folders.Folder); is(i, Number)
 			--: returns()
-			steps.set_current_operation(folders.get_entry(place, names[i] or "", function(found)
+			steps.set_current_operation(folders.get_entry_by_name(place, names[i] or "", function(found)
 				--: is(found, results.Result(folders.Entry))
 				if found.discriminator ~= "done" then return told(found) end
 				local entry = found.value

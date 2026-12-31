@@ -141,15 +141,15 @@ local function observe_data_losses(data_losses)
 	--: returns(List(ObservedDataLoss))
 	local observed_data_losses = {} --: is(observed_data_losses, List(ObservedDataLoss))
 	for index, data_loss in ipairs(data_losses) do
-		local content = data_loss.content
+		local content = data_loss.identifying_content
 		local observed_content = nil --: is(observed_content, Optional(ObservedContent))
 		if content then observed_content = { discriminator = "left out", size_bytes = #content } end
 		observed_data_losses[index] = { lost_item_description = data_loss.lost_item_description, content = observed_content, reason = data_loss.reason }
 	end
 	return observed_data_losses
 end
-M.data_loss_wrapper = { wrap = identity, unwrap = identity, create_observed_value = function(loss) return { lost_item_description = loss.lost_item_description, content = nil, reason = loss.reason, since_unix_seconds = loss.since_unix_seconds } end } --: is(M.data_loss_wrapper, ValueWrapper(results.DataLoss, results.DataLoss))
-function M.create_data_losses_wrapper(value_wrapper)
+M.data_loss_wrapper = { wrap = identity, unwrap = identity, create_observed_value = function(loss) return { lost_item_description = loss.lost_item_description, identifying_content = nil, reason = loss.reason, changes_missing_since_unix_seconds = loss.changes_missing_since_unix_seconds } end } --: is(M.data_loss_wrapper, ValueWrapper(results.DataLoss, results.DataLoss))
+function M.create_with_data_losses_wrapper(value_wrapper)
 	--: is(value_wrapper, ValueWrapper(T, N))
 	--: returns(ValueWrapper(results.WithDataLosses(T), ObservedWithDataLosses(N)))
 	return { wrap = function(value) return { value = value_wrapper.wrap(value.value), data_losses = value.data_losses } end, unwrap = function(value) return { value = value_wrapper.unwrap(value.value), data_losses = value.data_losses } end,
@@ -194,7 +194,7 @@ function M.wrap_list_function(list_page, element_wrapper, on_call_started, creat
 end
 
 -- is_observed(value): Returns whether the event is reported to the watcher. The listener receives all events.
-function M.observe_subscription_selectively(subscribe, value_wrapper, on_call_started, create_call, is_observed)
+function M.wrap_subscription_selectively(subscribe, value_wrapper, on_call_started, create_call, is_observed)
 	--: is(subscribe, Function({ results.EventListener(T) }, { results.Operation }))
 	--: is(value_wrapper, ValueWrapper(T, N))
 	--: is(on_call_started, CallStartedCallback(C))
@@ -223,11 +223,11 @@ function M.observe_subscription_selectively(subscribe, value_wrapper, on_call_st
 		end }
 	end
 end
-function M.observe_subscription(subscribe, value_wrapper, on_call_started, create_call)
+function M.wrap_subscription(subscribe, value_wrapper, on_call_started, create_call)
 	--: is(subscribe, Function({ results.EventListener(T) }, { results.Operation })); is(value_wrapper, ValueWrapper(T, N)); is(on_call_started, CallStartedCallback(C))
 	--: is(create_call, Function({ Optional(SubscriptionEvent(N)) }, { C }))
 	--: returns(Function({ results.EventListener(T) }, { results.Operation }))
-	return M.observe_subscription_selectively(subscribe, value_wrapper, on_call_started, create_call, function() return true end)
+	return M.wrap_subscription_selectively(subscribe, value_wrapper, on_call_started, create_call, function() return true end)
 end
 
 -- Wraps a function that returns its value directly.
@@ -405,7 +405,7 @@ local function append_data_losses(text, data_losses)
 	end
 	return table.concat(parts, "; ")
 end
-function M.create_data_losses_formatter(to_text)
+function M.create_with_data_losses_formatter(to_text)
 	--: is(to_text, Function({ N }, { String }))
 	--: returns(Function({ ObservedWithDataLosses(N) }, { String }))
 	return function(value) return append_data_losses(to_text(value.value), value.data_losses) end

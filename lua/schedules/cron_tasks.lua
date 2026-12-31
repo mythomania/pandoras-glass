@@ -101,7 +101,7 @@ return function(options)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ files.File, String }, {}))
 		--: returns()
-		steps.set_current_operation(folders.get_entry(options.folder, options.name, function(found)
+		steps.set_current_operation(folders.get_entry_by_name(options.folder, options.name, function(found)
 			if found.discriminator ~= "done" then return fail(found) end
 			local placed = found.value
 			if placed.discriminator ~= "file" then return fail(results.failed(options.name .. " is no file")) end
@@ -202,7 +202,7 @@ return function(options)
 				--: is(condition, property.Condition)
 				--: is(next_, Function({ List(logs.Entry) }, {}))
 				--: returns()
-				steps.set_current_operation(results.list_all(function(hear) return own_log.find_entries({ condition }, hear) end, function(found)
+				steps.set_current_operation(results.list_all_ignoring_data_losses(function(hear) return own_log.find_entries({ condition }, hear) end, function(found)
 					--: is(found, results.Result(List(logs.Entry)))
 					if found.discriminator == "done" then next_(found.value) else told(found) end
 				end))

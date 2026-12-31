@@ -104,8 +104,8 @@ function M.text_from_address(address)
 	return "sftp://" .. format_server(address, address.user) .. (path:sub(1, 1) == "/" and percent_encode(path, "/") or path == "" and "" or "/~/" .. percent_encode(path, "/"))
 end
 
--- server_from_address(address): Returns a key for the connection. It's the same for all folders that one login can reach.
-function M.server_from_address(address)
+-- server_key_from_address(address): Returns a key for the connection. It's the same for all folders that one login can reach.
+function M.server_key_from_address(address)
 	--: is(address, RemoteAddress)
 	--: returns(String)
 	return format_server(address, address.user)

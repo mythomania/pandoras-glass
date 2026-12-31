@@ -20,7 +20,7 @@ local function on_folder(f) return function()
 		assert(ok, printed)
 		return printed
 	end
-	function world.find(name) return world.value(function(told) return folders.get_entry(world.root, name, told) end).file end
+	function world.find(name) return world.value(function(told) return folders.get_entry_by_name(world.root, name, told) end).file end
 	function world.inside(name, file) return world.value(function(told) return world.format(name).look_inside(file, told) end) end
 	function world.why(start)
 		local result = world.ask(start)
@@ -46,7 +46,7 @@ local function read(world, file) return world.value((file.file or file).read) en
 local function part(world, file, from, count) return world.value(function(told) return file.read_part({ from_byte = from, count_bytes = count }, told) end) end
 local function list(world, folder)
 	local all = {}
-	for _, one in ipairs(world.value(function(told) return results.list_all(folder.list, told) end)) do
+	for _, one in ipairs(world.value(function(told) return results.list_all_ignoring_data_losses(folder.list, told) end)) do
 		assert(not all[one.name], one.name .. " is there twice")
 		all[one.name] = one
 	end
@@ -60,7 +60,7 @@ local function names(world, folder)
 end
 local function add(world, folder, name, content) return world.value(function(told) return folder.add_file({ name = name, content = content }, told) end) end
 -- Such as noise, but that packs a little, so that formats have something to do.
-local function mixed(world, size) return (world.tools.random(math.ceil(size / 40)):gsub(".", function(one) return one:rep(39) .. "\n" end)):sub(1, size) end
+local function mixed(world, size) return (world.tools.random_bytes(math.ceil(size / 40)):gsub(".", function(one) return one:rep(39) .. "\n" end)):sub(1, size) end
 
 -- Those that pack one content: who else unpacks them, and who packs. $1: the file, $2: the content
 local ONE = { gzip = { pack = 'gzip -c "$2" > "$1"', unpack = 'gzip -dc "$1" > "$2"' } }
@@ -121,7 +121,7 @@ M.what_gzip_says_of_its_content = on_folder(function(world)
 	eq(property.list_texts(world.value(file.list_properties), "name")[1], "a name")
 	file = world.value(function(told) return file.replace("2", told) end)
 	eq(property.list_texts(world.value(file.list_properties), "name")[1], "a name")
-	assert(math.abs(file.changed_at_unix_seconds - world.tools.unix_time()) < 60)
+	assert(math.abs(file.changed_at_unix_seconds - world.tools.now_unix_seconds()) < 60)
 end)
 
 -- tar in each way that GNU tar can write it, changed here, and unpacked there again.

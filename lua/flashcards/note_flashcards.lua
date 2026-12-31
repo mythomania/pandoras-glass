@@ -316,7 +316,7 @@ function M.open(options)
 		--: returns(Running)
 		local steps, all = results.create_operation_sequence(), {}
 		--: is(all, List(Card))
-		steps.set_current_operation(results.list_all(function(hear) return notebook.find_items({ { discriminator = "text has", name = property.names.tag, text = options.tag } }, hear) end, function(listed)
+		steps.set_current_operation(results.list_all_ignoring_data_losses(function(hear) return notebook.find_items({ { discriminator = "text has", name = property.names.tag, text = options.tag } }, hear) end, function(listed)
 			--: is(listed, results.Result(List(notebooks.Note)))
 			if listed.discriminator ~= "done" then return told(listed) end
 			local at = 0
@@ -370,7 +370,7 @@ function M.open(options)
 				for _, own in ipairs(one.properties) do known[#known + 1] = own end
 				if property.matches_conditions(known, wanted) then all[#all + 1] = one end
 			end
-			told(results.list_page_result(all, nil))
+			told(results.success_with_list_page(all, nil))
 		end)
 	end, list_due = function(told)
 		return list(function(listed)
@@ -411,7 +411,7 @@ function M.open(options)
 				end)
 			end))
 		end
-		steps.set_current_operation(results.list_all(function(hear) return notebook.find_items({ { discriminator = "text is", name = property.names.tag, text = options.tag } }, hear) end, function(listed)
+		steps.set_current_operation(results.list_all_ignoring_data_losses(function(hear) return notebook.find_items({ { discriminator = "text is", name = property.names.tag, text = options.tag } }, hear) end, function(listed)
 			--: is(listed, results.Result(List(notebooks.Note)))
 			if listed.discriminator ~= "done" then return told(listed) end
 			for _, note in ipairs(listed.value) do if note.title == options.tag then return into(note) end end

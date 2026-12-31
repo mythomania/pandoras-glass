@@ -5,7 +5,7 @@ local one_content = require("files.single_file_compression")
 local results = require("results")
 local unpacked = require("files.decompressed_random_access")
 
---: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }) }
 --: extends(Tools, results.EventLoop)
 
 local HAS_NAME, HAS_COMMENT = 8, 16
@@ -21,7 +21,7 @@ return function(tools, pack, crc32, name, comment)
 	--: is(pack, Function({ String, Boolean }, { String })); is(crc32, Function({ Number, String }, { Number }))
 	--: is(name, Optional(String)); is(comment, Optional(String))
 	local flags = (name and HAS_NAME or 0) + (comment and HAS_COMMENT or 0)
-	local crc, size, before = 0, 0, "\31\139\8" .. string.char(flags) .. four(math.floor(tools.unix_time())) .. "\0\255" .. (name and name .. "\0" or "") .. (comment and comment .. "\0" or "")
+	local crc, size, before = 0, 0, "\31\139\8" .. string.char(flags) .. four(math.floor(tools.now_unix_seconds())) .. "\0\255" .. (name and name .. "\0" or "") .. (comment and comment .. "\0" or "")
 	local out = { close = function() end, piece = function(text, told)
 		local own, parts = results.create_operation_sequence(), { before }
 		--: is(parts, List(String))

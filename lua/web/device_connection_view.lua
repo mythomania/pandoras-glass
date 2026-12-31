@@ -55,8 +55,8 @@ local function create_qr_code_image(memory, link)
 	return { px = pixels, w = image_size_px, h = image_size_px }
 end
 
-local is_local_link = web_server.is_local_link
-M.is_local_link = is_local_link
+local is_local_link = web_server.is_loopback_link
+M.is_loopback_link = is_local_link
 
 -- Returns a valid invitation link, and creates a new one if the last one was used or has expired.
 local function get_current_link(self)
@@ -64,11 +64,11 @@ local function get_current_link(self)
 	--: returns(String)
 	local options, change_log = self.options, self.change_log
 	change_log:read("link")
-	local remaining_ms = options.hosted_site:get_remaining_link_ms(self.invitation_link)
+	local remaining_ms = options.hosted_site:find_remaining_link_ms(self.invitation_link)
 	if not remaining_ms then
 		self.invitation_link = options.create_custom_invitation_link and options.create_custom_invitation_link() or options.hosted_site:create_invitation_link()
 		self.qr_code_image = not is_local_link(self.invitation_link) and create_qr_code_image(options.memory, self.invitation_link) or nil
-		remaining_ms = options.hosted_site:get_remaining_link_ms(self.invitation_link)
+		remaining_ms = options.hosted_site:find_remaining_link_ms(self.invitation_link)
 		options.timers:schedule_after(remaining_ms or 0, function() change_log:record_change("link") end)
 	end
 	return self.invitation_link
@@ -162,15 +162,15 @@ function DeviceConnectionView:create_elements(style_sheet)
 		local access_text = options.describe_access and options.describe_access(device) .. ", " or ""
 		elements[#elements + 1] = { discriminator = "group", key = device.id, style_rule = style_sheet.device, label = name, children = {
 			{ discriminator = "text", key = "name", text = name },
-			{ discriminator = "text", key = "about", style_rule = style_sheet.about, text = access_text .. (access_text == "" and "Connected " or "connected ") .. format_elapsed_time(get_displayed_unix_seconds(self) - device.connected_since_unix_seconds) .. (connected_page_count > 0 and ", open now" or "") },
-			{ discriminator = "button", key = "end", text = "Disconnect", label = "Disconnect " .. name, press = function() options.hosted_site:disconnect_device(device.id) end },
+			{ discriminator = "text", key = "about", style_rule = style_sheet.about, text = access_text .. (access_text == "" and "Connected " or "connected ") .. format_elapsed_time(get_displayed_unix_seconds(self) - device.registered_since_unix_seconds) .. (connected_page_count > 0 and ", open now" or "") },
+			{ discriminator = "button", key = "end", text = "Disconnect", label = "Disconnect " .. name, press = function() options.hosted_site:remove_device(device.id) end },
 		} }
 	end
 	return elements
 end
 
 -- Returns the image that an element of the view refers to by name, for ui.window_renderer.
-function DeviceConnectionView:get_image(image_name)
+function DeviceConnectionView:find_image(image_name)
 	--: is(image_name, String)
 	--: returns(Optional(gradients_and_images.Image))
 	return image_name == "code" and self.qr_code_image or nil

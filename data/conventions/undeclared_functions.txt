@@ -441,7 +441,7 @@ lua/repositories/jj.lua: return
 lua/repositories/pijul.lua: return
 lua/repositories/repository_implementation.lua: return
 lua/repositories/svn.lua: return
-lua/sandboxed_process/process.lua: SandboxedProcess.send_request SandboxedProcess.read_from_shared_memory SandboxedProcess.get_cpu_ms SandboxedProcess.get_error_message SandboxedProcess.is_fully_sandboxed SandboxedProcess.close return SandboxedProcess.check_time_limits
+lua/sandboxed_process/process.lua: SandboxedProcess.send_request SandboxedProcess.read_from_shared_memory SandboxedProcess.get_cpu_ms SandboxedProcess.find_exit_error_message SandboxedProcess.is_fully_sandboxed SandboxedProcess.close return SandboxedProcess.check_time_limits
 lua/scheduled_calls.lua: return
 lua/schedules/cron_tasks.lua: return
 lua/schedules/listed_services.lua: return
@@ -573,14 +573,14 @@ lua/wayland/reconnecting_window.lua: Lasting.mirror Lasting.come_back Lasting.ca
 lua/wayland/surface.lua: Surface.event Surface.update_scale Surface.set_scale Surface.resize Surface.resized Surface.ready Surface.present Surface.has_more Surface.commit Surface.close return
 lua/wayland/text_input.lua: TextInput.leave TextInput.event TextInput.update return
 lua/wayland/touch.lua: Touch.at Touch.frame Touch.are_down Touch.cancel Touch.event return
-lua/wayland/window.lua: M.open Window.hear_surface Window.leave_session Window.discard_saved_position Window.may_have_moved Window.tell_extent Window.look_around Window.report_placement_change Window.put_back Window.switch_to_window Window.move_and_resize Window.take_place Window.drop_surface Window.lost_screen Window.look_for_screen Window.shift_now Window.know_origin Window.toplevel_event Window.remove_output Window.update_scales Window.open_popup Window.begin_move Window.maximize Window.get_modifiers Window.seat_capabilities Window.pointed Window.pointer_moved Window.pointer_event Window.scrolled Window.set_cursor Window.hide_cursor Window.keyboard_event Window.keyboard_focus Window.drain Window.route_key Window.push_key Window.run_repeat Window.set_text_input Window.tell_input_method Window.set_clipboard_text Window.read_clipboard_text Window.can_draw_frame Window.let_grow Window.get_next_poll_deadline_ms Window.run_timers Window.poll Window.close
+lua/wayland/window.lua: M.open Window.hear_surface Window.leave_session Window.discard_saved_position Window.may_have_moved Window.tell_extent Window.look_around Window.report_placement_change Window.put_back Window.switch_to_window Window.move_and_resize Window.take_place Window.drop_surface Window.lost_screen Window.look_for_screen Window.shift_now Window.know_origin Window.toplevel_event Window.remove_output Window.update_scales Window.open_popup Window.begin_move Window.get_modifiers Window.seat_capabilities Window.pointed Window.pointer_moved Window.pointer_event Window.scrolled Window.set_cursor Window.hide_cursor Window.keyboard_event Window.keyboard_focus Window.drain Window.route_key Window.push_key Window.run_repeat Window.set_text_input Window.tell_input_method Window.set_clipboard_text Window.read_clipboard_text Window.can_draw_frame Window.let_grow Window.get_next_poll_deadline_ms Window.run_timers Window.poll Window.close
 lua/wayland/wire_format.lua: M.u32 M.read_u32 M.read_i32 M.read_fixed M.read_string
-lua/web/call_registry.lua: CallRegistry.subscribe CallRegistry.open_content CallRegistry.mark_used CallRegistry.close
+lua/web/call_registry.lua: CallRegistry.subscribe_to_events CallRegistry.open_content CallRegistry.mark_used CallRegistry.close
 lua/web/codec.lua: M.reset_sensitivity
 lua/web/device_registry.lua: DeviceRegistry.list_devices DeviceRegistry.revoke_invitations
 lua/web/event_stream.lua: Connection.on_connection_closed Connection.on_data_received EventStream.stop
 lua/web/hash.lua: M.create_sha256_digest M.sha256
-lua/web/json_validation.lua: M.reject M.expect_count M.reject_unknown_fields
+lua/web/json_validation.lua: M.reject M.expect_argument_count M.reject_unknown_fields
 lua/web/resource_server.lua: ResourceServer.close
 lua/web/server.lua: HttpConnection.on_ready HostedSite.schedule_processing on_timer HostedSite.count_connected_pages HostedSite.stop
 lua/web/shared_object_server.lua: SharedObjectServer.has_running_changes Connection.on_data_received Connection.on_connection_closed SharedObjectServer.stop

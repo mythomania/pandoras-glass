@@ -27,7 +27,7 @@ local words = require("commands.argument_list")
 -- The program that shuts others in, bubblewrap. reads: directories that every program may read, such as those with libraries
 --: Wall = { path = String, reads = List(String) }
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), environment = List(String), shut_in = Optional(Wall), watch_process = Optional(Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) })) }
---: Seen = { size = Number, mtime = Number, mtime_ns = Number }
+--: Seen = { size = Number, mtime = Number, mtime_nsec = Number }
 --: Snapshot = { files = Map(String, Seen), is_whole = Boolean }
 
 local CHUNK = 65536
@@ -89,7 +89,7 @@ return function(opts)
 				end
 			else
 				local stat = files.stat(at)
-				if stat then seen[at] = { size = stat.size, mtime = stat.mtime, mtime_ns = stat.mtime_ns } end
+				if stat then seen[at] = { size = stat.size, mtime = stat.mtime, mtime_nsec = stat.mtime_nsec } end
 			end
 		end
 		for _, place in ipairs(wanted) do look(place.path) end
@@ -104,7 +104,7 @@ return function(opts)
 		for at, now in pairs(after.files) do
 			local then_ = before.files[at]
 			if not then_ then list[#list + 1] = { path = at, change_type = "new" }
-			elseif then_.size ~= now.size or then_.mtime ~= now.mtime or then_.mtime_ns ~= now.mtime_ns then list[#list + 1] = { path = at, change_type = "changed" } end
+			elseif then_.size ~= now.size or then_.mtime ~= now.mtime or then_.mtime_nsec ~= now.mtime_nsec then list[#list + 1] = { path = at, change_type = "changed" } end
 		end
 		for at in pairs(before.files) do
 			if not after.files[at] then list[#list + 1] = { path = at, change_type = "gone" } end

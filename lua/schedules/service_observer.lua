@@ -162,7 +162,7 @@ function kinds.Service(watcher)
 				return call
 			end),
 			at_start = call_observer.create_optional_wrapper(kinds.AtStart(watcher)).wrap(value.at_start),
-			follow = own_follow and call_observer.observe_subscription(own_follow, kinds.ServiceState(watcher), watcher.began, function(heard)
+			follow = own_follow and call_observer.wrap_subscription(own_follow, kinds.ServiceState(watcher), watcher.began, function(heard)
 				local call = { does = "service.Service.follow", on = on(), heard = heard } --: is(call, Service_follow)
 				return call
 			end) or nil,

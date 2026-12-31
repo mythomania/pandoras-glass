@@ -94,7 +94,7 @@ return function(o)
 		histories[device] = history
 		local change = nil --: is(change, Optional(shared_folder.Change))
 		if sharings.may_change(now, gives, is_private) then
-			change = { only_saves = false, trash = trash, at = disk.get_folder, copy = function(entry, place, told) return disk.copy(entry, place, told, nil) end, keep = now.keeps_versions and function(path, content, told)
+			change = { only_saves = false, trash = trash, at = disk.get_folder, copy = function(entry, place, told) return disk.copy_entry(entry, place, told, nil) end, keep = now.keeps_versions and function(path, content, told)
 				trash.add_file_content(path, content, function(new_path, why) told(not new_path and why or nil) end)
 			end or nil }
 		end
@@ -136,7 +136,7 @@ return function(o)
 		end
 		local function documents_of(shared)
 			--: is(shared, shared_folder.Shared)
-			return require("pdog.rendering_texts")({ tools = { now_ms = sys.now_ms, schedule = sys.schedule, memory = sys.memory, unix_time = sys.unix_time }, path_of = shared.path_of, can_change = change ~= nil,
+			return require("pdog.rendering_texts")({ tools = { now_ms = sys.now_ms, schedule = sys.schedule, memory = sys.memory, now_unix_seconds = sys.now_unix_seconds }, path_of = shared.path_of, can_change = change ~= nil,
 				web = loading and { may = loading.drawn.may, get = loading.get, allow = function(path, done) loading.access.allow(path, "file", "", function(why) done(why) end) end } or nil })
 		end
 		local function limited(folder, path, only_saves)
@@ -190,7 +190,7 @@ return function(o)
 			end, path_of = places.path_of, read = places.read, open = function() end })) do others[#others + 1] = source end
 			return require("pdog.file_search_provider")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil }), others)
 		end, tiles = tiles_now, colors = require("pdog.coloring_texts")(coloring.colorer, assert(coloring.outliner, "sharing needs an outliner"), tools),
-			boards = function(side) return require("pdog.reading_boards")({ tools = { now_ms = sys.now_ms, schedule = sys.schedule, collect_for = sys.collect_garbage_for_ms }, side = side, readers = require("pdog.opening_boards").readers({ now_ms = sys.now_ms, schedule = sys.schedule, unix_time = sys.unix_time, random = sys.random }) }) end,
+			boards = function(side) return require("pdog.reading_boards")({ tools = { now_ms = sys.now_ms, schedule = sys.schedule, collect_for = sys.collect_garbage_for_ms }, side = side, readers = require("pdog.opening_boards").readers({ now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds, random_bytes = sys.random_bytes }) }) end,
 			helping = require("pdog.helping_texts")(require("pdog.device_helpers")(tools, { settings = o.schemas.settings, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
 			look = settings.fields, background = function(path)
 				if path:sub(1, 2) == "~/" then path = home .. path:sub(2) end

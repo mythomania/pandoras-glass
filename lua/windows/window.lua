@@ -206,7 +206,7 @@ function Window:be_where_it_was()
 	-- The second time counts: with the first it can come to a screen with another density, and Windows gives it another size for that.
 	for _ = 1, 2 do pane:put(box.x * scale, box.y * scale, box.w * scale, box.h * scale) end
 	pane:look()
-	local desktop = placed.for_desktop(place, DESKTOP).workspace
+	local desktop = placed.adapt_to_desktop(place, DESKTOP).workspace
 	if desktop and self.sys.c.win_window_hide(pane.window, 1) then self.to_desktop = desktop end
 	return true
 end
@@ -332,7 +332,7 @@ function Window:list_visible_popups()
 		local list, m = popup.pane.shown, popup.margin
 		if list then
 			local x, y = popup:get_position()
-			all[#all + 1] = { grab = popup.grab, list = list, x = x / scale, y = y / scale,
+			all[#all + 1] = { grab = popup.grab, display_list = list, x = x / scale, y = y / scale,
 				box = { x = (x + m.left) / scale, y = (y + m.top) / scale, w = (popup.w - m.left - m.right) / scale, h = (popup.h - m.top - m.bottom) / scale } }
 		end
 	end
@@ -588,7 +588,7 @@ function Window:begin_resize(edge, shape)
 	self.sys.c.win_window_grab(pane.window, own)
 end
 
-function Window:maximize(whether)
+function Window:set_maximized(whether)
 	--: is(whether, Optional(Boolean))
 	--: returns()
 	local pane = self.pane
@@ -629,18 +629,18 @@ function Window:happened(event, pane, popup)
 	if not popup and (kind == c.WIN_MOVED or kind == c.WIN_BUTTON or kind == c.WIN_WHEEL) then
 		local new = self:new_origin(n)
 		-- It lies elsewhere since the pointer moved.
-		if new and kind ~= c.WIN_MOVED then push(queue, { discriminator = "pointer_move", x = x, y = y, time = time, origin = new }) end
+		if new and kind ~= c.WIN_MOVED then push(queue, { discriminator = "pointer_move", x = x, y = y, time_ms = time, origin = new }) end
 	end
-	if kind == c.WIN_MOVED then push(queue, { discriminator = "pointer_move", x = x, y = y, time = time, popup = popup, origin = not popup and self.origin or nil })
+	if kind == c.WIN_MOVED then push(queue, { discriminator = "pointer_move", x = x, y = y, time_ms = time, popup = popup, origin = not popup and self.origin or nil })
 	elseif kind == c.WIN_LEFT then push(queue, { discriminator = "pointer_leave", popup = popup })
 	elseif kind == c.WIN_BUTTON then
-		push(queue, { discriminator = "pointer_button", button = n[3] or 1, is_pressed = n[4] == 1, x = x, y = y, time = time, shift = shift, ctrl = ctrl, alt = alt, is_super_pressed = super, popup = popup })
+		push(queue, { discriminator = "pointer_button", button = n[3] or 1, is_pressed = n[4] == 1, x = x, y = y, time_ms = time, shift = shift, ctrl = ctrl, alt = alt, is_super_pressed = super, popup = popup })
 	elseif kind == c.WIN_WHEEL then
 		local across, down = n[3] or 0, n[4] or 0
 		local is_whole = across % 1 == 0 and down % 1 == 0
 		push(queue, { discriminator = "scroll", x = x, y = y, dx = across * STEP * self.scale, dy = down * STEP * self.scale, steps_x = across ~= 0 and across or nil, steps_y = down ~= 0 and down or nil,
 			-- Windows doesn't say what it was. Only a wheel makes whole steps each time.
-			source = is_whole and "wheel" or nil, time = time, popup = popup })
+			source = is_whole and "wheel" or nil, time_ms = time, popup = popup })
 	elseif kind == c.WIN_FINGER then self:finger(event, popup)
 	elseif kind == c.WIN_KEY then self:key(event)
 	elseif kind == c.WIN_IME then self:composed(event)
@@ -678,10 +678,10 @@ function Window:finger(event, popup)
 	local n, queue, time = event.numbers, self.queue, event.time
 	local x, y, id, what = n[1] or 0, n[2] or 0, n[3] or 0, n[4]
 	if what == 0 then
-		push(queue, { discriminator = "touch_down", id = id, x = x, y = y, time = time, shift = event.shift, ctrl = event.ctrl, alt = event.alt, is_super_pressed = event.super, popup = popup })
-	elseif what == 1 then push(queue, { discriminator = "touch_move", id = id, x = x, y = y, time = time, popup = popup })
+		push(queue, { discriminator = "touch_down", id = id, x = x, y = y, time_ms = time, shift = event.shift, ctrl = event.ctrl, alt = event.alt, is_super_pressed = event.super, popup = popup })
+	elseif what == 1 then push(queue, { discriminator = "touch_move", id = id, x = x, y = y, time_ms = time, popup = popup })
 	elseif what == 2 then
-		push(queue, { discriminator = "touch_up", id = id, x = x, y = y, time = time, shift = event.shift, ctrl = event.ctrl, alt = event.alt, is_super_pressed = event.super, popup = popup })
+		push(queue, { discriminator = "touch_up", id = id, x = x, y = y, time_ms = time, shift = event.shift, ctrl = event.ctrl, alt = event.alt, is_super_pressed = event.super, popup = popup })
 	else push(queue, { discriminator = "touch_cancel", id = id, popup = popup }) end
 end
 
@@ -691,7 +691,7 @@ function Window:key(event)
 	local code, base = event.numbers[1] or 0, event.numbers[2] or 0
 	local key, text = NAMES[code] or base > 0 and keysyms.utf8(base):lower() or nil, event.text ~= "" and event.text or nil
 	if not key and not text then return end
-	push(self.queue, { discriminator = "key", key = key, text = text, time = event.time, shift = event.shift, ctrl = event.ctrl, alt = event.alt, is_super_pressed = event.super,
+	push(self.queue, { discriminator = "key", key = key, text = text, time_ms = event.time, shift = event.shift, ctrl = event.ctrl, alt = event.alt, is_super_pressed = event.super,
 		["repeat"] = event.numbers[3] == 1 or nil })
 end
 
@@ -823,7 +823,7 @@ function Window:start_drag(offered, icon, popup)
 		return false
 	end
 	self.icon = along
-	if along and icon then along:show(icon.list, {}) end
+	if along and icon then along:show(icon.display_list, {}) end
 	return true
 end
 

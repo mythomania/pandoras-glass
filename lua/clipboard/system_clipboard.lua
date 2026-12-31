@@ -21,9 +21,9 @@ function M.with_marker_type(offered, mark)
 	--: returns(selections.DataSource)
 	local types = { unpack(offered.types) } --: is(types, List(String))
 	types[#types + 1] = mark
-	return { types = types, types_to_store = offered.types_to_store, on_offer_ended = offered.on_offer_ended, write = function(type_, give)
+	return { types = types, types_to_store = offered.types_to_store, on_offer_ended = offered.on_offer_ended, provide_data = function(type_, give)
 		if type_ == mark then return give("") end
-		offered.write(type_, give)
+		offered.provide_data(type_, give)
 	end }
 end
 

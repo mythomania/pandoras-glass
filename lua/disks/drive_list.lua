@@ -213,21 +213,21 @@ return function(options)
 	local function take(now)
 		--: is(now, List(Known))
 		--: returns()
-		local changes, new, was_listed = { rows = {}, gone = {} }, {}, is_listed --: is(changes, rows.Changes); is(new, Map(String, Known))
+		local changes, new, was_listed = { changed_rows = {}, gone = {} }, {}, is_listed --: is(changes, rows.Changes); is(new, Map(String, Known))
 		local came = {} --: is(came, List(Known))
 		for _, one in ipairs(now) do
 			local key = one.row.key
 			if not new[key] then
 				new[key] = one
 				local before = known[key]
-				if not before or before.written ~= one.written then changes.rows[#changes.rows + 1] = one.row end
+				if not before or before.written ~= one.written then changes.changed_rows[#changes.changed_rows + 1] = one.row end
 				if not before and one.is_told then came[#came + 1] = one end
 			end
 		end
 		for key in pairs(known) do if not new[key] then changes.gone[#changes.gone + 1] = key end end
 		known, is_listed = new, true
 		if not was_listed then return end
-		if #changes.rows > 0 or #changes.gone > 0 then for _, follower in ipairs({ unpack(followers) }) do follower.on_event(changes) end end
+		if #changes.changed_rows > 0 or #changes.gone > 0 then for _, follower in ipairs({ unpack(followers) }) do follower.on_event(changes) end end
 		for _, one in ipairs(came) do for _, hear in ipairs({ unpack(watchers) }) do hear(one.row.key, one.row.name) end end
 	end
 
@@ -300,7 +300,7 @@ return function(options)
 			local found = {} --: is(found, List(rows.Row))
 			for _, one in pairs(known) do found[#found + 1] = one.row end
 			table.sort(found, function(a, b) return a.key < b.key end)
-			told(results.list_page_result(found, nil, {}))
+			told(results.success_with_list_page(found, nil, {}))
 		end)
 		return { cancel = function()
 			if is_over then return end
@@ -308,7 +308,7 @@ return function(options)
 			running.cancel()
 			told({ discriminator = "stopped" })
 		end }
-	end, find_one = function(key, told)
+	end, find_row_by_key = function(key, told)
 		--: is(key, String)
 		--: is(told, results.ResultCallback(Optional(rows.Row)))
 		local is_over = false

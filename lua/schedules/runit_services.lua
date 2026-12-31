@@ -13,7 +13,7 @@ local results = require("results")
 local schedules = require("schedules.service")
 local sv = require("commands.made.sv")
 
---: EventLoopWithUnixTime = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: EventLoopWithUnixTime = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }) }
 --: extends(EventLoopWithUnixTime, results.EventLoop)
 --: Options = { event_loop = EventLoopWithUnixTime, program = commands.Program, service_folder_location = places.PathCapability, folder = folders.Folder }
 
@@ -71,7 +71,7 @@ local function new(options)
 			elseif what == "finish" then now = "ending"
 			elseif own:find("want up", 1, true) then now = "waits to try again"
 			elseif what ~= "down" then return fail(results.failed(text)) end
-			next_({ is_now = now, why = now == "waits to try again" and "it ended, and runit doesn't say why" or nil, since_unix_seconds = seconds and tools.unix_time() - (tonumber(seconds) or 0), failures = { discriminator = "nobody counts" } })
+			next_({ is_now = now, why = now == "waits to try again" and "it ended, and runit doesn't say why" or nil, since_unix_seconds = seconds and tools.now_unix_seconds() - (tonumber(seconds) or 0), failures = { discriminator = "nobody counts" } })
 		end)
 	end
 
@@ -118,7 +118,7 @@ local function new(options)
 			--: is(fail, Function({ results.ErrorResult }, {}))
 			--: is(next_, Function({ Optional(folders.Entry) }, {}))
 			--: returns()
-			steps.set_current_operation(results.list_all(own_folder.list, function(listed)
+			steps.set_current_operation(results.list_all_ignoring_data_losses(own_folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.discriminator ~= "done" then return fail(listed) end
 				for _, one in ipairs(listed.value) do if one.name == DOWN then return next_(one) end end
@@ -154,7 +154,7 @@ local function new(options)
 			return steps.operation
 		end }, follow = function(follower)
 			--: is(follower, results.EventListener(schedules.ServiceState))
-			local steady, steps = results.create_deduplicating_listener(follower), results.create_operation_sequence()
+			local steady, steps = results.create_order_enforcing_listener(follower), results.create_operation_sequence()
 			local is_stopped, is_looking, is_wanted = false, false, false
 			local last = nil --: is(last, Optional(schedules.Phase))
 			local ask = function() end
@@ -189,7 +189,7 @@ local function new(options)
 				end)
 			end
 			local following = nil --: is(following, Optional(results.Operation))
-			steps.set_current_operation(own_folder.find_one(SUPERVISE, function(found)
+			steps.set_current_operation(own_folder.find_entry_by_name(SUPERVISE, function(found)
 				if is_stopped then return end
 				local entry = found.discriminator == "done" and found.value or nil
 				local subscribe_to_changes = entry and entry.discriminator == "folder" and entry.subscribe_to_changes or nil
@@ -212,7 +212,7 @@ local function new(options)
 
 	return { list = function(told)
 		--: is(told, results.ResultCallback(List(schedules.Service)))
-		return results.list_all(folder.list, function(listed)
+		return results.list_all_ignoring_data_losses(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.discriminator ~= "done" then return told(listed) end
 			local all = {} --: is(all, List(schedules.Service))

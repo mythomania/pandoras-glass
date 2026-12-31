@@ -6,7 +6,7 @@
 --     front(): the path of what the window in front shows, or nil. place_of(path): whether it's on an encrypted or a removable disk
 --     mark: a type that only this run of the app offers. others: whether clipboard items from other apps are remembered: is_on(), set(is_on). needs_x11(): whether that only works through XWayland here. uses_x11(): whether it's doing that now. leaves_out(id): whether nothing from this app is remembered; leave_out(id, is_so). name_of(id): the app's name. The two that change something say themselves what goes wrong; nil: this system can't tell
 --     switch: of the whole history: is_on(), set(is_on), which says itself what goes wrong. days(): how many days what is copied now is kept, or nil if that's not in days
---     clear_clipboard(). small(at): how the thing at an address looks in a list, or nil. time_text(unix_time): such as "14:05" or "December 24, 14:05". now_ms, wake, unix_time
+--     clear_clipboard(). small(at): how the thing at an address looks in a list, or nil. time_text(now_unix_seconds): such as "14:05" or "December 24, 14:05". now_ms, wake, now_unix_seconds
 --   Copies:
 --     tools: for every window: "clipboard_history" and "paste_as"
 --     heard(offered) -> what to offer: something was copied in one of our windows
@@ -48,7 +48,7 @@ local M = {}
 --: Others = { is_on = Function({}, { Boolean }), uses_x11 = Function({}, { Boolean }), needs_x11 = Function({}, { Boolean }), set = Function({ Boolean }, {}), name_of = Function({ String }, { String }), leaves_out = Function({ String }, { Boolean }), leave_out = Function({ String, Boolean }, {}) }
 --: Options = { history = histories.History, reach = reaching.ResourceClient, path_of = Function({ String }, { Optional(String) }), shown = Function({ String }, { String }), read_file = Function({ String }, { Optional(String), Optional(String) }), file_with = Function({ String, String }, { Optional(String) }),
 --:   open_list = Function({ finders.SearchableList }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), confirm = Function({ confirms.Asked }, {}), settings = Function({}, {}), say = Function({ String }, {}), front = Function({}, { Optional(String) }), place_of = Function({ String }, { indexed.StorageProperties }),
---:   mark = String, switch = Switch, others = Optional(Others), clear_clipboard = Function({}, {}), small = Function({ String }, { Optional(palettes.ItemThumbnail) }), time_text = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--:   mark = String, switch = Switch, others = Optional(Others), clear_clipboard = Function({}, {}), small = Function({ String }, { Optional(palettes.ItemThumbnail) }), time_text = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }) }
 --: Copies = { known = Function({ List(thing.Resource) }, { List(Copy) }), offered_of = Function({ Copy }, { selections.DataSource }), tools = List(Tool), show = Function({}, {}), is_on = Function({}, { Boolean }), set_on = Function({ Boolean }, {}), clear = Function({}, {}), introduction = Function({ Optional(String) }, { Optional(String) }), heard = Function({ selections.DataSource }, { selections.DataSource }), watch = Function({ system_clipboard.SystemClipboard, Boolean }, {}), offered = Function({ List(thing.Resource) }, { Optional(selections.DataSource) }), actions_of = Function({ List(thing.Resource), doing.Done }, { List(invoking.Action) }), restore = Function({ Function({ Function({ windows.Window }, {}) }, {}) }, {}) }
 
 M.PLACE = "copies"
@@ -132,14 +132,14 @@ function M.new(o)
 		local keeps = {} --: is(keeps, List(String))
 		for i, one in ipairs(copy.formats) do keeps[i] = one.media_type end
 		if text and not as_text then keeps[#keeps + 1] = formats.TEXT end
-		return { types = types, types_to_store = keeps, write = function(type_, give)
+		return { types = types, types_to_store = keeps, provide_data = function(type_, give)
 			local format = by_type[type_]
 			if format then return give(all_of(format)) end
 			if type_ == "text/html" and own_cells then
 				local rows = cells.read(all_of(own_cells) or "")
 				return give(rows and cells.html(rows) or nil)
 			end
-			if as_texts and formats.is_text(type_) then return as_texts.write(type_, give) end
+			if as_texts and formats.is_text(type_) then return as_texts.provide_data(type_, give) end
 			give(nil)
 		end }
 	end

@@ -8,7 +8,7 @@ local results = require("results")
 
 local M = {}
 
---: BoardReaderDependencies = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
+--: BoardReaderDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
 --: extends(BoardReaderDependencies, results.EventLoop)
 --: BoardCodec = {
 --:   format = String,

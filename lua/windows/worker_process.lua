@@ -116,10 +116,10 @@ function M.inside(c, memory, root)
 	local start = M.new({ c = c, memory = memory, turns = turns, root = root, now_ms = c.win_now_ms, log = function(_) end })
 	local context = { disk_folders = function(is_low)
 		--: is(is_low, Boolean)
-		local disk = folders({ is_low_priority = is_low, start = start, schedule = turns.wake, now_ms = c.win_now_ms, watch = watching({ c = c, memory = memory, turns = turns }) })
+		local disk = folders({ is_low_priority = is_low, start_worker_process = start, schedule = turns.wake, now_ms = c.win_now_ms, watch_folder = watching({ c = c, memory = memory, turns = turns }) })
 		return { get_folder = disk.get_folder, close = disk.close }
-	end, lower_priority = function() end, memory = memory, files = files.on_disk, random = files.random, now_ms = c.win_now_ms, unix_time = c.win_unix_time, wait = turns.wait, schedule = turns.wake,
-		parent = setmetatable({ reads = reads, writes = writes }, Parent) }
+	end, lower_priority = function() end, memory = memory, files = files.on_disk, random_bytes = files.random, now_ms = c.win_now_ms, now_unix_seconds = c.win_unix_time, wait = turns.wait, schedule = turns.wake,
+		parent_stream = setmetatable({ reads = reads, writes = writes }, Parent) }
 	--: is(context, worker_processes.WorkerContext)
 	return context
 end

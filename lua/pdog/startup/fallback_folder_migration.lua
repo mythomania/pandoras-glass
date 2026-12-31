@@ -305,8 +305,8 @@ function M.migrate_fallback_folder(o, folder, stand_in, places)
 				local ok, why = taking.write_safely(content, path, adding(path))
 				return ok and path or nil, why
 			end, random_hex = function(count)
-				return (o.random(count):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
-			end, day_now = math.floor(o.unix_time() / 86400), text_in = text_in, session_before = before ~= "" and before or nil })
+				return (o.random_bytes(count):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
+			end, day_now = math.floor(o.now_unix_seconds() / 86400), text_in = text_in, session_before = before ~= "" and before or nil })
 		for number, bytes in pairs(joined.added_files) do
 			local path = there(("written.%d"):format(number))
 			must(taking.write_safely(bytes, path, adding(path)))

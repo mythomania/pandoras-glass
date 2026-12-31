@@ -12,7 +12,7 @@ local results = require("results")
 local tasks = require("tasks.task")
 local text_file = require("folders.shared_text_file")
 
---: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: Tools = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(Tools, results.EventLoop)
 --: Options = { tools = Tools, folder = folders.Folder, name = String }
 --: local Task = tasks.Task
@@ -135,7 +135,7 @@ local function todo_txt(options)
 	local tools, file = options.tools, text_file.open(options.folder, options.name)
 	local function today()
 		--: returns(String)
-		return written((days.date_and_time_from_clock(math.floor(tools.unix_time()))))
+		return written((days.date_and_time_from_clock(math.floor(tools.now_unix_seconds()))))
 	end
 	local function no(told, why)
 		--: is(told, Function({ results.ErrorResult }, {}))

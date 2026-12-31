@@ -1,6 +1,6 @@
 -- The windows that people closed, so that they can be opened again as they were. Windows that end with the program aren't here: those come back at the start.
 --
---   recently_closed.new({ saved, unix_time }) -> Closed. saved: an earlier out(), or nil
+--   recently_closed.new({ saved, now_unix_seconds }) -> Closed. saved: an earlier out(), or nil
 --     add(entry): a window was closed. state: the window's out(), as a start gets it. as: the Way that was asked for, if it was one
 --     all() -> the entries, the last closed one first
 --     take(entry): it's open again. returned(at): the thing there was opened by itself, with the state that its last closed window left, so that one is back
@@ -17,7 +17,7 @@ local M = {}
 --: Entry = { address = String, name = String, requested_viewer_id = Optional(String), closed_at = Number, state = Json }
 -- For the action that opens the last closed one again.
 --: ReopenClosedAction = { name = String, run = Function({}, {}) }
---: Options = { saved_state = Optional(Json), unix_time = Function({}, { Number }) }
+--: Options = { saved_state = Optional(Json), now_unix_seconds = Function({}, { Number }) }
 --: ClosedWindowHistory = { add_closed_window = Function({ { address = String, name = String, requested_viewer_id = Optional(String), state = Json } }, {}), list_entries = Function({}, { List(Entry) }), remove_entry = Function({ Entry }, {}), returned = Function({ String }, {}), update_moved_addresses = Function({ Function({ String }, { Optional(String), Optional(String) }) }, {}), forget = Function({ Function({ String }, { Boolean }) }, {}), serialize_state = Function({}, { Json }) }
 
 -- As browsers have it, and as long as pdog.edited_texts keeps the state of a closed view.
@@ -31,7 +31,7 @@ function M.new(o)
 	local function is_old(one)
 		--: is(one, Entry)
 		--: returns(Boolean)
-		return o.unix_time() - one.closed_at > DAYS * 86400
+		return o.now_unix_seconds() - one.closed_at > DAYS * 86400
 	end
 	pcall(function()
 		for _, one in ipairs(values.expect_items(o.saved_state)) do
@@ -56,7 +56,7 @@ function M.new(o)
 	end
 	local own = { add_closed_window = function(one)
 		drop(is_old)
-		entries[#entries + 1] = { address = one.address, name = one.name, requested_viewer_id = one.requested_viewer_id, closed_at = o.unix_time(), state = one.state }
+		entries[#entries + 1] = { address = one.address, name = one.name, requested_viewer_id = one.requested_viewer_id, closed_at = o.now_unix_seconds(), state = one.state }
 		if #entries > MOST then table.remove(entries, 1) end
 	end, list_entries = function()
 		local out = {} --: is(out, List(Entry))

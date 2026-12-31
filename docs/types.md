@@ -703,7 +703,7 @@ shows in the diff. After renaming or merging types, this removes what no longer 
     git ls-files -z '*.lua' ':!bin/lua' | bin/pdog start=annotated_lua.run check_names.lua --shorten data/conventions/repeated_members.txt > shorter.txt
 
 `extends` can't express these: the text that tells the cases of a `OneOf` apart (`is = "key"`), a field that is optional in only one of the two types, a field with a narrower
-type, and one that is a `Method` in one type and a `Function` in the other. New code that needs one of them adds to the list, and so does a file that gets types for the first time, for the names that it already uses; a type or field that is made up then needs a name of its own. A field can't be named as a type either (`x = Point.x`). `lua/annotated_lua/tests/conventions_test.lua` plants mistakes of each kind, and `undeclared_functions_test.lua` beside it has programs for each way in which other files get a function.
+type, and one that is a `Method` in one type and a `Function` in the other. New code that needs one of them adds to the list, and so does a file that gets types for the first time, for the names that it already uses, and a rename that gives fields with the same meaning the same name; a type or field that is made up then needs a name of its own. A field can't be named as a type either (`x = Point.x`). `lua/annotated_lua/tests/conventions_test.lua` plants mistakes of each kind, and `undeclared_functions_test.lua` beside it has programs for each way in which other files get a function.
 
 **A function that other files get has declared types** for each parameter and for its results. Otherwise, a mistake in its body becomes what the others are checked against:
 

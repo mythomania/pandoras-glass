@@ -23,7 +23,7 @@ return function(tools, folder)
 		local function try(before)
 			--: is(before, Optional(String))
 			--: returns()
-			steps.set_current_operation(results.list_all(folder.list, function(listed)
+			steps.set_current_operation(results.list_all_ignoring_data_losses(folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.discriminator ~= "done" then return told(listed) end
 				local taken, number, name = {}, 1, title .. ".pdf"

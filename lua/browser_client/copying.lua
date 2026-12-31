@@ -34,7 +34,7 @@ function M.write_to_clipboard(browser, offered, with_own)
 	local plain = selections.find_text_type(types)
 	for _, one in ipairs(offered.types) do
 		if one == plain or with_own and one:find("/x-", 1, true) then
-			offered.write(one, function(text) if text then texts[one == plain and "text/plain" or one] = text end end)
+			offered.provide_data(one, function(text) if text then texts[one == plain and "text/plain" or one] = text end end)
 		end
 	end
 	if next(texts) == nil then return true end

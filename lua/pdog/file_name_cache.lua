@@ -42,7 +42,7 @@ local M = {}
 --:     titles = Map(Number, String), titles_folded = Optional(String), title_starts = List(Number), versions = Map(Number, String), has_read = Boolean }
 -- by_path: the folders in it, by their path from it, "" for itself. count: of all names. used: when it was last asked for, as a number that grows
 --: Root = { by_path = Map(String, Listed), count = Number, is_whole = Boolean, is_looking = Boolean, looked_ms = Number, used = Number, running = Optional(results.Operation), waiting = List(Function({ Boolean }, {})) }
---: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: Tools = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(Tools, results.EventLoop)
 --: Options = { tools = Tools, listing = Optional(Function({ Boolean }, {})), titled = Optional(Function({ String }, { Optional(Titled) })) }
 --: ToRead = { at = Number, path = String, file = files.File }
@@ -70,12 +70,12 @@ function M.new(o)
 		--: is(new, Map(String, Listed)); is(steps, results.OperationSequence); is(counted, Counted); is(next_, Function({ Boolean }, {}))
 		--: returns()
 		local was = root.by_path[path]
-		if was and not is_forced and not was.rules and not was.has_folders and (not was.has_read or tools.unix_time() - was.listed_at < READ_S) and changed_at and was.changed_at == changed_at and changed_at < was.listed_at - NEAR_S then
+		if was and not is_forced and not was.rules and not was.has_folders and (not was.has_read or tools.now_unix_seconds() - was.listed_at < READ_S) and changed_at and was.changed_at == changed_at and changed_at < was.listed_at - NEAR_S then
 			new[path], counted.count = was, counted.count + #was.names
 			return next_(true)
 		end
-		local listed_at = tools.unix_time()
-		steps.set_current_operation(results.list_all(list, function(all)
+		local listed_at = tools.now_unix_seconds()
+		steps.set_current_operation(results.list_all_ignoring_data_losses(list, function(all)
 			--: is(all, results.Result(List(folders.Entry)))
 			if all.discriminator ~= "done" then return next_(all.discriminator == "failed" and path ~= "") end
 			local entries = all.value

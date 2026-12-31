@@ -13,7 +13,7 @@ local ROWS = { { "Pear", 3, "ripe" }, { "Plum", 12, "" }, { "Äpfel, rot", 0.5, 
 local IMPLS = {}
 local function file_of(world, folder, name)
 	return function(told)
-		return require("folders.folder").get_entry(folder, name, function(found) told(found.discriminator == "done" and { discriminator = "done", value = found.value.file } or found) end)
+		return require("folders.folder").get_entry_by_name(folder, name, function(found) told(found.discriminator == "done" and { discriminator = "done", value = found.value.file } or found) end)
 	end
 end
 
@@ -71,7 +71,7 @@ function IMPLS.sqlite_with_a_key(world)
 	return { tables = made, name = "fruit", removes = true, bytes = true, large = true, is_sorted = true, other = function() return require("tables.sqlite").tables(options) end }
 end
 
-local function archive_tools(world) return { now_ms = world.tools.now_ms, schedule = world.tools.schedule, unix_time = world.tools.unix_time, memory = support.memory } end
+local function archive_tools(world) return { now_ms = world.tools.now_ms, schedule = world.tools.schedule, now_unix_seconds = world.tools.now_unix_seconds, memory = support.memory } end
 -- An archive that is made with our own ZIP, from an empty one.
 local function archived(world, files)
 	local empty = world.value(function(told) return archives.open(archive_tools(world), "PK\5\6" .. ("\0"):rep(18), told) end)
@@ -106,7 +106,7 @@ local function table_of(world, own) return world.value(function(told) return own
 local function is_blank(row) return #row.values == 0 end
 local function rows_of(world, table_, conditions)
 	local rows = {}
-	for _, row in ipairs(world.value(function(told) return results.list_all(tables.list_rows(table_, conditions or {}), told) end)) do if not is_blank(row) then rows[#rows + 1] = row end end
+	for _, row in ipairs(world.value(function(told) return results.list_all_ignoring_data_losses(tables.list_rows(table_, conditions or {}), told) end)) do if not is_blank(row) then rows[#rows + 1] = row end end
 	return rows
 end
 local function shown(values)

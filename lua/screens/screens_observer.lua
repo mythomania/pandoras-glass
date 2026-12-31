@@ -111,7 +111,7 @@ function kinds.Screens(watcher)
 				return call
 			end)(told)
 		end or nil,
-			follow = own_follow and call_observer.observe_subscription(own_follow, call_observer.create_list_wrapper(kinds.Screen(watcher)), watcher.began, function(heard)
+			follow = own_follow and call_observer.wrap_subscription(own_follow, call_observer.create_list_wrapper(kinds.Screen(watcher)), watcher.began, function(heard)
 				local call = { does = "screens.Screens.follow", on = on(), heard = heard } --: is(call, Screens_follow)
 				return call
 			end) or nil,

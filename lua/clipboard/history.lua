@@ -2,7 +2,7 @@
 --
 --   history.new(options) -> History; options:
 --     disk: a Shelf that stays, or nil if there is none; then nothing is remembered on disk. memory: a Shelf for copies that are only remembered until the program ends
---     settings(): the user's current rules.Settings. unix_time, now_ms, wake: as in linux.system. hour(): the hour of the day here. log(message)
+--     settings(): the user's current rules.Settings. now_unix_seconds, now_ms, wake: as in linux.system. hour(): the hour of the day here. log(message)
 --     special: for the program's own types: given the bytes and the text, what is to be stored instead, the title, and the name; nil if it's of no use
 --   History:
 --     heard(source): something was copied. Remembers it if the rules say so. Never fails, only logs
@@ -33,7 +33,7 @@ local M = {}
 --: Source = { types = List(String), read = Function({ String, Function({ Optional(String) }, {}) }, {}), types_to_store = Optional(List(String)), origin = String, program = Optional(String), is_guess = Boolean, is_encrypted = Boolean, is_removable = Boolean }
 --: Described = { bytes = String, title = String, name = String }
 --: AppTypeConverters = Map(String, Function({ String, Optional(String) }, { Optional(Described) }))
---: Options = { disk = Optional(shelves.Shelf), memory = shelves.Shelf, settings = Function({}, { rules.Settings }), special = AppTypeConverters, unix_time = Function({}, { Number }), hour = Function({}, { Number }), now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
+--: Options = { disk = Optional(shelves.Shelf), memory = shelves.Shelf, settings = Function({}, { rules.Settings }), special = AppTypeConverters, now_unix_seconds = Function({}, { Number }), hour = Function({}, { Number }), now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
 --: How = { name = Optional(String), title = Optional(String), only_copies = Boolean, added_at_unix_seconds = Optional(Number) }
 --: History = { add_to_shelf = Function({ Source, How, Function({ Optional(Copy), Optional(String) }, {}) }, {}), list_shelf_copies = Function({ Function({ List(Copy) }, {}) }, {}), set_on_shelf = Function({ List(Copy), Boolean, shelves.Ended }, {}), record_copy = Function({ Source }, {}), find_copies = Function({ String, Function({ List(Copy) }, {}) }, {}), find_copy_by_name = Function({ String, Function({ Optional(Copy) }, {}) }, {}), get_current_copy = Function({}, { Optional(Copy) }), find_previous_session_copy = Function({ Function({ Optional(Copy) }, {}) }, {}), mark_as_current_copy = Function({ Copy }, {}),
 --:   hide = Function({ List(Copy), Boolean, shelves.Ended }, {}), erase = Function({ List(Copy), shelves.Ended }, {}), erase_all = Function({ shelves.Ended }, {}), pause = Function({ Optional(Number) }, {}), paused = Function({}, { Optional(Number) }),
@@ -69,7 +69,7 @@ function M.new(o)
 		local till = lasting.noted(PAUSED)
 		if not till then return nil end
 		if till >= FOREVER then return math.huge end
-		return till > o.unix_time() and till or nil
+		return till > o.now_unix_seconds() and till or nil
 	end
 
 	local function hash_of(bytes, told)
@@ -130,7 +130,7 @@ function M.new(o)
 			-- A short text is a field of the copy, where search finds it.
 			if i == 1 and best.type ~= formats.TEXT then kept[#kept + 1] = best elseif one.type ~= formats.TEXT or #one.bytes > shelves.MOST_TEXT then kept[#kept + 1] = one end
 		end
-		local now, title, name = how and how.added_at_unix_seconds or o.unix_time(), nil, nil --: is(title, Optional(String)); is(name, Optional(String))
+		local now, title, name = how and how.added_at_unix_seconds or o.now_unix_seconds(), nil, nil --: is(title, Optional(String)); is(name, Optional(String))
 		if described then title, name = described.title, described.name
 		elseif best.type == formats.TEXT or text and not formats.is_picture(best.type) then
 			title = formats.line(text or "", 200)
@@ -164,7 +164,7 @@ function M.new(o)
 		--: returns()
 		local most = o.settings().most_bytes
 		for _, shelf in ipairs({ memory, disk or memory }) do
-			shelf.tidy(o.unix_time(), most, function(why)
+			shelf.tidy(o.now_unix_seconds(), most, function(why)
 				if why then return o.log("Can't remove old copies: " .. why) end
 				tell(nil)
 			end)
@@ -295,7 +295,7 @@ function M.new(o)
 		end)
 	end
 	return { list_shelf_copies = on_shelf, add_to_shelf = put, set_on_shelf = function(copies, is_on, told)
-		on_both(copies, function(shelf, own, ended) shelf.put_on_shelf(own, is_on, o.unix_time() + DAY, ended) end, told)
+		on_both(copies, function(shelf, own, ended) shelf.put_on_shelf(own, is_on, o.now_unix_seconds() + DAY, ended) end, told)
 	end, record_copy = heard, find_copies = find, find_copy_by_name = function(name, told)
 		memory.one(name, function(here) if here or not disk then told(here) else disk.one(name, told) end end)
 	end, get_current_copy = function() return latest end, find_previous_session_copy = function(told)
@@ -318,7 +318,7 @@ function M.new(o)
 		lasting.note("last", nil)
 		on_both({}, function(shelf, _, ended) shelf.erase_all(ended) end, told)
 	end, pause = function(seconds)
-		local till = seconds and o.unix_time() + seconds or FOREVER
+		local till = seconds and o.now_unix_seconds() + seconds or FOREVER
 		lasting.note(PAUSED, seconds ~= 0 and till or nil)
 		tell(nil)
 	end, paused = paused, follow = function(hear)

@@ -36,7 +36,7 @@ function M.run(sys, open, words)
 	end
 	local folder, fonts_in, quality = words[2], words[3], tonumber(words[1] or "")
 	local own = open({ libraries_folder = folder ~= "" and folder or nil, known_fonts_file = fonts_in ~= "" and fonts_in or nil, system_locale = words[4] or "C", font_variables = variables })
-	local is_over = apart.serve(sys.parent, converting_here({ image_files = sys.files, memory = sys.memory, now_ms = sys.now_ms, schedule = sys.schedule, unix_time = sys.unix_time, open_to_convert = own.companion_open_picture, image_writing = own.companion_writing, new_jpeg_quality = function() return quality end }))
+	local is_over = apart.serve(sys.parent_stream, converting_here({ image_files = sys.files, memory = sys.memory, now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds, open_to_convert = own.companion_open_picture, image_writing = own.companion_writing, new_jpeg_quality = function() return quality end }))
 	while not is_over() do sys.wait(-1) end
 end
 

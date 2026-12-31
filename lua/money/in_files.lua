@@ -39,7 +39,7 @@ return function(options)
 		--: returns(results.Operation)
 		local steps, all, by_name, losses = results.create_operation_sequence(), {}, {}, {}
 		--: is(all, List(Known)); is(by_name, Map(String, Known)); is(losses, List(results.DataLoss))
-		steps.set_current_operation(results.list_all(options.folder.list, function(listed)
+		steps.set_current_operation(results.list_all_ignoring_data_losses(options.folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.discriminator ~= "done" then return told(listed) end
 			local left = listed.value

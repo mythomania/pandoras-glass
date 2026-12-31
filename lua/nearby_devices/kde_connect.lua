@@ -150,7 +150,7 @@ return function(tools, service)
 		return steps.operation
 	end, look_around = function(follower)
 		--: is(follower, results.EventListener(nearby.NearbyDevice))
-		local steady, is_first, is_stopped, is_looking, wants_more, known = results.create_deduplicating_listener(follower), true, false, false, false, {}
+		local steady, is_first, is_stopped, is_looking, wants_more, known = results.create_order_enforcing_listener(follower), true, false, false, false, {}
 		--: is(known, Map(String, String))
 		local steps = results.create_operation_sequence()
 		local look = function() end

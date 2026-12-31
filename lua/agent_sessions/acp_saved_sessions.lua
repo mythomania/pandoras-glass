@@ -222,7 +222,7 @@ function M.new(tools, known, options, helper_program)
 						all[#all + 1] = session
 					else losses[#losses + 1] = { lost_item_description = "a session", reason = "the agent didn't say which it is and where" } end
 				end
-				finish(results.list_page_result(all, more and function(hear) return list_from(more, hear) end or nil, losses))
+				finish(results.success_with_list_page(all, more and function(hear) return list_from(more, hear) end or nil, losses))
 			end)
 		end)
 	end

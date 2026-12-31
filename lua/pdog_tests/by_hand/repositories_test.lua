@@ -60,7 +60,7 @@ local function files(own)
 end
 local function save(world, own, description) return world.value(function(told) return own.repository.save_version(description, told) end) end
 local function list(world, own)
-	return world.value(function(told) return results.list_all(own.repository.list_versions, told) end)
+	return world.value(function(told) return results.list_all_ignoring_data_losses(own.repository.list_versions, told) end)
 end
 local function descriptions(world, own)
 	local all = {}
@@ -74,7 +74,7 @@ function CHECKS.saving(world, own, eq)
 	local version = save(world, own, "first: \"ä\"\n\nand more")
 	eq(version.description, "first: \"ä\"\n\nand more")
 	eq(version.author_name, ANN.name)
-	local ago = world.tools.unix_time() - version.saved_at_unix_seconds
+	local ago = world.tools.now_unix_seconds() - version.saved_at_unix_seconds
 	assert(ago > -5 and ago < 100, ago)
 	eq(world.ask(function(told) return own.repository.save_version("nothing", told) end).discriminator, "failed")
 	eq(#list(world, own), 1)
@@ -251,7 +251,7 @@ function CHECKS.lines(world, own, eq)
 	local all = {}
 	for i, one in ipairs(world.value(file.list_lines)) do
 		all[i] = one.text .. " " .. one.description .. " " .. one.author_name
-		assert(math.abs(world.tools.unix_time() - one.saved_at_unix_seconds) < 100)
+		assert(math.abs(world.tools.now_unix_seconds() - one.saved_at_unix_seconds) < 100)
 	end
 	eq(table.concat(all, "\n"), ("1 first X\n\ttwo second X\nthree second X"):gsub("X", ANN.name))
 end
@@ -278,7 +278,7 @@ function CHECKS.branches(world, own, eq)
 	change(own, { c = "side's", gone = false })
 	save(world, own, "in side")
 	eq(descriptions(world, own), "in side, first")
-	eq(world.value(function(told) return results.list_all(branch(world, own, main.name).list_versions, told) end)[1].description, "in main")
+	eq(world.value(function(told) return results.list_all_ignoring_data_losses(branch(world, own, main.name).list_versions, told) end)[1].description, "in main")
 	world.value(branch(world, own, main.name).switch_to)
 	eq(files(own), "a=1\nb=main's\ngone=g")
 	fails(world, eq, main.remove)

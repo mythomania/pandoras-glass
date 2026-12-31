@@ -4,7 +4,7 @@
 --   asks.new(options) -> Asks
 --     path_of(at): the path of the thing there, or nil. read_file(path). place_text(path): a folder's path as people read it, such as with "~"
 --     forget(own): what its window keeps of unsaved changes is in the thing now, so none of it is to come back
---     changed(): an ask began or ended, or something that is said about one is different. unix_time, now_ms, wake: as in linux.system
+--     changed(): an ask began or ended, or something that is said about one is different. now_unix_seconds, now_ms, wake: as in linux.system
 --   Asker: whoever started the action, as pdog.startup.action_results has it. input(): what it had on its standard input, or nil
 --     who(): the program that it is, as the system says, or nil while or if that isn't known. known(heard): heard() once who() says something
 --     gone(heard): heard() once it doesn't wait any more. finish(status, text): its result, as pdog.open_requests's EXIT; only the first one counts
@@ -58,7 +58,7 @@ local M = {}
 --:   forget = Function({ Own }, {}),
 --:   write_out = Function({ String, String }, { Optional(String) }),
 --:   changed = Function({}, {}),
---:   unix_time = Function({}, { Number }),
+--:   now_unix_seconds = Function({}, { Number }),
 --:   now_ms = Function({}, { Number }),
 --:   wake = Function({ Function({}, {}), Optional(Number) }, {}),
 --: }
@@ -153,7 +153,7 @@ function M.new(o)
 		-- One that nobody waits for, or that only shows, gives way.
 		if before and not before.is_gone and not before.how.shows then return nil, "“" .. name .. "” is already being asked about by another app." end
 		if before then drop(before) end
-		local ask = { path = path, name = name, how = how, asker = asker, since = o.unix_time(), is_gone = false, is_settling = false, was_seen = false } --: is(ask, Ask)
+		local ask = { path = path, name = name, how = how, asker = asker, since = o.now_unix_seconds(), is_gone = false, is_settling = false, was_seen = false } --: is(ask, Ask)
 		by_path[path], order[#order + 1] = ask, ask
 		asker.known(o.changed)
 		asker.gone(function()

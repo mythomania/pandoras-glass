@@ -60,16 +60,16 @@ local windows = require("window.window")
 --   on_unusable(reason, was_in_use) if it can't be used. was_in_use: It has drawn something, or an environment variable names it.
 -- is_gpu_rendering(): Returns whether a card is drawing the windows now.
 --: GpuSelector = {
---:   list = Function({}, { List(gpu_list.Card) }),
+--:   list_gpus = Function({}, { List(gpu_list.Card) }),
 --:   select_gpu = Function({ String, Function({ String, Boolean }, {}) }, {}),
 --:   is_gpu_rendering = Function({}, { Boolean }),
 --: }
 -- permanent_drives: The disks that the user has marked as permanent; nil if unknown. get_max_size_bytes(): Returns how much space the
 -- program's previews may use.
 --: PreviewStoreOptions = { permanent_drives = Optional(permanent_drives.PermanentDrives), get_max_size_bytes = Function({}, { Number }) }
--- usable_processors: The processors that this program may use, at least 1. free_memory_bytes: The memory that programs can still use
+-- usable_processor_count: The processors that this program may use, at least 1. free_memory_bytes: The memory that programs can still use
 -- without displacing others.
---: AvailableCapacity = { usable_processors = Number, free_memory_bytes = Optional(Number) }
+--: AvailableCapacity = { usable_processor_count = Number, free_memory_bytes = Optional(Number) }
 -- Whether the system's "Open with" offers this program for some types of files. set_registered(is_registered): Returns whether that worked,
 -- and the error.
 --: FileAssociation = { is_registered = Function({}, { Boolean }), set_registered = Function({ Boolean }, { Boolean, Optional(String) }) }
@@ -77,7 +77,7 @@ local windows = require("window.window")
 -- has to name the fields that it sets to nil, which is_whole checks.
 --
 -- Time and events:
--- now_ms(): A monotonic clock. unix_time(): Seconds since 1970-01-01.
+-- now_ms(): A monotonic clock. now_unix_seconds(): Seconds since 1970-01-01.
 -- read_time_zone_file(): Returns the time zone of this computer as a file of the IANA database (TZif, RFC 9636), for times.time_zones; nil
 --   if unknown.
 -- schedule(callback, time_ms): Calls callback once when now_ms() has reached this time, while the program waits; nil cancels it. A function
@@ -99,7 +99,7 @@ local windows = require("window.window")
 -- app_folders: nil on systems without such substitutes.
 -- acquire_single_instance(name, on_other_start): As in linux.single_instance. serve_requests(path, on_request): As `serve` in
 --   linux.request_socket.
--- launch_token(): Returns the token from the program that started this one, which allows its window to come to the front
+-- find_launch_token(): Returns the token from the program that started this one, which allows its window to come to the front
 --   (xdg_activation_v1), or nil.
 -- set_termination_deferred(is_deferred): While it's deferred, a request to end the program waits.
 -- start_page_builder(output_path): Returns a stream to the process that writes the program of the web page to this file, or nil and the
@@ -119,8 +119,8 @@ local windows = require("window.window")
 -- get_max_watched_folders(): Returns how many folders all programs of this user together can watch, or nil if unknown.
 -- open_disks(get_folder): The disks of this computer, from UDisks (linux.drives). Connects to the system bus.
 -- create_last_commit_source(get_folder): The content of files in the last commit of their Git repository.
--- open_store(path): Returns the manager of an object store, or nil and the error. Creates the file, but not its folder. Long operations run
---   in another process while the program waits (object_store.open_store).
+-- open_object_store(path): Returns the manager of an object store, or nil and the error. Creates the file, but not its folder. Long operations run
+--   in another process while the program waits (object_store.open_object_store).
 -- open_index(path): Opens an index file for search.indexed_source. It's as private as the indexed content, so it has to be in a folder of
 --   the user's cache that only the user can read. For content on an encrypted or removable disk, only create it if the user wants that
 --   (search.indexes).
@@ -199,12 +199,12 @@ local windows = require("window.window")
 -- find_power_supply(): Returns nil if the system doesn't provide it.
 --: Computer = {
 --:   now_ms = Function({}, { Number }),
---:   unix_time = Function({}, { Number }),
+--:   now_unix_seconds = Function({}, { Number }),
 --:   read_time_zone_file = Function({}, { Optional(String) }),
---:   random = Function({ Number }, { String }),
+--:   random_bytes = Function({ Number }, { String }),
 --:   memory = memories.Memory,
 --:   schedule = Function({ Function({}, {}), Optional(Number) }, {}),
---:   wait = Function({ Number }, { Boolean }),
+--:   wait_for_events = Function({ Number }, { Boolean }),
 --:   create_idle_garbage_collector = Function({ Boolean }, { Optional(Function({ Number }, { Boolean })) }),
 --:   collect_garbage_for_ms = Function({ Number }, { Boolean }),
 --:   set_frequent_garbage_collection = Function({ Boolean }, {}),
@@ -217,7 +217,7 @@ local windows = require("window.window")
 --:   create_app_folder = Function({ AppFolder }, { Optional(String), Optional(String) }),
 --:   acquire_single_instance = Function({ String, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) }),
 --:   serve_requests = Optional(Function({ String, Function({ String, request_socket.RequestConnection }, {}) }, { Optional(Function({}, {})), Optional(String) })),
---:   launch_token = Function({}, { Optional(String) }),
+--:   find_launch_token = Function({}, { Optional(String) }),
 --:   set_termination_deferred = Optional(Function({ Boolean }, {})),
 --:   start_page_builder = Function({ String }, { Optional(streams.Stream), Optional(String) }),
 --:   start_image_converter = Optional(Function({ Optional(Number) }, { Optional(streams.Stream), Optional(String) })),
@@ -232,7 +232,7 @@ local windows = require("window.window")
 --:   get_max_watched_folders = Function({}, { Optional(Number) }),
 --:   open_disks = Optional(Function({ Function({ String }, { folders.Folder }) }, { disk.Disks })),
 --:   create_last_commit_source = Function({ Function({ String }, { folders.Folder }) }, { previous_versions.PreviousVersionSource }),
---:   open_store = Function({ String }, { Optional(stores.StoreManager), Optional(String) }),
+--:   open_object_store = Function({ String }, { Optional(stores.StoreManager), Optional(String) }),
 --:   open_index = Function({ String }, { index_process.IndexFileClient }),
 --:   replace_database_file = Optional(Function({ String, String, Function({ String }, {}) }, { Optional(Boolean), Optional(String) })),
 --:   open_database = Optional(Function({ String }, { sqlite.DatabaseClient })),
@@ -248,7 +248,7 @@ local windows = require("window.window")
 --:   read_3d_model = Optional(Function({ video_source.MediaSource, model_reader.ModelReadCallback }, { model_reader.Request })),
 --:   set_3d_model_limits = Optional(Function({ Number, Number }, {})),
 --:   model_gpu_process = Optional(card_drawer.Card),
---:   languages = List(languages.Language),
+--:   syntax_languages = List(languages.Language),
 --:   create_syntax_highlighter = Function({ Function({}, { List(languages.Language) }) }, { syntax_highlighter.Colorer }),
 --:   fonts = fonts.Fonts,
 --:   user_font_folder_path = Optional(String),

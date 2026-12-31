@@ -1618,7 +1618,7 @@ function kinds.Notebook(watcher)
 				return call
 			end)(told)
 		end or nil,
-			subscribe_to_changes = own_subscribe_to_changes and call_observer.observe_subscription(own_subscribe_to_changes, kinds.Happening(watcher), watcher.began, function(heard)
+			subscribe_to_changes = own_subscribe_to_changes and call_observer.wrap_subscription(own_subscribe_to_changes, kinds.Happening(watcher), watcher.began, function(heard)
 				local call = { does = "notebook.Notebook.subscribe_to_changes", on = on(), heard = heard } --: is(call, Notebook_subscribe_to_changes)
 				return call
 			end) or nil,

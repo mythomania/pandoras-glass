@@ -245,9 +245,9 @@ return function(options)
 					if result.discriminator ~= "done" then return told(result) end
 					for _, line in ipairs(result.value.lines) do take(line) end
 					local more = result.value.more
-					if not more then return told(results.list_page_result(all, nil)) end
+					if not more then return told(results.success_with_list_page(all, nil)) end
 					if #all == 0 then return go(more) end
-					told(results.list_page_result(all, function(hear) return list(state, more, hear) end))
+					told(results.success_with_list_page(all, function(hear) return list(state, more, hear) end))
 				end))
 			end
 			go(end_byte)

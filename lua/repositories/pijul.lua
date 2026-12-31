@@ -173,7 +173,7 @@ return function(options)
 			--: is(prefix, String)
 			--: is(done, Function({}, {}))
 			--: returns()
-			steps.set_current_operation(results.list_all(folder_there.list, function(listed)
+			steps.set_current_operation(results.list_all_ignoring_data_losses(folder_there.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.discriminator ~= "done" then return fail(listed) end
 				local at = 0

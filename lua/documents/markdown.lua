@@ -1726,7 +1726,7 @@ function M.writer(tools)
 		--: is(told, results.ResultCallback(results.WithDataLosses(String)))
 		local losses, title = {}, new.title
 		--: is(losses, List(results.DataLoss))
-		local text = M.serialize(new.blocks, function(what, why, content) losses[#losses + 1] = { lost_item_description = what, content = content, reason = why } end, 1)
+		local text = M.serialize(new.blocks, function(what, why, content) losses[#losses + 1] = { lost_item_description = what, identifying_content = content, reason = why } end, 1)
 		if title then text = '---\ntitle: "' .. title:gsub('["\n]', " ") .. '"\n---\n\n' .. text end
 		return results.deliver_later(tools, told, results.success_with_data_losses(text .. "\n", losses))
 	end }

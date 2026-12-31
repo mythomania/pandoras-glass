@@ -242,7 +242,7 @@ local function source_of(self, sel, offered, ended, event)
 	conn:adopt(source, function(opcode, payload, fd)
 		if opcode == k.ev_send and fd then
 			local is_over = false
-			offered.write(read_string(payload, 0), function(bytes)
+			offered.provide_data(read_string(payload, 0), function(bytes)
 				if is_over then return end
 				is_over = true
 				if bytes then self.pipes.write_all(fd, bytes) else self.pipes.close(fd) end

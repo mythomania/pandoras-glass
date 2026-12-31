@@ -1,6 +1,6 @@
 -- files.trash as the desktops of Linux share it (specifications.freedesktop.org/trash, 1.0).
 --
---   trash({ at, files, home, data, user, zone, unix_time, later }) -> a Trash
+--   trash({ at, files, home, data, user, zone, now_unix_seconds, later }) -> a Trash
 --     at(path) -> a folder.Folder. files: files.file_system's Files. home: the person's own directory. data: $XDG_DATA_HOME. user: their number. zone: the clocks here (times.time_zones)
 --     later(run): runs it once the program has done what waits; nil: a list is read in one piece
 --
@@ -25,7 +25,7 @@ local zones = require("times.time_zones")
 --:   data = String,
 --:   user = Number,
 --:   zone = zones.TimeZone,
---:   unix_time = Function({}, { Number }),
+--:   now_unix_seconds = Function({}, { Number }),
 --:   later = Optional(Function({ Function({}, {}) }, {})),
 --: }
 -- top: the paths in what is noted begin below it; "" for whole ones.
@@ -89,7 +89,7 @@ local function trash(o)
 		--: is(at, Optional(Number))
 		--: returns(String)
 		if top ~= "" and path:sub(1, #top + 1) == top .. "/" then path = path:sub(#top + 2) end
-		local day, hour, minute, second = days.date_and_time_from_clock(zones.clock_from_unix_seconds(o.zone, at or o.unix_time()))
+		local day, hour, minute, second = days.date_and_time_from_clock(zones.clock_from_unix_seconds(o.zone, at or o.now_unix_seconds()))
 		return "[Trash Info]\nPath=" .. path:gsub("[^%w%-%._~/]", function(one)
 			--: is(one, String)
 			return ("%%%02X"):format(one:byte() or 0)
@@ -255,7 +255,7 @@ local function trash(o)
 			end)
 		end)
 	end, delete = function(path, seen, told)
-		return folder.remove_unchanged_entry(o.at(paths.dirname(path)), name_of(path), seen, function(gone)
+		return folder.remove_entry_with_contents_if_unchanged(o.at(paths.dirname(path)), name_of(path), seen, function(gone)
 			if gone.discriminator ~= "done" then return told(results.error_message_from_result(gone)) end
 			forget(path)
 			told(nil)

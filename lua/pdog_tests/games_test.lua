@@ -188,7 +188,7 @@ function tests.saves_of_a_game()
 	eq(own.read("saves/slot 1/a.sav"), "one")
 	eq(own.read("backups/Tuesday/slot 1/a.sav"), "two")
 	eq(own.read("backups/Tuesday/c.sav"), "c")
-	eq(#world.value(function(told) return results.list_all(entry.saves_folder.list, told) end), 2)
+	eq(#world.value(function(told) return results.list_all_ignoring_data_losses(entry.saves_folder.list, told) end), 2)
 	eq(world.ask(function(told) return save_backups.back_up(world.tools, { launch_options = {} }, backups, "x", told) end).discriminator, "failed")
 	world.close()
 end

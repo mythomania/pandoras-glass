@@ -61,7 +61,7 @@ return function(tools, chat, most)
 			items[#items + 1] = all[at]
 			at = at - 1
 		end
-		return results.deliver_later(tools, told, results.list_page_result(items, at >= first and function(more) return list(at, more) end or nil))
+		return results.deliver_later(tools, told, results.success_with_list_page(items, at >= first and function(more) return list(at, more) end or nil))
 	end
 	local own = { can_have_lines = chat.can_have_lines, send_text = chat.send_text, send_file = chat.send_file, list_people = chat.list_people, follow_messages = chat.follow_messages,
 		list_messages = function(told) return list(last, told) end, find_one = function(key, told)

@@ -27,7 +27,7 @@ local LEFT = 86400
 -- How many files one step of sweeping looks at.
 local AT_ONCE = 100
 
---: Options = { files = on_disk.Files, memory = memories.Memory, directory = String, random = Function({ Number }, { String }), clock = Function({}, { Number }) }
+--: Options = { files = on_disk.Files, memory = memories.Memory, directory = String, random_bytes = Function({ Number }, { String }), clock = Function({}, { Number }) }
 --: Step = Function({}, { Boolean, Optional(String), Optional(Number), Optional(String) })
 
 local Contents = {}
@@ -38,7 +38,7 @@ Incoming.__index = Incoming
 function M.open(options)
 	--: is(options, Options)
 	--: returns(Contents)
-	return setmetatable({ files = options.files, memory = options.memory, directory = options.directory, random = options.random, clock = options.clock }, Contents)
+	return setmetatable({ files = options.files, memory = options.memory, directory = options.directory, random = options.random_bytes, clock = options.clock }, Contents)
 end
 
 local function in_directory(self, name)

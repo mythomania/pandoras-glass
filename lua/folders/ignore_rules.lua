@@ -27,7 +27,7 @@ local MAX_GITIGNORE_BYTES = 2 ^ 20
 local function read_rules_file(operation_sequence, folder, name, callback)
 	--: is(operation_sequence, results.OperationSequence); is(folder, folders.Folder); is(name, String); is(callback, Function({ Optional(gitignore.Rules), String }, {}))
 	--: returns()
-	operation_sequence.set_current_operation(folder.find_one(name, function(entry_result)
+	operation_sequence.set_current_operation(folder.find_entry_by_name(name, function(entry_result)
 		local entry = entry_result.discriminator == "done" and entry_result.value or nil
 		if not entry or entry.discriminator ~= "file" or (entry.file.size_bytes or 0) > MAX_GITIGNORE_BYTES then return callback(nil, "") end
 		operation_sequence.set_current_operation(entry.file.read(function(content_result)
@@ -47,7 +47,7 @@ function M.read_parent_rules(get_folder, folder_path, callback)
 		--: is(current_path, String); is(outer_path_prefix, String)
 		--: returns()
 		local folder = get_folder(current_path == "" and "/" or current_path)
-		operation_sequence.set_current_operation(folder.find_one(".git", function(git_entry_result)
+		operation_sequence.set_current_operation(folder.find_entry_by_name(".git", function(git_entry_result)
 			local is_repository_root = git_entry_result.discriminator == "done" and git_entry_result.value ~= nil
 			local function continue_with_parent()
 				if is_repository_root then
@@ -114,7 +114,7 @@ function M.create_annotated_folder(options)
 	local skip_reasons = weak_map() --: is(skip_reasons, Map(folders.Entry, String))
 	-- By relative_folder_path. Cached, because looking up an entry by path checks all folders on the path.
 	local levels_by_folder_path = {} --: is(levels_by_folder_path, Map(String, List(IgnoreRuleLevel)))
-	local empty_folder = { list = function(callback) return results.deliver_later(options.event_loop, callback, results.list_page_result({}, nil, {})) end, find_one = function(_, callback) return results.deliver_later(options.event_loop, callback, results.success(nil)) end } --: is(empty_folder, folders.Folder)
+	local empty_folder = { list = function(callback) return results.deliver_later(options.event_loop, callback, results.success_with_list_page({}, nil, {})) end, find_entry_by_name = function(_, callback) return results.deliver_later(options.event_loop, callback, results.success(nil)) end } --: is(empty_folder, folders.Folder)
 	local filter_folder = nil --: is(filter_folder, Optional(Function({ folders.Folder, String, List(IgnoreRuleLevel) }, { folders.Folder })))
 
 	local function filter_entry(entry, relative_folder_path, levels)
@@ -157,17 +157,17 @@ function M.create_annotated_folder(options)
 				for i, item in ipairs(result.value.items) do entries[i] = filter_entry(item, relative_folder_path, page_levels) end
 				local list_more = nil --: is(list_more, Optional(Function({ EntriesCallback }, { results.Operation })))
 				if list_more_unfiltered then list_more = function(more_callback) return list_more_unfiltered(filter_page(more_callback, page_levels)) end end
-				callback(results.list_page_result(entries, list_more, result.value.data_losses))
+				callback(results.success_with_list_page(entries, list_more, result.value.data_losses))
 			end
 		end
 		return { subscribe_to_changes = folder.subscribe_to_changes, list = function(callback)
 			local operation_sequence = results.create_operation_sequence()
 			read_levels(operation_sequence, function(folder_levels) operation_sequence.set_current_operation(folder.list(filter_page(callback, folder_levels))) end)
 			return operation_sequence.operation
-		end, find_one = function(name, callback)
+		end, find_entry_by_name = function(name, callback)
 			local operation_sequence = results.create_operation_sequence()
 			read_levels(operation_sequence, function(folder_levels)
-				operation_sequence.set_current_operation(folder.find_one(name, function(entry_result)
+				operation_sequence.set_current_operation(folder.find_entry_by_name(name, function(entry_result)
 					if entry_result.discriminator ~= "done" then return callback(entry_result) end
 					local entry = entry_result.value
 					callback(results.success(entry and filter_entry(entry, relative_folder_path, folder_levels)))
@@ -186,7 +186,7 @@ function M.create_annotated_folder(options)
 end
 
 -- create_filtered_folder(event_loop, get_folder, folder_path): Returns a folder whose `list` omits skipped entries at any depth, and its
---   get_rules_text. find_one still finds skipped entries.
+--   get_rules_text. find_entry_by_name still finds skipped entries.
 function M.create_filtered_folder(event_loop, get_folder, folder_path)
 	--: is(event_loop, results.EventLoop); is(get_folder, GetFolder); is(folder_path, String)
 	--: returns(folders.Folder, GetIgnoreRulesText)
@@ -203,10 +203,10 @@ function M.create_filtered_folder(event_loop, get_folder, folder_path)
 				if annotated_folder.get_entry_skip_reasons(item) ~= "" then continue end
 				if item.discriminator == "folder" and filter_subfolder then entries[#entries + 1] = folders.subfolder_from_folder(item.name, filter_subfolder(item), { changed_at_unix_seconds = item.changed_at_unix_seconds, entity_tag = item.entity_tag, is_same_as = item.is_same_as, has_same_path = item.has_same_path }) else entries[#entries + 1] = item end
 			end
-			callback(results.list_page_result(entries, list_more and function(more_callback) return list_more(filter_page(more_callback)) end or nil, result.value.data_losses))
+			callback(results.success_with_list_page(entries, list_more and function(more_callback) return list_more(filter_page(more_callback)) end or nil, result.value.data_losses))
 		end
 	end
-	filter_folder = function(folder) return { list = function(callback) return folder.list(filter_page(callback)) end, find_one = folder.find_one } end
+	filter_folder = function(folder) return { list = function(callback) return folder.list(filter_page(callback)) end, find_entry_by_name = folder.find_entry_by_name } end
 	return filter_folder(annotated_folder.folder), annotated_folder.get_rules_text
 end
 

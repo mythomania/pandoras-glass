@@ -40,14 +40,14 @@ return function(o)
 		return own and addresses.folder_name_from_address(own)
 	end, server_of = function(at)
 		local own = read(at)
-		return own and addresses.server_from_address(own)
+		return own and addresses.server_key_from_address(own)
 	end, address_of = function(at)
 		local own = read(at)
 		return own and addresses.text_from_address(own)
 	end, says = function(at)
 		local own = read(at)
 		if not own then return nil end
-		local state = o.remote.get_server_state(addresses.server_from_address(own))
+		local state = o.remote.get_server_state(addresses.server_key_from_address(own))
 		if state.discriminator == "connecting" then return "Connecting to “" .. own.host .. "”…" end
 		if state.discriminator == "away" then return state.error_message .. " To try again: “Reconnect”." end
 		return nil
@@ -55,13 +55,13 @@ return function(o)
 		local own, opened = read(at)
 		local out = {} --: is(out, List(Action))
 		if not own or not opened then return out end
-		local server = addresses.server_from_address(own)
+		local server = addresses.server_key_from_address(own)
 		local state = o.remote.get_server_state(server)
 		if state.discriminator == "away" then out[#out + 1] = { id = "reconnect_server", run = function()
-			o.remote.reconnect(server)
+			o.remote.allow_login_to_server(server)
 			o.again(server)
 		end } end
-		if state.discriminator == "there" or state.discriminator == "connecting" then out[#out + 1] = { id = "disconnect_server", run = function() o.remote.disconnect(server) end } end
+		if state.discriminator == "there" or state.discriminator == "connecting" then out[#out + 1] = { id = "disconnect_server", run = function() o.remote.disconnect_and_block_login(server) end } end
 		local written, kept = addresses.text_from_address(own), nil --: is(kept, Optional(String))
 		for _, one in ipairs(o.saved()) do
 			local there = addresses.parse_address(one.address, true)

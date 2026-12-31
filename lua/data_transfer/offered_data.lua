@@ -53,7 +53,7 @@ function M.file(o)
 	for _, one in ipairs(o.more) do
 		if not by_type[one.type] then by_type[one.type], types[#types + 1] = one.bytes, one.type end
 	end
-	return { types = types, write = function(mime, give)
+	return { types = types, provide_data = function(mime, give)
 		if mime == "text/uri-list" then
 			return path(function(one) give(one and percent.file_url_from_path(one) .. "\r\n") end)
 		elseif mime == "x-special/gnome-copied-files" then

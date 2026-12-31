@@ -325,7 +325,7 @@ local function new_lua(add)
 			lines[#lines + 1] = "\t--: is(map, " .. one.annotation .. ")"
 			lines[#lines + 1] = "\tfor _, one in ipairs(json_validation.expect_items(v)) do"
 			lines[#lines + 1] = "\t\tlocal pair = json_validation.expect_items(one)"
-			lines[#lines + 1] = "\t\tjson_validation.expect_count(pair, 2)"
+			lines[#lines + 1] = "\t\tjson_validation.expect_argument_count(pair, 2)"
 			lines[#lines + 1] = "\t\tmap[" .. read(one.key, "pair[1]") .. "] = " .. read(one.of, "pair[2]")
 			lines[#lines + 1] = "\tend"
 			lines[#lines + 1] = "\treturn map"
@@ -715,7 +715,7 @@ local function lua_source(things_type, module_name, modules)
 				reads[at] = read(type, "given[" .. at .. "]")
 			end
 			local lines = { "function " .. name .. "(handed)", "\t--: is(handed, HANDED)", "\t--: returns(shared_object_server." .. ({ read = "ReadMethod", ask = "QueryMethod", change = "ChangeMethod" })[one.kind] .. ")",
-				"\treturn { discriminator = \"" .. one.kind .. "\", prepare = function(given)", "\t\tjson_validation.expect_count(given, " .. #one.takes .. ")",
+				"\treturn { discriminator = \"" .. one.kind .. "\", prepare = function(given)", "\t\tjson_validation.expect_argument_count(given, " .. #one.takes .. ")",
 				#reads > 0 and "\t\tlocal " .. letters(one) .. " = " .. table.concat(reads, ", ") or nil }
 			local call = access(thing) .. "." .. one.name
 			if one.kind == "read" then

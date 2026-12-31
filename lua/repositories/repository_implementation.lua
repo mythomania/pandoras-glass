@@ -239,7 +239,7 @@ return function(options, program)
 					local all = {}
 					--: is(all, List(repositories.FileThen))
 					for i, path in ipairs(paths) do all[i] = M.file(found.id, path) end
-					tell(results.list_page_result(all, nil))
+					tell(results.success_with_list_page(all, nil))
 				end)
 			end, told)
 		end, list_changes_since = function(other, told)
@@ -276,7 +276,7 @@ return function(options, program)
 					local all, last = {}, found[count]
 					--: is(all, List(Version))
 					for i, one in ipairs(found) do if i > 1 or not after then all[#all + 1] = M.version(one) end end
-					tell(results.list_page_result(all, last and function(more) return list(first, last.id, more) end or nil))
+					tell(results.success_with_list_page(all, last and function(more) return list(first, last.id, more) end or nil))
 				end)
 			end
 			if after then from(after) else first(steps, tell, from) end

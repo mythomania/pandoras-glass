@@ -8,7 +8,7 @@
 --     package: the name that its source has for it. version. source: the source's name; one for each source that has it. size_bytes. installed: a time
 --     installed_as: "requested": a person asked for it. "dependency": other software needs it. installed_as_guessed: that "requested" is what its source takes
 --       to be likely, not what is written down anywhere. note: what it is. origin: where it came from. icon: the path of its icon's file
---   And of a row that was asked for by its key (find_one), as they take more reading:
+--   And of a row that was asked for by its key (find_row_by_key), as they take more reading:
 --     files: where its files are, one path per line. settings: where it keeps its settings. settings_guessed: that this folder was only found by its name
 --     needs, needed_by: other rows, one per line as key, a tab and name. running: its processes, one per line as the key that the list of running programs has, a tab
 --       and name
@@ -26,12 +26,12 @@ local results = require("results")
 --: }
 --: extends(Row, listing.Row)
 --: Changes = {
---:   rows = List(Row),
+--:   changed_rows = List(Row),
 --:   gone = List(String),
 --: }
 --: Listing = {
 --:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })),
---:   find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Row)) }, { Running })),
+--:   find_row_by_key = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Row)) }, { Running })),
 --:   subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(Changes) }, { Running }))),
 --: }
 

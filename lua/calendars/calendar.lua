@@ -71,7 +71,7 @@ local M = {}
 --: EventChanged = { discriminator = "changed", event = Event }
 --: EventRemoved = { discriminator = "removed", event = Event }
 --: EventHappening = OneOf(EventAdded, EventChanged, EventRemoved)
---: Calendar = { name = String, list_events = results.ReadOnly(Function({ Period, results.ResultCallback(results.WithDataLosses(List(Event))) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Event)) }, { Running })), add_event = Optional(Function({ NewEvent, results.ResultCallback(Event) }, { Running })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(EventHappening) }, { Running }))), remove_with_all_events = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
+--: Calendar = { name = String, list_events = results.ReadOnly(Function({ Period, results.ResultCallback(results.WithDataLosses(List(Event))) }, { Running })), find_one = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Event)) }, { Running })), add_event = Optional(Function({ NewEvent, results.ResultCallback(Event) }, { Running })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(EventHappening) }, { Running }))), remove_with_all_events = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
 --: CalendarAccount = { list_calendars = results.ReadOnly(Function({ results.ResultCallback(List(Calendar)) }, { Running })), add_calendar = Optional(Function({ String, results.ResultCallback(Calendar) }, { Running })) }
 --: Free = { from_unix_seconds = Number, to_unix_seconds = Number }
 
@@ -128,7 +128,7 @@ function M.findable(calendar, period, unix_of)
 	--: returns(finding.SearchableSource(Event))
 	return finding.create_searchable_from_list(function(told)
 		--: is(told, results.ResultCallback(results.ListPage(Event)))
-		return calendar.list_events(period, function(listed) if listed.discriminator == "done" then told(results.list_page_result(listed.value.value, nil, listed.value.data_losses)) else told(listed) end end)
+		return calendar.list_events(period, function(listed) if listed.discriminator == "done" then told(results.success_with_list_page(listed.value.value, nil, listed.value.data_losses)) else told(listed) end end)
 	end, function(event)
 		--: is(event, Event)
 		return M.properties_of(event, unix_of)

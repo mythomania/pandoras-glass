@@ -6,7 +6,7 @@
 -- parse_key_value_pairs(text): Returns the pairs of text such as "frame=10 fps=25", or nil if there are none.
 -- find_machine_readable_outputs(command, additional_outputs): Returns the machine-readable formats that the options of a command offer.
 --   additional_outputs: those that the options don't show, `writes` in data/commands/known.lua, or nil
--- is_busy(text, busy_patterns): Returns whether the output says that the program could work later. busy_patterns: Lua patterns, `busy` in
+-- matches_busy_pattern(text, busy_patterns): Returns whether the output says that the program could work later. busy_patterns: Lua patterns, `busy` in
 --   data/commands/known.lua
 local command_description = require("commands.command_description")
 
@@ -169,7 +169,7 @@ function M.find_machine_readable_outputs(command, additional_outputs)
 	return outputs
 end
 
-function M.is_busy(text, busy_patterns)
+function M.matches_busy_pattern(text, busy_patterns)
 	--: is(text, String)
 	--: is(busy_patterns, List(String))
 	--: returns(Boolean)

@@ -22,7 +22,7 @@ local function check(kind, name)
 		support.run(LONGEST, "sh", "-c", 'timeout -k 5 "$0" "$@" > /dev/null 2> "$5/errors" &', tostring(LONGEST), bun,
 			support.root .. "/data/tests/entering.js", kind, browser, directory.path, name or "")
 		local stop, is_ended = sys.now_ms() + (LONGEST + 6) * 1000, false
-		while name and not has("front") and not has("out") and sys.now_ms() < stop do sys.wait(20) end
+		while name and not has("front") and not has("out") and sys.now_ms() < stop do sys.wait_for_events(20) end
 		handing = assert(sys.web_server:host_site({ site_name = "songs", port = 0, get_shared_objects = function() return {} end, page_build_id = "s1",
 			-- Browsers lead every name under "localhost" to this machine.
 			get_base_urls = function(port) return { name and directory.read("front") or "http://songs.localhost:" .. port, "http://localhost:" .. port } end,
@@ -31,11 +31,11 @@ local function check(kind, name)
 		directory.write("link", handing:create_invitation_link())
 		directory.write("link2", handing:create_invitation_link())
 		while not has("out") and sys.now_ms() < stop do
-			sys.wait(20)
+			sys.wait_for_events(20)
 			if not is_ended and has("end") then
 				local devices = handing.device_registry:list_devices()
 				support.eq(#devices, 2, "devices after two links")
-				handing:disconnect_device(devices[2].id)
+				handing:remove_device(devices[2].id)
 				directory.write("ended", "")
 				is_ended = true
 			end

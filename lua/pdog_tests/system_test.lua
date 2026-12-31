@@ -125,7 +125,7 @@ function T.times_in_order()
 		times[one] = time
 		local now, first, due = any(100), nil, {}
 		for _, own in pairs(times) do first = math.min(first or own, own) end
-		eq(scheduled_calls.get_earliest_time(), first)
+		eq(scheduled_calls.find_earliest_time(), first)
 		for _, handler in ipairs(scheduled_calls.list_due_handlers(now)) do due[handler] = true end
 		for _, handler in ipairs(list) do
 			eq(scheduled_calls.find_time(handler), times[handler])
@@ -317,7 +317,7 @@ function T.things_are_handed_out_without_a_window()
 		socket:send(text)
 		local stop = sys.now_ms() + 5000
 		while not is_closed and sys.now_ms() < stop do
-			sys.wait(5)
+			sys.wait_for_events(5)
 			local got = socket:recv(65536, 0)
 			is_closed = got == nil
 			came[#came + 1] = got and got.data
@@ -333,7 +333,7 @@ function T.things_are_handed_out_without_a_window()
 	assert(key, entered)
 	eq(answer("GET " .. path .. " HTTP/1.1\r\n" .. own .. "Cookie: " .. key .. "\r\n\r\n"):match("\r\n\r\n(.*)$"), "Come in")
 	-- Seconds since 1970, and later than when this was written.
-	local since = handing.device_registry:list_devices()[1].connected_since_unix_seconds
+	local since = handing.device_registry:list_devices()[1].registered_since_unix_seconds
 	eq(since > 1766600000 and since < 2 ^ 33, true, since)
 	handing:stop()
 	eq(#said, 0, said[1])

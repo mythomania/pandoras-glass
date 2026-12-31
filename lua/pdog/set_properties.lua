@@ -101,7 +101,7 @@ function M.format_property(one)
 	--: is(one, property.Property)
 	--: returns(String)
 	if one.discriminator == "text" and one.name == TAG then return one.text end
-	return one.name .. ": " .. property_kind.format_value(one)
+	return one.name .. ": " .. property_kind.display_text_from_property(one)
 end
 
 -- The property that a name and a value mean, and whether a thing can have several of that name.
@@ -131,8 +131,8 @@ function M.new(o)
 		return path and o.at_of(path) or at
 	end
 
-	kept.subscribe(changed)
-	kept.list_all(function(all)
+	kept.subscribe_to_changed_items(changed)
+	kept.list_items_with_properties(function(all)
 		local others = {} --: is(others, List(settable_in_store.PropertyMove))
 		for _, held in ipairs(all) do
 			local key = key_of(held.key)
@@ -160,7 +160,7 @@ function M.new(o)
 				told(results.failed(NO_FILE))
 				return running
 			end
-			running = o.folder(place == "" and "/" or place).find_one(name, function(found)
+			running = o.folder(place == "" and "/" or place).find_entry_by_name(name, function(found)
 				if found.discriminator ~= "done" then return told(found) end
 				local entry = found.value
 				if not entry or entry.discriminator ~= "file" then return told(results.failed(NO_FILE)) end
@@ -186,7 +186,7 @@ function M.new(o)
 			--: is(change, settable.ChangeProperty)
 			return change
 		end
-		local own = { list = function(told)
+		local own = { list_properties = function(told)
 			return with_file(function(trouble) told(trouble) end, function(entry)
 				local list = entry.file.list_properties
 				if not list then
@@ -195,7 +195,7 @@ function M.new(o)
 				end
 				return list(told)
 			end)
-		end, set = changing("set"), add_another = changing("add another"), remove = changing("remove") } --: is(own, settable.EditableProperties)
+		end, set_property = changing("set"), add_another_property = changing("add another"), remove_property = changing("remove") } --: is(own, settable.EditableProperties)
 		return own
 	end
 
@@ -238,14 +238,14 @@ function M.new(o)
 				--: returns()
 				local one = come[j]
 				if not one then return go_on(i + 1) end
-				step.on.add_another(one, function(done) if done.discriminator == "done" then put(j + 1) else hear(results.error_message_from_result(done)) end end)
+				step.on.add_another_property(one, function(done) if done.discriminator == "done" then put(j + 1) else hear(results.error_message_from_result(done)) end end)
 			end
 			local function take(j)
 				--: is(j, Number)
 				--: returns()
 				local one = gone[j]
 				if not one then return put(1) end
-				step.on.remove(one, function(done) if done.discriminator == "done" then take(j + 1) else hear(results.error_message_from_result(done)) end end)
+				step.on.remove_property(one, function(done) if done.discriminator == "done" then take(j + 1) else hear(results.error_message_from_result(done)) end end)
 			end
 			take(1)
 		end
@@ -269,7 +269,7 @@ function M.new(o)
 				end)
 			end
 			local on = of(one)
-			on.list(function(listed)
+			on.list_properties(function(listed)
 				if listed.discriminator ~= "done" then
 					told(nil, "Can't read the properties of “" .. one.name .. "”: " .. results.error_message_from_result(listed))
 					return finish()
@@ -327,18 +327,18 @@ function M.new(o)
 			local said = {} --: is(said, List(String))
 			for i, one in ipairs(all) do
 				kept.record_recent_property(one)
-				said[i] = i == 1 and M.format_property(one) or property_kind.format_value(one)
+				said[i] = i == 1 and M.format_property(one) or property_kind.display_text_from_property(one)
 			end
 			run(things, "set “" .. table.concat(said, ", ") .. "” on " .. called(things), function(now)
 				local taken, put = {}, {} --: is(taken, List(property.Property)); is(put, List(property.Property))
 				for _, one in ipairs(now) do
 					local stays = one.name ~= name or is_one_of_many
-					for _, each in ipairs(all) do stays = stays or settable.is_same(one, each) end
+					for _, each in ipairs(all) do stays = stays or settable.is_same_property(one, each) end
 					if not stays then taken[#taken + 1] = one end
 				end
 				for _, each in ipairs(all) do
 					local is_there = false
-					for _, one in ipairs(now) do is_there = is_there or settable.is_same(one, each) end
+					for _, one in ipairs(now) do is_there = is_there or settable.is_same_property(one, each) end
 					if not is_there then put[#put + 1] = each end
 				end
 				return taken, put
@@ -370,7 +370,7 @@ function M.new(o)
 					return nil
 				end
 				local is_stopped = false
-				kept.list_all(function(all)
+				kept.list_items_with_properties(function(all)
 					if is_stopped then return end
 					local out, unnamed = {}, {} --: is(out, List(sources.Entry)); is(unnamed, List(Unnamed))
 					for _, held in ipairs(all) do
@@ -438,7 +438,7 @@ function M.new(o)
 			end
 			told(out)
 		end
-		if not among then return kept.list_all(fitting) end
+		if not among then return kept.list_items_with_properties(fitting) end
 		local some = {} --: is(some, List(settable_in_store.ItemProperties))
 		for _, key in ipairs(among) do
 			local properties = kept.get_properties(key)

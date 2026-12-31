@@ -25,7 +25,7 @@ function M.changes(runner, call, is_beginning, nudge)
 	local tools = runner.event_loop
 	return function(follower)
 		--: is(follower, results.EventListener(sound_devices.SomethingChanged))
-		local steady, is_stopped, has_been, run = results.create_deduplicating_listener(follower), false, false, nil
+		local steady, is_stopped, has_been, run = results.create_order_enforcing_listener(follower), false, false, nil
 		--: is(run, Optional(commands.RunningProcess))
 		local function tell() steady.on_event({}) end
 		local again = function() end
