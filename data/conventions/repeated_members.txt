@@ -265,7 +265,7 @@ lua/bind/call_plan.lua Failure: how value name
 lua/bind/call_plan.lua Callback: type params answer result keeper is_through stays has_threads
 lua/bind/call_plan.lua Call: name symbol c_name params failure arguments asks empties unfinished access is_set
 lua/bind/call_plan.lua Field: name path how offset lo hi wide masks values never count memory scale nullable kind reads outer outer_count float threads callback is_fixed per less nothing
-lua/bind/call_plan.lua Layout: name c_name size fields element constants kind release unknown starts checks orders
+lua/bind/call_plan.lua Layout: name c_name size fields element constants kind release unknown starts checks
 lua/bind/call_plan.lua Check: call type path outer outer_count
 lua/bind/call_plan.lua Order: high
 lua/bind/call_plan.lua Constant: path value offset
@@ -1078,7 +1078,7 @@ lua/pdog/file_name_cache.lua Hit: name is_folder folder_names title
 lua/pdog/file_name_cache.lua Known: whole is_whole find
 lua/pdog/file_name_cache.lua Titled: of reads read
 lua/pdog/file_name_cache.lua KnownNames: of
-lua/pdog/file_name_cache.lua Listed: folder_names names is_folder folded starts changed_at has_folders rules titles versions
+lua/pdog/file_name_cache.lua Listed: folder_names names is_folder starts changed_at has_folders rules titles versions
 lua/pdog/file_name_cache.lua Root: by_path count is_whole used running waiting
 lua/pdog/file_name_cache.lua Tools: now_unix_seconds
 lua/pdog/file_name_cache.lua Options: tools listing titled
@@ -4111,16 +4111,16 @@ lua/object_store/query_results.lua Way: more given number
 lua/object_store/store_worker_tasks.lua StoreWorkerTaskOptions: library memory path contents random_bytes now_unix_seconds now_ms
 lua/object_store/open_store.lua OpenStoreOptions: start_worker_process memory library schedule files random_bytes now_unix_seconds now_ms log
 lua/object_store/store_database.lua StoreDatabaseOptions: library memory path random_bytes now_unix_seconds now_ms
-lua/object_store/store_database.lua NewChange: says program version doing
-lua/object_store/store_database.lua StoredChange: n time says program version wrote
-lua/object_store/store_database.lua ChangeOrigin: doing undone_change
-lua/object_store/store_database.lua ActiveChange: n doing undone_change
-lua/object_store/store_database.lua ListRow: table a b value
+lua/object_store/store_database.lua NewChange: encoded_description program_name program_version undo_name
+lua/object_store/store_database.lua StoredChange: change_number made_at_unix_seconds encoded_description program_name program_version
+lua/object_store/store_database.lua ChangeOrigin: undone_change
+lua/object_store/store_database.lua ActiveChange: change_number undo_name undone_change
+lua/object_store/store_database.lua ListRow: table value
 lua/object_store/store_database.lua SetItemAddress: field item
-lua/object_store/store_database.lua SortedPosition: thing
-lua/object_store/store_database.lua SortOrder: kind field
-lua/object_store/store_database.lua SearchableObject: thing properties
-lua/object_store/store_database.lua ConnectionState: database queries records changed_at remembered waiting before items written waits ids numbers names texts makers orders folded current
+lua/object_store/store_database.lua SortedPosition: object_number
+lua/object_store/store_database.lua SortOrder: field
+lua/object_store/store_database.lua SearchableObject: object_number properties
+lua/object_store/store_database.lua ConnectionState: database
 lua/object_store/store_database.lua -: made ended item place n wrote
 lua/object_store/ordered_keys.lua OrderedKeys: count key_at index_of
 lua/object_store/record_encoding.lua EncodedStatement: field source made steps bytes

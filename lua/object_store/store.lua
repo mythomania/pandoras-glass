@@ -353,8 +353,8 @@ local function words_of(scope, n)
 	local change = kept:get_change(n)
 	if not change then return nil end
 	-- A program reads what it said itself, as others say more than it may know.
-	if scope.author.program ~= "" and change.program ~= scope.author.program then return nil end
-	local says, at = change.says, 1
+	if scope.author.program ~= "" and change.program_name ~= scope.author.program then return nil end
+	local says, at = change.encoded_description, 1
 	while at <= #says do
 		local kind, thing, field = says:byte(at), 0, 0
 		at = at + 1
@@ -385,8 +385,8 @@ local function entry_of(scope, n)
 	--: returns(Optional(Entry))
 	local change = scope.kept:get_change(n)
 	if not change then return nil end
-	local wrote = change.wrote
-	return { change = n, time = change.time, author = { program = change.program, version = change.version }, says = words_of(scope, n),
+	local wrote = change.encoded_addresses
+	return { change = n, time = change.made_at_unix_seconds, author = { program = change.program_name, version = change.program_version }, says = words_of(scope, n),
 		list_changed_object_ids = function()
 			local ids, known = {}, {}
 			--: is(ids, List(String))
@@ -494,7 +494,7 @@ local function was(scope, id, field, before, most)
 							local bytes = value()
 							return bytes and packed.decode_plain_value(bytes)
 						end, link = function() return linked_id(scope, value()) end, content = function() return content_of(scope, value()) end,
-						author = { program = change.program, version = change.version }, change = made, time = change.time, says = words_of(scope, made), ended = one.ended }
+						author = { program = change.program_name, version = change.program_version }, change = made, time = change.made_at_unix_seconds, says = words_of(scope, made), ended = one.ended }
 					--: is(entry, Was)
 					all[#all + 1] = entry
 				end
@@ -630,7 +630,7 @@ local function perform(scope, doing, says, f, ended)
 	--: returns(Boolean)
 	local kept, shared = scope.kept, scope.shared
 	if writing[kept] then error("a change inside of a change", 0) end
-	local making = { says = "", program = scope.author.program, version = scope.author.version, doing = doing }
+	local making = { encoded_description = "", program_name = scope.author.program, program_version = scope.author.version, undo_name = doing }
 	--: is(making, kept_things.NewChange)
 	local is_begun = false
 	-- -> "done", "waiting", or nil and why it failed
@@ -647,7 +647,7 @@ local function perform(scope, doing, says, f, ended)
 				is_done = kept:make_change(making, function()
 					writing[kept], is_begun = scope.author, true
 					f()
-					making.says = says()
+					making.encoded_description = says()
 				end, is_again, ms)
 			end
 			return is_done and "done" or "waiting"
@@ -658,7 +658,7 @@ local function perform(scope, doing, says, f, ended)
 		return result_or_why, nil
 	end
 	-- What is under way already is for `work`.
-	if not kept.going and do_waiting(shared, true, AMOUNTS.change_ms) then
+	if not kept.pausable_change and do_waiting(shared, true, AMOUNTS.change_ms) then
 		local result, why = try(false, AMOUNTS.change_ms)
 		if result == "done" then
 			shared.tidy()
@@ -956,7 +956,7 @@ local function step(scope, doing, forth, ended)
 		local change = kept:get_change(n)
 		if not change then return end
 		kept:set_undone_change(n)
-		take_back(scope, n, change.wrote, back)
+		take_back(scope, n, change.encoded_addresses, back)
 		-- With nothing to take back, the next step is about something else, or nobody could ever get past this.
 		local has_written = kept:has_written()
 		if has_written then back.change = kept:get_last_change_number() + 1 end
@@ -1154,7 +1154,7 @@ function thing_of(scope, id)
 				if one.field == name then value, made = kept:get_statement_value(thing, name, one.source, 0, nil) end
 				local change = made and kept:get_change(made)
 				if value and change then
-					all[#all + 1] = { value = packed.decode_plain_value(value), link = linked_id(scope, value), content = content_of(scope, value), author = { program = change.program, version = change.version } }
+					all[#all + 1] = { value = packed.decode_plain_value(value), link = linked_id(scope, value), content = content_of(scope, value), author = { program = change.program_name, version = change.program_version } }
 				end
 			end
 			table.sort(all, function(a, b)
@@ -1236,7 +1236,7 @@ local function asked(scope, query)
 		if with_parts and is_about_all(one) then of_all[#of_all + 1], has_more = one, true else
 			conditions[#conditions + 1] = one
 			-- Creating cursors already queries the index of the whole store. For a smaller store, even the time that takes would reveal something.
-			if not root and kept.values:create_condition_cursors(one)[1] then leading[#leading + 1] = { condition = one, number = #conditions } else has_more = true end
+			if not root and kept.property_index:create_condition_cursors(one)[1] then leading[#leading + 1] = { condition = one, number = #conditions } else has_more = true end
 		end
 	end
 	-- One of the links, or, after them, of the conditions: whether this thing by itself has it.
@@ -1356,7 +1356,7 @@ function store_of(scope)
 				end,
 			}
 		end,
-		create_object = function() return thing_of(scope, hash.hex_from_bytes(kept.random(16))) end,
+		create_object = function() return thing_of(scope, hash.hex_from_bytes(kept.random_bytes(16))) end,
 		-- In a smaller store it's another name than outside, or a program could ask what there is.
 		named = function(name) return thing_of(scope, hash.hex_from_bytes(hash.sha256((root and "in " .. root .. "\0" or "") .. name)):sub(1, 32)) end,
 		change = function(says, f, ended) return perform(scope, "", function() return pack_words(scope, says) end, f, ended) end,
@@ -1500,7 +1500,7 @@ function M.open(options)
 			local from = options.now_ms()
 			-- What somebody did comes first, then what somebody looks at, then what nobody notices.
 			local is_free = do_waiting(shared, true, ms)
-			local is_going = kept.going ~= nil
+			local is_going = kept.pausable_change ~= nil
 			if is_going and from - told >= TOLD_MS then
 				told = from
 				kept.changes:notify_readers("waiting")
@@ -1545,7 +1545,7 @@ function M.open(options)
 			return #queue, kept:get_change_progress()
 		end,
 		settle = function(done)
-			if not is_helped() and not kept.going and kept:sync_to_disk() then return true end
+			if not is_helped() and not kept.pausable_change and kept:sync_to_disk() then return true end
 			local function wait()
 				settling[#settling + 1] = done
 				later()
@@ -1557,7 +1557,7 @@ function M.open(options)
 			local from, left = options.now_ms(), #queue
 			while not do_waiting(shared, false, CLOSING_MS) and options.now_ms() - from < CLOSING_MS do
 				-- Not while something goes forward.
-				if #queue < left or kept.going then from, left = options.now_ms(), #queue end
+				if #queue < left or kept.pausable_change then from, left = options.now_ms(), #queue end
 			end
 			if queue[1] then options.log(#queue .. " changes are lost, as another process was writing all the time") end
 			if coming > 0 then options.log(coming .. " contents weren't in yet and are lost") end

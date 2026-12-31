@@ -128,7 +128,7 @@ local function place_for(list, one, by_of)
 	while low < high do
 		local middle = math.floor((low + high) / 2)
 		local other = list.things:get(middle)
-		if kept_things.comes_before(by_of(other), other, one.sort_key, one.thing) then low = middle + 1 else high = middle end
+		if kept_things.comes_before(by_of(other), other, one.sort_key, one.object_number) then low = middle + 1 else high = middle end
 	end
 	return low
 end
@@ -155,7 +155,7 @@ local function before(a, b)
 	--: is(a, Sorted)
 	--: is(b, Sorted)
 	--: returns(Boolean)
-	return kept_things.comes_before(a.sort_key, a.thing, b.sort_key, b.thing)
+	return kept_things.comes_before(a.sort_key, a.object_number, b.sort_key, b.object_number)
 end
 
 -- Puts a few in, which aren't in it.
@@ -175,7 +175,7 @@ local function put_in(memory, list, few, by_of)
 	for i = #few, 1, -1 do
 		local place, one = places[i] or 0, few[i]
 		things:copy(place + i, things, place, last - place)
-		if one then things:set(place + i - 1, one.thing) end
+		if one then things:set(place + i - 1, one.object_number) end
 		last = place
 	end
 	list.count = list.count + #few
@@ -215,7 +215,7 @@ local function stored(kept, kind, field)
 		local next_page = {}
 		--: is(next_page, List(Sorted))
 		kept:for_each_sorted_object(kind, field, last, math.ceil(AMOUNTS.rows / 4), function(thing, by)
-			local one = { thing = thing, sort_key = by() }
+			local one = { object_number = thing, sort_key = by() }
 			--: is(one, Sorted)
 			next_page[#next_page + 1] = one
 		end)
@@ -329,7 +329,7 @@ local function read_all(self, kinds, order)
 			kept:for_each_sorted_object(kind, order, last, AMOUNTS.rows, function(thing, by)
 				count = count + 1
 				add(memory, into, thing)
-				if count == AMOUNTS.rows then last = { thing = thing, sort_key = by() } end
+				if count == AMOUNTS.rows then last = { object_number = thing, sort_key = by() } end
 			end)
 			return count < AMOUNTS.rows
 		end, into)
@@ -348,7 +348,7 @@ local function read_all(self, kinds, order)
 		for _ = 1, math.ceil(AMOUNTS.rows / 4) do
 			local one = stream.first()
 			if not one then return true end
-			add(memory, into, one.thing)
+			add(memory, into, one.object_number)
 			stream.next()
 		end
 		return false
@@ -404,7 +404,7 @@ local function choose(self, base, order)
 	--: is(unread, Optional(memories.Bytes)); is(numbers, List(Number))
 	for i = 1, #wanted.links do numbers[i] = i end
 	for _, one in ipairs(wanted.leading) do
-		for _, lead in ipairs(kept.values:create_condition_cursors(one.condition)) do
+		for _, lead in ipairs(kept.property_index:create_condition_cursors(one.condition)) do
 			numbers[#numbers + 1] = #wanted.links + one.number
 			-- 1 for what fits, 3 for what may.
 			fill(function(_, set)
@@ -516,7 +516,7 @@ local function pour(memory, streams, into)
 		for _ = 1, AMOUNTS.rows do
 			local one = stream.first()
 			if not one then return true end
-			add(memory, into, one.thing)
+			add(memory, into, one.object_number)
 			stream.next()
 		end
 		return false
@@ -544,7 +544,7 @@ local function shortest(self, base, order)
 		end, given = {}, number = i }
 	end
 	for _, one in ipairs(wanted.leading) do
-		for _, lead in ipairs(kept.values:create_condition_cursors(one.condition)) do
+		for _, lead in ipairs(kept.property_index:create_condition_cursors(one.condition)) do
 			ways[#ways + 1] = { more = function(count)
 				local some, is_end = lead.read_next_candidates(count)
 				return some, is_end
@@ -599,7 +599,7 @@ local function shortest(self, base, order)
 				try = is_in == nil and step or nil
 				if try then return false end
 				read = read + 1
-				if is_in then sort.add({ thing = thing, sort_key = kept:get_sort_key(thing, order, nil) }) end
+				if is_in then sort.add({ object_number = thing, sort_key = kept:get_sort_key(thing, order, nil) }) end
 				continue
 			end
 			at = at + 1
@@ -650,7 +650,7 @@ local function walk(self, root, order)
 			try = is_in == nil and step or nil
 			if try then return false end
 			read = read + 1
-			if is_in then sort.add({ thing = thing, sort_key = kept:get_sort_key(thing, order, nil) }) end
+			if is_in then sort.add({ object_number = thing, sort_key = kept:get_sort_key(thing, order, nil) }) end
 		end
 		local thing = found[at]
 		if read < #found then return false end
@@ -714,7 +714,7 @@ local function look_back(self, now, change, order)
 			source.things, source.count = memory.UInt32s(math.max(now.shown.count, 1)), now.shown.count
 			source.things:copy(0, now.shown.things, 0, source.count)
 			take_order(self, now)
-			order, last, part, from = now.order, kept.seen, 2, change
+			order, last, part, from = now.order, kept.last_notified_change, 2, change
 			known_until = last
 		elseif part == 2 then
 			local reached = kept:for_each_changed_object(from, known_until, AMOUNTS.read, function(thing)
@@ -747,7 +747,7 @@ local function look_back(self, now, change, order)
 					return false
 				end
 				read = read + 1
-				if is_in then sort.add({ thing = thing, sort_key = kept:get_sort_key(thing, order, change) }) end
+				if is_in then sort.add({ object_number = thing, sort_key = kept:get_sort_key(thing, order, change) }) end
 			end
 			if read == #changed then stream, part, from = merged(sort.streams()), 5, 0 end
 		else
@@ -764,7 +764,7 @@ local function look_back(self, now, change, order)
 				from = math.max(from, most)
 				if from < place then return false end
 				if not one then return true end
-				add(memory, into, one.thing)
+				add(memory, into, one.object_number)
 				if sorted then sorted.next() end
 			end
 		end
@@ -896,7 +896,7 @@ local function put_right(self, few)
 			if most <= 0 then return false end
 			is_in = step(AMOUNTS.read)
 		end
-		if is_in then fitting[#fitting + 1] = { thing = thing, sort_key = self.lists.kept:get_sort_key(thing, self.order, nil) } end
+		if is_in then fitting[#fitting + 1] = { object_number = thing, sort_key = self.lists.kept:get_sort_key(thing, self.order, nil) } end
 	end
 	take_out(self.shown, few, 0)
 	put_in(self.lists.memory, self.shown, fitting, by_now(self))
@@ -967,7 +967,7 @@ function Found:look()
 	local kept, lists = self.lists.kept, self.lists
 	local version = kept.changes.version
 	-- In the middle of a change, what is there now may not stay, and has to be right for who goes on writing.
-	if kept.current then
+	if kept.active_change then
 		kept:flush()
 		local before = { list = self, shown = self.shown, order = self.order, job = self.job, version = self.version, is_partial = self.is_partial }
 		--: is(before, Before)
@@ -1102,7 +1102,7 @@ local function source(self)
 			-- Whether it comes later isn't known yet. The same for what can't be reached, or it would tell that there is such a thing.
 			if self.is_partial then return nil, false end
 			if not thing or not can_reach then return 1, false end
-			return place_for(self.shown, { thing = thing, sort_key = by(thing) }, by) + 1, false
+			return place_for(self.shown, { object_number = thing, sort_key = by(thing) }, by) + 1, false
 		end, name = function(id)
 			now()
 			local thing = kept:find_object_number(id)
