@@ -118,8 +118,8 @@ function M.create_stroke_polygons(subpaths, stroke_style)
 		local join_type = is_corner and stroke_style.line_join or dot > 0.8 and "bevel" or "round"
 		local polygon = { x, y, start_x, start_y } --: is(polygon, StrokePolygon)
 		if join_type == "round" then
-			local turn_angle = atan2(cross, dot)
-			if turn_angle == 0 then turn_angle = pi end
+			-- If the line turns back on itself, outer_side is positive, and the arc has to go around the end of the line.
+			local turn_angle = cross == 0 and -pi or atan2(cross, dot)
 			append_arc_points(polygon, x, y, atan2(start_y - y, start_x - x), turn_angle)
 		elseif join_type ~= "bevel" then
 			-- The ratio of the miter length to the stroke width is 1 / sin(half the angle between the lines).
