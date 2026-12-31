@@ -1,5 +1,5 @@
 -- What a locked process does with the film that it gets: sandboxed_process.process starts
--- it, and video.video asks. Nothing here can be relied on by the side that asks,
+-- it, and video.video_reader asks. Nothing here can be relied on by the side that asks,
 -- since a broken film may have taken this over.
 --
 -- A question is a word and numbers. Its answer's first number says whether it is
@@ -7,23 +7,23 @@
 -- does, and the program can ask for something else instead. The last two numbers are how many problems there were and
 -- the tick of the last one, or -1, and the text is about that one.
 --
---   "about" is_small -> size, lacks. Written: what is in the film, each text followed by a zero byte (video.video reads it).
+--   "about" is_small -> size, lacks. Written: what is in the film, each text followed by a zero byte (video.video_reader reads it).
 --     is_small: 1 if this process has the small FFmpeg, and the full one may do better. lacks: 0: nothing. 1: some tracks
 --     can't be decoded here. 2: this is no use here, as it has pictures or no sound that can be decoded, and nothing is written
 --   "pictures" track, "sound" track: what this process is for from now on
---   "at", "after", "key" tick, width, height, takes_planes -> tick, length, what it is: 0: opaque, 1: alpha, 2: none, 3: planes, format, size; see video.video_frames. Written: the picture
---   "samples" from, count -> ends_at; see video.samples. Written: the samples
---   "peaks" expected -> count, per, how far it is (0, 1: complete, or 2: the whole track coarsely), rate, how many stretches were decoded; see video.peaks. After "sound". It answers with what it has every quarter of a second, and the same question goes on. Written: the pairs
---   "lines" track: this process is for its subtitles; "between" from, to -> size, how much of it is text; see video.subtitle_lines. Written: the lines
+--   "at", "after", "key" tick, width, height, takes_planes -> tick, length, what it is: 0: opaque, 1: alpha, 2: none, 3: planes, format, size; see video.frame_decoder. Written: the picture
+--   "samples" from, count -> ends_at; see video.sound_decoder. Written: the samples
+--   "peaks" expected -> count, per, how far it is (0, 1: complete, or 2: the whole track coarsely), rate, how many stretches were decoded; see video.peak_finder. After "sound". It answers with what it has every quarter of a second, and the same question goes on. Written: the pairs
+--   "lines" track: this process is for its subtitles; "between" from, to -> size, how much of it is text; see video.subtitle_decoder. Written: the lines
 --   "index" track -> count. Written: when each picture is seen, in ticks, as doubles, in their order
 local ffmpeg = require("c.ffmpeg")
-local lines = require("video.subtitle_lines")
+local lines = require("video.subtitle_decoder")
 local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
-local peaks = require("video.peaks")
-local pictures = require("video.video_frames")
-local samples = require("video.samples")
-local tracks = require("video.video_track")
+local peaks = require("video.peak_finder")
+local pictures = require("video.frame_decoder")
+local samples = require("video.sound_decoder")
+local tracks = require("video.track_decoder")
 
 -- How long it works before it answers that it isn't done (ms).
 local SLICE = 20
@@ -195,7 +195,7 @@ return function(sys)
 		end
 
 		-- When each picture is seen, sorted: they are read in the order in which they are decoded, which is nearly the same. The
-		-- times are those that video.video_track finds while it decodes.
+		-- times are those that video.track_decoder finds while it decodes.
 		local function index(it)
 			--: is(it, tracks.Track)
 			--: returns(Go)

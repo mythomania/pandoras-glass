@@ -3,7 +3,7 @@ local conversion_process = require("image.conversion_process")
 local worker_process = require("worker_process")
 local in_process_converter = require("image.in_process_converter")
 local image_reader = require("image.image_reader")
-local video_source = require("video.video_source")
+local video_source = require("video.media_source")
 local image_encoder = require("image.image_encoder")
 
 local M = {}

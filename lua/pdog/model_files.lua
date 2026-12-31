@@ -12,7 +12,7 @@ local on_disk = require("files.file_system")
 local openings = require("model_3d.open_model")
 local reading = require("model_3d.model_reader")
 local results = require("results")
-local sources = require("video.video_source")
+local sources = require("video.media_source")
 
 local min = math.min
 

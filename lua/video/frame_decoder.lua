@@ -1,6 +1,6 @@
 -- The pictures of a track by their time, in a locked process (video.sandboxed_video_decoder).
 --
---   pictures(sys, track, write) -> Pictures; track: video.video_track's; write(bytes):
+--   pictures(sys, track, write) -> Pictures; track: video.track_decoder's; write(bytes):
 --     puts them where the program reads them
 --   Pictures:
 --     want(mode, tick, width, height, takes_planes): what is looked for from now on. takes_planes: whether the caller
@@ -27,7 +27,7 @@
 local ffmpeg = require("c.ffmpeg")
 local memories = require("bind.memory")
 local planes = require("draw.video_frame_planes")
-local tracks = require("video.video_track")
+local tracks = require("video.track_decoder")
 
 -- Whoever goes back a picture will go back another, so what was decoded on the way is kept, up to so many bytes.
 local KEPT = 128 * 1024 * 1024
@@ -35,7 +35,7 @@ local KEPT = 128 * 1024 * 1024
 local NEAR = 2
 -- How often a key frame before the wanted place is looked for, each time twice as far back, before the film is read from its start.
 local TRIES = 8
--- As many as decode (video.video_track): they take turns.
+-- As many as decode (video.track_decoder): they take turns.
 local THREADS = 4
 
 --: Kept = { frame = ffmpeg.AVFrame, at = Number }

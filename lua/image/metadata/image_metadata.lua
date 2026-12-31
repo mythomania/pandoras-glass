@@ -14,7 +14,7 @@ local memories = require("bind.memory")
 local image_reader = require("image.image_reader")
 local property = require("search.property")
 local results = require("results")
-local video_source = require("video.video_source")
+local video_source = require("video.media_source")
 local stealth_pnginfo = require("image.metadata.stealth_pnginfo")
 
 local M = {}

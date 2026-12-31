@@ -18,7 +18,7 @@ local remote_pictures = require("pdog.remote_images")
 local results = require("results")
 local rules = require("pdog.web_rules")
 local savings = require("files.save_queue")
-local sources = require("video.video_source")
+local sources = require("video.media_source")
 local web_access = require("pdog.web_access")
 
 --: local Network = networks.Network

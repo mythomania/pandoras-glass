@@ -11,8 +11,8 @@ local memories = require("bind.memory")
 local sandboxed_process = require("sandboxed_process.process")
 local pixel_images = require("draw.pixel_image")
 local event_loop = require("event_loop")
-local video_libraries = require("video.libraries")
-local open_media_source = require("video.video_source")
+local video_libraries = require("video.ffmpeg_libraries")
+local open_media_source = require("video.media_source")
 
 local floor, max, min = math.floor, math.max, math.min
 

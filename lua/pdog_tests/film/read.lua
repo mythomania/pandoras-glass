@@ -4,7 +4,7 @@
 -- -EAGAIN, as FFmpeg says it on Linux.
 local AGAIN = -11
 
-local tracks = require("video.video_track")
+local tracks = require("video.track_decoder")
 
 return function(sys)
 	--: is(sys, tracks.System)

@@ -3,15 +3,15 @@
 --   players(opts) -> play; opts: { memory, sound, wake, now_ms }: as linux.system has them
 --   play(film, options) -> Player, which stands at the beginning until it's told to play. options (optional):
 --     { sound, text, volume, speed, size, at }: as listen, read, set_volume, set_speed, resize and go take them;
---     takes_planes: a function: whether pictures may come with planes (video.video) from now on. nil: never
+--     takes_planes: a function: whether pictures may come with planes (video.video_reader) from now on. nil: never
 --
 --   Player:
---     now(ahead_ms) -> the picture (video.video) that is seen in ahead_ms (optional) from now, or nil if there is none so
+--     now(ahead_ms) -> the picture (video.video_reader) that is seen in ahead_ms (optional) from now, or nil if there is none so
 --       far, and where the film is now, in seconds. It never waits: a picture that isn't ready yet is missing, and
 --       the one before stays
 --     coming() -> the picture that is likely seen next after the one that now() returned last, if it's there, for whoever prepares it. Call it once
 --       for each one that is drawn, while the film plays: if pictures are left out, as with more of them than the screen shows, it leaves out as many
---     lines(ahead_ms) -> the lines of the subtitles (video.video) that are seen in ahead_ms (optional) from now, as far as they're
+--     lines(ahead_ms) -> the lines of the subtitles (video.video_reader) that are seen in ahead_ms (optional) from now, as far as they're
 --       there; none unless read() was called. The same table as long as they're the same lines
 --     play(), pause(). At the end, play() begins anew
 --     go(at, is_dragged): to that time. Exactly, or while somebody drags to a key frame before it, which is there sooner; if
@@ -31,14 +31,14 @@
 --     problem: why pictures, sound or subtitles are missing though the film has them, or nil
 --     changed: a function that is called when there may be something else to see, for programs that don't draw all the time. It can be set
 --
--- Ten seconds after it was paused, only the visible picture is kept, and the film's processes are ended (video.video's rest).
+-- Ten seconds after it was paused, only the visible picture is kept, and the film's processes are ended (video.video_reader's rest).
 --
 -- A program that waits (Window.poll, sys.wait) wakes up when there is another picture or line to see.
 -- Two players of one film would each make the other wait, as the film reads one thing after the other.
-local films = require("video.video")
+local films = require("video.video_reader")
 local memories = require("bind.memory")
 local sound_outputs = require("audio_io.sound_output")
-local stretch = require("video.stretch")
+local stretch = require("video.time_stretcher")
 
 local floor, min, max, huge = math.floor, math.min, math.max, math.huge
 

@@ -1,13 +1,13 @@
 -- The lines of a film's subtitles, which are seen at some time, in a locked process. video.sandboxed_video_decoder says what the process is for.
 --
---   new(sys, track, clock_unit, start, write, times, stored) -> Lines; track: a video.video_track, just begun; clock_unit: the
+--   new(sys, track, clock_unit, start, write, times, stored) -> Lines; track: a video.track_decoder, just begun; clock_unit: the
 --     seconds in a tick of its clock, or nil without one; start: when the film begins (seconds); write(bytes): where the
---     answer goes; times: video.video_track's packet_times and time_of; stored: how large the film's pictures are in the file:
+--     answer goes; times: video.track_decoder's packet_times and time_of; stored: how large the film's pictures are in the file:
 --     { width, height }, both 0 without any
 --     want(from, to): the lines that are seen at some moment from one tick to before the other, asked for now
 --     go_on(is_late) -> how many bytes were written, and how many of them are text, or nil as long as there's more to do
 --       when is_late() says so. Written: what the styles are, as the head of a file of ASS has them; for each line when it
---       begins, how long it's seen (ticks, or -1), what FFmpeg makes of it, an event of ASS (video.styled), and how many
+--       begins, how long it's seen (ticks, or -1), what FFmpeg makes of it, an event of ASS (video.ass_events), and how many
 --       pictures it is; for each of these where it is on the film's, from 0 to 1: left, top, width and height, and its
 --       width and height in pixels. Each is followed by a zero byte. After all of that, for each picture a byte for
 --       each pixel, and the 256 colors that these stand for, as 0xAARRGGBB
@@ -18,7 +18,7 @@
 -- sound's if there's one, and by their times one knows how far the file was read.
 local ffmpeg = require("c.ffmpeg")
 local memories = require("bind.memory")
-local tracks = require("video.video_track")
+local tracks = require("video.track_decoder")
 
 -- A line that is seen can have begun this much earlier. What began before that is missing after a jump (seconds).
 local BEFORE = 10

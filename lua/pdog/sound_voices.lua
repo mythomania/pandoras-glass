@@ -7,8 +7,8 @@
 --     peaks: pdog.sound_peaks' wave
 --     display(), show(kind): the settings of what moves with the sound (pdog.audio_level_animation' Display), and writes sound.visualization
 local film_facts = require("video.container_metadata")
-local films = require("video.video")
-local players = require("video.player")
+local films = require("video.video_reader")
+local players = require("video.video_player")
 local playing_here = require("pdog.inline_playback")
 local moving_levels = require("pdog.audio_level_animation")
 local player_look = require("pdog.player_spectrum")

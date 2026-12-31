@@ -22,7 +22,7 @@ local ffmpeg = require("c.ffmpeg")
 local heif_properties = require("image.heif_properties")
 local memories = require("bind.memory")
 local sandbox_child = require("sandboxed_process.child")
-local video_track = require("video.video_track")
+local video_track = require("video.track_decoder")
 
 -- The limit for a single allocation by FFmpeg, which is also the maximum of an int.
 local MAX_ALLOCATION_BYTES = 2 ^ 31 - 1

@@ -13,7 +13,7 @@
 --     toolbars(), actions(), label(id): as way.View has them, for as long as something plays, is paused, or has ended without anything following it: the bar then
 --       has the file at its start until another one plays or the bar is closed
 --     close(): the view is gone
---   Voice: about(): what the file says of itself, as video.video's; nil: nothing is known. look(): the sound that is heard now (Look), or nil while there is none. peaks(): the waveform of the whole file as far as it's known, for the timeline; hear() when there is more. times in seconds. go(at, is_dragged): as video.player's. length(): 0 until it's known. problem(): why it can't go on, as a reason for people; nil: it can
+--   Voice: about(): what the file says of itself, as video.video_reader's; nil: nothing is known. look(): the sound that is heard now (Look), or nil while there is none. peaks(): the waveform of the whole file as far as it's known, for the timeline; hear() when there is more. times in seconds. go(at, is_dragged): as video.video_player's. length(): 0 until it's known. problem(): why it can't go on, as a reason for people; nil: it can
 --
 -- Where a file stands and how loud it is are kept as its own window keeps them (pdog.viewers.video's Kept), so the window goes on from there.
 local changes = require("object_store.change_tracking")

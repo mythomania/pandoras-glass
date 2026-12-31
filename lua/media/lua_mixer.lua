@@ -4,7 +4,7 @@ local audio_mixing = require("media.audio_mixing")
 local results = require("results")
 local sliced_computation = require("media.sliced_computation")
 local sounds = require("media.sounds")
-local create_time_stretcher = require("video.stretch")
+local create_time_stretcher = require("video.time_stretcher")
 local animated_values = require("media.animated_values")
 
 local floor, max, min, sin = math.floor, math.max, math.min, math.sin

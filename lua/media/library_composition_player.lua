@@ -1,9 +1,9 @@
--- Plays a video file with video.player as a CompositionPlayer.
+-- Plays a video file with video.video_player as a CompositionPlayer.
 local videos = require("media.videos")
 local pixel_buffer = require("media.pixel_buffer")
-local video_library = require("video.video")
+local video_library = require("video.video_reader")
 local memories = require("bind.memory")
-local video_player = require("video.player")
+local video_player = require("video.video_player")
 local composition_player = require("media.composition_player")
 
 local function rotate_image(memory, image, degrees)

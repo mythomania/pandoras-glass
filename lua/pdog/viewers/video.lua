@@ -2,7 +2,7 @@
 --
 --   film({ open, play, small, path_of, beside, memory, takes_planes }) -> a Way
 --     open, play: linux.system's open_film and play_film. small(from, side, told): told(a frame of the video, at most `side` device pixels large, or nil)
---     takes_planes: video.player's
+--     takes_planes: video.video_player's
 --     path_of(at): pdog.disk's. beside(path): the subtitle files for this video
 --     facts(at, told): told(video.container_metadata' Facts of the file there), or told(nil); nil: nothing is said about the video
 --     volumes: nil: a video begins as loud as it is. first(): the volume of one that is opened for the first time; master(): what everything is multiplied by; both from 0 to 1.
@@ -15,7 +15,7 @@ local choosers = require("ui.chooser")
 local controls = require("ui.control")
 local display_list = require("draw.display_list")
 local film_facts = require("video.container_metadata")
-local films = require("video.video")
+local films = require("video.video_reader")
 local invoking = require("actions.action")
 local json = require("web.json")
 local languages = require("text.language")
@@ -27,13 +27,13 @@ local on_plane = require("pdog.zoomable_viewer")
 local one_playing = require("pdog.exclusive_playback")
 local pixel_images = require("draw.pixel_image")
 local player_look = require("pdog.player_spectrum")
-local players = require("video.player")
+local players = require("video.video_player")
 local recognized = require("pdog.content_detection")
 local results = require("results")
 local shown = require("ui.window_renderer")
 local timers = require("ui.timer")
 local toolbars = require("ui.toolbar")
-local turned = require("video.rotated_frame")
+local turned = require("video.frame_rotation")
 local values = require("web.json_validation")
 local way = require("pdog.viewer")
 local sound_peaks = require("pdog.sound_peaks")

@@ -5,7 +5,7 @@
 --   libraries.fetch({ visitor, saving, tools, folder, architecture, address }, told) -> a Running: downloads the full one from `address` and puts it there, if it's the right one. Tells its path.
 --     visitor: a net.fetch_url's. saving: a files.save_queue. Nobody calls it yet, as it hasn't been published anywhere
 --   Libraries: small, full() -> a library each as linux.lua takes it: a name, or NAME=PATH. small is nil where there is only the full one. full gives nil and what to tell the person if
---     there is none; broken(full, why) -> what to tell the person if that one doesn't work, or nil if that isn't why. why: of a video.video that couldn't be opened
+--     there is none; broken(full, why) -> what to tell the person if that one doesn't work, or nil if that isn't why. why: of a video.video_reader that couldn't be opened
 --     full is looked for each time, so nothing has to be restarted after it was built
 local addresses = require("net.urls")
 local hash = require("web.hash")

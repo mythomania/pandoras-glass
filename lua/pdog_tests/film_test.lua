@@ -1,4 +1,4 @@
--- Films by video.video: each picture and each sample exactly, whichever way one came to it. FFmpeg runs in locked processes, as for a program.
+-- Films by video.video_reader: each picture and each sample exactly, whichever way one came to it. FFmpeg runs in locked processes, as for a program.
 --
 -- The films in data/tests/film/ were made with FFmpeg from nothing that is somebody's. Unless said otherwise, picture n has the
 -- brightness 16 + 4n, has 64x48 pixels and is seen at n / 24 seconds. Most have pictures that need later ones (B-frames).
@@ -15,8 +15,8 @@
 --   drawn.mkv: 20 seconds of gray, 720x400, whose black edges were cut off, as its subtitles are for 720x576: number n of 0 to 3 has 40 + n by 20 pixels,
 --   red with an edge of half transparent white, at 100 + 10n, 476; the last one has a second picture at 300, 50. The first subtitles are Blu-ray's, from 2n for
 --   1.5 seconds, the others DVD's, from 2n + 1 for 2 seconds; that has one picture for both of the last. when.ivf: its second picture has a time of 2^60 and more, which no Number holds exactly.
-local films = require("video.video")
-local styled = require("video.styled")
+local films = require("video.video_reader")
+local styled = require("video.ass_events")
 local support = ...
 local eq, memory, c = support.eq, support.memory, support.libc
 

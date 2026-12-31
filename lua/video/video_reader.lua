@@ -4,7 +4,7 @@
 -- reasons.
 --
 --   films(opts) -> open; opts: { files, memory, root, socket, start, now_ms, libraries }: as linux.system
---     has them; files: linux.files; start: sandboxed_process.process'. libraries: video.libraries', which say which FFmpeg
+--     has them; files: linux.files; start: sandboxed_process.process'. libraries: video.ffmpeg_libraries', which say which FFmpeg
 --     reads what: the small one everything that is audio only, the full one the rest. nil: "ffmpeg" in native/ all
 --   open(from, done): from: { path } or { bytes }. done(film, why) gets the Film, or
 --     nil and why. Whoever has one closes it: it has processes and an open file
@@ -53,14 +53,14 @@
 --     room(count): such memory, or new, with anything in it
 --     rest(): ends the processes that have nothing to do, which frees their memory. The next question starts them again, which takes about 0.1 s
 --     close()
---   Line: { at, length, pictures } and video.styled's { text, parts, place, event }. pictures: if it isn't text, which is "" then: a list of
+--   Line: { at, length, pictures } and video.ass_events's { text, parts, place, event }. pictures: if it isn't text, which is "" then: a list of
 --     { px, w, h, left, top, width, height }: px, w, h as draw.display_list's image takes them; and where that is on the video's frame, whose
 --     left and upper edges are 0 and whose right and lower ones are 1. It can be beyond them, if a video's black bars were cropped. length: nil if the file doesn't say and no other
 --     line comes soon after `to`: then it's seen beyond that
 --   Peaks: pairs: `count` times two bytes, the least and the largest sample (int8, -127 to 127, all channels mixed) of each stretch of `per` samples from the start on;
 --     rate: samples a second. count is at most 4096. clipped: a bit for each stretch, the first the lowest of the first byte: one of the samples that were looked
---     at in it was at full scale in a channel (video.peaks' FULL; pdog.sound_peaks' is_clipped reads it). fine: the same pairs as int16 (the low byte
---     first, -32767 to 32767), four bytes a stretch. Before is_complete it has the beginning of a short track, and all of a long one coarsely (video.peaks):
+--     at in it was at full scale in a channel (video.peak_finder' FULL; pdog.sound_peaks' is_clipped reads it). fine: the same pairs as int16 (the low byte
+--     first, -32767 to 32767), four bytes a stretch. Before is_complete it has the beginning of a short track, and all of a long one coarsely (video.peak_finder):
 --     is_whole says that the pairs cover the whole track, and `decoded` how many of the stretches were decoded; the others have the values of the one before
 --   Picture: { px, w, h }, as draw.display_list's image takes them, and { at, length }:
 --     when it is seen and for how long, or nil; has_alpha: whether it can have transparent pixels.
@@ -70,7 +70,7 @@
 -- Number has 53 bits, so a time that comes from here says exactly which frame
 -- it was.
 local files = require("files.file_system")
-local libraries_of = require("video.libraries")
+local libraries_of = require("video.ffmpeg_libraries")
 local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
 local pixel_images = require("draw.pixel_image")
@@ -78,8 +78,8 @@ local planes = require("draw.video_frame_planes")
 local processes = require("sandboxed_process.process")
 local rewritten = require("draw.changed_pixels")
 local event_loops = require("event_loop")
-local source = require("video.video_source")
-local styled = require("video.styled")
+local source = require("video.media_source")
+local styled = require("video.ass_events")
 
 -- For how long a process may calculate until it's ready, for one step, until a question has its answer, and until a film is
 -- read once (ms, all threads together).
@@ -93,7 +93,7 @@ local MOST_TEXT, MOST_PROBLEMS = 2 ^ 24, 100
 local COLORS, SLICE = 256, 4
 -- As many pictures' memory is kept for the next ones.
 local GIVEN = 4
--- video.peaks' MOST.
+-- video.peak_finder' MOST.
 local MOST_PEAKS = 4096
 
 local floor, max = math.floor, math.max

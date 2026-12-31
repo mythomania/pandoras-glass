@@ -1,4 +1,4 @@
--- Decodes all sounds of a sound pack in advance and keeps the samples in memory, so that playing one needs no decoding. Sound packs are untrusted: decoding runs in a sandboxed process (video.video),
+-- Decodes all sounds of a sound pack in advance and keeps the samples in memory, so that playing one needs no decoding. Sound packs are untrusted: decoding runs in a sandboxed process (video.video_reader),
 -- and files over the size and time limits are skipped with an error message.
 --
 --   decoded_sounds.decode(tools, pack, on_change) -> DecodedSounds
@@ -17,7 +17,7 @@
 --   DecodedSound:
 --     sample_count: for each channel
 --     interleaved_samples: from -1 to 1. Can exceed that range if the pack's recommended_volume is above 1
-local films = require("video.video")
+local films = require("video.video_reader")
 local mechvibes_pack = require("key_sounds.mechvibes_pack")
 local memories = require("bind.memory")
 local results = require("results")

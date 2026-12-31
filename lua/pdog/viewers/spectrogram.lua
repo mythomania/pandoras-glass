@@ -9,7 +9,7 @@
 --     plays(around, playing): the film's view in the window with this `around` is open: a Playing
 --     restyle(): look() gives something else
 --   Playing: view: the film's View, whose controls and actions this one has, too. changes: "now" is written when it plays, pauses or is somewhere else
---     open(done): another video.video Film of the file. track(): which of its sounds is heard; nil: it has none, or it has video
+--     open(done): another video.video_reader Film of the file. track(): which of its sounds is heard; nil: it has none, or it has video
 --     length(), position(): seconds. is_playing(). go(seconds)
 --
 -- A click goes to that time. The position is a line that is drawn over the tiles, so nothing is made again while it moves; so are the frequencies along the left
@@ -17,7 +17,7 @@
 local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
 local display_list = require("draw.display_list")
-local films = require("video.video")
+local films = require("video.video_reader")
 local invoking = require("actions.action")
 local larges = require("image.large_image")
 local layouts = require("text.layout")

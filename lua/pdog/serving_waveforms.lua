@@ -2,7 +2,7 @@
 --
 --   serving_waveforms.new({ path_of, peaks_of }) -> a Waveforms. path_of(file): where one of the files that the device got is, or nil. peaks_of: sound_peaks' of
 local files = require("files.file")
-local films = require("video.video")
+local films = require("video.video_reader")
 local results = require("results")
 local waveforms = require("audio_analysis.waveforms")
 

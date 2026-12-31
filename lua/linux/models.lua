@@ -5,7 +5,7 @@
 --   models.new({ card, share, which, preferred, files, reading }) -> { read, drawing, choose, limit }
 --     limit(most_memory, most_ms): for the models that are read from now on, as model_3d.model_reader's options have them
 --     files: files.file_system's. reading: model_3d.model_reader's options. read(from, done) -> { cancel }: model_3d.model_reader's read
---       for { path } or { bytes }, as video.video_source has them. Whoever gets a model closes it
+--       for { path } or { bytes }, as video.media_source has them. Whoever gets a model closes it
 --     card: linux.gpu_process's options, without new_writer. share(size): linux.descriptors' shared_memory
 --     preferred(): which file in /dev/dri "auto" means, as linux.gpu_process's preferred()
 --     which, choose(which): the card that draws windows, as linux.gpu_process's choose has it. Models are
@@ -19,7 +19,7 @@ local memories = require("bind.memory")
 local on_disk = require("files.file_system")
 local readings = require("model_3d.model_reader")
 local solid = require("gpu.triangle_pipeline")
-local sources = require("video.video_source")
+local sources = require("video.media_source")
 
 local M = {}
 

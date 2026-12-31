@@ -25,7 +25,7 @@ local seens = require("pdog.theme")
 local shown = require("ui.window_renderer")
 local solids = require("image.opaque_region")
 local steps = require("image.mipmap_tiles")
-local sources = require("video.video_source")
+local sources = require("video.media_source")
 local views = require("pdog.viewers.image")
 local way = require("pdog.viewer")
 

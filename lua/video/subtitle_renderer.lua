@@ -1,8 +1,8 @@
--- Draws subtitles (video.video's Lines) on the picture that they belong to.
+-- Draws subtitles (video.video_reader's Lines) on the picture that they belong to.
 --
 --   lines_drawn.draw(list, lines, o): o: x, y, w, h: the picture's box, or the visible part of it; style(size): a text style, as in ui.elements' Person. All in logical pixels
 local display_list = require("draw.display_list")
-local films = require("video.video")
+local films = require("video.video_reader")
 local layout = require("text.layout")
 
 local M = {}

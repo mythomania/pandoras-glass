@@ -2,7 +2,7 @@
 -- (video.sandboxed_video_decoder). Sample 0 is where the film begins, so there is silence before a
 -- sound that begins later.
 --
---   samples(sys, track, start_us, write) -> Samples; track: video.video_track's;
+--   samples(sys, track, start_us, write) -> Samples; track: video.track_decoder's;
 --     start_us: where the film begins, in its own time; write(bytes): puts them
 --     where the program reads them
 --   Samples:
@@ -20,7 +20,7 @@
 -- of them have the same length.
 local ffmpeg = require("c.ffmpeg")
 local memories = require("bind.memory")
-local tracks = require("video.video_track")
+local tracks = require("video.track_decoder")
 
 -- How much is left out after a jump (seconds). Opus asks for 0.08 (RFC 7845, 4.6). An MP3 frame can need 511 bytes that come
 -- before (main_data_begin in FFmpeg 9.1, libavcodec/mpegaudiodec_template.c, has 9 bits), which is 0.13 with 32 kbit/s.

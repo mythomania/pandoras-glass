@@ -1765,45 +1765,45 @@ lua/video/container_metadata.lua Line: label text
 lua/video/container_metadata.lua Track: number codec width height
 lua/video/container_metadata.lua Head: length tracks first
 lua/video/container_metadata.lua Frame: bytes samples rate layer
-lua/video/video.lua VideoOpenerOptions: files memory root socket start now_ms libraries
-lua/video/video.lua Size: width height
-lua/video/video.lua Pictures: width height rate codec count
-lua/video/video.lua Sound: rate channels codec length is_measured
-lua/video/video.lua Text: codec is_text
-lua/video/video.lua Drawn: left top
-lua/video/video.lua Line: start_seconds length text parts place event pictures
-lua/video/video.lua Chapter: start_seconds title
-lua/video/video.lua Problem: error_message position_seconds
-lua/video/video.lua Picture: at length tick has_alpha planes
-lua/video/video.lua Question: word numbers most_ms answered request
-lua/video/video.lua Worker: word track process questions is_busy problems is_told
-lua/video/video.lua Peaks: pairs count per rate is_complete
-lua/video/video.lua Unpainted: drawn from
-lua/video/libraries.lua Libraries: broken
-lua/video/libraries.lua Options: files root architecture folder
-lua/video/libraries.lua Visitor: fetch address content_type content
-lua/video/libraries.lua Fetching: visitor saving tools folder architecture address
-lua/video/libraries.lua Build: sha256 size
-lua/video/subtitle_lines.lua Drawn: left top width height w h pixels colors
-lua/video/subtitle_lines.lua Line: at length event drawn
-lua/video/subtitle_lines.lua Stored: width height
+lua/video/video_reader.lua VideoOpenerOptions: files memory root socket start now_ms libraries
+lua/video/video_reader.lua Size: width height
+lua/video/video_reader.lua Pictures: width height rate codec count
+lua/video/video_reader.lua Sound: rate channels codec length is_measured
+lua/video/video_reader.lua Text: codec is_text
+lua/video/video_reader.lua Drawn: left top
+lua/video/video_reader.lua Line: start_seconds length text parts place event pictures
+lua/video/video_reader.lua Chapter: start_seconds title
+lua/video/video_reader.lua Problem: error_message position_seconds
+lua/video/video_reader.lua Picture: at length tick has_alpha planes
+lua/video/video_reader.lua Question: word numbers most_ms answered request
+lua/video/video_reader.lua Worker: word track process questions is_busy problems is_told
+lua/video/video_reader.lua Peaks: pairs count per rate is_complete
+lua/video/video_reader.lua Unpainted: drawn from
+lua/video/ffmpeg_libraries.lua Libraries: broken
+lua/video/ffmpeg_libraries.lua Options: files root architecture folder
+lua/video/ffmpeg_libraries.lua Visitor: fetch address content_type content
+lua/video/ffmpeg_libraries.lua Fetching: visitor saving tools folder architecture address
+lua/video/ffmpeg_libraries.lua Build: sha256 size
+lua/video/subtitle_decoder.lua Drawn: left top width height w h pixels colors
+lua/video/subtitle_decoder.lua Line: at length event drawn
+lua/video/subtitle_decoder.lua Stored: width height
 lua/video/subtitle_renderer.lua Options: x y w h style
 lua/video/subtitle_renderer.lua Row: block line
-lua/video/peaks.lua Peaks: rate go_on
-lua/video/video_frames.lua Kept: frame at
-lua/video/video_frames.lua Goal: mode tick width height takes_planes tries
-lua/video/video_frames.lua Found: tick length discriminator format size
-lua/video/player.lua Options: memory sound schedule now_ms
-lua/video/player.lua PlayerOptions: sound text volume speed size start_seconds
-lua/video/player.lua Chunk: from count samples
-lua/video/samples.lua Block: frame at count
-lua/video/samples.lua Goal: from count tries
-lua/video/video_source.lua MediaSource: path bytes
-lua/video/styled.lua Look: bold italic underline strike color
-lua/video/styled.lua Style: look place
-lua/video/styled.lua Styles: named
-lua/video/styled.lua Part: text bold italic underline strike color
-lua/video/styled.lua Styled: text parts place event
+lua/video/peak_finder.lua Peaks: rate go_on
+lua/video/frame_decoder.lua Kept: frame at
+lua/video/frame_decoder.lua Goal: mode tick width height takes_planes tries
+lua/video/frame_decoder.lua Found: tick length discriminator format size
+lua/video/video_player.lua Options: memory sound schedule now_ms
+lua/video/video_player.lua PlayerOptions: sound text volume speed size start_seconds
+lua/video/video_player.lua Chunk: from count samples
+lua/video/sound_decoder.lua Block: frame at count
+lua/video/sound_decoder.lua Goal: from count tries
+lua/video/media_source.lua MediaSource: path bytes
+lua/video/ass_events.lua Look: bold italic underline strike color
+lua/video/ass_events.lua Style: look place
+lua/video/ass_events.lua Styles: named
+lua/video/ass_events.lua Part: text bold italic underline strike color
+lua/video/ass_events.lua Styled: text parts place event
 lua/search/property_index.lua PropertyIndexOptions: now_ms
 lua/search/property_index.lua IndexRow: amount
 lua/search/change_detection.lua PreviousState: token

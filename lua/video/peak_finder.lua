@@ -4,7 +4,7 @@
 -- (17 minutes) of sound are decoded, whatever the file's length. The stretches are gone through four times, each time more of them, so the first answer
 -- already covers the whole track, coarsely.
 --
---   peaks.new(sys, track, start_us, expected, write, words) -> Peaks; track: video.video_track's; start_us: where the file begins, in its own time;
+--   peaks.new(sys, track, start_us, expected, write, words) -> Peaks; track: video.track_decoder's; start_us: where the file begins, in its own time;
 --     expected: how many samples the track has, as the file says, or 0; write(bytes): puts them where the app reads them
 --   Peaks.go_on(is_late) -> count, per, how far it is, how many stretches were decoded; or nil if is_late() was true before a step's worth was decoded: then
 --     go_on goes on. How far: 0: the pairs are the track's beginning; 2: they are the whole track, coarsely; 1: all is done.
@@ -18,7 +18,7 @@
 --   Peaks.rate: samples a second
 local ffmpeg = require("c.ffmpeg")
 local memories = require("bind.memory")
-local tracks = require("video.video_track")
+local tracks = require("video.track_decoder")
 
 local M = {}
 
@@ -78,7 +78,7 @@ function M.new(sys, track, start_us, expected, write, words)
 	local until_ms = nil --: is(until_ms, Optional(Number))
 	-- burst: BURST in samples. jumps: the track is jumped through, which takes its length and a file that finds a time. Then, all: how many stretches there
 	-- are; done[i]: the i-th was decoded; round, coming: the next one that is looked for is `coming`, in ROUNDS[round]; target: the stretch that is decoded
-	-- now, `at` samples of it so far; is_settling: its first frame, which can be wrong after a jump (video.samples' SETTLES), is still to come.
+	-- now, `at` samples of it so far; is_settling: its first frame, which can be wrong after a jump (video.sound_decoder' SETTLES), is still to come.
 	local burst = max(1, floor(BURST * rate))
 	local jumps = expected > 0 and per >= JUMPS_FROM * burst
 	local all, done, round, coming = jumps and ceil(expected / per) or 0, {}, 1, 1 --: is(done, Map(Number, Boolean))

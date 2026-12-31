@@ -420,17 +420,17 @@ lua/files/permanent_drives.lua: Known Done
 lua/files/trashed.lua: Row Changes Listing
 lua/files/decompressed_random_access.lua: Tools Stream
 lua/video/container_metadata.lua: Facts Need Line Track Head Frame
-lua/video/video.lua: Size Pictures Sound Text Drawn Line Problem Picture Answered Question Shown Counted Heard Peaks Measured Told
-lua/video/libraries.lua: Libraries Options Visitor Fetching Build
-lua/video/subtitle_lines.lua: Drawn Line Times
+lua/video/video_reader.lua: Size Pictures Sound Text Drawn Line Problem Picture Answered Question Shown Counted Heard Peaks Measured Told
+lua/video/ffmpeg_libraries.lua: Libraries Options Visitor Fetching Build
+lua/video/subtitle_decoder.lua: Drawn Line Times
 lua/video/subtitle_renderer.lua: Options Row
-lua/video/peaks.lua: Peaks
-lua/video/video_frames.lua: Kept Goal Found
-lua/video/player.lua: Options Chunk
-lua/video/samples.lua: Block Goal
-lua/video/stretch.lua: Take
-lua/video/styled.lua: Look Style Part
-lua/video/video_track.lua: Libraries System
+lua/video/peak_finder.lua: Peaks
+lua/video/frame_decoder.lua: Kept Goal Found
+lua/video/video_player.lua: Options Chunk
+lua/video/sound_decoder.lua: Block Goal
+lua/video/time_stretcher.lua: Take
+lua/video/ass_events.lua: Look Style Part
+lua/video/track_decoder.lua: Libraries System
 lua/video/sandboxed_video_decoder.lua: Answer
 lua/search/indexed_source.lua: EventLoopWithUnixTime
 lua/search/item_list.lua: Row Listing

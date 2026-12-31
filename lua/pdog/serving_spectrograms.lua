@@ -7,7 +7,7 @@
 -- A file stays open for STAYS_MS after it was last asked for, so that the picture follows its look without the file being opened twice. Nobody's window gives the
 -- turns here (pdog.sound_spectrograms), so timers of its own do, which the system's clock runs: several of them can come in a turn of the app's loop.
 local files = require("files.file")
-local films = require("video.video")
+local films = require("video.video_reader")
 local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local sound_spectrograms = require("pdog.sound_spectrograms")

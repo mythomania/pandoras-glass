@@ -16,7 +16,7 @@ local path = require("path")
 local image_formats = require("pdog.image_formats")
 local image_reader = require("image.image_reader")
 local format_detection = require("media.format_detection")
-local video_source = require("video.video_source")
+local video_source = require("video.media_source")
 local tiff_structure = require("image.metadata.tiff")
 
 local M = {}

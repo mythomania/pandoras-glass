@@ -1,14 +1,14 @@
--- Pictures and films. Both use the FFmpeg libraries that video.libraries finds.
+-- Pictures and films. Both use the FFmpeg libraries that video.ffmpeg_libraries finds.
 --
 --   media(shared, architecture, folder, fonts, unix_time) -> { open_picture, read_picture, write_pictures, start_converter, open_film, problem_with_films }, as in computer.platform_interface. problem_with_films() -> why there can't be any, for people, or nil; sound alone can always be played
---     shared: video.video's options without `libraries`; folder: where libraries that were fetched are, or nil; fonts: of the system, as text.fonts has them, for texts in drawings; unix_time: as linux.system has it
+--     shared: video.video_reader's options without `libraries`; folder: where libraries that were fetched are, or nil; fonts: of the system, as text.fonts has them, for texts in drawings; unix_time: as linux.system has it
 local worker_processes = require("worker_process")
 local converting_companion = require("image.conversion_worker")
-local films = require("video.video")
+local films = require("video.video_reader")
 local flattened_reading = require("image.flattened_reading")
 local drawings = require("svg.drawings")
 local letters = require("svg.text_outlines")
-local libraries_of = require("video.libraries")
+local libraries_of = require("video.ffmpeg_libraries")
 local pictures = require("image.image_reader")
 local picture_libraries = require("image.libraries")
 local streams = require("net.streams")

@@ -15,7 +15,7 @@ local memories = require("bind.memory")
 local pictures = require("image.image_reader")
 local removing = require("image.metadata.remove_metadata")
 local results = require("results")
-local sources = require("video.video_source")
+local sources = require("video.media_source")
 local steps_of = require("image.mipmap_tiles")
 local text_files = require("pdog.text_files")
 

@@ -104,7 +104,7 @@ The download was unpacked with Explorer on Windows 11, with the mark of a file f
 | The program | start without a console, folders, texts, data files, saving, looks, the settings, the magnifier over several windows, colors from packed grammars, the icon, dark and light while it runs, quitting and coming back with all windows, also after being killed; files on the command line; "Open with" and its removal | | |
 | Files | reading, writing, renaming, new folders, the trash and back, holding | links, second names, alternate data streams, hearing of changes, drives | that links need "developer mode"; names over 260 characters; what is on the disk after a power cut; network shares |
 | Shut in | both kinds, see below; what a crash left is cleared away; 200 MB at once are refused where 100 are allowed | that it's refused where there's no AppContainer | |
-| Pictures, films | pictures; small ones in folders, also of films; pictures and sound of a film by `video/video.lua` (the program has no player yet, on Linux neither) | | |
+| Pictures, films | pictures; small ones in folders, also of films; pictures and sound of a film by `video/video_reader.lua` (the program has no player yet, on Linux neither) | | |
 | Sound | that time goes on without a speaker | a tone, whole and without a gap | a real speaker, how late it is, choosing another one |
 | Network | | names, connections, listening, TLS with Windows' certificates | |
 | Windows | half and wholly transparent, moving, resizing with a kept shape, clicks through what is empty in pictures and folders, coming back to their places and virtual desktops | pinned to an edge, popups in popups, density 1.5 | a graphics card; other densities while it runs; a screen that goes; coming back to a second screen |

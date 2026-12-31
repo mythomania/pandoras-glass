@@ -1,9 +1,9 @@
--- Opens images and videos with the libraries of this repository (image.image_reader, video.video), which decode with FFmpeg in sandboxed
+-- Opens images and videos with the libraries of this repository (image.image_reader, video.video_reader), which decode with FFmpeg in sandboxed
 -- processes.
 --
 -- Images have 8 bits per channel. EXIF and metadata tags of images and SVG aren't supported.
 local temporary_copies = require("media.temporary_copies")
-local video_library = require("video.video")
+local video_library = require("video.video_reader")
 local videos = require("media.videos")
 local files = require("files.file")
 local pixel_buffer = require("media.pixel_buffer")
@@ -13,11 +13,11 @@ local audio_mixing = require("media.audio_mixing")
 local open_media = require("media.open_media")
 local image_reader = require("image.image_reader")
 local images = require("media.images")
-local video_player = require("video.player")
+local video_player = require("video.video_player")
 local composition_player = require("media.composition_player")
 local results = require("results")
 local sounds = require("media.sounds")
-local video_source = require("video.video_source")
+local video_source = require("video.media_source")
 
 local max, min = math.max, math.min
 
