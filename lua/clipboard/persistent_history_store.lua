@@ -40,7 +40,7 @@ local function new(o)
 	end
 	-- enough: this many are sufficient; nil: all.
 	local function wait_for(result, enough, told)
-		--: is(result, found.Result); is(enough, Optional(Number)); is(told, Function({}, {}))
+		--: is(result, found.QueryResult); is(enough, Optional(Number)); is(told, Function({}, {}))
 		--: returns()
 		local function look()
 			if result.is_complete() or enough and result.count() >= enough then return told() end
@@ -111,7 +111,7 @@ local function new(o)
 
 	local function by_name(name)
 		--: is(name, String)
-		--: returns(found.Result)
+		--: returns(found.QueryResult)
 		return person.find_objects({ conditions = { { discriminator = "text is", name = "name", text = name } } })
 	end
 	local function free_name(name, told)

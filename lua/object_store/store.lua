@@ -102,9 +102,9 @@ local M = {}
 --       everything as it was before
 -- receive() -> where the bytes of a new content go, or nil and why
 -- moment(time) -> the last change until then. at(change).find looks at how everything was. put_back: all that changed since
---: Then = { find_object = Function({ String }, { Optional(Look) }), find_objects = Function({ Query }, { found.Result }) }
+--: Then = { find_object = Function({ String }, { Optional(Look) }), find_objects = Function({ Query }, { found.QueryResult }) }
 --: Store = { receive = Function({}, { Optional(Coming), Optional(String) }), find_object = Function({ String }, { Optional(StoredObject) }), create_object = Function({}, { StoredObject }), named = Function({ String }, { StoredObject }),
---:     change = Function({ List(Word), Function({}, {}), Optional(CompletionCallback) }, { Boolean }), doing = Function({ String }, { Doing }), doings = Function({ String }, { Doings }), find_objects = Function({ Query }, { found.Result }),
+--:     change = Function({ List(Word), Function({}, {}), Optional(CompletionCallback) }, { Boolean }), doing = Function({ String }, { Doing }), doings = Function({ String }, { Doings }), find_objects = Function({ Query }, { found.QueryResult }),
 --:     within = Function({ StoredObject }, { Store }), log = Function({ Optional(Number), Optional(Number) }, { List(Entry) }), moment = Function({ Number }, { Number }),
 --:     at = Function({ Number }, { Then }), put_back = Function({ Number }, {}) }
 -- person: the store as the person at the device has it. for_program(author, thing): what a program is handed, all of it or a thing with
@@ -132,7 +132,7 @@ local M = {}
 --: Waiting = { run = Function({ Boolean, Number }, { Boolean }), ended = CompletionCallback }
 -- What all that is handed out by one keeper shares. queue: the changes that wait, the first one first
 -- done: tells that something was written
---: Shared = { kept = kept_things.StoreDatabase, now_ms = Function({}, { Number }), lists = found.Lists, queue = List(Waiting), later = Function({}, {}), tidy = Function({}, {}), log = Function({ String }, {}),
+--: Shared = { kept = kept_things.StoreDatabase, now_ms = Function({}, { Number }), lists = found.ObjectLists, queue = List(Waiting), later = Function({}, {}), tidy = Function({}, {}), log = Function({ String }, {}),
 --:     contents = Optional(contents_of_stores.ContentFiles), take = Function({ String, Optional(String), Function({ Optional(Content), Optional(String) }, {}), Optional(String) }, {}) }
 
 local PERSON = { program = "", version = "" }
@@ -653,7 +653,7 @@ local function perform(scope, doing, says, f, ended)
 			return is_done and "done" or "waiting"
 		end)
 		writing[kept] = nil
-		shared.lists:leave()
+		shared.lists:restore_lists_after_change()
 		if not worked then return nil, result_or_why end
 		return result_or_why, nil
 	end
@@ -1220,9 +1220,9 @@ end
 local function asked(scope, query)
 	--: is(scope, Scope)
 	--: is(query, Query)
-	--: returns(found.Wanted)
+	--: returns(found.ObjectQuery)
 	local kept, root, kind, with_parts, links = scope.kept, scope.root, query.object_type, query.with_parts == true, {}
-	--: is(links, List(found.Link))
+	--: is(links, List(found.LinkCondition))
 	-- Copies, as whoever asked can change theirs later.
 	for field, ids in pairs(query.links or {}) do
 		local all = type(ids) == "string" and { ids } or ids
@@ -1231,12 +1231,12 @@ local function asked(scope, query)
 	end
 	-- leading: those that things can be found by. of_all: those that need all parts
 	local conditions, leading, of_all, has_more = {}, {}, {}, false
-	--: is(conditions, List(property.Condition)); is(leading, List(found.Leading)); is(of_all, List(property.Condition))
+	--: is(conditions, List(property.Condition)); is(leading, List(found.IndexedCondition)); is(of_all, List(property.Condition))
 	for _, one in ipairs(property.case_fold_conditions(query.conditions or {})) do
 		if with_parts and is_about_all(one) then of_all[#of_all + 1], has_more = one, true else
 			conditions[#conditions + 1] = one
 			-- Creating cursors already queries the index of the whole store. For a smaller store, even the time that takes would reveal something.
-			if not root and kept.property_index:create_condition_cursors(one)[1] then leading[#leading + 1] = { condition = one, number = #conditions } else has_more = true end
+			if not root and kept.property_index:create_condition_cursors(one)[1] then leading[#leading + 1] = { condition = one, condition_number = #conditions } else has_more = true end
 		end
 	end
 	-- One of the links, or, after them, of the conditions: whether this thing by itself has it.
@@ -1258,14 +1258,14 @@ local function asked(scope, query)
 	end
 	local count = #links + #conditions
 	local function never() return false end
-	--: is(never, found.Try)
+	--: is(never, found.MatchStepFunction)
 	local function always() return true end
-	--: is(always, found.Try)
+	--: is(always, found.MatchStepFunction)
 	local function trying(thing, at, parts_then, met)
 		--: is(thing, Number); is(met, Optional(Number))
 		--: is(at, Optional(Number))
 		--: is(parts_then, Optional(Map(Number, List(Number))))
-		--: returns(found.Try)
+		--: returns(found.MatchStepFunction)
 		if kept:is_deleted(thing, at) or root and not inside(scope, kept:get_object_id(thing)) then return never end
 		if kind then
 			local own = kept:get_object_type(thing, at)
@@ -1308,7 +1308,7 @@ local function asked(scope, query)
 			return nil
 		end
 	end
-	return { kind = kind, order = query.order, links = links, with_parts = with_parts, leading = leading, has_more = has_more, root = root, trying = trying, meets = meets,
+	return { object_type_name = kind, sort_field = query.order, links = links, with_parts = with_parts, indexed_conditions = leading, has_unindexed_conditions = has_more, root_object_id = root, trying = trying, meets = meets,
 		can_reach = function(thing) return inside(scope, kept:get_object_id(thing)) end }
 end
 
@@ -1363,7 +1363,7 @@ function store_of(scope)
 		doing = function(name) return doing_of(scope, root or "", name) end,
 		doings = function(name) return doings_of(scope, name) end,
 		find_objects = function(query)
-			return scope.shared.lists:find(asked(scope, query))
+			return scope.shared.lists:find_objects(asked(scope, query))
 		end,
 		within = function(thing)
 			local id = linkable(scope, thing)
@@ -1376,7 +1376,7 @@ function store_of(scope)
 			local past = scope_at(scope, change)
 			return {
 				find_object = function(id) return is_here(id) and look_at(past, id) or nil end,
-				find_objects = function(query) return scope.shared.lists:past(asked(scope, query), change) end,
+				find_objects = function(query) return scope.shared.lists:find_past_objects(asked(scope, query), change) end,
 			}
 		end,
 		put_back = function(change)
@@ -1452,7 +1452,7 @@ function M.open(options)
 		if not helper or not helper.is_running() then return here() end
 		helper.store_content(name, path, function(is_done, hashed, size, why) if is_done then finish(hashed, size, why) else here() end end)
 	end
-	local shared = { kept = kept, now_ms = options.now_ms, lists = found.new(kept, options.memory, options.now_ms, later, tidy), queue = queue, later = later, tidy = tidy, log = options.log,
+	local shared = { kept = kept, now_ms = options.now_ms, lists = found.create_object_lists(kept, options.memory, options.now_ms, later, tidy), queue = queue, later = later, tidy = tidy, log = options.log,
 		contents = contents, take = take }
 	--: is(shared, Shared)
 	anywhere = { kept = kept, shared = shared, issued = issued, author = PERSON, root = nil, at = nil }
@@ -1509,7 +1509,7 @@ function M.open(options)
 			local has_orders = kept:retry_requested_orders()
 			if not has_orders and helper then helper.notify_pending_work() end
 			-- Each gets its share.
-			local more, is_locked = shared.lists:work(is_going and 0 or ms), false
+			local more, is_locked = shared.lists:process_pending_work(is_going and 0 or ms), false
 			-- One piece each time, as somebody waits for it, but not for the next picture.
 			local job = jobs[1]
 			if job then
@@ -1537,7 +1537,7 @@ function M.open(options)
 				is_locked = is_locked or settling[1] ~= nil
 			end
 			-- What is sorted now can be shown so.
-			if more or is_going or jobs[1] or shared.lists:work(0) then return 0 end
+			if more or is_going or jobs[1] or shared.lists:process_pending_work(0) then return 0 end
 			return (is_locked or not is_free or not kept:retry_requested_orders()) and AGAIN_MS or nil
 		end,
 		waiting = function()

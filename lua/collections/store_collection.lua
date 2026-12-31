@@ -293,7 +293,7 @@ return function(options)
 		--: is(steps, results.OperationSequence); is(queries, List(stores.Query)); is(stopped, Function({ results.ErrorResult }, {})); is(next_, Function({ List(String) }, {}))
 		--: returns()
 		local lists = {}
-		--: is(lists, List(things_found.Result))
+		--: is(lists, List(things_found.QueryResult))
 		for i, query in ipairs(queries) do lists[i] = store.find_objects(query) end
 		local function look()
 			--: returns()

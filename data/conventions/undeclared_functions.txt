@@ -204,7 +204,6 @@ lua/networks/network_manager.lua: return
 lua/notes/notebook_implementation.lua: return
 lua/notifications/desktop.lua: return
 lua/notifications/desktop_notices.lua: return
-lua/object_store/query_results.lua: Found.tell Found.step Found.is_whole Found.look Lists.leave
 lua/object_store/store_database.lua: StoreDatabase.close StoreDatabase.get_last_change_number StoreDatabase.sync_to_disk StoreDatabase.checkpoint_log StoreDatabase.list_name_numbers StoreDatabase.list_statement_periods StoreDatabase.list_set_items StoreDatabase.flush StoreDatabase.list_unsorted_orders StoreDatabase.get_max_object_number StoreDatabase.list_object_types StoreDatabase.retry_requested_orders StoreDatabase.process_pending_work StoreDatabase.detect_external_changes StoreDatabase.pause_if_due StoreDatabase.has_written
 lua/pages/chromium.lua: return
 lua/pages/css_values.lua: M.argb

@@ -344,7 +344,7 @@ lua/pdog/condition_input.lua: Options
 lua/pdog/query_tokens.lua: Piece
 lua/pdog/versions.lua: Files Options
 lua/pdog/navigation_history.lua: Entry
-lua/pdog/viewer.lua: Change Drawing Held Given Shown Rendered Content Files Tool Many Things Several History Place View
+lua/pdog/viewer.lua: Change Drawing Held Given Shown Rendered Content Files Tool Many Several History Place View
 lua/pdog/viewers/alternative_views.lua: Kind Options
 lua/pdog/viewers/text_alternative.lua: Options
 lua/pdog/viewers/archive.lua: Options Archive
@@ -637,7 +637,7 @@ lua/notes/day_names.lua: Clock Names Token
 lua/notes/front_matter.lua: Rules Entry LinkThere
 lua/notes/note_folder.lua: Options Followed
 lua/notes/joplin.lua: Options
-lua/notes/notebook_backend.lua: Listed Keeping Doing Read Head Index Leading Placed NewText Notation
+lua/notes/notebook_backend.lua: Listed Keeping Doing Read Head Index Placed NewText Notation
 lua/notes/notebook_implementation.lua: Options Told Seen Item
 lua/notes/logseq.lua: Settings Options Line Graph
 lua/notes/markdown.lua: Form Box
@@ -853,7 +853,7 @@ lua/text/regular_expression.lua: Span Match Range At Several Group Row Either No
 lua/text/piece_tree.lua: Measured Base
 lua/text/source_edits.lua: Edit Piece
 lua/text/system_fonts.lua: Record Directory Files Options Fresh
-lua/object_store/query_results.lua: Result Link Leading Wanted Things Job Stream Base Before Way
+lua/object_store/query_results.lua: Way
 lua/object_store/fragment_selectors.lua: Area
 lua/object_store/store.lua: Author Plain Word Scope Given Meant Content Named Look Said Entry Left Back Doing Then Store Waiting Shared There
 lua/ui/item_queries.lua: Step All Next Among Answers Asked Question Now

@@ -4097,15 +4097,15 @@ lua/text/system_fonts.lua Fresh: directories changed
 lua/object_store/change_tracking.lua KeyReaders: key
 lua/object_store/store_worker.lua StoreWorkerOptions: library path
 lua/object_store/content_files.lua ContentFilesOptions: files memory directory random_bytes now_unix_seconds
-lua/object_store/query_results.lua Result: is_complete ids
-lua/object_store/query_results.lua Link: field id
-lua/object_store/query_results.lua Leading: condition number
-lua/object_store/query_results.lua Wanted: kind order links with_parts leading has_more root meets
-lua/object_store/query_results.lua Things: things count
-lua/object_store/query_results.lua Job: step into order version
-lua/object_store/query_results.lua Stream: first next
-lua/object_store/query_results.lua Base: name list
-lua/object_store/query_results.lua Before: list shown order version
+lua/object_store/query_results.lua QueryResult: is_complete ids
+lua/object_store/query_results.lua LinkCondition: field id
+lua/object_store/query_results.lua IndexedCondition: condition
+lua/object_store/query_results.lua ObjectQuery: links with_parts meets
+lua/object_store/query_results.lua ObjectNumberList: count
+lua/object_store/query_results.lua ListBuildJob: step
+lua/object_store/query_results.lua SortedObjectStream: advance
+lua/object_store/query_results.lua NamedObjectList: object_list
+lua/object_store/query_results.lua ObjectListSnapshot: object_list
 lua/object_store/query_results.lua -: add streams one stream
 lua/object_store/query_results.lua Way: more given number
 lua/object_store/store_worker_tasks.lua StoreWorkerTaskOptions: library memory path contents random_bytes now_unix_seconds now_ms
