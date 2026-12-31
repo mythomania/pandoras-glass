@@ -1,5 +1,5 @@
 -- Calls a library as its typelib says, in a process of its own: nothing here can know whether the typelib is right. What is wrong in it
--- ends this process, and never the program (library_process.libraries). It uses the FFI, so nothing checks it, and nothing but library_process/child_start.lua may load it.
+-- ends this process, and never the program (library_process.libraries). It uses the FFI, so only names are checked in it, and nothing but library_process/child_start.lua may load it.
 --
 --   gir({ ffi, read, directories, ask, log }) -> library; directories: where typelibs are. ask(hearer, values, wants_answer) -> values or nil: calls a function
 --     of the program, and waits only if it wants an answer
@@ -123,6 +123,8 @@ return function(outside)
 		return list
 	end
 
+	-- What is known of the entries and functions of typelib.lua besides what it read: the name of their space, the functions of an entry by name, and what `signature` worked out.
+	local space_name_of, functions_by_name, plans = {}, {}, {}
 	local function space_of(name, path)
 		local bare = name:match("^(.-)%-") or name
 		if spaces[bare] then return spaces[bare] end
@@ -153,10 +155,11 @@ return function(outside)
 			end
 		end
 		for _, entry in pairs(space.entries) do
-			entry.space = bare
+			space_name_of[entry] = bare
 			if entry.gtype ~= "" and not entry.is_class_struct then by_gtype[entry.gtype] = entry end
-			entry.by_name = {}
-			for _, fn in ipairs(entry.functions) do entry.by_name[fn.name], fn.space = fn, bare end
+			local by_name = {}
+			functions_by_name[entry] = by_name
+			for _, fn in ipairs(entry.functions) do by_name[fn.name], space_name_of[fn] = fn, bare end
 		end
 		for _, need in ipairs(space.needs) do
 			-- Some name typelibs for which nothing is installed, such as those for types of X11. Only what uses them is missing then.
@@ -211,7 +214,7 @@ return function(outside)
 		return thing
 	end
 
-	local function name_of(entry) return entry.space .. "." .. entry.name end
+	local function name_of(entry) return space_name_of[entry] .. "." .. entry.name end
 
 	function wrap(pointer, type_name, free, keeps, key)
 		if key and by_address[key] then
@@ -276,7 +279,7 @@ return function(outside)
 		end
 		local free
 		if is_given then
-			local fn = entry.by_name.unref or entry.by_name.free
+			local fn = functions_by_name[entry].unref or functions_by_name[entry].free
 			free = fn and #fn.parameters == 0 and ffi.cast("void (*)(void *)", symbol(fn.symbol)) or nil
 		end
 		return wrap(pointer, name, free, keeps)
@@ -729,9 +732,9 @@ return function(outside)
 
 	-- Which C parameters the program doesn't give, and what is asked before each call. Works it out once for each function.
 	function signature(fn, instance)
-		if fn.plan then return fn.plan end
+		if plans[fn] then return plans[fn] end
 		local plan = { hidden = {}, given = {}, instance = instance }
-		fn.plan = plan
+		plans[fn] = plan
 		local list = {}
 		local function why(text) plan.why = plan.why or text end
 		if instance then list[1] = "void *" end
@@ -955,13 +958,13 @@ return function(outside)
 		if fn.can_fail then raise(trouble_, fn.symbol .. " failed") end
 
 		-- What a library says of its failures without GError, see library_process/library_metadata.lua.
-		local own = fn.space and outside.kinds[fn.space] and outside.kinds[fn.space].fails
+		local own = space_name_of[fn] and outside.kinds[space_name_of[fn]] and outside.kinds[space_name_of[fn]].fails
 		if own and not library.is_asking and (fn.result.tag == "int32" and result < 0 or fn.result.tag == "interface" and c_type_of(fn.result) == "void *" and result == NULL) then
 			library.is_asking = true
 			local ok, said = pcall(function() return library.ask(own.text)[1] end)
 			library.is_asking = false
 			local text = ok and type(said) == "string" and said:gsub("%s+$", "") or ""
-			fail("failed", text ~= "" and text or fn.symbol .. " failed, and doesn't say why", fn.space, tonumber(fn.result.tag == "int32" and result or 0))
+			fail("failed", text ~= "" and text or fn.symbol .. " failed, and doesn't say why", space_name_of[fn], tonumber(fn.result.tag == "int32" and result or 0))
 		end
 
 		local results = {}
@@ -1026,7 +1029,7 @@ return function(outside)
 		local function search(one)
 			if not one or seen[one] then return nil end
 			seen[one] = true
-			if one.by_name[method] then return one.by_name[method], one end
+			if functions_by_name[one][method] then return functions_by_name[one][method], one end
 			for _, interface in ipairs(one.interfaces) do
 				local fn, owner = search(entry_of(interface))
 				if fn then return fn, owner end

@@ -161,7 +161,7 @@ return function(outside)
 			if type(value) == "string" then
 				if not writes then return core.view(value) end
 				local memory = core.memory.Bytes(#value)
-				memory:put(0, value)
+				memory:write_string(0, value)
 				return memory, true
 			end
 			local new, layout = own.new[name] or core.memory[name], own.layouts[name]

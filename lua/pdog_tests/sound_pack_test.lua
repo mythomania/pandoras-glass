@@ -7,7 +7,7 @@ local eq = support.eq
 
 local T = {}
 
-local FOLDER, OPERATION = "/home/list/pack", { stop = function() end }
+local FOLDER, OPERATION = "/home/list/pack", { cancel = function() end }
 local CONFIG = [=[{"config_version":2,"name":"Clicks","author":"Me","definition_method":"single","audio_file":"a.wav","options":{"random_pitch":true},"definitions":{"KeyA":{"timing":[[0,10],[10,20]]},"KeyQQ":{"timing":[[0,1]]}}}]=]
 
 -- Opens a folder with these files. Returns the view, or nil if it isn't shown as a sound pack, and what happened: played: the number of sounds
@@ -17,7 +17,7 @@ local function open(files, output_error_message)
 		events.played = events.played + 1
 		return { has_playback_ended = false, stop = function() end }
 	end }
-	local function floats(count) return { size = function() return count end, get = function() return 0 end, set = function() end, copy = function() end, part = function() end } end
+	local function floats(count) return { size = function() return count end, get = function() return 0 end, set = function() end, copy = function() end, subarray = function() end } end
 	local viewers = sound_pack.new({ sound_output = output, generate_random_bytes = function(count) return ("\0"):rep(count) end, decode_pack_icon = function(_, _, callback) callback(nil) end, default_folder_viewer = {},
 		pack_sound_decoder = { allocate_floats = floats, open_sound_file = function(source, callback)
 			if source.bytes ~= "sound" then return callback(nil, "not an audio file") end
@@ -35,7 +35,7 @@ local function open(files, output_error_message)
 			return OPERATION
 		end }
 	local document = { ink = 0xFF000000, pale = 0xFF000000, accent = 0xFF000000, raised = 0xFF000000, line = 0xFF000000, sheet = {} }
-	local context = { resource_client = reach, types = { ["files.file.File"] = { discriminator = "record", fields = {} } }, kept = keeping.new(), resource = { name = "pack", at = FOLDER }, viewed_part = { address = FOLDER },
+	local context = { resource_client = reach, types = { ["files.file.File"] = { discriminator = "record", fields = {} } }, kept = keeping.new(), resource = { name = "pack", address = FOLDER }, viewed_part = { address = FOLDER },
 		timers = { schedule_after = function() return {} end, cancel_timer = function() end }, get_theme = function() return { document = document } end, run = function() end }
 	local view
 	viewers.pack_folder_viewer.open(context, function(opened) view = opened end)

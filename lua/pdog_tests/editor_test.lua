@@ -123,7 +123,7 @@ end
 function T.preedit()
 	local ed = new("ab")
 	ed:move_left()
-	ed:ime({ preedit = { text = "にほん", cursor_begin = 3, cursor_end = 9,
+	ed:ime({ preedit = { text = "にほん", cursor_begin = 3,
 		segments = { { start = 3, finish = 9, style = "highlight" } } } })
 	eq(ed.edited_text:text(), "ab") eq(ed:shown_text(), "aにほんb")
 	local x = ed:caret_rect()

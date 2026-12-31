@@ -12,7 +12,7 @@ local eq = support.eq
 local T = {}
 
 local function now() return 0 end
-local RUNNING = { stop = function() end }
+local RUNNING = { cancel = function() end }
 
 -- Folders in memory. all: the content of each file, by path.
 local function world(all)

@@ -1,5 +1,5 @@
 -- Has the kernel refuse this process what the program didn't give it: files, sockets, programs, and system calls by which it could leave. The library
--- may have been taken over by whoever made what it reads. It uses the FFI, so nothing checks it; nothing but child_start.lua may load it.
+-- may have been taken over by whoever made what it reads. It uses the FFI, so only names are checked in it; nothing but child_start.lua may load it.
 --
 --   lock(ffi, limits) -> whether files are limited, or raises. limits: made by library_process.libraries, which knows the numbers:
 --     read, write: paths, for everything below them. calls: numbers of the system calls that fail. domains: which kinds of sockets it can make

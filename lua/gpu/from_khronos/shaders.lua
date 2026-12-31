@@ -43,7 +43,7 @@ for name, stage in pairs({ ["quad.vert"] = "vertex", ["item.frag"] = "fragment",
 	local code, target = read(result), ROOT .. "/data/shaders/" .. name .. ".spv"
 	os.remove(source)
 	os.remove(result)
-	local wrong = spirv.wrong(code, stage, like)
+	local wrong = spirv.wrong(code, stage, like and { bindings = like.bindings, constants = like.constants, reals = like.reals, between = like.vertex_output_component_counts, built_ins = like.built_ins } or nil)
 	assert(not wrong, name .. ": " .. (wrong or ""))
 	if compare then assert(read(target) == code, target .. " would be another") else write(target, code) end
 	print(target, #code)
