@@ -33,7 +33,7 @@ local M = {}
 
 --: local Statement = packed.EncodedStatement
 --: local Address = packed.StatementAddress
---: Options = { library = c_sqlite.Library, memory = memories.Memory, path = String, random_bytes = Function({ Number }, { String }), clock = Function({}, { Number }),
+--: Options = { library = c_sqlite.Library, memory = memories.Memory, path = String, random_bytes = Function({ Number }, { String }), now_unix_seconds = Function({}, { Number }),
 --:     now_ms = Function({}, { Number }), is_helped = Optional(Boolean) }
 -- What is known of a change before it's stored, some of it only once f has run. says: packed. doing: whose undo it belongs to, "" for none
 --: Making = { says = String, program = String, version = String, doing = String }
@@ -90,7 +90,7 @@ update changes set undone = 2 where undone = 1]],
 -- links: what leads to a thing, also from those.
 -- unread: things that aren't filed in the tables of search.property_index as they are now. done: of no use any more.
 -- changes.n: in which order they came here, also those from other places; place and number: what they are everywhere.
--- contents: those that a change has ever named (object_store.blob_files has the files).
+-- contents: those that a change has ever named (object_store.content_files has the files).
 -- store.has_erased: the log may still have what was erased.
 -- undone: 1 taken back, by the change undone_by; 2: neither can be done about it any more. undoes: the change that this one takes back.
 local TABLES = [[
@@ -337,7 +337,7 @@ function M.open(options)
 		if is_new then return kept:add_name(name) end
 		return kept:name(name)
 	end, list_name_ids = function() return own and own:all_names() or {} end, now_ms = options.now_ms })
-	local self = setmetatable({ values = values, database = db, random = options.random_bytes, clock = options.clock, memory = options.memory, queries = queries,
+	local self = setmetatable({ values = values, database = db, random = options.random_bytes, clock = options.now_unix_seconds, memory = options.memory, queries = queries,
 		changes = changes.create_change_log(), records = records, changed_at = changed_at, items = items, written = written, remembered = 0, waiting = waiting, waits = 0, before = before, ids = ids, numbers = numbers,
 		names = names, texts = texts, orders = orders, current = nil, seen = 0, place = 0, unmade = unmade, wished = wished, folded = nil,
 		is_helped = options.is_helped == true, most_log = MOST_LOG_PAGES, makers = makers, made = 0, orders_read = nil, library = options.library, path = options.path,

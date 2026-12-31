@@ -1,6 +1,6 @@
 -- Large contents and parts of things (docs/store.md, "Parts and large contents"), with a manga page: a picture and marks for who is on it.
 local support = ...
-local contents = require("object_store.blob_files")
+local contents = require("object_store.content_files")
 local kept = require("object_store.store_database")
 local places = require("object_store.fragment_selectors")
 local stores = require("object_store.store")
@@ -24,12 +24,12 @@ local function now_ms()
 end
 
 local function contents_in(directory, other_files)
-	return contents.open({ files = other_files or files, memory = memory, directory = directory .. "/things-contents", random_bytes = random, clock = clock })
+	return contents.open_content_files({ files = other_files or files, memory = memory, directory = directory .. "/things-contents", random_bytes = random, now_unix_seconds = clock })
 end
 
 local function open(directory, other_files)
-	return assert(stores.open({ library = support.sqlite, memory = memory, path = directory .. "/things", random_bytes = random, clock = clock, now_ms = now_ms, log = function() end,
-		contents = contents_in(directory, other_files) }))
+	return assert(stores.open({ library = support.sqlite, memory = memory, path = directory .. "/things", random_bytes = random, now_unix_seconds = clock, now_ms = now_ms, log = function() end,
+		content_files = contents_in(directory, other_files) }))
 end
 
 local function finish(keeper)
@@ -219,11 +219,11 @@ function T.what_nothing_names_goes_after_a_day_and_what_was_ever_named_stays()
 		assert(files.replace_file(directory .. "/things-contents/notes.txt", "not ours"))
 		store.change({ "x" }, function() page.set_content("image", nil) end)
 		store.change({ "x" }, function() page.delete() end)
-		local tables = assert(kept.open({ library = support.sqlite, memory = memory, path = directory .. "/things", random_bytes = random, clock = clock }))
+		local tables = assert(kept.open({ library = support.sqlite, memory = memory, path = directory .. "/things", random_bytes = random, now_unix_seconds = clock }))
 		local now = files.stat(directory .. "/things").mtime
 		local function sweep(days)
-			local own = contents.open({ files = files, memory = memory, directory = directory .. "/things-contents", random_bytes = random, clock = function() return now + days * 86400 end })
-			local step = own:sweeping(tables)
+			local own = contents.open_content_files({ files = files, memory = memory, directory = directory .. "/things-contents", random_bytes = random, now_unix_seconds = function() return now + days * 86400 end })
+			local step = own:create_cleanup_step_function(tables)
 			while step() do end
 			return #files.list(directory .. "/things-contents")
 		end

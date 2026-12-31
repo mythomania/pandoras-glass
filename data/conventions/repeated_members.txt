@@ -4095,8 +4095,8 @@ lua/text/system_fonts.lua Cache: read write
 lua/text/system_fonts.lua Options: hb memory files config cache
 lua/text/system_fonts.lua Fresh: directories changed
 lua/object_store/change_tracking.lua KeyReaders: key
-lua/object_store/store_worker.lua Options: sys library path
-lua/object_store/blob_files.lua Options: files memory directory random_bytes clock
+lua/object_store/store_worker.lua StoreWorkerOptions: library path
+lua/object_store/content_files.lua ContentFilesOptions: files memory directory random_bytes now_unix_seconds
 lua/object_store/query_results.lua Result: is_complete ids
 lua/object_store/query_results.lua Link: field id
 lua/object_store/query_results.lua Leading: condition number
@@ -4108,9 +4108,9 @@ lua/object_store/query_results.lua Base: name list
 lua/object_store/query_results.lua Before: list shown order version
 lua/object_store/query_results.lua -: add streams one stream
 lua/object_store/query_results.lua Way: more given number
-lua/object_store/store_worker_tasks.lua Options: library memory path contents random_bytes clock now_ms wait say
-lua/object_store/open_store.lua Options: start memory library schedule files random_bytes now_unix_seconds now_ms log
-lua/object_store/store_database.lua Options: library memory path random_bytes clock now_ms
+lua/object_store/store_worker_tasks.lua StoreWorkerTaskOptions: library memory path contents random_bytes now_unix_seconds now_ms
+lua/object_store/open_store.lua OpenStoreOptions: start_worker_process memory library schedule files random_bytes now_unix_seconds now_ms log
+lua/object_store/store_database.lua Options: library memory path random_bytes now_unix_seconds now_ms
 lua/object_store/store_database.lua Making: says program version doing
 lua/object_store/store_database.lua Changed: n time says program version wrote
 lua/object_store/store_database.lua Maker: doing undoes
@@ -4154,8 +4154,8 @@ lua/object_store/store.lua Query: links with_parts conditions order
 lua/object_store/store.lua Then: find_object find_objects
 lua/object_store/store.lua Store: receive find_object named change doing find_objects within log at put_back
 lua/object_store/store.lua StoreManager: person notice work take_in path_of erase waiting settle close
-lua/object_store/store.lua Options: library memory path random_bytes clock contents now_ms log later helper
-lua/object_store/store.lua Helper: take tidy settle is_there close
+lua/object_store/store.lua StoreOptions: library memory path random_bytes now_unix_seconds now_ms log schedule_processing
+lua/object_store/store.lua StoreWorker: sync is_running close
 lua/object_store/store.lua Waiting: run ended
 lua/object_store/store.lua Shared: kept now_ms lists queue later tidy log contents take
 lua/object_store/store.lua There: value when wanted
@@ -4741,7 +4741,7 @@ lua/writing/syntax_highlighter.lua Colorer: open
 lua/writing/assisted_text.lua Options: event_loop content
 lua/writing/assisted_text.lua Region: from to
 lua/writing/assisted_text.lua LocatedProblem: from_byte to_byte problem line
-lua/writing/assisted_text.lua Line: helper name text is_busy reading is_closed tries regions waiting listing asked
+lua/writing/assisted_text.lua Line: name text is_busy reading is_closed tries regions waiting listing asked
 lua/writing/assisted_text.lua Waiting: hear
 lua/writing/language_assistant.lua NewText: name content
 lua/writing/language_assistant.lua TextChange: name from_byte to_byte text

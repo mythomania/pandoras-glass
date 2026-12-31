@@ -2,7 +2,7 @@
 --
 --   store.open({ library, memory, path, random, clock, now_ms, log }) -> keeper, or nil and why. The first five are those of object_store.store_database.
 --     now_ms: a clock of which only differences count; log(message) is told of what goes wrong when nobody waits for it any more;
---     contents: object_store.blob_files, or nil for a store without large contents; later(), or nil: called when there is something to do for
+--     contents: object_store.content_files, or nil for a store without large contents; later(), or nil: called when there is something to do for
 --     keeper.work; helper: object_store.store_worker_tasks's, or nil
 --   Nothing here takes longer than a moment, so a window can call all of it. What would take longer goes on in keeper.work:
 --   lists of very many things, very large changes, and changes while another process is writing. Without a helper that is also where what things say is filed, things
@@ -14,7 +14,7 @@
 --   thing: read, changed, its history, and all that it links to. Not what links to it, except its parts
 --   look: a thing as it is, or was, to read only. What it links to are looks as well
 local c_sqlite = require("c.sqlite")
-local contents_of_stores = require("object_store.blob_files")
+local contents_of_stores = require("object_store.content_files")
 local found = require("object_store.query_results")
 local fold = require("unicode.folding")
 local hash = require("web.hash")
@@ -121,19 +121,19 @@ local M = {}
 --: StoreManager = { person = Store, for_program = Function({ Author, Optional(StoredObject) }, { Store }), notice = Function({}, { Boolean }), work = Function({ Number }, { Optional(Number) }),
 --:     take_in = Function({ String, Function({ Optional(Content), Optional(String) }, {}) }, {}), taking = Function({}, { Number }), path_of = Function({ Content }, { String }),
 --:     erase = Function({ List(StoredObject), List(Word), Optional(CompletionCallback) }, { Boolean }), waiting = Function({}, { Number, Optional(Number), Optional(Number) }), settle = Function({ Function({}, {}) }, { Boolean }), close = Function({}, { Number }) }
---: Options = { library = c_sqlite.Library, memory = memories.Memory, path = String, random_bytes = Function({ Number }, { String }), clock = Function({}, { Number }),
---:     contents = Optional(contents_of_stores.Contents), now_ms = Function({}, { Number }), log = Function({ String }, {}), later = Optional(Function({}, {})), helper = Optional(Helper) }
+--: StoreOptions = { library = c_sqlite.Library, memory = memories.Memory, path = String, random_bytes = Function({ Number }, { String }), now_unix_seconds = Function({}, { Number }),
+--:     content_files = Optional(contents_of_stores.ContentFiles), now_ms = Function({}, { Number }), log = Function({ String }, {}), schedule_processing = Optional(Function({}, {})), store_worker = Optional(StoreWorker) }
 -- Another process, which does for this one what takes long. tidy(): there may be something. settle(done): calls done() once all that was
 -- written until now is on the disk. is_there() -> false once it has ended; then this process does it. What it was asked, too: done(false)
 -- take(name, path, done): contents:taking there; done(true, hash, size, why)
---: Helper = { take = Function({ String, Optional(String), Function({ Boolean, Optional(String), Optional(Number), Optional(String) }, {}) }, {}),
---:     tidy = Function({}, {}), settle = Function({ Function({ Boolean }, {}) }, {}), is_there = Function({}, { Boolean }), close = Function({}, {}) }
+--: StoreWorker = { store_content = Function({ String, Optional(String), Function({ Boolean, Optional(String), Optional(Number), Optional(String) }, {}) }, {}),
+--:     notify_pending_work = Function({}, {}), sync = Function({ Function({ Boolean }, {}) }, {}), is_running = Function({}, { Boolean }), close = Function({}, {}) }
 -- A change that waits. run(is_again, ms) -> whether it was done. ms: when it should stand still if it isn't
 --: Waiting = { run = Function({ Boolean, Number }, { Boolean }), ended = CompletionCallback }
 -- What all that is handed out by one keeper shares. queue: the changes that wait, the first one first
 -- done: tells that something was written
 --: Shared = { kept = kept_things.Kept, now_ms = Function({}, { Number }), lists = found.Lists, queue = List(Waiting), later = Function({}, {}), tidy = Function({}, {}), log = Function({ String }, {}),
---:     contents = Optional(contents_of_stores.Contents), take = Function({ String, Optional(String), Function({ Optional(Content), Optional(String) }, {}), Optional(String) }, {}) }
+--:     contents = Optional(contents_of_stores.ContentFiles), take = Function({ String, Optional(String), Function({ Optional(Content), Optional(String) }, {}), Optional(String) }, {}) }
 
 local PERSON = { program = "", version = "" }
 --: is(PERSON, Author)
@@ -248,7 +248,7 @@ local function content_of(scope, value)
 	local content = { hash = hash.hex_from_bytes(hashed), size = size, read = function(at, count)
 			--: is(at, Number); is(count, Number)
 			if not contents then return nil, "this store was opened without its contents" end
-			return contents:read(hashed, at, count)
+			return contents:read_content(hashed, at, count)
 		end }
 	--: is(content, Content)
 	scope.issued.contents[content] = { hash = hashed, size = size }
@@ -1179,7 +1179,7 @@ function thing_of(scope, id)
 			local named, kept, contents = scope.issued.contents[content], scope.kept, scope.shared.contents
 			if not named or not contents then error("this is no content of this store", 0) end
 			-- What nothing names isn't kept forever. In a change nobody can take it away any more.
-			if not kept:is_content(named.hash) and not contents:is_there(named.hash) then error("this content no longer exists, because it was never used", 0) end
+			if not kept:is_content(named.hash) and not contents:has_content(named.hash) then error("this content no longer exists, because it was never used", 0) end
 			write(scope, id, field, nil, packed.encode_content_reference(named.hash, named.size))
 		end,
 		unsay = function(field) write(scope, id, field, nil, nil) end,
@@ -1326,14 +1326,14 @@ function store_of(scope)
 		receive = function()
 			local contents, shared = scope.shared.contents, scope.shared
 			if not contents then return nil, "this store was opened without its contents" end
-			local incoming, why = contents:begin()
+			local incoming, why = contents:create_incoming_file()
 			if not incoming then return nil, why end
 			local is_over, trouble = false, nil
 			--: is(trouble, Optional(String))
 			return {
 				write = function(bytes)
 					if is_over then return nil, "this is over" end
-					local ok, reason = incoming:write(bytes)
+					local ok, reason = incoming:append(bytes)
 					trouble = trouble or reason
 					return ok, reason
 				end,
@@ -1343,7 +1343,7 @@ function store_of(scope)
 					incoming:close()
 					-- A part of it is another content.
 					if trouble then
-						contents:drop(incoming.name)
+						contents:remove_incoming_file(incoming.name)
 					end
 					shared.take(incoming.name, nil, done, trouble)
 				end,
@@ -1351,7 +1351,7 @@ function store_of(scope)
 					if is_over then return end
 					is_over = true
 					incoming:close()
-					contents:drop(incoming.name)
+					contents:remove_incoming_file(incoming.name)
 				end,
 			}
 		end,
@@ -1395,10 +1395,10 @@ function store_of(scope)
 end
 
 function M.open(options)
-	--: is(options, Options)
+	--: is(options, StoreOptions)
 	--: returns(Optional(StoreManager), Optional(String))
-	local opened, why = kept_things.open({ library = options.library, memory = options.memory, path = options.path, random_bytes = options.random_bytes, clock = options.clock,
-		now_ms = options.now_ms, is_helped = options.helper ~= nil })
+	local opened, why = kept_things.open({ library = options.library, memory = options.memory, path = options.path, random_bytes = options.random_bytes, now_unix_seconds = options.now_unix_seconds,
+		now_ms = options.now_ms, is_helped = options.store_worker ~= nil })
 	if not opened then return nil, why end
 	local kept, things, words, named = opened, weak_map(), weak_map(), weak_map()
 	--: is(named, Map(Content, Named))
@@ -1408,21 +1408,21 @@ function M.open(options)
 	--: is(issued, Issued)
 	local queue = {}
 	--: is(queue, List(Waiting))
-	local later, helper = options.later or function() end, options.helper
+	local later, helper = options.schedule_processing or function() end, options.store_worker
 	-- What has to be on the disk, for want of a helper.
 	local settling = {}
 	--: is(settling, List(Function({}, {})))
 	local function is_helped()
 		--: returns(Boolean)
-		return helper ~= nil and helper.is_there()
+		return helper ~= nil and helper.is_running()
 	end
-	local function tidy() if helper and helper.is_there() then helper.tidy() else later() end end
+	local function tidy() if helper and helper.is_running() then helper.notify_pending_work() else later() end end
 	local anywhere = nil
 	--: is(anywhere, Optional(Scope))
 	-- Contents that this process brings in, for want of a helper.
 	-- told: when it was last said how far a change is.
-	local contents, jobs, coming, told = options.contents, {}, 0, 0
-	--: is(jobs, List({ step = contents_of_stores.Step, done = Function({ Optional(String), Optional(Number), Optional(String) }, {}) }))
+	local contents, jobs, coming, told = options.content_files, {}, 0, 0
+	--: is(jobs, List({ step = contents_of_stores.StoreContentStep, done = Function({ Optional(String), Optional(Number), Optional(String) }, {}) }))
 	-- refused: it came to nothing already, which is said later as well.
 	local function take(name, path, done, refused)
 		--: is(name, String)
@@ -1444,12 +1444,12 @@ function M.open(options)
 			done(hashed and anywhere and content_of(anywhere, packed.encode_content_reference(hashed, size or 0)) or nil, why)
 		end
 		local function here()
-			jobs[#jobs + 1] = { step = contents:taking(name, path), done = finish }
+			jobs[#jobs + 1] = { step = contents:create_store_step_function(name, path), done = finish }
 			later()
 		end
 		kept.changes:notify_readers("taking")
-		if not helper or not helper.is_there() then return here() end
-		helper.take(name, path, function(is_done, hashed, size, why) if is_done then finish(hashed, size, why) else here() end end)
+		if not helper or not helper.is_running() then return here() end
+		helper.store_content(name, path, function(is_done, hashed, size, why) if is_done then finish(hashed, size, why) else here() end end)
 	end
 	local shared = { kept = kept, now_ms = options.now_ms, lists = found.new(kept, options.memory, options.now_ms, later, tidy), queue = queue, later = later, tidy = tidy, log = options.log,
 		contents = contents, take = take }
@@ -1485,7 +1485,7 @@ function M.open(options)
 				end
 			end, ended)
 		end,
-		take_in = function(path, done) take(contents and contents:new_name() or "", path, done) end,
+		take_in = function(path, done) take(contents and contents:create_incoming_name() or "", path, done) end,
 		taking = function()
 			kept.changes:record_read("taking")
 			return coming
@@ -1493,7 +1493,7 @@ function M.open(options)
 		path_of = function(content)
 			local one = named[content]
 			if not one or not contents then error("this is no content of this store", 0) end
-			return contents:path(one.hash)
+			return contents:get_path(one.hash)
 		end,
 		work = function(ms)
 			local from = options.now_ms()
@@ -1506,7 +1506,7 @@ function M.open(options)
 			end
 			-- Lists that wait for being sorted.
 			local has_orders = kept:has_orders()
-			if not has_orders and helper then helper.tidy() end
+			if not has_orders and helper then helper.notify_pending_work() end
 			-- Each gets its share.
 			local more, is_locked = shared.lists:work(is_going and 0 or ms), false
 			-- One piece each time, as somebody waits for it, but not for the next picture.
@@ -1523,7 +1523,7 @@ function M.open(options)
 				do
 					more, is_locked = kept:finish_erasing(function(named, time)
 						--: is(named, String); is(time, Number)
-						if contents then contents:erase(named, time) end
+						if contents then contents:remove_erased_content(named, time) end
 					end)
 				end
 				if not more then repeat more, is_locked = kept:tidy() until not more or is_locked or options.now_ms() - from >= ms end
@@ -1549,7 +1549,7 @@ function M.open(options)
 				settling[#settling + 1] = done
 				later()
 			end
-			if helper and helper.is_there() then helper.settle(function(is_settled) if is_settled then done() else wait() end end) else wait() end
+			if helper and helper.is_running() then helper.sync(function(is_settled) if is_settled then done() else wait() end end) else wait() end
 			return false
 		end,
 		close = function()

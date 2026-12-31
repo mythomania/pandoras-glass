@@ -176,7 +176,7 @@ return function(opts)
 	local start_locked = locked({ start_process = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random_bytes = random, notes = notes, now_ms = now_ms, log = log }), schedule = turns.wake, now_ms = now_ms, log = log })
 	local picture = pictures.create_image_reader({ files = disk, memory = memory, root = opts.root, event_loop = socket, start_process = start_locked, now_ms = now_ms, vector_image_renderer = drawings({ fonts = { family_face = all_fonts.family_face, preferred_face = all_fonts.preferred_face, list = function(faces, more) return all_fonts.list(faces, more) end }, schedule = turns.wake, now_ms = now_ms }), embedded_image_extractor = flattened_reading.create_flattened_image_reader({ now_ms = now_ms, schedule = turns.wake, now_unix_seconds = unix_time, memory = memory }) })
 	local sqlite = opts.sqlite
-	local open_store = sqlite and keepers({ start = start, memory = memory, library = sqlite, schedule = turns.wake, files = disk, random_bytes = random, now_unix_seconds = unix_time, now_ms = now_ms, log = log })
+	local open_store = sqlite and keepers({ start_worker_process = start, memory = memory, library = sqlite, schedule = turns.wake, files = disk, random_bytes = random, now_unix_seconds = unix_time, now_ms = now_ms, log = log })
 		or function() return nil, "this app was started without SQLite" end
 	local index = indexes({ maintenance_script_path = opts.index_keeping, start_worker_process = start, schedule = turns.wake, now_ms = now_ms, log = log })
 

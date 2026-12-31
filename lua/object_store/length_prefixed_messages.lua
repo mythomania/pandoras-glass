@@ -2,7 +2,7 @@
 --
 -- The messages between a program and the worker process of a store (object_store.store_worker) start with a letter:
 --   To the worker: "t": there may be work. "s": sync everything that was written so far to the disk. "c<name>\0<path>": store a content,
---     see create_store_step_function in object_store.blob_files; "\0<path>" can be missing.
+--     see create_store_step_function in object_store.content_files; "\0<path>" can be missing.
 --   From the worker: "s": synced. "t": a field is now sorted. "c<hash><size>": the content was stored. "x<error message>": it couldn't be
 --     stored. "e<error message>": the worker ends. Responses to "s" come in the order of the requests, and so do those to "c".
 local M = {}

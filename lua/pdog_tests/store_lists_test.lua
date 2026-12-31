@@ -387,7 +387,7 @@ function T.a_list_is_sorted_though_another_process_wrote_when_it_was_asked_for()
 		with_file(function(path)
 			local given, is_there = options(path), true
 			if is_helped then
-				given.helper = { tidy = function() end, settle = function() end, is_there = function() return is_there end, close = function() end }
+				given.store_worker = { notify_pending_work = function() end, sync = function() end, is_running = function() return is_there end, close = function() end }
 			end
 			local keeper, second = assert(stores.open(given)), open(path)
 			local other = assert(require("object_store.sqlite_database").open_database(support.sqlite, path))

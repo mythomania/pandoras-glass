@@ -13,7 +13,7 @@ local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 library.install()
 local sys = dofile(root .. "/lua/linux.lua")({ root = root, libraries = { "sqlite" }, only_c = true })
 local stores = library.require("object_store.store")
-local contents = library.require("object_store.blob_files")
+local contents = library.require("object_store.content_files")
 local rows = library.require("object_store.sqlite_database")
 local files = library.require("linux.files")(sys.c, sys.memory)
 ffi.cdef([[
@@ -33,8 +33,8 @@ local function random(count)
 	return bytes
 end
 local function open(path, rows_library, files_used)
-	return stores.open({ contents = contents.open({ files = files_used or files, memory = sys.memory, directory = path .. "-contents", random_bytes = random, clock = os.time }),
-		 library = rows_library or sys.libraries.sqlite, memory = sys.memory, path = path, random_bytes = random, clock = os.time, now_ms = now,
+	return stores.open({ content_files = contents.open_content_files({ files = files_used or files, memory = sys.memory, directory = path .. "-contents", random_bytes = random, now_unix_seconds = os.time }),
+		 library = rows_library or sys.libraries.sqlite, memory = sys.memory, path = path, random_bytes = random, now_unix_seconds = os.time, now_ms = now,
 		log = function(message) io.stderr:write(message, "\n") end })
 end
 
