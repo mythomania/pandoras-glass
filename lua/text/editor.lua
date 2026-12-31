@@ -27,6 +27,7 @@ local edits = require("text.edit")
 local foldings = require("text.folding")
 local assisted_texts = require("writing.assisted_text")
 local line_edits = require("text.line_edits")
+local input_methods = require("input.input_method")
 local layouts = require("text.layout")
 local virtualized_layouts = require("text.virtualized_layout")
 local regular_expressions = require("text.regular_expression")
@@ -53,11 +54,8 @@ local MAX_SURROUNDING_BYTES = 4000
 --: DisplayedText = { get_line_at_y = Method({ Number }, { layouts.Line }), get_line_at = Method({ Number, Optional(String) }, { layouts.Line }), get_line_direction = Method({ layouts.Line }, { String }), get_caret_rectangle = Method({ Number, Optional(String), Optional(Number) }, { Number, Number, Number, Number }), find_caret_position = Method({ Number, Number }, { Number, String }), find_caret_position_in_line = Method({ layouts.Line, Number }, { Number, String }), get_line_relative_to = Method({ Number, String, Number }, { Optional(layouts.Line) }), list_selection_rectangles = Method({ Number, Number, Optional(Number), Optional(Number) }, { List(layouts.LineRectangle) }), find_next_grapheme_offset = Method({ Number, Number }, { Number }), find_visually_adjacent_position = Method({ Number, String, Number }, { Number, String }), find_word_boundary = Method({ Number, Number, String }, { Number }), get_line_bounds = Method({ Number, String }, { Number, String, Number, String }), get_word_range = Method({ Number }, { Number, Number }), get_paragraph_content_range = Method({ Number }, { Number, Number }), replace_text_range = Method({ Number, Number, String }, {}), set_width = Method({ Optional(Number), Optional(Number) }, {}) }
 
 -- Text that an input method is composing. cursor_byte: In this text. nil hides the caret.
---: PreeditSegment = { start_byte = Number, end_byte = Number, style = String }
+--: local PreeditSegment = input_methods.PreeditSegment
 --: Preedit = { text = String, cursor_byte = Optional(Number), segments = List(PreeditSegment) }
---: InputMethodPreedit = { text = String, cursor_begin = Optional(Number), segments = Optional(List(PreeditSegment)) }
---: SurroundingDeletion = { before_length = Number, after_length = Number }
---: InputMethodUpdate = { preedit = Optional(InputMethodPreedit), commit = Optional(String), delete = Optional(SurroundingDeletion) }
 
 -- A selection in the base of a comparison. text_selections, comparison_revision: Those at the time it was made. The selection ends when
 -- they change.
@@ -1585,21 +1583,21 @@ end
 
 -- Applies an event of an input method.
 function TextEditor:handle_input_method_update(update)
-	--: is(update, InputMethodUpdate)
+	--: is(update, input_methods.InputMethodUpdate)
 	--: returns()
 	if not self.edited_text.can_change then return end
 	self:drop_preedit()
-	local deletion, new_preedit = update.delete, update.preedit
+	local deletion, new_preedit = update.surrounding_deletion, update.preedit
 	if deletion then
 		local selection_start, selection_end = self.edited_text:selection()
-		local start_byte = get_code_point_boundary_before(self.edited_text.content, selection_start - deletion.before_length)
-		local end_byte = get_code_point_boundary_after(self.edited_text.content, selection_end + deletion.after_length)
+		local start_byte = get_code_point_boundary_before(self.edited_text.content, selection_start - deletion.before_length_bytes)
+		local end_byte = get_code_point_boundary_after(self.edited_text.content, selection_end + deletion.after_length_bytes)
 		if start_byte < selection_start or end_byte > selection_end then
 			local byte_count_change = start_byte - selection_start
 			self.edited_text:replace(start_byte, end_byte, self.edited_text:get_text_range(selection_start, selection_end), "ime", self.edited_text.anchor + byte_count_change, self.edited_text.caret + byte_count_change)
 		end
 	end
-	if update.commit and update.commit ~= "" then self.edited_text:compose(update.commit) end
+	if update.committed_text and update.committed_text ~= "" then self.edited_text:compose(update.committed_text) end
 	if new_preedit and new_preedit.text ~= "" then
 		self.edited_text:compose("")
 		-- Returns the preedit up to this offset, as it is displayed.
@@ -1612,7 +1610,7 @@ function TextEditor:handle_input_method_update(update)
 		for i, preedit_segment in ipairs(new_preedit.segments or {}) do
 			segments[i] = { start_byte = #get_displayed_prefix(preedit_segment.start_byte), end_byte = #get_displayed_prefix(preedit_segment.end_byte), style = preedit_segment.style }
 		end
-		local displayed_preedit, cursor = get_displayed_prefix(#new_preedit.text), new_preedit.cursor_begin
+		local displayed_preedit, cursor = get_displayed_prefix(#new_preedit.text), new_preedit.cursor_start_byte
 		self.preedit = { text = displayed_preedit, cursor_byte = cursor and #get_displayed_prefix(cursor), segments = segments }
 		self.displayed_text:replace_text_range(self.edited_text.caret, self.edited_text.caret, displayed_preedit)
 	end

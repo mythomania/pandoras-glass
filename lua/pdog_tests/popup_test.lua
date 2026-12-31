@@ -320,8 +320,8 @@ end
 function T.an_input_method_of_its_own()
 	local states = {}
 	local comp, win = shown(nil, { input_method = function()
-		return { focus = function() end, close = function() end, deadline = function() end, tick = function() end,
-			set_state = function(_, state) states[#states + 1] = state or false end }
+		return { set_window_focused = function() end, close = function() end, get_answer_deadline_ms = function() end, expire_unanswered_keys = function() end,
+			set_text_input_state = function(_, state) states[#states + 1] = state or false end }
 	end })
 	local popup = win:open_popup(below({ has_grab = true }))
 	win:poll(-1)

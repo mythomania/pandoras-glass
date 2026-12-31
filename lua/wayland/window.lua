@@ -17,7 +17,7 @@
 --       desktop: for other desktops that provide window positions (wayland.window_positions); or nil
 --       attaches() -> whether what is beside a window is to be a part of it where the desktop allows that, and no popup (wayland.popup's
 --       set_surroundings)
---       input_method(callbacks) -> an input method (input.input_method)
+--       input_method(callbacks) -> an input method (input.dbus_input_method)
 --         for a compositor without text-input-v3
 --       app_id: the program's id, which also names the shared memory in /proc/<pid>/fd
 --     opts: window.window's Options. xdg-shell doesn't support "floats", but tiling
@@ -30,7 +30,8 @@ local cursor = require("wayland.cursor")
 local hyprland = require("wayland.hyprland_ipc")
 local cursor_theme = require("wayland.cursor_theme")
 local descriptors = require("linux.descriptors")
-local input_methods = require("input.input_method")
+local input_methods = require("input.dbus_input_method")
+local input_method_types = require("input.input_method")
 local keyboards = require("input.keyboard")
 local layers = require("wayland.layer")
 local libc = require("c.libc")
@@ -52,7 +53,6 @@ local touches = require("wayland.touch")
 local windows = require("window.window")
 local window_popups = require("window.popup")
 local window_selections = require("window.data_exchange")
-local window_text_input = require("window.text_input")
 local wire = require("wayland.wire_format")
 
 local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
@@ -70,15 +70,13 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: local Surface = surfaces.Surface
 --: local Field = windows.FocusedTextField
 -- In logical pixels from the window's top left corner; scale: device pixels per logical pixel.
---: LogicalField = { text = String, cursor_byte = Number, anchor_byte = Number, caret_rect = lists.LogicalRect, scale = Number, multiline = Optional(Boolean), purpose = Optional(windows.TextFieldPurpose) }
---: extends(LogicalField, window_text_input.TextInputState)
---: extends(LogicalField, input_methods.Field)
---: local Update = input_methods.Update
+--: local LogicalField = input_methods.ScaledTextInputState
+--: local Update = input_method_types.InputMethodUpdate
 --: local Offered = window_selections.DataSource
 --: local Given = window_selections.DataOffer
---: local Callbacks = input_methods.Callbacks
---: local Keyboard = keyboards.Kb
---: local InputMethod = input_methods.IM
+--: local Callbacks = input_methods.InputMethodCallbacks
+--: local Keyboard = keyboards.Keyboard
+--: local InputMethod = input_methods.InputMethodClient
 
 --: System = { app_id = String, hyprland = Optional(hyprland.Hyprland), desktop = Optional(placing.Desktop), attaches = Function({}, { Boolean }), reads_tags = Optional(Function({}, { Boolean })), conn = Connection, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), glyphs = images.GlyphImages, card = Optional(cards.Card), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
 --: local Options = windows.WindowOptions
@@ -1229,8 +1227,7 @@ end
 function Window:get_pressed_modifiers()
 	--: returns(window_selections.PressedModifiers)
 	if not self.kb then return { shift = false, ctrl = false, alt = false, super = false } end
-	local shift, ctrl, alt, super = self.kb:modifiers()
-	return { shift = shift, ctrl = ctrl, alt = alt, super = super }
+	return self.kb:get_active_modifiers()
 end
 
 -- Devices can be added and removed. A wl_pointer, wl_keyboard or wl_touch is released when the
@@ -1432,7 +1429,7 @@ local function set_modifiers(kb, mods)
 	--: is(kb, Keyboard)
 	--: is(mods, Modifiers)
 	--: returns()
-	kb:set_state(mods.depressed, mods.latched, mods.locked, mods.group)
+	kb:set_modifiers_and_layout(mods.depressed, mods.latched, mods.locked, mods.group)
 end
 
 -- The keys that only change others, by keysym (left and right), as a "modifier_or_dead_key" event names them.
@@ -1465,7 +1462,7 @@ function Window:keyboard_event(opcode, m, fd)
 		local time, code, pressed = read_u32(m, 4), read_u32(m, 8) + 8, read_u32(m, 12) == 1
 		if pressed then
 			self:route_key(code, time, true, false)
-			if self.kb and self.kb:key_repeats(code) and self.repeat_rate > 0 then
+			if self.kb and self.kb:can_key_repeat(code) and self.repeat_rate > 0 then
 				local now = self.system.now_ms()
 				self.held = { code = code, at = now + self.repeat_delay, ahead = time - now }
 			end
@@ -1498,7 +1495,7 @@ function Window:keyboard_focus(focused)
 	self.focused = focused
 	if not focused then self.popups.is_carried = false end
 	self:may_have_moved()
-	if self.im then self.im:focus(focused) end
+	if self.im then self.im:set_window_focused(focused) end
 	push(self.queue, { discriminator = "focus", is_window_focused = focused })
 end
 
@@ -1535,30 +1532,30 @@ function Window:route_key(code, time, pressed, is_repeat)
 		end
 		local now = self.mods
 		if mods ~= now and mods then set_modifiers(kb, mods) end
-		local e = kb:press(code)
+		local e = kb:process_key_press(code)
 		if mods ~= now and now then set_modifiers(kb, now) end
 		if e then
 			if not is_repeat then self.down[code] = e.key or "" end
 			self:push_key(e, time, is_repeat, kernel_number)
 		elseif not is_repeat then
-			local name = MODIFIERS[kb:keysym(code)] or ""
+			local name = MODIFIERS[kb:get_keysym(code)] or ""
 			self.down[code] = name
 			push(self.queue, { discriminator = "modifier_or_dead_key", key = name, time_ms = time, kernel_number = kernel_number })
 		end
 	end
 	local im = self.im
 	if im then
-		local key = { keysym = kb:keysym(code), keycode = code, state = kb:mods_mask(), release = not pressed,
-			time = time, ["repeat"] = is_repeat }
-		--: is(key, input_methods.Key)
-		im:key(key, deliver)
+		local key = { keysym = kb:get_keysym(code), keycode = code, real_modifier_mask = kb:get_real_modifier_mask(), is_release = not pressed,
+			time_ms = time, is_repeat = is_repeat }
+		--: is(key, input_methods.InputMethodKeyEvent)
+		im:process_key_event(key, deliver)
 	else
 		deliver()
 	end
 end
 
 function Window:push_key(e, time, is_repeat, kernel_number)
-	--: is(e, keyboards.Event); is(kernel_number, Optional(Number))
+	--: is(e, keyboards.InterpretedKeyPress); is(kernel_number, Optional(Number))
 	--: returns()
 	push(self.queue, { discriminator = "key", key = e.key, text = e.text, time_ms = time, shift = e.shift, ctrl = e.ctrl, alt = e.alt,
 		is_super_pressed = e.super, ["repeat"] = is_repeat or nil, kernel_number = kernel_number })
@@ -1597,19 +1594,19 @@ function Window:set_focused_text_field(state)
 	local im = self.im
 	if logical and not im then
 		local callbacks = {
-			on_ime = function(e)
+			on_update = function(e)
 				--: is(e, Update)
-				push(self.queue, { discriminator = "ime", preedit = e.preedit, commit = e.commit, delete = e.delete })
+				push(self.queue, { discriminator = "ime", preedit = e.preedit, committed_text = e.committed_text, surrounding_deletion = e.surrounding_deletion })
 			end,
-			on_forward = function(keysym, mods, release)
-				local e = not release and self.kb and self.kb:keysym_event(keysym, mods)
+			on_key_forwarded = function(keysym, mods, release)
+				local e = not release and self.kb and self.kb:interpret_keysym(keysym, mods)
 				if e then self:push_key(e, self.key_time, false, nil) end
 			end,
 		}
 		--: is(callbacks, Callbacks)
 		im = self.system.input_method(callbacks)
 		self.im = im
-		im:focus(self.focused or false)
+		im:set_window_focused(self.focused or false)
 	end
 	self:tell_input_method()
 end
@@ -1626,9 +1623,9 @@ function Window:tell_input_method()
 		local there = { text = field.text, cursor_byte = field.cursor_byte, anchor_byte = field.anchor_byte, multiline = field.multiline,
 			purpose = field.purpose, scale = field.scale, caret_rect = { x = r.x - x, y = r.y - y, width = r.width, height = r.height } }
 		--: is(there, LogicalField)
-		im:set_state(there)
+		im:set_text_input_state(there)
 	else
-		im:set_state(field)
+		im:set_text_input_state(field)
 	end
 end
 
@@ -1709,7 +1706,7 @@ end
 -- timeout, or nil.
 function Window:get_next_poll_deadline_ms()
 	local at = self.held and self.held.at
-	local im = self.im and self.im:deadline()
+	local im = self.im and self.im:get_answer_deadline_ms()
 	if self.through then at = math.min(at or self.through_at, self.through_at) end
 	local place_at = self.place_at
 	if place_at then at = math.min(at or place_at, place_at) end
@@ -1726,7 +1723,7 @@ function Window:run_timers()
 	local now = self.system.now_ms()
 	self.popups:run(now)
 	self:run_repeat(now)
-	if self.im then self.im:tick(now) end
+	if self.im then self.im:expire_unanswered_keys(now) end
 	local place_at = self.place_at
 	if place_at and now >= place_at then self:look_at_place(nobody) end
 	local around_at = self.around_at

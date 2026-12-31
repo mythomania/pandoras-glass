@@ -841,7 +841,7 @@ M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color =
 -- Each has two actions that turn it on and off: its id with "_key", and with "no_" before that.
 M.default_global_shortcuts = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false }, shelf = { key = "s", shift = false, ctrl = true, alt = true, super = false },
 	hide_all_windows = { key = "h", shift = false, ctrl = true, alt = true, super = false } }
---: is(M.default_global_shortcuts, Map(String, global_keys.Preferred))
+--: is(M.default_global_shortcuts, Map(String, global_keys.ShortcutTrigger))
 -- The menu of the tray icon, in groups: actions that need no window, and "find".
 M.tray = { { "find", "shelf", "capture_screen", "hide_all_windows" }, { "hide_tray_icon", "quit" } }
 --: is(M.tray, List(List(String)))

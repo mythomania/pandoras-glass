@@ -19,9 +19,9 @@ local u32, read_u32, read_i32, read_string = wire.u32, wire.read_u32, wire.read_
 --: Connection = { new_id = Method({ Optional(Function({ Number, String }, {})), Optional(Map(Number, Boolean)) }, { Number }), adopt = Method({ Number, Function({ Number, String }, {}) }, {}), send = Method({ Number, Number, Optional(String), Optional(List(libc.Descriptor)) }, {}), global = Method({ String }, { Optional(wire.Global) }), bind = Method({ wire.Global, Number, Optional(Function({ Number, String }, {})) }, { Number, Number }) }
 --: local State = text_input.TextInputState
 
---: local Preedit = input_methods.Preedit
---: local Deletion = input_methods.Deletion
---: local Segment = input_methods.Segment
+--: local Preedit = input_methods.InputMethodPreedit
+--: local Deletion = input_methods.SurroundingDeletion
+--: local Segment = input_methods.PreeditSegment
 --: local Event = text_input.InputMethodEvent
 
 -- The last state that was sent to the compositor.
@@ -64,7 +64,7 @@ end
 
 local function no_event()
 	--: returns(Event)
-	return { discriminator = "ime", preedit = nil, commit = nil, delete = nil }
+	return { discriminator = "ime", preedit = nil, committed_text = nil, surrounding_deletion = nil }
 end
 
 local function nothing_sent()
@@ -95,22 +95,22 @@ function TextInput:event(opcode, payload)
 		local b, e = read_i32(payload, o), read_i32(payload, o + 4)
 		-- A cursor range marks the part being converted, which is highlighted
 		-- (text-input-v3, preedit_string).
-		local segments = b >= 0 and e >= 0 and b ~= e and { { start = math.min(b, e), finish = math.max(b, e),
+		local segments = b >= 0 and e >= 0 and b ~= e and { { start_byte = math.min(b, e), end_byte = math.max(b, e),
 			style = "highlight" } } or nil
 		--: is(segments, Optional(List(Segment)))
-		pending.preedit = text ~= "" and { text = text, cursor_begin = b >= 0 and b or nil,
-			cursor_end = e >= 0 and e or nil, segments = segments } or nil
+		pending.preedit = text ~= "" and { text = text, cursor_start_byte = b >= 0 and b or nil,
+			cursor_end_byte = e >= 0 and e or nil, segments = segments } or nil
 	elseif opcode == 3 then
 		local text = read_string(payload, 0)
-		pending.commit = text ~= "" and text or nil
+		pending.committed_text = text ~= "" and text or nil
 	elseif opcode == 4 then
-		pending.delete = { before_length_bytes = read_u32(payload, 0), after_length_bytes = read_u32(payload, 4) }
+		pending.surrounding_deletion = { before_length_bytes = read_u32(payload, 0), after_length_bytes = read_u32(payload, 4) }
 	elseif opcode == 5 then -- done
 		self.pending = no_event()
 		local preedit, shown = pending.preedit, self.preedit
 		local same = preedit == shown or preedit and shown and preedit.text == shown.text
-			and preedit.cursor_begin == shown.cursor_begin and preedit.cursor_end == shown.cursor_end
-		if self.state and not (same and not pending.commit and not pending.delete) then
+			and preedit.cursor_start_byte == shown.cursor_start_byte and preedit.cursor_end_byte == shown.cursor_end_byte
+		if self.state and not (same and not pending.committed_text and not pending.surrounding_deletion) then
 			self.preedit = preedit
 			self.since_ime = true
 			self.emit(pending)

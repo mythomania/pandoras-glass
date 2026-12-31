@@ -19,7 +19,6 @@ local popups = require("window.popup")
 local regions = require("draw.region")
 local display_lists = require("draw.display_list")
 local data_exchange = require("window.data_exchange")
-local text_input = require("window.text_input")
 local page_description = require("ui.page_description")
 local element_tree = require("ui.element_tree")
 local text_field_renderer = require("ui.text_field_renderer")
@@ -187,21 +186,6 @@ local function create_drag_picture(display_list, x, y, width, height)
 	local scaled_list = display_lists.new()
 	scaled_list:group(display_list, { clip_rect = { x = x, y = y, width = width, height = height }, transform = { a = scale, b = 0, c = 0, d = scale, e = -x * scale, f = -y * scale } })
 	return { width = ceil(width * scale), height = ceil(height * scale), display_list = scaled_list }
-end
-
--- Converts the uncommitted text of an input method from window.window to the format of the editor.
-local function preedit_from_event(input_event)
-	--: is(input_event, text_input.InputMethodEvent)
-	--: returns(text_editors.InputMethodUpdate)
-	local composed, deleted, clauses = input_event.preedit, input_event.delete, {}
-	--: is(clauses, List(text_editors.PreeditSegment))
-	for _, segment in ipairs(composed and composed.segments or {}) do
-		clauses[#clauses + 1] = { start_byte = segment.start, end_byte = segment.finish, style = segment.style }
-	end
-	local update = { commit = input_event.commit, delete = deleted and { before_length = deleted.before_length_bytes, after_length = deleted.after_length_bytes },
-		preedit = composed and { text = composed.text, cursor_begin = composed.cursor_begin, segments = clauses } }
-	--: is(update, text_editors.InputMethodUpdate)
-	return update
 end
 
 -- Returns the state of a text field in the format in which window.window passes it to input methods.
@@ -628,7 +612,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 		elseif event.discriminator == "ime" then
 			local field = input:get_focused_text_field()
 			if field then
-				text_field_renderer.get_editor(field):handle_input_method_update(preedit_from_event(event))
+				text_field_renderer.get_editor(field):handle_input_method_update(event)
 				field:record_change()
 			end
 		else

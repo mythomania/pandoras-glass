@@ -1,10 +1,10 @@
 -- Keyboard input's files and input methods over D-Bus.
 local compose = require("input.compose")
 local compose_files = require("input.compose_files")
-local dbus = require("input.dbus")
-local value = require("input.dbus_value")
+local dbus = require("dbus.polled_connection")
+local value = require("dbus.variant_values")
 local ibus_address = require("input.ibus_address")
-local input_method = require("input.input_method")
+local input_method = require("input.dbus_input_method")
 local keysyms = require("input.keysyms")
 local support = ...
 
@@ -14,9 +14,9 @@ local number, text, flag, items, variant = value.number, value.text, value.flag,
 local T = {}
 
 local function feed(table_, ...)
-	local s = compose.state(table_)
+	local s = compose.create_state(table_)
 	local status, text
-	for _, name in ipairs({ ... }) do status, text = s:feed(assert(keysyms.from_name(name), name)) end
+	for _, name in ipairs({ ... }) do status, text = s:feed(assert(keysyms.keysym_from_name(name), name)) end
 	return status, text
 end
 
@@ -24,13 +24,13 @@ end
 -- libX11's in data/.
 local function load(files, vars, locale)
 	local copy = support.root .. "/data/x11-locale"
-	return compose_files({
-		getenv = function(name) return vars[name] end, locale = locale, copy = copy, decompress = support.zlib.decompress,
+	return compose_files.load_compose_table({
+		getenv = function(name) return vars[name] end, locale = locale, bundled_folder = copy, decompress = support.zlib.decompress,
 		read_file = function(p)
 			if p:sub(1, #copy) == copy then return (support.files.read_file(p)) end
 			return files[p]
 		end,
-	}).load()
+	})
 end
 
 function T.the_locales_compose_file_from_the_copy()
@@ -101,11 +101,11 @@ function T.a_bus_that_refuses_or_is_silent()
 	eq(bus.connect("tcp:host=x", 100), nil)
 end
 
--- A bus connection of input.dbus' shape whose calls answer(member, args)
+-- A bus connection of dbus.polled_connection's shape whose calls answer(member, args)
 -- answers, or nothing does while it returns nil.
 local function fake_bus(answer)
 	local bus = { calls = {}, signals = {} }
-	function bus:call(_, _, _, member, _, args, on_reply)
+	function bus:call_method(_, _, _, member, _, args, on_reply)
 		self.calls[#self.calls + 1] = { member = member, args = args, reply = on_reply }
 		local body = answer(member, args)
 		if on_reply and body then on_reply(body) end
@@ -115,13 +115,13 @@ local function fake_bus(answer)
 			if self.calls[i].member == member then return self.calls[i] end
 		end
 	end
-	function bus:subscribe(match, fn)
+	function bus:subscribe_to_signal(match, fn)
 		self.signals[match.member] = fn
 		return function() self.signals[match.member] = nil end
 	end
-	function bus:watch(handler) self.handler = handler end
-	function bus.pump() end
-	function bus:close() self.dead = "closed" end
+	function bus:set_readable_callback(handler) self.handler = handler end
+	function bus.read_and_dispatch() end
+	function bus:close() self.disconnect_reason = "closed" end
 	return bus
 end
 
@@ -129,18 +129,18 @@ local STATE = { text = "né", cursor_byte = 3, anchor_byte = 3, scale = 1.5, car
 
 local function open(session, ibus)
 	local got = { events = {}, forwarded = {}, now = 0 }
-	local im = input_method.new({ program = "org.example.Test", now_ms = function() return got.now end,
-		session_bus = function() return session end, ibus = function() return ibus end },
-		{ on_ime = function(e) table.insert(got.events, e) end, on_forward = function(...) table.insert(got.forwarded, { ... }) end })
-	im:focus(true)
-	im:set_state(STATE)
+	local im = input_method.create_client({ program_name = "org.example.Test", now_ms = function() return got.now end,
+		connect_session_bus = function() return session end, connect_ibus = function() return ibus end },
+		{ on_update = function(e) table.insert(got.events, e) end, on_key_forwarded = function(...) table.insert(got.forwarded, { ... }) end })
+	im:set_window_focused(true)
+	im:set_text_input_state(STATE)
 	return im, got
 end
 
 function T.fcitx()
 	local bus = fake_bus(function(member)
-		if member == "GetNameOwner" then return { ok = true, body = { text(":1.5") } } end
-		if member == "CreateInputContext" then return { ok = true, body = { text("/ic") } } end
+		if member == "GetNameOwner" then return { is_success = true, body = { text(":1.5") } } end
+		if member == "CreateInputContext" then return { is_success = true, body = { text("/ic") } } end
 	end)
 	local im, got = open(bus)
 	eq(bus:last("CreateInputContext").args[1].items[1].items[2].text, "org.example.Test")
@@ -154,34 +154,34 @@ function T.fcitx()
 	eq(#got.events, 0) bus.handler()
 	eq(#got.events, 1)
 	local e = got.events[1]
-	eq(e.commit, "日") eq(e.preedit.text, "本x") eq(e.preedit.cursor_begin, 3)
-	eq(e.preedit.segments[1].style, "highlight") eq(e.preedit.segments[1].finish, 3)
+	eq(e.committed_text, "日") eq(e.preedit.text, "本x") eq(e.preedit.cursor_start_byte, 3)
+	eq(e.preedit.segments[1].style, "highlight") eq(e.preedit.segments[1].end_byte, 3)
 	bus.signals.DeleteSurroundingText({ number(-1), number(1) }) bus.handler()
-	eq(got.events[2].delete.before_length_bytes, 2, "in bytes") eq(got.events[2].delete.after_length_bytes, 0)
+	eq(got.events[2].surrounding_deletion.before_length_bytes, 2, "in bytes") eq(got.events[2].surrounding_deletion.after_length_bytes, 0)
 	-- Keys wait for the answer, in order.
 	local typed = {}
-	im:key({ keysym = 0x61, keycode = 38, state = 0, release = false, time = 0, ["repeat"] = false }, function() typed[#typed + 1] = "a" end)
-	im:key({ keysym = 0x62, keycode = 56, state = 0, release = false, time = 0, ["repeat"] = false }, function() typed[#typed + 1] = "b" end)
-	bus.calls[#bus.calls].reply({ ok = true, body = { flag(false) } })
-	eq(#typed, 0) bus.calls[#bus.calls - 1].reply({ ok = true, body = { flag(true) } })
+	im:process_key_event({ keysym = 0x61, keycode = 38, real_modifier_mask = 0, is_release = false, time_ms = 0, is_repeat = false }, function() typed[#typed + 1] = "a" end)
+	im:process_key_event({ keysym = 0x62, keycode = 56, real_modifier_mask = 0, is_release = false, time_ms = 0, is_repeat = false }, function() typed[#typed + 1] = "b" end)
+	bus.calls[#bus.calls].reply({ is_success = true, body = { flag(false) } })
+	eq(#typed, 0) bus.calls[#bus.calls - 1].reply({ is_success = true, body = { flag(true) } })
 	eq(table.concat(typed), "b", "a was handled")
 	-- An input method that hangs doesn't take the typing with it.
-	im:key({ keysym = 0x63, keycode = 54, state = 0, release = false, time = 0, ["repeat"] = false }, function() typed[#typed + 1] = "c" end)
-	got.now = im:deadline()
-	im:tick(got.now)
+	im:process_key_event({ keysym = 0x63, keycode = 54, real_modifier_mask = 0, is_release = false, time_ms = 0, is_repeat = false }, function() typed[#typed + 1] = "c" end)
+	got.now = im:get_answer_deadline_ms()
+	im:expire_unanswered_keys(got.now)
 	eq(table.concat(typed), "bc")
 end
 
 function T.ibus()
 	local bus = fake_bus(function(member)
-		if member == "CreateInputContext" then return { ok = true, body = { text("/ic") } } end
-		if member == "GetNameOwner" then return { ok = true, body = { text(":1.1") } } end
+		if member == "CreateInputContext" then return { is_success = true, body = { text("/ic") } } end
+		if member == "GetNameOwner" then return { is_success = true, body = { text(":1.1") } } end
 	end)
 	local im, got = open(nil, bus)
 	eq(bus:last("CreateInputContext").args[1].text, "org.example.Test")
 	bus.signals.CommitText({ variant("(sa{sv}sv)", items({ text("IBusText"), items({}), text("é"), variant("s", text("")) })) })
 	bus.handler()
-	eq(got.events[1].commit, "é")
+	eq(got.events[1].committed_text, "é")
 	assert(bus:last("SetCursorLocationRelative"))
 	bus.signals.ForwardKeyEvent({ number(0x61), number(30), number(2 ^ 30 + 4) })
 	eq(got.forwarded[1][1], 0x61) eq(got.forwarded[1][2], 4) eq(got.forwarded[1][3], true)
@@ -190,7 +190,7 @@ function T.ibus()
 	eq(#got.forwarded, 1)
 	-- Without a session bus too, IBus' connection is closed.
 	im:close()
-	eq(bus.dead, "closed")
+	eq(bus.disconnect_reason, "closed")
 end
 
 -- A bus that answers Hello, then whatever is put in received.
@@ -223,16 +223,16 @@ function T.values_from_the_bus()
 	local received = { signal("xnas", ("\255"):rep(8) .. "\254\255\0\0" .. "\6\0\0\0\1\0\0\0a\0") }
 	local conn = served(received)
 	local got = {}
-	local stop = conn:subscribe({ interface = "a.b", member = "S" }, function(body) got[#got + 1] = body end)
-	conn:pump(0)
+	local stop = conn:subscribe_to_signal({ interface = "a.b", member = "S" }, function(body) got[#got + 1] = body end)
+	conn:read_and_dispatch(0)
 	eq(got[1][1].number, -1) eq(got[1][2].number, -2) eq(got[1][3].items[1].text, "a")
 	-- One that ends too early and an array of nothing are passed over.
 	received[1] = signal("s", "\9\0\0\0a\0") .. signal("a()", "\8\0\0\0\0\0\0\0" .. ("\0"):rep(8)) .. signal("y", "\7")
-	conn:pump(0)
-	eq(#got, 2) eq(got[2][1].number, 7) eq(conn.dead, nil)
+	conn:read_and_dispatch(0)
+	eq(#got, 2) eq(got[2][1].number, 7) eq(conn.disconnect_reason, nil)
 	stop()
 	received[1] = signal("y", "\8")
-	conn:pump(0)
+	conn:read_and_dispatch(0)
 	eq(#got, 2)
 end
 

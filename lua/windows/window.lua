@@ -5,7 +5,7 @@
 local bit = require("bit")
 local desks = require("windows.window_events")
 local input_methods = require("input.input_method")
-local keysyms = require("input.keysyms")
+local utf8 = require("unicode.utf8")
 local panes = require("windows.native_window")
 local passings = require("windows.data_exchange")
 local placed = require("window.saved_position")
@@ -711,7 +711,7 @@ function Window:key(event)
 	--: is(event, Heard)
 	--: returns()
 	local code, base = event.numbers[1] or 0, event.numbers[2] or 0
-	local key, text = NAMES[code] or base > 0 and keysyms.utf8(base):lower() or nil, event.text ~= "" and event.text or nil
+	local key, text = NAMES[code] or base > 0 and utf8.encode_code_point(base):lower() or nil, event.text ~= "" and event.text or nil
 	if not key and not text then return end
 	push(self.queue, { discriminator = "key", key = key, text = text, time_ms = event.time, shift = event.shift, ctrl = event.ctrl, alt = event.alt, is_super_pressed = event.super,
 		["repeat"] = event.numbers[3] == 1 or nil })
@@ -725,23 +725,23 @@ function Window:composed(event)
 	if not self.field or done < 0 and open < 0 and not self.is_composing then return end
 	self.is_composing = open >= 0
 	local start, preedit = math.max(done, 0), nil
-	--: is(preedit, Optional(input_methods.Preedit))
+	--: is(preedit, Optional(input_methods.InputMethodPreedit))
 	if open >= 0 then
 		local segments = {}
-		--: is(segments, List(input_methods.Segment))
+		--: is(segments, List(input_methods.PreeditSegment))
 		local function part(first, last, style)
 			--: is(first, Number); is(last, Number); is(style, String)
 			--: returns()
-			if last > first then segments[#segments + 1] = { start = first, finish = last, style = style } end
+			if last > first then segments[#segments + 1] = { start_byte = first, end_byte = last, style = style } end
 		end
 		if to > from then
 			part(0, from, "underline")
 			part(from, to, "highlight")
 			part(to, open, "underline")
 		else part(0, open, "underline") end
-		preedit = { text = text:sub(start + 1), cursor_begin = caret >= 0 and caret or nil, cursor_end = caret >= 0 and caret or nil, segments = segments }
+		preedit = { text = text:sub(start + 1), cursor_start_byte = caret >= 0 and caret or nil, cursor_end_byte = caret >= 0 and caret or nil, segments = segments }
 	end
-	push(self.queue, { discriminator = "ime", preedit = preedit, commit = done > 0 and text:sub(1, done) or nil })
+	push(self.queue, { discriminator = "ime", preedit = preedit, committed_text = done > 0 and text:sub(1, done) or nil })
 end
 
 -- Whether it has the keyboard, once it's known whether another window of it got it.

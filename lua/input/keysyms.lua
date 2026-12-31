@@ -786,7 +786,7 @@ local unicode_case_runs = {
 -- xkb_utf32_to_keysym, xkb_keysym_to_upper/lower, xkb_keysym_is_lower,
 -- xkb_keysym_is_upper_or_title, xkb_keysym_is_keypad, xkb_keysym_is_modifier).
 -- Unicode keysyms' case comes from Unicode 18.0.0.
-local bit = require("bit")
+local utf8 = require("unicode.utf8")
 
 local function expand(runs)
 	local t = {}
@@ -799,13 +799,13 @@ local function expand(runs)
 end
 local legacy_case, unicode_case = expand(legacy_case_runs), expand(unicode_case_runs)
 
-local M = { names = names }
+local M = { keysyms_by_name = names }
 
 local UNICODE_OFFSET, UNICODE_MIN, UNICODE_MAX = 0x01000000, 0x01000100, 0x0110ffff
 local KEYSYM_MAX = 0x1fffffff
 local LEGACY_CASE_MAX = 0x13be
 
-function M.to_utf32(ks)
+function M.code_point_from_keysym(ks)
 	if (ks >= 0x20 and ks <= 0x7e) or (ks >= 0xa0 and ks <= 0xff) then return ks end
 	if ks >= 0x0100d800 and ks <= 0x0100dfff then return nil end
 	if ks >= UNICODE_OFFSET and ks <= UNICODE_MAX then return ks - UNICODE_OFFSET end
@@ -815,7 +815,7 @@ function M.to_utf32(ks)
 	return utf32[ks]
 end
 
-function M.from_utf32(cp)
+function M.keysym_from_code_point(cp)
 	if (cp >= 0x20 and cp <= 0x7e) or (cp >= 0xa0 and cp <= 0xff) then return cp end
 	if (cp >= 0x08 and cp <= 0x0b) or cp == 0x0d or cp == 0x1b then return 0xff00 + cp end
 	if cp == 0x7f then return 0xffff end
@@ -823,22 +823,11 @@ function M.from_utf32(cp)
 	return from_utf32[cp] or UNICODE_OFFSET + cp
 end
 
-local function utf8(cp)
-	if cp < 0x80 then return string.char(cp) end
-	if cp < 0x800 then return string.char(0xc0 + bit.rshift(cp, 6), 0x80 + bit.band(cp, 0x3f)) end
-	if cp < 0x10000 then
-		return string.char(0xe0 + bit.rshift(cp, 12), 0x80 + bit.band(bit.rshift(cp, 6), 0x3f), 0x80 + bit.band(cp, 0x3f))
-	end
-	return string.char(0xf0 + bit.rshift(cp, 18), 0x80 + bit.band(bit.rshift(cp, 12), 0x3f),
-		0x80 + bit.band(bit.rshift(cp, 6), 0x3f), 0x80 + bit.band(cp, 0x3f))
-end
-M.utf8 = utf8
-
 -- The UTF-8 text of a keysym, or nil when it has none.
-function M.to_utf8(ks)
-	local cp = M.to_utf32(ks)
+function M.text_from_keysym(ks)
+	local cp = M.code_point_from_keysym(ks)
 	if not cp or cp == 0 then return nil end
-	return utf8(cp)
+	return utf8.encode_code_point(cp)
 end
 
 local function hex(s)
@@ -849,7 +838,7 @@ end
 
 -- The keysym named name (a keysym name, "U<hex>" for a Unicode character
 -- or "0x<hex>" for a raw value), or nil.
-function M.from_name(name)
+function M.keysym_from_name(name)
 	--: is(name, String)
 	local v = names[name]
 	if v then return v end
@@ -858,14 +847,14 @@ function M.from_name(name)
 		v = hex(name:sub(2))
 		if not v then return nil end
 		if v > 0xff and v <= 0x10ffff then return UNICODE_OFFSET + v end
-		v = M.from_utf32(v)
+		v = M.keysym_from_code_point(v)
 		return v ~= 0 and v or nil
 	elseif name:sub(1, 2) == "0x" then
 		v = hex(name:sub(3))
 		if not v or v > KEYSYM_MAX then return nil end
 		return v
 	elseif name:sub(1, 5) == "XF86_" then
-		return M.from_name("XF86" .. name:sub(6))
+		return M.keysym_from_name("XF86" .. name:sub(6))
 	end
 	return nil
 end
@@ -887,26 +876,26 @@ local function rebase(ks, base)
 	return ks
 end
 
-function M.to_lower(ks)
+function M.convert_to_lowercase(ks)
 	local v, base = case_entry(ks)
 	if v == 0 then return ks end
 	local offset, has_lower = unpack_case(v)
 	return has_lower and rebase(ks + offset, base) or ks
 end
 
-function M.to_upper(ks)
+function M.convert_to_uppercase(ks)
 	local v, base = case_entry(ks)
 	if v == 0 then return ks end
 	local offset, _, has_upper = unpack_case(v)
 	return has_upper and rebase(ks - offset, base) or ks
 end
 
-function M.is_lower(ks)
+function M.is_lowercase(ks)
 	local _, has_lower, has_upper = unpack_case((case_entry(ks)))
 	return has_upper and not has_lower
 end
 
-function M.is_upper_or_title(ks)
+function M.is_uppercase_or_titlecase(ks)
 	local _, has_lower = unpack_case((case_entry(ks)))
 	return has_lower
 end

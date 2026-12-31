@@ -22,10 +22,13 @@ local compose = require("input.compose")
 -- The largest file that libX11 ships has less than 1 MB.
 local MAX_FILE_SIZE = 2 ^ 24
 
---: Options = { getenv = Function({ String }, { Optional(String) }), read_file = Function({ String }, { Optional(String) }), locale = String, decompress = Function({ String, Number }, { Optional(String) }), copy = String }
+--: ComposeFileOptions = { getenv = Function({ String }, { Optional(String) }), read_file = Function({ String }, { Optional(String) }), locale = String, decompress = Function({ String, Number }, { Optional(String) }), bundled_folder = String }
 
-return function(opts)
-	--: is(opts, Options)
+local M = {}
+
+function M.load_compose_table(opts)
+	--: is(opts, ComposeFileOptions)
+	--: returns(Optional(compose.ComposeTable), Optional(String))
 	local read_file = opts.read_file
 
 	local function getenv(name)
@@ -35,7 +38,7 @@ return function(opts)
 
 	local function directory_source(dir)
 		--: is(dir, String)
-		--: returns(compose.Source)
+		--: returns(compose.LocaleDataSource)
 		return { root = dir, read = function(name) return (read_file(dir .. "/" .. name)) end }
 	end
 
@@ -56,24 +59,22 @@ return function(opts)
 	end
 
 	local function copy_source()
-		--: returns(compose.Source)
+		--: returns(compose.LocaleDataSource)
 		local index = {}
-		for dir, n in (read_file(opts.copy .. "/index") or ""):gmatch("(%S+) (%d+)") do index[dir] = n end
+		for dir, n in (read_file(opts.bundled_folder .. "/index") or ""):gmatch("(%S+) (%d+)") do index[dir] = n end
 		return {
-			root = opts.copy,
+			root = opts.bundled_folder,
 			read = function(name)
 				local dir = name:match("^([^/]+)/Compose$")
 				local file = name
 				if dir then file = index[dir] end
-				local data = file and read_file(opts.copy .. "/" .. file .. ".gz")
+				local data = file and read_file(opts.bundled_folder .. "/" .. file .. ".gz")
 				return data and (opts.decompress(data, MAX_FILE_SIZE))
 			end,
 		}
 	end
 
-	local M = {}
-
-	function M.load()
+	do
 		local dir = system_directory()
 		local source = dir and directory_source(dir) or copy_source()
 		-- Through the source for a path under its root.
@@ -92,11 +93,11 @@ return function(opts)
 			files[#files + 1] = home .. "/.config/XCompose"
 		end
 		if home then files[#files + 1] = home .. "/.XCompose" end
-		files[#files + 1] = compose.locale_file(source, opts.locale)
+		files[#files + 1] = compose.find_locale_compose_file(source, opts.locale)
 		for _, file in ipairs(files) do
 			local text = read(file)
 			if text then
-				local t, err = compose.parse(text, { locale = opts.locale, source = source, home = home, read = read })
+				local t, err = compose.parse_compose_file(text, { locale = opts.locale, source = source, home = home, read = read })
 				if err then return nil, file .. ": " .. err end
 				return t
 			end
@@ -104,5 +105,6 @@ return function(opts)
 		return nil, "no Compose file for locale " .. opts.locale
 	end
 
-	return M
 end
+
+return M

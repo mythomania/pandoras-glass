@@ -4,7 +4,7 @@ local latin1 = require("window.latin1")
 local lists = require("draw.display_list")
 local raster = require("draw.raster")
 local support = ...
-local xkb = require("input.xkb")
+local xkb = require("input.xkb_keymap")
 local wire = require("wayland.wire_format")
 
 local compositor = support.compositor
@@ -350,17 +350,17 @@ xkb_keymap {
 
 function T.a_type_may_have_any_number_of_levels()
 	local many = KEYMAP:gsub("map%[Shift%] = 2", "map[Shift] = Level2000000000")
-	local km = assert(xkb.parse(many))
-	local a = km:lookup(38, 0, 0)
+	local km = assert(xkb.parse_keymap(many))
+	local a = km:find_keysyms(38, 0, 0)
 	eq(a[1], 0x61)
-	local syms, level = km:lookup(38, 1, 0)
+	local syms, level = km:find_keysyms(38, 1, 0)
 	eq(syms, nil) eq(level, 1999999999)
 end
 
 local function with_keyboard(opts)
 	local comp = compositor.new({ globals = { wl_seat = 8 } })
 	opts = opts or {}
-	opts.read_keymap = function(text) return keyboard.from_text(text, function() end) end
+	opts.read_keymap = function(text) return keyboard.keyboard_from_keymap_text(text, function() end) end
 	local win = comp:open(opts)
 	comp:event(comp:id("wl_seat"), 0, u32(2))
 	win:poll(0)

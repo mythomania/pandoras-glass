@@ -1,9 +1,9 @@
--- What a screen reader is told (ui.accessibility_tree, ui.atspi), over a connection (input.dbus) whose sender is its own receiver.
+-- What a screen reader is told (ui.accessibility_tree, ui.atspi), over a connection (dbus.polled_connection) whose sender is its own receiver.
 local handed = require("pdog_tests.handed")
 local arrange = require("ui.layout_functions")
 local atspi = require("ui.atspi")
 local choices = require("ui.choice")
-local dbus = require("input.dbus")
+local dbus = require("dbus.polled_connection")
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local fields = require("ui.text_field")
@@ -21,7 +21,7 @@ local sockets = require("linux.sockets")
 local things_changes = require("object_store.change_tracking")
 local trials = require("ui.test_window")
 local typing = require("ui.text_field_renderer")
-local v = require("input.dbus_value")
+local v = require("dbus.variant_values")
 
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
@@ -40,7 +40,7 @@ end
 local WELCOME = "OK 1\r\n"
 local NAMED = "l\2\0\1\9\0\0\0\1\0\0\0\15\0\0\0\5\1u\0\1\0\0\0\8\1g\0\1s\0\0\4\0\0\0:1.7\0"
 
---: Loop = { conn = dbus.Conn, far = sockets.Socket }
+--: Loop = { conn = dbus.PolledConnection, far = sockets.Socket }
 local function loop()
 	--: returns(Loop)
 	local near, far = support.socket_pair()
@@ -65,7 +65,7 @@ local function turn(l)
 	--: returns()
 	local got = l.far:recv(65536, 0)
 	if got and got.data ~= "" then l.far:send(got.data) end
-	while l.conn:pump(0) do end
+	while l.conn:read_and_dispatch(0) do end
 end
 
 local NAMES = { "Ada", "Bert", "Cleo", "Dora", "Emil", "Fay", "Gus", "Hal", "Ida", "Jon", "Kim", "Lea" }
@@ -148,16 +148,16 @@ local function start(listening, password, as_table, says)
 	--: is(heard, List(String))
 	for _, member in ipairs({ "StateChanged", "ChildrenChanged", "PropertyChange", "TextChanged", "TextCaretMoved", "TextSelectionChanged",
 		"SelectionChanged", "Activate", "Announcement" }) do
-		conn:subscribe({ sender = nil, interface = nil, member = member }, function(body)
+		conn:subscribe_to_signal({ sender = nil, interface = nil, member = member }, function(body)
 			--: is(body, List(v.Value))
 			heard[#heard + 1] = member .. " " .. (v.as_text(body[1]) or "") .. " " .. (v.as_number(body[2]) or "") .. " "
-				.. (v.as_text(v.as_variant(body[4])) or "")
+				.. (v.as_text(v.as_variant_value(body[4])) or "")
 		end)
 	end
 	local reader = atspi.new(conn, "Test")
 	reader:add_window(trial.ui, "People of mine")
 	if listening then
-		conn:signal("/org/a11y/atspi/registry", SPI .. "Registry", "EventListenerRegistered", "", {})
+		conn:emit_signal("/org/a11y/atspi/registry", SPI .. "Registry", "EventListenerRegistered", "", {})
 		turn(l)
 	end
 	return { trial = trial, loop = l, reader = reader, choice = choice, heard = heard, pressed = pressed, field = field, said = said, texts = texts }
@@ -188,7 +188,8 @@ local function plain(value)
 	elseif value.discriminator == "variant" then return plain(value.value)
 	elseif value.discriminator == "text" then return value.text
 	elseif value.discriminator == "number" then return tostring(value.number)
-	else return tostring(value.flag) end
+	elseif value.discriminator == "flag" then return tostring(value.flag)
+	else return error("unexpected " .. value.discriminator) end
 end
 
 local function ask(shown, path, interface, member, args)
@@ -198,9 +199,9 @@ local function ask(shown, path, interface, member, args)
 	--: is(member, String)
 	--: is(args, List(v.Value))
 	--: returns(String)
-	local server = shown.loop.conn.server or error("nothing answers")
+	local server = shown.loop.conn.handle_method_call or error("nothing answers")
 	local answer = server({ path = BASE .. path, interface = interface, member = member, body = args, sender = nil })
-	if answer.error then return "error " .. (answer.error:match("[^.]*$") or "") end
+	if answer.error_name then return "error " .. (answer.error_name:match("[^.]*$") or "") end
 	local parts = {}
 	--: is(parts, List(String))
 	for _, one in ipairs(answer.body) do parts[#parts + 1] = plain(one) end
@@ -481,7 +482,7 @@ function T.cells_that_are_only_drawn()
 	local l = loop()
 	local reader = atspi.new(l.conn, "Test")
 	reader:add_window(trial.ui, "Fruit")
-	local server = l.conn.server or error("nothing answers")
+	local server = l.conn.handle_method_call or error("nothing answers")
 	local path = BASE .. "1/" .. id:gsub("[^A-Za-z0-9]", function(c) return ("_%02x"):format(c:byte() or 0) end)
 	local function get(interface, name)
 		--: is(interface, String)
