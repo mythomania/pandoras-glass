@@ -318,12 +318,12 @@ local function random_steps(seed, count, is_slow)
 					end
 				elseif what <= 17 and doing then
 					local forth = random(3) == 1
-					local ok, back = until_over(k, function(ended) return scope.store.get_undo_history(doing).step(forth, ended) end)
+					local ok, back = until_over(k, function(ended) return scope.store.get_undo_history(doing)[forth and "redo_last_change" or "undo_last_change"](ended) end)
 					eq(ok, true, back)
 					local changed, left, change = model:step(scope.program, key_of_doing, forth, opened.time, scope.root)
 					table.sort(back.changed)
 					local reasons = {}
-					for _, one in ipairs(back.left) do reasons[one.id .. " " .. one.field .. " " .. one.why] = true end
+					for _, one in ipairs(back.left) do reasons[one.id .. " " .. one.field .. " " .. one.unreverted_reason] = true end
 					eq(words(back.changed), key(changed), "taken back") eq(key(reasons), key(left), "left") eq(back.change, change)
 				elseif #things > 0 and #model.changes > 0 then
 					local at, id, only = random(#model.changes) - 1, one_of(things), random(3) == 1 and one_of(FIELDS) or nil

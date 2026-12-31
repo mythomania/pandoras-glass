@@ -258,7 +258,7 @@ function T.another_scan_is_noticed()
 		local better = assert(bring(keeper, store, PICTURE .. "better"))
 		store.change({ "x" }, function() page.set_content("image", better) end)
 		assert(more.face.content("on").hash ~= page.content("image").hash)
-		assert(store.get_undo_history("x").step(false) == nil or true)
+		assert(store.get_undo_history("x").undo_last_change() == nil or true)
 	end)
 end
 

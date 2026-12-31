@@ -59,22 +59,26 @@ local M = {}
 --: ChangeEntry = { change = Number, time = Number, author = Author, says = Optional(String), list_changed_object_ids = Function({}, { List(String) }) }
 -- Called when a change that had to wait was done, or with why it failed
 --: CompletionCallback = Function({ Optional(String) }, {})
--- What undo leaves as it is. field: one of the fields it's about; why:
---   "changed": somebody has written there since, or, if the thing itself would go, a person has written on it
---   "deleted": it was deleted since, or what it would be on
---   "elsewhere": it was moved out of the smaller store
---   "already": it already is as it was before
---   "said": this word was taken back, but somebody else says the same, so nothing looks different
---: UnrevertedField = { id = String, field = String, why = String }
+-- Why undo or redo left a field as it is:
+--   changed: It was written again since, or undoing would delete the object although the user has written to it since.
+--   deleted: The object was deleted since, or the object that it would be a part of is deleted.
+--   moved_out: The object no longer belongs to the limited store.
+--   already_reverted: It already has the value from before the change.
+--   same_value_by_others: The author's statement was removed, but another author's has the same effect, so nothing looks different.
+--: UnrevertedReason = OneOf("changed", "deleted", "moved_out", "already_reverted", "same_value_by_others")
+--: UnrevertedField = { id = String, field = String, unreverted_reason = UnrevertedReason }
 -- changed: the ids of what looks different now. change: the number of the change that undo itself is; nil if there was nothing to take back. Then
 -- nothing is in the history, there is nothing to do again, and the next step is about the change before
 --: UndoResult = { changed = List(String), left = List(UnrevertedField), change = Optional(Number) }
--- An undo of its own. says: what going back would take back and going forth would do again. step(forth)
+-- Called when an undo or redo that had to wait is complete, with an error message or the result.
+--: UndoCallback = Function({ Optional(String), Optional(UndoResult) }, {})
+-- An undo of its own. says: what going back would take back and going forth would do again. undo, redo
 -- -> nil: it waits its turn, and ended(why, back) is called when it was done or failed
 --: UndoHistory = { change = Function({ List(DescriptionPart), Function({}, {}), Optional(CompletionCallback) }, { Boolean }), says = Function({}, { Optional(String), Optional(String) }),
---:     step = Function({ Boolean, Optional(Function({ Optional(String), Optional(UndoResult) }, {})) }, { Optional(UndoResult) }) }
+--:     undo_last_change = Function({ Optional(UndoCallback) }, { Optional(UndoResult) }), redo_last_change = Function({ Optional(UndoCallback) }, { Optional(UndoResult) }) }
 -- The undos of one name on all things, as one: what was done last, to whichever of them, is the next to be taken back.
---: CombinedUndoHistory = { says = Function({}, { Optional(String), Optional(String) }), step = Function({ Boolean, Optional(Function({ Optional(String), Optional(UndoResult) }, {})) }, { Optional(UndoResult) }) }
+--: CombinedUndoHistory = { says = Function({}, { Optional(String), Optional(String) }), undo_last_change = Function({ Optional(UndoCallback) }, { Optional(UndoResult) }), redo_last_change = Function({ Optional(UndoCallback) }, { Optional(UndoResult) }) }
+--: extends(UndoHistory, CombinedUndoHistory)
 -- set: nil says that there is nothing, whatever a program says. unsay takes back what was said, so that what others say counts again.
 -- set_content: one that was handed out by this store. Knowing a hash isn't enough
 -- delete: with all that is on it. restore: takes that back, with what was deleted by the same change
@@ -691,7 +695,8 @@ end
 -- on it. What programs said about it, and put on it, goes with it. -> for each thing: "keep", or "delete": it goes with all that is on it;
 -- nil: nothing else is said about it, so what was said about it can be unsaid.
 -- made: those things. is_ours(address, value, made): whether that change wrote it, and nobody else since
---: ObjectFates = Map(Number, String)
+--: ObjectFate = OneOf("keep", "delete")
+--: ObjectFates = Map(Number, ObjectFate)
 local function fates_of(scope, made, is_ours)
 	--: is(scope, AccessScope)
 	--: is(made, Map(Number, Boolean))
@@ -703,9 +708,9 @@ local function fates_of(scope, made, is_ours)
 	-- What others said about this one thing.
 	local function said_of(thing)
 		--: is(thing, Number)
-		--: returns(Optional(String))
+		--: returns(Optional(ObjectFate))
 		local found_fate = nil
-		--: is(found_fate, Optional(String))
+		--: is(found_fate, Optional(ObjectFate))
 		for _, address in ipairs(kept:list_statement_addresses(thing, nil)) do
 			local value, when = kept:get_statement_value(thing, address.field, address.source, address.item, nil)
 			if value and when and not is_ours(address, value, when) then
@@ -767,14 +772,14 @@ local function take_back(scope, n, wrote, back)
 		if known[id] then return end
 		known[id], back.changed[#back.changed + 1] = true, id
 	end
-	local function note_left(thing, field, why)
+	local function note_left(thing, field, reason)
 		--: is(thing, Number); is(field, Number)
-		--: is(why, String)
+		--: is(reason, UnrevertedReason)
 		--: returns()
 		local id = kept:get_object_id(thing)
-		local key = id .. field .. why
+		local key = id .. field .. reason
 		if known[key] then return end
-		local one = { id = id, field = kept:get_name(field), why = why }
+		local one = { id = id, field = kept:get_name(field), unreverted_reason = reason }
 		--: is(one, UnrevertedField)
 		known[key], back.left[#back.left + 1] = true, one
 	end
@@ -817,7 +822,7 @@ local function take_back(scope, n, wrote, back)
 	-- fixed: why nothing of a thing is taken back. made: what is only there since. here: what is there and not deleted. returns: what is deleted
 	-- or not there, and then won't be; goes: the other way round. moves: what it will be on, 0 for nothing
 	local fixed, made, here, returns, goes, moves, seen, count = {}, {}, {}, {}, {}, {}, {}, 0
-	--: is(fixed, Map(Number, String))
+	--: is(fixed, Map(Number, UnrevertedReason))
 	--: is(made, Map(Number, Boolean))
 	--: is(here, Map(Number, Boolean))
 	--: is(returns, Map(Number, Boolean))
@@ -834,7 +839,7 @@ local function take_back(scope, n, wrote, back)
 			local is_there = kept:had_statements(thing, nil)
 			here[thing] = is_there and not kept:is_deleted(thing, nil)
 			if is_there and not inside(scope, kept:get_object_id(thing)) then
-				fixed[thing] = "elsewhere"
+				fixed[thing] = "moved_out"
 			elseif here[thing] and not was_there then
 				made[thing] = true
 			elseif not is_there and was_there then
@@ -913,12 +918,12 @@ local function take_back(scope, n, wrote, back)
 		local there = known_there or look(address)
 		local value, when, wanted = there.value, there.when, there.wanted
 		if when and kept:is_current_change(when) or not value and unsaid[packed.encode_address(address, 0)] then return end
-		if not there.is_as_left then return note_left(thing, field, value == wanted and "already" or "changed") end
+		if not there.is_as_left then return note_left(thing, field, value == wanted and "already_reverted" or "changed") end
 		if value == wanted and when == there.wanted_when then return end
 		local before = kept:get_effective_value(thing, field, item, nil)
 		kept:write_statement(thing, field, source, item, wanted, true)
 		if not wanted then unsaid[packed.encode_address(address, 0)] = true end
-		if before ~= (kept:get_effective_value(thing, field, item, nil)) then note_changed(thing) else note_left(thing, field, "said") end
+		if before ~= (kept:get_effective_value(thing, field, item, nil)) then note_changed(thing) else note_left(thing, field, "same_value_by_others") end
 	end)
 	for thing, fate in pairs(fates) do
 		if fate == "delete" and not kept:is_deleted(thing, nil) then
@@ -934,11 +939,11 @@ local function take_back(scope, n, wrote, back)
 end
 
 -- Taking back is a change like any other, so it reaches other places and can itself be looked up. Doing it again takes back that one.
-local function step(scope, doing, forth, ended)
+local function step(scope, doing, direction, ended)
 	--: is(scope, AccessScope)
 	--: is(doing, String)
-	--: is(forth, Boolean)
-	--: is(ended, Optional(Function({ Optional(String), Optional(UndoResult) }, {})))
+	--: is(direction, kept_things.UndoDirection)
+	--: is(ended, Optional(UndoCallback))
 	--: returns(Optional(UndoResult))
 	local kept, changed, left = scope.kept, {}, {}
 	--: is(changed, List(String))
@@ -947,12 +952,12 @@ local function step(scope, doing, forth, ended)
 	--: is(back, UndoResult)
 	local target = 0
 	local is_done = perform(scope, "", function()
-		local start = forth and "again: " or "take back: "
+		local start = direction == "redo" and "again: " or "take back: "
 		return "\0" .. packed.encode_leb128(#start) .. start .. "\3" .. packed.encode_leb128(target)
 	end, function()
 		-- Asked only here, as another process may have done something until now.
-		target = kept:find_next_undo_step(doing, forth and "redo" or "undo") or 0
-		local n = forth and kept:get_undoing_change(target) or target
+		target = kept:find_next_undo_step(doing, direction) or 0
+		local n = direction == "redo" and kept:get_undoing_change(target) or target
 		local change = kept:get_change(n)
 		if not change then return end
 		kept:set_undone_change(n)
@@ -960,7 +965,7 @@ local function step(scope, doing, forth, ended)
 		-- With nothing to take back, the next step is about something else, or nobody could ever get past this.
 		local has_written = kept:has_written()
 		if has_written then back.change = kept:get_last_change_number() + 1 end
-		kept:set_undo_state(target, not has_written and "settled" or forth and "applied" or "undone")
+		kept:set_undo_state(target, not has_written and "settled" or direction == "redo" and "applied" or "undone")
 	end, function(why)
 		kept.changes:record_change("doing/" .. doing)
 		kept.changes:record_change("doing/any")
@@ -1066,7 +1071,8 @@ local function doing_of(scope, about, name)
 			local back, forth = kept:find_next_undo_step(doing, "undo"), kept:find_next_undo_step(doing, "redo")
 			return back and words_of(scope, back), forth and words_of(scope, forth)
 		end,
-		step = function(forth, ended) return step(scope, doing, forth, ended) end,
+		undo_last_change = function(ended) return step(scope, doing, "undo", ended) end,
+		redo_last_change = function(ended) return step(scope, doing, "redo", ended) end,
 	}
 end
 
@@ -1082,27 +1088,31 @@ local function doings_of(scope, name)
 		local about = doing:sub(1, #start) == start and doing:sub(-#finish) == finish and doing:sub(#start + 1, -#finish - 1)
 		return about and (about == "" or inside(scope, about)) or false
 	end
-	local function last(forth)
-		--: is(forth, Boolean)
+	local function last(direction)
+		--: is(direction, kept_things.UndoDirection)
 		--: returns(Optional(String))
 		kept.changes:record_read("doing/any")
-		local doing, change = kept:find_last_undo_name(fits, forth and "redo" or "undo")
+		local doing, change = kept:find_last_undo_name(fits, direction)
 		local _, newest = kept:find_last_undo_name(fits, "undo")
 		-- After something new, nobody means what was taken back before that.
-		if forth and change and newest and newest > change then return nil end
+		if direction == "redo" and change and newest and newest > change then return nil end
 		return doing
+	end
+	local function step_last(direction, ended)
+		--: is(direction, kept_things.UndoDirection)
+		--: is(ended, Optional(UndoCallback))
+		--: returns(Optional(UndoResult))
+		local doing = last(direction)
+		return doing and step(scope, doing, direction, ended) or nil
 	end
 	return {
 		says = function()
-			local back, forth = last(false), last(true)
+			local back, forth = last("undo"), last("redo")
 			local n, other = back and kept:find_next_undo_step(back, "undo"), forth and kept:find_next_undo_step(forth, "redo")
 			return n and words_of(scope, n), other and words_of(scope, other)
 		end,
-		step = function(forth, ended)
-			local doing = last(forth)
-			if not doing then return nil end
-			return step(scope, doing, forth, ended)
-		end,
+		undo_last_change = function(ended) return step_last("undo", ended) end,
+		redo_last_change = function(ended) return step_last("redo", ended) end,
 	}
 end
 

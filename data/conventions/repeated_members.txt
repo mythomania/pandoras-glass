@@ -4143,10 +4143,10 @@ lua/object_store/store.lua ObjectSnapshot: id text number flag content link link
 lua/object_store/store.lua FieldStatement: value link content author
 lua/object_store/store.lua PastValue: value link content author change time says ended
 lua/object_store/store.lua ChangeEntry: change time author says
-lua/object_store/store.lua UnrevertedField: id field why
+lua/object_store/store.lua UnrevertedField: id field
 lua/object_store/store.lua UndoResult: changed left change
-lua/object_store/store.lua UndoHistory: change says step
-lua/object_store/store.lua CombinedUndoHistory: says step
+lua/object_store/store.lua UndoHistory: change
+lua/object_store/store.lua CombinedUndoHistory: says
 lua/object_store/store.lua StoredObject: id text number flag link links content list_child_objects is_deleted set delete restore change get_undo_history at log
 lua/object_store/store.lua Query: links conditions order
 lua/object_store/store.lua PastStore: find_object find_objects
