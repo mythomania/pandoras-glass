@@ -40,6 +40,6 @@ A kind is a file in `lua/backdrop/effect_types/` (`backdrop.effect_interface` ha
 ## Costs
 
 - The changed content is kept in the window's own pixels. If nothing within reach of the effects changes, nothing is calculated again. A lens can show anything within its box, so any change in the box means all of it.
-- The two painters have one operation for it, `list:filter` (`draw.filter` has the passes that both draw). A Gaussian blur with a large radius is calculated on a smaller picture, so that there are never more than 64 samples for a pixel.
+- The two painters have one operation for it, `list:filtered_group` (`draw.filter` has the passes that both draw). A Gaussian blur with a large radius is calculated on a smaller picture, so that there are never more than 64 samples for a pixel.
 - Without effects, or without popups over the window, there's no additional work.
 - `contrast.blurred` (when text gets an outline) counts for a surface that is blurred with a radius of at least 4.

@@ -13,7 +13,7 @@
 --     go_on(is_late) -> its answer, or nil if is_late() was true before it was
 --       found, and then go_on goes on. The answer: { tick, length, is, format, size }, with
 --       the picture written. length: in ticks, or -1 if nobody knows. is: "opaque"; "alpha": it can have transparent pixels;
---       "planes": format and size are those of planes.pack; or "none", after the last one: nothing is written
+--       "planes": format and size are those of draw.video_frame_planes' pack_format; or "none", after the last one: nothing is written
 --
 -- A file can only be entered at a key frame. From there everything is decoded up
 -- to the picture that is wanted, so it is the same one as when the film is

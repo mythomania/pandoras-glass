@@ -2,7 +2,7 @@
 -- FFmpeg could write them, too, but ours has only what reads (docs/media.md).
 --
 --   jpeg_file(memory) -> write; memory: bind.memory
---   write(image, pause) -> the bytes of the file. image: { px, w, h } as draw.png_encoder takes it; it can't be transparent. pause (optional): called every few ms, as
+--   write(image, pause) -> the bytes of the file. image: a draw.pixel_image PixelImage, as draw.png_encoder takes it; it can't be transparent. pause (optional): called every few ms, as
 --     sandbox.lua's create_step_function has it
 local bit = require("bit")
 local memories = require("bind.memory")

@@ -295,6 +295,23 @@ Time, windows and actions:
 | client-side decorations | title bar and border that the program draws |
 | cancelable operation | what one place can cancel, the latest first. Not a `results.Operation` |
 
+Drawing, images and screens:
+
+| Term | Meaning |
+|---|---|
+| `display_list`, `operation` | the recorded content of a window or group; one thing that it draws |
+| `painter` | carries out a display list, with the processor or the graphics card |
+| `surface` | an image in memory that can be drawn on, with a clip |
+| `logical pixel`, `device pixel` | the unit of the UI; a pixel of the screen. `scale` is the number of device pixels per logical pixel |
+| `shape`, `paint` | what is filled; what it's filled with: a color, a gradient, an image or a video frame |
+| `coverage` | how much of each pixel a shape covers, from 0 to 1 |
+| `affine`, `transform` | the six numbers of a linear map with a translation; one that is applied to a group |
+| `image_pyramid`, `level`, `tile` | an image in several sizes; one of the sizes; a part of a level |
+| `scaling`, `kernel`, `taps` | how an image is resampled; the weight of a source pixel by its distance; the calculated weights |
+| `straight` alpha | the color values aren't premultiplied. Without this word, they are |
+| `<unit>_per_<unit>` | a ratio of sizes: `source_pixels_per_pixel`, `pixels_per_unit` |
+| `backdrop` | what is behind something that is drawn |
+
 In all parts:
 
 | Term | Meaning |

@@ -1,7 +1,5 @@
 -- Copying, cutting and pasting on a board: that of a file (pdog.viewers.board), or what is drawn over an image (drawings.image_drawing).
 -- Content from other programs becomes items.
---   Clipboard: copy() and cut() -> whether something was selected. paste()
---   clipboards.is_picture(name) -> the type of a picture that a board can have embedded, by its name; or nil
 local boards = require("boards.board")
 local board_copying = require("boards.copying")
 local item_renderer = require("boards.item_renderer")

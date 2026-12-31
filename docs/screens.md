@@ -33,12 +33,12 @@ From the user: "interpolation should be relatively cheap right? what about chang
 
 ```lua
 -- draw/resampling.lua: nearest, linear, bicubic, lanczos
---: Kernel = { reach = Number, weight = Function({ Number, Number }, { Number }) }
---   weight: of a pixel, by how far it is from the place that is asked for, and by how many of its pixels go into one of the screen's. reach: beyond this it's 0
---: Scaling = { larger = Kernel, smaller = Kernel, moving = Optional(Scaling), finer = Number }
---   moving: what stands in while its size or angle changes, or nil for the same. finer: how many steps larger than needed to shrink from
-{ discriminator = "picture", image = image, x = 0, y = 0, w = 300, h = 200, scaling = scalings.lanczos }
-{ discriminator = "steps", of = steps, number = 0, x = 0, y = 0, w = 4000, h = 3000, scaling = scalings.lanczos }  -- tiles (media.md)
+--: Kernel = { support_radius = Number, weight = Function({ Number, Number }, { Number }) }
+--   weight: of a pixel, by how far it is from the place that is asked for, and by how many of its pixels go into one of the screen's. support_radius: beyond this it's 0
+--: Scaling = { enlarging_kernel = Kernel, shrinking_kernel = Kernel, scaling_while_resizing = Optional(Scaling), source_oversampling_log2 = Number }
+--   scaling_while_resizing: what stands in while its size or angle changes, or nil for the same. source_oversampling_log2: how many steps larger than needed to shrink from
+{ discriminator = "image", image = image, x = 0, y = 0, width = 300, height = 200, scaling = scalings.lanczos }
+{ discriminator = "image_pyramid", image_pyramid = image_pyramid, number = 0, x = 0, y = 0, width = 4000, height = 3000, scaling = scalings.lanczos }  -- tiles (media.md)
 ```
 
 A picture that is tiled or cut in nine doesn't take one. One that isn't there in steps gets them when it's drawn: halves of halves, which stay.
@@ -54,7 +54,7 @@ Shrinking stretches the kernel by as much as the picture gets smaller. If the we
 | Lanczos | 3 | 36 | bilinear | one step larger than that |
 
 - **Which steps are right for what:** a step (`media.md`) is already a mean. For the mean of an area that's right, as a mean of means is nearly the same. Bicubic and Lanczos are chosen for fine detail, and the mean has weakened that:
-  the finest that can be shown by up to 36% from the next larger step, by 3 to 10% from the one after it. (Calculated: sin(x)/x.) So `finer` is 1 for them. Up to 24 pixels go into one in each direction then, and the card reads all 576 for each pixel, once at rest. *If that's too much for a small card,* it has to be done across and down in two passes, as the processor does it. Nearest is meant for enlarging. Shrunk, it picks a
+  the finest that can be shown by up to 36% from the next larger step, by 3 to 10% from the one after it. (Calculated: sin(x)/x.) So `source_oversampling_log2` is 1 for them. Up to 24 pixels go into one in each direction then, and the card reads all 576 for each pixel, once at rest. *If that's too much for a small card,* it has to be done across and down in two passes, as the processor does it. Nearest is meant for enlarging. Shrunk, it picks a
   pixel of the step, not of the original, as that would need all of a huge picture.
 - **While it's zoomed or turned,** the scaling itself says what stands in, and the map of a `movable` says that it is. So neither the program nor the painter needs a rule. [CSS](https://drafts.csswg.org/css-images-3/#the-image-rendering) names the same as something that browsers may do.
 - **While it's only moved, nothing stands in on the card.** It calculates what is in sight for each frame, and `movable.is_bending` says whether it's more than moved. On the processor it's as while zooming, for now: the pixels are calculated for each frame, and the cheaper way stands in for a dear one.
@@ -148,7 +148,7 @@ existing ones (fill, round rectangle, stroke, text, image) without changing thos
 | Operation | What it is |
 |---|---|
 | **`list:shape(shape, paint)`** | how much of each pixel a shape covers, times the color there |
-| **`list:group(list, as)`** | another list as a whole: moved, turned, scaled, skewed (`map`); cut to a shape (`cut`); let through (`solid`); mixed with what is behind it (`blend`) |
+| **`list:group(list, options)`** | another list as a whole: moved, turned, scaled, skewed (`transform`); cut to a shape (`clip_shape`); let through (`opacity`); mixed with what is behind it (`blend_mode`) |
 
 - **A shape** (`draw/shape.lua`) is a box with corners, or an outline of lines and curves (`path`). It may be only its `border`, may be blurred
   (`blur`), and may have a `hole`, another shape.
@@ -158,7 +158,7 @@ existing ones (fill, round rectangle, stroke, text, image) without changing thos
 |---|---|
 | layers behind and in front | shapes, one after the other |
 | border, ring around the focus | a shape with `border`, or with the box as its `hole` |
-| shadow | the box, moved, larger by the spread (`list.inset`) and blurred; its hole is the box itself |
+| shadow | the box, moved, larger by the spread (`shapes.inset_box`) and blurred; its hole is the box itself |
 | shadow inside | the box, whose hole is the blurred one |
 | picture that fills | a paint whose box is larger than the shape |
 | how solid, turned, scaled, blended, cut to a shape, round corners that cut the content | a group |
@@ -813,14 +813,14 @@ window", "also what about momentum :0", and "i prefer transparent background". T
 | `window:picture()`, and an icon's `draw(surface)` for dragging | pixels in our memory | a small picture of something is its list, in a group that makes it smaller |
 | `list:image`: one of its pixels for one of the screen | the screen | a picture lies in a box. If that's exactly as large as the picture, its pixels stay as they are |
 | a group copies all entries of the list in it | work that grows with all there is | a list that was shown or is in a group can't be changed any more, so a group only refers to it |
-| a group that is only moved isn't fitted to whole pixels, so `ui/offset_drawing.lua` writes the entire list anew | the same | a group can have an origin (`at`) that keeps the fitting |
+| a group that is only moved isn't fitted to whole pixels, so `ui/offset_drawing.lua` writes the entire list anew | the same | a group can have an origin (`translation_x`, `translation_y`) that keeps the fitting |
 
 **What moves** is a group with a `movable`:
 
 ```lua
-local movable = movables.new()                  -- draw/movable_group.lua
+local movable = movable_groups.new()            -- draw/movable_group.lua
 outer:group(inner, { movable = movable })
-movable:put(map, true)                          -- six numbers, and whether it goes on moving
+movable:set_affine(affine, true)                -- six numbers, and whether it goes on moving
 ```
 
 It's data as well: a name in the list and six numbers beside it, so a page could do the same with a CSS transform. Which map there is at which time, also for momentum, is up to the UI (`ui.md`, section 8).
@@ -1036,7 +1036,7 @@ Measured on the same graphics and in the same private sway, at 60 refreshes per 
 
 **Films are sent as the decoder returns them** (`draw/video_frame_planes.lua`): 4:2:0 has 1.5 bytes per pixel instead of 4, and the card converts colors and scales, which costs the processor up to 1 s per second. A resized window needs no new pictures from the decoder. The converted picture usually has exactly the size at which it's drawn, so that it's resampled once. At 3840×2160 the built-in graphics shows all 60 pictures per second of a film of that size. It got 38 when the card needed 17.6 ms for each, more than the 16.7 between two refreshes, and only began the next one once this one was handed over. Three things changed that:
 
-- **The next picture is converted ahead of time,** in an order of its own after that of the frame (`Cards:prepare`), so that a frame doesn't wait for the conversion. Which picture comes next goes by the smallest of the last four steps (`Player:coming`), as a film can have more pictures than the screen shows. If it's another one after all, that one is converted with its frame.
+- **The next picture is converted ahead of time,** in an order of its own after that of the frame (`GpuPainter:prepare_next_video_frame`), so that a frame doesn't wait for the conversion. Which picture comes next goes by the smallest of the last four steps (`Player:coming`), as a film can have more pictures than the screen shows. If it's another one after all, that one is converted with its frame.
 - **A picture that is drawn at its own size is copied** (`Target:copied`): if it's opaque, at whole pixels, and in a box with square corners. Only the strips around it are cleared. Clearing everything and blending the picture over it took 4.9 ms.
 - **The shader has a short way for up to 4 samples** (`few` in `data/shaders/planes.frag`), which averages both color planes at once. The conversion takes 9.5 ms instead of 11.6. Planes with both colors in one still go the longer way.
 
@@ -1158,7 +1158,7 @@ On all other desktops, `lens.window_lens` shows it inside of one window.
 
 The kinds are a magnifier, a fisheye, glass with a rounded edge, and a black hole that bends light around it. Only the magnifier is meant for reading, so clicks hit what it shows. Clicks go straight through the others, as if they weren't there; that's the `clicks` of the kind.
 
-A magnifier is a group with a map. The others distort, for which a list has `bend`. `draw.distortion` evaluates the lens's function every 4 device pixels and interpolates between those points. The content is drawn at several sizes, each twice the one before, and each cell uses the one closest to its magnification, so magnified text stays sharp. Both painters use the same plan: the processor reads the pixels in `raster.bent`, the card in `bent` of `item.frag`.
+A magnifier is a group with a map. The others distort, for which a list has `distorted_group`. `draw.distortion` evaluates the lens's function every 4 device pixels and interpolates between those points. The content is drawn at several sizes, each twice the one before, and each cell uses the one closest to its magnification, so magnified text stays sharp. Both painters use the same plan: the processor reads the pixels in `raster.draw_distorted_level`, the card in `bent` of `item.frag`.
 
 On the processor, a distorting lens of 220 px takes about 6 ms for each frame at scale 1, about half of it for the content. One that covers more than 400 by 400 device pixels is drawn at half resolution while it's dragged, and sharp once it's released. On the card it's always sharp.
 
