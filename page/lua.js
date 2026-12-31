@@ -1,7 +1,7 @@
-// What Lua has and JavaScript hasn't, for the output of lua/annotated_lua/javascript.
+// Lua functions and operators that JavaScript lacks, for the output of lua/annotated_lua/javascript.
 
 /**
- * Runs f. Gives whether it ended well, and its result or why it failed.
+ * Calls a function. Returns true and its result, or false and the error message.
  * @template T
  * @param {() => T} f
  * @returns {[true, T] | [false, string]}
@@ -15,7 +15,7 @@ export function pcall(f) {
 }
 
 /**
- * `throw` where a value is wanted.
+ * Throws an error. `throw` itself can't be used in an expression.
  * @param {string} why
  * @returns {never}
  */
@@ -24,7 +24,7 @@ export function fail(why) {
 }
 
 /**
- * The value if it's an instance of this class.
+ * Returns the value if it is an instance of the class.
  * @template T
  * @param {unknown} value
  * @param {new (...args: any) => T} Class
@@ -33,9 +33,9 @@ export function fail(why) {
 export const instance = (value, Class) => value instanceof Class ? value : undefined;
 
 /**
- * One element of a typed array.
+ * Sets an element of a typed array.
  * @param {{ [index: number]: number }} array
- * @param {number} index from 0
+ * @param {number} index Starts at 0.
  * @param {number} value
  */
 export function put(array, index, value) {
@@ -43,7 +43,7 @@ export function put(array, index, value) {
 }
 
 /**
- * What `..` and tostring make of it. LuaJIT writes a number with 14 digits, and rounds a half to the even digit.
+ * Converts a value to text like `..` and tostring in LuaJIT: numbers have 14 significant digits, and halves are rounded to the even digit.
  * @param {string | number | boolean | undefined} value
  */
 export function text(value) {
@@ -53,7 +53,7 @@ export function text(value) {
 	if (value === 0) return Object.is(value, 0) ? "0" : "-0";
 	if (Math.abs(value) === Infinity) return value > 0 ? "inf" : "-inf";
 	if (Number.isInteger(value) && Math.abs(value) < 1e14) return String(value);
-	// No number is so close to a half without being one that 100 digits don't show it.
+	// toExponential rounds halves up. 100 digits are enough to tell a half from other numbers.
 	const half = /^(-?\d\.\d{12}[02468])50*(e.*)$/.exec(value.toExponential(99));
 	const rounded = half ? `${half[1]}${half[2]}` : value.toExponential(13);
 	const at = rounded.indexOf("e"), power = Number(rounded.slice(at + 1));
@@ -66,7 +66,7 @@ function without_zeros(digits) {
 }
 
 /**
- * The remainder with the sign of b, where % has that of a. Computed as LuaJIT does it, so that it's off by the same.
+ * Returns the remainder with the sign of b; `%` has the sign of a. Uses LuaJIT's formula, for the same rounding errors.
  * @param {number} a
  * @param {number} b
  */
@@ -75,9 +75,9 @@ export function mod(a, b) {
 }
 
 /**
- * For sort, from a function that tells whether a comes before b.
+ * Returns a comparison function for Array.sort.
  * @template T
- * @param {(a: T, b: T) => boolean} before
+ * @param {(a: T, b: T) => boolean} before Returns whether a comes before b.
  * @returns {(a: T, b: T) => number}
  */
 export function by(before) {
@@ -85,7 +85,7 @@ export function by(before) {
 }
 
 /**
- * The order of code points, which is that of the bytes in UTF-8. `<` has that of UTF-16, which puts U+1F600 before U+FF01.
+ * Compares by code point, which is also the order of the UTF-8 bytes. `<` compares UTF-16 code units, which puts U+1F600 before U+FF01.
  * @param {string} a
  * @param {string} b
  */
@@ -102,7 +102,7 @@ export function compare(a, b) {
 }
 
 /**
- * Takes the item out of the list and gives it, or undefined if there is none at that index.
+ * Removes an item from the list and returns it. Returns undefined if the index is negative or past the end.
  * @template T
  * @param {T[]} list
  * @param {number} index

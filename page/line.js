@@ -1,48 +1,58 @@
-// The page's side of the line to the program: what the stand-ins in handed.js read, ask and change. The messages are those
-// of docs/javascript.md, "Messages"; lua/web/shared_object_server.lua is the other side.
+// The page's side of the connection to the objects that the program shares with it. The generated handed.js calls it. The messages are
+// described in docs/javascript.md, "Messages"; lua/web/shared_object_server.lua is the other side.
 import { Changes } from "./object_store/change_tracking.js";
 import { items, number, text, wrong } from "./values.js";
 /** @import { Json } from "./values.js" */
 
-/** @typedef {{ discriminator: "done" } | { discriminator: "refused", why: string } | { discriminator: "unknown" }} Ended */
 /**
- * What the page has to say by itself, as nobody else does. refused, unknown: of a change that doesn't hear its own end.
- * failed: a reading or a question raised an error in the program. dropped: a question whose answer won't come.
+ * The result of a change. why: An error message for the user. unknown: The change may or may not have been made.
+ * @typedef {{ discriminator: "done" } | { discriminator: "refused", why: string } | { discriminator: "unknown" }} Ended
+ */
+/**
+ * An error that has no callback of its own.
+ * refused, unknown: The result of a change that was made without a callback.
+ * failed: A function that reads or answers raised an error in the program.
+ * dropped: One or more questions won't be answered, because there is no connection.
  * @typedef {{ discriminator: "refused", why: string } | { discriminator: "unknown" } | { discriminator: "failed" } | { discriminator: "dropped" }} Problem
  */
 /**
- * broken: it tries again. stopped: it doesn't come back.
+ * broken: Disconnected; it connects again automatically. stopped: It doesn't connect again.
  * @typedef {{ discriminator: "connecting" } | { discriminator: "here" } | { discriminator: "broken" } | { discriminator: "stopped", why: "wrong" | "not let in" | "other stamp" }} State
  */
 /** @typedef {{ send: (message: string) => void, close: () => void }} Wire */
 /**
  * @typedef {object} Options
  * @property {(on: { open: () => void, message: (text: string) => void, closed: (code: number) => void }) => Wire} connect
- *   closed is called once for each, also if it never opened. After close() none of them is called.
- * @property {string} stamp which program this page was made for
- * @property {() => string} new_id 32 hex digits by chance
- * @property {() => number} now ms
- * @property {(ms: number, f: () => void) => () => void} later calls f after so long; what it gives takes that back
- * @property {(f: () => void) => void} soon calls f when what runs now is through
- * @property {() => number} random from 0 up to 1
- * @property {() => boolean} reload loads the page again, unless it was just loaded for that: then false
- * @property {(problem: Problem) => void} say
- * @property {(message: string) => void} log for who looks after the program
- * @property {unknown} [first] what came with the page: a list of [thing, name, arguments, value]. A reading that isn't there yet gives
- *   that until the program is asked for the first time
- * @property {string[]} [latest] changes, as "kept.save", of which only the newest counts: without a line it waits
+ *   Opens a WebSocket. Calls `closed` once with the close code, also if the connection couldn't be opened. Calls nothing after close().
+ * @property {string} stamp The version of the program that this page was built for.
+ * @property {() => string} new_id Returns 32 random hexadecimal digits.
+ * @property {() => number} now Returns the current time in ms.
+ * @property {(ms: number, f: () => void) => () => void} later Calls f after a delay. Returns a function that cancels this.
+ * @property {(f: () => void) => void} soon Calls f after the code that is running now, as a microtask does.
+ * @property {() => number} random Returns a number from 0 up to, but not including, 1.
+ * @property {() => boolean} reload Reloads the page. Returns false if it was already reloaded for this stamp.
+ * @property {(problem: Problem) => void} say Reports a problem that has no callback.
+ * @property {(message: string) => void} log Logs a message for developers.
+ * @property {unknown} [first] Values that were sent with the page, as a list of [thing, name, arguments, value]. They are used for
+ *   values that are first read before the first connection is established.
+ * @property {string[]} [latest] Changes, such as "kept.save", of which only the newest has to be made. Made without a callback, the
+ *   newest call waits until there is a connection. Other changes are refused while the connection is broken.
  */
 /** @typedef {ReturnType<typeof line>} Line */
 
 const MOST_READINGS = 4096, MOST_CHANGES = 64, MOST_QUESTIONS = 32;
-// ms: who has sent nothing for so long says that it's still there; who has said nothing for so long is gone; a reading that
-// nobody needs is kept for so long. TICK, HURRY: how often that is looked at, and while there are too many.
+// Times in ms.
+// STILL_THERE: Send a keep-alive after this time without sending anything.
+// SILENT: Close the connection after this time without receiving anything.
+// KEPT: How long to stay subscribed to a value that isn't read anymore.
+// TICK, HURRY: How often these times are checked, normally and while there are more than MOST_READINGS subscriptions.
 const STILL_THERE = 15_000, SILENT = 35_000, KEPT = 5_000, TICK = 1000, HURRY = 100;
-// A line that lasted for so long was a good one, so the next is tried at once.
+// LASTED: After a connection that lasted this long, connect again without a delay.
+// LONGEST_WAIT: The maximum delay (ms) before connecting again, before the random factor of 0.75 to 1.25.
 const LASTED = 10_000, LONGEST_WAIT = 30_000;
-// In letters. The program takes 4 MB in a message.
+// Maximum length of a message, in UTF-16 code units. The program accepts 4 MB.
 const MOST_AT_ONCE = 3_800_000;
-// AGAIN: this page has connected again, which it never does without closing the old connection first.
+// WebSocket close codes. AGAIN: The same page has connected again. This page closes its old connection first, so it is an error here.
 const WRONG = 4000, NOT_LET_IN = 4001, AGAIN = 4002, OTHER_STAMP = 4003;
 /** @type {{ discriminator: "waiting" }} */
 const WAITING = { discriminator: "waiting" };
@@ -52,12 +62,13 @@ const NO_LINE = "No connection.", TOO_MUCH = "Too much data at once.", FAILED = 
 export function line({ connect, stamp, new_id, now, later, soon, random, reload, say, log, latest = [], first = [] }) {
 	const changes = new Changes();
 	/**
-	 * r: its number in this connection, 0 before it is sent. unused: since when nobody reads it.
+	 * A subscription to a value. what: The object, the function and the arguments. r: The number of the subscription in this connection,
+	 * 0 if it wasn't sent yet. unused: The time in ms at which it was first found that nothing reads the value.
 	 * @typedef {{ what: Json[], take: (value: unknown) => void, drop: () => void, r: number, unused: number | undefined }} Reading
 	 */
 	/** @type {Map<string, Reading>} */
 	const readings = new Map();
-	/** By the key of a reading. @type {Map<string, unknown>} */
+	/** The values of `first`, by the same keys as `readings`. @type {Map<string, unknown>} */
 	const early = new Map();
 	for (const one of items(first)) {
 		const [thing, name, args, value] = items(one);
@@ -72,14 +83,16 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 	let to_ask = [];
 	/** @type {Map<number, Question>} */
 	let asked = new Map();
-	/** Without an answer yet, in order. @type {Map<number, { name: string, what: Json[], ended: ((how: Ended) => void) | undefined }>} */
+	/** Changes without a result, by number, in ascending order. @type {Map<number, { name: string, what: Json[], ended: ((how: Ended) => void) | undefined }>} */
 	let unanswered = new Map();
-	/** Of `latest`: the newest that isn't sent. @type {Map<string, Json[]>} */
+	/** By name, the newest call of each change in `latest` that waits for a connection. @type {Map<string, Json[]>} */
 	const waiting = new Map();
-	// is_full: some readings aren't sent, as the program wouldn't take that many.
+	// is_full: Some subscriptions weren't sent, because the program accepts at most MOST_READINGS.
+	// hurried: How many checks in a row found nothing to unsubscribe from while is_full.
 	let is_full = false, hurried = 0, has_logged = false, has_said_lost = false;
-	// The numbers of changes: the newest, up to which all are sent in this connection and in any, are answered, and up to
-	// which the program was told so.
+	// Numbers of changes. newest: the last one that was made. sent: the last one that was sent in this connection or that the program
+	// already had. ever_sent: the last one sent in any connection. known: the last one whose result has arrived. told: the last value of
+	// `known` that the program has received.
 	let page = new_id(), newest = 0, sent = 0, ever_sent = 0, known = 0, told = 0;
 	let next_r = 1, next_q = 1, attempts = 0;
 	/** @type {State} */
@@ -102,12 +115,13 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 			try {
 				call();
 			} catch (error) {
-				// One that fails doesn't keep the others from hearing their end.
+				// An error in one callback must not prevent the others from being called.
 				reportError(error);
 			}
 		}
 	}
 	/**
+	 * Returns a function that reports the result of a change to its callback, or to `say` if it has none and wasn't done.
 	 * @param {((how: Ended) => void) | undefined} ended
 	 * @param {Ended} how
 	 * @returns {() => void}
@@ -188,7 +202,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 		if (entries.length > 0) send(entries);
 	}
 
-	/** Lets go of those that nobody has read for so long, and gives how many. @param {number} kept_for */
+	/** Unsubscribes from the values that nothing has read for `kept_for` ms. Returns how many these were. @param {number} kept_for */
 	function sweep(kept_for) {
 		const before = readings.size;
 		for (const [key, reading] of readings) {
@@ -212,7 +226,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 		if (now() - last_heard >= SILENT) return broke();
 		const gone = sweep(is_full ? 0 : KEPT);
 		hurried = is_full && gone === 0 ? hurried + 1 : 0;
-		// The first time only finds out which nobody reads.
+		// The first check only records which values aren't read, so it never unsubscribes from any.
 		const is_stuck = hurried > 2;
 		if (is_stuck && !has_logged) {
 			has_logged = true;
@@ -244,7 +258,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 		last_heard = last_sent = now();
 		take_back = later(TICK, tick);
 	}
-	/** What belongs to one connection only. */
+	/** Closes the connection and resets everything that is only valid for one connection. */
 	function leave() {
 		wire?.close();
 		wire = undefined;
@@ -268,7 +282,10 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 		attempts++;
 		take_back = later(wait, start);
 	}
-	/** Whether the changes without an answer were done, nobody knows. Only the newest of `latest` can be done again. */
+	/**
+	 * Starts over with a new page ID, because it isn't known whether the changes without a result were made. Those in `latest` without a
+	 * callback are made again. Returns functions that report the others as unknown.
+	 */
 	function forget() {
 		/** @type {{ ended: ((how: Ended) => void) | undefined }[]} */
 		const lost = [];
@@ -284,7 +301,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 		newest = sent = ever_sent = known = told = 0;
 		return lost.map(({ ended }) => end(ended, { discriminator: "unknown" }));
 	}
-	/** The newest won't get there any more, nor will later ones: that is said once. */
+	/** Discards the waiting changes and reports that once. Called when it won't connect again. */
 	function lose() {
 		waiting.clear();
 		if (!has_said_lost) say({ discriminator: "refused", why: NO_LINE });
@@ -305,7 +322,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 		let calls = [];
 		try {
 			const entries = items(JSON.parse(message));
-			// So the program knows that this page is still there, even if the browser slows its timers down.
+			// An answer to the keep-alive shows the program that this page is still open, even if the browser throttles its timers.
 			if (entries.length === 0) send([]);
 			for (const entry of entries) {
 				const parts = items(entry);
@@ -375,7 +392,8 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 	start();
 	return {
 		/**
-		 * Of one function that reads: what gives its value for some arguments.
+		 * Returns a function that reads a value of the program. It returns the last known value and subscribes to changes. While there is
+		 * no value, it returns `waiting`. Changes are reported to the current reader of object_store/change_tracking.
 		 * @template T
 		 * @param {string} thing
 		 * @param {string} name
@@ -407,7 +425,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 			};
 		},
 		/**
-		 * go_on is called at most once, and not before this has returned.
+		 * Asks for a value once. Calls go_on at most once, and only after this function has returned.
 		 * @template T
 		 * @param {string} thing
 		 * @param {string} name
@@ -427,7 +445,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 			flush_soon();
 		},
 		/**
-		 * ended is called exactly once. If it's left out and the change isn't done, the page says so.
+		 * Makes a change. Calls `ended` exactly once. Without `ended`, `say` is called if the change isn't done.
 		 * @param {string} thing
 		 * @param {string} name
 		 * @param {Json[]} args
@@ -441,7 +459,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 			changes.read("state");
 			return state;
 		},
-		/** There may be a network again, or somebody looks at the page: it doesn't wait any longer. */
+		/** Connects again immediately instead of waiting for the delay. Has no effect unless the connection is broken. */
 		again() {
 			if (state.discriminator === "broken" && !wire) start();
 		},
