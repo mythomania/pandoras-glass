@@ -34,6 +34,7 @@ end
 return function(tools, service)
 	--: is(tools, results.EventLoop)
 	--: is(service, services.Service)
+	--: returns(screens.ScreenManager)
 	local object = service.object(PATH)
 	-- As of which arrangement each was told.
 	local marks = weak_map() --: is(marks, Map(screens.Screen, String))
@@ -179,21 +180,21 @@ return function(tools, service)
 		--: is(placements, List(screens.ScreenPlacement))
 		--: is(callback, results.ResultCallback(results.NoValue))
 		return configure(placements, FOR_NOW, callback)
-	end, check = function(placements, callback)
+	end, check_arrangement = function(placements, callback)
 		--: is(placements, List(screens.ScreenPlacement))
 		--: is(callback, results.ResultCallback(results.NoValue))
 		return configure(placements, VERIFY, callback)
-	end, change_whether_asleep = function(whether, callback)
-		--: is(whether, Boolean)
+	end, set_asleep = function(is_asleep, callback)
+		--: is(is_asleep, Boolean)
 		--: is(callback, results.ResultCallback(results.NoValue))
 		local steps = results.create_operation_sequence()
 		find_power(steps, callback, function(power)
 			if power < 0 then return callback(results.failed("the desktop can't put these screens to sleep")) end
-			if (power > 0) == whether then return callback(results.success_without_value) end
-			bus_outcomes.ask(steps, true, function(done) return made.write.PowerSaveMode(object, whether and ASLEEP or AWAKE, OPTIONS, done) end, callback, function() callback(results.success_without_value) end)
+			if (power > 0) == is_asleep then return callback(results.success_without_value) end
+			bus_outcomes.ask(steps, true, function(done) return made.write.PowerSaveMode(object, is_asleep and ASLEEP or AWAKE, OPTIONS, done) end, callback, function() callback(results.success_without_value) end)
 		end)
 		return steps.operation
-	end, follow = function(follower)
+	end, subscribe_to_changes = function(follower)
 		--: is(follower, results.EventListener(List(screens.Screen)))
 		local steady, steps = results.create_order_enforcing_listener(follower), nil
 		--: is(steps, Optional(results.OperationSequence))

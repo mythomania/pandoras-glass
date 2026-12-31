@@ -431,10 +431,8 @@ lua/schedules/systemd_services.lua: return
 lua/schedules/systemd_tasks.lua: return
 lua/screens/cable_lights.lua: return
 lua/screens/combined_screenshot.lua: return
-lua/screens/mutter_screens.lua: return
 lua/screens/opened_address.lua: return
 lua/screens/picked_color.lua: return
-lua/screens/wlr_screens.lua: return
 lua/secrets/keepass.lua: return
 lua/secrets/secret_service.lua: return
 lua/settings/git.lua: return

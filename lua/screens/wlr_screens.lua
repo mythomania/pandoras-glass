@@ -254,6 +254,7 @@ end
 return function(tools, reach)
 	--: is(tools, results.EventLoop)
 	--: is(reach, streams.Connector)
+	--: returns(screens.ScreenManager)
 	-- As of which arrangement each was told.
 	local serials = weak_map() --: is(serials, Map(screens.Screen, Number))
 	local function told_of(connection, serial)
@@ -395,12 +396,12 @@ return function(tools, reach)
 		--: is(placements, List(screens.ScreenPlacement))
 		--: is(callback, results.ResultCallback(results.NoValue))
 		return configure(placements, true, callback)
-	end, check = function(placements, callback)
+	end, check_arrangement = function(placements, callback)
 		--: is(placements, List(screens.ScreenPlacement))
 		--: is(callback, results.ResultCallback(results.NoValue))
 		return configure(placements, false, callback)
-	end, change_whether_asleep = function(whether, callback)
-		--: is(whether, Boolean)
+	end, set_asleep = function(is_asleep, callback)
+		--: is(is_asleep, Boolean)
 		--: is(callback, results.ResultCallback(results.NoValue))
 		local is_said = false
 		return once(callback, function(connection, _, over, commit)
@@ -414,9 +415,9 @@ return function(tools, reach)
 						over()
 						return callback(results.failed("another program decides whether " .. power.name .. " is asleep"))
 					end
-					if power.is_on == whether then
+					if power.is_on == is_asleep then
 						waiting = true
-						if not is_said then connection.say(power.id, SET_POWER, wire.u32(whether and 0 or 1)) end
+						if not is_said then connection.say(power.id, SET_POWER, wire.u32(is_asleep and 0 or 1)) end
 					end
 				end
 			end
@@ -426,7 +427,7 @@ return function(tools, reach)
 			if count == 0 then return callback(results.failed("the desktop doesn't let programs decide whether screens are asleep")) end
 			callback(results.success_without_value)
 		end)
-	end, follow = function(follower)
+	end, subscribe_to_changes = function(follower)
 		--: is(follower, results.EventListener(List(screens.Screen)))
 		local steady, is_stopped, connection = results.create_order_enforcing_listener(follower), false, nil
 		--: is(connection, Optional(Connection))
