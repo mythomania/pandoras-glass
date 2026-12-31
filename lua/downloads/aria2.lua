@@ -11,7 +11,7 @@ local hash = require("web.hash")
 local json = require("web.json")
 local json_rpc = require("net.json_rpc_http_client")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 
 --: local Json = json.Json
 --: local Running = results.Operation
@@ -30,7 +30,7 @@ local function field(value, name)
 	--: is(value, Optional(Json))
 	--: is(name, String)
 	--: returns(Optional(Json))
-	local own = value ~= nil and schema.fields(value) or nil
+	local own = value ~= nil and schema.fields_from_json(value) or nil
 	return own and own[name]
 end
 -- For what has an answer in which nothing is of interest.
@@ -60,37 +60,37 @@ return function(options)
 	local function count(value)
 		--: is(value, Optional(Json))
 		--: returns(Number)
-		return tonumber(schema.text(value) or "") or 0
+		return tonumber(schema.text_from_json(value) or "") or 0
 	end
 	local function known_of(value)
 		--: is(value, Json)
 		--: returns(Known)
-		local own = schema.fields(value) or {}
+		local own = schema.fields_from_json(value) or {}
 		--: is(own, schema.Fields)
 		local files, first = {}, nil
 		--: is(files, List(downloads.LoadedFile)); is(first, Optional(String))
-		local torrent = schema.fields(own.bittorrent)
-		local info = torrent and schema.fields(torrent.info)
+		local torrent = schema.fields_from_json(own.bittorrent)
+		local info = torrent and schema.fields_from_json(torrent.info)
 		local is_only_about = false
-		for _, one in ipairs(schema.items(own.files) or {}) do
-			local file = schema.fields(one)
-			local path = file and schema.text(file.path) or ""
+		for _, one in ipairs(schema.items_from_json(own.files) or {}) do
+			local file = schema.fields_from_json(one)
+			local path = file and schema.text_from_json(file.path) or ""
 			if path:find("^%[METADATA%]") then is_only_about = true end
 			if file and path:sub(1, #options.directory + 1) == options.directory .. "/" then files[#files + 1] = { path = path:sub(#options.directory + 2), size_bytes = count(file.length), done_bytes = count(file.completedLength) } end
-			for _, each in ipairs(file and schema.items(file.uris) or {}) do
-				local from = schema.fields(each)
-				first = first or from and schema.text(from.uri)
+			for _, each in ipairs(file and schema.items_from_json(file.uris) or {}) do
+				local from = schema.fields_from_json(each)
+				first = first or from and schema.text_from_json(from.uri)
 			end
 		end
 		local one = files[1]
-		local is = STATES[schema.text(own.status) or ""] or "waiting"
+		local is = STATES[schema.text_from_json(own.status) or ""] or "waiting"
 		local total, done = count(own.totalLength), count(own.completedLength)
 		local is_shared = own.seeder == "true" and is == "loading"
 		-- It stays "active" while it gives it to others.
 		if is_shared or is == "paused" and total > 0 and done == total then is = "complete" end
-		local followers = schema.items(own.followedBy)
-		return { id = schema.text(own.gid) or "", next_id = followers and schema.text(followers[1]), is_only_about = is_only_about, is_over = own.status == "complete" or own.status == "error" or own.status == "removed", state = { stage = is, why = schema.text(own.errorMessage) or "",
-			name = info and schema.text(info.name) or one and one.path:match("[^/]*$") or first or "", done_bytes = is_only_about and 0 or done, total_bytes = total > 0 and not is_only_about and total or nil, is_shared = is_shared, files = files } }
+		local followers = schema.items_from_json(own.followedBy)
+		return { id = schema.text_from_json(own.gid) or "", next_id = followers and schema.text_from_json(followers[1]), is_only_about = is_only_about, is_over = own.status == "complete" or own.status == "error" or own.status == "removed", state = { stage = is, why = schema.text_from_json(own.errorMessage) or "",
+			name = info and schema.text_from_json(info.name) or one and one.path:match("[^/]*$") or first or "", done_bytes = is_only_about and 0 or done, total_bytes = total > 0 and not is_only_about and total or nil, is_shared = is_shared, files = files } }
 	end
 	-- The one that counts now: what follows a torrent's description.
 	local function look(id, told)
@@ -165,7 +165,7 @@ return function(options)
 				steps.set_current_operation(ask("addUri", { { discriminator = "list", items = { address } }, { discriminator = "object", fields = { dir = options.directory, continue = "true" } } }, "change", function(added)
 					if added.discriminator ~= "done" then return told(added) end
 					local old = known.id
-					first_id = schema.text(added.value) or first_id
+					first_id = schema.text_from_json(added.value) or first_id
 					steps.set_current_operation(simple("removeDownloadResult", old, told))
 				end))
 			end)
@@ -223,7 +223,7 @@ return function(options)
 		--: returns(Running)
 		return ask(method, arguments, "change", function(result)
 			if result.discriminator ~= "done" then return told(result) end
-			told(results.success(download_of(schema.text(result.value) or "", address, saved)))
+			told(results.success(download_of(schema.text_from_json(result.value) or "", address, saved)))
 		end)
 	end
 	-- That a file with this name is there already isn't a reason to write into it.
@@ -242,16 +242,16 @@ return function(options)
 				--: returns()
 				local kind = kinds[i]
 				if not kind then
-					for _, one in ipairs(rows) do for _, id in ipairs(schema.items(field(one, "followedBy")) or {}) do skipped[schema.text(id) or ""] = true end end
+					for _, one in ipairs(rows) do for _, id in ipairs(schema.items_from_json(field(one, "followedBy")) or {}) do skipped[schema.text_from_json(id) or ""] = true end end
 					for _, one in ipairs(rows) do
-						local id = schema.text(field(one, "gid")) or ""
+						local id = schema.text_from_json(field(one, "gid")) or ""
 						if not skipped[id] then all[#all + 1] = download_of(id, nil, nil) end
 					end
 					return told(results.success(all))
 				end
-				steps.set_current_operation(ask(schema.text(kind[1]) or "", { unpack(kind, 2) }, "read_only", function(result)
+				steps.set_current_operation(ask(schema.text_from_json(kind[1]) or "", { unpack(kind, 2) }, "read_only", function(result)
 					if result.discriminator ~= "done" then return told(result) end
-					for _, one in ipairs(schema.items(result.value) or {}) do rows[#rows + 1] = one end
+					for _, one in ipairs(schema.items_from_json(result.value) or {}) do rows[#rows + 1] = one end
 					go(i + 1)
 				end))
 			end

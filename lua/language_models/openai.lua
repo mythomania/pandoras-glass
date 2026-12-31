@@ -9,7 +9,7 @@ local http = require("net.http")
 local json = require("web.json")
 local model = require("language_models.model")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local streams = require("net.streams")
 
 --: local Json = json.Json
@@ -48,10 +48,10 @@ return function(options)
 			end
 			return events.ask(how, { model = name, messages = { discriminator = "list", items = messages }, stream = true, max_tokens = question.most_tokens }, function(fields)
 				if fields.error ~= nil then return { trouble = events.error_result_from_response(500, fields, {}) } end
-				local choice = schema.fields((schema.items(fields.choices) or {})[1])
-				local delta = choice and schema.fields(choice.delta)
-				local reason = choice and schema.text(choice.finish_reason)
-				return { text = delta and schema.text(delta.content), ending = reason and (ENDS[reason] or "finished") or nil }
+				local choice = schema.fields_from_json((schema.items_from_json(fields.choices) or {})[1])
+				local delta = choice and schema.fields_from_json(choice.delta)
+				local reason = choice and schema.text_from_json(choice.finish_reason)
+				return { text = delta and schema.text_from_json(delta.content), ending = reason and (ENDS[reason] or "finished") or nil }
 			end, told)
 		end }
 	end
@@ -60,9 +60,9 @@ return function(options)
 			if result.discriminator ~= "done" then return told(result) end
 			local all = {}
 			--: is(all, List(model.Model))
-			for _, one in ipairs(schema.items(result.value.data) or {}) do
-				local own = schema.fields(one)
-				local name = own and schema.text(own.id)
+			for _, one in ipairs(schema.items_from_json(result.value.data) or {}) do
+				local own = schema.fields_from_json(one)
+				local name = own and schema.text_from_json(own.id)
 				if name then all[#all + 1] = model_of(name) end
 			end
 			told(results.success(all))

@@ -37,12 +37,12 @@ local KINDS = { "amenity", "shop", "tourism", "leisure", "historic", "place", "r
 function M.read(text)
 	--: is(text, String)
 	--: returns(Optional(Map_), Optional(String))
-	local root, why = xml.read(text)
+	local root, why = xml.parse(text)
 	if not root then return nil, why end
 	if root.name ~= "osm" then return nil, "it isn't a map of OpenStreetMap" end
 	local own = { nodes = {}, roads = {}, named = {} } --: is(own, Map_)
 	local function add_place(element, tags, position)
-		--: is(element, xml.Element)
+		--: is(element, xml.XmlElement)
 		--: is(tags, Map(String, String))
 		--: is(position, Position)
 		--: returns()
@@ -55,10 +55,10 @@ function M.read(text)
 		if town then lines[#lines + 1] = (tags["addr:postcode"] and tags["addr:postcode"] .. " " or "") .. town end
 		own.named[#own.named + 1] = { name = tags.name or "", address = table.concat(lines, ", "), position = position, tags = kinds }
 	end
-	for _, one in ipairs(xml.children(root, nil, nil)) do
+	for _, one in ipairs(xml.get_child_elements(root, nil, nil)) do
 		local tags, id = {}, one.attributes.id or ""
 		--: is(tags, Map(String, String))
-		for _, tag in ipairs(xml.children(one, "tag", nil)) do tags[tag.attributes.k or ""] = tag.attributes.v end
+		for _, tag in ipairs(xml.get_child_elements(one, "tag", nil)) do tags[tag.attributes.k or ""] = tag.attributes.v end
 		if one.name == "node" then
 			local position = { latitude = tonumber(one.attributes.lat or "") or 0, longitude = tonumber(one.attributes.lon or "") or 0 } --: is(position, Position)
 			own.nodes[id] = position
@@ -66,7 +66,7 @@ function M.read(text)
 		elseif one.name == "way" then
 			local nodes, north, east, count = {}, 0, 0, 0
 			--: is(nodes, List(String))
-			for _, reference in ipairs(xml.children(one, "nd", nil)) do
+			for _, reference in ipairs(xml.get_child_elements(one, "nd", nil)) do
 				local position = own.nodes[reference.attributes.ref or ""]
 				if position then
 					nodes[#nodes + 1], count = reference.attributes.ref or "", count + 1

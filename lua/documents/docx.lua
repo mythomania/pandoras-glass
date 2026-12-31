@@ -12,7 +12,7 @@ local json = require("web.json")
 local results = require("results")
 local source = require("documents.source_mapped_document")
 local tags = require("documents.source_mapped_xml")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local zips = require("files.formats.zip")
 
 local M = {}
@@ -215,12 +215,12 @@ local function read(parts)
 				for key in rest:gmatch("\\m%s+(%S+)") do cited[#cited + 1] = { key = key, prefix = "", suffix = "" } end
 			elseif code:find("CSL_CITATION", 1, true) then
 				-- Zotero and Mendeley keep it as JSON.
-				local top = schema.fields(json.parse(code:match("(%{.*%})") or "", 50)) or NONE
-				for _, one in ipairs(schema.items(top.citationItems) or {}) do
-					local item = schema.fields(one) or NONE
-					local inner = schema.fields(item.itemData) or NONE
-					local key, locator = inner["citation-key"] or inner.id or item.id, schema.text(item.locator)
-					cited[#cited + 1] = { key = (type(key) == "string" or type(key) == "number") and tostring(key) or "?", prefix = schema.text(item.prefix) or "", suffix = (locator and "p. " .. locator or "") .. (schema.text(item.suffix) or "") }
+				local top = schema.fields_from_json(json.parse(code:match("(%{.*%})") or "", 50)) or NONE
+				for _, one in ipairs(schema.items_from_json(top.citationItems) or {}) do
+					local item = schema.fields_from_json(one) or NONE
+					local inner = schema.fields_from_json(item.itemData) or NONE
+					local key, locator = inner["citation-key"] or inner.id or item.id, schema.text_from_json(item.locator)
+					cited[#cited + 1] = { key = (type(key) == "string" or type(key) == "number") and tostring(key) or "?", prefix = schema.text_from_json(item.prefix) or "", suffix = (locator and "p. " .. locator or "") .. (schema.text_from_json(item.suffix) or "") }
 				end
 			end
 			if #cited > 0 then return mark({ discriminator = "citation", from_byte = from_byte, to_byte = to_byte, cited = cited }) end

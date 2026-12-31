@@ -26,7 +26,7 @@ local lsp_texts = require("writing.lsp_texts")
 local places_of = require("commands.path_capabilities")
 local results = require("results")
 local rpc = require("net.json_rpc_peer")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local words = require("commands.argument_list")
 
 local M = {}
@@ -56,7 +56,7 @@ local LONGEST_SEEN = 300
 local CHANGE_TYPES = { new = 1, changed = 2, gone = 3 } --: is(CHANGE_TYPES, Map(String, Number))
 local WATCHED = "workspace/didChangeWatchedFiles"
 
-local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
+local fields_of, items_of, text_of, number_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json, schema.number_from_json
 local NOTHING = {} --: is(NOTHING, Fields)
 local NULL = { discriminator = "null" } --: is(NULL, Json)
 local function object(fields)
@@ -500,7 +500,7 @@ function M.helper(options)
 				local about = fields_of(own.textDocument) or NOTHING
 				add(text_of(about.uri) or "", number_of(about.version), own.edits)
 			end
-		else for _, uri in ipairs(schema.sorted(changes)) do add(uri, nil, changes[uri]) end end
+		else for _, uri in ipairs(schema.list_sorted_names(changes)) do add(uri, nil, changes[uri]) end end
 		return spots
 	end
 

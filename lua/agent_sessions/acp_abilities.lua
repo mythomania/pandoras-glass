@@ -6,14 +6,14 @@
 --   acp_abilities.why_failed(failure, abilities) -> for people
 local json = require("web.json")
 local rpc = require("net.json_rpc_peer")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 
 local M = {}
 
 --: local Fields = schema.Fields
 --: AcpAbilities = { has_load = Boolean, has_resume = Boolean, has_listing = Boolean, sign_ins = List(String) }
 
-local fields_of, items_of, text_of = schema.fields, schema.items, schema.text
+local fields_of, items_of, text_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json
 local VERSION, NEEDS_SIGN_IN = 1, -32000
 local NONE = {} --: is(NONE, Fields)
 

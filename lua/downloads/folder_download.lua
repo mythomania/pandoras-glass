@@ -13,7 +13,7 @@ local folders = require("folders.folder")
 local http = require("net.http")
 local json = require("web.json")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local visiting = require("net.url_fetcher")
 
 local M = {}
@@ -35,11 +35,11 @@ local function read_record(text)
 	--: returns(Optional(Record))
 	local worked, value = pcall(function() return json.parse(text) end)
 	if not worked then value = nil end
-	local own = value ~= nil and schema.fields(value) or nil
-	local address, name = own and schema.text(own.address), own and schema.text(own.name)
+	local own = value ~= nil and schema.fields_from_json(value) or nil
+	local address, name = own and schema.text_from_json(own.address), own and schema.text_from_json(own.name)
 	if not own or not address or not name then return nil end
 	local total = own.total
-	return { address = address, name = name, tag = schema.text(own.tag), total = type(total) == "number" and total or nil, is_paused = own.is_paused == true, is_complete = own.is_complete == true, failure = schema.text(own.failure) or "" }
+	return { address = address, name = name, tag = schema.text_from_json(own.tag), total = type(total) == "number" and total or nil, is_paused = own.is_paused == true, is_complete = own.is_complete == true, failure = schema.text_from_json(own.failure) or "" }
 end
 
 -- What the site calls it (RFC 6266), or what its address ends with.

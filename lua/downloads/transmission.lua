@@ -8,7 +8,7 @@ local hash = require("web.hash")
 local json = require("web.json")
 local json_rpc = require("net.json_rpc_http_client")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 
 --: local Json = json.Json
 --: local Running = results.Operation
@@ -25,7 +25,7 @@ local function field(value, name)
 	--: is(value, Optional(Json))
 	--: is(name, String)
 	--: returns(Optional(Json))
-	local own = value ~= nil and schema.fields(value) or nil
+	local own = value ~= nil and schema.fields_from_json(value) or nil
 	return own and own[name]
 end
 -- For what has an answer in which nothing is of interest.
@@ -60,18 +60,18 @@ return function(options)
 			--: returns(Running)
 			return ask("torrent_get", object({ ids = ids, fields = FIELDS }), "read_only", function(result)
 				if result.discriminator ~= "done" then return told(result) end
-				local own = schema.fields((schema.items(field(result.value, "torrents")) or {})[1])
+				local own = schema.fields_from_json((schema.items_from_json(field(result.value, "torrents")) or {})[1])
 				if not own then return told(results.failed("it was removed")) end
 				local status, total, left, files = count(own.status), count(own.size_when_done), count(own.left_until_done), {}
 				--: is(files, List(downloads.LoadedFile))
-				for _, one in ipairs(schema.items(own.files) or {}) do
-					local file = schema.fields(one)
-					if file then files[#files + 1] = { path = schema.text(file.name) or "", size_bytes = count(file.length), done_bytes = count(file.bytes_completed) } end
+				for _, one in ipairs(schema.items_from_json(own.files) or {}) do
+					local file = schema.fields_from_json(one)
+					if file then files[#files + 1] = { path = schema.text_from_json(file.name) or "", size_bytes = count(file.length), done_bytes = count(file.bytes_completed) } end
 				end
 				local is_known = count(own.metadata_percent_complete) >= 1
 				local is_complete = is_known and left == 0 and not WAITING[status]
-				local has_failed, why = count(own.error) == 3, schema.text(own.error_string) or ""
-				local state = { stage = has_failed and "failed" or is_complete and "complete" or status == 0 and "paused" or (WAITING[status] or not is_known) and "waiting" or "loading", why = why, name = schema.text(own.name) or "",
+				local has_failed, why = count(own.error) == 3, schema.text_from_json(own.error_string) or ""
+				local state = { stage = has_failed and "failed" or is_complete and "complete" or status == 0 and "paused" or (WAITING[status] or not is_known) and "waiting" or "loading", why = why, name = schema.text_from_json(own.name) or "",
 					done_bytes = is_known and total - left or 0, total_bytes = is_known and total or nil, is_shared = is_complete and status >= 5, files = files } --: is(state, downloads.State)
 				told(results.success(state))
 			end)
@@ -102,7 +102,7 @@ return function(options)
 		fields.download_dir = options.directory
 		return ask("torrent_add", object(fields), "change", function(result)
 			if result.discriminator ~= "done" then return told(result) end
-			local id = schema.text(field(field(result.value, "torrent_added") or field(result.value, "torrent_duplicate"), "hash_string"))
+			local id = schema.text_from_json(field(field(result.value, "torrent_added") or field(result.value, "torrent_duplicate"), "hash_string"))
 			if id then told(results.success(download_of(id))) else told(results.failed("it didn't say which one it is")) end
 		end)
 	end
@@ -111,7 +111,7 @@ return function(options)
 			if result.discriminator ~= "done" then return told(result) end
 			local all = {}
 			--: is(all, List(downloads.Download))
-			for _, one in ipairs(schema.items(field(result.value, "torrents")) or {}) do all[#all + 1] = download_of(schema.text(field(one, "hash_string")) or "") end
+			for _, one in ipairs(schema.items_from_json(field(result.value, "torrents")) or {}) do all[#all + 1] = download_of(schema.text_from_json(field(one, "hash_string")) or "") end
 			told(results.success(all))
 		end)
 	end, limit_speed = function(bytes_per_second, told)

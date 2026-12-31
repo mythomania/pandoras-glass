@@ -354,7 +354,7 @@ Those that can't be cut open as text beyond 450 KB of YAML, 350 KB of TOML and 7
 
 ### What is allowed
 
-One form for all, `net.service_types`, which `net/schema.lua` already makes of JSON Schema, with explanations and defaults. Our own types come from the annotations (`web/type_descriptions.lua`). These have neither limits nor explanations nor defaults: the first two are said
+One form for all, `net.service_types`, which `net/json_schema.lua` already makes of JSON Schema, with explanations and defaults. Our own types come from the annotations (`web/type_descriptions.lua`). These have neither limits nor explanations nor defaults: the first two are said
 beside the type, and the default is what ships.
 
 Built, in the tree (`data/schemas.lua`, `schema_names.lua`, `description.lua`):

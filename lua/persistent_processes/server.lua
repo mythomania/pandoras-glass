@@ -6,14 +6,14 @@ local json = require("web.json")
 local kept_programs = require("persistent_processes.persistent_process")
 local messages = require("object_store.length_prefixed_messages")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local streams = require("net.streams")
 local wire = require("persistent_processes.protocol")
 
 --: local KeptProgram = kept_programs.KeptProgram
 --: local Fields = schema.Fields
 
-local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
+local fields_of, items_of, text_of, number_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json, schema.number_from_json
 -- With more waiting to leave, whoever follows waits (bytes).
 local FULL = 1048576
 -- What isn't kept has so long to end by itself once nobody is there any more.

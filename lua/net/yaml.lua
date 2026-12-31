@@ -43,10 +43,10 @@ function M.json_from_node(root)
 			return { discriminator = "list", items = items }
 		elseif node.node_type == "yes or no" then return node.value:lower() == "true"
 		elseif node.node_type == "number" then
-			local octal, n = node.value:match("^0o([0-7]+)$"), tonumber((node.value:gsub("^%+", "")))
-			if octal then n = tonumber(octal, 8) end
+			local octal, number_value = node.value:match("^0o([0-7]+)$"), tonumber((node.value:gsub("^%+", "")))
+			if octal then number_value = tonumber(octal, 8) end
 			-- JSON has neither infinities nor NaN.
-			return n and n < math.huge and n > -math.huge and n or node.value
+			return number_value and number_value < math.huge and number_value > -math.huge and number_value or node.value
 		elseif node.node_type == "nothing" then return { discriminator = "null" } end
 		return node.value
 	end

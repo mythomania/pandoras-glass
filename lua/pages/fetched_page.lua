@@ -10,7 +10,7 @@ local results = require("results")
 local visiting = require("net.url_fetcher")
 local xml = require("net.xml")
 
---: Options = { tools = results.EventLoop, visitor = visiting.UrlFetcher, read = Function({ String }, { xml.Element }), most_bytes = Number }
+--: Options = { tools = results.EventLoop, visitor = visiting.UrlFetcher, read = Function({ String }, { xml.XmlElement }), most_bytes = Number }
 --: local Running = results.Operation
 --: local Told = results.ResultCallback(pages.Page)
 

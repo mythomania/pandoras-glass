@@ -18,7 +18,7 @@ local results = require("results")
 local rpc = require("net.json_rpc_peer")
 local rpc_talking = require("persistent_processes.json_rpc_client")
 local running = require("agent_sessions.running_session")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local services = require("net.service")
 local sessions = require("agent_sessions.session")
 local talking = require("persistent_processes.message_client")
@@ -35,7 +35,7 @@ local talking = require("persistent_processes.message_client")
 --: Sent = { told = results.ResultCallback(sessions.Entry), is_over = Boolean }
 --: Early = { name = String, given = Fields, early_message = kept_programs.KeptMessage }
 
-local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
+local fields_of, items_of, text_of, number_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json, schema.number_from_json
 local NONE = {} --: is(NONE, Fields)
 local KIND, MOST_JUNK, WAITS_FOR_IDLE_MS = "codex", 100, 5000
 -- What begins the thread, and is answered with it.
@@ -53,7 +53,7 @@ local function of_call(call)
 	--: is(call, Function({ services.Connection }, {}))
 	--: returns(String, Fields)
 	local name, given = "", {} --: is(given, Fields)
-	local about = { name = "codex", description = "", operations = {}, names = {}, gaps = {} } --: is(about, services.Service)
+	local about = { name = "codex", description = "", operations = {}, named_types = {}, gaps = {} } --: is(about, services.Service)
 	call({ service_description = about, call = function(what, arguments)
 		name, given = what, arguments
 		return { cancel = function() end }

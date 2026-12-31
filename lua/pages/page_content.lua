@@ -26,7 +26,7 @@ local KINDS = { password = "secret", checkbox = "yes or no", radio = "choice", f
 --: is(KINDS, Map(String, String))
 
 local function form_of(element, base, labels, at)
-	--: is(element, xml.Element)
+	--: is(element, xml.XmlElement)
 	--: is(base, addresses.Url)
 	--: is(labels, Map(String, String))
 	--: is(at, Number)
@@ -48,7 +48,7 @@ local function form_of(element, base, labels, at)
 		parts[#parts + 1] = { discriminator = "fixed", pair = { name = name, value = value, is_hidden = true } }
 	end
 	local function look(inner, label)
-		--: is(inner, xml.Element)
+		--: is(inner, xml.XmlElement)
 		--: is(label, String)
 		--: returns()
 		html.visit_elements(inner, function(one)
@@ -114,12 +114,12 @@ local function form_of(element, base, labels, at)
 end
 
 function M.extract(root, address)
-	--: is(root, xml.Element)
+	--: is(root, xml.XmlElement)
 	--: is(address, addresses.Url)
 	--: returns(Seen)
 	local seen = { title = "", language = "", text = html.text(root), links = {}, feeds = {}, facts = facts_of.extract_items(root), forms = {} } --: is(seen, Seen)
 	local base, labels, forms = address, {}, {}
-	--: is(labels, Map(String, String)); is(forms, List(xml.Element))
+	--: is(labels, Map(String, String)); is(forms, List(xml.XmlElement))
 	html.visit_elements(root, function(one)
 		local own = one.attributes
 		if one.name == "base" and own.href then base = addresses.resolve_reference(address, own.href) or base

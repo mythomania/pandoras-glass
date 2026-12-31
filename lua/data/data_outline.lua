@@ -41,13 +41,13 @@ local M = {}
 -- count: how many are beside it, with it. over: the line of what it's in, by its number, or 0. is_open: nil if it can't be. in_at, in_key: of what it is in. type, about, why: from the description. unset: it isn't in the file; names: what is missing below in_at, down to it;
 -- holds: what counts instead, if that is known.
 --: Unset = { names = List(String), default_text = Optional(String) }
---: Line = { entry = Entry, level = Number, count = Number, over = Number, is_expanded = Optional(Boolean), in_at = Number, in_key = String, data_type = Optional(types.Type), about = Optional(String), error_message = Optional(String), unset = Optional(Unset) }
+--: Line = { entry = Entry, level = Number, count = Number, over = Number, is_expanded = Optional(Boolean), in_at = Number, in_key = String, data_type = Optional(types.DataType), about = Optional(String), error_message = Optional(String), unset = Optional(Unset) }
 -- What is being typed: the name or the value of the one at key. of it: is_new: it isn't in the text yet, and comes behind `after` others into what begins at in_at.
 --: InlineEdit = { key = String, edited_part = String, field = fields.Field, entry = Optional(Entry), new = Optional(Draft), unset = Optional(Line) }
 --: Draft = { in_at = Number, in_key = String, after = Number, name = Optional(String), needs_name = Boolean, level = Number }
 
 -- What is seen of a list or record that is open: a line for each of its items, but for some that are more. As there can be a million, a line is only made when somebody asks. start: how many lines are above its first one.
---: Block = { inside = language.ContainerContent, level = Number, type = Optional(types.Type), start = Number, has_draft = Boolean, more = List(More), size = Number }
+--: Block = { inside = language.ContainerContent, level = Number, type = Optional(types.DataType), start = Number, has_draft = Boolean, more = List(More), size = Number }
 -- An item with others below it. index: its line in the block. own: how many lines it has itself: 0 for what is only shown as what is in it. then_: how many lines come after its own before those of the next item.
 --: More = { item = Number, index = Number, own = Number, then_ = Number, inner = Optional(Block) }
 -- made, by_key: those lines that somebody has asked for. open: the keys of what is open, and where it begins.
@@ -104,7 +104,7 @@ function M.new(o)
 	local list, now_seen = nil, nil --: is(list, Optional(lists.ListBox)); is(now_seen, Optional(Lines))
 	for _, key in ipairs(o.opened or {}) do to_open[key] = true end
 	local described, shows_unset = o.description, false
-	local type_names = described and described.names or {} --: is(type_names, types.Names)
+	local type_names = described and described.names or {} --: is(type_names, types.NamedTypes)
 	local rules = rules_of.new(o.language, described)
 	-- By key, as what isn't set begins nowhere.
 	local unset_open = {} --: is(unset_open, Set(String))
@@ -191,7 +191,7 @@ function M.new(o)
 			made[index], by_key[line.entry.key] = line, index
 		end
 		local function block_of(inside, level, given_type, path, start)
-			--: is(inside, language.ContainerContent); is(level, Number); is(given_type, Optional(types.Type)); is(path, List(String)); is(start, Number)
+			--: is(inside, language.ContainerContent); is(level, Number); is(given_type, Optional(types.DataType)); is(path, List(String)); is(start, Number)
 			--: returns(Block)
 			local type_ = rules.within(doc, inside, given_type)
 			local is_here = draft ~= nil and draft.in_at == inside.at
@@ -226,7 +226,7 @@ function M.new(o)
 			local size = before + inside.size
 			-- What the description has besides, at the place that `path` leads to; `names` of it aren't in the file.
 			local function rest(level_, own_type, own_path, names, is_there, over)
-				--: is(level_, Number); is(own_type, Optional(types.Type)); is(own_path, List(String)); is(names, List(String)); is(is_there, Set(String)); is(over, Number)
+				--: is(level_, Number); is(own_type, Optional(types.DataType)); is(own_path, List(String)); is(names, List(String)); is(is_there, Set(String)); is(over, Number)
 				--: returns()
 				local all = descriptions.fields(own_type)
 				for i, one in ipairs(all) do

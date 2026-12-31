@@ -9,7 +9,7 @@ local http = require("net.http")
 local json = require("web.json")
 local model = require("language_models.model")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local streams = require("net.streams")
 
 --: local Json = json.Json
@@ -53,12 +53,12 @@ return function(options)
 			return events.ask(how, { model = id, max_tokens = question.most_tokens or math.min(most, MOST_TOKENS), stream = true, system = question.instructions ~= "" and question.instructions or nil, messages = { discriminator = "list", items = messages },
 				output_config = options.effort and object({ effort = options.effort }) or nil }, function(fields)
 				if fields.type == "error" then
-					local problem = schema.fields(fields.error)
-					return { trouble = events.error_result_from_response(STATUS[problem and schema.text(problem.type) or ""] or 400, fields, {}) }
+					local problem = schema.fields_from_json(fields.error)
+					return { trouble = events.error_result_from_response(STATUS[problem and schema.text_from_json(problem.type) or ""] or 400, fields, {}) }
 				end
-				local delta = schema.fields(fields.delta)
-				if fields.type == "content_block_delta" then return { text = delta and delta.type == "text_delta" and schema.text(delta.text) or nil } end
-				local reason = fields.type == "message_delta" and delta and schema.text(delta.stop_reason)
+				local delta = schema.fields_from_json(fields.delta)
+				if fields.type == "content_block_delta" then return { text = delta and delta.type == "text_delta" and schema.text_from_json(delta.text) or nil } end
+				local reason = fields.type == "message_delta" and delta and schema.text_from_json(delta.stop_reason)
 				return { ending = reason and (ENDS[reason] or "finished") or nil }
 			end, told)
 		end }
@@ -71,12 +71,12 @@ return function(options)
 			--: returns()
 			steps.set_current_operation(events.get_json(how, "/v1/models?limit=100" .. after, function(result)
 				if result.discriminator ~= "done" then return told(result) end
-				for _, one in ipairs(schema.items(result.value.data) or {}) do
-					local own = schema.fields(one)
-					local id = own and schema.text(own.id)
-					if own and id then all[#all + 1] = model_of(id, schema.text(own.display_name) or id, schema.number(own.max_tokens) or 4096) end
+				for _, one in ipairs(schema.items_from_json(result.value.data) or {}) do
+					local own = schema.fields_from_json(one)
+					local id = own and schema.text_from_json(own.id)
+					if own and id then all[#all + 1] = model_of(id, schema.text_from_json(own.display_name) or id, schema.number_from_json(own.max_tokens) or 4096) end
 				end
-				local last = schema.text(result.value.last_id)
+				local last = schema.text_from_json(result.value.last_id)
 				if result.value.has_more == true and last then go("&after_id=" .. http.percent_encode(last)) else told(results.success(all)) end
 			end))
 		end

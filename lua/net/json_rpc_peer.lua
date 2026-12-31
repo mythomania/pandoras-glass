@@ -1,6 +1,6 @@
 -- A JSON-RPC 2.0 peer that both sends and answers requests, over any transport that carries whole messages.
 local json = require("web.json")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 
 local M = {}
 
@@ -20,7 +20,7 @@ local M = {}
 local MAX_NESTING_DEPTH = 256
 local JSON_NULL = { discriminator = "null" }
 --: is(JSON_NULL, Json)
-local fields_of, text_of = schema.fields, schema.text
+local fields_of, text_of = schema.fields_from_json, schema.text_from_json
 
 -- send: Sends one message. on_request: Returns the result, or nil if the method doesn't exist here. on_deferred_request: Returns whether it
 -- answers the request itself; if not, or without this function, on_request does.
@@ -69,7 +69,7 @@ function M.create_peer(send, on_notification, on_request, on_deferred_request)
 		pending_callbacks[request_id] = nil
 		local error_fields = fields_of(fields.error)
 		if error_fields then
-			callback(nil, { code = schema.number(error_fields.code) or 0, message = text_of(error_fields.message) or "", data = error_fields.data or JSON_NULL })
+			callback(nil, { code = schema.number_from_json(error_fields.code) or 0, message = text_of(error_fields.message) or "", data = error_fields.data or JSON_NULL })
 		elseif fields.result == nil then callback(JSON_NULL)
 		else callback(fields.result) end
 	end
@@ -92,8 +92,8 @@ function M.create_peer(send, on_notification, on_request, on_deferred_request)
 			--: is(text, String)
 			local message, error_message = json.parse(text, MAX_NESTING_DEPTH)
 			if message == nil then error(error_message or "not JSON", 0) end
-			local batch = schema.items(message)
-			for _, each in ipairs(batch or { message }) do handle_object(each) end
+			local batch = schema.items_from_json(message)
+			for _, object in ipairs(batch or { message }) do handle_object(object) end
 		end,
 		fail_pending_calls = function()
 			local callbacks = pending_callbacks

@@ -16,7 +16,7 @@ local json = require("web.json")
 local lsp_texts = require("writing.lsp_texts")
 local results = require("results")
 local rpc = require("net.json_rpc_peer")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local utf8 = require("unicode.utf8")
 
 local M = {}
@@ -36,7 +36,7 @@ local INVALID_REQUEST, NOT_READY, FAILED, CHANGED, CANCELLED = -32600, -32002, -
 -- What to wait before the Helper is asked again if it doesn't say so itself.
 local AGAIN_MS = 1000
 
-local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
+local fields_of, items_of, text_of, number_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json, schema.number_from_json
 local NOTHING = {} --: is(NOTHING, Fields)
 local NULL = { discriminator = "null" } --: is(NULL, Json)
 local SEVERITIES = { mistake = 1, doubt = 2, hint = 4 }

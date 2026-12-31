@@ -1,13 +1,13 @@
 -- Whether the user has set the desktop to show fewer animations, from the settings portal that GNOME, KDE and others provide (org.freedesktop.portal.Settings).
 --
 --   desktop_stillness(service, told) -> stop. service: "org.freedesktop.portal.Desktop" on the session bus. told(is_still): called when the value changes; initially, assume false
-local bus_outcomes = require("services.bus_outcomes")
+local results_from_bus_calls = require("services.results_from_bus_calls")
 local made = require("dbus.made.org_freedesktop_portal_Settings")
 local services = require("dbus.service")
 local values = require("dbus.variant_values")
 
 local PATH = "/org/freedesktop/portal/desktop"
-local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)
+local OPTIONS = { timeout_ms = results_from_bus_calls.CALL_TIMEOUT_MS } --: is(OPTIONS, services.CallOptions)
 
 --: Source = { namespace = String, key = String, is_still = Function({ values.Value }, { Boolean }) }
 -- The cross-desktop setting is newer than the other ones, which are specific to a desktop and passed on unchanged. One of them is enough.

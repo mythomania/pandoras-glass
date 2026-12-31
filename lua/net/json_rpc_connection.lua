@@ -3,7 +3,7 @@
 local json = require("web.json")
 local json_rpc_peer = require("net.json_rpc_peer")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local services = require("net.service")
 local streams = require("net.streams")
 
@@ -90,7 +90,7 @@ function M.connect(event_loop, connector, service_description, options)
 				was_sent = true
 				request_id = ready_peer.call(name, arguments, function(value, error_object)
 					if error_object then finish({ discriminator = "refused", code = ("%d"):format(error_object.code), error_message = error_object.message, value = error_object.data })
-					elseif value ~= nil then finish({ discriminator = "answer", value = value, notes = {} })
+					elseif value ~= nil then finish({ discriminator = "answer", value = value, deviations = {} })
 					else finish({ discriminator = "unclear", error_message = "the connection broke off" }) end
 				end)
 			end

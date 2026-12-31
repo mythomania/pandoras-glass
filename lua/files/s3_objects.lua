@@ -175,7 +175,7 @@ function S.new(options)
 		--: is(tags, List(s3.Tag))
 		--: is(told, results.ResultCallback(Nothing))
 		--: returns()
-		steps.set_current_operation(s3.PutObjectTagging(connection, { Bucket = bucket, Key = key, Tagging = { TagSet = tags } }, outcomes.expect(true, told, function() told(results.success_without_value) end)))
+		steps.set_current_operation(s3.PutObjectTagging(connection, { Bucket = bucket, Key = key, Tagging = { TagSet = tags } }, outcomes.create_response_callback(true, told, function() told(results.success_without_value) end)))
 	end
 
 	-- before: the object to replace, or nil if there must be none. about: its new properties, or nil to keep them. make: creates the result.
@@ -224,8 +224,8 @@ function S.new(options)
 						end)
 					end
 					local known = headers(about)
-					return steps.set_current_operation(s3.CreateMultipartUpload(connection, { Bucket = bucket, Key = key, Tagging = known.tagging, Metadata = known.metadata, ContentType = known.content_type }, outcomes.expect(false, fail, function(answer)
-						--: is(answer, s3.CreateMultipartUpload_gives)
+					return steps.set_current_operation(s3.CreateMultipartUpload(connection, { Bucket = bucket, Key = key, Tagging = known.tagging, Metadata = known.metadata, ContentType = known.content_type }, outcomes.create_response_callback(false, fail, function(answer)
+						--: is(answer, s3.CreateMultipartUpload_result)
 						local id = answer.UploadId
 						if not id then return fail(results.failed("the store doesn't support uploads in parts")) end
 						upload = id
@@ -233,8 +233,8 @@ function S.new(options)
 					end)))
 				end
 				local number = #parts + 1
-				steps.set_current_operation(s3.UploadPart(connection, { Bucket = bucket, Key = key, UploadId = own, PartNumber = number, Body = table.concat(waiting) }, outcomes.expect(false, fail, function(answer)
-					--: is(answer, s3.UploadPart_gives)
+				steps.set_current_operation(s3.UploadPart(connection, { Bucket = bucket, Key = key, UploadId = own, PartNumber = number, Body = table.concat(waiting) }, outcomes.create_response_callback(false, fail, function(answer)
+					--: is(answer, s3.UploadPart_result)
 					parts[number] = { PartNumber = number, ETag = answer.ETag }
 					waiting, waiting_bytes = {}, 0
 					next_()
@@ -338,8 +338,8 @@ function S.new(options)
 			read = function(told)
 				local problem = files.problem_of_size(found.size)
 				if problem then return results.deliver_later(tools, told, results.failed(problem)) end
-				return s3.GetObject(connection, { Bucket = bucket, Key = key }, outcomes.expect(false, told, function(answer)
-					--: is(answer, s3.GetObject_gives)
+				return s3.GetObject(connection, { Bucket = bucket, Key = key }, outcomes.create_response_callback(false, told, function(answer)
+					--: is(answer, s3.GetObject_result)
 					told(results.success(answer.Body or ""))
 				end))
 			end,

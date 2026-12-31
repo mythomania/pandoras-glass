@@ -8,9 +8,9 @@ local games = require("games.game")
 local json = require("web.json")
 local results_from_responses = require("services.results_from_responses")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local services = require("net.service")
-local times = require("services.times")
+local rfc3339 = require("services.rfc3339")
 
 -- Opens a new connection. The parameters are the `answer` and `hear` options of net.butlerd: they receive butlerd's requests and its
 -- notifications.
@@ -37,7 +37,7 @@ return function(options)
 		local session = nil
 		--: is(session, Optional(games.GameSession))
 		local game_connection = options.connect(function(method_name, arguments)
-			if method_name == "AcceptLicense" then return { discriminator = "object", fields = { accept = options.is_license_accepted(schema.text(arguments.text) or "") } } end
+			if method_name == "AcceptLicense" then return { discriminator = "object", fields = { accept = options.is_license_accepted(schema.text_from_json(arguments.text) or "") } } end
 			-- The first action in the game's manifest.
 			if method_name == "PickManifestAction" then return { discriminator = "object", fields = { index = 0 } } end
 			return nil
@@ -92,7 +92,7 @@ return function(options)
 		local metadata, last_touched_at = games.create_metadata(title), stats and stats.lastTouchedAt
 		metadata.description = game and game.shortText or ""
 		metadata.played_seconds = stats and stats.secondsRun
-		metadata.last_played_unix_seconds = last_touched_at and times.seconds(last_touched_at) or nil
+		metadata.last_played_unix_seconds = last_touched_at and rfc3339.unix_seconds_from_timestamp(last_touched_at) or nil
 		metadata.size_bytes = install_info and install_info.installedSize
 		return { key = cave_id, metadata = metadata, installed_game = { launch = function(callback) return launch(cave_id, callback) end, list_running_sessions = function(callback)
 			local session_list = {}
@@ -124,8 +124,8 @@ return function(options)
 		fetch_page(nil)
 		return operation_sequence.operation
 	end, find_game = function(key, callback)
-		return butlerd.Fetch_Cave(connection, { caveId = key, profileId = nil }, results_from_responses.expect(false, callback, function(response)
-			--: is(response, butlerd.Fetch_Cave_gives)
+		return butlerd.Fetch_Cave(connection, { caveId = key, profileId = nil }, results_from_responses.create_response_callback(false, callback, function(response)
+			--: is(response, butlerd.Fetch_Cave_result)
 			callback(results.success(response.cave and entry_from_cave(response.cave)))
 		end))
 	end }

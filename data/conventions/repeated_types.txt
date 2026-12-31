@@ -27,7 +27,7 @@ lua/bind/lifetimes.lua: Ending Kind Cell Kept Held Waiting Made Shown Outside
 lua/bind/argument_checks.lua: Address
 lua/bind/claims.lua: Trouble Argument Reading
 lua/bind/conventions.lua: Library Function_
-lua/bind/core.lua: Link Carrier Layout Memory Loaded Running Shown Region File Callable Value Maker Raw Outside State Core Taken Lent
+lua/bind/core.lua: Link Layout Memory Loaded Running Shown Region File Callable Value Maker Raw Outside State Core Taken Lent
 lua/bind/declarations.lua: Attribute Function_ Place
 lua/bind/call_plan_builder.lua: Fact Derived Word Shape Inside Input Fit
 lua/bind/binding_generator.lua: Outside
@@ -114,7 +114,7 @@ lua/data/syntax_tree.lua: Span Node Read
 lua/data/yaml_read.lua: Reading Key
 lua/dbus/connection.lua: Options Request Done Rule Listening Owner Waiting Sending Call
 lua/dbus/description.lua: Key Callable Signal Property Description
-lua/dbus/mirrored_objects.lua: Properties Objects Told
+lua/dbus/mirrored_objects.lua: Properties Told
 lua/dbus/messages.lua: Message
 lua/dbus/call_errors.lua: Problem
 lua/dbus/service.lua: Rule Ask Service Name Limits
@@ -171,7 +171,7 @@ lua/pdog/sorted_filtered_list.lua: Value Arranged
 lua/pdog/list_sorting.lua: Part Choice Group Kind Suggestion Reading Read Line Opened More Arranged Clock
 lua/pdog/ask_notices.lua: Options Notices
 lua/pdog/open_requests.lua: Action Asked Options Tools Asking
-lua/pdog/external_questions.lua: Who How Ask Options
+lua/pdog/external_questions.lua: How Ask Options
 lua/pdog/board_files.lua: One Wanted Live
 lua/pdog/board_views.lua: What Changed
 lua/pdog/bookmark_import.lua: Profile Options
@@ -447,7 +447,7 @@ lua/gpu/vulkan_device.lua: Listed Export Use Picture Buffer Shared Room Part By 
 lua/gpu/gpu_list.lua: Files Card
 lua/gpu/drivers.lua: File Machine
 lua/gpu/shader_termination.lua: Step Block
-lua/gpu/command_protocol.lua: There Source Answer
+lua/gpu/command_protocol.lua: Source Answer
 lua/gpu/spirv.lua: Variable Type
 lua/graphs/comfyui.lua: Fields
 lua/graphs/drawing.lua: Colors Options Drawn
@@ -593,28 +593,13 @@ lua/money/statements.lua: Columns Table
 lua/nearby_devices/bluez.lua: Going
 lua/nearby_devices/kde_connect.lua: Known
 lua/nearby_devices/nearby_device.lua: Radio
-lua/net/abnf.lua: Node Grammar Kind Options Tree Speaker Arguments Bytes Matcher Part Found Shape Cursor
-lua/net/content_lines.lua: Kind Property Format Open
-lua/net/dav.lua: Texts Read Row
-lua/net/discovery.lua: Read
-lua/net/dtd.lua: Property Reader Element
-lua/net/feeds.lua: Options
-lua/net/graphql.lua: Asked Output Options
-lua/net/imap.lua: Keys Speech Command Session
-lua/net/ipp.lua: Kind Attribute Attributes Options Done Reader
-lua/net/irc.lua: Parameter Reply Speech Who Tools Message Command Session
-lua/net/mcp.lua: Link Carrier Session
-lua/net/service_module.lua: Known
+lua/net/abnf.lua: Node Matcher
+lua/net/irc.lua: Parameter Reply
 lua/net/network.lua: Network
-lua/net/openapi.lua: Base Key Read
-lua/net/rnc.lua: Start Token Pattern Found
-lua/net/routes.lua: Place Reply Sign Options
-lua/net/schema.lua: Fields Among
-lua/net/service.lua: Arguments Operation Service Answer Wrong Hearing Call There Away Changed Connection
-lua/net/smithy.lua: Read
+lua/net/json_schema.lua: Fields
+lua/net/service.lua: Arguments Operation Service Answer Wrong Connection
 lua/net/streams.lua: Stream
-lua/net/service_types.lua: Text Amount Truth Nothing Bytes Items Record Either All Named Type Field Names
-lua/net/xml.lua: Text Inner Node Element
+lua/net/service_types.lua: Field
 lua/networks/network.lua: NeedsPassword Joined Network Radio
 lua/networks/network_manager.lua: Settings Profile Active Said Found Way
 lua/notes/checkbox_tasks.lua: Take
@@ -742,7 +727,6 @@ lua/schedules/task.lua: Outcome Run History Span Holding Task Failed Unknown
 lua/screens/screens.lua: Screen
 lua/secrets/keepass.lua: Options
 lua/secrets/secrets.lua: Note NeedsPassword Opening
-lua/services/bus_objects.lua: Properties Objects
 lua/settings/git.lua: Options Entry Level
 lua/settings/gsettings.lua: Database Options
 lua/settings/sysfs_values.lua: Tree
@@ -792,7 +776,7 @@ lua/tables/csv.lua: Options Field Line Reading Texts Held Said Seen Work
 lua/tables/number_format.lua: Part Section
 lua/tables/sqlite.lua: Answer Lane Options Shape Doing Own Found
 lua/tables/sqlite_apart.lua: Files Options Process Lane
-lua/tables/table.lua: Nothing Bytes Moment Nested Formula Value ValueType Column Unsaved Row Order Shape Table Moved Called Named Listing Tables Group
+lua/tables/table.lua: Bytes Moment Nested Formula Value ValueType Column Unsaved Row Order Shape Table Moved Called Named Listing Tables Group
 lua/tables/sequential_table.lua: Blocks Options Found Merging Waiting
 lua/tables/xlsx.lua: Options Sheet Shared Cell Line Mark Held Work
 lua/tasks/vtodo_task_list.lua: Options Read
@@ -835,13 +819,13 @@ lua/text/find_and_replace.lua: Step
 lua/text/one_glyph.lua: Bytes Reader Index Place
 lua/text/glyph_rasterizer.lua: Image Segment Zone
 lua/text/color_glyphs.lua: Line Clip Group
-lua/text/regular_expression.lua: Span Match Range At Several Group Row Either Node Step Pattern
+lua/text/regular_expression.lua: Span Match Range At Several Group Row Node Step Pattern
 lua/text/piece_tree.lua: Measured Base
 lua/text/source_edits.lua: Edit Piece
 lua/text/system_fonts.lua: Record Directory Files Options Fresh
 lua/object_store/fragment_selectors.lua: Area
 lua/object_store/store.lua: Author Content Store
-lua/ui/item_queries.lua: Step All Next Among Answers Asked Question Now
+lua/ui/item_queries.lua: Step All Next Answers Asked Question Now
 lua/ui/atspi.lua: States Known Typed Chosen Window Object Values Answered Shown Property
 lua/ui/adjacent_controls.lua: Box Control Told Open Options One Pressed
 lua/ui/input_bindings.lua: Binding Event Command Holding Bound

@@ -1,43 +1,36 @@
--- Grammars as specifications of the Internet have them (ABNF: RFC 5234, RFC 7405, and "#rule" of RFC 9110), to read and write what they
--- describe, with values and types that come from the grammar alone.
+-- Reads grammars in ABNF (RFC 5234, RFC 7405, and the lists "#rule" of RFC 9110) and converts between texts in their language and JSON
+-- values. The types of the values follow from the grammar alone:
 --
---   abnf.read(text) -> a Grammar, problems. A rule that comes again replaces the one before, so what has to be corrected is added after it
---   abnf.missing(grammar) -> the names that are used and not defined, sorted
---   abnf.used(grammar, name) -> the rules that are used in a rule, in their order
---   abnf.speaker(grammar, options) -> a Speaker. options: { values, whole, words }: values: by the name of a rule, a Kind that knows it better.
---     whole: rules that are texts, whatever is in them. words: how what has no name in a row is called, "word" if it isn't there
---   Speaker: read(rule, text) -> a value, or nil and how far it was right. It has to be all of the text
---     write(rule, value) -> the text, or nil and why it can't be said
---     arguments(rule) -> { word, fields, only }, for a rule that is a word and what goes with it, such as a command; or nil. fields: what goes
---       with it, always by names. only: the name of its one field, whose value alone stands for it in what write takes
---     type(rule) -> its Type (net.service_types). names: what the types refer to: rules by their names. It fills as they are asked for
---   Kind: { type, read, write, find }: read(text) -> value; write(value) -> text, or nil if it can't be said this way. find(text, at) -> where
---     it ends if it begins at `at`, or nil; without it, the grammar says it
---
--- How values come out of a grammar: a rule in which nothing is separated by spaces, line breaks or parentheses is a text, or a number
--- if there are only digits. Rules in a row are the fields of a record, a rule that can come again is a list, and one of several
--- is itself. A word that is written out, such as UID in `"UID" SP uniqueid`, is the name of what comes after it, and true if nothing
--- does. A record of one field that has its name from a rule is that field.
+-- - A rule that contains no spaces, line breaks or parentheses is a text, or a number if it consists only of digits.
+-- - A sequence of rules is a record with a field for each rule. A rule that can be repeated is a list. An alternative is the value of the
+--   rule that matched.
+-- - A literal keyword, such as UID in `"UID" SP uniqueid`, is the name of the field for what follows it. The value is true if nothing
+--   follows.
+-- - A record whose only field is named after a rule is replaced by the value of that field.
 local json = require("web.json")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local types = require("net.service_types")
 
 local M = {}
 
 --: local Json = json.Json
---: local Type = types.Type
---: Node = OneOf({ discriminator = "row", nodes = List(Node) }, { discriminator = "one of", nodes = List(Node) }, { discriminator = "again", node = Node, least = Number, most = Number }, { discriminator = "rule", name = String },
+--: local Type = types.DataType
+--: Node = OneOf({ discriminator = "row", nodes = List(Node) }, { discriminator = "one of", nodes = List(Node) }, { discriminator = "again", node = Node, min_count = Number, max_count = Number }, { discriminator = "rule", name = String },
 --: 	{ discriminator = "text", text = String, is_exact = Boolean }, { discriminator = "range", from = Number, to = Number }, { discriminator = "but", node = Node, others = List(Node) }, { discriminator = "prose", text = String })
---: Grammar = { rules = Map(String, Node), called = Map(String, String), order = List(String) }
---: Kind = { type = Type, read = Function({ String }, { Json }), write = Function({ Json }, { Optional(String) }), find = Optional(Function({ String, Number }, { Optional(Number) })) }
---: Options = { values = Map(String, Kind), whole = Set(String), words = Optional(String) }
--- What a match was: parallel to the node. index: which one of several.
---: Tree = { from = Number, to = Number, index = Number, inner = List(Tree) }
+-- written_names: The rule names as the grammar writes them, by their lowercase form.
+--: AbnfGrammar = { rules = Map(String, Node), written_names = Map(String, String), rule_names = List(String) }
+-- Replaces the conversion of a rule by a more precise one. text_from_value returns nil if it can't express the value. find_end(text,
+-- position): Returns the position after a match that starts at position, or nil; without it, the grammar decides.
+--: RuleCodec = { data_type = Type, value_from_text = Function({ String }, { Json }), text_from_value = Function({ Json }, { Optional(String) }), find_end = Optional(Function({ String, Number }, { Optional(Number) })) }
+-- text_rules: Rules that are texts, whatever they contain. default_field_name: The name of a field that no rule names, "word" by default.
+--: AbnfCodecOptions = { rule_codecs = Map(String, RuleCodec), text_rules = Set(String), default_field_name = Optional(String) }
+-- The match of a node. The children are in the order of the inner nodes.
+--: MatchTree = { from = Number, to = Number, alternative_index = Number, children = List(MatchTree) }
 
-local MANY = math.huge
+local UNLIMITED = math.huge
 
--- RFC 5234, appendix B.1. They are part of every grammar.
-local CORE = [[
+-- RFC 5234, appendix B.1. Every grammar has these rules.
+local CORE_RULES = [[
 ALPHA = %x41-5A / %x61-7A
 BIT = "0" / "1"
 CHAR = %x01-7F
@@ -56,1171 +49,1182 @@ VCHAR = %x21-7E
 WSP = SP / HTAB
 ]]
 
-local function literal(text, is_exact)
+local function create_text_node(text, is_exact)
 	--: is(text, String)
 	--: is(is_exact, Boolean)
 	--: returns(Node)
 	return { discriminator = "text", text = text, is_exact = is_exact }
 end
-local function rule(name)
+local function create_rule_node(name)
 	--: is(name, String)
 	--: returns(Node)
 	return { discriminator = "rule", name = name:lower() }
 end
-local function are_rules(nodes)
+local function are_rule_references(nodes)
 	--: is(nodes, List(Node))
 	--: returns(Boolean)
-	for _, one in ipairs(nodes) do
-		local is_rule = one.discriminator == "rule"
+	for _, node in ipairs(nodes) do
+		local is_rule = node.discriminator == "rule"
 		if not is_rule then return false end
 	end
 	return true
 end
-local function row(nodes)
+local function create_row_node(nodes)
 	--: is(nodes, List(Node))
 	--: returns(Node)
 	if #nodes == 1 then return nodes[1] or error("a node is missing", 0) end
-	-- (["+" / "-"] "FLAGS") SP flag-list: brackets around a part of a row change nothing.
-	local flat = {}
-	--: is(flat, List(Node))
-	for _, one in ipairs(nodes) do
-		if one.discriminator == "row" then for _, each in ipairs(one.nodes) do flat[#flat + 1] = each end else flat[#flat + 1] = one end
+	-- Parentheses around a part of a sequence change nothing, as in (["+" / "-"] "FLAGS") SP flag-list.
+	local flattened = {}
+	--: is(flattened, List(Node))
+	for _, node in ipairs(nodes) do
+		if node.discriminator == "row" then for _, inner_node in ipairs(node.nodes) do flattened[#flattened + 1] = inner_node end else flattened[#flattened + 1] = node end
 	end
-	return { discriminator = "row", nodes = flat }
+	return { discriminator = "row", nodes = flattened }
 end
-local function one_of(nodes)
+local function create_choice_node(nodes)
 	--: is(nodes, List(Node))
 	--: returns(Node)
 	if #nodes == 1 then return nodes[1] or error("a node is missing", 0) end
 	return { discriminator = "one of", nodes = nodes }
 end
-local function again(node, least, most)
+local function create_repetition_node(node, min_count, max_count)
 	--: is(node, Node)
-	--: is(least, Number)
-	--: is(most, Number)
+	--: is(min_count, Number)
+	--: is(max_count, Number)
 	--: returns(Node)
-	return { discriminator = "again", node = node, least = least, most = most }
+	return { discriminator = "again", node = node, min_count = min_count, max_count = max_count }
 end
 
--- "<any CHAR except "(" and SP>", which specifications like to write where they could have a rule.
-local function prose(text)
+-- Reads prose such as "<any CHAR except "(" and SP>", which some specifications use instead of a rule.
+local function parse_prose(text)
 	--: is(text, String)
 	--: returns(Node)
-	local wanted, others = text:match("^[Aa]ny ([%w-]+) except (.*)$")
-	if not wanted then wanted, others = text:match("^[Aa]ny ([%w-]+)$"), "" end
-	if not wanted then return { discriminator = "prose", text = text } end
-	local list = {}
-	--: is(list, List(Node))
-	local rest = (others or ""):gsub('"(.-)"', function(one)
-		--: is(one, String)
-		list[#list + 1] = literal(one == "" and '"' or one, true)
+	local base_rule, exceptions_text = text:match("^[Aa]ny ([%w-]+) except (.*)$")
+	if not base_rule then base_rule, exceptions_text = text:match("^[Aa]ny ([%w-]+)$"), "" end
+	if not base_rule then return { discriminator = "prose", text = text } end
+	local exceptions = {}
+	--: is(exceptions, List(Node))
+	local remaining = (exceptions_text or ""):gsub('"(.-)"', function(quoted)
+		--: is(quoted, String)
+		exceptions[#exceptions + 1] = create_text_node(quoted == "" and '"' or quoted, true)
 		return " "
 	end)
-	for word in rest:gmatch("[%w-]+") do
+	for word in remaining:gmatch("[%w-]+") do
 		--: is(word, String)
-		if word ~= "and" and word ~= "or" then list[#list + 1] = rule(word) end
+		if word ~= "and" and word ~= "or" then exceptions[#exceptions + 1] = create_rule_node(word) end
 	end
-	return { discriminator = "but", node = rule(wanted), others = list }
+	return { discriminator = "but", node = create_rule_node(base_rule), others = exceptions }
 end
 
--- One definition, from after its "=".
-local function parse(text)
+-- Parses a definition, without the name and "=".
+local function parse_definition(text)
 	--: is(text, String)
 	--: returns(Node)
-	local at = 1
-	local function skip()
+	local position = 1
+	local function skip_blanks()
 		while true do
-			local stop = text:match("^[ \t\r\n]*()", at) or at
-			if text:sub(stop, stop) == ";" then stop = text:match("^[^\n]*()", stop) or stop end
-			if stop == at then return end
-			at = stop
+			local end_position = text:match("^[ \t\r\n]*()", position) or position
+			if text:sub(end_position, end_position) == ";" then end_position = text:match("^[^\n]*()", end_position) or end_position end
+			if end_position == position then return end
+			position = end_position
 		end
 	end
-	local alternatives
+	local parse_alternatives
 
-	local function element()
+	local function parse_element()
 		--: returns(Node)
-		skip()
-		local c = text:sub(at, at)
-		local name, stop = text:match("^([%a][%w_-]*)()", at)
+		skip_blanks()
+		local character = text:sub(position, position)
+		local name, name_end = text:match("^([%a][%w_-]*)()", position)
 		if name then
-			at = stop or at
-			return rule(name)
+			position = name_end or position
+			return create_rule_node(name)
 		end
-		if c == "(" or c == "[" then
-			at = at + 1
-			local inner = alternatives()
-			skip()
-			if text:sub(at, at) ~= (c == "(" and ")" or "]") then error("no end of a group", 0) end
-			at = at + 1
-			return c == "(" and inner or again(inner, 0, 1)
+		if character == "(" or character == "[" then
+			position = position + 1
+			local group = parse_alternatives()
+			skip_blanks()
+			if text:sub(position, position) ~= (character == "(" and ")" or "]") then error("no end of a group", 0) end
+			position = position + 1
+			return character == "(" and group or create_repetition_node(group, 0, 1)
 		end
-		local mark, quoted, after = text:match('^(%%?[siSI]?)"([^"]*)"()', at)
+		local mark, quoted, end_position = text:match('^(%%?[siSI]?)"([^"]*)"()', position)
 		if quoted then
-			at = after or at
-			return literal(quoted, (mark or ""):lower() == "%s")
+			position = end_position or position
+			return create_text_node(quoted, (mark or ""):lower() == "%s")
 		end
-		local base, first, rest_at = text:match("^%%([xdbXDB])(%x+)()", at)
-		if base and first and rest_at then
-			local of = ({ x = 16, d = 10, b = 2 })[base:lower()] or 16
-			local from = tonumber(first, of) or 0
-			local to, past = text:match("^%-(%x+)()", rest_at)
-			if to then
-				at = past or at
-				return { discriminator = "range", from = from, to = tonumber(to, of) or 0 }
+		local base, first_digits, next_position = text:match("^%%([xdbXDB])(%x+)()", position)
+		if base and first_digits and next_position then
+			local radix = ({ x = 16, d = 10, b = 2 })[base:lower()] or 16
+			local first_code = tonumber(first_digits, radix) or 0
+			local last_digits, past = text:match("^%-(%x+)()", next_position)
+			if last_digits then
+				position = past or position
+				return { discriminator = "range", from = first_code, to = tonumber(last_digits, radix) or 0 }
 			end
-			local bytes = { string.char(from % 256) }
+			local bytes = { string.char(first_code % 256) }
 			--: is(bytes, List(String))
-			at = rest_at
+			position = next_position
 			while true do
-				local next_one, next_at = text:match("^%.(%x+)()", at)
-				if not next_one then break end
-				bytes[#bytes + 1], at = string.char((tonumber(next_one, of) or 0) % 256), next_at or at
+				local next_digits, next_at = text:match("^%.(%x+)()", position)
+				if not next_digits then break end
+				bytes[#bytes + 1], position = string.char((tonumber(next_digits, radix) or 0) % 256), next_at or position
 			end
-			return literal(table.concat(bytes), true)
+			return create_text_node(table.concat(bytes), true)
 		end
-		local said, past = text:match("^<([^>]*)>()", at)
-		-- <any TEXT-CHAR except "]"> can have a ">" in quotes.
-		if said then
-			at = past or at
-			return prose((said:gsub("%s+", " ")))
+		local prose_text, past = text:match("^<([^>]*)>()", position)
+		-- In prose, ">" can only appear in quotes, as in <any TEXT-CHAR except "]">.
+		if prose_text then
+			position = past or position
+			return parse_prose((prose_text:gsub("%s+", " ")))
 		end
-		error("'" .. text:sub(at, at + 10):gsub("%c.*", "") .. "' isn't known", 0)
+		error("'" .. text:sub(position, position + 10):gsub("%c.*", "") .. "' isn't known", 0)
 	end
 
-	local function repetition()
+	local function parse_repetition()
 		--: returns(Node)
-		skip()
-		local least, mark, most, stop = text:match("^(%d*)([%*#])(%d*)()", at)
-		if mark then
-			at = stop or at
-			local own = element()
-			local from, to = tonumber(least or "") or 0, tonumber(most or "") or MANY
-			if mark == "*" then return again(own, from, to) end
-			-- RFC 9110, section 5.6.1: a list with commas.
-			local comma = row({ again(rule("wsp"), 0, MANY), literal(",", true), again(rule("wsp"), 0, MANY), own })
-			local list = row({ own, again(comma, math.max(from - 1, 0), to - 1) })
-			return from == 0 and again(list, 0, 1) or list
+		skip_blanks()
+		local min_digits, operator, max_digits, end_position = text:match("^(%d*)([%*#])(%d*)()", position)
+		if operator then
+			position = end_position or position
+			local repeated = parse_element()
+			local min_count, max_count = tonumber(min_digits or "") or 0, tonumber(max_digits or "") or UNLIMITED
+			if operator == "*" then return create_repetition_node(repeated, min_count, max_count) end
+			-- RFC 9110, section 5.6.1: a list separated by commas.
+			local comma = create_row_node({ create_repetition_node(create_rule_node("wsp"), 0, UNLIMITED), create_text_node(",", true), create_repetition_node(create_rule_node("wsp"), 0, UNLIMITED), repeated })
+			local comma_list = create_row_node({ repeated, create_repetition_node(comma, math.max(min_count - 1, 0), max_count - 1) })
+			return min_count == 0 and create_repetition_node(comma_list, 0, 1) or comma_list
 		end
-		local exact, past = text:match("^(%d+)()", at)
-		if exact then
-			at = past or at
-			local n = tonumber(exact) or 0
-			return again(element(), n, n)
+		local count_digits, past = text:match("^(%d+)()", position)
+		if count_digits then
+			position = past or position
+			local count = tonumber(count_digits) or 0
+			return create_repetition_node(parse_element(), count, count)
 		end
-		return element()
+		return parse_element()
 	end
 
-	function alternatives()
+	function parse_alternatives()
 		--: returns(Node)
-		local all, own = {}, {}
-		--: is(all, List(Node)); is(own, List(Node))
+		local alternative_nodes, row_nodes = {}, {}
+		--: is(alternative_nodes, List(Node)); is(row_nodes, List(Node))
 		while true do
-			skip()
-			local c = text:sub(at, at)
-			if c == "/" or c == "|" then
-				if #own == 0 then error("nothing before a /", 0) end
-				all[#all + 1], own, at = row(own), {}, at + 1
-			elseif c == "" or c == ")" or c == "]" then
-				if #own == 0 then error("nothing where something should be", 0) end
-				all[#all + 1] = row(own)
-				return one_of(all)
-			else own[#own + 1] = repetition() end
+			skip_blanks()
+			local character = text:sub(position, position)
+			if character == "/" or character == "|" then
+				if #row_nodes == 0 then error("nothing before a /", 0) end
+				alternative_nodes[#alternative_nodes + 1], row_nodes, position = create_row_node(row_nodes), {}, position + 1
+			elseif character == "" or character == ")" or character == "]" then
+				if #row_nodes == 0 then error("nothing where something should be", 0) end
+				alternative_nodes[#alternative_nodes + 1] = create_row_node(row_nodes)
+				return create_choice_node(alternative_nodes)
+			else row_nodes[#row_nodes + 1] = parse_repetition() end
 		end
 	end
-	local result = alternatives()
-	skip()
-	if at <= #text then error("more than one group ends", 0) end
+	local result = parse_alternatives()
+	skip_blanks()
+	if position <= #text then error("more than one group ends", 0) end
 	return result
 end
 
-function M.read(text)
+-- Returns the grammar and a list of problems. A later definition replaces an earlier one of the same name, so corrections can be appended
+-- to a grammar.
+function M.parse_grammar(text)
 	--: is(text, String)
-	--: returns(Grammar, List(String))
-	local rules, called, order, problems = {}, {}, {}, {}
-	--: is(rules, Map(String, Node)); is(called, Map(String, String)); is(order, List(String)); is(problems, List(String))
-	local name, body, is_more = nil, {}, false
-	--: is(name, Optional(String)); is(body, List(String))
-	local function finish()
+	--: returns(AbnfGrammar, List(String))
+	local rules, written_names, rule_names, problems = {}, {}, {}, {}
+	--: is(rules, Map(String, Node)); is(written_names, Map(String, String)); is(rule_names, List(String)); is(problems, List(String))
+	local name, body_lines, is_incremental = nil, {}, false
+	--: is(name, Optional(String)); is(body_lines, List(String))
+	local function finish_rule()
 		local name = name
 		if not name then return end
 		local key = name:lower()
-		local worked, own = pcall(function() return parse(table.concat(body, "\n")) end)
-		if not worked then problems[#problems + 1] = name .. ": " .. own
+		local is_valid, definition = pcall(function() return parse_definition(table.concat(body_lines, "\n")) end)
+		if not is_valid then problems[#problems + 1] = name .. ": " .. definition
 		else
-			local before = rules[key]
-			-- "SP = <Defined in RFC 5234>"
-			local is_known = before ~= nil and own.discriminator == "prose"
+			local earlier_definition = rules[key]
+			-- A definition such as "SP = <Defined in RFC 5234>" doesn't replace the rule.
+			local is_known = earlier_definition ~= nil and definition.discriminator == "prose"
 			if is_known then return end
-			if before and is_more then rules[key] = one_of({ before, own })
+			if earlier_definition and is_incremental then rules[key] = create_choice_node({ earlier_definition, definition })
 			else
-				if not before then order[#order + 1] = key end
-				rules[key], called[key] = own, name
+				if not earlier_definition then rule_names[#rule_names + 1] = key end
+				rules[key], written_names[key] = definition, name
 			end
 		end
 	end
-	for line in (CORE .. text .. "\n"):gmatch("([^\n]*)\n") do
+	for line in (CORE_RULES .. text .. "\n"):gmatch("([^\n]*)\n") do
 		--: is(line, String)
-		local own, more, rest = line:match("^%s*([%a][%w_-]*)%s*=(/?)(.*)$")
-		-- In what is taken from an RFC all rules begin at the left; whatever else has a "=" is in quotes or in a comment.
-		if own and not line:find("^%s") then
-			finish()
-			name, is_more, body = own, more == "/", { rest or "" }
-		else body[#body + 1] = line end
+		local rule_name, incremental_mark, definition_start = line:match("^%s*([%a][%w_-]*)%s*=(/?)(.*)$")
+		-- In text extracted from an RFC, all rules start in the first column. Any other line with "=" belongs to a definition or a comment.
+		if rule_name and not line:find("^%s") then
+			finish_rule()
+			name, is_incremental, body_lines = rule_name, incremental_mark == "/", { definition_start or "" }
+		else body_lines[#body_lines + 1] = line end
 	end
-	finish()
-	return { rules = rules, called = called, order = order }, problems
+	finish_rule()
+	return { rules = rules, written_names = written_names, rule_names = rule_names }, problems
 end
 
-local function each_rule(node, f)
+local function visit_rule_references(node, callback)
 	--: is(node, Node)
-	--: is(f, Function({ String }, {}))
+	--: is(callback, Function({ String }, {}))
 	--: returns()
-	if node.discriminator == "rule" then f(node.name)
-	elseif node.discriminator == "row" or node.discriminator == "one of" then for _, one in ipairs(node.nodes) do each_rule(one, f) end
-	elseif node.discriminator == "again" then each_rule(node.node, f)
+	if node.discriminator == "rule" then callback(node.name)
+	elseif node.discriminator == "row" or node.discriminator == "one of" then for _, inner_node in ipairs(node.nodes) do visit_rule_references(inner_node, callback) end
+	elseif node.discriminator == "again" then visit_rule_references(node.node, callback)
 	elseif node.discriminator == "but" then
-		each_rule(node.node, f)
-		for _, one in ipairs(node.others) do each_rule(one, f) end
+		visit_rule_references(node.node, callback)
+		for _, other_node in ipairs(node.others) do visit_rule_references(other_node, callback) end
 	else return end
 end
 
--- The rules that are used in a rule, in the order in which they are written.
+-- Returns the rules that a rule uses, in the order of the text.
 function M.list_referenced_rules(grammar, name)
-	--: is(grammar, Grammar)
+	--: is(grammar, AbnfGrammar)
 	--: is(name, String)
 	--: returns(List(String))
-	local list, node = {}, grammar.rules[name:lower()]
-	--: is(list, List(String))
+	local referenced, node = {}, grammar.rules[name:lower()]
+	--: is(referenced, List(String))
 	if node then
-		each_rule(node, function(used)
-			--: is(used, String)
-			list[#list + 1] = used
+		visit_rule_references(node, function(rule_name)
+			--: is(rule_name, String)
+			referenced[#referenced + 1] = rule_name
 		end)
 	end
-	return list
+	return referenced
 end
 
-function M.missing(grammar)
-	--: is(grammar, Grammar)
+-- Returns the names that are used but not defined, in alphabetical order.
+function M.list_undefined_rules(grammar)
+	--: is(grammar, AbnfGrammar)
 	--: returns(List(String))
-	local seen, list = {}, {}
-	--: is(seen, Set(String)); is(list, List(String))
-	for _, name in ipairs(grammar.order) do
+	local checked_names, undefined = {}, {}
+	--: is(checked_names, Set(String)); is(undefined, List(String))
+	for _, name in ipairs(grammar.rule_names) do
 		local node = grammar.rules[name]
 		if node then
-			each_rule(node, function(used)
-				--: is(used, String)
-				if not grammar.rules[used] and not seen[used] then
-					seen[used] = true
-					list[#list + 1] = used
+			visit_rule_references(node, function(rule_name)
+				--: is(rule_name, String)
+				if not grammar.rules[rule_name] and not checked_names[rule_name] then
+					checked_names[rule_name] = true
+					undefined[#undefined + 1] = rule_name
 				end
 			end)
 		end
 	end
-	table.sort(list)
-	return list
+	table.sort(undefined)
+	return undefined
 end
 
---: Speaker = { read = Function({ String, String }, { Optional(Json), Optional(Number) }), write = Function({ String, Json }, { Optional(String), Optional(String) }), type = Function({ String }, { Type }), arguments = Function({ String }, { Optional(Arguments) }), names = types.Names }
---: Arguments = { word = String, fields = List(types.Field), only = Optional(String) }
-local BLANK = { sp = true, wsp = true, crlf = true, cr = true, lf = true, htab = true, lwsp = true, fws = true, cfws = true }
---: is(BLANK, Set(String))
-local YES, NOTHING = { discriminator = "boolean" }, {}
---: is(YES, Type); is(NOTHING, List(Tree))
+-- parse_value(rule_name, text): Returns the value, or nil and the furthest position that matched. The rule has to match the whole text.
+-- format_value(rule_name, value): Returns the text, or nil and an error message.
+-- get_command_arguments(rule_name): Returns the keyword and the fields of a rule that consists of a keyword and its arguments, otherwise
+-- nil. sole_field: The name of the only field, if format_value expects the value of this field instead of a record.
+-- named_types: The types that get_rule_type() refers to. It grows as types are requested.
+--: AbnfCodec = { parse_rule_value = Function({ String, String }, { Optional(Json), Optional(Number) }), format_rule_value = Function({ String, Json }, { Optional(String), Optional(String) }), get_rule_type = Function({ String }, { Type }), get_command_arguments = Function({ String }, { Optional(CommandArguments) }), named_types = types.NamedTypes }
+--: CommandArguments = { keyword = String, fields = List(types.Field), sole_field = Optional(String) }
+local BLANK_RULES = { sp = true, wsp = true, crlf = true, cr = true, lf = true, htab = true, lwsp = true, fws = true, cfws = true }
+--: is(BLANK_RULES, Set(String))
+local BOOLEAN_TYPE, NO_CHILDREN = { discriminator = "boolean" }, {}
+--: is(BOOLEAN_TYPE, Type); is(NO_CHILDREN, List(MatchTree))
 
-function M.speaker(grammar, options)
-	--: is(grammar, Grammar)
-	--: is(options, Options)
-	--: returns(Speaker)
-	local rules, values, whole, nameless = grammar.rules, options.values, options.whole, options.words or "word"
+function M.create_codec(grammar, options)
+	--: is(grammar, AbnfGrammar)
+	--: is(options, AbnfCodecOptions)
+	--: returns(AbnfCodec)
+	local rules, rule_codecs, text_rules, default_field_name = grammar.rules, options.rule_codecs, options.text_rules, options.default_field_name or "word"
 
-	-- Of a node that is always exactly one byte: which ones. Long runs of them are then one step.
-	--: Bytes = Map(Number, Boolean)
-	local bytes_of_rule, in_work = {}, {}
-	--: is(bytes_of_rule, Map(String, OneOf(Bytes, Boolean))); is(in_work, Set(String))
-	local bytes_of
-	function bytes_of(node)
+	-- Returns the bytes that a node matches if it always matches exactly one byte, otherwise nil. A long run of such bytes is matched in
+	-- one step.
+	--: ByteSet = Map(Number, Boolean)
+	local byte_set_by_rule, rules_in_progress = {}, {}
+	--: is(byte_set_by_rule, Map(String, OneOf(ByteSet, Boolean))); is(rules_in_progress, Set(String))
+	local get_byte_set
+	function get_byte_set(node)
 		--: is(node, Node)
-		--: returns(Optional(Bytes))
+		--: returns(Optional(ByteSet))
 		if node.discriminator == "text" then
 			if #node.text ~= 1 then return nil end
-			local set = { [node.text:byte() or 0] = true }
-			--: is(set, Bytes)
-			if not node.is_exact then set[node.text:lower():byte() or 0], set[node.text:upper():byte() or 0] = true, true end
-			return set
+			local byte_set = { [node.text:byte() or 0] = true }
+			--: is(byte_set, ByteSet)
+			if not node.is_exact then byte_set[node.text:lower():byte() or 0], byte_set[node.text:upper():byte() or 0] = true, true end
+			return byte_set
 		elseif node.discriminator == "range" then
 			if node.to > 255 then return nil end
-			local set = {}
-			--: is(set, Bytes)
-			for i = node.from, node.to do set[i] = true end
-			return set
+			local byte_set = {}
+			--: is(byte_set, ByteSet)
+			for i = node.from, node.to do byte_set[i] = true end
+			return byte_set
 		elseif node.discriminator == "one of" then
-			local set = {}
-			--: is(set, Bytes)
-			for _, one in ipairs(node.nodes) do
-				local own = bytes_of(one)
-				if not own then return nil end
-				for i in pairs(own) do set[i] = true end
+			local byte_set = {}
+			--: is(byte_set, ByteSet)
+			for _, alternative in ipairs(node.nodes) do
+				local alternative_set = get_byte_set(alternative)
+				if not alternative_set then return nil end
+				for i in pairs(alternative_set) do byte_set[i] = true end
 			end
-			return set
+			return byte_set
 		elseif node.discriminator == "but" then
-			local set = bytes_of(node.node)
-			if not set then return nil end
+			local base_set = get_byte_set(node.node)
+			if not base_set then return nil end
 			local result = {}
-			--: is(result, Bytes)
-			for i in pairs(set) do result[i] = true end
-			for _, one in ipairs(node.others) do
-				for i in pairs(bytes_of(one) or {}) do result[i] = nil end
+			--: is(result, ByteSet)
+			for i in pairs(base_set) do result[i] = true end
+			for _, exception in ipairs(node.others) do
+				for i in pairs(get_byte_set(exception) or {}) do result[i] = nil end
 			end
 			return result
 		elseif node.discriminator == "rule" then
 			local name = node.name
-			if values[name] or in_work[name] then return nil end
-			local known = bytes_of_rule[name]
-			if known ~= nil then return type(known) == "table" and known or nil end
-			local own = rules[name]
-			if not own then return nil end
-			in_work[name] = true
-			local set = bytes_of(own)
-			in_work[name] = nil
-			bytes_of_rule[name] = set or false
-			return set
+			if rule_codecs[name] or rules_in_progress[name] then return nil end
+			local known_byte_set = byte_set_by_rule[name]
+			if known_byte_set ~= nil then return type(known_byte_set) == "table" and known_byte_set or nil end
+			local definition = rules[name]
+			if not definition then return nil end
+			rules_in_progress[name] = true
+			local byte_set = get_byte_set(definition)
+			rules_in_progress[name] = nil
+			byte_set_by_rule[name] = byte_set or false
+			return byte_set
 		end
 		return nil
 	end
 
-	-- Matching goes on with what comes after, so that another way is tried if that doesn't fit: the order of ABNF means nothing.
-	--: Then = Function({ Number, Tree }, { Boolean })
-	--: Matcher = Function({ String, Number, Then }, { Boolean })
+	-- Matchers use continuations: If the rest of the text doesn't match, they try the next alternative, because the order of alternatives
+	-- has no meaning in ABNF.
+	--: MatchContinuation = Function({ Number, MatchTree }, { Boolean })
+	--: Matcher = Function({ String, Number, MatchContinuation }, { Boolean })
 	local matchers = {}
 	--: is(matchers, Map(Node, Matcher))
-	local furthest = 1
-	local matcher_of
+	local furthest_position = 1
+	local get_matcher
 
-	local function make(node)
+	local function create_matcher(node)
 		--: is(node, Node)
 		--: returns(Matcher)
-		local set = bytes_of(node)
-		if set then
-			return function(text, at, next_)
+		local byte_set = get_byte_set(node)
+		if byte_set then
+			return function(text, position, match_rest)
 				--: is(text, String)
-				--: is(at, Number)
-				--: is(next_, Then)
-				local byte = text:byte(at)
-				if not byte or not set[byte] then return false end
-				return next_(at + 1, { from = at, to = at + 1, index = 1, inner = NOTHING })
+				--: is(position, Number)
+				--: is(match_rest, MatchContinuation)
+				local byte = text:byte(position)
+				if not byte or not byte_set[byte] then return false end
+				return match_rest(position + 1, { from = position, to = position + 1, alternative_index = 1, children = NO_CHILDREN })
 			end
 		end
 		if node.discriminator == "text" then
-			local wanted, is_exact = node.text, node.is_exact
-			local lower, length = wanted:lower(), #wanted
-			return function(text, at, next_)
+			local expected, is_exact = node.text, node.is_exact
+			local lower, length = expected:lower(), #expected
+			return function(text, position, match_rest)
 				--: is(text, String)
-				--: is(at, Number)
-				--: is(next_, Then)
-				local found = text:sub(at, at + length - 1)
-				if found ~= wanted and (is_exact or found:lower() ~= lower) then return false end
-				if at > furthest then furthest = at end
-				return next_(at + length, { from = at, to = at + length, index = 1, inner = NOTHING })
+				--: is(position, Number)
+				--: is(match_rest, MatchContinuation)
+				local candidate_text = text:sub(position, position + length - 1)
+				if candidate_text ~= expected and (is_exact or candidate_text:lower() ~= lower) then return false end
+				if position > furthest_position then furthest_position = position end
+				return match_rest(position + length, { from = position, to = position + length, alternative_index = 1, children = NO_CHILDREN })
 			end
 		elseif node.discriminator == "row" then
 			local parts = {}
 			--: is(parts, List(Matcher))
-			for i, one in ipairs(node.nodes) do parts[i] = matcher_of(one) end
-			return function(text, at, next_)
+			for i, inner_node in ipairs(node.nodes) do parts[i] = get_matcher(inner_node) end
+			return function(text, position, match_rest)
 				--: is(text, String)
-				--: is(at, Number)
-				--: is(next_, Then)
+				--: is(position, Number)
+				--: is(match_rest, MatchContinuation)
 				local trees = {}
-				--: is(trees, List(Tree))
-				local function go(i, from)
-					--: is(i, Number)
+				--: is(trees, List(MatchTree))
+				local function match_from(part_index, from)
+					--: is(part_index, Number)
 					--: is(from, Number)
 					--: returns(Boolean)
-					local part = parts[i]
-					if not part then
-						local inner = {}
-						--: is(inner, List(Tree))
-						for j = 1, #parts do inner[j] = trees[j] end
-						return next_(from, { from = at, to = from, index = 1, inner = inner })
+					local matcher = parts[part_index]
+					if not matcher then
+						local children = {}
+						--: is(children, List(MatchTree))
+						for j = 1, #parts do children[j] = trees[j] end
+						return match_rest(from, { from = position, to = from, alternative_index = 1, children = children })
 					end
-					return part(text, from, function(to, tree)
+					return matcher(text, from, function(to, tree)
 						--: is(to, Number)
-						--: is(tree, Tree)
-						trees[i] = tree
-						return go(i + 1, to)
+						--: is(tree, MatchTree)
+						trees[part_index] = tree
+						return match_from(part_index + 1, to)
 					end)
 				end
-				return go(1, at)
+				return match_from(1, position)
 			end
 		elseif node.discriminator == "one of" then
-			local parts = {}
-			--: is(parts, List(Matcher))
-			for i, one in ipairs(node.nodes) do parts[i] = matcher_of(one) end
-			return function(text, at, next_)
+			local alternative_matchers = {}
+			--: is(alternative_matchers, List(Matcher))
+			for i, alternative in ipairs(node.nodes) do alternative_matchers[i] = get_matcher(alternative) end
+			return function(text, position, match_rest)
 				--: is(text, String)
-				--: is(at, Number)
-				--: is(next_, Then)
-				for i, part in ipairs(parts) do
-					local is_right = part(text, at, function(to, tree)
+				--: is(position, Number)
+				--: is(match_rest, MatchContinuation)
+				for i, matcher in ipairs(alternative_matchers) do
+					local is_match = matcher(text, position, function(to, tree)
 						--: is(to, Number)
-						--: is(tree, Tree)
-						return next_(to, { from = at, to = to, index = i, inner = { tree } })
+						--: is(tree, MatchTree)
+						return match_rest(to, { from = position, to = to, alternative_index = i, children = { tree } })
 					end)
-					if is_right then return true end
+					if is_match then return true end
 				end
 				return false
 			end
 		elseif node.discriminator == "again" then
-			local least, most = node.least, node.most
-			local own = bytes_of(node.node)
-			if own then
-				return function(text, at, next_)
+			local min_count, max_count = node.min_count, node.max_count
+			local repeated_set = get_byte_set(node.node)
+			if repeated_set then
+				return function(text, position, match_rest)
 					--: is(text, String)
-					--: is(at, Number)
-					--: is(next_, Then)
-					local to = at
-					while to - at < most do
+					--: is(position, Number)
+					--: is(match_rest, MatchContinuation)
+					local to = position
+					while to - position < max_count do
 						local byte = text:byte(to)
-						if not byte or not own[byte] then break end
+						if not byte or not repeated_set[byte] then break end
 						to = to + 1
 					end
-					if to > furthest then furthest = to end
-					for stop = to, at + least, -1 do
-						if next_(stop, { from = at, to = stop, index = 1, inner = NOTHING }) then return true end
+					if to > furthest_position then furthest_position = to end
+					for end_position = to, position + min_count, -1 do
+						if match_rest(end_position, { from = position, to = end_position, alternative_index = 1, children = NO_CHILDREN }) then return true end
 					end
 					return false
 				end
 			end
-			local part = matcher_of(node.node)
-			return function(text, at, next_)
+			local matcher = get_matcher(node.node)
+			return function(text, position, match_rest)
 				--: is(text, String)
-				--: is(at, Number)
-				--: is(next_, Then)
+				--: is(position, Number)
+				--: is(match_rest, MatchContinuation)
 				local trees = {}
-				--: is(trees, List(Tree))
-				local function go(count, from)
+				--: is(trees, List(MatchTree))
+				local function match_more(count, from)
 					--: is(count, Number)
 					--: is(from, Number)
 					--: returns(Boolean)
-					if count < most then
-						local is_right = part(text, from, function(to, tree)
+					if count < max_count then
+						local is_match = matcher(text, from, function(to, tree)
 							--: is(to, Number)
-							--: is(tree, Tree)
+							--: is(tree, MatchTree)
 							if to == from then return false end
 							trees[count + 1] = tree
-							return go(count + 1, to)
+							return match_more(count + 1, to)
 						end)
-						if is_right then return true end
+						if is_match then return true end
 					end
-					if count < least then return false end
-					local inner = {}
-					--: is(inner, List(Tree))
-					for j = 1, count do inner[j] = trees[j] end
-					return next_(from, { from = at, to = from, index = 1, inner = inner })
+					if count < min_count then return false end
+					local children = {}
+					--: is(children, List(MatchTree))
+					for j = 1, count do children[j] = trees[j] end
+					return match_rest(from, { from = position, to = from, alternative_index = 1, children = children })
 				end
-				return go(0, at)
+				return match_more(0, position)
 			end
 		elseif node.discriminator == "rule" then
 			local name = node.name
-			local kind = values[name]
-			local find = kind and kind.find
+			local rule_codec = rule_codecs[name]
+			local find = rule_codec and rule_codec.find_end
 			if find then
-				return function(text, at, next_)
+				return function(text, position, match_rest)
 					--: is(text, String)
-					--: is(at, Number)
-					--: is(next_, Then)
-					local to = find(text, at)
-					return to ~= nil and next_(to, { from = at, to = to, index = 1, inner = NOTHING })
+					--: is(position, Number)
+					--: is(match_rest, MatchContinuation)
+					local to = find(text, position)
+					return to ~= nil and match_rest(to, { from = position, to = to, alternative_index = 1, children = NO_CHILDREN })
 				end
 			end
-			local own = nil
-			--: is(own, Optional(Matcher))
-			return function(text, at, next_)
+			local rule_matcher = nil
+			--: is(rule_matcher, Optional(Matcher))
+			return function(text, position, match_rest)
 				--: is(text, String)
-				--: is(at, Number)
-				--: is(next_, Then)
-				local inner = own
-				if not inner then
-					local body = rules[name]
-					if not body then return false end
-					inner = matcher_of(body)
-					own = inner
+				--: is(position, Number)
+				--: is(match_rest, MatchContinuation)
+				local matcher = rule_matcher
+				if not matcher then
+					local definition = rules[name]
+					if not definition then return false end
+					matcher = get_matcher(definition)
+					rule_matcher = matcher
 				end
-				return inner(text, at, function(to, tree)
+				return matcher(text, position, function(to, tree)
 					--: is(to, Number)
-					--: is(tree, Tree)
-					return next_(to, { from = at, to = to, index = 1, inner = { tree } })
+					--: is(tree, MatchTree)
+					return match_rest(to, { from = position, to = to, alternative_index = 1, children = { tree } })
 				end)
 			end
 		end
 		return function() return false end
 	end
-	function matcher_of(node)
+	function get_matcher(node)
 		--: is(node, Node)
 		--: returns(Matcher)
-		local known = matchers[node]
-		if known then return known end
-		local made = make(node)
-		matchers[node] = made
-		return made
+		local known_matcher = matchers[node]
+		if known_matcher then return known_matcher end
+		local matcher = create_matcher(node)
+		matchers[node] = matcher
+		return matcher
 	end
 
-	-- Whether there is anything in it to tell apart: "token", or "parts".
-	local parts_of_rule = {}
-	--: is(parts_of_rule, Map(String, Boolean))
+	-- Whether the value of the node has parts instead of being a plain text.
+	local has_parts_by_rule = {}
+	--: is(has_parts_by_rule, Map(String, Boolean))
 	local has_parts
 	function has_parts(node)
 		--: is(node, Node)
 		--: returns(Boolean)
 		if node.discriminator == "text" then return node.text:find("[%s()]") ~= nil
 		elseif node.discriminator == "row" or node.discriminator == "one of" then
-			for _, one in ipairs(node.nodes) do if has_parts(one) then return true end end
+			for _, inner_node in ipairs(node.nodes) do if has_parts(inner_node) then return true end end
 			return false
 		elseif node.discriminator == "again" then return has_parts(node.node)
 		elseif node.discriminator == "rule" then
 			local name = node.name
-			if values[name] then return true end
-			if whole[name] then return false end
-			local known = parts_of_rule[name]
-			if known ~= nil then return known end
-			local is_blank, body = BLANK[name] == true, rules[name]
-			parts_of_rule[name] = is_blank
-			local own = is_blank or body ~= nil and bytes_of(body) == nil and has_parts(body)
-			parts_of_rule[name] = own
-			return own
+			if rule_codecs[name] then return true end
+			if text_rules[name] then return false end
+			local known_answer = has_parts_by_rule[name]
+			if known_answer ~= nil then return known_answer end
+			local is_blank, definition = BLANK_RULES[name] == true, rules[name]
+			has_parts_by_rule[name] = is_blank
+			local rule_has_parts = is_blank or definition ~= nil and get_byte_set(definition) == nil and has_parts(definition)
+			has_parts_by_rule[name] = rule_has_parts
+			return rule_has_parts
 		end
 		return false
 	end
 
-	-- A blank, or a mark such as "(": it says nothing by itself.
-	local function is_silent(node)
+	-- Whether the node only matches blanks or punctuation such as "(", which carry no information.
+	local function is_punctuation(node)
 		--: is(node, Node)
 		--: returns(Boolean)
 		if node.discriminator == "text" then return not node.text:find("%w")
 		elseif node.discriminator == "rule" then
-			if BLANK[node.name] or node.name == "dquote" then return true end
-			local own = rules[node.name]
-			return own ~= nil and not values[node.name] and own.discriminator == "text" and is_silent(own)
-		elseif node.discriminator == "again" then return is_silent(node.node)
+			if BLANK_RULES[node.name] or node.name == "dquote" then return true end
+			local definition = rules[node.name]
+			return definition ~= nil and not rule_codecs[node.name] and definition.discriminator == "text" and is_punctuation(definition)
+		elseif node.discriminator == "again" then return is_punctuation(node.node)
 		elseif node.discriminator == "row" then
-			for _, one in ipairs(node.nodes) do if not is_silent(one) then return false end end
+			for _, inner_node in ipairs(node.nodes) do if not is_punctuation(inner_node) then return false end end
 			return true
 		elseif node.discriminator == "one of" then
-			-- Which one of several marks it is does say something, such as "+" / "-".
-			for _, one in ipairs(node.nodes) do if one.discriminator == "text" and one.text:find("%S") or not is_silent(one) then return false end end
+			-- A choice between punctuation marks does carry information, such as "+" / "-".
+			for _, alternative in ipairs(node.nodes) do if alternative.discriminator == "text" and alternative.text:find("%S") or not is_punctuation(alternative) then return false end end
 			return true
 		end
 		return false
 	end
-	local function word_of(node)
+	local function get_keyword(node)
 		--: is(node, Node)
 		--: returns(Optional(String))
 		if node.discriminator == "text" and node.text:find("%a[%w.-]*%w") then return (node.text:gsub("^[%s(]+", ""):gsub("[%s(]+$", "")) end
 		return nil
 	end
-	local function are_words(node)
+	local function are_keywords(node)
 		--: is(node, Node)
 		--: returns(Boolean)
-		if node.discriminator == "text" then return word_of(node) ~= nil end
+		if node.discriminator == "text" then return get_keyword(node) ~= nil end
 		if node.discriminator ~= "one of" then return false end
-		for _, one in ipairs(node.nodes) do if not are_words(one) then return false end end
+		for _, alternative in ipairs(node.nodes) do if not are_keywords(alternative) then return false end end
 		return true
 	end
 
-	-- What a node adds to the record it's in. from_rule: its name is that of a rule, or nothing's.
-	--: Part = { name = String, type = Type, is_many = Boolean, is_optional = Boolean, from_rule = Boolean }
-	local type_of_rule, parts_of
-	local names = {}
-	--: is(names, types.Names)
+	-- A field that a node adds to the surrounding record. is_named_by_rule: Its name comes from a rule or is the default, and not from a
+	-- keyword.
+	--: RecordPart = { name = String, type = Type, is_repeated = Boolean, is_optional = Boolean, is_named_by_rule = Boolean }
+	local type_from_rule, get_parts
+	local named_types = {}
+	--: is(named_types, types.NamedTypes)
 
-	local function add(list, one)
-		--: is(list, List(Part))
-		--: is(one, Part)
+	local function add_part(parts, part)
+		--: is(parts, List(RecordPart))
+		--: is(part, RecordPart)
 		--: returns()
-		for i, each in ipairs(list) do
-			if each.name == one.name then
-				list[i] = { name = one.name, type = each.type, is_many = true, is_optional = each.is_optional and one.is_optional, from_rule = one.from_rule }
+		for i, earlier_part in ipairs(parts) do
+			if earlier_part.name == part.name then
+				parts[i] = { name = part.name, type = earlier_part.type, is_repeated = true, is_optional = earlier_part.is_optional and part.is_optional, is_named_by_rule = part.is_named_by_rule }
 				return
 			end
 		end
-		list[#list + 1] = one
+		parts[#parts + 1] = part
 	end
-	local function type_of_part(one)
-		--: is(one, Part)
+	local function type_from_part(part)
+		--: is(part, RecordPart)
 		--: returns(Type)
-		if one.is_many then return { discriminator = "list", element_type = one.type } end
-		return one.type
+		if part.is_repeated then return { discriminator = "list", element_type = part.type } end
+		return part.type
 	end
-	-- One field that has a rule's name is itself.
-	local function lone(parts)
-		--: is(parts, List(Part))
-		--: returns(Optional(Part))
+	-- Returns the only part if the record is replaced by its value.
+	local function get_sole_part(parts)
+		--: is(parts, List(RecordPart))
+		--: returns(Optional(RecordPart))
 		local first = parts[1]
-		if #parts == 1 and first and first.from_rule and (first.is_many or not first.is_optional) then return first end
+		if #parts == 1 and first and first.is_named_by_rule and (first.is_repeated or not first.is_optional) then return first end
 		return nil
 	end
-	local function record_of(parts)
-		--: is(parts, List(Part))
+	local function type_from_parts(parts)
+		--: is(parts, List(RecordPart))
 		--: returns(Type)
-		local only = lone(parts)
-		if only then return type_of_part(only) end
+		local sole_part = get_sole_part(parts)
+		if sole_part then return type_from_part(sole_part) end
 		local fields = {}
 		--: is(fields, List(types.Field))
-		for _, one in ipairs(parts) do fields[#fields + 1] = { name = one.name, data_type = type_of_part(one), is_required = not one.is_optional } end
+		for _, part in ipairs(parts) do fields[#fields + 1] = { name = part.name, data_type = type_from_part(part), is_required = not part.is_optional } end
 		return { discriminator = "record", fields = fields, additional_fields_type = nil }
 	end
 
-	-- Where in a row the word is that names the rest of it, and what comes after it.
-	local function naming(node)
+	-- Returns the keyword that names the rest of a sequence, its position and the nodes after it.
+	local function find_keyword(node)
 		--: is(node, Node)
 		--: returns(Optional(String), Optional(Number), Optional(List(Node)))
 		if node.discriminator ~= "row" then return nil end
-		for i, one in ipairs(node.nodes) do
-			local word = word_of(one)
-			if word then
-				local rest = {}
-				--: is(rest, List(Node))
+		for i, inner_node in ipairs(node.nodes) do
+			local keyword = get_keyword(inner_node)
+			if keyword then
+				local following_nodes = {}
+				--: is(following_nodes, List(Node))
 				for j = i + 1, #node.nodes do
-					local each = node.nodes[j]
-					if each then rest[#rest + 1] = each end
+					local following_node = node.nodes[j]
+					if following_node then following_nodes[#following_nodes + 1] = following_node end
 				end
-				return word, i, rest
+				return keyword, i, following_nodes
 			end
 		end
 		return nil
 	end
 
-	-- What stands for one of several: each is itself.
-	local function type_of_choice(nodes)
-		--: is(nodes, List(Node))
+	-- The type of a choice is any of the types of its alternatives.
+	local function type_from_alternatives(alternatives)
+		--: is(alternatives, List(Node))
 		--: returns(Type)
-		local list, texts, seen = {}, {}, {}
-		--: is(list, List(Type)); is(texts, List(String)); is(seen, Set(String))
-		local is_text, is_open = false, false
-		local function put(own)
-			--: is(own, Type)
+		local data_types, text_choices, seen_types = {}, {}, {}
+		--: is(data_types, List(Type)); is(text_choices, List(String)); is(seen_types, Set(String))
+		local is_text, allows_any_text = false, false
+		local function add_type(data_type)
+			--: is(data_type, Type)
 			--: returns()
-			if own.discriminator == "either" then for _, one in ipairs(own.types) do put(one) end return end
-			if own.discriminator == "text" then
+			if data_type.discriminator == "any_of" then for _, alternative_type in ipairs(data_type.member_types) do add_type(alternative_type) end return end
+			if data_type.discriminator == "text" then
 				is_text = true
-				local choices = own.choices
-				if choices then for _, one in ipairs(choices) do texts[#texts + 1] = one end else is_open = true end
+				local own_choices = data_type.choices
+				if own_choices then for _, choice in ipairs(own_choices) do text_choices[#text_choices + 1] = choice end else allows_any_text = true end
 				return
 			end
-			local shown = types.format_type(own, {}, 9)
-			if not seen[shown] then
-				seen[shown] = true
-				list[#list + 1] = own
+			local formatted_type = types.format_type(data_type, {}, 9)
+			if not seen_types[formatted_type] then
+				seen_types[formatted_type] = true
+				data_types[#data_types + 1] = data_type
 			end
 		end
-		for _, one in ipairs(nodes) do
-			local word = word_of(one)
-			if word then put({ discriminator = "text", choices = { word } })
-			elseif not has_parts(one) and one.discriminator ~= "rule" then put({ discriminator = "text" })
-			else put(record_of(parts_of(one))) end
+		for _, alternative in ipairs(alternatives) do
+			local keyword = get_keyword(alternative)
+			if keyword then add_type({ discriminator = "text", choices = { keyword } })
+			elseif not has_parts(alternative) and alternative.discriminator ~= "rule" then add_type({ discriminator = "text" })
+			else add_type(type_from_parts(get_parts(alternative))) end
 		end
-		if is_text then table.insert(list, 1, { discriminator = "text", choices = not is_open and texts or nil }) end
-		if #list == 1 then return list[1] or types.anything("") end
-		return { discriminator = "either", types = list }
+		if is_text then table.insert(data_types, 1, { discriminator = "text", choices = not allows_any_text and text_choices or nil }) end
+		if #data_types == 1 then return data_types[1] or types.create_any_type("") end
+		return { discriminator = "any_of", member_types = data_types }
 	end
 
-	function parts_of(node)
+	function get_parts(node)
 		--: is(node, Node)
-		--: returns(List(Part))
-		local list = {}
-		--: is(list, List(Part))
-		if is_silent(node) then return list end
-		if node.discriminator == "rule" then return { { name = grammar.called[node.name] or node.name, type = type_of_rule(node.name), is_many = false, is_optional = false, from_rule = true } }
+		--: returns(List(RecordPart))
+		local parts = {}
+		--: is(parts, List(RecordPart))
+		if is_punctuation(node) then return parts end
+		if node.discriminator == "rule" then return { { name = grammar.written_names[node.name] or node.name, type = type_from_rule(node.name), is_repeated = false, is_optional = false, is_named_by_rule = true } }
 		elseif node.discriminator == "text" then
-			local word = word_of(node)
-			if word then list[1] = { name = word, type = YES, is_many = false, is_optional = false, from_rule = false } end
-			return list
+			local keyword = get_keyword(node)
+			if keyword then parts[1] = { name = keyword, type = BOOLEAN_TYPE, is_repeated = false, is_optional = false, is_named_by_rule = false } end
+			return parts
 		elseif node.discriminator == "row" then
-			local word, at, rest = naming(node)
-			if word and at and rest then
-				for i = 1, at - 1 do
-					local one = node.nodes[i]
-					if one then for _, each in ipairs(parts_of(one)) do add(list, each) end end
+			local keyword, keyword_index, following_nodes = find_keyword(node)
+			if keyword and keyword_index and following_nodes then
+				for i = 1, keyword_index - 1 do
+					local preceding_node = node.nodes[i]
+					if preceding_node then for _, part in ipairs(get_parts(preceding_node)) do add_part(parts, part) end end
 				end
-				local inner = parts_of({ discriminator = "row", nodes = rest })
-				add(list, { name = word, type = #inner == 0 and YES or record_of(inner), is_many = false, is_optional = false, from_rule = false })
-				return list
+				local following_parts = get_parts({ discriminator = "row", nodes = following_nodes })
+				add_part(parts, { name = keyword, type = #following_parts == 0 and BOOLEAN_TYPE or type_from_parts(following_parts), is_repeated = false, is_optional = false, is_named_by_rule = false })
+				return parts
 			end
-			for _, one in ipairs(node.nodes) do for _, each in ipairs(parts_of(one)) do add(list, each) end end
-			return list
+			for _, inner_node in ipairs(node.nodes) do for _, part in ipairs(get_parts(inner_node)) do add_part(parts, part) end end
+			return parts
 		elseif node.discriminator == "again" then
-			for _, each in ipairs(parts_of(node.node)) do
-				add(list, { name = each.name, type = each.type, is_many = each.is_many or node.most > 1, is_optional = each.is_optional or node.least == 0, from_rule = each.from_rule })
+			for _, part in ipairs(get_parts(node.node)) do
+				add_part(parts, { name = part.name, type = part.type, is_repeated = part.is_repeated or node.max_count > 1, is_optional = part.is_optional or node.min_count == 0, is_named_by_rule = part.is_named_by_rule })
 			end
-			return list
+			return parts
 		elseif node.discriminator == "one of" then
-			-- Of several rules without anything else, in a row with others, each keeps its name.
-			local are_all, common = are_rules(node.nodes), {}
-			--: is(common, List(Part))
-			for _, one in ipairs(node.nodes) do
-				for _, each in ipairs(parts_of(one)) do
-					add(common, { name = each.name, type = each.type, is_many = each.is_many, is_optional = true, from_rule = each.from_rule })
+			-- In a choice between nothing but rules, each rule keeps its name as an optional field.
+			local are_all_rules, alternative_parts = are_rule_references(node.nodes), {}
+			--: is(alternative_parts, List(RecordPart))
+			for _, alternative in ipairs(node.nodes) do
+				for _, part in ipairs(get_parts(alternative)) do
+					add_part(alternative_parts, { name = part.name, type = part.type, is_repeated = part.is_repeated, is_optional = true, is_named_by_rule = part.is_named_by_rule })
 				end
 			end
-			if are_all then
-				for i, one in ipairs(common) do common[i] = { name = one.name, type = one.type, is_many = false, is_optional = true, from_rule = true } end
-				return common
+			if are_all_rules then
+				for i, part in ipairs(alternative_parts) do alternative_parts[i] = { name = part.name, type = part.type, is_repeated = false, is_optional = true, is_named_by_rule = true } end
+				return alternative_parts
 			end
-			list[1] = { name = nameless, type = type_of_choice(node.nodes), is_many = false, is_optional = false, from_rule = true }
-			return list
+			parts[1] = { name = default_field_name, type = type_from_alternatives(node.nodes), is_repeated = false, is_optional = false, is_named_by_rule = true }
+			return parts
 		end
-		list[1] = { name = nameless, type = { discriminator = "text" }, is_many = false, is_optional = false, from_rule = true }
-		return list
+		parts[1] = { name = default_field_name, type = { discriminator = "text" }, is_repeated = false, is_optional = false, is_named_by_rule = true }
+		return parts
 	end
 
-	local function is_number(node)
+	local function is_digits(node)
 		--: is(node, Node)
 		--: returns(Boolean)
-		local inner = node
+		local repeated_node = node
 		if node.discriminator == "row" then
-			for _, one in ipairs(node.nodes) do if not is_number(one) then return false end end
+			for _, inner_node in ipairs(node.nodes) do if not is_digits(inner_node) then return false end end
 			return true
 		end
-		local is_many = node.discriminator == "again" and node.most > 1
-		if node.discriminator == "again" then inner = node.node else inner = node end
-		if inner.discriminator == "rule" then
-			local own = rules[inner.name]
-			if inner.name == "digit" then return is_many or node.discriminator == "rule" end
-			return own ~= nil and is_number(own)
+		local is_repeated = node.discriminator == "again" and node.max_count > 1
+		if node.discriminator == "again" then repeated_node = node.node else repeated_node = node end
+		if repeated_node.discriminator == "rule" then
+			local definition = rules[repeated_node.name]
+			if repeated_node.name == "digit" then return is_repeated or node.discriminator == "rule" end
+			return definition ~= nil and is_digits(definition)
 		end
-		local set = bytes_of(inner)
-		if not set then return false end
-		for i in pairs(set) do if i < 48 or i > 57 then return false end end
+		local byte_set = get_byte_set(repeated_node)
+		if not byte_set then return false end
+		for i in pairs(byte_set) do if i < 48 or i > 57 then return false end end
 		return true
 	end
-	-- "one of" isn't a number by this, as with dates, where 07 isn't 7.
-	local kinds = {}
-	--: is(kinds, Map(String, OneOf("number", "text", "choice", "parts", "kind")))
-	local function kind_of(name)
+	-- A choice is no number: In a date, 07 differs from 7.
+	local kind_by_rule = {}
+	--: is(kind_by_rule, Map(String, OneOf("number", "text", "choice", "parts", "kind")))
+	local function get_rule_kind(name)
 		--: is(name, String)
 		--: returns(OneOf("number", "text", "choice", "parts", "kind"))
-		local known = kinds[name]
-		if known then return known end
-		local body = rules[name]
-		local kind = "text"
-		--: is(kind, OneOf("number", "text", "choice", "parts", "kind"))
-		local is_choice = body ~= nil and body.discriminator == "one of"
-		if values[name] then kind = "kind"
-		elseif not body or whole[name] then kind = "text"
-		elseif is_choice and (are_words(body) or has_parts(body)) then kind = "choice"
-		elseif has_parts(body) then kind = "parts"
-		elseif is_number(body) then kind = "number" end
-		kinds[name] = kind
-		return kind
+		local known_kind = kind_by_rule[name]
+		if known_kind then return known_kind end
+		local definition = rules[name]
+		local rule_kind = "text"
+		--: is(rule_kind, OneOf("number", "text", "choice", "parts", "kind"))
+		local is_choice = definition ~= nil and definition.discriminator == "one of"
+		if rule_codecs[name] then rule_kind = "kind"
+		elseif not definition or text_rules[name] then rule_kind = "text"
+		elseif is_choice and (are_keywords(definition) or has_parts(definition)) then rule_kind = "choice"
+		elseif has_parts(definition) then rule_kind = "parts"
+		elseif is_digits(definition) then rule_kind = "number" end
+		kind_by_rule[name] = rule_kind
+		return rule_kind
 	end
 
-	function type_of_rule(name)
+	function type_from_rule(name)
 		--: is(name, String)
 		--: returns(Type)
-		local kind, body, value = kind_of(name), rules[name], values[name]
-		if value then return value.type end
-		if kind == "text" or not body then return { discriminator = "text" } end
-		if kind == "number" then return { discriminator = "number", is_integer = true, min_value = 0 } end
-		local called = grammar.called[name] or name
-		if not names[called] then
-			names[called] = types.anything("")
-			names[called] = kind == "choice" and body.discriminator == "one of" and type_of_choice(body.nodes) or record_of(parts_of(body))
+		local rule_kind, definition, rule_codec = get_rule_kind(name), rules[name], rule_codecs[name]
+		if rule_codec then return rule_codec.data_type end
+		if rule_kind == "text" or not definition then return { discriminator = "text" } end
+		if rule_kind == "number" then return { discriminator = "number", is_integer = true, min_value = 0 } end
+		local type_name = grammar.written_names[name] or name
+		if not named_types[type_name] then
+			named_types[type_name] = types.create_any_type("")
+			named_types[type_name] = rule_kind == "choice" and definition.discriminator == "one of" and type_from_alternatives(definition.nodes) or type_from_parts(get_parts(definition))
 		end
-		return { discriminator = "named", name = called }
+		return { discriminator = "named", name = type_name }
 	end
 
-	-- Reading: the same way as the types, with what was found.
-	local value_of_rule, value_of_choice
-	--: Found = { fields = Map(String, Json), lists = Map(String, List(Json)) }
-	local function put(found, many, name, value)
-		--: is(found, Found)
-		--: is(many, Set(String))
+	-- Parsing: value_from_... mirrors type_from_... with the matched text.
+	local value_from_rule, value_from_alternatives
+	--: FoundValues = { fields = Map(String, Json), items_by_field = Map(String, List(Json)) }
+	local function add_value(found, repeated_field_names, name, value)
+		--: is(found, FoundValues)
+		--: is(repeated_field_names, Set(String))
 		--: is(name, String)
 		--: is(value, Json)
 		--: returns()
-		if not many[name] then found.fields[name] = value return end
-		local list = found.lists[name] or {}
-		list[#list + 1] = value
-		if #list == 1 then found.lists[name], found.fields[name] = list, { discriminator = "list", items = list } end
+		if not repeated_field_names[name] then found.fields[name] = value return end
+		local items = found.items_by_field[name] or {}
+		items[#items + 1] = value
+		if #items == 1 then found.items_by_field[name], found.fields[name] = items, { discriminator = "list", items = items } end
 	end
-	--: Shape = { only = Optional(Part), many = Set(String), nodes = List(Node) }
-	local shapes = {}
-	--: is(shapes, Map(Node, Shape))
-	local function shape_of(node)
+	--: RecordShape = { sole_part = Optional(RecordPart), repeated_field_names = Set(String), nodes = List(Node) }
+	local shape_by_node = {}
+	--: is(shape_by_node, Map(Node, RecordShape))
+	local function get_shape(node)
 		--: is(node, Node)
-		--: returns(Shape)
-		local known = shapes[node]
-		if known then return known end
-		local parts, many = parts_of(node), {}
-		--: is(many, Set(String))
-		for _, one in ipairs(parts) do if one.is_many then many[one.name] = true end end
-		local made = { only = lone(parts), many = many, nodes = {} }
-		--: is(made, Shape)
-		shapes[node] = made
-		return made
+		--: returns(RecordShape)
+		local known_shape = shape_by_node[node]
+		if known_shape then return known_shape end
+		local parts, repeated_field_names = get_parts(node), {}
+		--: is(repeated_field_names, Set(String))
+		for _, part in ipairs(parts) do if part.is_repeated then repeated_field_names[part.name] = true end end
+		local shape = { sole_part = get_sole_part(parts), repeated_field_names = repeated_field_names, nodes = {} }
+		--: is(shape, RecordShape)
+		shape_by_node[node] = shape
+		return shape
 	end
-	-- The node for what comes after a word, one for each row, so that its shape is only made once.
-	local rests = {}
-	--: is(rests, Map(Node, Node))
-	local function rest_of(node, nodes)
+	-- Returns the sequence of the nodes after a keyword, always the same one for each node, so that its shape is only computed once.
+	local following_row_by_node = {}
+	--: is(following_row_by_node, Map(Node, Node))
+	local function get_following_row(node, nodes)
 		--: is(node, Node)
 		--: is(nodes, List(Node))
 		--: returns(Node)
-		local known = rests[node]
-		if known then return known end
-		local made = { discriminator = "row", nodes = nodes }
-		--: is(made, Node)
-		rests[node] = made
-		return made
+		local known_row = following_row_by_node[node]
+		if known_row then return known_row end
+		local following_row = { discriminator = "row", nodes = nodes }
+		--: is(following_row, Node)
+		following_row_by_node[node] = following_row
+		return following_row
 	end
 
-	local collect
-	local function value_of(node, trees, text)
+	local collect_values
+	local function value_from_node(node, tree, text)
 		--: is(node, Node)
-		--: is(trees, Tree)
+		--: is(tree, MatchTree)
 		--: is(text, String)
 		--: returns(Json)
-		local shape = shape_of(node)
-		local found = { fields = {}, lists = {} }
-		--: is(found, Found)
-		collect(node, trees, text, found, shape.many)
-		local only = shape.only
-		if only then
-			local value = found.fields[only.name]
+		local shape = get_shape(node)
+		local found = { fields = {}, items_by_field = {} }
+		--: is(found, FoundValues)
+		collect_values(node, tree, text, found, shape.repeated_field_names)
+		local sole_part = shape.sole_part
+		if sole_part then
+			local value = found.fields[sole_part.name]
 			if value ~= nil then return value end
-			if only.is_many then return { discriminator = "list", items = {} } end
+			if sole_part.is_repeated then return { discriminator = "list", items = {} } end
 			return { discriminator = "null" }
 		end
 		return { discriminator = "object", fields = found.fields }
 	end
 
-	function collect(node, tree, text, found, many)
+	function collect_values(node, tree, text, found, repeated_field_names)
 		--: is(node, Node)
-		--: is(tree, Tree)
+		--: is(tree, MatchTree)
 		--: is(text, String)
-		--: is(found, Found)
-		--: is(many, Set(String))
+		--: is(found, FoundValues)
+		--: is(repeated_field_names, Set(String))
 		--: returns()
-		if is_silent(node) then return end
-		if node.discriminator == "rule" then put(found, many, grammar.called[node.name] or node.name, value_of_rule(node.name, tree, text))
+		if is_punctuation(node) then return end
+		if node.discriminator == "rule" then add_value(found, repeated_field_names, grammar.written_names[node.name] or node.name, value_from_rule(node.name, tree, text))
 		elseif node.discriminator == "text" then
-			local word = word_of(node)
-			if word then put(found, many, word, true) end
+			local keyword = get_keyword(node)
+			if keyword then add_value(found, repeated_field_names, keyword, true) end
 		elseif node.discriminator == "row" then
-			local word, at, rest = naming(node)
-			for i, one in ipairs(node.nodes) do
-				local own = tree.inner[i]
-				if word and at and rest and i == at then
-					local inner = {}
-					--: is(inner, List(Tree))
-					for j = at + 1, #node.nodes do inner[#inner + 1] = tree.inner[j] end
-					local following = rest_of(node, rest)
-					put(found, many, word, #parts_of(following) == 0 or value_of(following, { from = tree.from, to = tree.to, index = 1, inner = inner }, text))
+			local keyword, keyword_index, following_nodes = find_keyword(node)
+			for i, inner_node in ipairs(node.nodes) do
+				local child_tree = tree.children[i]
+				if keyword and keyword_index and following_nodes and i == keyword_index then
+					local following_trees = {}
+					--: is(following_trees, List(MatchTree))
+					for j = keyword_index + 1, #node.nodes do following_trees[#following_trees + 1] = tree.children[j] end
+					local following_row = get_following_row(node, following_nodes)
+					add_value(found, repeated_field_names, keyword, #get_parts(following_row) == 0 or value_from_node(following_row, { from = tree.from, to = tree.to, alternative_index = 1, children = following_trees }, text))
 					return
 				end
-				if own then collect(one, own, text, found, many) end
+				if child_tree then collect_values(inner_node, child_tree, text, found, repeated_field_names) end
 			end
 		elseif node.discriminator == "again" then
-			if #tree.inner == 0 and tree.to > tree.from then return put(found, many, nameless, text:sub(tree.from, tree.to - 1)) end
-			for _, each in ipairs(tree.inner) do collect(node.node, each, text, found, many) end
+			if #tree.children == 0 and tree.to > tree.from then return add_value(found, repeated_field_names, default_field_name, text:sub(tree.from, tree.to - 1)) end
+			for _, child_tree in ipairs(tree.children) do collect_values(node.node, child_tree, text, found, repeated_field_names) end
 		elseif node.discriminator == "one of" then
-			local one, own = node.nodes[tree.index], tree.inner[1]
-			if are_rules(node.nodes) and one and own then return collect(one, own, text, found, many) end
-			put(found, many, nameless, value_of_choice(node.nodes, tree, text))
-		else put(found, many, nameless, text:sub(tree.from, tree.to - 1)) end
+			local alternative, child_tree = node.nodes[tree.alternative_index], tree.children[1]
+			if are_rule_references(node.nodes) and alternative and child_tree then return collect_values(alternative, child_tree, text, found, repeated_field_names) end
+			add_value(found, repeated_field_names, default_field_name, value_from_alternatives(node.nodes, tree, text))
+		else add_value(found, repeated_field_names, default_field_name, text:sub(tree.from, tree.to - 1)) end
 	end
 
-	function value_of_choice(nodes, tree, text)
+	function value_from_alternatives(nodes, tree, text)
 		--: is(nodes, List(Node))
-		--: is(tree, Tree)
+		--: is(tree, MatchTree)
 		--: is(text, String)
 		--: returns(Json)
-		local one, own = nodes[tree.index], tree.inner[1]
-		if not one or not own then return text:sub(tree.from, tree.to - 1) end
-		local word = word_of(one)
-		if word then return word end
-		if not has_parts(one) and one.discriminator ~= "rule" then return text:sub(own.from, own.to - 1) end
-		return value_of(one, own, text)
+		local alternative, child_tree = nodes[tree.alternative_index], tree.children[1]
+		if not alternative or not child_tree then return text:sub(tree.from, tree.to - 1) end
+		local keyword = get_keyword(alternative)
+		if keyword then return keyword end
+		if not has_parts(alternative) and alternative.discriminator ~= "rule" then return text:sub(child_tree.from, child_tree.to - 1) end
+		return value_from_node(alternative, child_tree, text)
 	end
 
-	function value_of_rule(name, tree, text)
+	function value_from_rule(name, tree, text)
 		--: is(name, String)
-		--: is(tree, Tree)
+		--: is(tree, MatchTree)
 		--: is(text, String)
 		--: returns(Json)
-		local kind, body, value = kind_of(name), rules[name], values[name]
-		local own = text:sub(tree.from, tree.to - 1)
-		if value then return value.read(own) end
-		if kind == "number" then return tonumber(own) or own end
-		local inner = tree.inner[1]
-		if kind == "text" or not body or not inner then return own end
-		if kind == "choice" and body.discriminator == "one of" then return value_of_choice(body.nodes, inner, text) end
-		return value_of(body, inner, text)
+		local rule_kind, definition, rule_codec = get_rule_kind(name), rules[name], rule_codecs[name]
+		local matched_text = text:sub(tree.from, tree.to - 1)
+		if rule_codec then return rule_codec.value_from_text(matched_text) end
+		if rule_kind == "number" then return tonumber(matched_text) or matched_text end
+		local child_tree = tree.children[1]
+		if rule_kind == "text" or not definition or not child_tree then return matched_text end
+		if rule_kind == "choice" and definition.discriminator == "one of" then return value_from_alternatives(definition.nodes, child_tree, text) end
+		return value_from_node(definition, child_tree, text)
 	end
 
-	local function read(name, text)
+	local function parse_rule_value(name, text)
 		--: is(name, String)
 		--: is(text, String)
 		--: returns(Optional(Json), Optional(Number))
 		local key = name:lower()
 		local result = nil
-		--: is(result, Optional(Tree))
-		furthest = 1
-		matcher_of(rule(key))(text, 1, function(to, tree)
+		--: is(result, Optional(MatchTree))
+		furthest_position = 1
+		get_matcher(create_rule_node(key))(text, 1, function(to, tree)
 			--: is(to, Number)
-			--: is(tree, Tree)
-			if to > furthest then furthest = to end
+			--: is(tree, MatchTree)
+			if to > furthest_position then furthest_position = to end
 			if to ~= #text + 1 then return false end
 			result = tree
 			return true
 		end)
-		local found = result
-		if not found then return nil, furthest end
-		return value_of_rule(key, found, text), nil
+		local match_tree = result
+		if not match_tree then return nil, furthest_position end
+		return value_from_rule(key, match_tree, text), nil
 	end
 
-	-- Writing: a cursor over the fields of a record; each is used up as it is written.
-	--: Cursor = { fields = Map(String, Json), used = Map(String, Number), left = Number }
-	local write_rule, write_choice, put_out
+	-- Formatting: A cursor counts for each field of a record how many of its values have been written.
+	--: FieldCursor = { fields = Map(String, Json), used_count_by_field = Map(String, Number), remaining_count = Number }
+	local format_rule, format_alternatives, format_node
 
-	local function fits(node, text)
+	local function matches_node(node, text)
 		--: is(node, Node)
 		--: is(text, String)
 		--: returns(Boolean)
-		return matcher_of(node)(text, 1, function(to)
+		return get_matcher(node)(text, 1, function(to)
 			--: is(to, Number)
 			return to == #text + 1
 		end)
 	end
-	local function cursor_of(node, value)
+	local function create_cursor(node, value)
 		--: is(node, Node)
 		--: is(value, Json)
-		--: returns(Optional(Cursor))
-		local shape = shape_of(node)
-		local only = shape.only
-		local fields = only and { [only.name] = value } or schema.fields(value)
+		--: returns(Optional(FieldCursor))
+		local shape = get_shape(node)
+		local sole_part = shape.sole_part
+		local fields = sole_part and { [sole_part.name] = value } or schema.fields_from_json(value)
 		--: is(fields, Optional(Map(String, Json)))
 		if not fields then return nil end
-		local used, left = {}, 0
-		--: is(used, Map(String, Number))
-		for name, one in pairs(fields) do
-			local items = shape.many[name] and schema.items(one)
-			left = left + (items and #items or one == false and 0 or 1)
+		local used_count_by_field, remaining_count = {}, 0
+		--: is(used_count_by_field, Map(String, Number))
+		for name, field_value in pairs(fields) do
+			local items = shape.repeated_field_names[name] and schema.items_from_json(field_value)
+			remaining_count = remaining_count + (items and #items or field_value == false and 0 or 1)
 		end
-		return { fields = fields, used = used, left = left }
+		return { fields = fields, used_count_by_field = used_count_by_field, remaining_count = remaining_count }
 	end
-	local function next_of(cursor, many, name)
-		--: is(cursor, Cursor)
-		--: is(many, Set(String))
+	local function take_next_value(cursor, repeated_field_names, name)
+		--: is(cursor, FieldCursor)
+		--: is(repeated_field_names, Set(String))
 		--: is(name, String)
 		--: returns(Optional(Json))
-		local value, n = cursor.fields[name], (cursor.used[name] or 0) + 1
+		local value, use_count = cursor.fields[name], (cursor.used_count_by_field[name] or 0) + 1
 		if value == nil or value == false then return nil end
-		local items = many[name] and schema.items(value)
-		local own = nil
-		--: is(own, Optional(Json))
-		if items then own = items[n] elseif n == 1 then own = value end
-		if own ~= nil then
-			cursor.used[name] = n
-			cursor.left = cursor.left - 1
+		local items = repeated_field_names[name] and schema.items_from_json(value)
+		local next_value = nil
+		--: is(next_value, Optional(Json))
+		if items then next_value = items[use_count] elseif use_count == 1 then next_value = value end
+		if next_value ~= nil then
+			cursor.used_count_by_field[name] = use_count
+			cursor.remaining_count = cursor.remaining_count - 1
 		end
-		return own
+		return next_value
 	end
-	local function copy(cursor)
-		--: is(cursor, Cursor)
-		--: returns(Cursor)
-		local used = {}
-		--: is(used, Map(String, Number))
-		for name, n in pairs(cursor.used) do used[name] = n end
-		return { fields = cursor.fields, used = used, left = cursor.left }
+	local function copy_cursor(cursor)
+		--: is(cursor, FieldCursor)
+		--: returns(FieldCursor)
+		local used_count_by_field = {}
+		--: is(used_count_by_field, Map(String, Number))
+		for name, use_count in pairs(cursor.used_count_by_field) do used_count_by_field[name] = use_count end
+		return { fields = cursor.fields, used_count_by_field = used_count_by_field, remaining_count = cursor.remaining_count }
 	end
 
-	local function write_value(node, value)
+	local function format_value_as_node(node, value)
 		--: is(node, Node)
 		--: is(value, Json)
 		--: returns(Optional(String))
-		local cursor = cursor_of(node, value)
+		local cursor = create_cursor(node, value)
 		if not cursor then return nil end
-		local text, after = put_out(node, cursor, shape_of(node).many)
-		if not text or not after or after.left > 0 then return nil end
+		local text, next_cursor = format_node(node, cursor, get_shape(node).repeated_field_names)
+		if not text or not next_cursor or next_cursor.remaining_count > 0 then return nil end
 		return text
 	end
 
-	-- The text, and the cursor after it.
-	function put_out(node, cursor, many)
+	-- Returns the text and the cursor after it, or nil if the node can't express the remaining fields.
+	function format_node(node, cursor, many)
 		--: is(node, Node)
-		--: is(cursor, Cursor)
+		--: is(cursor, FieldCursor)
 		--: is(many, Set(String))
-		--: returns(Optional(String), Optional(Cursor))
-		if is_silent(node) then
+		--: returns(Optional(String), Optional(FieldCursor))
+		if is_punctuation(node) then
 			if node.discriminator == "text" then return node.text, cursor end
 			if node.discriminator == "rule" then
-				local body = rules[node.name]
-				return node.name == "crlf" and "\r\n" or node.name == "dquote" and '"' or body and body.discriminator == "text" and body.text or " ", cursor
+				local definition = rules[node.name]
+				return node.name == "crlf" and "\r\n" or node.name == "dquote" and '"' or definition and definition.discriminator == "text" and definition.text or " ", cursor
 			end
 			if node.discriminator == "again" then
-				if node.least == 0 then return "", cursor end
-				local one = put_out(node.node, cursor, many)
-				return one and one:rep(node.least), cursor
+				if node.min_count == 0 then return "", cursor end
+				local repeated_text = format_node(node.node, cursor, many)
+				return repeated_text and repeated_text:rep(node.min_count), cursor
 			end
 			if node.discriminator == "row" then
 				local parts = {}
 				--: is(parts, List(String))
-				for i, one in ipairs(node.nodes) do parts[i] = put_out(one, cursor, many) or "" end
+				for i, inner_node in ipairs(node.nodes) do parts[i] = format_node(inner_node, cursor, many) or "" end
 				return table.concat(parts), cursor
 			end
-			local first = node.discriminator == "one of" and node.nodes[1]
-			if first then return put_out(first, cursor, many) end
+			local first_alternative = node.discriminator == "one of" and node.nodes[1]
+			if first_alternative then return format_node(first_alternative, cursor, many) end
 			return nil, nil
 		end
 		if node.discriminator == "rule" then
-			local after = copy(cursor)
-			local value = next_of(after, many, grammar.called[node.name] or node.name)
+			local next_cursor = copy_cursor(cursor)
+			local value = take_next_value(next_cursor, many, grammar.written_names[node.name] or node.name)
 			if value == nil then return nil, nil end
-			return write_rule(node.name, value), after
+			return format_rule(node.name, value), next_cursor
 		elseif node.discriminator == "text" then
-			local word = word_of(node)
-			if not word then return node.text, cursor end
-			local after = copy(cursor)
-			if next_of(after, many, word) == nil then return nil, nil end
-			return node.text, after
+			local keyword = get_keyword(node)
+			if not keyword then return node.text, cursor end
+			local next_cursor = copy_cursor(cursor)
+			if take_next_value(next_cursor, many, keyword) == nil then return nil, nil end
+			return node.text, next_cursor
 		elseif node.discriminator == "row" then
-			local word, at, rest = naming(node)
-			local parts, now = {}, cursor
+			local keyword, keyword_index, following_nodes = find_keyword(node)
+			local parts, current_cursor = {}, cursor
 			--: is(parts, List(String))
-			for i, one in ipairs(node.nodes) do
-				if word and at and rest and i == at and one.discriminator == "text" then
-					local after = copy(now)
-					local value = next_of(after, many, word)
+			for i, inner_node in ipairs(node.nodes) do
+				if keyword and keyword_index and following_nodes and i == keyword_index and inner_node.discriminator == "text" then
+					local next_cursor = copy_cursor(current_cursor)
+					local value = take_next_value(next_cursor, many, keyword)
 					if value == nil then return nil, nil end
-					local following = rest_of(node, rest)
+					local following_row = get_following_row(node, following_nodes)
 					local text = nil
 					--: is(text, Optional(String))
-					if #parts_of(following) == 0 then text = put_out(following, { fields = {}, used = {}, left = 0 }, {}) else text = write_value(following, value) end
+					if #get_parts(following_row) == 0 then text = format_node(following_row, { fields = {}, used_count_by_field = {}, remaining_count = 0 }, {}) else text = format_value_as_node(following_row, value) end
 					if not text then return nil, nil end
-					parts[#parts + 1] = one.text .. text
-					return table.concat(parts), after
+					parts[#parts + 1] = inner_node.text .. text
+					return table.concat(parts), next_cursor
 				end
-				local text, after = put_out(one, now, many)
-				if not text or not after then return nil, nil end
-				parts[#parts + 1], now = text, after
+				local text, next_cursor = format_node(inner_node, current_cursor, many)
+				if not text or not next_cursor then return nil, nil end
+				parts[#parts + 1], current_cursor = text, next_cursor
 			end
-			return table.concat(parts), now
+			return table.concat(parts), current_cursor
 		elseif node.discriminator == "again" then
-			local parts, now, count = {}, cursor, 0
+			local parts, current_cursor, count = {}, cursor, 0
 			--: is(parts, List(String))
-			while count < node.most do
-				local text, after = put_out(node.node, now, many)
-				-- What takes nothing is only there if it has to be.
-				if not text or not after or after.left == now.left then break end
-				parts[#parts + 1], now, count = text, after, count + 1
+			while count < node.max_count do
+				local text, next_cursor = format_node(node.node, current_cursor, many)
+				-- A repetition that uses no value is only written as often as the grammar requires.
+				if not text or not next_cursor or next_cursor.remaining_count == current_cursor.remaining_count then break end
+				parts[#parts + 1], current_cursor, count = text, next_cursor, count + 1
 			end
-			while count < node.least do
-				local text, after = put_out(node.node, now, many)
-				if not text or not after then return nil, nil end
-				parts[#parts + 1], now, count = text, after, count + 1
+			while count < node.min_count do
+				local text, next_cursor = format_node(node.node, current_cursor, many)
+				if not text or not next_cursor then return nil, nil end
+				parts[#parts + 1], current_cursor, count = text, next_cursor, count + 1
 			end
-			return table.concat(parts), now
+			return table.concat(parts), current_cursor
 		elseif node.discriminator == "one of" then
-			if are_rules(node.nodes) then
-				for _, one in ipairs(node.nodes) do
-					local text, after = put_out(one, cursor, many)
-					if text and after then return text, after end
+			if are_rule_references(node.nodes) then
+				for _, alternative in ipairs(node.nodes) do
+					local text, next_cursor = format_node(alternative, cursor, many)
+					if text and next_cursor then return text, next_cursor end
 				end
 				return nil, nil
 			end
-			local after = copy(cursor)
-			local value = next_of(after, many, nameless)
+			local next_cursor = copy_cursor(cursor)
+			local value = take_next_value(next_cursor, many, default_field_name)
 			if value == nil then return nil, nil end
-			return write_choice(node.nodes, value), after
+			return format_alternatives(node.nodes, value), next_cursor
 		end
-		local after = copy(cursor)
-		local value = next_of(after, many, nameless)
-		if type(value) ~= "string" or not fits(node, value) then return nil, nil end
-		return value, after
+		local next_cursor = copy_cursor(cursor)
+		local value = take_next_value(next_cursor, many, default_field_name)
+		if type(value) ~= "string" or not matches_node(node, value) then return nil, nil end
+		return value, next_cursor
 	end
 
-	function write_choice(nodes, value)
-		--: is(nodes, List(Node))
+	function format_alternatives(alternatives, value)
+		--: is(alternatives, List(Node))
 		--: is(value, Json)
 		--: returns(Optional(String))
-		for _, one in ipairs(nodes) do
-			local word = word_of(one)
+		for _, alternative in ipairs(alternatives) do
+			local keyword = get_keyword(alternative)
 			local text = nil
 			--: is(text, Optional(String))
-			if word then text = type(value) == "string" and value:lower() == word:lower() and word or nil
-			elseif not has_parts(one) and one.discriminator ~= "rule" then
-				local own = type(value) == "number" and json.serialize_number(value) or value
-				text = type(own) == "string" and fits(one, own) and own or nil
-			else text = write_value(one, value) end
+			if keyword then text = type(value) == "string" and value:lower() == keyword:lower() and keyword or nil
+			elseif not has_parts(alternative) and alternative.discriminator ~= "rule" then
+				local value_text = type(value) == "number" and json.serialize_number(value) or value
+				text = type(value_text) == "string" and matches_node(alternative, value_text) and value_text or nil
+			else text = format_value_as_node(alternative, value) end
 			if text then return text end
 		end
 		return nil
 	end
 
-	-- For each rule the values that it's being written for right now. Asked for the same value again inside of that, it could go on forever: search-key
-	-- can be a "(" search-key ")".
-	local under_way = {}
-	--: is(under_way, Map(String, Set(Json)))
-	local write_once
-	function write_rule(name, value)
+	-- The values that are being written, by rule. A rule can contain itself, such as search-key in "(" search-key ")". Trying the same
+	-- value again inside of it would never end.
+	local values_in_progress_by_rule = {}
+	--: is(values_in_progress_by_rule, Map(String, Set(Json)))
+	local format_rule_once
+	function format_rule(name, value)
 		--: is(name, String)
 		--: is(value, Json)
 		--: returns(Optional(String))
-		if not under_way[name] then under_way[name] = {} end
-		local own = under_way[name]
-		if own[value] then return nil end
-		own[value] = true
-		local text = write_once(name, value)
-		own[value] = nil
+		if not values_in_progress_by_rule[name] then values_in_progress_by_rule[name] = {} end
+		local values_in_progress = values_in_progress_by_rule[name]
+		if values_in_progress[value] then return nil end
+		values_in_progress[value] = true
+		local text = format_rule_once(name, value)
+		values_in_progress[value] = nil
 		return text
 	end
-	function write_once(name, value)
+	function format_rule_once(name, value)
 		--: is(name, String)
 		--: is(value, Json)
 		--: returns(Optional(String))
-		local kind, body, known = kind_of(name), rules[name], values[name]
-		if known then return known.write(value) end
-		if not body then return nil end
-		if kind == "text" or kind == "number" then
-			local own = type(value) == "number" and json.serialize_number(value) or value
-			if type(own) == "string" and fits(body, own) then return own end
+		local rule_kind, definition, rule_codec = get_rule_kind(name), rules[name], rule_codecs[name]
+		if rule_codec then return rule_codec.text_from_value(value) end
+		if not definition then return nil end
+		if rule_kind == "text" or rule_kind == "number" then
+			local value_text = type(value) == "number" and json.serialize_number(value) or value
+			if type(value_text) == "string" and matches_node(definition, value_text) then return value_text end
 			return nil
 		end
-		if kind == "choice" and body.discriminator == "one of" then return write_choice(body.nodes, value) end
-		return write_value(body, value)
+		if rule_kind == "choice" and definition.discriminator == "one of" then return format_alternatives(definition.nodes, value) end
+		return format_value_as_node(definition, value)
 	end
 
-	local function write(name, value)
+	local function format_rule_value(name, value)
 		--: is(name, String)
 		--: is(value, Json)
 		--: returns(Optional(String), Optional(String))
-		local text = write_rule(name:lower(), value)
+		local text = format_rule(name:lower(), value)
 		if not text then return nil, name .. " has no way to say this" end
 		return text, nil
 	end
 
-	local function arguments(name)
+	local function get_command_arguments(name)
 		--: is(name, String)
-		--: returns(Optional(Arguments))
-		local body = rules[name:lower()]
-		if not body then return nil end
-		local word = word_of(body)
-		if word then return { word = word, fields = {}, only = nil } end
-		local called, _, rest = naming(body)
-		if not called or not rest then return nil end
-		local parts = parts_of(rest_of(body, rest))
-		local fields, only = {}, lone(parts)
+		--: returns(Optional(CommandArguments))
+		local definition = rules[name:lower()]
+		if not definition then return nil end
+		local keyword = get_keyword(definition)
+		if keyword then return { keyword = keyword, fields = {}, sole_field = nil } end
+		local command_keyword, _, argument_nodes = find_keyword(definition)
+		if not command_keyword or not argument_nodes then return nil end
+		local parts = get_parts(get_following_row(definition, argument_nodes))
+		local fields, sole_part = {}, get_sole_part(parts)
 		--: is(fields, List(types.Field))
-		for _, one in ipairs(parts) do fields[#fields + 1] = { name = one.name, data_type = type_of_part(one), is_required = not one.is_optional } end
-		return { word = called, fields = fields, only = only and only.name }
+		for _, part in ipairs(parts) do fields[#fields + 1] = { name = part.name, data_type = type_from_part(part), is_required = not part.is_optional } end
+		return { keyword = command_keyword, fields = fields, sole_field = sole_part and sole_part.name }
 	end
 
-	return { read = read, write = write, arguments = arguments, names = names, type = function(name)
+	return { parse_rule_value = parse_rule_value, format_rule_value = format_rule_value, get_command_arguments = get_command_arguments, named_types = named_types, get_rule_type = function(name)
 		--: is(name, String)
-		return type_of_rule(name:lower())
+		return type_from_rule(name:lower())
 	end }
 end
 

@@ -12,7 +12,7 @@ local json = require("web.json")
 local notices = require("notifications.notices")
 local notifiers = require("notifications.notifier")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local streams = require("net.streams")
 
 local M = {}
@@ -49,8 +49,8 @@ local function why_not(status, body)
 	--: is(status, Number)
 	--: is(body, String)
 	--: returns(String)
-	local fields = schema.fields((json.parse(body)))
-	return schema.text(fields and fields.error) or ("the server says %d"):format(status)
+	local fields = schema.fields_from_json((json.parse(body)))
+	return schema.text_from_json(fields and fields.error) or ("the server says %d"):format(status)
 end
 
 -- next(the answer's object)
@@ -76,7 +76,7 @@ local function send(tools, reach, topic, steps, method, target, body, fail, next
 			local text = table.concat(pieces)
 			if status == 429 or status == 503 then return fail({ discriminator = "not now", error_message = why_not(status, text), retry_after_ms = nil }) end
 			if status ~= 200 then return fail(results.failed(why_not(status, text))) end
-			next_(schema.fields((json.parse(text))) or {})
+			next_(schema.fields_from_json((json.parse(text))) or {})
 		end })
 	steps.set_current_operation({ cancel = function()
 		if is_over then return end
@@ -106,7 +106,7 @@ function M.notifier(tools, reach, topic)
 		--: is(fields, schema.Fields)
 		if not is_short then fields.title = notification.title end
 		send(tools, reach, topic, steps, "POST", topic.path .. "/", json.serialize({ discriminator = "object", fields = fields }), told, function(answer)
-			local id = schema.text(answer.id) or ""
+			local id = schema.text_from_json(answer.id) or ""
 			local reaction = { discriminator = "handed on", withdraw_notification = function(done)
 				local own = results.create_operation_sequence()
 				send(tools, reach, topic, own, "DELETE", target_of(topic, "/" .. http.percent_encode(id)), "", done, function() done(results.success_without_value) end)
@@ -135,9 +135,9 @@ function M.notices(tools, reach, topic)
 		local function heard(line)
 			--: is(line, String)
 			--: returns()
-			local fields = schema.fields((json.parse(line)))
+			local fields = schema.fields_from_json((json.parse(line)))
 			if not fields then return end
-			local event, id = schema.text(fields.event), schema.text(fields.id)
+			local event, id = schema.text_from_json(fields.event), schema.text_from_json(fields.id)
 			if not event or not id then return end
 			if event == "open" then
 				-- It gives what was sent since `last`, if it still has that.
@@ -147,7 +147,7 @@ function M.notices(tools, reach, topic)
 			end
 			if event ~= "message" and event ~= "message_delete" and event ~= "message_clear" then return end
 			last = id
-			local which = schema.text(fields.sequence_id) or id
+			local which = schema.text_from_json(fields.sequence_id) or id
 			local before = known[which]
 			if event ~= "message" then
 				if not before then return end
@@ -155,10 +155,10 @@ function M.notices(tools, reach, topic)
 				if event == "message_delete" then return steady.on_event({ discriminator = "taken back", notice = before }) end
 				return steady.on_event({ discriminator = "seen elsewhere", notice = before })
 			end
-			local priority = schema.number(fields.priority) or 3
-			local title, message = schema.text(fields.title), schema.text(fields.message) or ""
+			local priority = schema.number_from_json(fields.priority) or 3
+			local title, message = schema.text_from_json(fields.title), schema.text_from_json(fields.message) or ""
 			local notice = { sender_name = topic.name, title = title or message, text = title and message or "", urgency = priority < 3 and "low" or priority > 4 and "critical" or "normal", answers = {},
-				sent_at_unix_seconds = schema.number(fields.time) or tools.now_unix_seconds(), choose = nil, dismiss = function(told)
+				sent_at_unix_seconds = schema.number_from_json(fields.time) or tools.now_unix_seconds(), choose = nil, dismiss = function(told)
 					local steps = results.create_operation_sequence()
 					send(tools, reach, topic, steps, "PUT", target_of(topic, "/" .. http.percent_encode(which) .. "/clear"), "", told, function() told(results.success_without_value) end)
 					return steps.operation

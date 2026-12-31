@@ -19,7 +19,7 @@ local made_pandoc = require("commands.made.pandoc")
 local places = require("commands.path_capabilities")
 local results = require("results")
 local running = require("repositories.command_queue")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local tree = require("documents.pandoc_tree")
 local working = require("documents.temporary_files")
 
@@ -192,9 +192,9 @@ local function with_pictures(value, folder, files, steps, losses, fail, next_)
 		--: returns()
 		local picture = pictures[i]
 		if not picture then return next_(value) end
-		local own = schema.items(picture.c) or {}
-		local target = schema.items(own[3]) or {}
-		local address = schema.text(target[1]) or ""
+		local own = schema.items_from_json(picture.c) or {}
+		local target = schema.items_from_json(own[3]) or {}
+		local address = schema.text_from_json(target[1]) or ""
 		if address:find("^data:") then return go(i + 1) end
 		local function put(new)
 			--: is(new, String)

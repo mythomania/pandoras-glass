@@ -1,7 +1,7 @@
 -- Keeps a session with a server or another program open, and reopens it when it closes.
 --
--- The session is first opened when it's needed. After it closes, it's reopened automatically only while there are subscribers;
--- otherwise the next call of with() or follow() reopens it.
+-- The session is first opened when it's needed. After it closes, it's reopened automatically only while there are subscribers; otherwise
+-- the next call of with_session() or subscribe_to_session() reopens it.
 local results = require("results")
 local services = require("net.service")
 
@@ -18,36 +18,37 @@ local M = {}
 --: end
 
 
--- Delay before the next attempt to open a session, after an attempt failed or a session closed by itself (ms).
--- FIRST_MS: The initial delay. It applies again once a session has been opened.
--- MOST_MS: The maximum. Each further failure in a row doubles the delay up to this.
+-- Delay before the next attempt to open a session, after an attempt failed or a session closed by itself. Each further failure in a row
+-- doubles it. The minimum applies again once a session has been opened.
 local MIN_RETRY_DELAY_MS, MAX_RETRY_DELAY_MS = 1000, 60000
 
--- create_reconnecting_session(tools, open): Returns an object with the functions with, follow, happened and close. Doesn't open a
--- session yet.
+-- Doesn't open a session yet.
 --
--- tools.schedule(callback, time_ms): Calls callback from the event loop at that time, which replaces an earlier time for the same
---   function. nil cancels the call.
--- open(on_opened, on_lost): Starts to open a session and returns a function that cancels the attempt. It must call on_opened once,
---   unless the attempt is canceled:
+-- event_loop.schedule(callback, time_ms): Calls callback from the event loop at that time, which replaces an earlier time for the same
+-- function. nil cancels the call.
+-- open_session(on_opened, on_lost): Starts to open a session and returns a function that cancels the attempt. It must call on_opened once,
+-- unless the attempt is canceled:
 --   on_opened(session): The session can be used.
---   on_opened(nil, error_message, outcome): The attempt failed. outcome: Pass a CallOutcome (net.service) to prevent automatic
---     retries, for example if the password was refused; new calls of with() and follow() still cause another attempt. Otherwise nil.
+--   on_opened(nil, error_message, outcome): The attempt failed. outcome: Pass a CallOutcome (net.service) to prevent automatic retries, for
+--   example if the password was refused; new calls of with_session() and subscribe_to_session() still cause another attempt. Otherwise nil.
 --   on_lost(error_message): The open session has closed by itself. Call it at most once, and only after on_opened(session).
 --
 -- The returned functions:
--- with(use, fail): Calls use(session) once a session is open, and opens one if necessary. If that fails, calls
---   fail(error_message, again_ms, outcome). Neither is called before with() has returned.
---   During the delay after a failure, it calls fail without another attempt. again_ms: The time until another attempt is possible.
---   After close(), it always calls fail. Calls that are still waiting for a session when close() is called get neither callback.
--- follow(hear): Subscribes to events and returns a function that unsubscribes. Opens a session if none is open, after the delay if
---   there is one. Calls hear(event) with a ServiceEvent (net.service):
---   "there": A session was opened, or was already open when subscribing.
---   "away": An attempt failed or the session closed by itself. again_ms is nil if there is no automatic retry. close() doesn't
---     cause this event.
---   Also every event that is passed to happened().
--- happened(event): Notifies all subscribers of a ServiceEvent, such as one that the server sent.
--- close(close_session): Closes the session permanently: cancels a running attempt, or calls close_session(session) if one is open.
+-- with_session(use_session, on_failure): Calls use_session(session) once a session is open, and opens one if necessary. If that fails,
+-- calls on_failure(error_message, retry_after_ms, outcome). Neither is called before with_session() has returned.
+--   During the delay after a failure, it calls on_failure without another attempt. retry_after_ms: The time until another attempt is
+--   possible.
+--   After close_session(), it always calls on_failure. Calls that are still waiting for a session when close_session() is called get
+--   neither callback.
+-- subscribe_to_session(callback): Subscribes to events and returns a function that unsubscribes. Opens a session if none is open, after the
+-- delay if there is one. Calls callback(event) with a ServiceEvent (net.service):
+--   "connected": A session was opened, or was already open when subscribing.
+--   "disconnected": An attempt failed or the session closed by itself. reconnect_after_ms is nil if there is no automatic retry.
+--   close_session() doesn't cause this event.
+--   Also every event that is passed to notify_subscribers().
+-- notify_subscribers(event): Notifies all subscribers of a ServiceEvent, such as one that the server sent.
+-- close_session(close_opened_session): Closes the session permanently: cancels a running attempt, or calls close_opened_session(session) if
+-- one is open.
 function M.create_reconnecting_session(event_loop, open_session)
 	--: is(event_loop, results.EventLoop); is(open_session, SessionOpener(T))
 	--: returns(ReconnectingSession(T))
@@ -83,7 +84,7 @@ function M.create_reconnecting_session(event_loop, open_session)
 		for _, request in ipairs(requests) do request.fail(error_message, retry_after_ms, failure) end
 		if is_closed then return end
 		if next(subscribers) ~= nil and not failure then event_loop.schedule(start_opening, next_attempt_ms) end
-		notify_subscribers({ discriminator = "away", error_message = error_message, again_ms = not failure and retry_after_ms or nil })
+		notify_subscribers({ discriminator = "disconnected", error_message = error_message, reconnect_after_ms = not failure and retry_after_ms or nil })
 	end
 
 	function start_opening()
@@ -98,7 +99,7 @@ function M.create_reconnecting_session(event_loop, open_session)
 			local requests = pending_requests
 			pending_requests = {}
 			for _, request in ipairs(requests) do request.use(opened_session) end
-			notify_subscribers({ discriminator = "there" })
+			notify_subscribers({ discriminator = "connected" })
 		end, function(error_message)
 			--: is(error_message, String)
 			if session or is_opening then handle_disconnect(error_message) end
@@ -124,7 +125,7 @@ function M.create_reconnecting_session(event_loop, open_session)
 			--: is(callback, Function({ services.ServiceEvent }, {}))
 			subscribers[callback] = true
 			if session then
-				event_loop.schedule(function() if session and subscribers[callback] then callback({ discriminator = "there" }) end end, event_loop.now_ms())
+				event_loop.schedule(function() if session and subscribers[callback] then callback({ discriminator = "connected" }) end end, event_loop.now_ms())
 			else event_loop.schedule(start_opening, math.max(next_attempt_ms, event_loop.now_ms())) end
 			return function()
 				subscribers[callback] = nil

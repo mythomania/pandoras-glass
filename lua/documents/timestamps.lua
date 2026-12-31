@@ -2,7 +2,7 @@
 --
 --   dates.read(text) -> seconds since 1970, or nil. dates.write(unix_seconds) -> "2026-01-03T10:00:00Z"
 --   dates.civil(days) -> year, month, day of so many days after 1970-01-01
-local times = require("services.times")
+local rfc3339 = require("services.rfc3339")
 
 local M = {}
 
@@ -12,7 +12,7 @@ function M.read(text)
 	--: is(text, String)
 	--: returns(Optional(Number))
 	if text:find("^%d%d%d%d%-%d%d%-%d%d$") then text = text .. "T00:00:00Z" elseif text:find("^%d%d%d%d%-%d%d%-%d%d[T ]%d%d:%d%d:%d%d%.?%d*$") then text = text .. "Z" end
-	return times.seconds(text)
+	return rfc3339.unix_seconds_from_timestamp(text)
 end
 
 -- Howard Hinnant, "chrono-Compatible Low-Level Date Algorithms", civil_from_days.

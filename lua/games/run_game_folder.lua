@@ -9,7 +9,7 @@ local mods = require("games.mods")
 local path_capabilities = require("commands.path_capabilities")
 local results = require("results")
 local game_launcher = require("games.game_launcher")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local argument_list = require("commands.argument_list")
 
 --: local Operation = results.Operation
@@ -47,7 +47,7 @@ return function(options)
 		end, on_exit = function(process_result)
 			if is_stopped then return end
 			local json_value = json.parse(table.concat(output_parts))
-			local fields = json_value ~= nil and schema.fields(json_value) or nil
+			local fields = json_value ~= nil and schema.fields_from_json(json_value) or nil
 			local run_game_error = find_string(fields, "error")
 			if run_game_error then return callback(results.failed(run_game_error)) end
 			if not fields or process_result.process_exit_code ~= 0 then return callback(results.failed(stderr_text ~= "" and stderr_text or "no valid output from run-game")) end
@@ -75,22 +75,22 @@ return function(options)
 			end
 		end
 		local metadata = games.create_metadata(find_string(game_info, "title") or folder_name)
-		local engine = find_string(schema.fields(game_info.engine), "name")
+		local engine = find_string(schema.fields_from_json(game_info.engine), "name")
 		if engine then metadata.tags = { engine } end
 		local launch_options, language = {}, nil
 		--: is(launch_options, List(games.LaunchOption)); is(language, Optional(games.Language))
-		for _, option_value in ipairs(schema.items(game_info.ways) or {}) do
-			local option_fields = schema.fields(option_value)
+		for _, option_value in ipairs(schema.items_from_json(game_info.ways) or {}) do
+			local option_fields = schema.fields_from_json(option_value)
 			local option_id, label = find_string(option_fields, "id"), find_string(option_fields, "label")
 			if option_fields and option_id and label then launch_options[#launch_options + 1] = { name = label, is_chosen = option_fields.chosen == true, choose = create_setting_changer("run=" .. option_id) } end
 		end
-		local settings = schema.fields(game_info.settings)
-		local translation = settings and schema.fields(settings.translation)
+		local settings = schema.fields_from_json(game_info.settings)
+		local translation = settings and schema.fields_from_json(settings.translation)
 		if translation and translation.supported == true then
 			language = { language_tag = find_string(translation, "value"), choose = function(language_tag, callback) return create_setting_changer("translation=" .. (language_tag or "off"))(callback) end }
 		end
 		local saves_folder
-		for _, note in ipairs(schema.items(game_info.notes) or {}) do
+		for _, note in ipairs(schema.items_from_json(game_info.notes) or {}) do
 			local saves_path = type(note) == "string" and note:match("^the game's saves? [ia][sr]e? kept in (/.*)$")
 			if saves_path and options.find_folder then saves_folder = options.find_folder(saves_path) end
 		end
@@ -108,7 +108,7 @@ return function(options)
 		operation_sequence.set_current_operation(query_run_game(game_path_capability, nil, function(result)
 			if result.discriminator ~= "done" then return on_error(result) end
 			local entry = create_entry(game_path_capability, folder_entry.name, result.value)
-			local engine_id = find_string(schema.fields(result.value.engine), "id") or ""
+			local engine_id = find_string(schema.fields_from_json(result.value.engine), "id") or ""
 			if engine_id ~= "rpgmv" and engine_id ~= "rpgmz" then return continuation(entry) end
 			-- Exported RPG Maker MV games have their files in the folder "www".
 			local function find_mods(folder, is_www_folder)

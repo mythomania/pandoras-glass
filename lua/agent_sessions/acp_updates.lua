@@ -14,7 +14,7 @@ local kept_programs = require("persistent_processes.persistent_process")
 local known_ones = require("agent_sessions.known")
 local rpc_talking = require("persistent_processes.json_rpc_client")
 local running = require("agent_sessions.running_session")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sessions = require("agent_sessions.session")
 
 local M = {}
@@ -29,7 +29,7 @@ local M = {}
 -- tool_numbers: of the messages about it that one could say, after the first, which stays where it is among the others.
 --: ToolSoFar = { tool_fields = Fields, tool_entry_id = known_ones.Id, tool_numbers = List(Number), tool_how = sessions.How }
 
-local fields_of, items_of, text_of = schema.fields, schema.items, schema.text
+local fields_of, items_of, text_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json
 local NONE = {} --: is(NONE, Fields)
 -- So many pieces of a text are kept one by one, as each takes much more room than what it says.
 local MOST_CHUNKS = 200

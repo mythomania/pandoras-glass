@@ -2,7 +2,7 @@
 local http = require("net.http")
 local json = require("web.json")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local streams = require("net.streams")
 
 --: local Json = json.Json
@@ -44,7 +44,7 @@ function M.create_client(options)
 			for _, header in ipairs(options.headers) do headers[#headers + 1] = header end
 			local sent_token = current_token
 			if token_header_name and sent_token then headers[#headers + 1] = { token_header_name, sent_token } end
-			local stop = http.send_request(dependencies, options.connector, { method = "POST", target = options.request_target, headers = headers, body = body }, { on_head = function(head)
+			local cancel_request = http.send_request(dependencies, options.connector, { method = "POST", target = options.request_target, headers = headers, body = body }, { on_head = function(head)
 				status = head.status
 				new_token = token_header_name and head.headers[token_header_name:lower()] or nil
 			end, on_body_bytes = function(piece) body_parts[#body_parts + 1] = piece end, on_ended = function(ending)
@@ -56,19 +56,19 @@ function M.create_client(options)
 				end
 				local ok, document = pcall(function() return json.parse(table.concat(body_parts)) end)
 				if not ok then document = nil end
-				local response = document ~= nil and schema.fields(document) or nil
+				local response = document ~= nil and schema.fields_from_json(document) or nil
 				if not response then return finish(results.failed(("it answered %d without JSON"):format(status))) end
-				local response_error = schema.fields(response.error)
+				local response_error = schema.fields_from_json(response.error)
 				if response_error then
-					local error_data = schema.fields(response_error.data)
-					return finish(results.failed(error_data and schema.text(error_data.error_string) or schema.text(response_error.message) or "it refused"))
+					local error_data = schema.fields_from_json(response_error.data)
+					return finish(results.failed(error_data and schema.text_from_json(error_data.error_string) or schema.text_from_json(response_error.message) or "it refused"))
 				end
 				local value = response.result
 				if value == nil then return finish(results.failed("it answered without a result")) end
 				finish(results.success(value))
 			end })
 			operation_sequence.set_current_operation({ cancel = function()
-				stop()
+				cancel_request()
 				dependencies.schedule(function() finish(effect == "change" and { discriminator = "unclear", error_message = "it was stopped on the way" } or { discriminator = "stopped" }) end, dependencies.now_ms())
 			end })
 		end

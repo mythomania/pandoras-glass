@@ -17,7 +17,7 @@ local dns = require("net.dns")
 local http = require("net.http")
 local json = require("web.json")
 local percent = require("web.percent_encoding")
-local readers = require("net.schema")
+local readers = require("net.json_schema")
 local schema_names = require("data.schema_names")
 local schema_settings = require("data.schema_settings")
 local types = require("net.service_types")
@@ -109,7 +109,7 @@ function M.new(o)
 		--: is(all, List(String)); is(origin, Origin)
 		--: returns(SchemaLookupResult)
 		local out = { origin = origin, missing_schema_urls = {}, downloaded_schema_urls = {}, unchecked = {} } --: is(out, SchemaLookupResult)
-		local parts, names, unchecked, seen, docs = {}, {}, {}, {}, {} --: is(parts, List(types.Type)); is(names, types.Names); is(unchecked, Set(String)); is(seen, Set(String)); is(docs, Map(String, Json))
+		local parts, names, unchecked, seen, docs = {}, {}, {}, {}, {} --: is(parts, List(types.DataType)); is(names, types.NamedTypes); is(unchecked, Set(String)); is(seen, Set(String)); is(docs, Map(String, Json))
 		local function get(address, is_local)
 			--: is(address, String); is(is_local, Boolean)
 			--: returns(Optional(Json))
@@ -138,7 +138,7 @@ function M.new(o)
 			local is_local = path_of(address) ~= nil
 			local document = get(address, is_local)
 			if document == nil then continue end
-			local reader = readers.reader(document, {}, { address = address, unchecked = unchecked, find_document = function(at)
+			local reader = readers.create_type_reader(document, {}, { document_url = address, unchecked_keywords = unchecked, find_document = function(at)
 				local own, why = whole(at, nil, false)
 				if not own then
 					out.error_message = out.error_message or why
@@ -147,12 +147,12 @@ function M.new(o)
 				return get(own, is_local)
 			end })
 			parts[#parts + 1] = reader.read_type(document, "")
-			reader.finish()
+			reader.read_referenced_types()
 			for name, one in pairs(reader.names) do names[name] = one end
 		end
 		for word in pairs(unchecked) do out.unchecked[#out.unchecked + 1] = word end
 		table.sort(out.unchecked)
-		if #parts > 0 then out.description = { data_type = #parts == 1 and parts[1] or { discriminator = "all", types = parts }, names = names, find_default_text = function() return nil end, initially_expanded_paths = {}, has_all = false, unchecked = out.unchecked } end
+		if #parts > 0 then out.description = { data_type = #parts == 1 and parts[1] or { discriminator = "all_of", member_types = parts }, names = names, find_default_text = function() return nil end, initially_expanded_paths = {}, has_all = false, unchecked = out.unchecked } end
 		return out
 	end
 

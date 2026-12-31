@@ -59,16 +59,16 @@ local function rule_of(value)
 end
 
 local function field(name, type_, about)
-	--: is(name, String); is(type_, types.Type); is(about, Optional(String))
+	--: is(name, String); is(type_, types.DataType); is(about, Optional(String))
 	--: returns(types.Field)
 	return { name = name, data_type = type_, is_required = false, description = about }
 end
 local function either_list(one)
-	--: is(one, types.Type)
-	--: returns(types.Type)
-	return { discriminator = "either", types = { one, { discriminator = "list", element_type = one } } }
+	--: is(one, types.DataType)
+	--: returns(types.DataType)
+	return { discriminator = "any_of", member_types = { one, { discriminator = "list", element_type = one } } }
 end
-local TEXT, SWITCH = { discriminator = "text" }, { discriminator = "boolean" } --: is(TEXT, types.Type); is(SWITCH, types.Type)
+local TEXT, SWITCH = { discriminator = "text" }, { discriminator = "boolean" } --: is(TEXT, types.DataType); is(SWITCH, types.DataType)
 M.KIND = { data_type = { discriminator = "record", fields = {
 	field("when", { discriminator = "record", fields = {
 		field("program", either_list(TEXT), "App ID."),

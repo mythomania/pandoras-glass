@@ -14,7 +14,7 @@ local places = require("commands.path_capabilities")
 local plans = require("change_plans.change_plan")
 local results = require("results")
 local running = require("repositories.command_queue")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sources = require("programs.package_source")
 local words = require("commands.argument_list")
 
@@ -29,7 +29,7 @@ local NONE = {} --: is(NONE, schema.Fields)
 local function fields_of(value)
 	--: is(value, Optional(json.Json))
 	--: returns(schema.Fields)
-	return schema.fields(value) or NONE
+	return schema.fields_from_json(value) or NONE
 end
 
 -- "/nix/store/HASH-ripgrep-15.1.0" is version 15.1.0. As in parseDrvName of Nix, but only what begins with a number.
@@ -66,15 +66,15 @@ return function(options)
 		--: returns()
 		running.run_read_only(runner, steps, made.profile_list.call({ made.profile_list.json(), made.profile_list.raw("--profile"), made.profile_list.raw(path) }), fail, function(output)
 			local value = json.parse(output)
-			local top = schema.fields(value)
-			local elements = schema.fields(top and top.elements)
+			local top = schema.fields_from_json(value)
+			local elements = schema.fields_from_json(top and top.elements)
 			-- Before version 3 of its format a profile had a list.
 			if not elements then return fail(results.failed("this profile is of another version of Nix")) end
 			local all = {} --: is(all, List(Element))
 			for name, one in pairs(elements) do
 				local fields = fields_of(one)
-				local path_ = schema.text((schema.items(fields.storePaths) or {})[1])
-				if path_ and fields.active ~= false then all[#all + 1] = { name = name, path = path_, original = schema.text(fields.originalUrl), attribute = schema.text(fields.attrPath) } end
+				local path_ = schema.text_from_json((schema.items_from_json(fields.storePaths) or {})[1])
+				if path_ and fields.active ~= false then all[#all + 1] = { name = name, path = path_, original = schema.text_from_json(fields.originalUrl), attribute = schema.text_from_json(fields.attrPath) } end
 			end
 			table.sort(all, function(a, b) return a.name < b.name end)
 			next_(all)
@@ -106,11 +106,11 @@ return function(options)
 		local build = made.build
 		running.ask(runner, steps, build.call({ build.dry_run(), build.json(), build.no_link(), build.text(installable) }), { has_side_effects = false, network = true }, fail, function(output, said)
 			local value = json.parse(output)
-			local first = fields_of((schema.items(value) or {})[1])
+			local first = fields_of((schema.items_from_json(value) or {})[1])
 			local outputs = fields_of(first and first.outputs)
-			local path = schema.text(outputs.out)
+			local path = schema.text_from_json(outputs.out)
 			-- Programs without an "out" have "bin".
-			for _, name in ipairs({ "bin", "lib", "dev" }) do path = path or schema.text(outputs[name]) end
+			for _, name in ipairs({ "bin", "lib", "dev" }) do path = path or schema.text_from_json(outputs[name]) end
 			if not path then return fail(results.failed("Nix doesn't know beforehand what " .. installable .. " will be")) end
 			local bytes = nil
 			--: is(bytes, Optional(Number))
@@ -279,7 +279,7 @@ return function(options)
 					if #call == 2 then call[3] = search.raw("^") end
 					running.ask(runner, steps, search.call(call), { has_side_effects = false, network = true }, told_, function(output)
 						local value, why = json.parse(output)
-						local found = schema.fields(value)
+						local found = schema.fields_from_json(value)
 						if not found then return told_(results.failed(why or "Nix told something else than a list")) end
 						for attribute, one in pairs(found) do
 							local fields, is_installed = fields_of(one), false
@@ -291,7 +291,7 @@ return function(options)
 									if original == flake or original == "flake:" .. flake or original == "path:" .. flake then is_installed = true elseif not is_installed then is_installed = nil end
 								end
 							end
-							local about, version = schema.text(fields.description), schema.text(fields.version)
+							local about, version = schema.text_from_json(fields.description), schema.text_from_json(fields.version)
 							all[#all + 1] = { name = short(attribute), version = version ~= "" and version or nil, about = about ~= "" and about or nil, is_installed = is_installed, plan_installation = installation(flake, attribute) }
 						end
 						next_flake()

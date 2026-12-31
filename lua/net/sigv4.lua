@@ -51,7 +51,7 @@ end
 function M.create_request_signer(keys, now_unix_seconds)
 	--: is(keys, SigningKeys)
 	--: is(now_unix_seconds, Function({}, { Number }))
-	--: returns(routes.Sign)
+	--: returns(routes.SignRequest)
 	return function(request, security_requirements)
 		--: is(request, http.ClientRequest)
 		--: is(security_requirements, List(List(String)))

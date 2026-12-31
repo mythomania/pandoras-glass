@@ -10,7 +10,7 @@
 local difference = require("text.difference")
 local json = require("web.json")
 local pieces = require("text.piece_tree")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sessions = require("agent_sessions.session")
 
 local M = {}
@@ -18,7 +18,7 @@ local M = {}
 --: local Json = json.Json
 --: local Fields = schema.Fields
 
-local fields_of, items_of, text_of = schema.fields, schema.items, schema.text
+local fields_of, items_of, text_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json
 local NONE = {} --: is(NONE, Fields)
 -- What can stand beside a command without changing what it does.
 local HARMLESS = { command = true, cwd = true, workdir = true, description = true, timeout = true }

@@ -178,8 +178,8 @@ function IMPLS.notion(world)
 	local columns = { Name = "title", Tags = "multi_select", Kind = "rich_text", When = "date", Stage = "select", Count = "number", Done = "checkbox", Site = "url" }
 	local there = require("pdog_tests.notion_server").new(world.tools, "made-up", columns, function() return NOW end)
 	local json, module, beside = require("web.json"), require("notes.notion"), world.directory()
-	local read = assert(require("net.openapi").read(assert(json.parse(support.read(support.root .. "/data/net/notion.json"), 100))))
-	local connection = require("net.routes").connect(world.tools, there.reach, read.service_description, read.routes, { base = "", headers = module.HEADERS, sign = module.sign("made-up") })
+	local read = assert(require("net.openapi").service_from_document(assert(json.parse(support.read(support.root .. "/data/net/notion.json"), 100))))
+	local connection = require("net.routes").connect(world.tools, there.reach, read.service_description, read.routes, { base_path = "", headers = module.HEADERS, sign_request = module.sign("made-up") })
 	local function start()
 		return world.value(function(told) return module.open({ tools = world.tools, clock = clock(), name = "made up", connection = connection, data_source_id = there.source_id, poll_ms = 100, unfinished = require("notes.note_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
 	end

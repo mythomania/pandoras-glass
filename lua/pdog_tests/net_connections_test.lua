@@ -13,7 +13,7 @@ local butlerd = require("net.butlerd")
 local sftp = require("net.sftp")
 local smtp = require("net.smtp")
 
-local PETS = assert(openapi.read(assert(json.parse([[{ "openapi": "3.1.0", "info": { "title": "Pets", "version": "1" }, "paths": {
+local PETS = assert(openapi.service_from_document(assert(json.parse([[{ "openapi": "3.1.0", "info": { "title": "Pets", "version": "1" }, "paths": {
 	"/pets/{id}": { "get": { "operationId": "pet", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
 		"responses": { "200": { "description": "", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Pet" } } } } } } },
 	"/pets": { "post": { "operationId": "add", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Pet" } } } },
@@ -35,7 +35,7 @@ local function ask(world, connection, name, arguments, hearing)
 	return outcome
 end
 local function pets(world, answer)
-	return routes.connect(world.tools, world.reach(type(answer) == "string" and answer or server.http(answer)), PETS.service_description, PETS.routes, { base = "", headers = {} })
+	return routes.connect(world.tools, world.reach(type(answer) == "string" and answer or server.http(answer)), PETS.service_description, PETS.routes, { base_path = "", headers = {} })
 end
 local function text(name) return support.read(support.root .. "/data/net/" .. name) end
 
@@ -151,7 +151,7 @@ return {
 			error("what is " .. kind)
 		end)), SFTP)
 		local progress = {}
-		local got = ask(world, connection, "get", { path = "x" }, { progress = function(done, all) progress[#progress + 1] = done .. "/" .. all end })
+		local got = ask(world, connection, "get", { path = "x" }, { on_progress = function(done, all) progress[#progress + 1] = done .. "/" .. all end })
 		assert(got.discriminator == "answer", got.error_message)
 		assert(got.value == content, "another content")
 		eq(progress[#progress], "100000/100000")
@@ -223,9 +223,9 @@ return {
 
 	a_file_stays_what_it_is = function()
 		local world = server.new()
-		local read = assert(openapi.read(assert(json.parse([[{ "openapi": "3.0.0", "info": { "title": "F", "version": "1" }, "paths": { "/f": { "get": { "operationId": "f",
+		local read = assert(openapi.service_from_document(assert(json.parse([[{ "openapi": "3.0.0", "info": { "title": "F", "version": "1" }, "paths": { "/f": { "get": { "operationId": "f",
 			"responses": { "200": { "description": "", "content": { "*/*": { "schema": { "type": "string", "format": "binary" } } } } } } } } }]]))))
-		local connection = routes.connect(world.tools, world.reach(server.http(function() return server.answer("200 OK", "application/json", '{ "a" : 1 }') end)), read.service_description, read.routes, { base = "", headers = {} })
+		local connection = routes.connect(world.tools, world.reach(server.http(function() return server.answer("200 OK", "application/json", '{ "a" : 1 }') end)), read.service_description, read.routes, { base_path = "", headers = {} })
 		eq(ask(world, connection, "f", {}).value, '{ "a" : 1 }')
 	end,
 
@@ -236,7 +236,7 @@ return {
 		status, more = "503 Service Unavailable", "Retry-After: 5\r\n"
 		local got = ask(world, connection, "pet", { id = 7 })
 		eq(got.discriminator, "not now")
-		eq(got.after_ms, 5000)
+		eq(got.retry_after_ms, 5000)
 		eq(ask(world, pets(world, "nobody there"), "pet", { id = 7 }).discriminator, "not now")
 	end,
 
@@ -258,7 +258,7 @@ return {
 	mcp_goes_and_comes_back = function()
 		local world, leaves = server.new(), true
 		local connection
-		mcp.connect(world.tools, mcp.over_stream(world.reach(function(received, send, leave, times)
+		mcp.connect(world.tools, mcp.create_stream_transport(world.reach(function(received, send, leave, times)
 			for line in received:gmatch("([^\n]*)\n") do
 				local message = assert(json.parse(line)).fields
 				local method, result = message.method, nil
@@ -275,8 +275,8 @@ return {
 		world.run(function() return connection end)
 		eq(ask(world, connection, "add", { a = 1 }).discriminator, "unclear")
 		local seen = {}
-		local stop = connection.follow(function(happening) seen[#seen + 1] = happening.discriminator end)
-		world.run(function() return seen[#seen] == "there" end)
+		local stop = connection.subscribe_to_events(function(event) seen[#seen + 1] = event.discriminator end)
+		world.run(function() return seen[#seen] == "connected" end)
 		stop()
 		local got = ask(world, connection, "add", { a = 1 })
 		eq(got.value.fields.content.items[1].fields.text, "opening 2")
@@ -284,7 +284,7 @@ return {
 
 	irc_ends_with_its_own_pong = function()
 		local world = server.new()
-		local speech = irc.read(text("irc.txt") .. text("irc.added.txt"))
+		local speech = irc.protocol_from_text(text("irc.txt") .. text("irc.added.txt"))
 		local connection = irc.connect(world.tools, world.reach(function(received, send)
 			for line in received:gmatch("([^\n]*)\r\n") do
 				if line:find("^USER ") then send(":s 001 ann :Welcome\r\n:s 005 ann A=1 :are supported\r\n") end
@@ -294,9 +294,9 @@ return {
 				if token then send(":s PONG s :" .. token .. "\r\n") end
 			end
 			return received:match("[^\n]*$")
-		end), speech, { nick = "ann", user = "ann", name = "Ann" })
+		end), speech, { initial_nickname = "ann", user_name = "ann", real_name = "Ann" })
 		local heard
-		connection.follow(function(happening) if happening.discriminator == "changed" then heard = happening end end)
+		connection.subscribe_to_events(function(event) if event.discriminator == "changed" then heard = event end end)
 		local got = ask(world, connection, "WHOIS", { mask = { discriminator = "list", items = { "bob" } } })
 		eq(got.value.items[1].fields["real name"], "Bob B")
 		eq(#got.value.items, 2)
@@ -317,26 +317,26 @@ return {
 				send(tag .. " NO [AUTHENTICATIONFAILED] wrong\r\n")
 			end
 			return received:match("[^\n]*$")
-		end), imap.speaker(text("imap.abnf") .. text("imap.added.abnf")), { user = "ann", password = "x" })
+		end), imap.create_grammar(text("imap.abnf") .. text("imap.added.abnf")), { user_name = "ann", password = "x" })
 		eq(ask(world, connection, "noop", {}).discriminator, "refused")
 		eq(tries, 1)
 	end,
 
 	news_that_come_and_a_site_that_goes = function()
 		local world, seen, asked = server.new(), {}, 0
-		local formats = feeds.formats({ text("atom.rnc"), text("rss.added.rnc") })
+		local formats = feeds.formats_from_schemas({ text("atom.rnc"), text("rss.added.rnc") })
 		eq(#formats.problems, 0)
 		local connection = feeds.connect(world.tools, world.reach(server.http(function(_, _, _, head)
 			asked = asked + 1
 			if asked == 2 then return server.answer("503 Busy", "text/plain", "") end
 			if head:find('If%-None%-Match: "a"') and asked < 5 then return "HTTP/1.1 304 Not Modified\r\nContent-Length: 0\r\n\r\n" end
 			return server.answer("200 OK", "text/xml", "<rss version='2.0'><channel><title>T</title><link>x</link><description/><item><title>" .. asked .. "</title></item></channel></rss>", 'ETag: "a"\r\n')
-		end)), formats, "/", { headers = {}, every_ms = 60000 })
-		local stop = connection.follow(function(happening)
+		end)), formats, "/", { headers = {}, poll_interval_ms = 60000 })
+		local stop = connection.subscribe_to_events(function(happening)
 			seen[#seen + 1] = happening.discriminator == "changed" and happening.value.fields.feed.fields.channel.fields.item.items[1].fields.title or happening.discriminator
 		end)
 		world.run(function() return #seen == 4 end)
 		stop()
-		eq(table.concat(seen, " "), "1 away there 5")
+		eq(table.concat(seen, " "), "1 disconnected connected 5")
 	end,
 }

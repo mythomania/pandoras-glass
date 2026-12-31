@@ -8,7 +8,7 @@ local dates = require("documents.timestamps")
 local documents = require("documents.document")
 local json = require("web.json")
 local nesting = require("documents.nested_markup")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 
 local M = {}
 
@@ -28,7 +28,7 @@ local TAGS = { emphasized = "Emph", strong = "Strong", struck = "Strikeout", und
 --: is(TAGS, Map(documents.LookOf, String))
 local CHECKED, UNCHECKED = "\226\152\146", "\226\152\144"
 
-local fields, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
+local fields, items_of, text_of, number_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json, schema.number_from_json
 local function items(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))

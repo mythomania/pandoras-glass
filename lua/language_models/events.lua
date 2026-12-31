@@ -8,7 +8,7 @@ local http = require("net.http")
 local json = require("web.json")
 local model = require("language_models.model")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local streams = require("net.streams")
 
 local M = {}
@@ -24,7 +24,7 @@ local function read(text)
 	--: returns(Optional(Fields))
 	local worked, value = pcall(function() return json.parse(text) end)
 	if not worked then value = nil end
-	return value ~= nil and schema.fields(value) or nil
+	return value ~= nil and schema.fields_from_json(value) or nil
 end
 
 function M.error_result_from_response(status, fields, headers)
@@ -32,8 +32,8 @@ function M.error_result_from_response(status, fields, headers)
 	--: is(fields, Optional(Fields))
 	--: is(headers, Map(String, String))
 	--: returns(results.ErrorResult)
-	local problem = fields and schema.fields(fields.error)
-	local why = problem and schema.text(problem.message) or ("it answered %d"):format(status)
+	local problem = fields and schema.fields_from_json(fields.error)
+	local why = problem and schema.text_from_json(problem.message) or ("it answered %d"):format(status)
 	if status == 429 or status == 408 or status >= 500 then return { discriminator = "not now", error_message = why, retry_after_ms = http.retry_after_ms_from_headers(headers, 0) } end
 	return results.failed(why)
 end

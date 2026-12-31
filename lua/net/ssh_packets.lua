@@ -16,7 +16,7 @@ local M = {}
 --: PacketDescriptions = { numbers = Map(String, Number), fields_by_packet = Map(String, PacketFields), responses_by_packet = Map(String, List(String)) }
 -- For a field type that RFC 4251 doesn't have. decode(bytes, position): Returns the value, or nil if bytes is too short, and the next
 -- position.
---: PacketFieldCodec = { service_type = types.Type, encode = Function({ Json }, { String }), decode = Function({ String, Number }, { Optional(Json), Number }) }
+--: PacketFieldCodec = { service_type = types.DataType, encode = Function({ Json }, { String }), decode = Function({ String, Number }, { Optional(Json), Number }) }
 --: PacketFieldCodecs = Map(String, PacketFieldCodec)
 
 local NONE = {}
@@ -158,13 +158,13 @@ end
 function M.record_type_from_fields(fields, codecs)
 	--: is(fields, List(PacketField))
 	--: is(codecs, PacketFieldCodecs)
-	--: returns(types.Record)
+	--: returns(types.RecordDataType)
 	local service_fields = {}
 	--: is(service_fields, List(types.Field))
 	for _, field in ipairs(fields) do
 		local codec = codecs[field.type]
 		local service_type = { discriminator = "bytes" }
-		--: is(service_type, types.Type)
+		--: is(service_type, types.DataType)
 		if codec then service_type = codec.service_type elseif INTEGER_SIZES[field.type] then service_type = { discriminator = "number", is_integer = true, min_value = 0, max_value = 256 ^ (INTEGER_SIZES[field.type] or 4) - 1 } elseif field.type == "boolean" then service_type = { discriminator = "boolean" } end
 		service_fields[#service_fields + 1] = { name = field.name, data_type = service_type, is_required = not codec and not field.flag }
 	end

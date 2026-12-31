@@ -1,18 +1,15 @@
--- Mail that stays on the server: IMAP4rev2 (RFC 9051), and rev1 (RFC 3501) as far as they are alike. Its operations, their arguments, and all that
--- the server says come from the grammar in the RFC, which data/net/imap.abnf has as it is.
+-- A client for mailboxes on a server: IMAP4rev2 (RFC 9051), and IMAP4rev1 (RFC 3501) as far as they are the same. The operations, their
+-- arguments and the responses come from the grammar in RFC 9051, which is in data/net/imap.abnf.
 --
---   imap.speaker(text) -> a Speech, from the grammar: data/net/imap.abnf and then data/net/imap.added.abnf
---   imap.connect(tools, reach, speech, keys) -> a Connection (net.service), which opens and reopens its session by itself. keys:
---     { user, password }, or nil to do it by an operation. After a new session no mailbox is selected, which "there" tells
---
--- An operation gives { said, data }: said: the server's last word; data: all that it told before that, in the grammar's words. follow
--- tells those that nobody asked for, and waits for them (IDLE) while a mailbox is selected and nothing else is to be done. progress: of the
--- long text that is on its way now, such as a mail, in bytes.
+-- The result of an operation is { said, data }. said: The text of the tagged response. data: The untagged responses before it, as the
+-- grammar describes them. subscribe_to_events() reports untagged responses that no command caused; while a mailbox is selected and no
+-- command is pending, the client uses IDLE to receive them. on_progress reports the bytes of the response that is being received, such as a
+-- long mail.
 local abnf = require("net.abnf")
 local json = require("web.json")
-local keeping = require("net.reconnecting_session")
+local reconnecting_session = require("net.reconnecting_session")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local services = require("net.service")
 local streams = require("net.streams")
 local types = require("net.service_types")
@@ -20,440 +17,446 @@ local types = require("net.service_types")
 local M = {}
 
 --: local Json = json.Json
---: Keys = { user = String, password = String }
---: Speech = { speaker = abnf.Speaker, service_description = services.Service, rules = Map(String, String), words = Map(String, String), only = Map(String, String) }
+--: ImapCredentials = { user_name = String, password = String }
+--: ImapGrammar = { codec = abnf.AbnfCodec, service_description = services.Service, rule_by_operation = Map(String, String), keyword_by_operation = Map(String, String), sole_argument_by_operation = Map(String, String) }
 
-local fields_of, items_of, text_of = schema.fields, schema.items, schema.text
-local NONE, NO_ARGUMENTS = {}, {}
---: is(NONE, schema.Fields); is(NO_ARGUMENTS, services.Arguments)
+local fields_of, items_of, text_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json
+local NO_FIELDS, NO_ARGUMENTS = {}, {}
+--: is(NO_FIELDS, schema.Fields); is(NO_ARGUMENTS, services.Arguments)
 
--- A server has to wait 30 minutes at least, but what is in between often doesn't (section 5.4); and how long it may take to answer.
-local IDLE_MS, SILENT_MS = 25 * 60 * 1000, 120000
+-- MAX_IDLE_MS: The server must not end a session within 30 minutes, but a router between them often ends the connection earlier (section
+-- 5.4). RESPONSE_TIMEOUT_MS: How long a response can take.
+local MAX_IDLE_MS, RESPONSE_TIMEOUT_MS = 25 * 60 * 1000, 120000
 
--- RFC 9051 says it in prose. What isn't here isn't known.
-local EFFECTS = { capability = "none", noop = "none", logout = "none", enable = "once", login = "once", select = "once", examine = "once", create = "each", delete = "each", rename = "each", subscribe = "once",
-	unsubscribe = "once", list = "none", status = "none", append = "each", close = "once", unselect = "once", expunge = "once", search = "none", store = "once", copy = "each", move = "each", check = "once",
-	["namespace-command"] = "none", fetch = "none", ["uid fetch"] = "none", ["uid search"] = "none", ["uid store"] = "once", ["uid copy"] = "each", ["uid move"] = "each", ["uid expunge"] = "once" }
---: is(EFFECTS, Map(String, OneOf("none", "once", "each", "unknown")))
--- They are more than a question and an answer: imap.connect does these itself, or not at all.
-local LEFT_OUT = { idle = true, starttls = true, authenticate = true, uid = true }
---: is(LEFT_OUT, Set(String))
+-- RFC 9051 only describes this in prose. A command that isn't here has the effect "unknown".
+local EFFECT_BY_OPERATION = { capability = "read_only", noop = "read_only", logout = "read_only", enable = "idempotent", login = "idempotent", select = "idempotent", examine = "idempotent", create = "non_idempotent", delete = "non_idempotent", rename = "non_idempotent", subscribe = "idempotent",
+	unsubscribe = "idempotent", list = "read_only", status = "read_only", append = "non_idempotent", close = "idempotent", unselect = "idempotent", expunge = "idempotent", search = "read_only", store = "idempotent", copy = "non_idempotent", move = "non_idempotent", check = "idempotent",
+	["namespace-command"] = "read_only", fetch = "read_only", ["uid fetch"] = "read_only", ["uid search"] = "read_only", ["uid store"] = "idempotent", ["uid copy"] = "non_idempotent", ["uid move"] = "non_idempotent", ["uid expunge"] = "idempotent" }
+--: is(EFFECT_BY_OPERATION, Map(String, OneOf("read_only", "idempotent", "non_idempotent", "unknown")))
+-- These commands need more than one request and response. The client uses IDLE itself and offers the UID commands as separate operations.
+-- It doesn't support STARTTLS and AUTHENTICATE.
+local UNSUPPORTED_COMMANDS = { idle = true, starttls = true, authenticate = true, uid = true }
+--: is(UNSUPPORTED_COMMANDS, Set(String))
 
-local function literal_end(text, at)
+local function find_literal_end(text, position)
 	--: is(text, String)
-	--: is(at, Number)
+	--: is(position, Number)
 	--: returns(Optional(Number))
-	local count, stop = text:match("^{(%d+)%+?}\r\n()", at)
-	if not count or not stop then return nil end
-	local to = stop + (tonumber(count) or 0)
-	return to <= #text + 1 and to or nil
+	local count, end_position = text:match("^{(%d+)%+?}\r\n()", position)
+	if not count or not end_position then return nil end
+	local literal_end = end_position + (tonumber(count) or 0)
+	return literal_end <= #text + 1 and literal_end or nil
 end
-local function literal(value)
+local function encode_literal(value)
 	--: is(value, Json)
 	--: returns(Optional(String))
 	return type(value) == "string" and "{" .. #value .. "}\r\n" .. value or nil
 end
-local function after_count(text)
+local function remove_literal_header(text)
 	--: is(text, String)
 	--: returns(String)
 	return (text:gsub("^{%d+%+?}\r\n", "", 1))
 end
 
--- What the grammar has as characters is a value here.
-local VALUES = {
-	string = { type = { discriminator = "text" }, read = function(text)
-		if text:sub(1, 1) == "{" then return after_count(text) end
+-- Rules whose values aren't the text of the grammar: quoted strings and literals without their escapes, and NIL.
+local VALUE_RULES = {
+	string = { data_type = { discriminator = "text" }, value_from_text = function(text)
+		if text:sub(1, 1) == "{" then return remove_literal_header(text) end
 		return (text:sub(2, -2):gsub("\\(.)", "%1"))
-	end, write = function(value)
+	end, text_from_value = function(value)
 		if type(value) ~= "string" then return nil end
-		if #value > 1000 or value:find("[%z\r\n\128-\255]") then return literal(value) end
+		if #value > 1000 or value:find("[%z\r\n\128-\255]") then return encode_literal(value) end
 		return '"' .. value:gsub('[\\"]', "\\%0") .. '"'
-	end, find = function(text, at)
-		if text:sub(at, at) ~= '"' then return literal_end(text, at) end
-		local i = at + 1
+	end, find_end = function(text, start_position)
+		if text:sub(start_position, start_position) ~= '"' then return find_literal_end(text, start_position) end
+		local i = start_position + 1
 		while true do
-			local stop = text:find('[\\"]', i)
-			if not stop then return nil end
-			if text:sub(stop, stop) == '"' then return stop + 1 end
-			i = stop + 2
+			local special_position = text:find('[\\"]', i)
+			if not special_position then return nil end
+			if text:sub(special_position, special_position) == '"' then return special_position + 1 end
+			i = special_position + 2
 		end
 	end },
-	literal = { type = { discriminator = "bytes" }, read = after_count, write = literal, find = literal_end },
-	["nil"] = { type = { discriminator = "null" }, read = function() return { discriminator = "null" } end, write = function(value) return type(value) == "table" and value.discriminator == "null" and "NIL" or nil end,
-		find = function(text, at) return text:sub(at, at + 2):upper() == "NIL" and at + 3 or nil end },
+	literal = { data_type = { discriminator = "bytes" }, value_from_text = remove_literal_header, text_from_value = encode_literal, find_end = find_literal_end },
+	["nil"] = { data_type = { discriminator = "null" }, value_from_text = function() return { discriminator = "null" } end, text_from_value = function(value) return type(value) == "table" and value.discriminator == "null" and "NIL" or nil end,
+		find_end = function(text, start_position) return text:sub(start_position, start_position + 2):upper() == "NIL" and start_position + 3 or nil end },
 }
---: is(VALUES, Map(String, abnf.Kind))
+--: is(VALUE_RULES, Map(String, abnf.RuleCodec))
 local WHOLE = { ["date-time"] = true, ["sequence-set"] = true, ["uid-set"] = true, date = true, text = true, partial = true, base64 = true }
 --: is(WHOLE, Set(String))
 
-function M.speaker(text)
+-- imap_abnf: data/net/imap.abnf followed by data/net/imap.added.abnf.
+function M.create_grammar(text)
 	--: is(text, String)
-	--: returns(Speech)
-	local grammar, problems = abnf.read(text)
+	--: returns(ImapGrammar)
+	local grammar, problems = abnf.parse_grammar(text)
 	local gaps = {}
 	--: is(gaps, List(schema.Gap))
-	for _, one in ipairs(problems) do gaps[#gaps + 1] = { place = "grammar", what = one } end
-	for _, one in ipairs(abnf.missing(grammar)) do gaps[#gaps + 1] = { place = one, what = "a rule that isn't there" } end
-	local speaker = abnf.speaker(grammar, { values = VALUES, whole = WHOLE })
-	local operations, rules, words, only = {}, {}, {}, {}
-	--: is(operations, List(services.Operation)); is(rules, Map(String, String)); is(words, Map(String, String)); is(only, Map(String, String))
-	local told = { discriminator = "list", element_type = { discriminator = "either", types = { speaker.type("mailbox-data"), speaker.type("message-data"), speaker.type("capability-data"), speaker.type("enable-data"), speaker.type("resp-cond-state") } } }
-	--: is(told, types.Type)
-	local gives = { discriminator = "record", fields = { { name = "said", data_type = speaker.type("resp-text"), is_required = true }, { name = "data", data_type = told, is_required = true } }, additional_fields_type = nil }
-	--: is(gives, types.Type)
-	local function add(name, rule, fields)
+	for _, problem in ipairs(problems) do gaps[#gaps + 1] = { schema_path = "grammar", problem = problem } end
+	for _, rule_name in ipairs(abnf.list_undefined_rules(grammar)) do gaps[#gaps + 1] = { schema_path = rule_name, problem = "a rule that isn't there" } end
+	local codec = abnf.create_codec(grammar, { rule_codecs = VALUE_RULES, text_rules = WHOLE })
+	local operations, rule_by_operation, keyword_by_operation, sole_argument_by_operation = {}, {}, {}, {}
+	--: is(operations, List(services.Operation)); is(rule_by_operation, Map(String, String)); is(keyword_by_operation, Map(String, String)); is(sole_argument_by_operation, Map(String, String))
+	local response_list_type = { discriminator = "list", element_type = { discriminator = "any_of", member_types = { codec.get_rule_type("mailbox-data"), codec.get_rule_type("message-data"), codec.get_rule_type("capability-data"), codec.get_rule_type("enable-data"), codec.get_rule_type("resp-cond-state") } } }
+	--: is(response_list_type, types.DataType)
+	local result_type = { discriminator = "record", fields = { { name = "said", data_type = codec.get_rule_type("resp-text"), is_required = true }, { name = "data", data_type = response_list_type, is_required = true } }, additional_fields_type = nil }
+	--: is(result_type, types.DataType)
+	local function add_operation(name, rule_name, argument_fields)
 		--: is(name, String)
-		--: is(rule, String)
-		--: is(fields, List(types.Field))
+		--: is(rule_name, String)
+		--: is(argument_fields, List(types.Field))
 		--: returns()
-		if LEFT_OUT[name] then return end
-		rules[name] = rule
-		operations[#operations + 1] = { name = name, about = "", takes = { discriminator = "record", fields = fields, additional_fields_type = nil }, gives = gives, effect = EFFECTS[name] or "unknown", is_in_parts = true, is_old = false }
+		if UNSUPPORTED_COMMANDS[name] then return end
+		rule_by_operation[name] = rule_name
+		operations[#operations + 1] = { name = name, documentation = "", argument_data_type = { discriminator = "record", fields = argument_fields, additional_fields_type = nil }, result_data_type = result_type, effect = EFFECT_BY_OPERATION[name] or "unknown", has_partial_results = true, is_deprecated = false }
 	end
-	local function add_words(nodes)
+	local function add_commands(nodes)
 		--: is(nodes, List(abnf.Node))
 		--: returns()
-		for _, one in ipairs(nodes) do
-			if one.discriminator == "text" then add(one.text:lower(), "", {})
-			elseif one.discriminator == "one of" then add_words(one.nodes)
-			elseif one.discriminator == "rule" then
-				local arguments = speaker.arguments(one.name)
-				if arguments then
-					words[one.name], only[one.name] = arguments.word, arguments.only
-					add(one.name, one.name, arguments.fields)
+		for _, node in ipairs(nodes) do
+			if node.discriminator == "text" then add_operation(node.text:lower(), "", {})
+			elseif node.discriminator == "one of" then add_commands(node.nodes)
+			elseif node.discriminator == "rule" then
+				local command_arguments = codec.get_command_arguments(node.name)
+				if command_arguments then
+					keyword_by_operation[node.name], sole_argument_by_operation[node.name] = command_arguments.keyword, command_arguments.sole_field
+					add_operation(node.name, node.name, command_arguments.fields)
 				end
-			else gaps[#gaps + 1] = { place = "command", what = "one that isn't a word or a rule" } end
+			else gaps[#gaps + 1] = { schema_path = "command", problem = "one that isn't a word or a rule" } end
 		end
 	end
 	for _, group in ipairs({ "command-any", "command-nonauth", "command-auth", "command-select" }) do
 		local node = grammar.rules[group]
-		if node then add_words({ node }) end
+		if node then add_commands({ node }) end
 	end
-	-- "UID" SP (copy / move / fetch / ...): each its own operation, as "uid fetch".
-	for _, each in ipairs(abnf.list_referenced_rules(grammar, "uid")) do
-		local arguments = speaker.arguments(each)
-		if arguments then
-			local name = "uid " .. arguments.word:lower()
-			words[name], only[name] = arguments.word, arguments.only
-			add(name, each, arguments.fields)
+	-- "UID" SP (copy / move / fetch / ...): Each of them is an operation, such as "uid fetch".
+	for _, rule_name in ipairs(abnf.list_referenced_rules(grammar, "uid")) do
+		local command_arguments = codec.get_command_arguments(rule_name)
+		if command_arguments then
+			local name = "uid " .. command_arguments.keyword:lower()
+			keyword_by_operation[name], sole_argument_by_operation[name] = command_arguments.keyword, command_arguments.sole_field
+			add_operation(name, rule_name, command_arguments.fields)
 		end
 	end
-	return { speaker = speaker, service_description = { name = "IMAP", description = "", operations = operations, names = speaker.names, gaps = gaps }, rules = rules, words = words, only = only }
+	return { codec = codec, service_description = { name = "IMAP", description = "", operations = operations, named_types = codec.named_types, gaps = gaps }, rule_by_operation = rule_by_operation, keyword_by_operation = keyword_by_operation, sole_argument_by_operation = sole_argument_by_operation }
 end
 
--- The command without its tag.
-function M.command(speech, name, arguments)
-	--: is(speech, Speech)
+-- Returns the command without its tag, or nil and an error message if the arguments don't fit.
+function M.format_command(grammar, name, arguments)
+	--: is(grammar, ImapGrammar)
 	--: is(name, String)
 	--: is(arguments, services.Arguments)
 	--: returns(Optional(String), Optional(String))
-	local rule = speech.rules[name] or error("there is no " .. name, 0)
+	local rule = grammar.rule_by_operation[name] or error("there is no " .. name, 0)
 	if rule == "" then return name:upper(), nil end
-	local only, word = speech.only[name], speech.words[name] or ""
-	local inner = { discriminator = "object", fields = arguments }
-	--: is(inner, Json)
-	if only then inner = arguments[only] or inner end
-	local text, why = speech.speaker.write(rule, { discriminator = "object", fields = { [word] = inner } })
-	return text and (name:find("^uid ") and "UID " or "") .. text, why
+	local sole_argument, keyword = grammar.sole_argument_by_operation[name], grammar.keyword_by_operation[name] or ""
+	local command_value = { discriminator = "object", fields = arguments }
+	--: is(command_value, Json)
+	if sole_argument then command_value = arguments[sole_argument] or command_value end
+	local text, error_message = grammar.codec.format_rule_value(rule, { discriminator = "object", fields = { [keyword] = command_value } })
+	return text and (name:find("^uid ") and "UID " or "") .. text, error_message
 end
 
---: Command = { text = String, ended = Function({ services.CallOutcome }, {}), hear = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})), is_idle = Boolean }
---: Session = { send = Function({ Command }, {}), rest = Function({}, {}), close = Function({}, {}) }
+--: ImapCommand = { command_text = String, on_ended = Function({ services.CallOutcome }, {}), on_untagged_response = Optional(Function({ Json }, {})), on_received_bytes = Optional(Function({ Number, Optional(Number) }, {})), is_idle = Boolean }
+--: ImapSession = { send_command = Function({ ImapCommand }, {}), start_idling_if_free = Function({}, {}), close = Function({}, {}) }
 
--- One session. It has one command at a time under way, as the answers of several could be mixed up.
-local function open(tools, reach, speech, keys, wants_news, happened)
-	--: is(tools, results.EventLoop)
-	--: is(reach, streams.Connector)
-	--: is(speech, Speech)
-	--: is(keys, Optional(Keys))
-	--: is(wants_news, Function({}, { Boolean }))
-	--: is(happened, Function({ services.ServiceEvent }, {}))
-	--: returns(keeping.SessionOpener(Session))
-	return function(done, lost)
-		--: is(done, keeping.SessionCallback(Session))
-		--: is(lost, Function({ String }, {}))
-		local speaker = speech.speaker
+-- Opens one session. It sends one command at a time, because the untagged responses to several commands can't be told apart.
+local function create_session_opener(event_loop, connector, grammar, credentials, has_subscribers, on_event)
+	--: is(event_loop, results.EventLoop)
+	--: is(connector, streams.Connector)
+	--: is(grammar, ImapGrammar)
+	--: is(credentials, Optional(ImapCredentials))
+	--: is(has_subscribers, Function({}, { Boolean }))
+	--: is(on_event, Function({ services.ServiceEvent }, {}))
+	--: returns(reconnecting_session.SessionOpener(ImapSession))
+	return function(on_opened, on_lost)
+		--: is(on_opened, reconnecting_session.SessionCallback(ImapSession))
+		--: is(on_lost, Function({ String }, {}))
+		local codec = grammar.codec
 		local link = nil
 		--: is(link, Optional(streams.Link))
-		local buffer, count, is_greeted, is_open, is_over = "", 0, false, false, false
-		local queue, now, data, rest = {}, nil, {}, {}
-		--: is(queue, List(Command)); is(now, Optional(Command)); is(data, List(Json)); is(rest, List(String))
-		local tag, has_selected, can_idle, farewell = "", false, false, nil
-		--: is(farewell, Optional(String))
-		local give_up
-		local function finish(why, outcome)
-			--: is(why, String)
+		local received, last_tag_number, is_greeted, is_open, is_over = "", 0, false, false, false
+		local queued_commands, active_command, response_data, pending_literal_parts = {}, nil, {}, {}
+		--: is(queued_commands, List(ImapCommand)); is(active_command, Optional(ImapCommand)); is(response_data, List(Json)); is(pending_literal_parts, List(String))
+		local current_tag, has_selected_mailbox, can_idle, bye_message = "", false, false, nil
+		--: is(bye_message, Optional(String))
+		local on_timeout
+		local function finish(error_message, outcome)
+			--: is(error_message, String)
 			--: is(outcome, Optional(services.CallOutcome))
 			--: returns()
 			if is_over then return end
 			is_over = true
-			tools.schedule(give_up, nil)
-			local own = link
-			if own then own:close() end
-			local reason = farewell or why
-			local current = now
-			now = nil
-			if current and not current.is_idle then current.ended({ discriminator = "unclear", error_message = reason }) end
-			for _, one in ipairs(queue) do if not one.is_idle then one.ended({ discriminator = "not now", error_message = reason, after_ms = nil }) end end
-			queue = {}
-			if is_open then lost(reason) else done(nil, reason, outcome) end
+			event_loop.schedule(on_timeout, nil)
+			local open_link = link
+			if open_link then open_link:close() end
+			local end_reason = bye_message or error_message
+			local current_command = active_command
+			active_command = nil
+			if current_command and not current_command.is_idle then current_command.on_ended({ discriminator = "unclear", error_message = end_reason }) end
+			for _, queued_command in ipairs(queued_commands) do if not queued_command.is_idle then queued_command.on_ended({ discriminator = "not now", error_message = end_reason, retry_after_ms = nil }) end end
+			queued_commands = {}
+			if is_open then on_lost(end_reason) else on_opened(nil, end_reason, outcome) end
 		end
-		function give_up() finish("no answer for " .. SILENT_MS / 1000 .. " s") end
+		function on_timeout() finish("no answer for " .. RESPONSE_TIMEOUT_MS / 1000 .. " s") end
 
-		-- A literal is only sent when the server has said that it wants it (section 4.3).
-		local function send(text)
+		-- A literal is only sent after the server has asked for it with "+" (section 4.3).
+		local function send_with_literals(text)
 			--: is(text, String)
 			--: returns()
-			local pieces, at = {}, 1
+			local pieces, position = {}, 1
 			--: is(pieces, List(String))
-			-- from: where to look for the next, which is after what is in the one before.
-			local from = 1
+			-- search_position: After the bytes of the previous literal, which can look like the start of another one.
+			local search_position = 1
 			while true do
-				local _, to, length = text:find("{(%d+)}\r\n", from)
+				local _, to, length = text:find("{(%d+)}\r\n", search_position)
 				if not to or not length then break end
-				pieces[#pieces + 1] = text:sub(at, to)
-				at, from = to + 1, to + 1 + (tonumber(length) or 0)
+				pieces[#pieces + 1] = text:sub(position, to)
+				position, search_position = to + 1, to + 1 + (tonumber(length) or 0)
 			end
-			pieces[#pieces + 1] = text:sub(at)
-			local own = link
-			if own then own:send(table.remove(pieces, 1) or "") end
-			rest = pieces
+			pieces[#pieces + 1] = text:sub(position)
+			local open_link = link
+			if open_link then open_link:send(table.remove(pieces, 1) or "") end
+			pending_literal_parts = pieces
 		end
 
-		-- Of an IDLE: "asked", "wanted no more", "idle", "ending".
-		local idling = "asked"
-		local begin
-		local function first(command)
-			--: is(command, Command)
+		-- "asked": IDLE was sent. "wanted no more": It has to end as soon as the server confirms it. "idle": The server has confirmed it.
+		-- "ending": DONE was sent.
+		local idle_state = "asked"
+		local start_next_command
+		local function queue_first(command)
+			--: is(command, ImapCommand)
 			--: returns()
-			table.insert(queue, 1, command)
+			table.insert(queued_commands, 1, command)
 		end
-		local function idle()
-			if is_open and not is_over and not now and #queue == 0 and can_idle and has_selected and wants_news() then
-				first({ text = "IDLE", ended = function() end, is_idle = true })
-				begin()
+		local function start_idling()
+			if is_open and not is_over and not active_command and #queued_commands == 0 and can_idle and has_selected_mailbox and has_subscribers() then
+				queue_first({ command_text = "IDLE", on_ended = function() end, is_idle = true })
+				start_next_command()
 			end
 		end
-		function begin()
-			if now or is_over then return end
-			local following = table.remove(queue, 1)
-			if not following then return idle() end
-			count = count + 1
-			now, data, tag, idling = following, {}, "a" .. count, "asked"
-			send(tag .. " " .. following.text .. "\r\n")
-			tools.schedule(give_up, tools.now_ms() + (following.is_idle and IDLE_MS + SILENT_MS or SILENT_MS))
+		function start_next_command()
+			if active_command or is_over then return end
+			local next_command = table.remove(queued_commands, 1)
+			if not next_command then return start_idling() end
+			last_tag_number = last_tag_number + 1
+			active_command, response_data, current_tag, idle_state = next_command, {}, "a" .. last_tag_number, "asked"
+			send_with_literals(current_tag .. " " .. next_command.command_text .. "\r\n")
+			event_loop.schedule(on_timeout, event_loop.now_ms() + (next_command.is_idle and MAX_IDLE_MS + RESPONSE_TIMEOUT_MS or RESPONSE_TIMEOUT_MS))
 		end
 		local function stop_idling()
-			local current, own = now, link
-			if not current or not current.is_idle or not own or idling == "ending" then return end
-			-- DONE is the answer to the server's "+": one that gets it before can miss it, and waits forever.
-			if idling == "idle" then
-				own:send("DONE\r\n")
-				idling = "ending"
-			else idling = "wanted no more" end
-			tools.schedule(give_up, tools.now_ms() + SILENT_MS)
+			local current_command, open_link = active_command, link
+			if not current_command or not current_command.is_idle or not open_link or idle_state == "ending" then return end
+			-- DONE must only follow the server's "+". A server that receives it earlier can miss it and wait forever.
+			if idle_state == "idle" then
+				open_link:send("DONE\r\n")
+				idle_state = "ending"
+			else idle_state = "wanted no more" end
+			event_loop.schedule(on_timeout, event_loop.now_ms() + RESPONSE_TIMEOUT_MS)
 		end
 
-		-- What was told, one line of it with its literals.
-		local function heard(line)
+		-- Handles one response, including its literals.
+		local function handle_response(line)
 			--: is(line, String)
-			if line:sub(1, 1) == "+" and now and now.is_idle then
-				local is_wanted = idling == "asked"
-				idling = "idle"
-				if not is_wanted then stop_idling() end
+			if line:sub(1, 1) == "+" and active_command and active_command.is_idle then
+				local is_still_wanted = idle_state == "asked"
+				idle_state = "idle"
+				if not is_still_wanted then stop_idling() end
 				return
 			end
 			if line:sub(1, 1) == "+" then
-				local piece, own = table.remove(rest, 1), link
-				if piece and piece ~= "" and own then own:send(piece) end
+				local literal_part, open_link = table.remove(pending_literal_parts, 1), link
+				if literal_part and literal_part ~= "" and open_link then open_link:send(literal_part) end
 				return
 			end
 			if line:sub(1, 2) == "* " then
 				local value = { discriminator = "object", fields = { unknown = line } }
 				--: is(value, Json)
-				local understood = speaker.read(is_greeted and "response-data" or "greeting", line)
-				if understood ~= nil then
-					value = understood
-					-- { "mailbox-data": what it says }
-					local one = is_greeted and fields_of(understood)
-					for _, key in ipairs(one and schema.sorted(one) or {}) do value = one and one[key] or value end
+				local parsed_response = codec.parse_rule_value(is_greeted and "response-data" or "greeting", line)
+				if parsed_response ~= nil then
+					value = parsed_response
+					-- The parsed response is a record with the name of the matching rule, such as { "mailbox-data": ... }.
+					local response_fields = is_greeted and fields_of(parsed_response)
+					for _, key in ipairs(response_fields and schema.list_sorted_names(response_fields) or {}) do value = response_fields and response_fields[key] or value end
 				end
-				local own = fields_of(value) or NONE
+				local fields = fields_of(value) or NO_FIELDS
 				if not is_greeted then
 					is_greeted = true
-					if own["resp-cond-bye"] ~= nil then return finish("the server doesn't want to talk") end
-					local kind = text_of((fields_of(own["resp-cond-auth"]) or NONE).word)
-					local function ready()
+					if fields["resp-cond-bye"] ~= nil then return finish("the server doesn't want to talk") end
+					local greeting_type = text_of((fields_of(fields["resp-cond-auth"]) or NO_FIELDS).word)
+					local function finish_opening()
 						is_open = true
-						done({ send = function(command)
-							--: is(command, Command)
-							queue[#queue + 1] = command
+						on_opened({ send_command = function(command)
+							--: is(command, ImapCommand)
+							queued_commands[#queued_commands + 1] = command
 							stop_idling()
-							begin()
-						end, rest = function() if not now then begin() end end, close = function() finish("closed") end }, nil)
-						begin()
+							start_next_command()
+						end, start_idling_if_free = function() if not active_command then start_next_command() end end, close = function() finish("closed") end }, nil)
+						start_next_command()
 					end
-					local function ask()
-						first({ text = "CAPABILITY", is_idle = false, hear = function(one)
-							for _, each in ipairs(items_of((fields_of(one) or NONE).CAPABILITY) or {}) do if type(each) == "string" and each:upper() == "IDLE" then can_idle = true end end
-						end, ended = ready })
-						begin()
+					local function request_capabilities()
+						queue_first({ command_text = "CAPABILITY", is_idle = false, on_untagged_response = function(capability_data)
+							for _, capability in ipairs(items_of((fields_of(capability_data) or NO_FIELDS).CAPABILITY) or {}) do if type(capability) == "string" and capability:upper() == "IDLE" then can_idle = true end end
+						end, on_ended = finish_opening })
+						start_next_command()
 					end
-					if not keys or kind == "PREAUTH" then return ask() end
-					local text = M.command(speech, "login", { userid = keys.user, password = keys.password })
-					first({ text = text or "", is_idle = false, ended = function(outcome)
+					if not credentials or greeting_type == "PREAUTH" then return request_capabilities() end
+					local text = M.format_command(grammar, "login", { userid = credentials.user_name, password = credentials.password })
+					queue_first({ command_text = text or "", is_idle = false, on_ended = function(outcome)
 						--: is(outcome, services.CallOutcome)
-						if outcome.discriminator == "answer" then return ask() end
+						if outcome.discriminator == "answer" then return request_capabilities() end
 						if outcome.discriminator == "refused" then finish("not allowed in: " .. outcome.error_message, outcome) else finish("the server went away") end
 					end })
-					return begin()
+					return start_next_command()
 				end
-				if own.BYE ~= nil then farewell = text_of((fields_of(own.BYE) or NONE).text) or "the server ends it" end
-				local current = now
-				if current and not current.is_idle then
-					data[#data + 1] = value
-					local hear = current.hear
-					if hear then hear(value) end
+				if fields.BYE ~= nil then bye_message = text_of((fields_of(fields.BYE) or NO_FIELDS).text) or "the server ends it" end
+				local current_command = active_command
+				if current_command and not current_command.is_idle then
+					response_data[#response_data + 1] = value
+					local on_response = current_command.on_untagged_response
+					if on_response then on_response(value) end
 				else
-					local name = "other"
-					for _, key in ipairs(schema.sorted(own)) do if key:find("^%u+$") then name = key end end
-					happened({ discriminator = "changed", event_name = name, value = value })
+					local event_name = "other"
+					for _, key in ipairs(schema.list_sorted_names(fields)) do if key:find("^%u+$") then event_name = key end end
+					on_event({ discriminator = "changed", event_name = event_name, value = value })
 				end
 				return
 			end
-			local own_tag, said = line:match("^(%S+) (.*)$")
-			local current = now
-			if own_tag ~= tag or not current then return finish("the server says what nobody asked for: " .. line:sub(1, 80)) end
-			tools.schedule(give_up, nil)
-			now, rest = nil, {}
-			local value = fields_of(speaker.read("resp-cond-state", (said or ""):gsub("\r\n$", ""))) or NONE
-			local word, text = text_of(value.word) or (said or ""):match("^%a+") or "", value["resp-text"] or said or ""
-			local own_fields = fields_of(text) or NONE
-			local why = text_of(own_fields.text) or ""
-			if word:upper() == "OK" then
-				local verb = current.text:match("^%a+") or ""
-				if verb == "SELECT" or verb == "EXAMINE" then has_selected = true elseif verb == "CLOSE" or verb == "UNSELECT" then has_selected = false end
-				current.ended({ discriminator = "answer", value = { discriminator = "object", fields = { said = text, data = { discriminator = "list", items = data } } }, notes = {} })
+			local response_tag, response_text = line:match("^(%S+) (.*)$")
+			local current_command = active_command
+			if response_tag ~= current_tag or not current_command then return finish("the server says what nobody asked for: " .. line:sub(1, 80)) end
+			event_loop.schedule(on_timeout, nil)
+			active_command, pending_literal_parts = nil, {}
+			local status_fields = fields_of(codec.parse_rule_value("resp-cond-state", (response_text or ""):gsub("\r\n$", ""))) or NO_FIELDS
+			local status, status_text = text_of(status_fields.word) or (response_text or ""):match("^%a+") or "", status_fields["resp-text"] or response_text or ""
+			local text_fields = fields_of(status_text) or NO_FIELDS
+			local error_message = text_of(text_fields.text) or ""
+			if status:upper() == "OK" then
+				local command_name = current_command.command_text:match("^%a+") or ""
+				if command_name == "SELECT" or command_name == "EXAMINE" then has_selected_mailbox = true elseif command_name == "CLOSE" or command_name == "UNSELECT" then has_selected_mailbox = false end
+				current_command.on_ended({ discriminator = "answer", value = { discriminator = "object", fields = { said = status_text, data = { discriminator = "list", items = response_data } } }, deviations = {} })
 			else
-				local code, details = "", own_fields["resp-text-code"]
-				if type(details) == "string" then code = details else for _, key in ipairs(schema.sorted(fields_of(details) or NONE)) do code = key end end
-				-- RFC 5530: it's the server that can't right now.
-				if code == "UNAVAILABLE" or code == "INUSE" or code == "LIMIT" then current.ended({ discriminator = "not now", error_message = why, after_ms = nil })
-				else current.ended({ discriminator = "refused", code = code ~= "" and code or word, error_message = why, value = text }) end
+				local code, code_value = "", text_fields["resp-text-code"]
+				if type(code_value) == "string" then code = code_value else for _, key in ipairs(schema.list_sorted_names(fields_of(code_value) or NO_FIELDS)) do code = key end end
+				-- With these codes, the server is temporarily unable to do it (RFC 5530).
+				if code == "UNAVAILABLE" or code == "INUSE" or code == "LIMIT" then current_command.on_ended({ discriminator = "not now", error_message = error_message, retry_after_ms = nil })
+				else current_command.on_ended({ discriminator = "refused", code = code ~= "" and code or status, error_message = error_message, value = status_text }) end
 			end
-			begin()
+			start_next_command()
 		end
 
-		local function got(piece)
-			--: is(piece, String)
+		local function on_bytes(bytes)
+			--: is(bytes, String)
 			--: returns()
-			buffer = buffer .. piece
-			local current = now
-			if current and not current.is_idle then tools.schedule(give_up, tools.now_ms() + SILENT_MS) end
+			received = received .. bytes
+			local current_command = active_command
+			if current_command and not current_command.is_idle then event_loop.schedule(on_timeout, event_loop.now_ms() + RESPONSE_TIMEOUT_MS) end
 			while not is_over do
-				-- A line that ends with "{n}" goes on after n bytes.
-				local at, stop = 1, nil
-				--: is(stop, Optional(Number))
+				-- After a line that ends with "{n}", n bytes of a literal follow, and then the rest of the response.
+				local position, response_end = 1, nil
+				--: is(response_end, Optional(Number))
 				while true do
-					local _, to = buffer:find("\r\n", at, true)
-					if not to then return end
-					local length = buffer:sub(at, to):match("{(%d+)}\r\n$")
-					if not length then stop = to break end
-					at = to + 1 + (tonumber(length) or 0)
-					if at > #buffer then
-						local progress = current and current.progress
-						if progress then progress(#buffer, at - 1) end
+					local _, line_end = received:find("\r\n", position, true)
+					if not line_end then return end
+					local length = received:sub(position, line_end):match("{(%d+)}\r\n$")
+					if not length then response_end = line_end break end
+					position = line_end + 1 + (tonumber(length) or 0)
+					if position > #received then
+						local on_received_bytes = current_command and current_command.on_received_bytes
+						if on_received_bytes then on_received_bytes(#received, position - 1) end
 						return
 					end
 				end
-				if not stop then return end
-				local line = buffer:sub(1, stop)
-				buffer = buffer:sub(stop + 1)
-				heard(line)
+				if not response_end then return end
+				local line = received:sub(1, response_end)
+				received = received:sub(response_end + 1)
+				handle_response(line)
 			end
 		end
-		local cancel = reach.open(function(stream, why)
-			if not stream then return finish(why or "it can't be reached") end
-			link = streams.create_link(stream, { on_data = got, on_ended = function(reason) finish(reason == "closed" and "the server ended the connection" or reason) end })
-			tools.schedule(give_up, tools.now_ms() + SILENT_MS)
+		local cancel = connector.open(function(stream, error_message)
+			if not stream then return finish(error_message or "it can't be reached") end
+			link = streams.create_link(stream, { on_data = on_bytes, on_ended = function(reason) finish(reason == "closed" and "the server ended the connection" or reason) end })
+			event_loop.schedule(on_timeout, event_loop.now_ms() + RESPONSE_TIMEOUT_MS)
 		end)
 		return function()
 			is_over = true
-			tools.schedule(give_up, nil)
+			event_loop.schedule(on_timeout, nil)
 			cancel()
-			local own = link
-			if own then own:close() end
+			local open_link = link
+			if open_link then open_link:close() end
 		end
 	end
 end
 
-function M.connect(tools, reach, speech, keys)
-	--: is(tools, results.EventLoop)
-	--: is(reach, streams.Connector)
-	--: is(speech, Speech)
-	--: is(keys, Optional(Keys))
+-- Opens and reopens the session as needed. credentials: nil if the caller logs in with an operation. After the event "connected", no
+-- mailbox is selected.
+function M.connect(event_loop, connector, grammar, credentials)
+	--: is(event_loop, results.EventLoop)
+	--: is(connector, streams.Connector)
+	--: is(grammar, ImapGrammar)
+	--: is(credentials, Optional(ImapCredentials))
 	--: returns(services.Connection)
-	local followers = 0
-	local tell = function() end
-	--: is(tell, Function({ services.ServiceEvent }, {}))
-	local function happened(happening)
-		--: is(happening, services.ServiceEvent)
+	local subscriber_count = 0
+	local notify_subscribers = function() end
+	--: is(notify_subscribers, Function({ services.ServiceEvent }, {}))
+	local function on_event(event)
+		--: is(event, services.ServiceEvent)
 		--: returns()
-		tell(happening)
+		notify_subscribers(event)
 	end
-	local kept = keeping.create_reconnecting_session(tools, open(tools, reach, speech, keys, function() return followers > 0 end, happened))
-	tell = kept.notify_subscribers
+	local session_keeper = reconnecting_session.create_reconnecting_session(event_loop, create_session_opener(event_loop, connector, grammar, credentials, function() return subscriber_count > 0 end, on_event))
+	notify_subscribers = session_keeper.notify_subscribers
 	return {
-		service_description = speech.service_description,
-		call = function(name, arguments, hearing)
+		service_description = grammar.service_description,
+		call = function(name, arguments, handlers)
 			--: is(name, String)
 			--: is(arguments, services.Arguments)
-			--: is(hearing, services.Hearing)
-			local is_over, was_sent = false, false
-			local function ended(outcome)
+			--: is(handlers, services.CallHandlers)
+			local has_ended, was_sent = false, false
+			local function finish(outcome)
 				--: is(outcome, services.CallOutcome)
 				--: returns()
-				if not is_over then is_over = true hearing.on_ended(outcome) end
+				if not has_ended then has_ended = true handlers.on_ended(outcome) end
 			end
-			local problems = services.check_arguments(speech.service_description, name, arguments)
-			local text, why = nil, nil
-			--: is(text, Optional(String)); is(why, Optional(String))
-			if not problems then text, why = M.command(speech, name, arguments) end
-			local own_text = text
+			local problems = services.check_arguments(grammar.service_description, name, arguments)
+			local command_text, error_message = nil, nil
+			--: is(command_text, Optional(String)); is(error_message, Optional(String))
+			if not problems then command_text, error_message = M.format_command(grammar, name, arguments) end
+			local own_text = command_text
 			if problems or not own_text then
-				tools.schedule(function() ended({ discriminator = "wrong", problems = problems or { why or "" } }) end, tools.now_ms())
+				event_loop.schedule(function() finish({ discriminator = "wrong", problems = problems or { error_message or "" } }) end, event_loop.now_ms())
 			else
-				kept.with_session(function(session)
-					if is_over then return end
+				session_keeper.with_session(function(session)
+					if has_ended then return end
 					was_sent = true
-					local command = { text = own_text, ended = ended, is_idle = false, progress = function(done, all)
-						local progress = hearing.progress
-						if progress and not is_over then progress(done, all) end
-					end, hear = function(value)
-						local part = hearing.on_partial_result
-						if part and not is_over then part(value) end
+					local command = { command_text = own_text, on_ended = finish, is_idle = false, on_received_bytes = function(received_bytes, total_bytes)
+						local on_progress = handlers.on_progress
+						if on_progress and not has_ended then on_progress(received_bytes, total_bytes) end
+					end, on_untagged_response = function(value)
+						local on_partial_result = handlers.on_partial_result
+						if on_partial_result and not has_ended then on_partial_result(value) end
 					end }
-					--: is(command, Command)
-					session.send(command)
-				end, function(reason, again_ms, outcome)
-					--: is(reason, String)
-					--: is(again_ms, Number)
+					--: is(command, ImapCommand)
+					session.send_command(command)
+				end, function(failure_message, retry_after_ms, outcome)
+					--: is(failure_message, String)
+					--: is(retry_after_ms, Number)
 					--: is(outcome, Optional(services.CallOutcome))
-					ended(outcome or { discriminator = "not now", error_message = reason, after_ms = again_ms })
+					finish(outcome or { discriminator = "not now", error_message = failure_message, retry_after_ms = retry_after_ms })
 				end)
 			end
-			return { cancel = function() ended({ discriminator = "stopped", was_sent = was_sent }) end }
+			return { cancel = function() finish({ discriminator = "stopped", was_sent = was_sent }) end }
 		end,
-		follow = function(hear)
-			followers = followers + 1
-			local stop = kept.subscribe_to_session(hear)
-			kept.with_session(function(session) session.rest() end, function() end)
+		subscribe_to_events = function(callback)
+			subscriber_count = subscriber_count + 1
+			local unsubscribe = session_keeper.subscribe_to_session(callback)
+			session_keeper.with_session(function(session) session.start_idling_if_free() end, function() end)
 			return function()
-				followers = followers - 1
-				stop()
+				subscriber_count = subscriber_count - 1
+				unsubscribe()
 			end
 		end,
-		close = function() kept.close_session(function(session) session.close() end) end,
+		close = function() session_keeper.close_session(function(session) session.close() end) end,
 	}
 end
 

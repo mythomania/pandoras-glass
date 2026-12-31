@@ -9,7 +9,7 @@ local chats = require("chats.chat")
 local irc = require("services.irc")
 local outcomes = require("services.results_from_responses")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local services = require("net.service")
 
 --: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }) }
@@ -74,17 +74,17 @@ return function(options)
 	local function heard(happening)
 		--: is(happening, services.ServiceEvent)
 		--: returns()
-		if happening.discriminator == "away" then return away(happening.error_message) end
-		if happening.discriminator == "there" then
+		if happening.discriminator == "disconnected" then return away(happening.error_message) end
+		if happening.discriminator == "connected" then
 			is_in, nick = false, options.nick
 			if next(followers) then join(results.create_operation_sequence(), function() end, function() end) end
 			return
 		end
-		local fields = schema.fields(happening.value)
-		local from, given = schema.text(fields and fields.from) or "", schema.items(fields and fields.parameters) or {}
-		local who, first = from:match("^[^!]*") or "", schema.text(given[1]) or ""
+		local fields = schema.fields_from_json(happening.value)
+		local from, given = schema.text_from_json(fields and fields.from) or "", schema.items_from_json(fields and fields.parameters) or {}
+		local who, first = from:match("^[^!]*") or "", schema.text_from_json(given[1]) or ""
 		if happening.event_name == "PRIVMSG" and first:lower() == channel:lower() then
-			local text = schema.text(given[2]) or ""
+			local text = schema.text_from_json(given[2]) or ""
 			-- What "/me waves" sends; the others of this kind aren't for people (CTCP).
 			local acted = text:match("^\1ACTION (.-)\1?$")
 			if acted or text:sub(1, 1) ~= "\1" then say(who, acted or text) end
@@ -92,7 +92,7 @@ return function(options)
 			prefix = from
 			if happening.event_name == "NICK" then nick = first
 			elseif happening.event_name == "PART" and first:lower() == channel:lower() then away("it has left the channel") end
-		elseif happening.event_name == "KICK" and first:lower() == channel:lower() and schema.text(given[2]) == nick then
+		elseif happening.event_name == "KICK" and first:lower() == channel:lower() and schema.text_from_json(given[2]) == nick then
 			away("it was removed from the channel")
 			tools.schedule(function() if next(followers) then join(results.create_operation_sequence(), function() end, function() end) end end, tools.now_ms() + AGAIN_MS)
 		end
@@ -103,7 +103,7 @@ return function(options)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
-		local follow = connection.follow
+		local follow = connection.subscribe_to_events
 		if follow and not is_followed then
 			is_followed = true
 			follow(heard)
@@ -130,8 +130,8 @@ return function(options)
 			--: is(told, results.ResultCallback(List(chats.Person)))
 			local steps = results.create_operation_sequence()
 			join(steps, told, function()
-				steps.set_current_operation(irc.NAMES(connection, { channel = { channel }, target = nil }, outcomes.expect(false, told, function(replies)
-					--: is(replies, List(irc.NAMES_gives_item))
+				steps.set_current_operation(irc.NAMES(connection, { channel = { channel }, target = nil }, outcomes.create_response_callback(false, told, function(replies)
+					--: is(replies, List(irc.NAMES_result_item))
 					local all = {}
 					--: is(all, List(chats.Person))
 					for _, one in ipairs(replies) do
@@ -158,7 +158,7 @@ return function(options)
 				if around + #text > LONGEST then
 					return steps.set_current_operation(results.deliver_later(tools, told, results.failed(("%d bytes are too long: a message has at most %d here"):format(#text, LONGEST - around))))
 				end
-				steps.set_current_operation(irc.PRIVMSG(connection, { msgtarget = channel, ["text to be sent"] = text }, outcomes.expect(true, told, function()
+				steps.set_current_operation(irc.PRIVMSG(connection, { msgtarget = channel, ["text to be sent"] = text }, outcomes.create_response_callback(true, told, function()
 					-- The server doesn't tell anybody what they said themselves.
 					told(results.success(say(nick, text)))
 				end)))

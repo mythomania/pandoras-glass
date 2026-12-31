@@ -130,12 +130,12 @@ function M.parse_ip_address(text)
 		end
 		return table.concat(encoded)
 	end
-	local before, after = text:match("^(.-)::(.*)$")
-	if not before or not after then
+	local leading_groups, trailing_groups = text:match("^(.-)::(.*)$")
+	if not leading_groups or not trailing_groups then
 		local address = encode_groups(text)
 		return #address == 16 and address or nil
 	end
-	local leading, trailing = encode_groups(before), encode_groups(after)
+	local leading, trailing = encode_groups(leading_groups), encode_groups(trailing_groups)
 	if #leading + #trailing > 14 then return nil end
 	return leading .. ("\0"):rep(16 - #leading - #trailing) .. trailing
 end

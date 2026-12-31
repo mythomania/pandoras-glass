@@ -11,12 +11,12 @@ local outcomes = require("services.results_from_responses")
 local pages = require("pages.page")
 local reading = require("pages.page_content")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local services = require("net.service")
 local webdriver = require("services.webdriver")
 local xml = require("net.xml")
 
---: Options = { tools = results.EventLoop, connection = services.Connection, read = Function({ String }, { xml.Element }), capabilities = json.Json, settle_ms = Number }
+--: Options = { tools = results.EventLoop, connection = services.Connection, read = Function({ String }, { xml.XmlElement }), capabilities = json.Json, settle_ms = Number }
 --: local Running = results.Operation
 --: local Told = results.ResultCallback(pages.Page)
 --: Fail = Function({ results.ErrorResult }, {})
@@ -110,7 +110,7 @@ return function(options)
 		--: returns()
 		steps.set_current_operation(webdriver.executeScript(connection, { session = own, body = { script = text, args = arguments } }, function(answer, outcome)
 			if not answer then return fail(outcomes.error_result_from_outcome(outcome, true)) end
-			next_(schema.text(answer.value) or "")
+			next_(schema.text_from_json(answer.value) or "")
 		end))
 	end
 

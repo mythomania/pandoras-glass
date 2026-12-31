@@ -7,7 +7,7 @@ local json = require("web.json")
 local kept_programs = require("persistent_processes.persistent_process")
 local message_streams = require("net.reconnecting_message_stream")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local streams = require("net.streams")
 local wire = require("persistent_processes.protocol")
 
@@ -17,7 +17,7 @@ local wire = require("persistent_processes.protocol")
 -- put_request(): as it's asked now. take_answer(answer, body): one of them. has_many_answers: until it's stopped. request_broke(why): nil: it's just asked again
 --: ProgramRequest = { put_request = Function({}, { Fields, String }), take_answer = Function({ Fields, String }, {}), has_many_answers = Boolean, request_broke = Optional(Function({ String }, {})) }
 
-local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
+local fields_of, items_of, text_of, number_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json, schema.number_from_json
 local GONE = "what kept the program has ended, and with it the program"
 
 return function(tools, reach)

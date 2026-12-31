@@ -14,9 +14,9 @@ local known_ones = require("agent_sessions.known")
 local lines = require("agent_sessions.jsonl_files")
 local listing = require("agent_sessions.saved_session_list")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sessions = require("agent_sessions.session")
-local times = require("services.times")
+local rfc3339 = require("services.rfc3339")
 
 --: local Running = results.Operation
 --: local Fields = schema.Fields
@@ -27,7 +27,7 @@ local times = require("services.times")
 --   entry is there. goes_back: how many turns were taken back
 --: State = { outcomes = Map(String, Outcome), seen = Map(String, Boolean), said = Map(String, Number), point = Optional(String), goes_back = Number }
 
-local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
+local fields_of, items_of, text_of, number_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json, schema.number_from_json
 local NONE = {} --: is(NONE, Fields)
 local AT_ONCE, BEGINNING = 20, 262144
 
@@ -130,7 +130,7 @@ return function(options)
 			local kind, payload = text_of(own.type) or "", fields_of(own.payload) or NONE
 			local what, call = text_of(payload.type) or "", text_of(payload.call_id)
 			local stamp = text_of(own.timestamp)
-			place.at_unix_seconds = stamp and times.seconds(stamp)
+			place.at_unix_seconds = stamp and rfc3339.unix_seconds_from_timestamp(stamp)
 			if kind == "compacted" then return known.notice(place, "What was said before was summed up for the agent", false) end
 			if QUIET_LINES[kind] then return nil end
 			if kind == "event_msg" then
@@ -363,7 +363,7 @@ return function(options)
 					id, is_delegated = text_of(payload.id) or text_of(payload.session_id), text_of(payload.parent_thread_id) ~= nil
 					about.directory = items.directory(text_of(payload.cwd))
 					local stamp = text_of(payload.timestamp) or text_of(own.timestamp)
-					about.started_at_unix_seconds = stamp and times.seconds(stamp)
+					about.started_at_unix_seconds = stamp and rfc3339.unix_seconds_from_timestamp(stamp)
 				elseif own.type == "turn_context" then about.model_name = about.model_name or text_of(payload.model)
 				elseif payload.type == "user_message" then first = first or text_of(payload.message)
 				elseif item and items.normalized_type_from_item(item) == "usermessage" then first = first or output_of(item.content) end

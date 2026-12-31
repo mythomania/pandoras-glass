@@ -8,7 +8,7 @@ local port_connections = require("audio_io.port_connections")
 local pw_dump = require("commands.made.pw_dump")
 local pw_link = require("commands.made.pw_link")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sound_server_commands = require("audio_io.sound_server_commands")
 
 --: local Fields = schema.Fields
@@ -41,24 +41,24 @@ return function(options)
 			if objects == nil then return on_error(results.failed("pw-dump told something else than what there is: " .. (error_message or ""))) end
 			local snapshot, name_by_node_id, port_objects = { ports = {}, connections = {} }, {}, {}
 			--: is(snapshot, create_port_connections.ServerSnapshot); is(name_by_node_id, Map(Number, String)); is(port_objects, List(Fields))
-			for _, object in ipairs(schema.items(objects) or {}) do
-				local fields = schema.fields(object) or NO_FIELDS
-				local info, interface_type, id = schema.fields(fields.info) or NO_FIELDS, schema.text(fields.type), schema.number(fields.id)
-				local properties = schema.fields(info.props) or NO_FIELDS
+			for _, object in ipairs(schema.items_from_json(objects) or {}) do
+				local fields = schema.fields_from_json(object) or NO_FIELDS
+				local info, interface_type, id = schema.fields_from_json(fields.info) or NO_FIELDS, schema.text_from_json(fields.type), schema.number_from_json(fields.id)
+				local properties = schema.fields_from_json(info.props) or NO_FIELDS
 				if interface_type == "PipeWire:Interface:Node" and id then
-					name_by_node_id[id] = schema.text(properties["node.description"]) or schema.text(properties["application.name"]) or schema.text(properties["node.name"]) or ""
+					name_by_node_id[id] = schema.text_from_json(properties["node.description"]) or schema.text_from_json(properties["application.name"]) or schema.text_from_json(properties["node.name"]) or ""
 				elseif interface_type == "PipeWire:Interface:Port" then port_objects[#port_objects + 1] = fields
 				elseif interface_type == "PipeWire:Interface:Link" then
-					local output_port_id, input_port_id = schema.number(info["output-port-id"]), schema.number(info["input-port-id"])
+					local output_port_id, input_port_id = schema.number_from_json(info["output-port-id"]), schema.number_from_json(info["input-port-id"])
 					if output_port_id and input_port_id then snapshot.connections[#snapshot.connections + 1] = { output_port_id = output_port_id, input_port_id = input_port_id } end
 				end
 			end
 			for _, port_object in ipairs(port_objects) do
-				local properties = schema.fields((schema.fields(port_object.info) or NO_FIELDS).props) or NO_FIELDS
-				local id, serial, node_id = schema.number(port_object.id), schema.number(properties["object.serial"]), schema.number(properties["node.id"])
-				local port_type, direction = port_type_from_format(schema.text(properties["format.dsp"]) or ""), DIRECTION_BY_PORT_DIRECTION[schema.text(properties["port.direction"]) or ""]
+				local properties = schema.fields_from_json((schema.fields_from_json(port_object.info) or NO_FIELDS).props) or NO_FIELDS
+				local id, serial, node_id = schema.number_from_json(port_object.id), schema.number_from_json(properties["object.serial"]), schema.number_from_json(properties["node.id"])
+				local port_type, direction = port_type_from_format(schema.text_from_json(properties["format.dsp"]) or ""), DIRECTION_BY_PORT_DIRECTION[schema.text_from_json(properties["port.direction"]) or ""]
 				if id and serial and port_type and direction then
-					snapshot.ports[#snapshot.ports + 1] = { key = tostring(serial), id = id, owner_name = name_by_node_id[node_id or -1] or "", name = schema.text(properties["port.name"]) or "", port_type = port_type, direction = direction }
+					snapshot.ports[#snapshot.ports + 1] = { key = tostring(serial), id = id, owner_name = name_by_node_id[node_id or -1] or "", name = schema.text_from_json(properties["port.name"]) or "", port_type = port_type, direction = direction }
 				end
 			end
 			on_success(snapshot)

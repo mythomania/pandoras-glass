@@ -18,7 +18,7 @@ local M = {}
 --: Options = { event_loop = results.EventLoop, description = Function({ String, language.Doc }, { Optional(descriptions.Description) }) }
 --: local Doc = language.Doc
 --: local Entry = language.Entry
---: local Type = types.Type
+--: local Type = types.DataType
 --: local Pause = Function({}, {})
 -- What is known of a place: the entry there, what it's in and what that may have, and what it may be itself.
 --: Known = { entry = Entry, inside = language.ContainerContent, within = Optional(Type), type = Optional(Type), about = Optional(String) }

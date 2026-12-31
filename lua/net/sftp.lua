@@ -8,7 +8,7 @@ local json = require("web.json")
 local reconnecting_session = require("net.reconnecting_session")
 local packets = require("net.ssh_packets")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local services = require("net.service")
 local streams = require("net.streams")
 local types = require("net.service_types")
@@ -27,14 +27,14 @@ local MAX_PACKET_BYTES = 1024 * 1024
 local IDLE_TIMEOUT_MS = 60000
 
 local BYTES_TYPE, NULL_TYPE, SIZE_TYPE = { discriminator = "bytes" }, { discriminator = "null" }, { discriminator = "number", is_integer = true, min_value = 0 }
---: is(BYTES_TYPE, types.Type); is(NULL_TYPE, types.Type); is(SIZE_TYPE, types.Type)
+--: is(BYTES_TYPE, types.DataType); is(NULL_TYPE, types.DataType); is(SIZE_TYPE, types.DataType)
 local NO_VALUES, JSON_NULL = {}, { discriminator = "null" }
 --: is(NO_VALUES, packets.FieldValues); is(JSON_NULL, Json)
--- The effect of repeating a request (net.service, Operation). "each": The second time fails or does something else. A handle can't be used
+-- The effect of repeating a request (net.service, Operation). "non_idempotent": The second time fails or does something else. A handle can't be used
 -- after closing it.
-local EFFECTS = { open = "each", close = "once", read = "none", write = "once", lstat = "none", fstat = "none", stat = "none", setstat = "once", fsetstat = "once", opendir = "none", readdir = "each",
-	remove = "once", mkdir = "once", rmdir = "once", realpath = "none", rename = "each", readlink = "none", symlink = "once" }
---: is(EFFECTS, Map(String, OneOf("none", "once", "each", "unknown")))
+local EFFECTS = { open = "non_idempotent", close = "idempotent", read = "read_only", write = "idempotent", lstat = "read_only", fstat = "read_only", stat = "read_only", setstat = "idempotent", fsetstat = "idempotent", opendir = "read_only", readdir = "non_idempotent",
+	remove = "idempotent", mkdir = "idempotent", rmdir = "idempotent", realpath = "read_only", rename = "non_idempotent", readlink = "read_only", symlink = "idempotent" }
+--: is(EFFECTS, Map(String, OneOf("read_only", "idempotent", "non_idempotent", "unknown")))
 
 -- text: data/net/sftp.packets.
 function M.parse_description(text)
@@ -63,7 +63,7 @@ function M.parse_description(text)
 	local EXTENDED_FLAG = numbers.SSH_FILEXFER_ATTR_EXTENDED or 0
 	local service_fields = packets.record_type_from_fields(attribute_fields, {}).fields
 	local codecs = { ATTRS = { service_type = { discriminator = "named", name = "ATTRS" }, encode = function(value)
-		local values, flags = schema.fields(value) or NO_VALUES, 0
+		local values, flags = schema.fields_from_json(value) or NO_VALUES, 0
 		local present_fields = {}
 		--: is(present_fields, List(packets.PacketField))
 		for _, field in ipairs(attribute_fields) do if values[field.name] ~= nil and not has_flag(flags, get_flag_bit(field)) then flags = flags + get_flag_bit(field) end end
@@ -100,12 +100,12 @@ function M.parse_description(text)
 	for name in pairs(numbers) do if name:find("^SSH_FXF_") then open_flags[#open_flags + 1] = name:sub(9):lower() end end
 	table.sort(open_flags)
 	local names = { ATTRS = { discriminator = "record", fields = service_fields, additional_fields_type = nil }, Flags = { discriminator = "list", element_type = { discriminator = "text", choices = open_flags } } }
-	--: is(names, types.Names)
+	--: is(names, types.NamedTypes)
 	local name_packet = packet_descriptions.fields_by_packet[PACKET_PREFIX .. "NAME"]
 	local entry_list_type = { discriminator = "list", element_type = packets.record_type_from_fields(name_packet and name_packet.repeated_fields or {}, codecs) }
-	--: is(entry_list_type, types.Type)
+	--: is(entry_list_type, types.DataType)
 	local result_types = { HANDLE = BYTES_TYPE, DATA = BYTES_TYPE, NAME = entry_list_type, ATTRS = { discriminator = "named", name = "ATTRS" }, STATUS = NULL_TYPE }
-	--: is(result_types, Map(String, types.Type))
+	--: is(result_types, Map(String, types.DataType))
 	local operations, result_packets = {}, {}
 	--: is(operations, List(services.Operation)); is(result_packets, Map(String, String))
 	for packet_name in pairs(packet_descriptions.fields_by_packet) do
@@ -128,7 +128,7 @@ function M.parse_description(text)
 				elseif field.name ~= "id" then argument_fields[#argument_fields + 1] = field end
 			end
 			result_packets[operation_name] = result_packet or "STATUS"
-			operations[#operations + 1] = { name = operation_name, about = "", takes = { discriminator = "record", fields = argument_fields, additional_fields_type = nil }, gives = result_types[result_packet or "STATUS"] or NULL_TYPE, effect = EFFECTS[operation_name] or "unknown", is_in_parts = false, is_old = false }
+			operations[#operations + 1] = { name = operation_name, documentation = "", argument_data_type = { discriminator = "record", fields = argument_fields, additional_fields_type = nil }, result_data_type = result_types[result_packet or "STATUS"] or NULL_TYPE, effect = EFFECTS[operation_name] or "unknown", has_partial_results = false, is_deprecated = false }
 		end
 	end
 	table.sort(operations, function(a, b) return a.name < b.name end)
@@ -138,17 +138,17 @@ function M.parse_description(text)
 		--: is(name, String)
 		--: is(operation_description, String)
 		--: is(argument_fields, List(types.Field))
-		--: is(result_type, types.Type)
-		--: is(effect, OneOf("none", "once", "each", "unknown"))
+		--: is(result_type, types.DataType)
+		--: is(effect, OneOf("read_only", "idempotent", "non_idempotent", "unknown"))
 		--: is(has_partial_results, Boolean)
 		--: returns()
-		operations[#operations + 1] = { name = name, about = operation_description, takes = { discriminator = "record", fields = argument_fields, additional_fields_type = nil }, gives = result_type, effect = effect, is_in_parts = has_partial_results, is_old = false }
+		operations[#operations + 1] = { name = name, documentation = operation_description, argument_data_type = { discriminator = "record", fields = argument_fields, additional_fields_type = nil }, result_data_type = result_type, effect = effect, has_partial_results = has_partial_results, is_deprecated = false }
 	end
-	add_operation("get", "A whole file, or from `offset` on, and at most `count` bytes.", { path_field, { name = "offset", data_type = SIZE_TYPE, is_required = false }, { name = "count", data_type = SIZE_TYPE, is_required = false } }, BYTES_TYPE, "none", true)
-	add_operation("put", "Replaces a file, or makes it. With an `offset` it writes into one that is there. If it's stopped or fails on the way, a part of it is there.", { path_field, { name = "content", data_type = BYTES_TYPE, is_required = true }, { name = "offset", data_type = SIZE_TYPE, is_required = false }, { name = "attrs", data_type = { discriminator = "named", name = "ATTRS" }, is_required = false } }, NULL_TYPE, "once", false)
-	add_operation("rename-over", "Renames, and in the same step replaces what has the new name. Refused as OP_UNSUPPORTED where the server doesn't have it.", { { name = "oldpath", data_type = BYTES_TYPE, is_required = true }, { name = "newpath", data_type = BYTES_TYPE, is_required = true } }, NULL_TYPE, "each", false)
-	add_operation("list", "All that is in a directory.", { path_field }, entry_list_type, "none", true)
-	return { service_description = { name = "SFTP", description = "", operations = operations, names = names, gaps = {} }, packet_descriptions = packet_descriptions, codecs = codecs, result_packets = result_packets }
+	add_operation("get", "A whole file, or from `offset` on, and at most `count` bytes.", { path_field, { name = "offset", data_type = SIZE_TYPE, is_required = false }, { name = "count", data_type = SIZE_TYPE, is_required = false } }, BYTES_TYPE, "read_only", true)
+	add_operation("put", "Replaces a file, or makes it. With an `offset` it writes into one that is there. If it's stopped or fails on the way, a part of it is there.", { path_field, { name = "content", data_type = BYTES_TYPE, is_required = true }, { name = "offset", data_type = SIZE_TYPE, is_required = false }, { name = "attrs", data_type = { discriminator = "named", name = "ATTRS" }, is_required = false } }, NULL_TYPE, "idempotent", false)
+	add_operation("rename-over", "Renames, and in the same step replaces what has the new name. Refused as OP_UNSUPPORTED where the server doesn't have it.", { { name = "oldpath", data_type = BYTES_TYPE, is_required = true }, { name = "newpath", data_type = BYTES_TYPE, is_required = true } }, NULL_TYPE, "non_idempotent", false)
+	add_operation("list", "All that is in a directory.", { path_field }, entry_list_type, "read_only", true)
+	return { service_description = { name = "SFTP", description = "", operations = operations, named_types = names, gaps = {} }, packet_descriptions = packet_descriptions, codecs = codecs, result_packets = result_packets }
 end
 
 --: SftpResponseCallback = Function({ Optional(services.CallOutcome), Json }, {})
@@ -201,12 +201,12 @@ local function create_session_opener(event_loop, connector, sftp_description)
 			--: is(callback, SftpResponseCallback)
 			--: returns()
 			local packet_fields = packet_descriptions.fields_by_packet[PACKET_PREFIX .. operation_name:upper()]
-			if has_ended or not packet_fields then return callback({ discriminator = "not now", error_message = "the session has ended", after_ms = nil }, JSON_NULL) end
+			if has_ended or not packet_fields then return callback({ discriminator = "not now", error_message = "the session has ended", retry_after_ms = nil }, JSON_NULL) end
 			last_id = last_id % 2 ^ 31 + 1
 			local packet_values = { id = last_id }
 			--: is(packet_values, packets.FieldValues)
 			for key, value in pairs(values) do packet_values[key] = value end
-			local open_flags = schema.items(values.pflags)
+			local open_flags = schema.items_from_json(values.pflags)
 			if open_flags then
 				local flag_sum = 0
 				for _, flag_name in ipairs(open_flags) do flag_sum = flag_sum + (type(flag_name) == "string" and numbers["SSH_FXF_" .. flag_name:upper()] or 0) end
@@ -243,7 +243,7 @@ local function create_session_opener(event_loop, connector, sftp_description)
 				local status, status_message = values["error-status-code"], values["error-message"]
 				local status_name, error_message = status_names[type(status) == "number" and status or 4] or "FAILURE", type(status_message) == "string" and status_message or ""
 				if status_name == "OK" then return request.callback(nil, JSON_NULL) end
-				if status_name == "NO_CONNECTION" or status_name == "CONNECTION_LOST" then return request.callback({ discriminator = "not now", error_message = error_message, after_ms = nil }, JSON_NULL) end
+				if status_name == "NO_CONNECTION" or status_name == "CONNECTION_LOST" then return request.callback({ discriminator = "not now", error_message = error_message, retry_after_ms = nil }, JSON_NULL) end
 				return request.callback({ discriminator = "refused", code = status_name, error_message = error_message, value = JSON_NULL }, JSON_NULL)
 			end
 			if packet_name ~= sftp_description.result_packets[request.sftp_operation] then return finish(request.sftp_operation .. " was answered with " .. packet_name) end
@@ -279,7 +279,7 @@ local function create_session_opener(event_loop, connector, sftp_description)
 	end
 end
 
---: SftpTransfer = { session = SftpSession, arguments = services.Arguments, hearing = services.Hearing, finish = Function({ services.CallOutcome }, {}), has_ended = Function({}, { Boolean }) }
+--: SftpTransfer = { session = SftpSession, arguments = services.Arguments, hearing = services.CallHandlers, finish = Function({ services.CallOutcome }, {}), has_ended = Function({}, { Boolean }) }
 -- Whether the request failed only because there is nothing more to read.
 local function is_end_of_file(failure)
 	--: is(failure, Optional(services.CallOutcome))
@@ -290,7 +290,7 @@ end
 local function download_file(transfer)
 	--: is(transfer, SftpTransfer)
 	--: returns()
-	local session, on_partial_result, on_progress = transfer.session, transfer.hearing.on_partial_result, transfer.hearing.progress
+	local session, on_partial_result, on_progress = transfer.session, transfer.hearing.on_partial_result, transfer.hearing.on_progress
 	session.send_sftp_request("open", { filename = transfer.arguments.path, pflags = { discriminator = "list", items = { "read" } } }, function(open_failure, handle)
 		if open_failure then return transfer.finish(open_failure) end
 		local offset_argument, count_argument = transfer.arguments.offset, transfer.arguments.count
@@ -331,7 +331,7 @@ local function download_file(transfer)
 					delivered_bytes = delivered_bytes + #piece
 					if piece ~= "" then if on_partial_result then on_partial_result(piece) else content_parts[#content_parts + 1] = piece end end
 					if on_progress then on_progress(delivered_bytes, file_size) end
-					if last_piece and next_piece >= last_piece then return finish({ discriminator = "answer", value = table.concat(content_parts), notes = {} }) end
+					if last_piece and next_piece >= last_piece then return finish({ discriminator = "answer", value = table.concat(content_parts), deviations = {} }) end
 					next_piece = next_piece + 1
 				end
 				request_more()
@@ -346,9 +346,9 @@ local function download_file(transfer)
 				request_piece(requested_pieces, piece_offset, "", byte_count)
 			end
 		end
-		if end_offset == next_offset then return finish({ discriminator = "answer", value = "", notes = {} }) end
+		if end_offset == next_offset then return finish({ discriminator = "answer", value = "", deviations = {} }) end
 		session.send_sftp_request("fstat", { handle = handle }, function(_, attributes)
-			local reported_size = (schema.fields(attributes) or NO_VALUES).size
+			local reported_size = (schema.fields_from_json(attributes) or NO_VALUES).size
 			file_size = type(reported_size) == "number" and math.max(0, math.min(reported_size, end_offset or reported_size) - next_offset) or nil
 			request_more()
 		end)
@@ -358,7 +358,7 @@ end
 local function upload_file(transfer)
 	--: is(transfer, SftpTransfer)
 	--: returns()
-	local session, on_progress = transfer.session, transfer.hearing.progress
+	local session, on_progress = transfer.session, transfer.hearing.on_progress
 	local content = transfer.arguments.content
 	local bytes = type(content) == "string" and content or ""
 	local offset_argument = transfer.arguments.offset
@@ -389,7 +389,7 @@ local function upload_file(transfer)
 					write_more()
 				end)
 			end
-			if pending_writes == 0 and position > #bytes then finish({ discriminator = "answer", value = JSON_NULL, notes = {} }) end
+			if pending_writes == 0 and position > #bytes then finish({ discriminator = "answer", value = JSON_NULL, deviations = {} }) end
 		end
 		write_more()
 	end)
@@ -413,12 +413,12 @@ local function list_directory(transfer)
 			--: returns()
 			session.send_sftp_request("readdir", { handle = handle }, function(failure, batch)
 				if transfer.has_ended() then return finish({ discriminator = "stopped", was_sent = true }) end
-				if is_end_of_file(failure) then return finish({ discriminator = "answer", value = { discriminator = "list", items = collected_entries }, notes = {} }) end
+				if is_end_of_file(failure) then return finish({ discriminator = "answer", value = { discriminator = "list", items = collected_entries }, deviations = {} }) end
 				if failure then return finish(failure) end
 				local visible_entries = {}
 				--: is(visible_entries, List(Json))
-				for _, entry in ipairs(schema.items(batch) or {}) do
-					local name = (schema.fields(entry) or NO_VALUES).filename
+				for _, entry in ipairs(schema.items_from_json(batch) or {}) do
+					local name = (schema.fields_from_json(entry) or NO_VALUES).filename
 					if name ~= "." and name ~= ".." then visible_entries[#visible_entries + 1] = entry end
 				end
 				if on_partial_result then on_partial_result({ discriminator = "list", items = visible_entries }) else for _, entry in ipairs(visible_entries) do collected_entries[#collected_entries + 1] = entry end end
@@ -437,7 +437,7 @@ local function replace_by_rename(transfer)
 	if type(old_path) ~= "string" or type(new_path) ~= "string" then return end
 	if not session.has_extension(POSIX_RENAME_EXTENSION) then return transfer.finish({ discriminator = "refused", code = "OP_UNSUPPORTED", error_message = "the server can't replace a file in one step", value = JSON_NULL }) end
 	session.send_sftp_request("extended", { extended = POSIX_RENAME_EXTENSION, ["request-specific data"] = packets.encode_integer(#old_path, 4) .. old_path .. packets.encode_integer(#new_path, 4) .. new_path }, function(failure)
-		transfer.finish(failure or { discriminator = "answer", value = JSON_NULL, notes = {} })
+		transfer.finish(failure or { discriminator = "answer", value = JSON_NULL, deviations = {} })
 	end)
 end
 local COMPOSED_OPERATIONS = { get = download_file, put = upload_file, list = list_directory, ["rename-over"] = replace_by_rename }
@@ -466,12 +466,12 @@ function M.connect(event_loop, connector, sftp_description)
 				was_sent = true
 				local composed_operation = COMPOSED_OPERATIONS[name]
 				if composed_operation then return composed_operation({ session = session, arguments = arguments, hearing = handlers, finish = finish, has_ended = function() return has_ended end }) end
-				session.send_sftp_request(name, arguments, function(failure, value) finish(failure or { discriminator = "answer", value = value, notes = {} }) end)
+				session.send_sftp_request(name, arguments, function(failure, value) finish(failure or { discriminator = "answer", value = value, deviations = {} }) end)
 			end, function(error_message, retry_after_ms, outcome)
 				--: is(error_message, String)
 				--: is(retry_after_ms, Number)
 				--: is(outcome, Optional(services.CallOutcome))
-				finish(outcome or { discriminator = "not now", error_message = error_message, after_ms = retry_after_ms })
+				finish(outcome or { discriminator = "not now", error_message = error_message, retry_after_ms = retry_after_ms })
 			end)
 		end
 		return { cancel = function() finish({ discriminator = "stopped", was_sent = was_sent }) end }

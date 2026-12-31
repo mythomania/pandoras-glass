@@ -7,7 +7,7 @@ local remote_address = require("folders.remote_address")
 local folders = require("folders.folder")
 local json = require("web.json")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local services = require("net.service")
 local sftp = require("net.sftp")
 local sftp_folder = require("folders.sftp_folder")
@@ -149,7 +149,7 @@ function M.create_remote_folders(options)
 				event_loop.schedule(function()
 					if is_ended then return end
 					is_ended = true
-					call_listener.on_ended({ discriminator = "not now", error_message = error_message, after_ms = nil })
+					call_listener.on_ended({ discriminator = "not now", error_message = error_message, retry_after_ms = nil })
 				end, event_loop.now_ms())
 				return { cancel = function()
 					if is_ended then return end
@@ -162,11 +162,11 @@ function M.create_remote_folders(options)
 				login_connection = create_login_connection()
 				new_server.login_connection = login_connection
 			end
-			return login_connection.call(operation, arguments, { on_partial_result = call_listener.on_partial_result, progress = call_listener.progress, on_ended = function(outcome)
+			return login_connection.call(operation, arguments, { on_partial_result = call_listener.on_partial_result, on_progress = call_listener.on_progress, on_ended = function(outcome)
 				-- In both cases the server itself has answered.
 				local has_answered = outcome.discriminator == "answer" or outcome.discriminator == "refused"
 				if has_answered and not new_server.is_login_blocked then set_server_state(server_name, new_server, { discriminator = "there", error_message = "" }) end
-				if outcome.discriminator == "not now" and new_server.current_state.discriminator == "away" then return call_listener.on_ended({ discriminator = "not now", error_message = new_server.current_state.error_message, after_ms = nil }) end
+				if outcome.discriminator == "not now" and new_server.current_state.discriminator == "away" then return call_listener.on_ended({ discriminator = "not now", error_message = new_server.current_state.error_message, retry_after_ms = nil }) end
 				call_listener.on_ended(outcome)
 			end })
 		end } --: is(server_connection, services.Connection)
@@ -202,7 +202,7 @@ function M.create_remote_folders(options)
 		local server, connection = get_server(address)
 		-- Doesn't check the folder. Its operations fail with the reason, and work after reconnect.
 		if server.is_login_blocked then return results.deliver_later(event_loop, callback, results.success(get_folder(address, connection, address.path == "" and "." or address.path))) end
-		local is_finished, call = false, nil --: is(call, Optional(services.Call))
+		local is_finished, call = false, nil --: is(call, Optional(results.Operation))
 		local function finish(result)
 			--: is(result, results.Result(folders.Folder))
 			--: returns()
@@ -224,12 +224,12 @@ function M.create_remote_folders(options)
 		-- Resolves the path on the server, so that parent folders are known by their real names.
 		call = connection.call("realpath", { path = address.path == "" and "." or address.path }, { on_ended = function(outcome)
 			if is_finished then return end
-			local first_item = outcome.discriminator == "answer" and (schema.items(outcome.value) or {})[1] or nil
-			local path = (schema.fields(first_item) or NO_FIELDS).filename
+			local first_item = outcome.discriminator == "answer" and (schema.items_from_json(outcome.value) or {})[1] or nil
+			local path = (schema.fields_from_json(first_item) or NO_FIELDS).filename
 			if outcome.discriminator ~= "answer" or type(path) ~= "string" then return report_failure(outcome, address.path == "" and address.host or address.path) end
 			call = connection.call("stat", { path = path }, { on_ended = function(stat_outcome)
 				if is_finished then return end
-				local permissions = stat_outcome.discriminator == "answer" and (schema.fields(stat_outcome.value) or NO_FIELDS).permissions or nil
+				local permissions = stat_outcome.discriminator == "answer" and (schema.fields_from_json(stat_outcome.value) or NO_FIELDS).permissions or nil
 				if stat_outcome.discriminator ~= "answer" then return report_failure(stat_outcome, path) end
 				if type(permissions) == "number" and permissions % FILE_TYPE_LIMIT - permissions % PERMISSION_LIMIT ~= DIRECTORY_TYPE then return finish(results.failed("“" .. path .. "” on “" .. address.host .. "” isn't a folder.")) end
 				local address_text = remote_address.text_from_address(address)

@@ -133,7 +133,7 @@ return function(options)
 			end))
 		end
 		check_target(callback, function()
-			operation_sequence.set_current_operation(dav.put(connection, { href = href_from_path(temporary_path), content = content }, results_from_responses.expect(false, remove_temporary_file, function() check_target(remove_temporary_file, move_to_target) end)))
+			operation_sequence.set_current_operation(dav.put(connection, { href = href_from_path(temporary_path), content = content }, results_from_responses.create_response_callback(false, remove_temporary_file, function() check_target(remove_temporary_file, move_to_target) end)))
 		end)
 		return operation_sequence.operation
 	end
@@ -223,8 +223,8 @@ return function(options)
 			read = function(callback)
 				local error_message = files.problem_of_size(item.size_bytes)
 				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
-				return dav.get(connection, { href = href_from_path(path) }, results_from_responses.expect(false, callback, function(response)
-					--: is(response, dav.Get_gives)
+				return dav.get(connection, { href = href_from_path(path) }, results_from_responses.create_response_callback(false, callback, function(response)
+					--: is(response, dav.Get_result)
 					callback(results.success(response.content or ""))
 				end))
 			end,
@@ -235,8 +235,8 @@ return function(options)
 					local start_offset = range.from_byte
 					local byte_count = math.min(range.count_bytes, item.size_bytes - start_offset)
 					if byte_count <= 0 then return callback(results.success("")) end
-					operation_sequence.set_current_operation(dav.get(connection, { href = href_from_path(path), range = ("bytes=%.0f-%.0f"):format(start_offset, start_offset + byte_count - 1) }, results_from_responses.expect(false, callback, function(response)
-						--: is(response, dav.Get_gives)
+					operation_sequence.set_current_operation(dav.get(connection, { href = href_from_path(path), range = ("bytes=%.0f-%.0f"):format(start_offset, start_offset + byte_count - 1) }, results_from_responses.create_response_callback(false, callback, function(response)
+						--: is(response, dav.Get_result)
 						local content = response.content or ""
 						-- RFC 9110, section 14.2: A server may ignore `range` and return the whole content.
 						if #content == item.size_bytes then content = content:sub(start_offset + 1, start_offset + byte_count) end
@@ -298,7 +298,7 @@ return function(options)
 		--: is(listed_name, Optional(String))
 		--: is(callback, results.ResultCallback(List(folders.Entry)))
 		--: returns(Operation)
-		return dav.propfind(connection, { href = href_from_path(path), depth = "1", propfind = PROPERTIES }, results_from_responses.expect(false, callback, function(multistatus)
+		return dav.propfind(connection, { href = href_from_path(path), depth = "1", propfind = PROPERTIES }, results_from_responses.create_response_callback(false, callback, function(multistatus)
 			--: is(multistatus, dav.DAV_multistatus)
 			local entries = {}
 			--: is(entries, List(folders.Entry))

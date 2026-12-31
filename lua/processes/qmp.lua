@@ -8,7 +8,7 @@
 --   close()
 local json = require("web.json")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local streams = require("net.streams")
 
 --: local Fields = schema.Fields
@@ -45,16 +45,16 @@ return function(tools, reach)
 	local function take(line)
 		--: is(line, String)
 		--: returns()
-		local fields = schema.fields((json.parse(line)))
+		local fields = schema.fields_from_json((json.parse(line)))
 		if not fields then return lose("this isn't QMP") end
 		if fields.QMP then
 			local own = link
 			if own then own:send('{"execute":"qmp_capabilities","id":"begin"}\n') end
 			return
 		end
-		local event, id = schema.text(fields.event), schema.text(fields.id)
+		local event, id = schema.text_from_json(fields.event), schema.text_from_json(fields.id)
 		if event then
-			local data, hearing = schema.fields(fields.data) or {}, {}
+			local data, hearing = schema.fields_from_json(fields.data) or {}, {}
 			--: is(hearing, List(Following))
 			for _, one in pairs(following) do hearing[#hearing + 1] = one end
 			for _, one in ipairs(hearing) do one.heard(event, data) end
@@ -71,8 +71,8 @@ return function(tools, reach)
 		local one = waiting[id or ""]
 		if not id or not one then return end
 		waiting[id] = nil
-		local trouble = schema.fields(fields.error)
-		if trouble then one.answered(nil, schema.text(trouble.desc) or "it refuses") else one.answered(fields["return"], nil) end
+		local trouble = schema.fields_from_json(fields.error)
+		if trouble then one.answered(nil, schema.text_from_json(trouble.desc) or "it refuses") else one.answered(fields["return"], nil) end
 	end
 
 	local function open()

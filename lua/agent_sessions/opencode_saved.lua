@@ -12,7 +12,7 @@ local json = require("web.json")
 local known_ones = require("agent_sessions.known")
 local results = require("results")
 local rows = require("object_store.sqlite_database")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sessions = require("agent_sessions.session")
 
 --: local Running = results.Operation
@@ -22,7 +22,7 @@ local sessions = require("agent_sessions.session")
 -- columns: those of the table of sessions
 --: Tables = { sessions = String, columns = Map(String, Boolean) }
 
-local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
+local fields_of, items_of, text_of, number_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json, schema.number_from_json
 local NONE = {} --: is(NONE, Fields)
 local MESSAGES_AT_ONCE, SESSIONS_AT_ONCE = 50, 50
 local QUIET = { idle = true, ["agent-switched"] = true } --: is(QUIET, Map(String, Boolean))

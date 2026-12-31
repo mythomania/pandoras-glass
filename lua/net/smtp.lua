@@ -6,7 +6,7 @@ local abnf = require("net.abnf")
 local hash = require("web.hash")
 local json = require("web.json")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local services = require("net.service")
 local streams = require("net.streams")
 local tls = require("net.tls")
@@ -26,14 +26,14 @@ local M = {}
 local REPLY_TIMEOUT_MS, MESSAGE_REPLY_TIMEOUT_MS = 300000, 600000
 
 local ADDRESS_TYPE = { discriminator = "named", name = "Address" }
---: is(ADDRESS_TYPE, types.Type)
-local SERVICE_DESCRIPTION = { name = "SMTP", description = "", names = { Address = { discriminator = "text", format = "email" } }, gaps = {}, operations = { {
-	name = "send", about = "Hands a message over to be delivered.", effect = "each", is_in_parts = false, is_old = false,
-	takes = { discriminator = "record", additional_fields_type = nil, fields = {
+--: is(ADDRESS_TYPE, types.DataType)
+local SERVICE_DESCRIPTION = { name = "SMTP", description = "", named_types = { Address = { discriminator = "text", format = "email" } }, gaps = {}, operations = { {
+	name = "send", documentation = "Hands a message over to be delivered.", effect = "non_idempotent", has_partial_results = false, is_deprecated = false,
+	argument_data_type = { discriminator = "record", additional_fields_type = nil, fields = {
 		{ name = "from", data_type = ADDRESS_TYPE, is_required = false, description = "where it goes back to if it can't be delivered" },
 		{ name = "to", data_type = { discriminator = "list", element_type = ADDRESS_TYPE, min_items = 1 }, is_required = true },
 		{ name = "message", data_type = { discriminator = "bytes" }, is_required = true, description = "as RFC 5322 has it, with its header" } } },
-	gives = { discriminator = "record", additional_fields_type = nil, fields = {
+	result_data_type = { discriminator = "record", additional_fields_type = nil, fields = {
 		{ name = "said", data_type = { discriminator = "text" }, is_required = true },
 		{ name = "not_for", data_type = { discriminator = "record", fields = {}, additional_fields_type = { discriminator = "text" } }, is_required = true, description = "to whom it won't go, and why" } } },
 } } }
@@ -42,21 +42,21 @@ local SERVICE_DESCRIPTION = { name = "SMTP", description = "", names = { Address
 -- text: data/net/smtp.abnf followed by data/net/smtp.added.abnf.
 function M.create_grammar(text)
 	--: is(text, String)
-	--: returns(abnf.Speaker)
-	return abnf.speaker((abnf.read(text)), { values = {}, whole = {} })
+	--: returns(abnf.AbnfCodec)
+	return abnf.create_codec((abnf.parse_grammar(text)), { rule_codecs = {}, text_rules = {} })
 end
 
 --: SmtpReply = { code = Number, lines = List(String) }
 local function send_message(event_loop, connector, grammar, options, sender, recipients, message, handlers)
 	--: is(event_loop, results.EventLoop)
 	--: is(connector, streams.Connector)
-	--: is(grammar, abnf.Speaker)
+	--: is(grammar, abnf.AbnfCodec)
 	--: is(options, SmtpOptions)
 	--: is(sender, String)
 	--: is(recipients, List(String))
 	--: is(message, String)
-	--: is(handlers, services.Hearing)
-	--: returns(services.Call)
+	--: is(handlers, services.CallHandlers)
+	--: returns(results.Operation)
 	local link, received, reply_lines, has_ended = nil, "", {}, false
 	--: is(link, Optional(streams.Link)); is(reply_lines, List(String))
 	local was_sent, on_reply = false, nil
@@ -79,7 +79,7 @@ local function send_message(event_loop, connector, grammar, options, sender, rec
 	local function fail(error_message)
 		--: is(error_message, String)
 		--: returns()
-		if was_sent then finish({ discriminator = "unclear", error_message = error_message }) else finish({ discriminator = "not now", error_message = error_message, after_ms = nil }) end
+		if was_sent then finish({ discriminator = "unclear", error_message = error_message }) else finish({ discriminator = "not now", error_message = error_message, retry_after_ms = nil }) end
 	end
 	function on_timeout() fail("the server doesn't respond") end
 	local function send_command(command_text, callback)
@@ -96,7 +96,7 @@ local function send_message(event_loop, connector, grammar, options, sender, rec
 		--: is(reply, SmtpReply)
 		--: returns()
 		local error_message = table.concat(reply.lines, " ")
-		if reply.code < 500 then finish({ discriminator = "not now", error_message = error_message, after_ms = nil })
+		if reply.code < 500 then finish({ discriminator = "not now", error_message = error_message, retry_after_ms = nil })
 		else finish({ discriminator = "refused", code = ("%d"):format(reply.code), error_message = error_message, value = { discriminator = "null" } }) end
 	end
 	local function is_positive(reply)
@@ -109,7 +109,7 @@ local function send_message(event_loop, connector, grammar, options, sender, rec
 		--: is(keyword, String)
 		--: is(value, Json)
 		--: returns(Optional(String))
-		return (grammar.write(rule_name, { discriminator = "object", fields = { [keyword] = value } }))
+		return (grammar.format_rule_value(rule_name, { discriminator = "object", fields = { [keyword] = value } }))
 	end
 
 	local refused_recipients = {}
@@ -133,7 +133,7 @@ local function send_message(event_loop, connector, grammar, options, sender, rec
 					if text:sub(-2) ~= "\r\n" then text = text .. "\r\n" end
 					send_command(text .. ".\r\n", function(result)
 						if not is_positive(result) then return finish_with_refusal(result) end
-						finish({ discriminator = "answer", value = { discriminator = "object", fields = { said = table.concat(result.lines, " "), not_for = { discriminator = "object", fields = refused_recipients } } }, notes = {} })
+						finish({ discriminator = "answer", value = { discriminator = "object", fields = { said = table.concat(result.lines, " "), not_for = { discriminator = "object", fields = refused_recipients } } }, deviations = {} })
 					end)
 				end)
 			end
@@ -202,7 +202,7 @@ local function send_message(event_loop, connector, grammar, options, sender, rec
 				if not code then
 					local error_message = "no reply: " .. line:sub(1, 80)
 					-- Before the message was sent, no server can have accepted it, so trying again is safe.
-					return finish(was_sent and { discriminator = "broken", error_message = error_message } or { discriminator = "not now", error_message = error_message, after_ms = nil })
+					return finish(was_sent and { discriminator = "broken", error_message = error_message } or { discriminator = "not now", error_message = error_message, retry_after_ms = nil })
 				end
 				reply_lines[#reply_lines + 1] = text or ""
 				if mark ~= "-" then
@@ -227,13 +227,13 @@ end
 function M.connect(event_loop, connector, grammar, options)
 	--: is(event_loop, results.EventLoop)
 	--: is(connector, streams.Connector)
-	--: is(grammar, abnf.Speaker)
+	--: is(grammar, abnf.AbnfCodec)
 	--: is(options, SmtpOptions)
 	--: returns(services.Connection)
 	return { service_description = SERVICE_DESCRIPTION, call = function(name, arguments, handlers)
 		--: is(name, String)
 		--: is(arguments, services.Arguments)
-		--: is(handlers, services.Hearing)
+		--: is(handlers, services.CallHandlers)
 		local problems = services.check_arguments(SERVICE_DESCRIPTION, name, arguments)
 		if problems then
 			local has_ended = false
@@ -247,7 +247,7 @@ function M.connect(event_loop, connector, grammar, options)
 		end
 		local recipients, sender, message, list = {}, arguments.from, arguments.message, arguments.to
 		--: is(recipients, List(String))
-		for _, recipient in ipairs(schema.items(list) or {}) do if type(recipient) == "string" then recipients[#recipients + 1] = recipient end end
+		for _, recipient in ipairs(schema.items_from_json(list) or {}) do if type(recipient) == "string" then recipients[#recipients + 1] = recipient end end
 		return send_message(event_loop, connector, grammar, options, type(sender) == "string" and sender or "", recipients, type(message) == "string" and message or "", handlers)
 	end }
 end
