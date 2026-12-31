@@ -131,8 +131,6 @@ SQLite was chosen for its reliability after power failures, changes without a sy
 
 `libsqlite.so` is SQLite 3.55.0 as it is, and `lua/object_store/sqlite_database.lua` calls its public functions through the layer for C (docs/c.md). `lua/built_from_source/native.lua <out> <target> sqlite` builds it. For another version: change `data/built_from_source/sources.txt`, copy its `sqlite3.h` to `data/c/sqlite/`, look at each claim in `data/c/claims/sqlite/` again, as most were read in the code, build, and run `lua/bind/from_headers/write_bindings.lua`.
 
-Stores of versions 2 to 4 have a table with a tokenizer of ours, `pairs`, which no longer exists. The upgrade from 4 drops that table, and SQLite can do that without the tokenizer.
-
 - **Only one thread may use it** (`SQLITE_THREADSAFE=0`).
 - Files are readable only by the user (0600). Extensions can't be loaded, and statements can't write to SQLite's own tables.
 - Use `VACUUM INTO` for copies. Copying the open file can produce a damaged copy, and opening and closing it with other functions drops SQLite's locks on Linux ([How to corrupt a database](https://www.sqlite.org/howtocorrupt.html)).
@@ -148,7 +146,8 @@ Stores of versions 2 to 4 have a table with a tokenizer of ours, `pairs`, which 
 - Long values keep reverse differences, and a full copy at least every 1,000 versions.
 - The helper process writes the WAL back into the file about once a second. From 64 MB on, the program helps, and from 256 MB on, changes wait for it, so that the log can't fill the disk.
 - A list holds 4 bytes per thing, so any position is available at once.
-- Older formats are converted when opened; the current version is 6. Older programs can't open a converted store. Undo steps from before format 4 can't be redone, and are reported as "changed".
+- The format has version 6. A store with another version, older or newer, isn't opened, and nothing in it is changed.
+- Stores that were converted from version 5 have the thing 0 in the table `uses`, for every content that they had then. Nobody recorded which things referred to those contents, so erasing never removes them.
 
 ## Performance
 

@@ -775,15 +775,38 @@ function T.what_is_no_text_is_refused_wherever_it_comes_in()
 	end)
 end
 
-function T.a_newer_store_is_left_alone()
-	with_file(function(path)
-		open(path).close()
-		local database = assert(require("object_store.sqlite_database").open_database(support.sqlite, path))
-		database:execute("pragma user_version = 99")
-		database:close()
-		local keeper, why = stores.open(options(path))
-		eq(keeper, nil) assert(why:find("newer", 1, true), why)
-	end)
+function T.a_store_of_another_version_is_refused_and_not_changed()
+	local rows = require("object_store.sqlite_database")
+	for version, said in pairs({ [1] = "older", [2] = "older", [5] = "older", [7] = "newer", [99] = "newer" }) do
+		with_file(function(path)
+			-- The version and the last change are only in the write-ahead log, as after `kill -9`: these are copies of the files of an open store.
+			local keeper = open(path)
+			local store = keeper.user_store
+			store.change({ "one" }, function() store.create_object().set("title", "One") end)
+			local database = assert(rows.open_database(support.sqlite, path))
+			database:execute("pragma user_version = " .. version)
+			local copy, before = path .. " copy", {}
+			for _, ending in ipairs({ "", "-wal" }) do
+				before[ending] = assert(support.files.read_file(path .. ending))
+				assert(support.files.replace_file(copy .. ending, before[ending]))
+			end
+			database:close()
+			keeper.close()
+			-- A copy without a log has another journal mode, which opening it for writing would change.
+			local other = assert(rows.open_database(support.sqlite, path))
+			other:execute("pragma journal_mode = delete")
+			other:close()
+			local without_log = assert(support.files.read_file(path))
+			for _ = 1, 2 do
+				for _, at in ipairs({ copy, path }) do
+					local opened_store, why = stores.open(options(at))
+					eq(opened_store, nil) assert(why:find("made by an? " .. said .. " version") and why:find("its format is " .. version, 1, true), why)
+				end
+			end
+			for ending, bytes in pairs(before) do assert(support.files.read_file(copy .. ending) == bytes, version .. ": the copy's file " .. ending .. " was changed") end
+			assert(support.files.read_file(path) == without_log, version .. ": the file without a log was changed")
+		end)
+	end
 end
 
 return T

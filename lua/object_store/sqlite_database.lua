@@ -40,12 +40,13 @@ local function get_error_message(self)
 	return self.library.sqlite3_errmsg(self.db) or ""
 end
 
-local function open(library, path, can_create, initial_sql, busy_timeout_ms)
+-- open_flags: SQLITE_OPEN_READONLY, or SQLITE_OPEN_READWRITE with or without SQLITE_OPEN_CREATE.
+local function open(library, path, open_flags, initial_sql, busy_timeout_ms)
 	--: is(library, c_sqlite.Library)
-	--: is(path, String); is(can_create, Boolean); is(initial_sql, String)
+	--: is(path, String); is(open_flags, Number); is(initial_sql, String)
 	--: is(busy_timeout_ms, Number)
 	--: returns(Optional(Database), Optional(String))
-	local _, db = library.sqlite3_open_v2(path, library.SQLITE_OPEN_READWRITE + (can_create and library.SQLITE_OPEN_CREATE or 0) + library.SQLITE_OPEN_EXRESCODE)
+	local _, db = library.sqlite3_open_v2(path, open_flags + library.SQLITE_OPEN_EXRESCODE)
 	if not db then return nil, "cannot open " .. path end
 	-- Prevents SQL from corrupting the file deliberately, such as with writable_schema.
 	library.sqlite3_db_config_SQLITE_DBCONFIG_DEFENSIVE(db, 1)
@@ -68,7 +69,7 @@ function M.open_database_read_only(library, path)
 	--: is(library, c_sqlite.Library)
 	--: is(path, String)
 	--: returns(Optional(Database), Optional(String))
-	return open(library, path, false, "pragma query_only = 1; select count(*) from sqlite_master", BUSY_TIMEOUT_MS)
+	return open(library, path, library.SQLITE_OPEN_READWRITE, "pragma query_only = 1; select count(*) from sqlite_master", BUSY_TIMEOUT_MS)
 end
 
 -- Opens a database, and creates the file, but not its directory, if it doesn't exist. Returns nil and an error message if that fails.
@@ -78,7 +79,28 @@ function M.open_database(library, path)
 	--: is(path, String)
 	--: returns(Optional(Database), Optional(String))
 	-- With a write-ahead log, a small transaction doesn't wait for the disk, and a power failure never leaves part of one.
-	return open(library, path, true, "pragma journal_mode = wal", OPENING_BUSY_TIMEOUT_MS)
+	return open(library, path, library.SQLITE_OPEN_READWRITE + library.SQLITE_OPEN_CREATE, "pragma journal_mode = wal", OPENING_BUSY_TIMEOUT_MS)
+end
+
+-- Returns the user_version of a database, or nil if the file can't be opened, such as when it doesn't exist. Returns nil and an error
+-- message if it can't be read. Changes neither the file nor its write-ahead log: SQLite moves the log into the file when the last
+-- connection is closed, but not from a connection that can only read.
+function M.read_user_version(library, path)
+	--: is(library, c_sqlite.Library)
+	--: is(path, String)
+	--: returns(Optional(Number), Optional(String))
+	local database = open(library, path, library.SQLITE_OPEN_READONLY, "", OPENING_BUSY_TIMEOUT_MS)
+	if not database then return nil, nil end
+	local opened_database, version = database, 0
+	local is_read, read_error = pcall(function()
+		opened_database:set_busy_timeout_ms(OPENING_BUSY_TIMEOUT_MS)
+		local version_statement = opened_database:prepare("pragma user_version")
+		version_statement:read_first_row({})
+		version = version_statement:get_number(1) or 0
+	end)
+	opened_database:close()
+	if not is_read then return nil, "cannot open " .. path .. ": " .. read_error end
+	return version, nil
 end
 
 -- Executes one or more statements without parameters and ignores their rows.

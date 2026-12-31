@@ -70,26 +70,8 @@ local M = {}
 -- finish_change(): Returns whether the change was stored, or throws its error.
 --: PausableChange = { resume = Function({}, { Boolean }), suspend = Function({}, {}), suspend_at_ms = Number, written_value_count = Number, expected_value_count = Optional(Number), connection_state = Optional(ConnectionState), finish_change = Function({}, { Boolean }) }
 
+-- The user_version of the file. A store with another version isn't opened.
 local VERSION = 6
--- uses: The objects that have ever referred to a content. dropped: Erased contents whose files may still exist, and when they were erased.
-local ERASING_TABLES_SQL = [=[
-create table uses (hash blob, thing, primary key (hash, thing)) without rowid;
-create index used on uses (thing);
-create table dropped (hash blob primary key, time integer not null) without rowid;
-]=]
--- The SQL that converts a store to the next version. Versions before 2 can't be converted.
--- 3: Which change undid which wasn't recorded, so changes that were undone before can't be redone.
-local UPGRADES = {
-	[2] = "create table contents (hash blob primary key, size integer not null) without rowid",
-	[3] = [[alter table changes add column undoes integer not null default 0;
-alter table changes add column undone_by integer not null default 0;
-update changes set undone = 2 where undone = 1]],
-	[4] = "drop table words; drop table pieces; insert or replace into unread select n, 0 from things;" .. property_index.TABLES_SQL,
-	-- Finding the objects that refer to the existing contents would take reading everything. Object 0 stands for them, so they are kept.
-	[5] = "alter table store add column has_erased integer not null default 0;" .. ERASING_TABLES_SQL .. "insert into uses select hash, 0 from contents",
-}
---: is(UPGRADES, Map(Number, String))
-
 -- sorted: The objects of each type by title, and by each other field that a list was requested by (see orders). Without deleted objects.
 -- orders.is_made: 0 while the objects are still being sorted by that field. They are processed in the order of their titles, and `value`
 --   and `thing` are the position of the last one.
@@ -97,6 +79,10 @@ update changes set undone = 2 where undone = 1]],
 -- unread: Objects whose entry in the property index is outdated. `done` is no longer used.
 -- changes.n: The order in which changes arrived in this store. place and number: Identify a change in every copy of the store.
 -- contents: All contents that a change has ever referred to. object_store.content_files has the files.
+-- uses: The objects that have ever referred to a content. Stores that were upgraded from version 5 also have object 0 here, for every
+--   content that they had then, because it wasn't known which objects referred to it. No object has that number, so erasing never removes
+--   these contents.
+-- dropped: Erased contents whose files may still exist, and when they were erased.
 -- store.has_erased: The write-ahead log can still contain erased data.
 -- changes.undone: 1 if undone by the change undone_by, 2 if it can't be undone or redone. undoes: The change that this one undoes.
 local TABLES_SQL = [[
@@ -115,7 +101,10 @@ create table links (field, target, thing, primary key (field, target, thing)) wi
 create table orders (kind, field, is_made integer not null, value, thing, primary key (kind, field)) without rowid;
 create table unread (thing integer primary key, done integer not null);
 create table contents (hash blob primary key, size integer not null) without rowid;
-]] .. ERASING_TABLES_SQL .. property_index.TABLES_SQL
+create table uses (hash blob, thing, primary key (hash, thing)) without rowid;
+create index used on uses (thing);
+create table dropped (hash blob primary key, time integer not null) without rowid;
+]] .. property_index.TABLES_SQL
 
 local SQL = {
 	last = "select last from store",
@@ -256,6 +245,15 @@ end
 function M.open_store_database(options)
 	--: is(options, StoreDatabaseOptions)
 	--: returns(Optional(StoreDatabase), Optional(String))
+	local function describe_other_version(version)
+		--: is(version, Number)
+		--: returns(String)
+		return "cannot open " .. options.path .. ": made by " .. (version < VERSION and "an older" or "a newer") .. " version of the app (its format is " .. version .. ", this version reads " .. VERSION .. ")"
+	end
+	-- Opening the file for writing would already change it.
+	local existing_version, read_error = sqlite_database.read_user_version(options.library, options.path)
+	if read_error then return nil, read_error end
+	if existing_version and existing_version ~= 0 and existing_version ~= VERSION then return nil, describe_other_version(existing_version) end
 	local database, error_message = sqlite_database.open_database(options.library, options.path)
 	if not database then return nil, error_message end
 	local opened_database, version = database, 0
@@ -281,19 +279,6 @@ function M.open_store_database(options)
 			end)
 			if not is_done then error("another process is writing", 0) end
 		end
-		while version < VERSION do
-			local is_done = opened_database:run_transaction(function()
-				version_statement:read_first_row({})
-				version = version_statement:get_number(1) or 0
-				local upgrade = UPGRADES[version]
-				if version >= VERSION then return end
-				if not upgrade then error("made by an older version", 0) end
-				opened_database:execute(upgrade)
-				version = version + 1
-				opened_database:execute("pragma user_version = " .. version)
-			end)
-			if not is_done then error("another process is writing", 0) end
-		end
 		opened_database:set_busy_timeout_ms(BUSY_TIMEOUT_MS)
 	end)
 	if not is_opened then
@@ -301,7 +286,7 @@ function M.open_store_database(options)
 		return nil, "cannot open " .. options.path .. ": " .. opening_error
 	elseif version ~= VERSION then
 		opened_database:close()
-		return nil, "cannot open " .. options.path .. ": made by a newer version"
+		return nil, describe_other_version(version)
 	end
 	local cached_records, unflushed_records, previous_list_rows, id_by_object_number, object_number_by_id, name_number_by_text, name_by_number, sort_fields_by_type, prepared_statements, unsorted_orders, requested_orders = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
 	local last_change_by_object, set_items_by_object, is_field_written, origin_by_change = {}, {}, {}, {}

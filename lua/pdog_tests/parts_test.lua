@@ -234,21 +234,6 @@ function T.what_nothing_names_goes_after_a_day_and_what_was_ever_named_stays()
 	end)
 end
 
--- The file was made by the store of commit 2d3707b4, the first with this version: one thing with a title.
-function T.a_store_of_version_2_is_taken_over()
-	local directory = support.directory()
-	directory.write("things", support.read(support.root .. "/data/tests/store/of_version_2"))
-	local keeper = open(directory.path)
-	eq(keeper.user_store.get_named_object("one").text("title"), "Of before")
-	local content = assert(bring(keeper, keeper.user_store, "bytes"))
-	keeper.user_store.change({ "x" }, function() keeper.user_store.get_named_object("one").set_content("image", content) end)
-	keeper.close()
-	keeper = open(directory.path)
-	eq(whole(keeper.user_store.get_named_object("one").content("image")), "bytes")
-	keeper.close()
-	directory.remove()
-end
-
 -- A manga page ---------------------------------------------------------------------------------------------------------------
 
 function T.another_scan_is_noticed()

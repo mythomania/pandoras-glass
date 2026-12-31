@@ -114,7 +114,7 @@ return function(options)
 			if delay_ms then options.schedule(process_pending_work, options.now_ms() + delay_ms) end
 		end
 		local function schedule_processing() if not is_closed then options.schedule(process_pending_work, options.now_ms()) end end
-		-- Creates or upgrades the store before the worker process opens it.
+		-- Creates the store before the worker process opens it.
 		local temporary_manager, open_error = object_store.open({ library = options.library, memory = options.memory, path = path, random_bytes = options.random_bytes, now_unix_seconds = options.now_unix_seconds,
 			now_ms = options.now_ms, log = options.log })
 		if not temporary_manager then return nil, open_error end
