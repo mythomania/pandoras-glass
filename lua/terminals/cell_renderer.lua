@@ -11,7 +11,7 @@
 -- is seen the wrong way around, as it doesn't say so.
 local bidi = require("unicode.bidi")
 local bit = require("bit")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local layouts = require("text.layout")
 local rows = require("terminals.cell_rows")
 local terminal = require("terminals.terminal")

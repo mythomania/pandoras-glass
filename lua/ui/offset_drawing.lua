@@ -1,7 +1,7 @@
 -- Draws the contents of a display list into another one at an offset. Boxes are still aligned to whole pixels.
 --
 --   shifted(into, list, x, y). Nothing can be added to `list` afterwards.
-local display = require("draw.list")
+local display = require("draw.display_list")
 
 return function(into, list, x, y)
 	--: is(into, display.DisplayList)

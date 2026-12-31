@@ -1,9 +1,9 @@
 -- Glyph outlines to anti-aliased coverage: the exact area each pixel
--- covers (draw.area), after vertical hinting for text. Outlines come
+-- covers (draw.outline_area), after vertical hinting for text. Outlines come
 -- from text.harfbuzz's Font:outline, glyf, CFF and CFF2 alike.
 --
 --   outline(memory) -> { coverage, mask }; memory: bind.memory
-local area = require("draw.area")
+local area = require("draw.outline_area")
 local fonts = require("text.fonts")
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
@@ -310,7 +310,7 @@ return function(memory)
 	local measured = weak_map()
 	--: is(measured, Map(fonts.Face, Blues))
 
-	-- draw.area's, for whoever is handed this.
+	-- draw.outline_area's, for whoever is handed this.
 	function M.coverage(contours, w, h, by)
 		--: is(contours, List(Contour)); is(w, Number); is(h, Number); is(by, Affine)
 		--: returns(Floats)

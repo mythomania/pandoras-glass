@@ -1,17 +1,17 @@
--- The interface that draw.list draws with. draw.cpu_painter implements it for surfaces in memory, and draw.gpu_painter for the graphics
--- card. Both get the same calls in device pixels, so that positions are only calculated in draw.list and draw.shape.
+-- The interface that draw.display_list draws with. draw.cpu_painter implements it for surfaces in memory, and draw.gpu_painter for the graphics
+-- card. Both get the same calls in device pixels, so that positions are only calculated in draw.display_list and draw.shape.
 local blends = require("draw.blend")
-local distortion = require("draw.distortion")
-local filter = require("draw.filter")
-local glyph_rasterizer = require("text.glyph_rasterizer")
-local gradients_and_images = require("draw.gradients_and_images")
+local distortions = require("draw.distortion")
+local filters = require("draw.filter")
+local glyph_rasterizers = require("text.glyph_rasterizer")
+local paints = require("draw.paint")
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
-local movable_group = require("draw.movable_group")
-local shape_coverage = require("draw.shape_coverage")
+local movable_groups = require("draw.movable_group")
+local shape_coverages = require("draw.shape_coverage")
 
 --: local Affine = harfbuzz.Affine
---: local Coverage = shape_coverage.Coverage
+--: local Coverage = shape_coverages.Coverage
 -- For aligning boxes to whole pixels: the origin in logical pixels, and the number of device pixels per logical pixel.
 --: PixelAlignment = { origin_x = Number, origin_y = Number, scale = Number }
 -- to_device: from the content's coordinates to device pixels. pixel_alignment: nil if boxes aren't aligned to whole pixels.
@@ -48,21 +48,21 @@ local shape_coverage = require("draw.shape_coverage")
 --   content at another placement, cache the result, and show it transformed. to_device: where it's now. placement_at_rest: nil while
 --   it's moving. x0, y0, x1, y1: its bounds, in its own coordinates.
 --: Painter = {
---:   x0 = Number, y0 = Number, x1 = Number, y1 = Number, width = Number, coverage_factory = shape_coverage.CoverageFactory,
+--:   x0 = Number, y0 = Number, x1 = Number, y1 = Number, width = Number, coverage_factory = shape_coverages.CoverageFactory,
 --:   is_slow_at_distortion = Boolean, is_content_moving = Boolean, is_content_resizing_or_rotating = Boolean,
 --:   clip = Method({ Number, Number, Number, Number }, {}),
 --:   fill = Method({ Number, Number, Number, Number, Number }, {}),
 --:   round_rect = Method({ Number, Number, Number, Number, Number, Optional(Number), Number, Optional(Number) }, {}),
 --:   stroke = Method({ List(Number), Number, Number }, {}),
---:   mask = Method({ glyph_rasterizer.Image, Number, Number, Number }, {}),
+--:   mask = Method({ glyph_rasterizers.Image, Number, Number, Number }, {}),
 --:   image = Method({ memories.UInt32s, Number, Number, Number, Number, Optional(Boolean) }, {}),
 --:   fill_coverage_with_color = Method({ Coverage, Number }, {}),
---:   fill_coverage_with_paint = Method({ Coverage, gradients_and_images.Paint, Affine }, {}),
+--:   fill_coverage_with_paint = Method({ Coverage, paints.Paint, Affine }, {}),
 --:   draw_composited_group = Method({ CompositingOptions, Function({ Painter }, {}) }, {}),
---:   draw_distorted_group = Method({ distortion.Distortion, Boolean, Function({ Painter, distortion.DistortionLevel }, {}) }, {}),
---:   draw_filtered_group = Method({ filter.FilterPlan, Number, Number, Number, Number, Function({ Painter }, {}) }, {}),
+--:   draw_distorted_group = Method({ distortions.Distortion, Boolean, Function({ Painter, distortions.DistortionLevel }, {}) }, {}),
+--:   draw_filtered_group = Method({ filters.FilterPlan, Number, Number, Number, Number, Function({ Painter }, {}) }, {}),
 --:   draw_movable_group = Method({
---:     movable_group.MovableTransform, ContentIdentity, Affine, Optional(ContentPlacement), Number, Number, Number, Number, DrawContent,
+--:     movable_groups.MovableTransform, ContentIdentity, Affine, Optional(ContentPlacement), Number, Number, Number, Number, DrawContent,
 --:   }, {}),
 --: }
 

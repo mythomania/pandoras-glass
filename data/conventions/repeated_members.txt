@@ -800,23 +800,23 @@ lua/draw/filter.lua FilterImageArea: x y width height
 lua/draw/filter.lua FilterPass: samples source_pixels_per_pixel
 lua/draw/filter.lua FilterPlan: passes color
 lua/draw/glyph_hit_test.lua DrawnCharacter: face fonts language
-lua/draw/list.lua RecordableTextLayout: size lines ink
-lua/draw/list.lua WithFontSize: size
-lua/draw/list.lua LogicalRect: x y width height
-lua/draw/list.lua TextColorOverride: color
-lua/draw/list.lua FillOperation: discriminator x y width height color
-lua/draw/list.lua RoundedRectangleOperation: discriminator x y width height corner_radius
-lua/draw/list.lua StrokeOperation: discriminator points line_width color
-lua/draw/list.lua TextOperation: discriminator layout x y color color_override halo
-lua/draw/list.lua Halo: color width_em
-lua/draw/list.lua TextLineOperation: discriminator size line x y color color_override colors halo
-lua/draw/list.lua ImageOperation: discriminator image x y is_opaque
-lua/draw/list.lua ShapeOperation: discriminator shape paint
-lua/draw/list.lua GroupOperation: discriminator contents blends_with_backdrop translation_x translation_y transform movable opacity blend_mode clip_shape content_identity
-lua/draw/list.lua DistortedGroupOperation: discriminator contents is_moving
-lua/draw/list.lua FilteredGroupOperation: discriminator contents filter
-lua/draw/list.lua DisplayListContent: x0 y0 x1 y1 is_closed identity operations
-lua/draw/list.lua GroupOptions: transform movable opacity blend_mode clip_shape translation_x translation_y
+lua/draw/display_list.lua RecordableTextLayout: size lines ink
+lua/draw/display_list.lua WithFontSize: size
+lua/draw/display_list.lua LogicalRect: x y width height
+lua/draw/display_list.lua TextColorOverride: color
+lua/draw/display_list.lua FillOperation: discriminator x y width height color
+lua/draw/display_list.lua RoundedRectangleOperation: discriminator x y width height corner_radius
+lua/draw/display_list.lua StrokeOperation: discriminator points line_width color
+lua/draw/display_list.lua TextOperation: discriminator layout x y color color_override halo
+lua/draw/display_list.lua Halo: color width_em
+lua/draw/display_list.lua TextLineOperation: discriminator size line x y color color_override colors halo
+lua/draw/display_list.lua ImageOperation: discriminator image x y is_opaque
+lua/draw/display_list.lua ShapeOperation: discriminator shape paint
+lua/draw/display_list.lua GroupOperation: discriminator contents blends_with_backdrop translation_x translation_y transform movable opacity blend_mode clip_shape content_identity
+lua/draw/display_list.lua DistortedGroupOperation: discriminator contents is_moving
+lua/draw/display_list.lua FilteredGroupOperation: discriminator contents filter
+lua/draw/display_list.lua DisplayListContent: x0 y0 x1 y1 is_closed identity operations
+lua/draw/display_list.lua GroupOptions: transform movable opacity blend_mode clip_shape translation_x translation_y
 lua/draw/gpu_painter.lua AtlasPage: id width height bottom
 lua/draw/gpu_painter.lua AtlasShelf: y height
 lua/draw/gpu_painter.lua AtlasPlacement: page x y width height
@@ -826,29 +826,29 @@ lua/draw/gpu_painter.lua ScenePiece: id
 lua/draw/gpu_painter.lua RecordedScene: pieces content_identity placement x0 y0 x1 y1 is_moving epoch last_used_order
 lua/draw/gpu_painter.lua PendingScene: content_identity placement x0 y0 x1 y1 top last_used_order
 lua/draw/gpu_painter.lua ShaderRecord: kind offset
-lua/draw/gradients_and_images.lua LinearGradient: discriminator x0 y0 x1 y1 color_stops is_repeating
-lua/draw/gradients_and_images.lua RadialGradient: discriminator x y color_stops is_repeating
-lua/draw/gradients_and_images.lua ConicGradient: discriminator x y angle color_stops
-lua/draw/gradients_and_images.lua ImagePaint: discriminator image x y width height scaling is_tiled
-lua/draw/gradients_and_images.lua VideoFramePaint: discriminator planes x y width height scaling
-lua/draw/gradients_and_images.lua PaintRows: is_opaque write_row
-lua/draw/gradients_and_images.lua LinearGradientPlan: discriminator color_table step_x step_y is_repeating
-lua/draw/gradients_and_images.lua RadialGradientPlan: discriminator color_table from_device is_repeating
-lua/draw/gradients_and_images.lua ConicGradientPlan: discriminator color_table from_device angle
-lua/draw/gradients_and_images.lua ImagePlan: discriminator from_device image is_tiled
-lua/draw/gradients_and_images.lua GradientColorTable: colors start
-lua/draw/gradients_and_images.lua UnscaledImagePlan: discriminator image x y
+lua/draw/paint.lua LinearGradient: discriminator x0 y0 x1 y1 color_stops is_repeating
+lua/draw/paint.lua RadialGradient: discriminator x y color_stops is_repeating
+lua/draw/paint.lua ConicGradient: discriminator x y angle color_stops
+lua/draw/paint.lua ImagePaint: discriminator image x y width height scaling is_tiled
+lua/draw/paint.lua VideoFramePaint: discriminator planes x y width height scaling
+lua/draw/paint.lua PaintRows: is_opaque write_row
+lua/draw/paint.lua LinearGradientPlan: discriminator color_table step_x step_y is_repeating
+lua/draw/paint.lua RadialGradientPlan: discriminator color_table from_device is_repeating
+lua/draw/paint.lua ConicGradientPlan: discriminator color_table from_device angle
+lua/draw/paint.lua ImagePlan: discriminator from_device image is_tiled
+lua/draw/paint.lua GradientColorTable: colors start
+lua/draw/paint.lua UnscaledImagePlan: discriminator image x y
 lua/draw/painter.lua PixelAlignment: scale
 lua/draw/painter.lua ContentIdentity: discriminator
 lua/draw/painter.lua CompositingOptions: opacity blend_mode is_isolated blends_with_backdrop
 lua/draw/painter.lua Painter: x0 y0 x1 y1 width coverage_factory is_content_moving is_content_resizing_or_rotating clip fill stroke mask image
-lua/draw/planes.lua VideoFrameFormat: width height
-lua/draw/planes.lua PlaneLayout: size_bytes
-lua/draw/png.lua ColorType: channels
-lua/draw/png.lua InterlacePass: width height layout
-lua/draw/png.lua ImageHeader: width height bit_depth color_type passes
-lua/draw/png.lua SampleFormat: color_type bit_depth palette
-lua/draw/png.lua PngDecoder: decode
+lua/draw/video_frame_planes.lua VideoFrameFormat: width height
+lua/draw/video_frame_planes.lua PlaneLayout: size_bytes
+lua/draw/png_decoder.lua ColorType: channels
+lua/draw/png_decoder.lua InterlacePass: width height layout
+lua/draw/png_decoder.lua ImageHeader: width height bit_depth color_type passes
+lua/draw/png_decoder.lua SampleFormat: color_type bit_depth palette
+lua/draw/png_decoder.lua PngDecoder: decode
 lua/draw/raster.lua Surface: x0 y0 x1 y1 coverage_factory painter deferred_render_tasks
 lua/draw/raster.lua Segment: top bottom
 lua/draw/resampled_image.lua TileImage: tile image

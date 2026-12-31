@@ -34,7 +34,7 @@
 --       { width, height } that it gets, or nil for its own
 --     picture_after(picture, done, size), picture_before(...): the one next to it. Without
 --       a frame and a reason, there is none
---     Whoever draws with draw.planes passes true after size, to picture, picture_after, picture_before and key_picture: then most frames come as
+--     Whoever draws with draw.video_frame_planes passes true after size, to picture, picture_after, picture_before and key_picture: then most frames come as
 --       the decoder returned them, in the video's resolution
 --     key_picture(at, done, size): one that is seen then or before, which is found
 --       sooner, for as long as somebody drags
@@ -54,7 +54,7 @@
 --     rest(): ends the processes that have nothing to do, which frees their memory. The next question starts them again, which takes about 0.1 s
 --     close()
 --   Line: { at, length, pictures } and video.styled's { text, parts, place, event }. pictures: if it isn't text, which is "" then: a list of
---     { px, w, h, left, top, width, height }: px, w, h as draw.list's image takes them; and where that is on the video's frame, whose
+--     { px, w, h, left, top, width, height }: px, w, h as draw.display_list's image takes them; and where that is on the video's frame, whose
 --     left and upper edges are 0 and whose right and lower ones are 1. It can be beyond them, if a video's black bars were cropped. length: nil if the file doesn't say and no other
 --     line comes soon after `to`: then it's seen beyond that
 --   Peaks: pairs: `count` times two bytes, the least and the largest sample (int8, -127 to 127, all channels mixed) of each stretch of `per` samples from the start on;
@@ -62,9 +62,9 @@
 --     at in it was at full scale in a channel (video.peaks' FULL; pdog.sound_peaks' is_clipped reads it). fine: the same pairs as int16 (the low byte
 --     first, -32767 to 32767), four bytes a stretch. Before is_complete it has the beginning of a short track, and all of a long one coarsely (video.peaks):
 --     is_whole says that the pairs cover the whole track, and `decoded` how many of the stretches were decoded; the others have the values of the one before
---   Picture: { px, w, h }, as draw.list's image takes them, and { at, length }:
+--   Picture: { px, w, h }, as draw.display_list's image takes them, and { at, length }:
 --     when it is seen and for how long, or nil; has_alpha: whether it can have transparent pixels.
---     With `planes`, it's draw.planes' Planes, already with the turn that the film needs, and px are their words
+--     With `planes`, it's draw.video_frame_planes' Planes, already with the turn that the film needs, and px are their words
 --
 -- Times are seconds from where the video begins, which needn't be 0 in the file. A
 -- Number has 53 bits, so a time that comes from here says exactly which frame
@@ -74,7 +74,7 @@ local libraries_of = require("video.libraries")
 local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
 local pixel_images = require("draw.pixel_image")
-local planes = require("draw.planes")
+local planes = require("draw.video_frame_planes")
 local processes = require("sandboxed_process.process")
 local rewritten = require("draw.changed_pixels")
 local event_loops = require("event_loop")

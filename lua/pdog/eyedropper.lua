@@ -8,7 +8,7 @@
 --
 -- Where the desktop says where windows are and lets a program cover the screen, it covers all screens with their picture until a color is picked. Elsewhere it only works within the program's windows, and a click on
 -- something fully transparent there starts pick_elsewhere.
-local display = require("draw.list")
+local display = require("draw.display_list")
 local elements = require("ui.elements")
 local keeping = require("ui.persistent_state")
 local layouts = require("text.layout")

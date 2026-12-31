@@ -1,6 +1,6 @@
 -- Popups, such as menus, which can extend beyond their window. Created by open_popup of a window or a popup. docs/screens.md, "Fingers, and
 -- popups", has the reasons.
-local display_list = require("draw.list")
+local display_list = require("draw.display_list")
 local region = require("draw.region")
 
 --: Rect = { x = Number, y = Number, w = Number, h = Number }

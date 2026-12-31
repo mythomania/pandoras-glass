@@ -1,11 +1,11 @@
--- What a look can say, once as CSS and once as a display list (draw.list), for
+-- What a look can say, once as CSS and once as a display list (draw.display_list), for
 -- lua/pdog_tests/by_hand/looks_test.lua to compare. Each case is drawn in a cell of 160 x 160
 -- pixels, over white.
 --
 --   cases(pictures, text) -> { { name, html, draw = function(list) } }
 --     pictures: { [name] = { px, w, h } }, which the html
 --     knows as name.png; text(string, size): a layout in the font that it calls T
-local display = require("draw.list")
+local display = require("draw.display_list")
 local shapes = require("draw.shape")
 --: DrawCase = Function({ display.DisplayList }, {})
 

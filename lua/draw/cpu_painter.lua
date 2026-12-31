@@ -1,17 +1,17 @@
 -- Implements draw.painter's interface for surfaces in memory (draw.raster).
-local distortion = require("draw.distortion")
-local filter = require("draw.filter")
-local glyph_rasterizer = require("text.glyph_rasterizer")
-local gradients_and_images = require("draw.gradients_and_images")
+local distortions = require("draw.distortion")
+local filters = require("draw.filter")
+local glyph_rasterizers = require("text.glyph_rasterizer")
+local paints = require("draw.paint")
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
-local painter = require("draw.painter")
+local painters = require("draw.painter")
 local raster = require("draw.raster")
-local resampled_image = require("draw.resampled_image")
-local shape_coverage = require("draw.shape_coverage")
+local resampled_images = require("draw.resampled_image")
+local shape_coverages = require("draw.shape_coverage")
 
 --: local Affine = harfbuzz.Affine
---: local Painter = painter.Painter
+--: local Painter = painters.Painter
 
 local M = {}
 
@@ -47,9 +47,9 @@ function CpuPainter:draw_on_other_surface(surface, draw)
 end
 
 function CpuPainter:draw_movable_group(_, _, to_device, placement_at_rest, _, _, _, _, draw_contents)
-	--: is(to_device, Affine); is(placement_at_rest, Optional(painter.ContentPlacement)); is(draw_contents, painter.DrawContent)
+	--: is(to_device, Affine); is(placement_at_rest, Optional(painters.ContentPlacement)); is(draw_contents, painters.DrawContent)
 	--: returns()
-	local placement = placement_at_rest or { to_device = to_device, pixel_alignment = nil } --: is(placement, painter.ContentPlacement)
+	local placement = placement_at_rest or { to_device = to_device, pixel_alignment = nil } --: is(placement, painters.ContentPlacement)
 	draw_contents(self, placement)
 end
 
@@ -81,7 +81,7 @@ function CpuPainter:stroke(points, line_width, color)
 end
 
 function CpuPainter:mask(glyph_image, x, y, color)
-	--: is(glyph_image, glyph_rasterizer.Image); is(x, Number); is(y, Number); is(color, Number)
+	--: is(glyph_image, glyph_rasterizers.Image); is(x, Number); is(y, Number); is(color, Number)
 	--: returns()
 	if glyph_image.alpha then raster.draw_mask(self.surface, glyph_image.alpha, glyph_image.w, glyph_image.h, x, y, color) end
 end
@@ -94,13 +94,13 @@ function CpuPainter:image(pixels, width, height, x, y, is_opaque)
 end
 
 function CpuPainter:fill_coverage_with_color(coverage, color)
-	--: is(coverage, shape_coverage.Coverage); is(color, Number)
+	--: is(coverage, shape_coverages.Coverage); is(color, Number)
 	--: returns()
 	raster.fill_coverage(self.surface, coverage, self.x0, self.y0, self.x1, self.y1, color, nil)
 end
 
 function CpuPainter:fill_coverage_with_paint(coverage, paint, from_device)
-	--: is(coverage, shape_coverage.Coverage); is(paint, gradients_and_images.Paint); is(from_device, Affine)
+	--: is(coverage, shape_coverages.Coverage); is(paint, paints.Paint); is(from_device, Affine)
 	--: returns()
 	local surface = self.surface
 	local region = {
@@ -108,13 +108,13 @@ function CpuPainter:fill_coverage_with_paint(coverage, paint, from_device)
 		is_content_moving = self.is_content_moving, is_content_resizing_or_rotating = self.is_content_resizing_or_rotating,
 		deferred_render_tasks = surface.deferred_render_tasks,
 	}
-	--: is(region, resampled_image.PaintRegion)
+	--: is(region, resampled_images.PaintRegion)
 	local paint_rows = raster.get_paint_renderer(surface):create_rows(paint, from_device, region)
 	if paint_rows then raster.fill_coverage(surface, coverage, self.x0, self.y0, self.x1, self.y1, 0, paint_rows) end
 end
 
 function CpuPainter:draw_composited_group(options, draw_contents)
-	--: is(options, painter.CompositingOptions); is(draw_contents, Function({ Painter }, {}))
+	--: is(options, painters.CompositingOptions); is(draw_contents, Function({ Painter }, {}))
 	--: returns()
 	local surface, clip_coverage, opacity = self.surface, options.clip_coverage, options.opacity
 	local x0, y0, x1, y1 = self.x0, self.y0, self.x1, self.y1
@@ -135,8 +135,8 @@ function CpuPainter:draw_composited_group(options, draw_contents)
 end
 
 function CpuPainter:draw_distorted_group(distortion_plan, is_coarse, draw_contents)
-	--: is(distortion_plan, distortion.Distortion); is(is_coarse, Boolean)
-	--: is(draw_contents, Function({ Painter, distortion.DistortionLevel }, {}))
+	--: is(distortion_plan, distortions.Distortion); is(is_coarse, Boolean)
+	--: is(draw_contents, Function({ Painter, distortions.DistortionLevel }, {}))
 	--: returns()
 	local surface = self.surface
 	for index, level in ipairs(distortion_plan.levels) do
@@ -149,7 +149,7 @@ function CpuPainter:draw_distorted_group(distortion_plan, is_coarse, draw_conten
 end
 
 function CpuPainter:draw_filtered_group(filter_plan, x0, y0, x1, y1, draw_contents)
-	--: is(filter_plan, filter.FilterPlan); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	--: is(filter_plan, filters.FilterPlan); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	--: is(draw_contents, Function({ Painter }, {}))
 	--: returns()
 	local surface, content_area, passes = self.surface, filter_plan.content_area, filter_plan.passes

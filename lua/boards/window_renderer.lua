@@ -6,7 +6,7 @@
 --     measure(text, size) -> the width and height of such a text on a board
 --     go_on() -> makes what was left out, for so long again; whether that is all. Then it can be drawn
 local boards = require("boards.board")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local harfbuzz = require("text.harfbuzz")
 local layouts = require("text.layout")
 local painting = require("boards.item_renderer")

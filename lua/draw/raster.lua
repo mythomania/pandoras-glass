@@ -6,10 +6,10 @@ local distortions = require("draw.distortion")
 local filters = require("draw.filter")
 local blends = require("draw.blend")
 local shape_coverages = require("draw.shape_coverage")
-local paints = require("draw.gradients_and_images")
+local paints = require("draw.paint")
 local memories = require("bind.memory")
 local painters = require("draw.painter")
-local scaled = require("draw.resampled_image")
+local resampled_images = require("draw.resampled_image")
 
 local band, bor, rshift, lshift = bit.band, bit.bor, bit.rshift, bit.lshift
 local floor, ceil, min, max, sqrt, abs = math.floor, math.ceil, math.min, math.max, math.sqrt, math.abs
@@ -28,7 +28,7 @@ local huge = math.huge
 --:   nearest_squared_distances = memories.Doubles, coverage_row = memories.Doubles, color_row = Pixels,
 --:   coverage_factory = shape_coverages.CoverageFactory, memory = memories.Memory, group_surfaces = Map(Number, Surface),
 --:   level_surface = Optional(Surface), painter = Optional(painters.Painter),
---:   deferred_render_tasks = Optional(List(scaled.DeferredRenderTask)),
+--:   deferred_render_tasks = Optional(List(resampled_images.DeferredRenderTask)),
 --: }
 
 local M = {}
@@ -388,7 +388,7 @@ local function composite_with_coverage(pixels, offset, color, coverage_byte)
 	if rshift(color, 24) == 255 then pixels:set(offset, color) elseif color ~= 0 then pixels:set(offset, composite_pixel(pixels:get(offset), color)) end
 end
 
--- Fills the covered part of the box with a color, or with a paint. paint_rows: as created by draw.gradients_and_images, or nil to use
+-- Fills the covered part of the box with a color, or with a paint. paint_rows: as created by draw.paint, or nil to use
 -- `color`.
 function M.fill_coverage(surface, coverage, x0, y0, x1, y1, color, paint_rows)
 	--: is(surface, Surface); is(coverage, shape_coverages.Coverage); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)

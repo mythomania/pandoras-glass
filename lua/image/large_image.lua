@@ -11,7 +11,7 @@
 --     picture itself is there. It's asked when somebody shows it
 --   larges.say_part(source, picture, part): it's this part of that one, so it has the same tiles
 local controls = require("ui.control")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local scaled = require("draw.resampled_image")
 local scalings = require("draw.resampling")
 local pictures = require("image.image")

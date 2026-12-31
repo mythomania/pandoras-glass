@@ -36,7 +36,7 @@
 --         changes the picture. An image like that isn't one to draw
 --       is_deep: true: as is_stored, but with 16 bits per color, in `deep` of the image: red, green, blue and alpha of each pixel. Its `px` is empty. The size can't be a different one
 --     close(): what was asked for and isn't there yet never comes
---   Image: { px, w, h }, as draw.list's image takes them; and { number, length, lengths }; and { full_width, full_height }: the size of the whole image; and of: a Known, for the next time that it's opened
+--   Image: { px, w, h }, as draw.display_list's image takes them; and { number, length, lengths }; and { full_width, full_height }: the size of the whole image; and of: a Known, for the next time that it's opened
 --
 -- An image has the colors of sRGB with 8 bits. More bits in the file are rounded, unless `is_deep` is asked for.
 local colors = require("image.colors")

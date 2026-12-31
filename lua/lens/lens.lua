@@ -23,9 +23,9 @@
 --   lens:draw(on, content, w, h): the content, w by h, with the lens over it
 --   lens.SCROLLED: so much of a touchpad's scrolling is one step, logical pixels
 --   lens.count: another number after each change
-local display = require("draw.list")
+local display = require("draw.display_list")
 local layouts = require("text.layout")
-local paints = require("draw.gradients_and_images")
+local paints = require("draw.paint")
 local shapes = require("draw.shape")
 local windows = require("window.window")
 

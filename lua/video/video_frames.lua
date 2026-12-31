@@ -4,7 +4,7 @@
 --     puts them where the program reads them
 --   Pictures:
 --     want(mode, tick, width, height, takes_planes): what is looked for from now on. takes_planes: whether the caller
---       converts colors itself: then the picture is written as the decoder returned it, in its own size, if draw.planes can describe it.
+--       converts colors itself: then the picture is written as the decoder returned it, in its own size, if draw.video_frame_planes can describe it.
 --       mode:
 --       "at": what is seen at that time: the last picture that begins then or
 --         before, or the first of all
@@ -26,7 +26,7 @@
 -- for "key".
 local ffmpeg = require("c.ffmpeg")
 local memories = require("bind.memory")
-local planes = require("draw.planes")
+local planes = require("draw.video_frame_planes")
 local tracks = require("video.video_track")
 
 -- Whoever goes back a picture will go back another, so what was decoded on the way is kept, up to so many bytes.
@@ -168,7 +168,7 @@ local function taken(self, at)
 	return out
 end
 
--- The samples as the decoder returned them, or nil if draw.planes has no description for them. Everything with transparency, HDR or a wide
+-- The samples as the decoder returned them, or nil if draw.video_frame_planes has no description for them. Everything with transparency, HDR or a wide
 -- gamut is left to FFmpeg, which maps it to the screen's colors.
 local function planes_of(f, frame)
 	--: is(f, ffmpeg.Library)

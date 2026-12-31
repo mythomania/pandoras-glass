@@ -20,7 +20,7 @@
 -- comes when KWin runs again. The window waits for it in poll() without blocking,
 -- and without a time limit: when KWin gives up, the connection ends.
 local connection = require("wayland.connection")
-local lists = require("draw.list")
+local lists = require("draw.display_list")
 local placed = require("window.saved_position")
 local places = require("window.window_role")
 local popups = require("window.popup")

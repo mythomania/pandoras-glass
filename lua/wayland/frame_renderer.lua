@@ -8,7 +8,7 @@
 --   has_later(): whether there is some left
 --   is_made(): whether all of it is finished, so that drawing again will show it
 --   close(): done isn't called anymore
-local lists = require("draw.list")
+local lists = require("draw.display_list")
 local region = require("draw.region")
 
 --: Done = Function({ Number, List(region.PixelBounds) }, {})

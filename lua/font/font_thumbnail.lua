@@ -4,7 +4,7 @@
 --   letters.small(font, face, side, told): told(small), a Small of pdog.viewer, or told(nil). face: of the font, which it's at. side: of a picture, in pixels. The font can be closed after that
 local faces = require("font.font_face")
 local bars = require("ui.bar")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local elements = require("ui.elements")
 local readings = require("font.font_reader")
 local shown = require("ui.window_renderer")

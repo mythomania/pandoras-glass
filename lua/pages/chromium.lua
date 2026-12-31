@@ -1,7 +1,7 @@
 -- Chromium as a pages.web_engine, without a window, drawing without a graphics card: spoken with over its DevTools protocol, https://chromedevtools.github.io/devtools-protocol/
 -- Tried with 158.
 --
---   chromium(options) -> an Engine. options: tools, place, program: Chromium, as linux.commands opens it, png: draw.png. place: a folder of its own to
+--   chromium(options) -> an Engine. options: tools, place, program: Chromium, as linux.commands opens it, png: draw.png_decoder. place: a folder of its own to
 --     write to. What is left in it is of no use once no page is open. arguments: more for the program, such as "--no-sandbox" where a wall (linux.commands)
 --     around it doesn't let it make its own
 --

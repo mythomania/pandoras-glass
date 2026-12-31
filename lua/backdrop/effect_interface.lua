@@ -8,7 +8,7 @@
 --   draw(on, content, box, effect, edge): draws what `content` shows in that box, changed. edge: the box of all of the content
 --   lens: draws it instead of `draw`
 --   css(effect) -> the same as a function of CSS's backdrop-filter; nil: there is none
-local display = require("draw.list")
+local display = require("draw.display_list")
 local lenses = require("lens.lens")
 
 --: Value = { name = String, least = Number, most = Number, first = Optional(Number), is_whole = Boolean, about = String }

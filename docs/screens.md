@@ -63,7 +63,7 @@ Shrinking stretches the kernel by as much as the picture gets smaller. If the we
   between other things, and once all are there, they're drawn again. If the picture changes or is zoomed before that, the rest is given up. Only windows do that; elsewhere it's made at once.
 - **The edges of tiles:** the painter puts them together. It takes up to 3 pixels from the neighbors of the same step, and up to 12 for shrinking. If a neighbor isn't there yet, the last pixel is repeated, and it's drawn again when the neighbor comes. Each pixel of the screen belongs to one tile, by its middle, so there are no lines between them, at any angle. Whole pictures repeat
   their last pixel, too.
-- **In which light:** in the values as they're stored, for all of them. That's what `gradients_and_images.lua` does, and what the steps are made with. It isn't quite right when shrinking: fine light and dark lines come out darker than from a
+- **In which light:** in the values as they're stored, for all of them. That's what `paint.lua` does, and what the steps are made with. It isn't quite right when shrinking: fine light and dark lines come out darker than from a
   distance. mpv shrinks in linear light by default, and advises against that for enlarging, where Lanczos leaves halos. [R] Linear light for shrinking would need steps made that way too, so it's a choice for all steps of a picture and not only for the painter.
 
 ### Who does what
@@ -83,7 +83,7 @@ Shrinking stretches the kernel by as much as the picture gets smaller. If the we
 ### A scene
 
 A scene is plain data, a tree of: shapes, text, pictures, another program's window, and groups. Everything can have a
-place, a transform, a clip, and an effect. `draw/list.lua` is already nearly this for the first three.
+place, a transform, a clip, and an effect. `draw/display_list.lua` is already nearly this for the first three.
 
 It's data and not calls, for four reasons: it can be sent to another process; the display can draw it again without
 the program; the CPU and the GPU draw from the same thing; and the display can keep the scenes of the last few frames,
@@ -142,7 +142,7 @@ I tried one effect only, and only operations that everyone rounds nearly alike. 
 
 ### What the window draws today
 
-A look (`web.md`, "Looks") can say many things. In `draw/list.lua` all of them come from two operations, which came to the
+A look (`web.md`, "Looks") can say many things. In `draw/display_list.lua` all of them come from two operations, which came to the
 existing ones (fill, round rectangle, stroke, text, image) without changing those by a pixel.
 
 | Operation | What it is |
@@ -152,7 +152,7 @@ existing ones (fill, round rectangle, stroke, text, image) without changing thos
 
 - **A shape** (`draw/shape.lua`) is a box with corners, or an outline of lines and curves (`path`). It may be only its `border`, may be blurred
   (`blur`), and may have a `hole`, another shape.
-- **A paint** (`draw/gradients_and_images.lua`) is a color, a gradient (linear, radial, conic, repeating or not), or a picture (in a box, tiled, or cut in nine).
+- **A paint** (`draw/paint.lua`) is a color, a gradient (linear, radial, conic, repeating or not), or a picture (in a box, tiled, or cut in nine).
 
 | A look says | It's drawn as |
 |---|---|
@@ -808,7 +808,7 @@ window", "also what about momentum :0", and "i prefer transparent background". T
 
 | Today | What it has in it | Instead |
 |---|---|---|
-| `list:replay(surface, …, glyphs)`; `draw/list.lua` loads `raster` and `glyphs` | the processor | a list is data. `draw/cpu_painter.lua` and `draw/gpu_painter.lua` draw it |
+| `list:replay(surface, …, glyphs)`; `draw/display_list.lua` loads `raster` and `glyphs` | the processor | a list is data. `draw/cpu_painter.lua` and `draw/gpu_painter.lua` draw it |
 | `window:buffer()` gives pixels, `present(rects)` shows them; popups and `UI:draw(surface)` the same | the processor | `window:show(list, changed)` |
 | `window:picture()`, and an icon's `draw(surface)` for dragging | pixels in our memory | a small picture of something is its list, in a group that makes it smaller |
 | `list:image`: one of its pixels for one of the screen | the screen | a picture lies in a box. If that's exactly as large as the picture, its pixels stay as they are |
@@ -846,8 +846,8 @@ What `ui/element_tree.lua` does for each frame isn't covered by this: it walks t
 |---|---|
 | boxes with corners, borders, holes | from a formula in the box's own coordinates, so they're sharp at any size and angle, also while moving |
 | shadows | the Gaussian over a box; along round corners as a sum of a few steps |
-| gradients | with the table of colors that `gradients_and_images.lua` makes |
-| pictures | on the card once, read as `gradients_and_images.lua` reads them: between four pixels, or the mean of what a pixel stands for. Large ones come in tiles of several sizes (`media.md`), and which are needed is only decided when they're drawn, so zooming needs no new list |
+| gradients | with the table of colors that `paint.lua` makes |
+| pictures | on the card once, read as `paint.lua` reads them: between four pixels, or the mean of what a pixel stands for. Large ones come in tiles of several sizes (`media.md`), and which are needed is only decided when they're drawn, so zooming needs no new list |
 | **letters** | the masks of `text/glyphs.lua`, together in large pictures. The card finds which quarter of a pixel a letter falls on, so a text is written down only once |
 | other outlines, strokes | masks from `draw/shape_coverage.lua` and `raster.lua`, only along the edge. What is wholly covered is a rectangle |
 | emoji | pictures, as today |
@@ -954,7 +954,7 @@ A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the
 
 | File | |
 |---|---|
-| `lua/draw/list.lua` | walks through a list, for both painters: what is seen, what is fitted to whole pixels, which mask a letter gets |
+| `lua/draw/display_list.lua` | walks through a list, for both painters: what is seen, what is fitted to whole pixels, which mask a letter gets |
 | `lua/draw/painter.lua` | what a painter has to do; `cpu_painter.lua` and `gpu_painter.lua` do it |
 | `lua/draw/resampled_image.lua` | which pixels of which tiles make those of the screen, for both; and calculates them for the processor |
 | `lua/linux/gpu_process.lua` | our side of the card's process: starts it, sends orders, notices when it's gone |
@@ -1034,7 +1034,7 @@ Measured on the same graphics and in the same private sway, at 60 refreshes per 
 - **Most items have a small shader.** `plain.frag` is `item.frag` without gradients, pictures, blending, soft shadows and filters. `interface.lua` says which items are plain.
 - **What a hole leaves out isn't drawn.** An item around a box is drawn as up to four parts. A hole that lies outside of what is drawn is left out: each control beside a window made one, and with it a layer as large as the window. With that, a frame over a blurred backdrop takes the built-in graphics 4.1 ms instead of 12.5; without a backdrop 2.9 instead of 3.5.
 
-**Films are sent as the decoder returns them** (`draw/planes.lua`): 4:2:0 has 1.5 bytes per pixel instead of 4, and the card converts colors and scales, which costs the processor up to 1 s per second. A resized window needs no new pictures from the decoder. The converted picture usually has exactly the size at which it's drawn, so that it's resampled once. At 3840×2160 the built-in graphics shows all 60 pictures per second of a film of that size. It got 38 when the card needed 17.6 ms for each, more than the 16.7 between two refreshes, and only began the next one once this one was handed over. Three things changed that:
+**Films are sent as the decoder returns them** (`draw/video_frame_planes.lua`): 4:2:0 has 1.5 bytes per pixel instead of 4, and the card converts colors and scales, which costs the processor up to 1 s per second. A resized window needs no new pictures from the decoder. The converted picture usually has exactly the size at which it's drawn, so that it's resampled once. At 3840×2160 the built-in graphics shows all 60 pictures per second of a film of that size. It got 38 when the card needed 17.6 ms for each, more than the 16.7 between two refreshes, and only began the next one once this one was handed over. Three things changed that:
 
 - **The next picture is converted ahead of time,** in an order of its own after that of the frame (`Cards:prepare`), so that a frame doesn't wait for the conversion. Which picture comes next goes by the smallest of the last four steps (`Player:coming`), as a film can have more pictures than the screen shows. If it's another one after all, that one is converted with its frame.
 - **A picture that is drawn at its own size is copied** (`Target:copied`): if it's opaque, at whole pixels, and in a box with square corners. Only the strips around it are cleared. Clearing everything and blending the picture over it took 4.9 ms.

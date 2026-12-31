@@ -1,7 +1,7 @@
 -- A lens inside of one window, as that window's overlay (ui.window). It can't leave it.
 --
 --   in_window(kind, own) -> Tool: run(inside) shows that lens over the window, in place of another, or closes it if it's there. own(): as lens.new has it, asked each time it opens
-local display = require("draw.list")
+local display = require("draw.display_list")
 local lenses = require("lens.lens")
 local regions = require("draw.region")
 local shows = require("ui.window")

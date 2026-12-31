@@ -6,7 +6,7 @@
 -- through: over other programs and the background. Beside another program's window it also shows what that hides of ours. This program's popups stay as they are, and get the pointer themselves. The windows leave out what lies under it, since most of them aren't opaque, and it would be seen twice.
 --
 -- When the desktop doesn't answer, or not as expected, it goes on inside of one window, and stays with that until the program ends.
-local display = require("draw.list")
+local display = require("draw.display_list")
 local elements = require("ui.elements")
 local in_window = require("lens.window_lens")
 local keeping = require("ui.persistent_state")

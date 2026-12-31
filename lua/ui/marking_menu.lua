@@ -9,7 +9,7 @@
 --   menu.near: its ui.attached_popup, or nil; menu:next_ms(); menu:wait(): shows the menu once the delay has passed
 local bindings = require("ui.input_bindings")
 local changes = require("object_store.change_tracking")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local elements = require("ui.elements")
 local nears = require("ui.attached_popup")
 local signs = require("ui.icons")

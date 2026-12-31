@@ -1,4 +1,4 @@
--- How much of each pixel polygons cover, where they may cross and cover each other: draw.area is only for outlines that don't. In each row of pixels, SUB lines are looked at, each exactly across.
+-- How much of each pixel polygons cover, where they may cross and cover each other: draw.outline_area is only for outlines that don't. In each row of pixels, SUB lines are looked at, each exactly across.
 --
 --   cover.new(memory, x0, y0, x1, y1) -> Cover, for these pixels
 --   cover:add(points): a polygon, x and y in turn, in pixels. cover:clear(): none any more

@@ -1,6 +1,6 @@
 -- Finds the character that a display list shows at a point.
-local affine = require("draw.affine")
-local display = require("draw.list")
+local affines = require("draw.affine")
+local display_lists = require("draw.display_list")
 local fonts = require("text.fonts")
 local layouts = require("text.layout")
 
@@ -26,7 +26,7 @@ end
 
 -- x, y: in logical pixels. If several texts overlap there, the one that was drawn last is searched first.
 function M.find_character_at(contents, x, y)
-	--: is(contents, display.DisplayListContent); is(x, Number); is(y, Number)
+	--: is(contents, display_lists.DisplayListContent); is(x, Number); is(y, Number)
 	--: returns(Optional(DrawnCharacter))
 	for index = #contents.operations, 1, -1 do
 		local operation = contents.operations[index]
@@ -43,7 +43,7 @@ function M.find_character_at(contents, x, y)
 			elseif operation.discriminator == "filtered_group" then character = M.find_character_at(operation.contents, x, y)
 			elseif operation.discriminator == "group" then
 				local own_x, own_y, movable, transform = x - operation.translation_x, y - operation.translation_y, operation.movable, operation.transform
-				local to_contents = affine.invert(movable and movable.affine or transform or { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 })
+				local to_contents = affines.invert(movable and movable.affine or transform or { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 })
 				if to_contents then character = M.find_character_at(operation.contents, to_contents.a * own_x + to_contents.c * own_y + to_contents.e, to_contents.b * own_x + to_contents.d * own_y + to_contents.f) end
 			else character = nil end
 			if character then return character end

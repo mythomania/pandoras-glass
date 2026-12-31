@@ -1,6 +1,6 @@
 -- The interface of a window, implemented by lua/wayland and lua/windows.
 local memory = require("bind.memory")
-local display_list = require("draw.list")
+local display_list = require("draw.display_list")
 local input_methods = require("input.input_method")
 local saved_position = require("window.saved_position")
 local window_role = require("window.window_role")
@@ -141,7 +141,7 @@ local text_input = require("window.text_input")
 -- can_draw_frame(): Returns whether a frame can be drawn now. The system determines the frame rate. A "frame" event is sent when this may
 --   have become true again.
 -- present_frame(list, changed_rects): Displays the next frame. Only when can_draw_frame() returns true. list: The complete content
---   (draw.list), in logical pixels. It has to cover the whole window unless that is undecorated and transparent. changed_rects: The parts
+--   (draw.display_list), in logical pixels. It has to cover the whole window unless that is undecorated and transparent. changed_rects: The parts
 --   that differ from the previous frame, in device pixels. After a resize, everything is drawn in any case.
 -- set_background_blur(w, h, corner_radius): Blurs what is behind this part of the window from the next frame on. In logical pixels; w nil:
 --   no blur. Returns whether this changed anything.

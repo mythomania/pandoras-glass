@@ -1,7 +1,7 @@
 -- WebKit as a pages.web_engine: the MiniBrowser of WPE WebKit as Playwright builds it, without a window, drawing without a graphics card. Only that build can be
 -- steered from outside. Spoken with over its inspector's protocol, which its protocol.json describes. Tried with WebKit of playwright 1.60.
 --
---   webkit(options) -> an Engine. options: tools, place, folder: where that build is, minibrowser-wpe, program: bin/MiniBrowser in it, as linux.commands opens it, png: draw.png.
+--   webkit(options) -> an Engine. options: tools, place, folder: where that build is, minibrowser-wpe, program: bin/MiniBrowser in it, as linux.commands opens it, png: draw.png_decoder.
 --     place: a folder of its own to write to. What is left in it is of no use once no page is open. arguments: more for the program
 --
 -- What keeps it off the network, one behind the other: the policy that the page is sent with, each request being asked for here, and a proxy where nobody

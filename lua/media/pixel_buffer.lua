@@ -16,7 +16,7 @@
 --   images.brightness(memory, image) -> Floats: how bright each pixel is
 --   images.channel(image, channel, out): 0 to 2: how much red, green or blue each pixel has, times its opacity; 3: its opacity
 --   images.light(value) -> the light of a number of sRGB, both from 0 to 1. images.stored(light): the other way
---   images.for_screen(memory, image) -> as draw.list and lua/film have them: 8 bits, multiplied by the opacity. images.of_screen(memory, picture, left_px, top_px)
+--   images.for_screen(memory, image) -> as draw.display_list and lua/film have them: 8 bits, multiplied by the opacity. images.of_screen(memory, picture, left_px, top_px)
 --   images.intersection(a, b), images.grown(frame, px), images.same_frame(a, b), images.whole(frame, scale): the edges times scale, rounded to whole px, at least 1 px apart
 local memories = require("bind.memory")
 local pixel_images = require("draw.pixel_image")

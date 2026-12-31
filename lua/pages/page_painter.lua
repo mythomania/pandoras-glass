@@ -6,8 +6,8 @@ local harfbuzz = require("text.harfbuzz")
 local inline = require("pages.inline_formatting")
 local laying = require("pages.formulas.formula_layout")
 local layouts = require("text.layout")
-local lists = require("draw.list")
-local paints = require("draw.gradients_and_images")
+local lists = require("draw.display_list")
+local paints = require("draw.paint")
 local pixel_images = require("draw.pixel_image")
 local placed = require("pages.layout_boxes")
 local properties = require("pages.properties")
@@ -344,7 +344,7 @@ local function text_line(list, bit, one, x, y)
 	end
 end
 
--- Which of its code points have other colors, as draw.list's text_line takes them.
+-- Which of its code points have other colors, as draw.display_list's text_line takes them.
 local function colored(bit, tints)
 	--: is(bit, inline.TextBit); is(tints, List(Tint))
 	--: returns(List(layouts.ColoredRange))

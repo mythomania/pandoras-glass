@@ -5,7 +5,7 @@
 --   behind:wrap(list, changed, w, h, scale) -> the list with that, and what has to be drawn again; changed: of the list alone, in device pixels
 --
 -- What is drawn is kept in the window's own pixels: as long as nothing changes within the reach of the effects, nothing is computed again.
-local display = require("draw.list")
+local display = require("draw.display_list")
 local effects = require("backdrop.effects")
 local kinds = require("backdrop.effect_interface")
 local lenses = require("lens.lens")

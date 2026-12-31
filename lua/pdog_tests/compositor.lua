@@ -26,7 +26,7 @@
 --   comp.now: the clock (ms), moved on by waits that time out
 --   comp.waiting: called when the window waits with nothing to read; it may
 --     return true to have served another connection meanwhile
-local list = require("draw.list")
+local list = require("draw.display_list")
 local connection = require("wayland.connection")
 local window = require("wayland.window")
 local wire = require("wayland.wire_format")

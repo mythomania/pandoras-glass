@@ -6,7 +6,7 @@
 -- where it's large and doesn't alias where it's small.
 --
 -- All coordinates are in device pixels.
-local bounding_boxes = require("draw.bounding_box_index")
+local bounding_box_indexes = require("draw.bounding_box_index")
 
 local abs, ceil, floor, huge, log, max, min = math.abs, math.ceil, math.floor, math.huge, math.log, math.max, math.min
 
@@ -42,7 +42,7 @@ local MARGIN = 2
 -- x0, y0, x1, y1: the part that is drawn, in whole pixels. is_coarse: uses half the resolution.
 -- nil: nothing of the content is visible there.
 function M.create_distortion(map_to_source, content_bounds, x0, y0, x1, y1, is_coarse)
-	--: is(map_to_source, MapToSource); is(content_bounds, bounding_boxes.BoundingBox)
+	--: is(map_to_source, MapToSource); is(content_bounds, bounding_box_indexes.BoundingBox)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(is_coarse, Boolean)
 	--: returns(Optional(Distortion))
 	-- All parts use the same grid, so that they fit together.

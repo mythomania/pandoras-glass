@@ -1,7 +1,7 @@
 -- Calculates how much of each pixel a shape covers, row by row. Shapes are boxes with round corners, sharp or blurred, outlines, and any of
 -- these with a hole. Positions are in device pixels. Ranges of pixels don't include x1.
-local glyph_areas = require("draw.area")
-local bounding_box_index = require("draw.bounding_box_index")
+local outline_areas = require("draw.outline_area")
+local bounding_box_indexes = require("draw.bounding_box_index")
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
 
@@ -12,7 +12,7 @@ local QUARTER = math.pi / 2
 --: local Doubles = memories.Doubles
 --: local Floats = memories.Floats
 --: local Affine = harfbuzz.Affine
---: local BoundingBox = bounding_box_index.BoundingBox
+--: local BoundingBox = bounding_box_indexes.BoundingBox
 --: extends(RoundedBox, BoundingBox)
 -- corners: eight radii, horizontal and vertical for each of top left, top right, bottom right and bottom left. nil: sharp corners.
 --: RoundedBox = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, corners = Optional(List(Number)) }
@@ -43,7 +43,7 @@ CoverageFactory.__index = CoverageFactory
 function M.new(memory, row_width)
 	--: is(memory, memories.Memory); is(row_width, Number)
 	--: returns(CoverageFactory)
-	return setmetatable({ memory = memory, row_width = row_width, accumulation_row = memory.Floats(glyph_areas.get_accumulation_stride(row_width)), hole_row = nil }, CoverageFactory)
+	return setmetatable({ memory = memory, row_width = row_width, accumulation_row = memory.Floats(outline_areas.get_accumulation_stride(row_width)), hole_row = nil }, CoverageFactory)
 end
 
 -- Returns the radii after reducing all of them by the same factor, if two on one side are longer than the side (CSS Backgrounds 3, 4.5).
@@ -89,7 +89,7 @@ local function accumulate_arc(accumulation_row, row_width, row_y, center_x, cent
 	for index = 1, chord_count do
 		local angle = from_angle + (to_angle - from_angle) * index / chord_count
 		local end_x, end_y = center_x + radius_x * sin(angle), index == chord_count and to_y - row_y or center_y + radius_y * cos(angle) - row_y
-		if is_downward then glyph_areas.accumulate_line_segment(accumulation_row, row_width, 1, start_x, start_y, end_x, end_y) else glyph_areas.accumulate_line_segment(accumulation_row, row_width, 1, end_x, end_y, start_x, start_y) end
+		if is_downward then outline_areas.accumulate_line_segment(accumulation_row, row_width, 1, start_x, start_y, end_x, end_y) else outline_areas.accumulate_line_segment(accumulation_row, row_width, 1, end_x, end_y, start_x, start_y) end
 		start_x, start_y = end_x, end_y
 	end
 end
@@ -105,7 +105,7 @@ local function accumulate_side(accumulation_row, row_width, row_y, x, top, botto
 	if top_radius_y > 0 and from_y < straight_top then accumulate_arc(accumulation_row, row_width, row_y, x + top_radius_x, straight_top, -top_radius_x, -top_radius_y, from_y, min(to_y, straight_top), is_downward) end
 	local straight_from, straight_to = max(from_y, straight_top), min(to_y, straight_bottom)
 	if straight_from < straight_to then
-		if is_downward then glyph_areas.accumulate_line_segment(accumulation_row, row_width, 1, x, straight_from - row_y, x, straight_to - row_y) else glyph_areas.accumulate_line_segment(accumulation_row, row_width, 1, x, straight_to - row_y, x, straight_from - row_y) end
+		if is_downward then outline_areas.accumulate_line_segment(accumulation_row, row_width, 1, x, straight_from - row_y, x, straight_to - row_y) else outline_areas.accumulate_line_segment(accumulation_row, row_width, 1, x, straight_to - row_y, x, straight_from - row_y) end
 	end
 	if bottom_radius_y > 0 and to_y > straight_bottom then accumulate_arc(accumulation_row, row_width, row_y, x + bottom_radius_x, straight_bottom, -bottom_radius_x, bottom_radius_y, max(from_y, straight_bottom), to_y, is_downward) end
 end
@@ -287,16 +287,16 @@ function CoverageFactory:create_outline(contours, to_device, x0, y0, x1, y1)
 	--: is(contours, List(harfbuzz.Contour)); is(to_device, Affine); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	--: returns(OutlineRows)
 	local width, height = max(0, x1 - x0), max(0, y1 - y0)
-	local outline_points = glyph_areas.create_outline_points(self.memory, contours, glyph_areas.include_every_point)
+	local outline_points = outline_areas.create_outline_points(self.memory, contours, outline_areas.include_every_point)
 	local point_data = outline_points.point_data
 	for offset = 0, point_data:size() - 3, 3 do
 		local x, y = point_data:get(offset), point_data:get(offset + 1)
 		point_data:set(offset, to_device.a * x + to_device.c * y + to_device.e - x0)
 		point_data:set(offset + 1, to_device.b * x + to_device.d * y + to_device.f - y0)
 	end
-	local accumulation = self.memory.Floats(glyph_areas.get_accumulation_stride(width) * height)
-	glyph_areas.accumulate_outline(accumulation, width, height, outline_points, 25)
-	return setmetatable({ accumulation = accumulation, x0 = x0, y0 = y0, x1 = x1, y1 = y1, stride = glyph_areas.get_accumulation_stride(width), shape_parameters = create_rows_parameters(x0, y0, x1, y1) }, OutlineRows)
+	local accumulation = self.memory.Floats(outline_areas.get_accumulation_stride(width) * height)
+	outline_areas.accumulate_outline(accumulation, width, height, outline_points, 25)
+	return setmetatable({ accumulation = accumulation, x0 = x0, y0 = y0, x1 = x1, y1 = y1, stride = outline_areas.get_accumulation_stride(width), shape_parameters = create_rows_parameters(x0, y0, x1, y1) }, OutlineRows)
 end
 
 function OutlineRows:write_row(y, out, x0, x1)

@@ -2,7 +2,7 @@
 local handed = require("pdog_tests.handed")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
-local display = require("draw.list")
+local display = require("draw.display_list")
 local fonts = require("text.fonts")
 local formulas = require("pages.formulas")
 local laid_out = require("pages.formulas.formula_layout")

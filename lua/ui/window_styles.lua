@@ -11,14 +11,14 @@
 --   dresser.ink(size, color, weight, align, halo), dresser.inked(ink, rule), dresser.style(ink, letters, tab, hangs): what is passed on to texts inside
 --   dresser.text(words, ink, key, is) -> element
 local bars = require("ui.bar")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local filling = require("ui.object_fit")
 local lays = require("ui.lays")
 local layouts = require("text.layout")
 local looks = require("ui.style_sheets")
-local paints = require("draw.gradients_and_images")
+local paints = require("draw.paint")
 local pixel_images = require("draw.pixel_image")
 local shapes = require("draw.shape")
 local shifted = require("ui.offset_drawing")

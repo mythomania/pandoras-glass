@@ -1,8 +1,8 @@
 -- Redraws the changed parts of a surface of draw.raster.
 local glyph_images = require("text.glyphs")
-local lists = require("draw.list")
+local display_lists = require("draw.display_list")
 local raster = require("draw.raster")
-local region = require("draw.region")
+local regions = require("draw.region")
 
 local M = {}
 
@@ -12,7 +12,7 @@ local M = {}
 -- scale: pixels of the surface per logical pixel of the list.
 -- is_translucent: false if the list covers the whole surface. Otherwise, the rectangles are cleared first.
 function M.redraw_rectangles(surface, list, changed_rectangles, scale, glyphs, is_translucent)
-	--: is(surface, raster.Surface); is(list, lists.DisplayList); is(changed_rectangles, List(region.PixelBounds)); is(scale, Number)
+	--: is(surface, raster.Surface); is(list, display_lists.DisplayList); is(changed_rectangles, List(regions.PixelBounds)); is(scale, Number)
 	--: is(glyphs, glyph_images.M); is(is_translucent, Boolean)
 	--: returns()
 	for _, bounds in ipairs(changed_rectangles) do

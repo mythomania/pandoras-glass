@@ -1,8 +1,8 @@
--- Shapes, paints and groups (draw.shape, draw.gradients_and_images, draw.shape_coverage, draw.list's shape and group), against
+-- Shapes, paints and groups (draw.shape, draw.paint, draw.shape_coverage, draw.display_list's shape and group), against
 -- counting points and against drawing each part by itself. lua/pdog_tests/looks compares them with browsers.
 local bit = require("bit")
 local layout = require("text.layout")
-local list = require("draw.list")
+local list = require("draw.display_list")
 local raster = require("draw.raster")
 local support = ...
 

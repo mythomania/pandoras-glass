@@ -1,7 +1,7 @@
 -- Windows (window.window), on the compositor of lua/pdog_tests/compositor.lua.
 local keyboard = require("input.keyboard")
 local latin1 = require("window.latin1")
-local lists = require("draw.list")
+local lists = require("draw.display_list")
 local raster = require("draw.raster")
 local support = ...
 local xkb = require("input.xkb")

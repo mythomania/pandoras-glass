@@ -7,23 +7,23 @@
 -- Recently used masks and images stay on the card. So does the content of movable groups, as records in their own coordinates (a
 -- RecordedScene): while such a group moves, an order only contains its new position.
 local affines = require("draw.affine")
-local bends = require("draw.distortion")
+local distortions = require("draw.distortion")
 local filters = require("draw.filter")
-local changes = require("object_store.change_tracking")
-local covers = require("draw.shape_coverage")
+local change_tracking = require("object_store.change_tracking")
+local shape_coverages = require("draw.shape_coverage")
 local harfbuzz = require("text.harfbuzz")
 local gpu_interface = require("gpu.interface")
 local memories = require("bind.memory")
 local command_protocol = require("gpu.command_protocol")
-local outlines = require("text.glyph_rasterizer")
+local glyph_rasterizers = require("text.glyph_rasterizer")
 local painters = require("draw.painter")
-local paints = require("draw.gradients_and_images")
+local paints = require("draw.paint")
 local pixel_images = require("draw.pixel_image")
-local planes = require("draw.planes")
-local movables = require("draw.movable_group")
+local video_frame_planes = require("draw.video_frame_planes")
+local movable_groups = require("draw.movable_group")
 local raster = require("draw.raster")
 local changed_pixels = require("draw.changed_pixels")
-local resampled_image = require("draw.resampled_image")
+local resampled_images = require("draw.resampled_image")
 local resampling = require("draw.resampling")
 local shapes = require("draw.shape")
 
@@ -62,7 +62,7 @@ local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, m
 --: RecordedScene = {
 --:   pieces = List(ScenePiece), content_identity = painters.ContentIdentity, placement = painters.ContentPlacement,
 --:   x0 = Number, y0 = Number, x1 = Number, y1 = Number, layer_image_ids = List(Number),
---:   change_counts_by_movable = Map(movables.MovableTransform, Number), versions_by_change_tracker = Map(changes.Changes, Number),
+--:   change_counts_by_movable = Map(movable_groups.MovableTransform, Number), versions_by_change_tracker = Map(change_tracking.Changes, Number),
 --:   has_approximations = Boolean, is_moving = Boolean, epoch = Number, last_used_order = Number,
 --: }
 -- A group that stopped moving, and is being recorded for its final position, in bands of SCENE_BAND_ROWS rows. Until all of them are
@@ -155,8 +155,8 @@ function M.new(memory)
 	local pages_by_kind = { mask = {}, color = {} }
 	--: is(pages_by_kind, Map(String, List(AtlasPage)))
 	local scenes_by_movable, words = {}, create_word_buffer(memory, INITIAL_WORD_COUNT)
-	--: is(scenes_by_movable, Map(movables.MovableTransform, List(RecordedScene)))
-	local pending_scene_by_movable = weak_map() --: is(pending_scene_by_movable, Map(movables.MovableTransform, PendingScene))
+	--: is(scenes_by_movable, Map(movable_groups.MovableTransform, List(RecordedScene)))
+	local pending_scene_by_movable = weak_map() --: is(pending_scene_by_movable, Map(movable_groups.MovableTransform, PendingScene))
 	local uploaded_change_counts = weak_map() --: is(uploaded_change_counts, Map(Pixels, Number))
 	local pixel_uploads = {} --: is(pixel_uploads, List(Pixels))
 	local upload_offset_indexes = {} --: is(upload_offset_indexes, List(Number))
@@ -292,7 +292,7 @@ end
 
 -- Records the conversion of a frame to an image on the card with this size, if that isn't there yet.
 function GpuPainter:convert_video_frame(frame, width, height)
-	--: is(frame, planes.VideoFramePlanes); is(width, Number); is(height, Number)
+	--: is(frame, video_frame_planes.VideoFramePlanes); is(width, Number); is(height, Number)
 	--: returns(PixelImage)
 	local frames_by_size, change_count = self.converted_video_frames[frame.sample_data] or {}, changed_pixels.get_change_count(frame.sample_data)
 	--: is(frames_by_size, Map(Number, ConvertedVideoFrame))
@@ -326,7 +326,7 @@ function GpuPainter:convert_video_frame(frame, width, height)
 	if standalone_image then standalone_image.last_used_order = self.order_number end
 	if not is_new and known_frame.change_count == change_count then return known_frame.image end
 	known_frame.change_count = change_count
-	local layout, words, rgb_coefficients = planes.calculate_layout(frame), self.words, planes.calculate_rgb_coefficients(frame)
+	local layout, words, rgb_coefficients = video_frame_planes.calculate_layout(frame), self.words, video_frame_planes.calculate_rgb_coefficients(frame)
 	-- As in gpu.interface.planes. The first one is written when the order is finished.
 	local parameters = { 0, layout.luma_bytes_per_row, layout.cb_offset, layout.cr_offset, layout.chroma_bytes_per_row, layout.bytes_per_sample, frame.chroma_sample_stride, frame.width, frame.height, layout.chroma_width, layout.chroma_height, frame.chroma_shift_x, frame.chroma_shift_y,
 		frame.chroma_siting_x, frame.chroma_siting_y, frame.clockwise_quarter_turns % 2 == 1 and height or width, frame.clockwise_quarter_turns % 2 == 1 and width or height, frame.clockwise_quarter_turns }
@@ -368,23 +368,23 @@ local function create_render_target(gpu_painter, id, left, top, width, height, o
 	--: is(gpu_painter, GpuPainter)
 	--: is(id, Number); is(left, Number); is(top, Number); is(width, Number); is(height, Number); is(origin_x, Number); is(origin_y, Number)
 	--: is(target_width, Number)
-	--: is(coverage_factory, covers.CoverageFactory)
+	--: is(coverage_factory, shape_coverages.CoverageFactory)
 	--: returns(RenderTarget)
 	local draw_words = {}
 	--: is(draw_words, List(Number))
 	local self = setmetatable({ gpu_painter = gpu_painter, image_id = id, left = left, top = top, origin_x = origin_x, origin_y = origin_y, scene = nil, transform_words = {}, identity_transform_number = nil, region_width = width, region_height = height, x0 = left, y0 = top, x1 = left + width, y1 = top + height, width = target_width,
 		coverage_factory = coverage_factory, draw_words = draw_words, is_cleared_first = true, draw_resources = nil, first_item_index = 0, item_count = 0, is_slow_at_distortion = false, is_content_moving = false, is_content_resizing_or_rotating = false, deferred_render_tasks = nil,
 		visible_x0 = left, visible_y0 = top, visible_x1 = left + width, visible_y1 = top + height }, RenderTarget)
-	--: is(self.transform_words, List(Number)); is(self.scene, Optional(RecordedScene)); is(self.deferred_render_tasks, Optional(List(resampled_image.DeferredRenderTask))); is(self.identity_transform_number, Optional(Number))
+	--: is(self.transform_words, List(Number)); is(self.scene, Optional(RecordedScene)); is(self.deferred_render_tasks, Optional(List(resampled_images.DeferredRenderTask))); is(self.identity_transform_number, Optional(Number))
 	return self
 end
 
 function GpuPainter:get_coverage_factory(width)
 	--: is(width, Number)
-	--: returns(covers.CoverageFactory)
+	--: returns(shape_coverages.CoverageFactory)
 	local coverage_factory = self.coverage_factory
 	if not coverage_factory or width > self.coverage_factory_width then
-		coverage_factory = covers.new(self.memory, width)
+		coverage_factory = shape_coverages.new(self.memory, width)
 		self.coverage_factory, self.coverage_factory_width = coverage_factory, width
 	end
 	return coverage_factory
@@ -410,7 +410,7 @@ end
 -- calculated immediately.
 function GpuPainter:begin_drawing(image_id, width, x0, y0, x1, y1, deferred_tasks)
 	--: is(image_id, Number); is(width, Number); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
-	--: is(deferred_tasks, Optional(List(resampled_image.DeferredRenderTask)))
+	--: is(deferred_tasks, Optional(List(resampled_images.DeferredRenderTask)))
 	--: returns(RenderTarget)
 	local target = create_render_target(self, image_id, x0, y0, x1 - x0, y1 - y0, 0, 0, width, self:get_coverage_factory(width))
 	target.deferred_render_tasks = deferred_tasks
@@ -652,7 +652,7 @@ end
 
 -- Returns nil if the card can't calculate the coverage.
 function GpuPainter:write_coverage_record(source)
-	--: is(source, covers.Coverage)
+	--: is(source, shape_coverages.Coverage)
 	--: returns(Optional(ShaderRecord))
 	local shape_parameters = source.shape_parameters
 	if shape_parameters.discriminator == "box" then
@@ -671,7 +671,7 @@ function GpuPainter:write_coverage_record(source)
 end
 
 local function calculate_pixel_bounds(source)
-	--: is(source, covers.Coverage)
+	--: is(source, shape_coverages.Coverage)
 	--: returns(Number, Number, Number, Number)
 	local shape_parameters = source.shape_parameters
 	if shape_parameters.discriminator == "hole" then return calculate_pixel_bounds(shape_parameters.source) end
@@ -680,7 +680,7 @@ end
 
 -- Paints the coverage with masks. Large shapes only get masks for their edges, because the rest is covered evenly.
 function RenderTarget:paint_with_masks(source, x0, y0, x1, y1, paint, color, opacity, color_image_id, backdrop_image_id)
-	--: is(source, covers.Coverage); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(paint, ShaderRecord)
+	--: is(source, shape_coverages.Coverage); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(paint, ShaderRecord)
 	--: is(color, Number); is(opacity, Number); is(color_image_id, Number); is(backdrop_image_id, Number)
 	--: returns()
 	local gpu_painter = self.gpu_painter
@@ -738,7 +738,7 @@ end
 -- around a window for each pixel of the window. In a scene, that isn't possible, because it can be rotated so that the parts would meet
 -- within pixels.
 function RenderTarget:paint_around_hole(hole_source, x0, y0, x1, y1, coverage, hole, is_hole_inside_source, paint, color, opacity, color_image_id, backdrop_image_id)
-	--: is(hole_source, covers.Coverage); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	--: is(hole_source, shape_coverages.Coverage); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	--: is(coverage, ShaderRecord); is(hole, ShaderRecord); is(is_hole_inside_source, Boolean); is(paint, ShaderRecord)
 	--: is(color, Number); is(opacity, Number); is(color_image_id, Number); is(backdrop_image_id, Number)
 	--: returns()
@@ -757,7 +757,7 @@ function RenderTarget:paint_around_hole(hole_source, x0, y0, x1, y1, coverage, h
 end
 
 function RenderTarget:paint_coverage(source, paint, color, opacity, color_image_id, backdrop_image_id)
-	--: is(source, covers.Coverage)
+	--: is(source, shape_coverages.Coverage)
 	--: is(paint, ShaderRecord)
 	--: is(color, Number); is(opacity, Number); is(color_image_id, Number); is(backdrop_image_id, Number)
 	--: returns()
@@ -780,7 +780,7 @@ local PLAIN_COLOR = { kind = PAINT_KINDS.color, offset = 0 }
 --: is(PLAIN_COLOR, ShaderRecord)
 
 function RenderTarget:fill_coverage_with_color(source, color)
-	--: is(source, covers.Coverage)
+	--: is(source, shape_coverages.Coverage)
 	--: is(color, Number)
 	--: returns()
 	self:paint_coverage(source, PLAIN_COLOR, color, 1, 0, 0)
@@ -835,7 +835,7 @@ function RenderTarget:stroke(points, line_width, color)
 end
 
 function RenderTarget:mask(image, x, y, color)
-	--: is(image, outlines.Image)
+	--: is(image, glyph_rasterizers.Image)
 	--: is(x, Number); is(y, Number); is(color, Number)
 	--: returns()
 	local coverage, width, height = image.alpha, image.w, image.h
@@ -916,8 +916,8 @@ local UNBOUNDED_COORDINATE = 1e30
 
 -- Paints the coverage once for each part of the image. Each pixel belongs to exactly one of them, determined by its center.
 function RenderTarget:paint_scaled_image(source, plan)
-	--: is(source, covers.Coverage)
-	--: is(plan, resampled_image.ScaledImagePlan)
+	--: is(source, shape_coverages.Coverage)
+	--: is(plan, resampled_images.ScaledImagePlan)
 	--: returns()
 	local gpu_painter, device_to_source, scene = self.gpu_painter, plan.device_to_source, self.scene
 	if scene and plan.is_approximation then scene.has_approximations = true end
@@ -942,13 +942,13 @@ local ALL_INTEGERS = { true, true, true, true, true }
 --: is(ALL_INTEGERS, Map(Number, Boolean))
 
 local function has_square_corners(corner_radii)
-	--: is(corner_radii, covers.CornerRadii)
+	--: is(corner_radii, shape_coverages.CornerRadii)
 	--: returns(Boolean)
 	return corner_radii.top_left_x == 0 and corner_radii.top_left_y == 0 and corner_radii.top_right_x == 0 and corner_radii.top_right_y == 0 and corner_radii.bottom_right_x == 0 and corner_radii.bottom_right_y == 0 and corner_radii.bottom_left_x == 0 and corner_radii.bottom_left_y == 0
 end
 
 function RenderTarget:fill_coverage_with_paint(source, paint, from_device)
-	--: is(source, covers.Coverage)
+	--: is(source, shape_coverages.Coverage)
 	--: is(paint, paints.Paint)
 	--: is(from_device, Affine)
 	--: returns()
@@ -962,7 +962,7 @@ function RenderTarget:fill_coverage_with_paint(source, paint, from_device)
 	end
 	local region = { x0 = self.x0, y0 = self.y0, x1 = self.x1, y1 = self.y1, left = self.visible_x0, top = self.visible_y0, right = self.visible_x1, bottom = self.visible_y1,
 		is_content_moving = self.is_content_moving, is_content_resizing_or_rotating = self.is_content_resizing_or_rotating, deferred_render_tasks = nil }
-	--: is(region, resampled_image.PaintRegion)
+	--: is(region, resampled_images.PaintRegion)
 	if paint.discriminator == "video_frame" then
 		local frame = paint.planes
 		local frame_plan = gpu_painter.paint_renderer:plan_video_frame(paint, from_device, region, function(width, height) return gpu_painter:convert_video_frame(frame, width, height) end)
@@ -1068,8 +1068,8 @@ local DISTORTION_INTEGERS = { true, true, true, true, true, true, [7] = false, [
 --: is(DISTORTION_INTEGERS, Map(Number, Boolean))
 
 function RenderTarget:draw_distorted_group(distortion_plan, is_coarse, draw_contents)
-	--: is(distortion_plan, bends.Distortion); is(is_coarse, Boolean)
-	--: is(draw_contents, Function({ Painter, bends.DistortionLevel }, {}))
+	--: is(distortion_plan, distortions.Distortion); is(is_coarse, Boolean)
+	--: is(draw_contents, Function({ Painter, distortions.DistortionLevel }, {}))
 	--: returns()
 	local gpu_painter, scene, points = self.gpu_painter, self.scene, {}
 	--: is(points, List(Number))
@@ -1155,7 +1155,7 @@ function GpuPainter:drop_scene(scene)
 end
 
 function GpuPainter:drop_pending(movable)
-	--: is(movable, movables.MovableTransform)
+	--: is(movable, movable_groups.MovableTransform)
 	--: returns()
 	local pending_scene = self.pending_scene_by_movable[movable]
 	if not pending_scene then return end
@@ -1183,7 +1183,7 @@ function GpuPainter:combine_finished_bands(pending_scene)
 	--: returns(Optional(RecordedScene))
 	local pieces, layer_image_ids, change_counts_by_movable, versions_by_change_tracker, has_approximations = {}, {}, {}, {}, false
 	--: is(pieces, List(ScenePiece)); is(layer_image_ids, List(Number))
-	--: is(change_counts_by_movable, Map(movables.MovableTransform, Number)); is(versions_by_change_tracker, Map(changes.Changes, Number))
+	--: is(change_counts_by_movable, Map(movable_groups.MovableTransform, Number)); is(versions_by_change_tracker, Map(change_tracking.Changes, Number))
 	for index = 1, pending_scene.band_count do
 		local scene = pending_scene.finished_bands[index]
 		if not scene or not self:is_scene_current(scene) then return nil end
@@ -1243,7 +1243,7 @@ end
 -- For a group that stopped moving: requests what is missing of its scene at rest. Returns whether the scene from the movement has to be
 -- shown until that is finished.
 function RenderTarget:request_missing_bands(movable, content_identity, moving_scene, placement_at_rest, x0, y0, x1, y1, draw_contents)
-	--: is(movable, movables.MovableTransform); is(content_identity, painters.ContentIdentity); is(moving_scene, RecordedScene)
+	--: is(movable, movable_groups.MovableTransform); is(content_identity, painters.ContentIdentity); is(moving_scene, RecordedScene)
 	--: is(placement_at_rest, painters.ContentPlacement)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	--: is(draw_contents, painters.DrawContent)
@@ -1279,7 +1279,7 @@ function RenderTarget:request_missing_bands(movable, content_identity, moving_sc
 				if gpu_painter.pending_scene_by_movable[movable] ~= requested_scene or requested_scene.finished_bands[index] or movable.is_moving then return end
 				requested_scene.finished_bands[index] = gpu_painter:record_scene(content_identity, requested_scene.placement, requested_scene.x0, requested_scene.y0, requested_scene.x1, requested_scene.y1, band_top, band_top + SCENE_BAND_ROWS, draw_contents)
 			end }
-			--: is(deferred_render_task, resampled_image.DeferredRenderTask)
+			--: is(deferred_render_task, resampled_images.DeferredRenderTask)
 			deferred_render_tasks[#deferred_render_tasks + 1] = deferred_render_task
 		end
 	end
@@ -1287,7 +1287,7 @@ function RenderTarget:request_missing_bands(movable, content_identity, moving_sc
 end
 
 function RenderTarget:draw_movable_group(movable, content_identity, to_device, placement_at_rest, x0, y0, x1, y1, draw_contents)
-	--: is(movable, movables.MovableTransform)
+	--: is(movable, movable_groups.MovableTransform)
 	--: is(content_identity, painters.ContentIdentity)
 	--: is(to_device, Affine)
 	--: is(placement_at_rest, Optional(painters.ContentPlacement))

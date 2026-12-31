@@ -1,4 +1,4 @@
-// Replaces draw.list's DisplayList for an overlay of a plane (PlaneOverlay in lua/ui/zoomable_plane.lua) in a page: draws it as elements
+// Replaces draw.display_list's DisplayList for an overlay of a plane (PlaneOverlay in lua/ui/zoomable_plane.lua) in a page: draws it as elements
 // of an SVG. Only has the methods that drawings use, under the names that DisplayList gives them.
 /** The border is inside the box. */
 /** @typedef {{ x: number, y: number, width: number, height: number, corners?: number[] | undefined, border?: number }} Shape */

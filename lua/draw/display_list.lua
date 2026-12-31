@@ -3,22 +3,22 @@
 --
 -- Colors are 0xAARRGGBB, not premultiplied. x0, y0, x1, y1 are the bounds of an operation or a list.
 local affines = require("draw.affine")
-local distortion = require("draw.distortion")
-local blend_functions = require("draw.blend")
-local bounding_box_index = require("draw.bounding_box_index")
+local distortions = require("draw.distortion")
+local blends = require("draw.blend")
+local bounding_box_indexes = require("draw.bounding_box_index")
 local fonts = require("text.fonts")
-local outlines = require("text.glyph_rasterizer")
-local filter = require("draw.filter")
+local glyph_rasterizers = require("text.glyph_rasterizer")
+local filters = require("draw.filter")
 local glyph_images = require("text.glyphs")
 local layouts = require("text.layout")
-local cpu_painter = require("draw.cpu_painter")
+local cpu_painters = require("draw.cpu_painter")
 local painters = require("draw.painter")
 local pixel_images = require("draw.pixel_image")
 local raster = require("draw.raster")
 local harfbuzz = require("text.harfbuzz")
-local movables = require("draw.movable_group")
+local movable_groups = require("draw.movable_group")
 local shape_coverages = require("draw.shape_coverage")
-local paints = require("draw.gradients_and_images")
+local paints = require("draw.paint")
 local shapes = require("draw.shape")
 
 local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, math.huge
@@ -75,21 +75,21 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 --: GroupOperation = {
 --:   discriminator = "group", x0 = Number, y0 = Number, x1 = Number, y1 = Number,
 --:   contents = DisplayListContent, has_blending = Boolean, blends_with_backdrop = Boolean, translation_x = Number, translation_y = Number,
---:   transform = Optional(Affine), movable = Optional(movables.MovableTransform), opacity = Number, blend_mode = blend_functions.BlendMode,
+--:   transform = Optional(Affine), movable = Optional(movable_groups.MovableTransform), opacity = Number, blend_mode = blends.BlendMode,
 --:   clip_shape = Optional(shapes.Shape), content_identity = painters.ContentIdentity,
 --: }
 --: DistortedGroupOperation = {
 --:   discriminator = "distorted_group", x0 = Number, y0 = Number, x1 = Number, y1 = Number,
---:   contents = DisplayListContent, map_to_source = distortion.MapToSource, is_moving = Boolean,
+--:   contents = DisplayListContent, map_to_source = distortions.MapToSource, is_moving = Boolean,
 --: }
 --: FilteredGroupOperation = {
 --:   discriminator = "filtered_group", x0 = Number, y0 = Number, x1 = Number, y1 = Number,
---:   contents = DisplayListContent, filter = filter.ImageFilter, content_rect = LogicalRect,
+--:   contents = DisplayListContent, filter = filters.ImageFilter, content_rect = LogicalRect,
 --: }
 --: DrawingOperation = OneOf(
 --:   FillOperation, RoundedRectangleOperation, StrokeOperation, TextOperation, TextLineOperation, ImageOperation, ShapeOperation,
 --:   GroupOperation, DistortedGroupOperation, FilteredGroupOperation)
---: local BoundingBox = bounding_box_index.BoundingBox
+--: local BoundingBox = bounding_box_indexes.BoundingBox
 --: extends(FillOperation, BoundingBox); extends(RoundedRectangleOperation, BoundingBox); extends(StrokeOperation, BoundingBox)
 --: extends(TextOperation, BoundingBox); extends(TextLineOperation, BoundingBox); extends(ImageOperation, BoundingBox)
 --: extends(ShapeOperation, BoundingBox); extends(GroupOperation, BoundingBox); extends(DistortedGroupOperation, BoundingBox)
@@ -101,7 +101,7 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 -- has_opaque_image: also in the lists that it contains.
 --: DisplayListContent = {
 --:   operations = List(DrawingOperation), x0 = Number, y0 = Number, x1 = Number, y1 = Number, is_closed = Boolean,
---:   identity = painters.ContentIdentity, bounding_boxes = Optional(bounding_box_index.BoundingBoxIndex), has_opaque_image = Boolean,
+--:   identity = painters.ContentIdentity, bounding_boxes = Optional(bounding_box_indexes.BoundingBoxIndex), has_opaque_image = Boolean,
 --: }
 
 -- How a list is added to another one. Each of these can be missing. They're applied in this order:
@@ -113,14 +113,14 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 -- translation_x, translation_y: unlike with a transform, boxes are still aligned to whole device pixels.
 --: GroupOptions = {
 --:   clip_shape = Optional(shapes.Shape), clip_rect = Optional(LogicalRect), opacity = Optional(Number),
---:   blend_mode = Optional(blend_functions.BlendMode), transform = Optional(Affine), movable = Optional(movables.MovableTransform),
+--:   blend_mode = Optional(blends.BlendMode), transform = Optional(Affine), movable = Optional(movable_groups.MovableTransform),
 --:   translation_x = Optional(Number), translation_y = Optional(Number),
 --: }
 
 local M = {}
 
 local image_by_glyph_image = weak_map()
---: is(image_by_glyph_image, Map(outlines.Image, pixel_images.PixelImage))
+--: is(image_by_glyph_image, Map(glyph_rasterizers.Image, pixel_images.PixelImage))
 
 -- Larger than any screen.
 local UNLIMITED_EXTENT = 1e7
@@ -283,7 +283,7 @@ function DisplayList:group(list, options)
 		--: is(clip_box, shapes.Shape)
 		clip_shape = clip_box
 	end
-	if blend_mode ~= "normal" and not blend_functions.separable_functions_by_mode[blend_mode] and not blend_functions.non_separable_functions_by_mode[blend_mode] then
+	if blend_mode ~= "normal" and not blends.separable_functions_by_mode[blend_mode] and not blends.non_separable_functions_by_mode[blend_mode] then
 		error(("there is no blending %q"):format(blend_mode), 0)
 	end
 	local x0, y0, x1, y1 = list.x0, list.y0, list.x1, list.y1
@@ -305,7 +305,7 @@ end
 -- Draws another list distorted, within a box. map_to_source: returns the point of the list that is shown at a point of the box.
 -- is_moving: the distortion changes with each frame, so it can be drawn less sharply.
 function DisplayList:distorted_group(list, box, map_to_source, is_moving)
-	--: is(list, DisplayList); is(box, LogicalRect); is(map_to_source, distortion.MapToSource); is(is_moving, Boolean)
+	--: is(list, DisplayList); is(box, LogicalRect); is(map_to_source, distortions.MapToSource); is(is_moving, Boolean)
 	--: returns()
 	if box.width <= 0 or box.height <= 0 or list.x0 >= list.x1 or list.y0 >= list.y1 then return end
 	add_operation(self, { discriminator = "distorted_group", x0 = box.x, y0 = box.y, x1 = box.x + box.width, y1 = box.y + box.height, contents = close_content(list), map_to_source = map_to_source, is_moving = is_moving })
@@ -314,7 +314,7 @@ end
 -- Draws the part of another list that is within a box, filtered. content_rect: where the list has content. The outermost pixels of the
 -- content are repeated beyond it.
 function DisplayList:filtered_group(list, box, image_filter, content_rect)
-	--: is(list, DisplayList); is(box, LogicalRect); is(image_filter, filter.ImageFilter); is(content_rect, LogicalRect)
+	--: is(list, DisplayList); is(box, LogicalRect); is(image_filter, filters.ImageFilter); is(content_rect, LogicalRect)
 	--: returns()
 	if box.width <= 0 or box.height <= 0 or list.x0 >= list.x1 or list.y0 >= list.y1 then return end
 	add_operation(self, { discriminator = "filtered_group", x0 = box.x, y0 = box.y, x1 = box.x + box.width, y1 = box.y + box.height, contents = close_content(list), filter = image_filter, content_rect = content_rect })
@@ -490,7 +490,7 @@ end
 -- Draws contents that are clipped, transparent or blended as a whole, within a box in device pixels.
 local function draw_composited(painter, x0, y0, x1, y1, placement, clip_shape, opacity, blend_mode, has_blending, blends_with_backdrop, nesting_depth, draw_contents)
 	--: is(painter, Painter); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(placement, painters.ContentPlacement)
-	--: is(clip_shape, Optional(shapes.Shape)); is(opacity, Number); is(blend_mode, blend_functions.BlendMode); is(has_blending, Boolean)
+	--: is(clip_shape, Optional(shapes.Shape)); is(opacity, Number); is(blend_mode, blends.BlendMode); is(has_blending, Boolean)
 	--: is(blends_with_backdrop, Boolean); is(nesting_depth, Number); is(draw_contents, Function({ Painter }, {}))
 	--: returns()
 	local clip_x0, clip_y0, clip_x1, clip_y1 = painter.x0, painter.y0, painter.x1, painter.y1
@@ -539,7 +539,7 @@ end
 -- scale, aligned to whole pixels.
 local function apply_movable(placement, movable)
 	--: is(placement, painters.ContentPlacement)
-	--: is(movable, movables.MovableTransform)
+	--: is(movable, movable_groups.MovableTransform)
 	--: returns(painters.ContentPlacement)
 	local affine, pixel_alignment = movable.affine, placement.pixel_alignment
 	if pixel_alignment and not movable.is_moving and affine.b == 0 and affine.c == 0 and affine.a == affine.d and affine.a > 0 then
@@ -591,13 +591,13 @@ local function draw_distorted(painter, operation, placement, glyphs, nesting_dep
 	local x0, y0, x1, y1 = calculate_placed_bounds(placement, operation.x0, operation.y0, operation.x1, operation.y1)
 	local content_x0, content_y0, content_x1, content_y1 = calculate_placed_bounds(placement, content.x0, content.y0, content.x1, content.y1)
 	local is_coarse = operation.is_moving and painter.is_slow_at_distortion and (x1 - x0) * (y1 - y0) > MIN_PIXELS_FOR_COARSE_DISTORTION
-	local distortion_plan = distortion.create_distortion(function(x, y)
+	local distortion_plan = distortions.create_distortion(function(x, y)
 		local u, v = operation.map_to_source(from_device.a * x + from_device.c * y + from_device.e, from_device.b * x + from_device.d * y + from_device.f)
 		return to_device.a * u + to_device.c * v + to_device.e, to_device.b * u + to_device.d * v + to_device.f
 	end, { x0 = content_x0, y0 = content_y0, x1 = content_x1, y1 = content_y1 }, max(x0, painter.x0), max(y0, painter.y0), min(x1, painter.x1), min(y1, painter.y1), is_coarse)
 	if not distortion_plan then return end
 	painter:draw_distorted_group(distortion_plan, is_coarse, function(layer_painter, level)
-		--: is(layer_painter, Painter); is(level, distortion.DistortionLevel)
+		--: is(layer_painter, Painter); is(level, distortions.DistortionLevel)
 		local level_scale, level_placement = level.scale, nil --: is(level_placement, Optional(painters.ContentPlacement))
 		if pixel_alignment then level_placement = shapes.create_aligned_placement(pixel_alignment.origin_x - level.x / (pixel_alignment.scale * level_scale), pixel_alignment.origin_y - level.y / (pixel_alignment.scale * level_scale), pixel_alignment.scale * level_scale) end
 		local was_moving, was_resizing_or_rotating = layer_painter.is_content_moving, layer_painter.is_content_resizing_or_rotating
@@ -619,7 +619,7 @@ local function draw_filtered(painter, operation, placement, glyphs, nesting_dept
 	local x0, y0, x1, y1 = max(left, painter.x0), max(top, painter.y0), min(round(group_x1), painter.x1), min(round(group_y1), painter.y1)
 	if x0 >= x1 or y0 >= y1 then return end
 	local content_x0, content_y0, content_x1, content_y1 = affines.transform_bounds(to_device, content_rect.x, content_rect.y, content_rect.x + content_rect.width, content_rect.y + content_rect.height)
-	local plan = filter.create_filter_plan(operation.filter, sqrt(abs(to_device.a * to_device.d - to_device.b * to_device.c)), x0, y0, x1, y1, { x0 = content_x0, y0 = content_y0, x1 = content_x1, y1 = content_y1 }, left, top)
+	local plan = filters.create_filter_plan(operation.filter, sqrt(abs(to_device.a * to_device.d - to_device.b * to_device.c)), x0, y0, x1, y1, { x0 = content_x0, y0 = content_y0, x1 = content_x1, y1 = content_y1 }, left, top)
 	painter:draw_filtered_group(plan, x0, y0, x1, y1, function(layer_painter)
 		--: is(layer_painter, Painter)
 		local content_scale, content_area = plan.content_scale, plan.content_area
@@ -725,13 +725,13 @@ end
 
 local function get_bounding_box_index(content)
 	--: is(content, DisplayListContent)
-	--: returns(Optional(bounding_box_index.BoundingBoxIndex))
+	--: returns(Optional(bounding_box_indexes.BoundingBoxIndex))
 	local bounding_boxes = content.bounding_boxes
 	if not bounding_boxes and #content.operations >= MIN_OPERATIONS_FOR_INDEX then
 		local operation_bounds = {}
-		--: is(operation_bounds, List(bounding_box_index.BoundingBox))
+		--: is(operation_bounds, List(bounding_box_indexes.BoundingBox))
 		for index, operation in ipairs(content.operations) do operation_bounds[index] = operation end
-		bounding_boxes = bounding_box_index(operation_bounds)
+		bounding_boxes = bounding_box_indexes(operation_bounds)
 		content.bounding_boxes = bounding_boxes
 	end
 	return bounding_boxes
@@ -833,7 +833,7 @@ end
 function DisplayList:draw_on_surface(surface, origin_x, origin_y, scale, glyphs)
 	--: is(surface, raster.Surface); is(origin_x, Number); is(origin_y, Number); is(scale, Number); is(glyphs, GlyphImages)
 	--: returns()
-	self:draw_with_painter(cpu_painter.get_surface_painter(surface), origin_x, origin_y, scale, glyphs)
+	self:draw_with_painter(cpu_painters.get_surface_painter(surface), origin_x, origin_y, scale, glyphs)
 end
 
 return M

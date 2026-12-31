@@ -3,7 +3,7 @@
 --   faded.new() -> Faded, for one window
 --   faded:put(holes) -> whether anything is other than before. holes: the places in logical pixels, and how much is taken away in each, 0 to 1
 --   faded:wrap(list, changed, w, h, scale) -> the list with that, and what has to be drawn again; changed: of the list alone, in device pixels
-local display = require("draw.list")
+local display = require("draw.display_list")
 local regions = require("draw.region")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min

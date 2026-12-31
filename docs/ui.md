@@ -10,7 +10,7 @@ Use elements directly only for something `ui.page_description` can't express, su
 | Kind | |
 |---|---|
 | `text` | text with line wrapping, optionally editable |
-| `drawing` | a function that draws into a `draw.list` for a given size |
+| `drawing` | a function that draws into a `draw.display_list` for a given size |
 | `group` | children and an arrangement (layout function), such as `arrange.row` |
 | `view` | a scrolling window onto a list of any length; only visible items are created |
 | `part` | a component: a function that returns an element and only runs again when needed |

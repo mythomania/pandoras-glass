@@ -56,7 +56,7 @@ function parts.files() return require("linux.files")(M.libc, M.memory) end
 function parts.now_ms() return require("linux.processes")(M.libc).now_ms end
 function parts.zlib() return require("inflate")(M.memory) end
 function parts.hb() return require("text.harfbuzz")(M.harfbuzz, M.memory) end
-function parts.png() return require("draw.png")(M.memory, M.zlib) end
+function parts.png() return require("draw.png_decoder")(M.memory, M.zlib) end
 function parts.outline() return require("text.glyph_rasterizer")(M.memory) end
 function parts.compositor() return M.load("compositor.lua") end
 function parts.paint() return require("text.color_glyphs")(M.memory, M.outline, M.png) end

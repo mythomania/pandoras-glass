@@ -4,7 +4,7 @@
 -- What the processor calculates for content that isn't moving is cached in square cells.
 local bit = require("bit")
 local affines = require("draw.affine")
-local changes = require("object_store.change_tracking")
+local change_tracking = require("object_store.change_tracking")
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
 local pixel_images = require("draw.pixel_image")
@@ -25,7 +25,7 @@ local ROUNDING_HALVES, WEIGHT_BITS, CHANNEL_PAIR_MASK, INTEGER_WEIGHT_SUM = 0x40
 --: TileImage = { tile = mipmap_tiles.Tile, image = pixel_images.PixelImage, tile_placement = mipmap_tiles.TilePlacement, source_box = mipmap_tiles.Box }
 -- An image that is available in several sizes, split into tiles.
 -- is_animated: it's soon replaced by the next frame. Showing an approximation first would flicker, so it's never done for these.
---: ImagePyramid = { is_animated = Boolean, width = Number, height = Number, last_level = Number, changes = changes.Changes, request_visible_tiles = Function({ mipmap_tiles.Box, Number, Number, Boolean }, { List(TileImage), Boolean }), tile = Function({ mipmap_tiles.Tile }, { Optional(pixel_images.PixelImage) }) }
+--: ImagePyramid = { is_animated = Boolean, width = Number, height = Number, last_level = Number, changes = change_tracking.Changes, request_visible_tiles = Function({ mipmap_tiles.Box, Number, Number, Boolean }, { List(TileImage), Boolean }), tile = Function({ mipmap_tiles.Tile }, { Optional(pixel_images.PixelImage) }) }
 -- x, y, width, height: the box of the whole image. number: which image of the pyramid, if it has several.
 -- visible_source_box: the part that can become visible by moving, in pixels of the image. nil: all of it.
 -- The needed tiles are only determined when it's drawn, so zooming doesn't need a new list.

@@ -7,12 +7,12 @@
 -- text.glyph_rasterizer's coverage.
 --
 --   paint(memory, outline, png) -> { glyph }; memory: bind.memory;
---     outline: text.glyph_rasterizer's functions; png: draw.png's
+--     outline: text.glyph_rasterizer's functions; png: draw.png_decoder's
 local bit = require("bit")
 local blending = require("draw.blend")
 local fonts = require("text.fonts")
 local harfbuzz = require("text.harfbuzz")
-local images = require("draw.png")
+local images = require("draw.png_decoder")
 local memories = require("bind.memory")
 local outlines = require("text.glyph_rasterizer")
 local pixel_images = require("draw.pixel_image")

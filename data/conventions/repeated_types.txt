@@ -160,8 +160,8 @@ lua/downloads/aria2.lua: Options Known Fail
 lua/downloads/download.lua: Stage State
 lua/downloads/folder_download.lua: Options Piece Record
 lua/downloads/transmission.lua: Options
-lua/draw/list.lua: Halo
-lua/draw/gradients_and_images.lua: Paint
+lua/draw/display_list.lua: Halo
+lua/draw/paint.lua: Paint
 lua/draw/painter.lua: Painter
 lua/draw/raster.lua: Surface Segment
 lua/draw/resampled_image.lua: Cell Grid

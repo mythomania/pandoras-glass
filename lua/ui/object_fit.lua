@@ -84,7 +84,7 @@ function M.create_axis_mapping(mode, size, room, scale, first, last, repeats)
 			return mode == "mirrored_tile" and number % 2 == 1 and size - place or place
 		end
 	elseif not M.is_nine(mode) then return function(at) return at * size / room end end
-	-- As draw.gradients_and_images has it: edges that don't fit are made smaller together.
+	-- As draw.paint has it: edges that don't fit are made smaller together.
 	local fit = (first + last) * scale > room and room / ((first + last) * scale) or 1
 	local from, to, middle = first * scale * fit, room - last * scale * fit, size - first - last
 	local times = mode == "tiled_nine_patch" and max(1, floor((to - from) / (middle * repeats) + 0.5)) or 1

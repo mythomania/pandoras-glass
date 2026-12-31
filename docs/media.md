@@ -26,7 +26,7 @@ end)
 
 - **Nothing blocks.** Each call returns a request immediately and calls `done` while the program waits for something else. `request:cancel()` drops it.
 - **Times are seconds from the start of the film,** which can be any time in the file. They're rounded, as 24000/1001 pictures per second don't have exact times, but the nearest tick is always the right one, so `picture.at` leads back to the same picture.
-- **Pictures** can be passed to `draw.list` directly. They have square pixels. FFmpeg scales them if a size is given, so a small window doesn't have to handle 4K pictures.
+- **Pictures** can be passed to `draw.display_list` directly. They have square pixels. FFmpeg scales them if a size is given, so a small window doesn't have to handle 4K pictures.
 - **Samples** are interleaved floats from -1 to 1. Sample 0 is at the start of the film, with silence before a track that starts later. So sample `n` and the picture at `n / rate` belong together.
 - **Damaged files:** a picture that can't be decoded is skipped and reported in `film.problems`. Opening only fails if nothing can be read. If the process dies or takes too long, the request fails, and the next one starts a new process.
 - The length in a file can be wrong. Titles and other metadata are untrusted.
@@ -75,7 +75,7 @@ Interlaced pictures contain the even lines of one moment and the odd lines of th
 
 `sys.open_picture` opens a picture for repeated reads and keeps it decoded in its process. `sys.read_picture` opens, reads and closes it, for lists. The header of `lua/image/image.lua` describes the options: a part, a size, one of several pictures, or the stored values without color conversion.
 
-`lua/draw/png.lua` is a separate PNG reader without color profiles, for the program's own resources, such as color emoji. Files of users always go through FFmpeg in the sandbox.
+`lua/draw/png_decoder.lua` is a separate PNG reader without color profiles, for the program's own resources, such as color emoji. Files of users always go through FFmpeg in the sandbox.
 
 **Each file has its own process,** so a malicious picture can't affect another one. At most four processes work at a time. An open picture can lose its process to another one, and gets a new one at the next read.
 
@@ -345,7 +345,7 @@ Differences against PulseAudio 17.0 and PipeWire 1.6.11 with a virtual speaker, 
 
 In one of six runs with 1920×1080 at 90 pictures per second, the picture was 169 ms late for 0.6 s. At the end of a two-hour film, picture and sound were at most 1 ms apart, without counting the drift of a real device.
 
-**Colors** are converted by the graphics card if it draws the windows. The media process then writes the picture as the decoder returned it (`lua/draw/planes.lua`), and a small shader (`data/shaders/planes.frag`) converts it to RGB. It also turns the picture if the film needs that, and resamples it to the size of the window. If the card's process ends, the processor converts the pictures that are already decoded.
+**Colors** are converted by the graphics card if it draws the windows. The media process then writes the picture as the decoder returned it (`lua/draw/video_frame_planes.lua`), and a small shader (`data/shaders/planes.frag`) converts it to RGB. It also turns the picture if the film needs that, and resamples it to the size of the window. If the card's process ends, the processor converts the pictures that are already decoded.
 
 FFmpeg's `libswscale` converts everything else, in the media process: without a graphics card, covers, thumbnails and copied pictures, and films with transparency, HDR, a wide gamut or RGB.
 
@@ -378,7 +378,7 @@ If the file doesn't say which conversion to use, it's guessed from the size, as 
 Those 4 ms are, at 1920×1080: 0.9 to 1.5 for reading the picture from the decoder's shared memory, 1.3 to 1.6 for copying it into the compositor's buffer, and about 1.5 for the interface and messages. It was 10 ms before these three:
 
 - **The memory of earlier pictures is used again** (`Film:give`), as the system clears new memory first, which took 2 ms. A window can draw its last list again, and a magnifier can show it, so the pixels of the last pictures stay as they are until three more were drawn. What refers to an older one would show a newer picture.
-- **Rows are copied as a whole** where a film can't have transparent pixels (`is_opaque` in `draw/list.lua`), and the surface is only cleared where the picture doesn't cover it, which is at the rounded corners. Before, that took 3.9 ms.
+- **Rows are copied as a whole** where a film can't have transparent pixels (`is_opaque` in `draw/display_list.lua`), and the surface is only cleared where the picture doesn't cover it, which is at the rounded corners. Before, that took 3.9 ms.
 - **The compositor's buffer is drawn into directly** (`wayland/buffers.lua`), for all windows. This also saves one picture's memory per window. Each buffer remembers what changed since it was last drawn, and that is drawn again.
 
 Picture and sound in the app, measured with a film that has a flash and a click each second (1280×720, 60 pictures per second), from when a picture was drawn and when the sound came out of a null sink of PulseAudio, to about 10 ms: the picture is drawn 13 ms after the sound at normal speed (2 to 17), 9 ms at half speed (4 to 14) and 1 ms at double speed (−12 to 14).

@@ -27,7 +27,7 @@ M.covers = { none = 0, box = 1, soft = 2, mask = 3, stroke = 4 }
 --   linear: table, from, dx, dy, repeats. radial: table, a to f, repeats
 --   conic: table, a to f, angle
 --     table: where the colors are, how many, how many a unit, lo, first, last
---     of draw.gradients_and_images's Table; colors are premultiplied 0xAARRGGBB
+--     of draw.paint's Table; colors are premultiplied 0xAARRGGBB
 --   picture: a to f, again; x, y, w in the picture; then for across and down
 --     how many pieces, and p0, p1, u0, u1, times of 3 of them
 --   scaled: one Piece of draw.resampled_image's Plan: a to f; x0, y0, x1, y1; x, y, size; x, y, w, h in
@@ -58,10 +58,10 @@ M.MOST_SLICES, M.MOST_POINTS = 96, 17
 M.PHASES, M.MOST_TAPS = 256, 24
 -- As draw.filter has it.
 M.MOST_SAMPLES = 64
--- As draw.planes has it.
+-- As draw.video_frame_planes has it.
 M.MOST_REDUCTION = 32
 
--- The paint of an item for planes.frag, which converts a picture of a film (draw.planes) and knows no other paint.
+-- The paint of an item for planes.frag, which converts a picture of a film (draw.video_frame_planes) and knows no other paint.
 -- at: the byte in the records where the samples begin; to_w, to_h: the size of the converted picture before it's turned; matrix: its 12 coefficients, floats;
 -- the others as in its Planes and Layout
 M.planes = { "at", "pitch", "at_u", "at_v", "pitch_color", "bytes", "step", "w", "h", "color_w", "color_h", "shift_x", "shift_y", "siting_x", "siting_y",

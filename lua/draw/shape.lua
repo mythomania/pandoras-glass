@@ -4,7 +4,7 @@ local affines = require("draw.affine")
 local shape_coverages = require("draw.shape_coverage")
 local harfbuzz = require("text.harfbuzz")
 local painters = require("draw.painter")
-local paints = require("draw.gradients_and_images")
+local paints = require("draw.paint")
 
 local rshift = bit.rshift
 local floor, ceil, min, max, sqrt, abs, huge = math.floor, math.ceil, math.min, math.max, math.sqrt, math.abs, math.huge

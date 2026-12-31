@@ -22,7 +22,7 @@ local arranges = require("ui.layout_functions")
 local bars = require("ui.bar")
 local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local drawing = require("terminals.cell_renderer")
 local elements = require("ui.elements")
 local keeping = require("ui.persistent_state")
@@ -1061,7 +1061,7 @@ function Part:element(own_key, grows)
 	return elements.create_part(own_key, own)
 end
 
--- What turns the pictures of a terminal into pixels. decode_png(data) -> a surface, or nil and why (draw.png); what it gives is as large as the file says, up to its own limit.
+-- What turns the pictures of a terminal into pixels. decode_png(data) -> a surface, or nil and why (draw.png_decoder); what it gives is as large as the file says, up to its own limit.
 function M.pixels(memory, decode_png)
 	--: is(memory, memories.Memory)
 	--: is(decode_png, Function({ String }, { Optional(pixel_images.PixelImage), Optional(String) }))

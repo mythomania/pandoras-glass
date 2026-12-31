@@ -1,8 +1,8 @@
--- Drawing onto a surface (draw.raster) and display lists (draw.list).
+-- Drawing onto a surface (draw.raster) and display lists (draw.display_list).
 local bit = require("bit")
 local faded = require("ui.window_fade")
 local layout = require("text.layout")
-local list = require("draw.list")
+local list = require("draw.display_list")
 local raster = require("draw.raster")
 local support = ...
 

@@ -15,7 +15,7 @@
 --   ui:missed() -> what a part or a view should show but doesn't, because something was read or written without reporting
 --     it. It rebuilds everything, so it's for tests; ui/test_window.lua calls it each time.
 local changes = require("object_store.change_tracking")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local editor = require("text.editor")
 local code_colors = require("ui.code_colors")
 local controls = require("ui.control")

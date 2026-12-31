@@ -2,7 +2,7 @@
 -- Chromium's third_party/blink/renderer/core/layout/mathml does it.
 --
 --   laid.laid(element, options) -> Laid. element: a <math> of pages.dom_tree. What of it isn't known is laid out as <mrow> is, and formulas.outside names it
-local display = require("draw.list")
+local display = require("draw.display_list")
 local font = require("pages.formulas.font")
 local fonts = require("text.fonts")
 local harfbuzz = require("text.harfbuzz")

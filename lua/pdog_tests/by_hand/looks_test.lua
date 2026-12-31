@@ -1,8 +1,8 @@
--- Compares what draw.list draws (lua/pdog_tests/looks/cases.lua) with what Chromium, with and without a GPU (which it computes itself), and Firefox do.
+-- Compares what draw.display_list draws (lua/pdog_tests/looks/cases.lua) with what Chromium, with and without a GPU (which it computes itself), and Firefox do.
 -- One that is no further from the nearest browser than those are from each other is as good as another browser would be.
 local support = ...
 local bit = require("bit")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local cpu_painter = require("draw.cpu_painter")
 local raster = require("draw.raster")
 local layout = require("text.layout")

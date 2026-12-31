@@ -137,7 +137,7 @@ local windows = require("window.window")
 -- font_reader: For font files, not for the program's own fonts. fonts: Their `face` reads any file whose path it's given.
 -- user_font_folder_path: Where fonts are installed for this user only; nil if that isn't possible. fontconfig reads it unless its
 --   configuration was changed.
--- glyphs: For `replay` of draw.list.
+-- glyphs: For `replay` of draw.display_list.
 -- read_3d_model(source, callback): Reads the model in a sandboxed process (model_3d.model_reader). The callback runs while the program
 --   waits. Whoever receives the model has to close it.
 -- set_3d_model_limits(max_memory_bytes, max_ms): Limits the memory and time for reading a model from now on.
