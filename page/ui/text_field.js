@@ -254,7 +254,7 @@ export class Field {
 		if (this.is_back) return;
 		this.is_back = true;
 		const bytes = new TextEncoder().encode(node.value);
-		const [anchor, caret] = this.edited_text.selection().map((at) => new TextDecoder().decode(bytes.slice(0, at)).length);
+		const [anchor, caret] = this.edited_text.selection().map((at) => decoder.decode(bytes.slice(0, at)).length);
 		if (anchor === undefined || caret === undefined) return;
 		node.setSelectionRange(Math.min(anchor, caret), Math.max(anchor, caret), caret < anchor ? "backward" : "forward");
 	}
@@ -291,7 +291,7 @@ export class Field {
 	lift(cut) {
 		const [anchor, caret] = this.selection(), from = Math.min(anchor, caret), to = Math.max(anchor, caret);
 		if (from === to || this.edited_text.password) return undefined;
-		const bytes = new TextEncoder().encode(this.edited_text.text), decoder = new TextDecoder(), text = decoder.decode(bytes.slice(from, to));
+		const bytes = new TextEncoder().encode(this.edited_text.text), text = decoder.decode(bytes.slice(from, to));
 		if (cut && this.#can_change) {
 			this.replace_with(decoder.decode(bytes.slice(0, from)) + decoder.decode(bytes.slice(to)));
 			this.select(from, from);
@@ -488,7 +488,7 @@ export class Field {
 	 * @param {number} most Maximum number of bytes of each text.
 	 */
 	list_mark_locations(marks, most) {
-		const bytes = new TextEncoder().encode(this.edited_text.text), decoder = new TextDecoder();
+		const bytes = new TextEncoder().encode(this.edited_text.text);
 		let at = 0, line = 1;
 		return marks.map(({ from_byte, to_byte }) => {
 			for (; at < from_byte; at++) if (bytes[at] === 10) line++;
