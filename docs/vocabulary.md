@@ -295,6 +295,24 @@ Time, windows and actions:
 | client-side decorations | title bar and border that the program draws |
 | cancelable operation | what one place can cancel, the latest first. Not a `results.Operation` |
 
+Images:
+
+| Term | Meaning |
+|---|---|
+| `stored_…`, `displayed_…` | in the orientation in which the file has the pixels; as it's shown, after the EXIF orientation was applied |
+| `crop_rectangle` | the part of an image to read or keep, in pixels of the image as displayed |
+| `mipmap_level` | the image reduced by 2^n; 0 is the original. An image without pixels, such as an SVG, also has negative levels, which are larger. `finest_mipmap_level` is the largest version, `coarsest_mipmap_level` the first one that fits into one tile |
+| `tile` | a square part of a mipmap level |
+| `thumbnail`, `preview` | a small version for lists that the program makes; one that a file already contains, or a stored `thumbnail` |
+| vector image | an image without pixels, such as an SVG |
+| embedded image | an image inside a vector image. One inside a file of another format is an extracted image |
+| flattened image | the image that a file with layers, such as a Krita file, contains for programs that can't combine the layers |
+| `render_overlay` | returns what is drawn over an image |
+| `metadata_block` | the bytes of one standard, such as EXIF, in an image file |
+| MCU, `mcu` | minimum coded unit: the smallest group of blocks in a JPEG that can be copied by itself (ITU-T T.81) |
+| `croppable_jpeg` | a JPEG whose blocks can be copied without decoding them |
+| `data_loss_message` | what a new image file lacks compared to the original, for the user |
+
 In all parts:
 
 | Term | Meaning |

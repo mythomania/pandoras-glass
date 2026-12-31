@@ -1,6 +1,5 @@
 -- Creates previews of images, videos and other files through a persistent cache, so that they aren't created again after each start. The
--- storage depends
--- on the system: image.thumbnails has the one that the file managers of Linux use.
+-- storage depends on the system: image.thumbnails has the one that the file managers of Linux use.
 local image_reader = require("image.image_reader")
 local raster = require("draw.raster")
 local results = require("results")

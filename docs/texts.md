@@ -96,7 +96,7 @@ Ids of actions and settings are not texts and keep their names (`look_dark`, `tr
 
 - Action labels, prompts, tooltips, group and source names: `lua/pdog/default_configuration.lua`.
 - Setting descriptions: `lua/pdog/settings_schema.lua`.
-- Notices and errors: where they happen, in `lua/pdog/` and in the readers (`lua/model`, `lua/picture`, `lua/files`, `lua/pdf`,
+- Notices and errors: where they happen, in `lua/pdog/` and in the readers (`lua/model`, `lua/image`, `lua/files`, `lua/pdf`,
   `lua/data` and so on). A reader's reason often reaches the screen after a "Can't open …: " that another module adds, so it is a fragment.
 - Usage on the command line: `lua/pdog/start.lua`.
 - Tests that compare texts: `lua/pdog_tests/`. Change them with the text.

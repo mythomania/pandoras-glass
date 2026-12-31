@@ -1,6 +1,6 @@
 # Sound, pictures and film
 
-Playback and decoding: `lua/sound/`, `lua/sounds/`, `lua/film/`, `lua/picture/` and the sandboxed process in `lua/locked/`. Editing and saving are in making.md, the choice of sound output in computer.md.
+Playback and decoding: `lua/sound/`, `lua/sounds/`, `lua/film/`, `lua/image/` and the sandboxed process in `lua/locked/`. Editing and saving are in making.md, the choice of sound output in computer.md.
 
 Unless a source is given, times and sizes were measured on a Ryzen 9 9900X with FFmpeg 9.1, while other work kept the machine at a load of 28 to 50. Statements marked [M] are from memory and weren't looked up.
 
@@ -73,7 +73,7 @@ Interlaced pictures contain the even lines of one moment and the odd lines of th
 
 ## Pictures
 
-`sys.open_picture` opens a picture for repeated reads and keeps it decoded in its process. `sys.read_picture` opens, reads and closes it, for lists. The header of `lua/image/image_reader.lua` describes the options: a part, a size, one of several pictures, or the stored values without color conversion.
+`sys.open_image_source` opens a picture for repeated reads and keeps it decoded in its process. `sys.read_image` opens, reads and closes it, for lists. The header of `lua/image/image_reader.lua` describes the options: a part, a size, one of several pictures, or the stored values without color conversion.
 
 `lua/draw/png.lua` is a separate PNG reader without color profiles, for the program's own resources, such as color emoji. Files of users always go through FFmpeg in the sandbox.
 
@@ -85,13 +85,13 @@ Interlaced pictures contain the even lines of one moment and the odd lines of th
 | Tiles (HEIC from phones, large AVIF) | decodes them separately | assembled in `lua/image/sandboxed_image_decoder.lua` |
 | Colors, crop (`clap`) and the order of transformations in HEIC and AVIF | ignores the first two for tiled pictures, uses the colors in the bitstream, and loses the order | read by `lua/image/heif_properties.lua`. By the standard, the colors in the container take precedence |
 | ICC profiles with a matrix and curves, and gray | only passes them on | `lua/image/colors.lua`, at most 1/255 from lcms2 (11 profiles, 17,129 pixels each) |
-| ICC profiles with tables, and for CMYK | ignores them | not applied, and `picture.problem` says so. FFmpeg converts CMYK with a simple formula |
+| ICC profiles with tables, and for CMYK | ignores them | not applied, and `display_warning` says so. FFmpeg converts CMYK with a simple formula |
 | Named color spaces (Display P3, BT.2020, PQ, HLG, linear) | converts them to sRGB on request | requested. Pictures without a color space are sRGB, or linear if they have floating-point values |
 | Downscaling with transparency | mixes in the colors of transparent pixels | done here, weighted by alpha |
 | Alpha of AVIF | a second picture | combined |
 
 - **Output has 8 bits per color.** Values above white are clipped, or for PQ and HLG handled by FFmpeg.
-- **Damaged pictures** are decoded strictly first. If that fails, they're decoded again without checks, and `picture.problem` says that a part may be broken. FFmpeg's documentation warns that valid parts can be reported as broken, so it can't be more specific. TIFF isn't decoded strictly, as FFmpeg then rejects valid files.
+- **Damaged pictures** are decoded strictly first. If that fails, they're decoded again without checks, and `display_warning` says that a part may be broken. FFmpeg's documentation warns that valid parts can be reported as broken, so it can't be more specific. TIFF isn't decoded strictly, as FFmpeg then rejects valid files.
   Only the first picture of an animation is checked. Most formats can't detect a changed byte that still decodes.
 - **The number of repetitions of an animation** isn't known, because FFmpeg doesn't report it.
 - **Timing of animations** (`lua/image/large_image.lua`): each picture is due at a time counted from the first one. The next 300 ms are decoded in advance, up to 32 MB, and pictures whose time has passed are skipped. If playback is more than 1 s late, it continues from the current picture. Nothing is decoded or drawn while the window is hidden. Durations of up to 10 ms count as 100 ms, as in Firefox and Chromium.
@@ -116,7 +116,7 @@ JPEGs and PNGs just below the new limit were tested with a build that checks for
 
 | | Now | What it would take |
 |---|---|---|
-| HEIC with overlaid pictures that are transparent | shown as opaque, and `picture.problem` says so | compositing in `lua/image/sandboxed_image_decoder.lua` |
+| HEIC with overlaid pictures that are transparent | shown as opaque, and `display_warning` says so | compositing in `lua/image/sandboxed_image_decoder.lua` |
 | Gain maps, depth maps, the second eye and bursts in HEIC | ignored | an interface to request them, and HDR output for gain maps |
 | JPEG XL | an error | libjxl (5.9 MB with the encoder) and its dependencies |
 | TGA | not recognized, as it has no signature | passing on the file extension |
@@ -125,13 +125,13 @@ JPEGs and PNGs just below the new limit were tested with a build that checks for
 
 ### SVG
 
-`lua/svg/` is a renderer of our own, in Lua, in a locked process for each file. The rest of the program sees one more `Picture`: what it asks for is a part at a size, and only `picture.finest` differs, the first step that it has. It's 0 for pictures with pixels and -9 for SVG, so an SVG is sharp up to 512 times its own size.
+`lua/svg/` is a renderer of our own, in Lua, in a locked process for each file. The rest of the program sees one more `OpenImage`: what it asks for is a part at a size, and only `finest_mipmap_level` differs, the first step that it has. It's 0 for pictures with pixels and -9 for SVG, so an SVG is sharp up to 512 times its own size.
 
 - **Texts and pictures inside** need fonts and FFmpeg, which that process doesn't have. It says which ones it needs, the program shapes the texts and has the pictures read in processes of their own, and the process starts again with both (`lua/svg/resolved_svg.lua`).
 - **Shown:** shapes, strokes with dashes and markers, gradients, patterns, `clip-path`, `mask`, groups with opacity and blend modes, `use`, `<style>`, text with `textLength` and on a path, `foreignObject` with plain text, pictures in `data:` addresses, and the filters for blurring, moving, merging, flooding, combining and changing colors.
 - **Not shown:** scripts, animations, pictures at other addresses, `feTurbulence`, lighting and other rare filters, and fonts inside the file. The window says which of the first four a file has. `.svgz` isn't recognized.
 - **Limits:** 200,000 elements, including those that `use` repeats; a depth of nesting; expanded entities; memory for layers, on which filters, masks and groups are drawn; 2 GB of addresses and 20 s for one question. A file with too many elements or entities opens as text and says why. One that needs too much while it's drawn, such as for filters, says so in its window.
-- **Copies in other formats have the size at which the image is shown,** in logical pixels, never smaller than the file's own size and with at most 67 million pixels (`steps.enlargement`). The list of formats says the size. What is drawn over it is enlarged with it and stays sharp. "Save a copy without metadata" keeps the file's own size. The picture is opened a second time for it with `enlarged` in `From`, and is then one with whole pixels like any other.
+- **Copies in other formats have the size at which the image is shown,** in logical pixels, never smaller than the file's own size and with at most 67 million pixels (`mipmap_tiles.get_enlargement_factor`). The list of formats says the size. What is drawn over it is enlarged with it and stays sharp. "Save a copy without metadata" keeps the file's own size. The picture is opened a second time for it with `enlarged` in its `MediaSource`, and is then one with whole pixels like any other.
 - **Compared with librsvg 2.63:** of 400 icons at 200 pixels, all differ by less than 0.01 (root mean square, 0 to 1); of 558 other files at 400 pixels, 548 differ by less than 0.01, and the others by at most 0.04, except two that librsvg refuses.
 
 ## Files with a flattened image inside
@@ -144,7 +144,7 @@ A Krita document (`.kra`, `.krz`) and an OpenRaster image (`.ora`) are zips that
   | Krita | `application/x-krita` | `mergedimage.png` | `preview.png` (at most 256 px) | `maindoc.xml`, `documentinfo.xml` |
   | OpenRaster | `image/openraster` | `mergedimage.png` | `Thumbnails/thumbnail.png` (at most 256 px) | `stack.xml` |
 
-- **The rest of the program sees one more `Picture`.** `image.image_reader` gets `containers` (`lua/image/flattened_reading.lua`): when a file begins as one of these, the image inside replaces the file before the locked process starts, in memory, so that process decodes a PNG as any other and nothing is written to disk. Thumbnails, the window, the side preview, the magnifier, copies in other formats and the tiles for a page follow from that. `picture.is_packed` says that the file itself isn't an image a browser shows, so a page gets tiles and never the file.
+- **The rest of the program sees one more `OpenImage`.** `image.image_reader` gets an `embedded_image_extractor` (`lua/image/flattened_reading.lua`): when a file begins as one of these, the image inside replaces the file before the locked process starts, in memory, so that process decodes a PNG as any other and nothing is written to disk. Thumbnails, the window, the side preview, the magnifier, copies in other formats and the tiles for a page follow from that. `is_extracted` says that the file itself isn't an image a browser shows, so a page gets tiles and never the file.
 - **Which image:** for a thumbnail or a tile, the small one if its width or height is at least 3/4 of what's asked (the rule of `image.thumbnails`), and then only the first 24 bytes of the full one are read, for the size the image really has. Otherwise the full one. A file without a full image (`.krz` by design) shows the small one, and its window says "Preview only: the file has no full-size image." for as long as it's open.
 - **Recognized by content,** by the ending only where a name is all there is (`files.file_categories`, which files get metadata read for search). The `mimetype` entry has to be the first one and stored, as both formats require. A file with the ending but without that entry opens as the archive it is.
 - **The facts** (docs/metadata.md) are read from the XML with `net.xml`: size, resolution, color model, depth and profile, title, author, dates, and the tree of layers.
@@ -165,7 +165,7 @@ Large pictures are shown from tiles at several resolutions, so a window or page 
 - **A pixel of step `s` covers 2^s pixels of the original in each direction,** including the last one in a row or column, which can extend beyond the edge. Always position tiles by 2^s.
 - **Each pixel is the mean of the pixels it covers,** of the stored values with premultiplied alpha. FFmpeg's bicubic filter, used for other sizes, overshoots at edges and needs pixels of neighboring tiles. Two cases are approximate: JPEG's own downscaling by up to 8, and the last tile of a row or column in other formats, which is stretched by less than one pixel.
 
-`lua/image/mipmap_tiles.lua` has the arithmetic, and is also compiled for the page. `lua/image/tiled_image.lua` is the interface for everything that shows pictures: `tile` returns a tile if it's loaded and never waits, `want` sets which ones are needed, and `changes` reports new ones. It gets its tiles from `Picture:read` in a window and from the browser in a page.
+`lua/image/mipmap_tiles.lua` has the arithmetic, and is also compiled for the page. `lua/image/tiled_image.lua` is the interface for everything that shows pictures: `find_tile` returns a tile if it's loaded and never waits, `request_tiles` sets which ones are needed, and `changes` reports new ones. It gets its tiles from `OpenImage:read` in a window and from the browser in a page.
 All views of a picture share its tiles, including cropped ones.
 
 ### Selecting and loading tiles
@@ -188,10 +188,10 @@ Loading order:
 
 ### Pictures in a page
 
-`lua/image/tiles.lua` is the interface: `look`, `read_small` and `read_tile`.
+`lua/image/tiles.lua` is the interface: `read_info`, `read_small` and `read_tile`.
 
 - **SVG files up to 500 KB are drawn by the browser,** in an `<img>` with the file's address, which runs no scripts and loads nothing from outside (web.md). The file is read here first, so one with too many elements opens as text there, too. For filters, masks and groups the browser's own limits apply. Larger files come as tiles, like large pictures.
-- **Small files are sent whole:** those in a format that all browsers support, with up to 500 KB (`steps.SMALL`) and 33 megapixels. Up to that size, the file costs about as much as opening it in a 1200×800 window and zooming in once: at most 210 KB more, and nothing for further zooming. Animations are always sent whole, since the browser plays them.
+- **Small files are sent whole:** those in a format that all browsers support, with up to 500 KB (`MAX_DISPLAYED_FILE_BYTES` in `image.mipmap_tiles`) and 33 megapixels. Up to that size, the file costs about as much as opening it in a 1200×800 window and zooming in once: at most 210 KB more, and nothing for further zooming. Animations are always sent whole, since the browser plays them.
 - **`read_small`** returns the last step, for lists, without a previous request. It returns the file itself unless the step has less than 4/5 of its bytes.
 - **Tiles are JPEG, or PNG if they contain transparency.** They're encoded in short slices in the program (27 ms for a JPEG tile, 100 ms for a PNG tile in total), at most 6 at a time. In the sandboxed process it would take 2.2 s, because LuaJIT's compiler is off there, and our FFmpeg build has no encoders.
 - **Tiles are cached permanently.** The address contains the function, its arguments and a hash of the file's size and modification time, so changed content has a new address. For functions marked `results.Lasting`, whose result depends only on their arguments and object, the server sends `private, max-age=31536000, immutable` (RFC 8246) instead of `no-cache`. A renamed file is transferred again.
@@ -215,7 +215,7 @@ KB transferred for opening a file in a 1200×800 window, enlarging it to 1920×1
 
 ### Thumbnails
 
-Small versions for lists are kept on disk (`lua/image/preview_cache.lua`). On Linux they follow freedesktop.org's **Thumbnail Managing Standard** 0.9.0 (`lua/image/thumbnails.lua`), but in `thumbnails/` of the app's own cache folder: sharing them with the file managers of GNOME and KDE takes only `root` in `linux.system`'s `small_looks`. On Windows they're also in our own folder, only for files on the same disk. Kept are images and video frames (`Way.keeps_small`), not what depends on settings; audio files have `peaks/`. Using Explorer's cache (`IThumbnailCache`) isn't built. *The user hasn't confirmed sharing them.*
+Small versions for lists are kept on disk (`lua/image/preview_cache.lua`). On Linux they follow freedesktop.org's **Thumbnail Managing Standard** 0.9.0 (`lua/image/thumbnails.lua`), but in `thumbnails/` of the app's own cache folder: sharing them with the file managers of GNOME and KDE takes only `root` in `open_preview_cache` of `linux.system`. On Windows they're also in our own folder, only for files on the same disk. Kept are images and video frames (`Way.keeps_small`), not what depends on settings; audio files have `peaks/`. Using Explorer's cache (`IThumbnailCache`) isn't built. *The user hasn't confirmed sharing them.*
 
 - **Sizes** are 128, 256, 512 and 1024 pixels. The smallest one with at least 3/4 of the requested size is used, if its address, modification time and file size match. Otherwise one is created. Pictures that fit in the requested size have none.
 - They're decoded in the sandbox like other files, since any program can write them.
@@ -470,7 +470,7 @@ Agreed with the coordinator on December 27, in this order; nothing of it exists.
 An audio file's frequencies over time, as another view in its window: Ctrl+T or "Show as spectrogram", and "Show player" to go back. The user asked for visualization ("waveform, fft or whatever etc idk", "i do mean live kind BUT useful kind important too"); what it is was decided by an LLM. It is there to show what people look for in a file: where a lossy file cuts off, clipping, silence.
 
 - **A view of the film Way** (`lua/pdog/viewers/spectrogram.lua`, an Other of `viewers/alternative_views.lua` around `viewers/video.lua`), for a file with sound and without video. The film's view stays open behind it, so the sound goes on across the switch, and the bar, the choosers, Space and the other keys are the player's own (`Playing`, which the film Way hands over with `shared`). Zoom and place are kept for the window like an image's, under a name of their own; the window opens in this view again after a restart.
-- **The picture** is a `Source` of `lua/image/large_image.lua`, which answers for tiles at a resolution as an SVG does (`lua/pdog/sound_spectrograms.lua`), so zooming, scrolling and the tile cache are those of images. As it's seen first it has at most 2048 columns and 512 rows, whatever the file's length, so the window has the shape of a picture and not of a strip. Each step in is twice as large, down to one column for every 512 samples (`finest`); its rows are then more than the 1024 frequencies of a spectrum, and lie between them.
+- **The picture** is a `Source` of `lua/image/large_image.lua`, which answers for tiles at a resolution as an SVG does (`lua/pdog/sound_spectrograms.lua`), so zooming, scrolling and the tile cache are those of images. As it's seen first it has at most 2048 columns and 512 rows, whatever the file's length, so the window has the shape of a picture and not of a strip. Each step in is twice as large, down to one column for every 512 samples (`finest_mipmap_level`); its rows are then more than the 1024 frequencies of a spectrum, and lie between them.
 - **The app computes, the decoding process only decodes:** that process runs without LuaJIT's compiler, where a spectrum of 2048 samples takes 3 ms against 32 µs in the app. A Film of the view's own (`Film:sound`) delivers the samples, so the one that plays isn't held up, and its process is ended 3 s after the last tile. The app measures them (`lua/audio_analysis/spectrogram.lua`: Hann window, `audio_analysis.spectrum`) for at most 4 ms in a turn of its loop, one queue for all files and windows, and looks at the clock after each spectrum. The turns are given by the timers of the UI that shows it, which run once in a turn of the loop and with the same time for all windows; the system's clock (`sockets.wake`) is served at every wait, and a turn waits for the compositor several times, which put up to four slices and 10.7 ms of this work into one turn.
 - **A column that covers more than 512 samples** is the loudest of up to four spectra spread evenly over it. Where they lie apart, only their samples are asked for. The decoding process decodes all that lies between two questions less than 2 s apart and 0.5 s before a question otherwise (`lua/video/samples.lua`), so a column gets as many spectra as cost at most 1 s of decoding: at 44.1 kHz four up to 1.5 s a column, one at 3 s a column (an hour's overview), two beyond. Before that rule an hour's overview decoded the whole file (7 s); now it's there after 2.5 s.
 - **Levels are kept as bytes,** −120 dB to 0 dB for each of the 1024 frequencies of each column, in strips of a tile's columns (0.5 MB, 32 MB in all, in memory only). Rows and colors are applied when a tile's pixels are made, so `sound.spectrogram_scale` (`log` from 40 Hz, `mel`, `linear`; all up to half the sample rate) and `sound.spectrogram_colors` (`magma`, `viridis`, `gray`; the first two from ten published colors each, with straight lines between) decode and measure nothing again (seen: no strip was measured for either change). Tiles above each other share a strip. Nothing is written to disk.
