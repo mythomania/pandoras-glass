@@ -16,7 +16,7 @@ RadioGroup.__index = RadioGroup
 -- focus_requested_key: the radio button that gets the focus when its element is created again.
 function M.new()
 	--: returns(RadioGroup)
-	return setmetatable({ focus_requested_key = nil, changes = change_tracking.new() }, RadioGroup)
+	return setmetatable({ focus_requested_key = nil, changes = change_tracking.create_change_log() }, RadioGroup)
 end
 
 -- In left-to-right text.
@@ -33,7 +33,7 @@ function RadioGroup:get_radio_control(options, key)
 	--: is(options, RadioGroupOptions)
 	--: is(key, String)
 	--: returns(controls.ControlProperties)
-	self.changes:read("")
+	self.changes:record_read("")
 	local source, is_checked = options.source, options.selected_key == key
 	return {
 		role = "radio", name = source.get_name(key), checked_state = is_checked and "true" or "false", is_disabled = options.disabled,

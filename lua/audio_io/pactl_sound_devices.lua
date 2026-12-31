@@ -4,7 +4,7 @@ local command_queue = require("repositories.command_queue")
 local json = require("web.json")
 local pactl = require("commands.made.pactl")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sound_devices = require("audio_io.sound_devices")
 local sound_server_commands = require("audio_io.sound_server_commands")
 
@@ -59,7 +59,7 @@ return function(runner, kill_source_output)
 		--: returns()
 		read_json(operation_sequence, { "list", object_type.list_name }, on_error, function(value)
 			local objects = {} --: is(objects, List(Fields))
-			for _, item in ipairs(schema.items(value) or {}) do objects[#objects + 1] = schema.fields(item) end
+			for _, item in ipairs(schema.items_from_json(value) or {}) do objects[#objects + 1] = schema.fields_from_json(item) end
 			on_success(objects)
 		end)
 	end
@@ -68,11 +68,11 @@ return function(runner, kill_source_output)
 	local function read_channel_volumes(object)
 		--: is(object, Fields)
 		--: returns(List(Number), Number)
-		local volume_by_channel, channel_volumes, max_volume = schema.fields(object.volume) or NO_FIELDS, {}, 0
+		local volume_by_channel, channel_volumes, max_volume = schema.fields_from_json(object.volume) or NO_FIELDS, {}, 0
 		--: is(channel_volumes, List(Number))
-		for channel_name in (schema.text(object.channel_map) or ""):gmatch("[^,]+") do
-			local channel = schema.fields(volume_by_channel[channel_name])
-			local channel_volume = schema.number(channel and channel.value) or 0
+		for channel_name in (schema.text_from_json(object.channel_map) or ""):gmatch("[^,]+") do
+			local channel = schema.fields_from_json(volume_by_channel[channel_name])
+			local channel_volume = schema.number_from_json(channel and channel.value) or 0
 			channel_volumes[#channel_volumes + 1], max_volume = channel_volume, math.max(max_volume, channel_volume)
 		end
 		return channel_volumes, max_volume
@@ -86,7 +86,7 @@ return function(runner, kill_source_output)
 			--: is(operation_sequence, OperationSequence); is(on_error, Function({ results.ErrorResult }, {})); is(on_success, Function({ Fields }, {}))
 			--: returns()
 			read_objects(operation_sequence, object_type, on_error, function(objects)
-				for _, object in ipairs(objects) do if schema.number(object.index) == index then return on_success(object) end end
+				for _, object in ipairs(objects) do if schema.number_from_json(object.index) == index then return on_success(object) end end
 				on_error(results.failed("it no longer exists"))
 			end)
 		end
@@ -120,20 +120,20 @@ return function(runner, kill_source_output)
 	local function is_monitor(source)
 		--: is(source, Fields)
 		--: returns(Boolean)
-		return (schema.fields(source.properties) or NO_FIELDS)["device.class"] == "monitor" or (schema.text(source.name) or ""):find("%.monitor$") ~= nil
+		return (schema.fields_from_json(source.properties) or NO_FIELDS)["device.class"] == "monitor" or (schema.text_from_json(source.name) or ""):find("%.monitor$") ~= nil
 	end
 
 	local function list_ports(object_type, index, device)
 		--: is(object_type, ObjectType); is(index, Number); is(device, Fields)
 		--: returns(List(sound_devices.DevicePort))
-		local ports, active_port_name = {}, schema.text(device.active_port) --: is(ports, List(sound_devices.DevicePort))
-		for _, item in ipairs(schema.items(device.ports) or {}) do
-			local port = schema.fields(item) or NO_FIELDS
-			local name, availability = schema.text(port.name), schema.text(port.availability)
+		local ports, active_port_name = {}, schema.text_from_json(device.active_port) --: is(ports, List(sound_devices.DevicePort))
+		for _, item in ipairs(schema.items_from_json(device.ports) or {}) do
+			local port = schema.fields_from_json(item) or NO_FIELDS
+			local name, availability = schema.text_from_json(port.name), schema.text_from_json(port.availability)
 			if not name then continue end
 			local is_available = nil --: is(is_available, Optional(Boolean))
 			if availability == "available" then is_available = true elseif availability == "not available" then is_available = false end
-			ports[#ports + 1] = { name = schema.text(port.description) or name, is_available = is_available, is_active = name == active_port_name, activate = function(callback)
+			ports[#ports + 1] = { name = schema.text_from_json(port.description) or name, is_available = is_available, is_active = name == active_port_name, activate = function(callback)
 				--: is(callback, results.ResultCallback(results.NoValue))
 				return run({ "set-" .. object_type.command_name .. "-port", tostring(index), name }, callback)
 			end }
@@ -147,14 +147,14 @@ return function(runner, kill_source_output)
 		--: returns(results.Operation)
 		local operation_sequence = results.create_operation_sequence()
 		read_json(operation_sequence, { "info" }, callback, function(info)
-			local default_name = schema.text((schema.fields(info) or NO_FIELDS)["default_" .. object_type.command_name .. "_name"])
+			local default_name = schema.text_from_json((schema.fields_from_json(info) or NO_FIELDS)["default_" .. object_type.command_name .. "_name"])
 			read_objects(operation_sequence, object_type, callback, function(objects)
 				local devices = {} --: is(devices, List(sound_devices.SoundDevice))
 				for _, object in ipairs(objects) do
-					local name, index = schema.text(object.name), schema.number(object.index)
+					local name, index = schema.text_from_json(object.name), schema.number_from_json(object.index)
 					-- Monitors are sources, too, but not input devices.
 					if not name or not index or object_type == SOURCE and is_monitor(object) then continue end
-					local device = { name = schema.text(object.description) or name, is_default = name == default_name, ports = list_ports(object_type, index, object), volume_control = create_volume_control(object_type, index), make_default = function(default_callback)
+					local device = { name = schema.text_from_json(object.description) or name, is_default = name == default_name, ports = list_ports(object_type, index, object), volume_control = create_volume_control(object_type, index), make_default = function(default_callback)
 						--: is(default_callback, results.ResultCallback(results.NoValue))
 						return run({ "set-default-" .. object_type.command_name, name }, default_callback)
 					end } --: is(device, sound_devices.SoundDevice)
@@ -173,16 +173,16 @@ return function(runner, kill_source_output)
 		local operation_sequence = results.create_operation_sequence()
 		read_objects(operation_sequence, SOURCE, callback, function(sources)
 			local source_by_index = {} --: is(source_by_index, Map(Number, Fields))
-			for _, source in ipairs(sources) do source_by_index[schema.number(source.index) or -1] = source end
+			for _, source in ipairs(sources) do source_by_index[schema.number_from_json(source.index) or -1] = source end
 			read_objects(operation_sequence, SOURCE_OUTPUT, callback, function(source_outputs)
 				local streams = {} --: is(streams, List(sound_devices.ProgramCaptureStream))
 				for _, source_output in ipairs(source_outputs) do
-					local index, properties = schema.number(source_output.index), schema.fields(source_output.properties) or NO_FIELDS
+					local index, properties = schema.number_from_json(source_output.index), schema.fields_from_json(source_output.properties) or NO_FIELDS
 					-- A corked stream gets no samples until its program resumes it.
 					if not index or source_output.corked == true then continue end
-					local source, is_monitor_source = source_by_index[schema.number(source_output.source) or -1], nil --: is(is_monitor_source, Optional(Boolean))
+					local source, is_monitor_source = source_by_index[schema.number_from_json(source_output.source) or -1], nil --: is(is_monitor_source, Optional(Boolean))
 					if source then is_monitor_source = is_monitor(source) end
-					streams[#streams + 1] = { program_name = schema.text(properties["application.name"]), stream_description = schema.text(properties["media.name"]), device_name = source and (schema.text(source.description) or schema.text(source.name)) or nil,
+					streams[#streams + 1] = { program_name = schema.text_from_json(properties["application.name"]), stream_description = schema.text_from_json(properties["media.name"]), device_name = source and (schema.text_from_json(source.description) or schema.text_from_json(source.name)) or nil,
 						is_monitor = is_monitor_source, stop = kill_source_output and function(stop_callback)
 							--: is(stop_callback, results.ResultCallback(results.NoValue))
 							return kill_source_output(index, stop_callback)
@@ -201,9 +201,9 @@ return function(runner, kill_source_output)
 		read_objects(operation_sequence, SINK_INPUT, callback, function(sink_inputs)
 			local streams = {} --: is(streams, List(sound_devices.ProgramPlaybackStream))
 			for _, sink_input in ipairs(sink_inputs) do
-				local index, properties = schema.number(sink_input.index), schema.fields(sink_input.properties) or NO_FIELDS
+				local index, properties = schema.number_from_json(sink_input.index), schema.fields_from_json(sink_input.properties) or NO_FIELDS
 				if not index then continue end
-				streams[#streams + 1] = { program_name = schema.text(properties["application.name"]), stream_description = schema.text(properties["media.name"]), volume_control = create_volume_control(SINK_INPUT, index), move_to = function(device, move_callback)
+				streams[#streams + 1] = { program_name = schema.text_from_json(properties["application.name"]), stream_description = schema.text_from_json(properties["media.name"]), volume_control = create_volume_control(SINK_INPUT, index), move_to = function(device, move_callback)
 					--: is(device, sound_devices.SoundDevice); is(move_callback, results.ResultCallback(results.NoValue))
 					local sink_index = sink_index_by_device[device]
 					if not sink_index then return results.deliver_later(event_loop, move_callback, results.failed("this isn't an output of the same server")) end

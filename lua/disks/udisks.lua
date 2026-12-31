@@ -10,7 +10,7 @@
 -- The file system that the computer runs from can't be closed here: UDisks would only refuse.
 local block_made = require("dbus.made.org_freedesktop_UDisks2_Block")
 local bus_objects = require("services.bus_objects")
-local bus_outcomes = require("services.bus_outcomes")
+local results_from_bus_calls = require("services.results_from_bus_calls")
 local disks = require("disks.disk")
 local division = require("disks.division")
 local drive_made = require("dbus.made.org_freedesktop_UDisks2_Drive")
@@ -18,7 +18,7 @@ local encrypted_made = require("dbus.made.org_freedesktop_UDisks2_Encrypted")
 local filesystem_made = require("dbus.made.org_freedesktop_UDisks2_Filesystem")
 local folders = require("folders.folder")
 local libc = require("c.libc")
-local looked_again = require("services.polling")
+local state_subscriptions = require("services.state_subscriptions")
 local loop_made = require("dbus.made.org_freedesktop_UDisks2_Loop")
 local manager_made = require("dbus.made.org_freedesktop_UDisks2_Manager")
 local partition_made = require("dbus.made.org_freedesktop_UDisks2_Partition")
@@ -71,9 +71,9 @@ return function(options)
 	local root = service.object(PATH)
 
 	local function mounted_at(all)
-		--: is(all, Map(String, bus_objects.Properties))
+		--: is(all, Map(String, bus_objects.InterfaceProperties))
 		--: returns(Optional(String))
-		return place_text(bus_objects.texts(all[filesystem_made.NAME], "MountPoints")[1])
+		return place_text(bus_objects.get_text_list(all[filesystem_made.NAME], "MountPoints")[1])
 	end
 
 	local function mount(steps, path, tell)
@@ -81,7 +81,7 @@ return function(options)
 		--: is(path, String)
 		--: is(tell, results.ResultCallback(disks.Opened))
 		--: returns()
-		bus_outcomes.ask(steps, true, function(done) return filesystem_made.call.Mount(service.object(path), NONE, LONG, done) end, tell, function(answer)
+		results_from_bus_calls.run_call(steps, true, function(done) return filesystem_made.call.Mount(service.object(path), NONE, LONG, done) end, tell, function(answer)
 			local open = { discriminator = "open", folder = options.get_folder(answer.mount_path), place = answer.mount_path } --: is(open, disks.IsOpen)
 			tell(results.success(open))
 		end)
@@ -100,7 +100,7 @@ return function(options)
 		end
 		if not login then return results.deliver_later(tools, told, need(true)) end
 		local steps = results.create_operation_sequence()
-		bus_outcomes.ask(steps, true, function(done) return encrypted_made.call.Unlock(service.object(path), login.password, NONE, LONG, done) end, function(trouble)
+		results_from_bus_calls.run_call(steps, true, function(done) return encrypted_made.call.Unlock(service.object(path), login.password, NONE, LONG, done) end, function(trouble)
 			-- libcryptsetup's EPERM, which UDisks only passes on as a text.
 			if trouble.discriminator == "failed" and (trouble.error_message:find("Operation not permitted", 1, true) or trouble.error_message:find("Incorrect passphrase", 1, true)) then return told(need(false)) end
 			told(trouble)
@@ -122,7 +122,7 @@ return function(options)
 			at = at + 1
 			local mounted, crypt = paths[at], crypts[at - #paths]
 			if mounted then
-				return bus_outcomes.ask(steps, true, function(done) return filesystem_made.call.Unmount(service.object(mounted.path), NONE, LONG, done) end, function(trouble)
+				return results_from_bus_calls.run_call(steps, true, function(done) return filesystem_made.call.Unmount(service.object(mounted.path), NONE, LONG, done) end, function(trouble)
 					-- umount(2)'s EBUSY, which UDisks passes on as org.freedesktop.UDisks2.Error.DeviceBusy with mount's own words.
 					if (trouble.discriminator == "failed" or trouble.discriminator == "not now") and trouble.error_message:find("busy", 1, true) then
 						local users = options.users_of(mounted.at)
@@ -131,31 +131,31 @@ return function(options)
 					fail(trouble)
 				end, function() next_one() end)
 			end
-			if crypt then return bus_outcomes.ask(steps, true, function(done) return encrypted_made.call.Lock(service.object(crypt), NONE, LONG, done) end, fail, function() next_one() end) end
+			if crypt then return results_from_bus_calls.run_call(steps, true, function(done) return encrypted_made.call.Lock(service.object(crypt), NONE, LONG, done) end, fail, function() next_one() end) end
 			next_()
 		end
 		next_one()
 	end
 
 	local function volume_of(objects, path)
-		--: is(objects, bus_objects.Objects)
+		--: is(objects, bus_objects.ManagedObjects)
 		--: is(path, String)
 		--: returns(disks.Volume, Boolean, Optional(Mounted), Optional(String))
 		local all = objects[path] or {}
 		local block, inner, inner_path = all[block_made.NAME], all, path
-		local size, is_encrypted, is_unlocked = bus_objects.number(block, "Size") or 0, all[encrypted_made.NAME] ~= nil, false
+		local size, is_encrypted, is_unlocked = bus_objects.get_number(block, "Size") or 0, all[encrypted_made.NAME] ~= nil, false
 		if is_encrypted then
 			for _, one in ipairs(bus_objects.list_objects_with_interface(objects, block_made.NAME)) do
-				if bus_objects.text(one.interface_properties, "CryptoBackingDevice") == path then inner, inner_path, is_unlocked = one.properties_by_interface, one.path, true end
+				if bus_objects.get_text(one.interface_properties, "CryptoBackingDevice") == path then inner, inner_path, is_unlocked = one.properties_by_interface, one.path, true end
 			end
 		end
 		local at, can_mount = mounted_at(inner), inner[filesystem_made.NAME] ~= nil
 		-- What the computer runs from: closing it would be refused.
 		local can_close = at ~= "/"
-		local device = place_text(bus_objects.text(block, "Device")) or path
-		local uuid = bus_objects.text(block, "IdUUID")
+		local device = place_text(bus_objects.get_text(block, "Device")) or path
+		local uuid = bus_objects.get_text(block, "IdUUID")
 		local id = uuid and uuid ~= "" and uuid .. "-" .. (device:match("[^/]*$") or "") or device:match("[^/]*$") or path
-		local label, format = bus_objects.text(inner[block_made.NAME], "IdLabel") or bus_objects.text(all[partition_made.NAME], "Name"), bus_objects.text((is_unlocked and inner or all)[block_made.NAME], "IdType")
+		local label, format = bus_objects.get_text(inner[block_made.NAME], "IdLabel") or bus_objects.get_text(all[partition_made.NAME], "Name"), bus_objects.get_text((is_unlocked and inner or all)[block_made.NAME], "IdType")
 		local open = nil --: is(open, Optional(Function({ results.ResultCallback(disks.Opened) }, { results.Operation })))
 		if is_encrypted and not is_unlocked then open = function(told) return unlock(path, nil, told) end
 		elseif can_mount and not at then open = function(told)
@@ -180,16 +180,16 @@ return function(options)
 
 	-- Whether a person can do something with what is on this block device.
 	local function is_shown(objects, path)
-		--: is(objects, bus_objects.Objects)
+		--: is(objects, bus_objects.ManagedObjects)
 		--: is(path, String)
 		--: returns(Boolean)
 		local block = (objects[path] or {})[block_made.NAME]
-		return not bus_objects.flag(block, "HintIgnore") and OPENED[bus_objects.text(block, "IdUsage") or ""] == true
+		return not bus_objects.get_boolean(block, "HintIgnore") and OPENED[bus_objects.get_text(block, "IdUsage") or ""] == true
 	end
 
 	-- The volumes of a disk, in their order, and whether it has a partition table.
 	local function places_of(objects, path)
-		--: is(objects, bus_objects.Objects)
+		--: is(objects, bus_objects.ManagedObjects)
 		--: is(path, String)
 		--: returns({ places = List(Place), is_divided = Boolean, is_open = Boolean, mounted = List(Mounted), unlocked = List(String) })
 		local own, all, is_open, mounted, unlocked = objects[path] or {}, {}, false, {}, {}
@@ -203,14 +203,14 @@ return function(options)
 			is_open = is_open or is_this_open
 			if mount_path then mounted[#mounted + 1] = mount_path end
 			if crypt_path then unlocked[#unlocked + 1] = crypt_path end
-			all[#all + 1] = { path = at, identity = ("%s %d %d %s %s"):format(at, offset, volume.size_bytes, bus_objects.text(block, "IdUUID") or "", bus_objects.text(block, "IdType") or ""),
+			all[#all + 1] = { path = at, identity = ("%s %d %d %s %s"):format(at, offset, volume.size_bytes, bus_objects.get_text(block, "IdUUID") or "", bus_objects.get_text(block, "IdType") or ""),
 				part = { volume = volume, offset_bytes = offset, size_bytes = volume.size_bytes } }
 		end
 		local is_divided = own[table_made.NAME] ~= nil
 		if is_divided then
 			for _, one in ipairs(bus_objects.list_objects_with_interface(objects, partition_made.NAME)) do
 				-- An extended partition only has others in it.
-				if bus_objects.text(one.interface_properties, "Table") == path and not bus_objects.flag(one.interface_properties, "IsContainer") then add(one.path, bus_objects.number(one.interface_properties, "Offset") or 0) end
+				if bus_objects.get_text(one.interface_properties, "Table") == path and not bus_objects.get_boolean(one.interface_properties, "IsContainer") then add(one.path, bus_objects.get_number(one.interface_properties, "Offset") or 0) end
 			end
 			table.sort(all, function(a, b) return a.part.offset_bytes < b.part.offset_bytes end)
 		else add(path, 0) end
@@ -262,12 +262,12 @@ return function(options)
 				if format then
 					local how = {} --: is(how, Variants)
 					if label then how.label = values.variant("s", values.text(label)) end
-					return bus_outcomes.ask(steps, true, function(done) return table_made.call.CreatePartitionAndFormat(disk, piece.offset_bytes, piece.size_bytes, type_, label or "", NONE, format, how, LONG, done) end, fail, function() added() end)
+					return results_from_bus_calls.run_call(steps, true, function(done) return table_made.call.CreatePartitionAndFormat(disk, piece.offset_bytes, piece.size_bytes, type_, label or "", NONE, format, how, LONG, done) end, fail, function() added() end)
 				end
-				bus_outcomes.ask(steps, true, function(done) return table_made.call.CreatePartition(disk, piece.offset_bytes, piece.size_bytes, type_, label or "", NONE, LONG, done) end, fail, function() added() end)
+				results_from_bus_calls.run_call(steps, true, function(done) return table_made.call.CreatePartition(disk, piece.offset_bytes, piece.size_bytes, type_, label or "", NONE, LONG, done) end, fail, function() added() end)
 			end
 			if plan.makes_table then
-				return bus_outcomes.ask(steps, true, function(done) return block_made.call.Format(disk, "gpt", NONE, LONG, done) end, fail, function()
+				return results_from_bus_calls.run_call(steps, true, function(done) return block_made.call.Format(disk, "gpt", NONE, LONG, done) end, fail, function()
 					how_far = "what was on the disk is gone"
 					add_next()
 				end)
@@ -282,7 +282,7 @@ return function(options)
 				for _, one in ipairs(places) do if one.part == part then own = one.path end end
 				if not own then return remove_next() end
 				local partition = service.object(own)
-				bus_outcomes.ask(steps, true, function(done) return partition_made.call.Delete(partition, NONE, LONG, done) end, fail, function()
+				results_from_bus_calls.run_call(steps, true, function(done) return partition_made.call.Delete(partition, NONE, LONG, done) end, fail, function()
 					how_far = ("%d of %d volumes are gone"):format(gone, #plan.goes)
 					remove_next()
 				end)
@@ -293,21 +293,21 @@ return function(options)
 	end
 
 	local function disk_of(objects, path)
-		--: is(objects, bus_objects.Objects)
+		--: is(objects, bus_objects.ManagedObjects)
 		--: is(path, String)
 		--: returns(disks.Disk)
 		local all = objects[path] or {}
 		local block = all[block_made.NAME]
-		local drive_path, is_loop = bus_objects.text(block, "Drive"), all[loop_made.NAME] ~= nil
+		local drive_path, is_loop = bus_objects.get_text(block, "Drive"), all[loop_made.NAME] ~= nil
 		local drive = drive_path and (objects[drive_path] or {})[drive_made.NAME]
-		local now, size = places_of(objects, path), bus_objects.number(block, "Size") or 0
-		local maker, model, device = bus_objects.text(drive, "Vendor"), bus_objects.text(drive, "Model"), place_text(bus_objects.text(block, "Device")) or ""
-		local name = model and (maker and maker .. " " or "") .. model or is_loop and (place_text(bus_objects.text(all[loop_made.NAME], "BackingFile")) or ""):match("[^/]*$") or ""
+		local now, size = places_of(objects, path), bus_objects.get_number(block, "Size") or 0
+		local maker, model, device = bus_objects.get_text(drive, "Vendor"), bus_objects.get_text(drive, "Model"), place_text(bus_objects.get_text(block, "Device")) or ""
+		local name = model and (maker and maker .. " " or "") .. model or is_loop and (place_text(bus_objects.get_text(all[loop_made.NAME], "BackingFile")) or ""):match("[^/]*$") or ""
 		if name == "" then name = device end
-		local is_removable = is_loop or bus_objects.flag(drive, "Removable")
-		local can_power_off, can_eject = bus_objects.flag(drive, "CanPowerOff"), bus_objects.flag(drive, "Ejectable")
+		local is_removable = is_loop or bus_objects.get_boolean(drive, "Removable")
+		local can_power_off, can_eject = bus_objects.get_boolean(drive, "CanPowerOff"), bus_objects.get_boolean(drive, "Ejectable")
 		local kind = "internal" --: is(kind, disks.Kind)
-		if is_loop then kind = "image" elseif bus_objects.flag(drive, "Optical") or (bus_objects.text(drive, "Media") or ""):find("^optical") then kind = "optical" elseif is_removable or bus_objects.flag(drive, "MediaRemovable") then kind = "removable" end
+		if is_loop then kind = "image" elseif bus_objects.get_boolean(drive, "Optical") or (bus_objects.get_text(drive, "Media") or ""):find("^optical") then kind = "optical" elseif is_removable or bus_objects.get_boolean(drive, "MediaRemovable") then kind = "removable" end
 		-- Only what a person can open; dividing a disk still sees all of its parts (now.places).
 		local volumes = {} --: is(volumes, List(disks.Volume))
 		for _, one in ipairs(now.places) do if is_shown(objects, one.path) then volumes[#volumes + 1] = one.part.volume end end
@@ -335,7 +335,7 @@ return function(options)
 					--: is(whole, plans.ChangePlan)
 					return told(results.success(whole))
 				end
-				bus_outcomes.ask(steps, false, function(done) return manager_made.call.CanFormat(manager, format, bus_objects.OPTIONS, done) end, told, function(answer)
+				results_from_bus_calls.run_call(steps, false, function(done) return manager_made.call.CanFormat(manager, format, bus_objects.CALL_OPTIONS, done) end, told, function(answer)
 					if not answer.available.item1 then return told(results.failed(("creating %s isn't supported%s"):format(format, answer.available.item2 ~= "" and ": there is no " .. answer.available.item2 or ""))) end
 					next_one()
 				end)
@@ -355,10 +355,10 @@ return function(options)
 				if not objects_now[path] then return told(results.failed("it no longer exists")) end
 				local current = places_of(objects_now, path)
 				close_all(steps, current.mounted, current.unlocked, told, function()
-					if is_loop then return bus_outcomes.ask(steps, true, function(done) return loop_made.call.Delete(service.object(path), NONE, LONG, done) end, told, function() told(results.success_without_value) end) end
+					if is_loop then return results_from_bus_calls.run_call(steps, true, function(done) return loop_made.call.Delete(service.object(path), NONE, LONG, done) end, told, function() told(results.success_without_value) end) end
 					if not drive_path or not can_power_off and not can_eject then return told(results.success_without_value) end
 					local own = service.object(drive_path)
-					bus_outcomes.ask(steps, true, function(done)
+					results_from_bus_calls.run_call(steps, true, function(done)
 						if can_power_off then return drive_made.call.PowerOff(own, NONE, LONG, done) end
 						return drive_made.call.Eject(own, NONE, LONG, done)
 					end, told, function() told(results.success_without_value) end)
@@ -367,7 +367,7 @@ return function(options)
 			return steps.operation
 		end
 
-		return { id = device:match("[^/]*$") or path, name = name, kind = kind, size_bytes = size, is_removable = is_removable, volumes = volumes, plan_division = not bus_objects.flag(block, "ReadOnly") and plan_division or nil, take_out = is_removable and take_out or nil }
+		return { id = device:match("[^/]*$") or path, name = name, kind = kind, size_bytes = size, is_removable = is_removable, volumes = volumes, plan_division = not bus_objects.get_boolean(block, "ReadOnly") and plan_division or nil, take_out = is_removable and take_out or nil }
 	end
 
 	local function list(told)
@@ -377,11 +377,11 @@ return function(options)
 		bus_objects.get_managed_objects(steps, root, told, function(objects)
 			local all = {} --: is(all, List(disks.Disk))
 			for _, one in ipairs(bus_objects.list_objects_with_interface(objects, block_made.NAME)) do
-				local is_whole = not one.properties_by_interface[partition_made.NAME] and not bus_objects.text(one.interface_properties, "CryptoBackingDevice")
+				local is_whole = not one.properties_by_interface[partition_made.NAME] and not bus_objects.get_text(one.interface_properties, "CryptoBackingDevice")
 				local loop = one.properties_by_interface[loop_made.NAME]
 				-- A loop device of somebody else, such as a container's, isn't this person's to take out.
-				local is_own = loop ~= nil and bus_objects.number(loop, "SetupByUID") == options.user_id
-				if is_whole and (bus_objects.text(one.interface_properties, "Drive") or is_own) and (bus_objects.number(one.interface_properties, "Size") or 0) > 0 and not bus_objects.flag(one.interface_properties, "HintIgnore") then all[#all + 1] = disk_of(objects, one.path) end
+				local is_own = loop ~= nil and bus_objects.get_number(loop, "SetupByUID") == options.user_id
+				if is_whole and (bus_objects.get_text(one.interface_properties, "Drive") or is_own) and (bus_objects.get_number(one.interface_properties, "Size") or 0) > 0 and not bus_objects.get_boolean(one.interface_properties, "HintIgnore") then all[#all + 1] = disk_of(objects, one.path) end
 			end
 			told(results.success(all))
 		end)
@@ -397,12 +397,12 @@ return function(options)
 		if open_image then fd, why = open_image(path) end
 		if not fd then return results.deliver_later(tools, told, results.failed(why or "it can't be opened")) end
 		local own = fd
-		return bus_outcomes.start_call(true, function(done) return manager_made.call.LoopSetup(service.object(PATH .. "/Manager"), own, READ_ONLY, LONG, done) end, function(result)
+		return results_from_bus_calls.start_operation(true, function(done) return manager_made.call.LoopSetup(service.object(PATH .. "/Manager"), own, READ_ONLY, LONG, done) end, function(result)
 			if result.discriminator ~= "done" then return told(result) end
 			told(results.success(result.value.resulting_device:match("[^/]*$") or result.value.resulting_device))
 		end)
 	end
 
-	local own = { list = list, follow = function(follower) return looked_again.follow(tools, list, bus_objects.listen(root), disks.fingerprint_from_disks, follower) end, add_image = open_image and add_image or nil } --: is(own, disks.Disks)
+	local own = { list = list, follow = function(follower) return state_subscriptions.subscribe_to_state(tools, list, bus_objects.create_change_subscriber(root), disks.fingerprint_from_disks, follower) end, add_image = open_image and add_image or nil } --: is(own, disks.Disks)
 	return own
 end

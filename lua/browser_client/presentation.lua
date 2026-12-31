@@ -157,7 +157,7 @@ function M.new(browser, bridge, shared)
 		-- What the menu has now, and the ui.chooser whose panel is open.
 		local items = {} --: is(items, List(things.MenuItem))
 		local chooser = nil --: is(chooser, Optional(String))
-		local chooser_noted = changes.new()
+		local chooser_noted = changes.create_change_log()
 		local function open_chooser(which)
 			--: is(which, Optional(String))
 			--: returns()
@@ -232,7 +232,7 @@ function M.new(browser, bridge, shared)
 				--: returns(Optional(looks.StyleRule))
 				return sheet[name]
 			end
-			chooser_noted:read("open")
+			chooser_noted:record_read("open")
 			local made = bar.of({ tabs_above = shared.tabs_above(), title = title, above = named.above(), controls = options.controls(), seen = seen, rule = rule, opened = chooser, open_chooser = open_chooser, close = not docked and close_it or nil, menu = function() return items end })
 			local main, side = own.main_element, own.sidebar
 			local dialogs, top = {}, { made.group } --: is(dialogs, List(things.DialogElement)); is(top, List(things.PageElement))

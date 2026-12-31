@@ -17,7 +17,7 @@ local days = require("times.days")
 local json = require("web.json")
 local repeats = require("times.recurrence")
 local rules = require("times.recurrence_rule_format")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local zones = require("times.time_zones")
 
 local M = {}
@@ -43,10 +43,10 @@ function M.list_properties(component, name)
 	--: returns(List(Property))
 	local all, own = {}, component[name]
 	--: is(all, List(Property))
-	for _, one in ipairs(schema.items(own) or (own ~= nil and { own } or {})) do
-		local given = schema.fields(one)
+	for _, one in ipairs(schema.items_from_json(own) or (own ~= nil and { own } or {})) do
+		local given = schema.fields_from_json(one)
 		local value = given and given.value
-		if given and value ~= nil then all[#all + 1] = { value = value, parameters = schema.fields(given.parameters) or NONE } end
+		if given and value ~= nil then all[#all + 1] = { value = value, parameters = schema.fields_from_json(given.parameters) or NONE } end
 	end
 	return all
 end
@@ -61,7 +61,7 @@ local function plain(value)
 	--: returns(String)
 	if type(value) == "string" then return value end
 	if type(value) == "number" then return json.serialize_number(value) end
-	local items, parts = schema.items(value), {}
+	local items, parts = schema.items_from_json(value), {}
 	--: is(parts, List(String))
 	for _, one in ipairs(items or {}) do parts[#parts + 1] = plain(one) end
 	return table.concat(parts, ",")
@@ -82,7 +82,7 @@ function M.texts(component, name)
 	local all = {}
 	--: is(all, List(String))
 	for _, one in ipairs(M.list_properties(component, name)) do
-		for _, each in ipairs(schema.items(one.value) or { one.value }) do
+		for _, each in ipairs(schema.items_from_json(one.value) or { one.value }) do
 			local text = plain(each)
 			if text ~= "" then all[#all + 1] = text end
 		end
@@ -151,8 +151,8 @@ function M.list_components(component, name)
 	--: returns(List(Component))
 	local all = {}
 	--: is(all, List(Component))
-	for _, one in ipairs(schema.items(component[name]) or {}) do
-		local own = schema.fields(one)
+	for _, one in ipairs(schema.items_from_json(component[name]) or {}) do
+		local own = schema.fields_from_json(one)
 		if own then all[#all + 1] = own end
 	end
 	return all
@@ -171,7 +171,7 @@ end
 local function copied(value)
 	--: is(value, Json)
 	--: returns(Json)
-	local fields, items = schema.fields(value), schema.items(value)
+	local fields, items = schema.fields_from_json(value), schema.items_from_json(value)
 	if fields then return object(M.copy(fields)) end
 	if not items then return value end
 	local own = {}
@@ -243,7 +243,7 @@ function M.rule_parts_from_property(property)
 	--: returns(rules.RecurrenceRuleParts)
 	local words = {}
 	--: is(words, rules.RecurrenceRuleParts)
-	for name, value in pairs(schema.fields(property.value) or NONE) do words[name] = plain(value) end
+	for name, value in pairs(schema.fields_from_json(property.value) or NONE) do words[name] = plain(value) end
 	return words
 end
 
@@ -323,7 +323,7 @@ function M.moments(zones_of, calendar)
 		--: is(property, Property)
 		local all, id = {}, M.parameter(property, "TZID")
 		--: is(all, List(DateOrDateTime))
-		for _, one in ipairs(schema.items(property.value) or { property.value }) do
+		for _, one in ipairs(schema.items_from_json(property.value) or { property.value }) do
 			-- A period, as an RDATE can be: only when it begins.
 			local clock, is_day, is_utc = clock_of(plain(one):match("^[^/]*") or "")
 			if clock then all[#all + 1] = { clock = clock, is_day = is_day, zone = is_utc and zones.utc or not is_day and id ~= "" and zone(id) or nil } end

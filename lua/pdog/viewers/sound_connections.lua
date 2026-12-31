@@ -245,7 +245,7 @@ return function(o, of)
 		--: is(around, way.ViewerContext)
 		--: is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
-		local reach, at, kept, noted = around.resource_client, around.viewed_part.address, around.kept, changes.new()
+		local reach, at, kept, noted = around.resource_client, around.viewed_part.address, around.kept, changes.create_change_log()
 		-- The key of the thing that is chosen once it's first shown, for a row.
 		local first = nil --: is(first, Optional(String))
 		if of then
@@ -840,7 +840,7 @@ return function(o, of)
 		end, get_cursor_shape = function() return nil end } --: is(hand, planes.PlaneTool)
 
 		local source = { count_items = function()
-			noted:read("")
+			noted:record_read("")
 			return #order
 		end, find_key_at = function(i) return order[i] end, find_index_of = function(key) return places[key], false end, get_name = function(key)
 			local line = laid.line_by_key[key]
@@ -1004,7 +1004,7 @@ return function(o, of)
 		end
 
 		local own = { page = function()
-			noted:read("")
+			noted:record_read("")
 			local sheet, document = rules_now()
 			if plane.tool ~= hand then
 				plane:set_tool(hand)
@@ -1051,7 +1051,7 @@ return function(o, of)
 		end, serialize_state = function()
 			return { discriminator = "object", fields = { shows_everything = shows_everything } }
 		end, actions = function()
-			noted:read("")
+			noted:record_read("")
 			local out = {} --: is(out, List(invoking.Action))
 			local lines, beside = chosen_lines(), beside_chosen()
 			local connected, remembered = {}, {} --: is(connected, List(Line)); is(remembered, List(Line))

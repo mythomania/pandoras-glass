@@ -4,7 +4,7 @@
 --
 --   chromium.read(text) -> the bookmarks (bookmarks.bookmark_source), or nil and why it isn't such a file
 local json = require("web.json")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sources = require("bookmarks.bookmark_source")
 
 local M = {}
@@ -19,26 +19,26 @@ function M.read(text)
 	--: is(text, String)
 	--: returns(Optional(List(sources.Bookmark)), Optional(String))
 	local document, why = json.parse_surrogateescape(text)
-	local top = schema.fields(document)
-	local roots = top and schema.fields(top.roots)
+	local top = schema.fields_from_json(document)
+	local roots = top and schema.fields_from_json(top.roots)
 	if not roots then return nil, why or "it has no “roots”" end
 	local all, folders = {}, {} --: is(all, List(sources.Bookmark)); is(folders, List(String))
 	local function walk(node, depth)
 		--: is(node, Optional(json.Json)); is(depth, Number)
 		--: returns()
-		local fields = schema.fields(node)
+		local fields = schema.fields_from_json(node)
 		if not fields or depth > DEEPEST then return end
-		local kind, name = schema.text(fields.type), schema.text(fields.name)
+		local kind, name = schema.text_from_json(fields.type), schema.text_from_json(fields.name)
 		if kind == "url" then
-			local address, guid = schema.text(fields.url), schema.text(fields.guid)
-			local added = tonumber(schema.text(fields.date_added) or "")
+			local address, guid = schema.text_from_json(fields.url), schema.text_from_json(fields.guid)
+			local added = tonumber(schema.text_from_json(fields.date_added) or "")
 			if address and address ~= "" then
 				all[#all + 1] = { id = guid or address, address = address,
 					properties = sources.properties(name, folders, {}, added and added > 0 and math.floor(added / 1000000) - TO_UNIX_SECONDS or nil) }
 			end
 		elseif kind == "folder" then
 			folders[#folders + 1] = name or ""
-			for _, one in ipairs(schema.items(fields.children) or {}) do walk(one, depth + 1) end
+			for _, one in ipairs(schema.items_from_json(fields.children) or {}) do walk(one, depth + 1) end
 			folders[#folders] = nil
 		end
 	end

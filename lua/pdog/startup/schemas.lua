@@ -49,7 +49,7 @@ return function(o)
 		held.close()
 		return text, why
 	end
-	local fetch_schema = sys.network and require("data.schema_fetching")({ create_tcp_connector = sys.network.create_tcp_connector, secure = sys.network.secure, dependencies = sys.network.dependencies, most_bytes = schema_files.MOST_BYTES })
+	local fetch_schema = sys.network and require("data.schema_fetching")({ create_tcp_connector = sys.network.create_tcp_connector, secure = sys.network.create_tls_connector, dependencies = sys.network.dependencies, most_bytes = schema_files.MOST_BYTES })
 		or function(_, _, _, told) told(nil, "downloading isn't supported on this system") end
 	local function listed_schemas()
 		if not schema_list then

@@ -140,7 +140,7 @@ function M.new(here, document, list_at)
 		--: is(around, way.ViewerContext); is(look, Function({ results.ResultCallback(ShownExtension) }, {})); is(gone, String); is(told, Function({ Optional(way.View), String }, {}))
 		--: returns()
 		local shown, text, is_gone, is_closed = nil, "", false, false --: is(shown, Optional(ShownExtension)); is(text, String)
-		local noted, is_changing = changes.new(), false
+		local noted, is_changing = changes.create_change_log(), false
 		local troubles = {} --: is(troubles, Map(String, String))
 		local written = around.written
 		local function value_of(name, value)
@@ -280,7 +280,7 @@ function M.new(here, document, list_at)
 		end
 		local function own_actions()
 			--: returns(List(invoking.Action))
-			noted:read("installed")
+			noted:record_read("installed")
 			local out = {} --: is(out, List(invoking.Action))
 			out[#out + 1] = action("install_extension", "Install in", can_install, install)
 			out[#out + 1] = action("uninstall_extension", "Uninstall from", can_uninstall, uninstall)
@@ -333,7 +333,7 @@ function M.new(here, document, list_at)
 				if follow then stop_following = follow({ on_event = function() noted:record_change("installed") end, on_interrupted = function() end, on_started = function() end }) end
 				local page, close, actions = view.page, view.close, view.actions
 				view.page = function()
-					noted:read("installed")
+					noted:record_read("installed")
 					local own = page()
 					local top, buttons, sheet = {}, {}, own.style_sheet --: is(top, List(things.PageElement)); is(buttons, List(things.PageElement))
 					if is_file then

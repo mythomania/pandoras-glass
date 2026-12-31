@@ -1,6 +1,6 @@
 -- Notes in our own store (object_store.store, docs/store.md): each is a thing, and so is each property, tag and file, so that all else that is in the store can lead to them and say something about them.
 --
---   own.open({ tools, clock, name, store }) -> a notebook.Notebook. store: of one author, whom the changes are by. Its keeper has to be worked by somebody else (object_store.open_store)
+--   own.open({ tools, clock, name, store }) -> a notebook.Notebook. store: of one author, whom the changes are by. Somebody else has to call its manager's process_pending_work (object_store.open_store)
 --   own.TEXTS: how a text there is written, for others who keep the same: parts and own signs of documents.markdown, and take_tag
 --
 -- A note: kind "note", title, text; day: "2026-12-26" for the note of a day, which has the same id wherever it's made. The text is Markdown, with these beside what documents.markdown knows:
@@ -20,6 +20,7 @@ local noted = require("notes.markdown")
 local obsidian = require("notes.obsidian")
 local property = require("search.property")
 local results = require("results")
+local record_encoding = require("object_store.record_encoding")
 local stores = require("object_store.store")
 
 local M = {}
@@ -92,7 +93,7 @@ function M.open(options)
 		--: returns()
 		local said, body_from = header.read(content)
 		local function set(field, value)
-			--: is(field, String); is(value, Optional(stores.Plain))
+			--: is(field, String); is(value, Optional(record_encoding.PlainPropertyValue))
 			--: returns()
 			if thing.text(field) ~= value then thing.set(field, value) end
 		end
@@ -117,7 +118,7 @@ function M.open(options)
 		for own, one in pairs(wanted) do
 			if one.name == by_id.names.day and one.discriminator == "text" then day = one.text
 			elseif one.name == TAG and one.discriminator == "text" then
-				local tag = store.named("tag " .. one.text)
+				local tag = store.get_named_object("tag " .. one.text)
 				if tag.is_deleted() then tag.restore() end
 				if tag.text("title") ~= one.text then
 					tag.set("kind", "tag")
@@ -125,7 +126,7 @@ function M.open(options)
 				end
 				thing.add_object_link("tagged", tag, "")
 			else
-				local part = store.named("property of " .. thing.id .. " " .. own)
+				local part = store.get_named_object("property of " .. thing.id .. " " .. own)
 				if part.is_deleted() then part.restore() end
 				part.set_link("of", thing)
 				part.set("kind", "property")
@@ -175,7 +176,7 @@ function M.open(options)
 				--: is(day, Optional(String))
 				if key then day = key:match("^day (.*)$") end
 				-- That of a day is the same thing everywhere.
-				local thing = day and store.named("note of the day " .. day) or key and store.find_object(key) or nil
+				local thing = day and store.get_named_object("note of the day " .. day) or key and store.find_object(key) or nil
 				local is_there = thing ~= nil and not thing.is_deleted() and thing.text("kind") == "note"
 				if one.before then
 					if not thing or not is_there then return GONE end
@@ -263,7 +264,7 @@ function M.open(options)
 		--: is(keys, List(String)); is(seen, Set(String))
 		if newest - change > MOST_CHANGES then return nil end
 		for _, entry in ipairs(store.log(nil, MOST_CHANGES)) do
-			if entry.change <= change then break end
+			if entry.change_number <= change then break end
 			for _, id in ipairs(entry.list_changed_object_ids()) do
 				local thing = store.find_object(id)
 				local kind = thing and thing.text("kind")
@@ -282,7 +283,7 @@ function M.open(options)
 		return write_all({ one }, function(done) if done.discriminator == "done" then told(results.success(done.value[1] or keepings.create_write_result(""))) else told(done) end end)
 	end, write_all = write_all, add_file = function(file, told)
 		--: is(file, notebooks.NewFile); is(told, results.ResultCallback(String))
-		local coming, why = store.receive()
+		local coming, why = store.create_incoming_content()
 		if not coming then return results.deliver_later(tools, told, results.failed(why or "it can't be saved in the store")) end
 		local ok, trouble = coming.write(file.content)
 		if not ok then
@@ -309,8 +310,8 @@ function M.open(options)
 			--: returns()
 			if is_over then return end
 			local now = store.log(nil, 1)[1]
-			if (now and now.change) ~= (last and last.change) then
-				local keys = now and last and changed_since(last.change, now.change) or nil
+			if (now and now.change_number) ~= (last and last.change_number) then
+				local keys = now and last and changed_since(last.change_number, now.change_number) or nil
 				last = now
 				if keys then for _, key in ipairs(keys) do tell(key) end else tell(nil) end
 			end

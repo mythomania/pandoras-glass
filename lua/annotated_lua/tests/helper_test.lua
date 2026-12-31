@@ -324,7 +324,7 @@ table.sort(paths)
 check_folder(own, paths, 6)
 
 -- These, and all that they require.
-local ours = { "lua/net/rpc.lua", "lua/writing/language_assistant.lua", "lua/results.lua", "lua/net/streams.lua", "lua/net/schema.lua" }
+local ours = { "lua/net/json_rpc_peer.lua", "lua/writing/language_assistant.lua", "lua/results.lua", "lua/net/streams.lua", "lua/net/json_schema.lua" }
 local real, left = {}, { unpack(ours) }
 while #left > 0 do
 	local path = table.remove(left)

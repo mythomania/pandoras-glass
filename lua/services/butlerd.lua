@@ -1,16 +1,16 @@
 -- From butlerd.json. Made by lua/net/from_specifications/generate_module.lua: don't change it here.
 local json = require("web.json")
-local schema = require("net.schema")
+local results = require("results")
+local schema = require("net.json_schema")
 local services = require("net.service")
 
 local M = {}
 
 --: local Json = json.Json
---: Hearing = { part = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})) }
---: Meta_Authenticate_takes = { secret = String }
---: Meta_Authenticate_gives = { ok = Optional(Boolean) }
+--: Meta_Authenticate_arguments = { secret = String }
+--: Meta_Authenticate_result = { ok = Optional(Boolean) }
 --: CavesFilters = { classification = Optional(String), gameId = Optional(Number), installLocationId = Optional(String), neverPlayed = Optional(Boolean) }
---: Fetch_Caves_takes = { limit = Optional(Number), search = Optional(String), sortBy = Optional(String), filters = Optional(CavesFilters), reverse = Optional(Boolean), cursor = Optional(String), profileId = Optional(Number) }
+--: Fetch_Caves_arguments = { limit = Optional(Number), search = Optional(String), sortBy = Optional(String), filters = Optional(CavesFilters), reverse = Optional(Boolean), cursor = Optional(String), profileId = Optional(Number) }
 --: GameEmbedData = { gameId = Optional(Number), width = Optional(Number), height = Optional(Number), fullscreen = Optional(Boolean) }
 --: Platforms = { windows = Optional(String), linux = Optional(String), osx = Optional(String) }
 --: User = { id = Optional(Number), username = Optional(String), displayName = Optional(String), developer = Optional(Boolean), pressUser = Optional(Boolean), url = Optional(String), coverUrl = Optional(String), stillCoverUrl = Optional(String) }
@@ -23,1132 +23,1132 @@ local M = {}
 --: CaveInstallInfo = { installedSize = Optional(Number), installLocation = Optional(String), installFolder = Optional(String), pinned = Optional(Boolean) }
 --: UserGameInteraction = { userId = Optional(Number), gameId = Optional(Number), secondsRun = Optional(Number), lastRunAt = Optional(String), syncedAt = Optional(String) }
 --: Cave = { id = Optional(String), game = Optional(Game), upload = Optional(Upload), build = Optional(Build), stats = Optional(CaveStats), installInfo = Optional(CaveInstallInfo), interaction = Optional(UserGameInteraction) }
---: Fetch_Caves_gives = { items = Optional(List(Cave)), nextCursor = Optional(String) }
---: Fetch_Cave_takes = { caveId = String, profileId = Optional(Number) }
---: Fetch_Cave_gives = { cave = Optional(Cave), windowsPrefixPath = Optional(String) }
---: Uninstall_Perform_takes = { caveId = String, hard = Optional(Boolean) }
---: Install_Locations_Add_takes = { id = Optional(String), path = String }
+--: Fetch_Caves_result = { items = Optional(List(Cave)), nextCursor = Optional(String) }
+--: Fetch_Cave_arguments = { caveId = String, profileId = Optional(Number) }
+--: Fetch_Cave_result = { cave = Optional(Cave), windowsPrefixPath = Optional(String) }
+--: Uninstall_Perform_arguments = { caveId = String, hard = Optional(Boolean) }
+--: Install_Locations_Add_arguments = { id = Optional(String), path = String }
 --: InstallLocationSizeInfo = { installedSize = Optional(Number), freeSize = Optional(Number), totalSize = Optional(Number) }
 --: InstallLocationSummary = { id = Optional(String), path = Optional(String), sizeInfo = Optional(InstallLocationSizeInfo) }
---: Install_Locations_Add_gives = { installLocation = Optional(InstallLocationSummary) }
---: Install_Locations_Scan_takes = { legacyMarketPath = Optional(String) }
---: Install_Locations_Scan_gives = { numFoundItems = Optional(Number), numImportedItems = Optional(Number) }
+--: Install_Locations_Add_result = { installLocation = Optional(InstallLocationSummary) }
+--: Install_Locations_Scan_arguments = { legacyMarketPath = Optional(String) }
+--: Install_Locations_Scan_result = { numFoundItems = Optional(Number), numImportedItems = Optional(Number) }
 --: SandboxOptions = { type = Optional(String), noNetwork = Optional(Boolean), allowEnv = Optional(List(String)) }
 --: LaunchDefaults = { sandbox = Optional(Boolean), sandboxType = Optional(String), sandboxNoNetwork = Optional(Boolean), sandboxAllowEnv = Optional(List(String)) }
---: Launch_takes = { caveId = String, prereqsDir = Optional(String), forcePrereqs = Optional(Boolean), sandbox = Optional(Boolean), sandboxOptions = Optional(SandboxOptions), commandTemplate = Optional(String), target = Optional(String), compatibilityLayer = Optional(String), profileId = Optional(Number), allowedStrategies = Optional(List(String)), defaults = Optional(LaunchDefaults) }
+--: Launch_arguments = { caveId = String, prereqsDir = Optional(String), forcePrereqs = Optional(Boolean), sandbox = Optional(Boolean), sandboxOptions = Optional(SandboxOptions), commandTemplate = Optional(String), target = Optional(String), compatibilityLayer = Optional(String), profileId = Optional(Number), allowedStrategies = Optional(List(String)), defaults = Optional(LaunchDefaults) }
 
-function M.is_something(value)
+function M.is_not_null(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
 	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
-function M.write_any(value)
+function M.json_from_any(value)
 	--: is(value, Json)
 	--: returns(Json)
 	return value
 end
-function M.read_any(value)
+function M.any_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Json))
 	return value
 end
-function M.write_text(value)
+function M.json_from_text(value)
 	--: is(value, String)
 	--: returns(Json)
 	return value
 end
-M.read_text = schema.text
-function M.write_number(value)
+M.text_from_json = schema.text_from_json
+function M.json_from_number(value)
 	--: is(value, Number)
 	--: returns(Json)
 	return value
 end
-M.read_number = schema.number
-function M.write_boolean(value)
+M.number_from_json = schema.number_from_json
+function M.json_from_boolean(value)
 	--: is(value, Boolean)
 	--: returns(Json)
 	return value
 end
-function M.read_boolean(value)
+function M.boolean_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Boolean))
 	if type(value) == "boolean" then return value end
 	return nil
 end
 
-function M.write_Meta_Authenticate_gives(value)
-	--: is(value, Meta_Authenticate_gives)
+function M.json_from_Meta_Authenticate_result(value)
+	--: is(value, Meta_Authenticate_result)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.ok
-	if v1 ~= nil then fields.ok = M.write_boolean(v1) end
+	local value_1 = value.ok
+	if value_1 ~= nil then fields.ok = M.json_from_boolean(value_1) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Meta_Authenticate_gives(value)
+function M.Meta_Authenticate_result_from_json(value)
 	--: is(value, Optional(Json))
-	--: returns(Optional(Meta_Authenticate_gives))
-	local fields = schema.fields(value)
+	--: returns(Optional(Meta_Authenticate_result))
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_boolean(fields.ok)
-	if v1 == nil and M.is_something(fields.ok) then return nil end
-	return { ok = v1 }
+	local value_1 = M.boolean_from_json(fields.ok)
+	if value_1 == nil and M.is_not_null(fields.ok) then return nil end
+	return { ok = value_1 }
 end
 
-function M.write_CavesFilters(value)
+function M.json_from_CavesFilters(value)
 	--: is(value, CavesFilters)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.classification
-	if v1 ~= nil then fields.classification = M.write_text(v1) end
-	local v2 = value.gameId
-	if v2 ~= nil then fields.gameId = M.write_number(v2) end
-	local v3 = value.installLocationId
-	if v3 ~= nil then fields.installLocationId = M.write_text(v3) end
-	local v4 = value.neverPlayed
-	if v4 ~= nil then fields.neverPlayed = M.write_boolean(v4) end
+	local value_1 = value.classification
+	if value_1 ~= nil then fields.classification = M.json_from_text(value_1) end
+	local value_2 = value.gameId
+	if value_2 ~= nil then fields.gameId = M.json_from_number(value_2) end
+	local value_3 = value.installLocationId
+	if value_3 ~= nil then fields.installLocationId = M.json_from_text(value_3) end
+	local value_4 = value.neverPlayed
+	if value_4 ~= nil then fields.neverPlayed = M.json_from_boolean(value_4) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_CavesFilters(value)
+function M.CavesFilters_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(CavesFilters))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_text(fields.classification)
-	if v1 == nil and M.is_something(fields.classification) then return nil end
-	local v2 = M.read_number(fields.gameId)
-	if v2 == nil and M.is_something(fields.gameId) then return nil end
-	local v3 = M.read_text(fields.installLocationId)
-	if v3 == nil and M.is_something(fields.installLocationId) then return nil end
-	local v4 = M.read_boolean(fields.neverPlayed)
-	if v4 == nil and M.is_something(fields.neverPlayed) then return nil end
-	return { classification = v1, gameId = v2, installLocationId = v3, neverPlayed = v4 }
+	local value_1 = M.text_from_json(fields.classification)
+	if value_1 == nil and M.is_not_null(fields.classification) then return nil end
+	local value_2 = M.number_from_json(fields.gameId)
+	if value_2 == nil and M.is_not_null(fields.gameId) then return nil end
+	local value_3 = M.text_from_json(fields.installLocationId)
+	if value_3 == nil and M.is_not_null(fields.installLocationId) then return nil end
+	local value_4 = M.boolean_from_json(fields.neverPlayed)
+	if value_4 == nil and M.is_not_null(fields.neverPlayed) then return nil end
+	return { classification = value_1, gameId = value_2, installLocationId = value_3, neverPlayed = value_4 }
 end
 
-function M.write_GameEmbedData(value)
+function M.json_from_GameEmbedData(value)
 	--: is(value, GameEmbedData)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.gameId
-	if v1 ~= nil then fields.gameId = M.write_number(v1) end
-	local v2 = value.width
-	if v2 ~= nil then fields.width = M.write_number(v2) end
-	local v3 = value.height
-	if v3 ~= nil then fields.height = M.write_number(v3) end
-	local v4 = value.fullscreen
-	if v4 ~= nil then fields.fullscreen = M.write_boolean(v4) end
+	local value_1 = value.gameId
+	if value_1 ~= nil then fields.gameId = M.json_from_number(value_1) end
+	local value_2 = value.width
+	if value_2 ~= nil then fields.width = M.json_from_number(value_2) end
+	local value_3 = value.height
+	if value_3 ~= nil then fields.height = M.json_from_number(value_3) end
+	local value_4 = value.fullscreen
+	if value_4 ~= nil then fields.fullscreen = M.json_from_boolean(value_4) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_GameEmbedData(value)
+function M.GameEmbedData_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(GameEmbedData))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_number(fields.gameId)
-	if v1 == nil and M.is_something(fields.gameId) then return nil end
-	local v2 = M.read_number(fields.width)
-	if v2 == nil and M.is_something(fields.width) then return nil end
-	local v3 = M.read_number(fields.height)
-	if v3 == nil and M.is_something(fields.height) then return nil end
-	local v4 = M.read_boolean(fields.fullscreen)
-	if v4 == nil and M.is_something(fields.fullscreen) then return nil end
-	return { gameId = v1, width = v2, height = v3, fullscreen = v4 }
+	local value_1 = M.number_from_json(fields.gameId)
+	if value_1 == nil and M.is_not_null(fields.gameId) then return nil end
+	local value_2 = M.number_from_json(fields.width)
+	if value_2 == nil and M.is_not_null(fields.width) then return nil end
+	local value_3 = M.number_from_json(fields.height)
+	if value_3 == nil and M.is_not_null(fields.height) then return nil end
+	local value_4 = M.boolean_from_json(fields.fullscreen)
+	if value_4 == nil and M.is_not_null(fields.fullscreen) then return nil end
+	return { gameId = value_1, width = value_2, height = value_3, fullscreen = value_4 }
 end
 
-function M.write_Platforms(value)
+function M.json_from_Platforms(value)
 	--: is(value, Platforms)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.windows
-	if v1 ~= nil then fields.windows = M.write_text(v1) end
-	local v2 = value.linux
-	if v2 ~= nil then fields.linux = M.write_text(v2) end
-	local v3 = value.osx
-	if v3 ~= nil then fields.osx = M.write_text(v3) end
+	local value_1 = value.windows
+	if value_1 ~= nil then fields.windows = M.json_from_text(value_1) end
+	local value_2 = value.linux
+	if value_2 ~= nil then fields.linux = M.json_from_text(value_2) end
+	local value_3 = value.osx
+	if value_3 ~= nil then fields.osx = M.json_from_text(value_3) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Platforms(value)
+function M.Platforms_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Platforms))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_text(fields.windows)
-	if v1 == nil and M.is_something(fields.windows) then return nil end
-	local v2 = M.read_text(fields.linux)
-	if v2 == nil and M.is_something(fields.linux) then return nil end
-	local v3 = M.read_text(fields.osx)
-	if v3 == nil and M.is_something(fields.osx) then return nil end
-	return { windows = v1, linux = v2, osx = v3 }
+	local value_1 = M.text_from_json(fields.windows)
+	if value_1 == nil and M.is_not_null(fields.windows) then return nil end
+	local value_2 = M.text_from_json(fields.linux)
+	if value_2 == nil and M.is_not_null(fields.linux) then return nil end
+	local value_3 = M.text_from_json(fields.osx)
+	if value_3 == nil and M.is_not_null(fields.osx) then return nil end
+	return { windows = value_1, linux = value_2, osx = value_3 }
 end
 
-function M.write_List_of_text(value)
+function M.json_from_List_of_text(value)
 	--: is(value, List(String))
 	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
-	for i, one in ipairs(value) do items[i] = M.write_text(one) end
+	for i, item in ipairs(value) do items[i] = M.json_from_text(item) end
 	return { discriminator = "list", items = items }
 end
-function M.read_List_of_text(value)
+function M.List_of_text_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(List(String)))
-	local items, own = schema.items(value), {}
-	--: is(own, List(String))
+	local items, list = schema.items_from_json(value), {}
+	--: is(list, List(String))
 	if not items then return nil end
-	for i, each in ipairs(items) do
-		local one = M.read_text(each)
-		if one == nil then return nil end
-		own[i] = one
+	for i, item in ipairs(items) do
+		local item_value = M.text_from_json(item)
+		if item_value == nil then return nil end
+		list[i] = item_value
 	end
-	return own
+	return list
 end
 
-function M.write_User(value)
+function M.json_from_User(value)
 	--: is(value, User)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.id
-	if v1 ~= nil then fields.id = M.write_number(v1) end
-	local v2 = value.username
-	if v2 ~= nil then fields.username = M.write_text(v2) end
-	local v3 = value.displayName
-	if v3 ~= nil then fields.displayName = M.write_text(v3) end
-	local v4 = value.developer
-	if v4 ~= nil then fields.developer = M.write_boolean(v4) end
-	local v5 = value.pressUser
-	if v5 ~= nil then fields.pressUser = M.write_boolean(v5) end
-	local v6 = value.url
-	if v6 ~= nil then fields.url = M.write_text(v6) end
-	local v7 = value.coverUrl
-	if v7 ~= nil then fields.coverUrl = M.write_text(v7) end
-	local v8 = value.stillCoverUrl
-	if v8 ~= nil then fields.stillCoverUrl = M.write_text(v8) end
+	local value_1 = value.id
+	if value_1 ~= nil then fields.id = M.json_from_number(value_1) end
+	local value_2 = value.username
+	if value_2 ~= nil then fields.username = M.json_from_text(value_2) end
+	local value_3 = value.displayName
+	if value_3 ~= nil then fields.displayName = M.json_from_text(value_3) end
+	local value_4 = value.developer
+	if value_4 ~= nil then fields.developer = M.json_from_boolean(value_4) end
+	local value_5 = value.pressUser
+	if value_5 ~= nil then fields.pressUser = M.json_from_boolean(value_5) end
+	local value_6 = value.url
+	if value_6 ~= nil then fields.url = M.json_from_text(value_6) end
+	local value_7 = value.coverUrl
+	if value_7 ~= nil then fields.coverUrl = M.json_from_text(value_7) end
+	local value_8 = value.stillCoverUrl
+	if value_8 ~= nil then fields.stillCoverUrl = M.json_from_text(value_8) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_User(value)
+function M.User_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(User))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_number(fields.id)
-	if v1 == nil and M.is_something(fields.id) then return nil end
-	local v2 = M.read_text(fields.username)
-	if v2 == nil and M.is_something(fields.username) then return nil end
-	local v3 = M.read_text(fields.displayName)
-	if v3 == nil and M.is_something(fields.displayName) then return nil end
-	local v4 = M.read_boolean(fields.developer)
-	if v4 == nil and M.is_something(fields.developer) then return nil end
-	local v5 = M.read_boolean(fields.pressUser)
-	if v5 == nil and M.is_something(fields.pressUser) then return nil end
-	local v6 = M.read_text(fields.url)
-	if v6 == nil and M.is_something(fields.url) then return nil end
-	local v7 = M.read_text(fields.coverUrl)
-	if v7 == nil and M.is_something(fields.coverUrl) then return nil end
-	local v8 = M.read_text(fields.stillCoverUrl)
-	if v8 == nil and M.is_something(fields.stillCoverUrl) then return nil end
-	return { id = v1, username = v2, displayName = v3, developer = v4, pressUser = v5, url = v6, coverUrl = v7, stillCoverUrl = v8 }
+	local value_1 = M.number_from_json(fields.id)
+	if value_1 == nil and M.is_not_null(fields.id) then return nil end
+	local value_2 = M.text_from_json(fields.username)
+	if value_2 == nil and M.is_not_null(fields.username) then return nil end
+	local value_3 = M.text_from_json(fields.displayName)
+	if value_3 == nil and M.is_not_null(fields.displayName) then return nil end
+	local value_4 = M.boolean_from_json(fields.developer)
+	if value_4 == nil and M.is_not_null(fields.developer) then return nil end
+	local value_5 = M.boolean_from_json(fields.pressUser)
+	if value_5 == nil and M.is_not_null(fields.pressUser) then return nil end
+	local value_6 = M.text_from_json(fields.url)
+	if value_6 == nil and M.is_not_null(fields.url) then return nil end
+	local value_7 = M.text_from_json(fields.coverUrl)
+	if value_7 == nil and M.is_not_null(fields.coverUrl) then return nil end
+	local value_8 = M.text_from_json(fields.stillCoverUrl)
+	if value_8 == nil and M.is_not_null(fields.stillCoverUrl) then return nil end
+	return { id = value_1, username = value_2, displayName = value_3, developer = value_4, pressUser = value_5, url = value_6, coverUrl = value_7, stillCoverUrl = value_8 }
 end
 
-function M.write_Sale(value)
+function M.json_from_Sale(value)
 	--: is(value, Sale)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.id
-	if v1 ~= nil then fields.id = M.write_number(v1) end
-	local v2 = value.gameId
-	if v2 ~= nil then fields.gameId = M.write_number(v2) end
-	local v3 = value.rate
-	if v3 ~= nil then fields.rate = M.write_number(v3) end
-	local v4 = value.startDate
-	if v4 ~= nil then fields.startDate = M.write_text(v4) end
-	local v5 = value.endDate
-	if v5 ~= nil then fields.endDate = M.write_text(v5) end
+	local value_1 = value.id
+	if value_1 ~= nil then fields.id = M.json_from_number(value_1) end
+	local value_2 = value.gameId
+	if value_2 ~= nil then fields.gameId = M.json_from_number(value_2) end
+	local value_3 = value.rate
+	if value_3 ~= nil then fields.rate = M.json_from_number(value_3) end
+	local value_4 = value.startDate
+	if value_4 ~= nil then fields.startDate = M.json_from_text(value_4) end
+	local value_5 = value.endDate
+	if value_5 ~= nil then fields.endDate = M.json_from_text(value_5) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Sale(value)
+function M.Sale_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Sale))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_number(fields.id)
-	if v1 == nil and M.is_something(fields.id) then return nil end
-	local v2 = M.read_number(fields.gameId)
-	if v2 == nil and M.is_something(fields.gameId) then return nil end
-	local v3 = M.read_number(fields.rate)
-	if v3 == nil and M.is_something(fields.rate) then return nil end
-	local v4 = M.read_text(fields.startDate)
-	if v4 == nil and M.is_something(fields.startDate) then return nil end
-	local v5 = M.read_text(fields.endDate)
-	if v5 == nil and M.is_something(fields.endDate) then return nil end
-	return { id = v1, gameId = v2, rate = v3, startDate = v4, endDate = v5 }
+	local value_1 = M.number_from_json(fields.id)
+	if value_1 == nil and M.is_not_null(fields.id) then return nil end
+	local value_2 = M.number_from_json(fields.gameId)
+	if value_2 == nil and M.is_not_null(fields.gameId) then return nil end
+	local value_3 = M.number_from_json(fields.rate)
+	if value_3 == nil and M.is_not_null(fields.rate) then return nil end
+	local value_4 = M.text_from_json(fields.startDate)
+	if value_4 == nil and M.is_not_null(fields.startDate) then return nil end
+	local value_5 = M.text_from_json(fields.endDate)
+	if value_5 == nil and M.is_not_null(fields.endDate) then return nil end
+	return { id = value_1, gameId = value_2, rate = value_3, startDate = value_4, endDate = value_5 }
 end
 
-function M.write_Game(value)
+function M.json_from_Game(value)
 	--: is(value, Game)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.id
-	if v1 ~= nil then fields.id = M.write_number(v1) end
-	local v2 = value.url
-	if v2 ~= nil then fields.url = M.write_text(v2) end
-	local v3 = value.title
-	if v3 ~= nil then fields.title = M.write_text(v3) end
-	local v4 = value.shortText
-	if v4 ~= nil then fields.shortText = M.write_text(v4) end
-	local v5 = value.type
-	if v5 ~= nil then fields.type = M.write_text(v5) end
-	local v6 = value.classification
-	if v6 ~= nil then fields.classification = M.write_text(v6) end
-	local v7 = value.embed
-	if v7 ~= nil then fields.embed = M.write_GameEmbedData(v7) end
-	local v8 = value.coverUrl
-	if v8 ~= nil then fields.coverUrl = M.write_text(v8) end
-	local v9 = value.stillCoverUrl
-	if v9 ~= nil then fields.stillCoverUrl = M.write_text(v9) end
-	local v10 = value.createdAt
-	if v10 ~= nil then fields.createdAt = M.write_text(v10) end
-	local v11 = value.publishedAt
-	if v11 ~= nil then fields.publishedAt = M.write_text(v11) end
-	local v12 = value.minPrice
-	if v12 ~= nil then fields.minPrice = M.write_number(v12) end
-	local v13 = value.canBeBought
-	if v13 ~= nil then fields.canBeBought = M.write_boolean(v13) end
-	local v14 = value.hasDemo
-	if v14 ~= nil then fields.hasDemo = M.write_boolean(v14) end
-	local v15 = value.inPressSystem
-	if v15 ~= nil then fields.inPressSystem = M.write_boolean(v15) end
-	local v16 = value.platforms
-	if v16 ~= nil then fields.platforms = M.write_Platforms(v16) end
-	local v17 = value.scannedPlatforms
-	if v17 ~= nil then fields.scannedPlatforms = M.write_List_of_text(v17) end
-	local v18 = value.user
-	if v18 ~= nil then fields.user = M.write_User(v18) end
-	local v19 = value.userId
-	if v19 ~= nil then fields.userId = M.write_number(v19) end
-	local v20 = value.sale
-	if v20 ~= nil then fields.sale = M.write_Sale(v20) end
-	local v21 = value.viewsCount
-	if v21 ~= nil then fields.viewsCount = M.write_number(v21) end
-	local v22 = value.downloadsCount
-	if v22 ~= nil then fields.downloadsCount = M.write_number(v22) end
-	local v23 = value.purchasesCount
-	if v23 ~= nil then fields.purchasesCount = M.write_number(v23) end
-	local v24 = value.published
-	if v24 ~= nil then fields.published = M.write_boolean(v24) end
+	local value_1 = value.id
+	if value_1 ~= nil then fields.id = M.json_from_number(value_1) end
+	local value_2 = value.url
+	if value_2 ~= nil then fields.url = M.json_from_text(value_2) end
+	local value_3 = value.title
+	if value_3 ~= nil then fields.title = M.json_from_text(value_3) end
+	local value_4 = value.shortText
+	if value_4 ~= nil then fields.shortText = M.json_from_text(value_4) end
+	local value_5 = value.type
+	if value_5 ~= nil then fields.type = M.json_from_text(value_5) end
+	local value_6 = value.classification
+	if value_6 ~= nil then fields.classification = M.json_from_text(value_6) end
+	local value_7 = value.embed
+	if value_7 ~= nil then fields.embed = M.json_from_GameEmbedData(value_7) end
+	local value_8 = value.coverUrl
+	if value_8 ~= nil then fields.coverUrl = M.json_from_text(value_8) end
+	local value_9 = value.stillCoverUrl
+	if value_9 ~= nil then fields.stillCoverUrl = M.json_from_text(value_9) end
+	local value_10 = value.createdAt
+	if value_10 ~= nil then fields.createdAt = M.json_from_text(value_10) end
+	local value_11 = value.publishedAt
+	if value_11 ~= nil then fields.publishedAt = M.json_from_text(value_11) end
+	local value_12 = value.minPrice
+	if value_12 ~= nil then fields.minPrice = M.json_from_number(value_12) end
+	local value_13 = value.canBeBought
+	if value_13 ~= nil then fields.canBeBought = M.json_from_boolean(value_13) end
+	local value_14 = value.hasDemo
+	if value_14 ~= nil then fields.hasDemo = M.json_from_boolean(value_14) end
+	local value_15 = value.inPressSystem
+	if value_15 ~= nil then fields.inPressSystem = M.json_from_boolean(value_15) end
+	local value_16 = value.platforms
+	if value_16 ~= nil then fields.platforms = M.json_from_Platforms(value_16) end
+	local value_17 = value.scannedPlatforms
+	if value_17 ~= nil then fields.scannedPlatforms = M.json_from_List_of_text(value_17) end
+	local value_18 = value.user
+	if value_18 ~= nil then fields.user = M.json_from_User(value_18) end
+	local value_19 = value.userId
+	if value_19 ~= nil then fields.userId = M.json_from_number(value_19) end
+	local value_20 = value.sale
+	if value_20 ~= nil then fields.sale = M.json_from_Sale(value_20) end
+	local value_21 = value.viewsCount
+	if value_21 ~= nil then fields.viewsCount = M.json_from_number(value_21) end
+	local value_22 = value.downloadsCount
+	if value_22 ~= nil then fields.downloadsCount = M.json_from_number(value_22) end
+	local value_23 = value.purchasesCount
+	if value_23 ~= nil then fields.purchasesCount = M.json_from_number(value_23) end
+	local value_24 = value.published
+	if value_24 ~= nil then fields.published = M.json_from_boolean(value_24) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Game(value)
+function M.Game_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Game))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_number(fields.id)
-	if v1 == nil and M.is_something(fields.id) then return nil end
-	local v2 = M.read_text(fields.url)
-	if v2 == nil and M.is_something(fields.url) then return nil end
-	local v3 = M.read_text(fields.title)
-	if v3 == nil and M.is_something(fields.title) then return nil end
-	local v4 = M.read_text(fields.shortText)
-	if v4 == nil and M.is_something(fields.shortText) then return nil end
-	local v5 = M.read_text(fields.type)
-	if v5 == nil and M.is_something(fields.type) then return nil end
-	local v6 = M.read_text(fields.classification)
-	if v6 == nil and M.is_something(fields.classification) then return nil end
-	local v7 = M.read_GameEmbedData(fields.embed)
-	if v7 == nil and M.is_something(fields.embed) then return nil end
-	local v8 = M.read_text(fields.coverUrl)
-	if v8 == nil and M.is_something(fields.coverUrl) then return nil end
-	local v9 = M.read_text(fields.stillCoverUrl)
-	if v9 == nil and M.is_something(fields.stillCoverUrl) then return nil end
-	local v10 = M.read_text(fields.createdAt)
-	if v10 == nil and M.is_something(fields.createdAt) then return nil end
-	local v11 = M.read_text(fields.publishedAt)
-	if v11 == nil and M.is_something(fields.publishedAt) then return nil end
-	local v12 = M.read_number(fields.minPrice)
-	if v12 == nil and M.is_something(fields.minPrice) then return nil end
-	local v13 = M.read_boolean(fields.canBeBought)
-	if v13 == nil and M.is_something(fields.canBeBought) then return nil end
-	local v14 = M.read_boolean(fields.hasDemo)
-	if v14 == nil and M.is_something(fields.hasDemo) then return nil end
-	local v15 = M.read_boolean(fields.inPressSystem)
-	if v15 == nil and M.is_something(fields.inPressSystem) then return nil end
-	local v16 = M.read_Platforms(fields.platforms)
-	if v16 == nil and M.is_something(fields.platforms) then return nil end
-	local v17 = M.read_List_of_text(fields.scannedPlatforms)
-	if v17 == nil and M.is_something(fields.scannedPlatforms) then return nil end
-	local v18 = M.read_User(fields.user)
-	if v18 == nil and M.is_something(fields.user) then return nil end
-	local v19 = M.read_number(fields.userId)
-	if v19 == nil and M.is_something(fields.userId) then return nil end
-	local v20 = M.read_Sale(fields.sale)
-	if v20 == nil and M.is_something(fields.sale) then return nil end
-	local v21 = M.read_number(fields.viewsCount)
-	if v21 == nil and M.is_something(fields.viewsCount) then return nil end
-	local v22 = M.read_number(fields.downloadsCount)
-	if v22 == nil and M.is_something(fields.downloadsCount) then return nil end
-	local v23 = M.read_number(fields.purchasesCount)
-	if v23 == nil and M.is_something(fields.purchasesCount) then return nil end
-	local v24 = M.read_boolean(fields.published)
-	if v24 == nil and M.is_something(fields.published) then return nil end
-	return { id = v1, url = v2, title = v3, shortText = v4, type = v5, classification = v6, embed = v7, coverUrl = v8, stillCoverUrl = v9, createdAt = v10, publishedAt = v11, minPrice = v12, canBeBought = v13, hasDemo = v14, inPressSystem = v15, platforms = v16, scannedPlatforms = v17, user = v18, userId = v19, sale = v20, viewsCount = v21, downloadsCount = v22, purchasesCount = v23, published = v24 }
+	local value_1 = M.number_from_json(fields.id)
+	if value_1 == nil and M.is_not_null(fields.id) then return nil end
+	local value_2 = M.text_from_json(fields.url)
+	if value_2 == nil and M.is_not_null(fields.url) then return nil end
+	local value_3 = M.text_from_json(fields.title)
+	if value_3 == nil and M.is_not_null(fields.title) then return nil end
+	local value_4 = M.text_from_json(fields.shortText)
+	if value_4 == nil and M.is_not_null(fields.shortText) then return nil end
+	local value_5 = M.text_from_json(fields.type)
+	if value_5 == nil and M.is_not_null(fields.type) then return nil end
+	local value_6 = M.text_from_json(fields.classification)
+	if value_6 == nil and M.is_not_null(fields.classification) then return nil end
+	local value_7 = M.GameEmbedData_from_json(fields.embed)
+	if value_7 == nil and M.is_not_null(fields.embed) then return nil end
+	local value_8 = M.text_from_json(fields.coverUrl)
+	if value_8 == nil and M.is_not_null(fields.coverUrl) then return nil end
+	local value_9 = M.text_from_json(fields.stillCoverUrl)
+	if value_9 == nil and M.is_not_null(fields.stillCoverUrl) then return nil end
+	local value_10 = M.text_from_json(fields.createdAt)
+	if value_10 == nil and M.is_not_null(fields.createdAt) then return nil end
+	local value_11 = M.text_from_json(fields.publishedAt)
+	if value_11 == nil and M.is_not_null(fields.publishedAt) then return nil end
+	local value_12 = M.number_from_json(fields.minPrice)
+	if value_12 == nil and M.is_not_null(fields.minPrice) then return nil end
+	local value_13 = M.boolean_from_json(fields.canBeBought)
+	if value_13 == nil and M.is_not_null(fields.canBeBought) then return nil end
+	local value_14 = M.boolean_from_json(fields.hasDemo)
+	if value_14 == nil and M.is_not_null(fields.hasDemo) then return nil end
+	local value_15 = M.boolean_from_json(fields.inPressSystem)
+	if value_15 == nil and M.is_not_null(fields.inPressSystem) then return nil end
+	local value_16 = M.Platforms_from_json(fields.platforms)
+	if value_16 == nil and M.is_not_null(fields.platforms) then return nil end
+	local value_17 = M.List_of_text_from_json(fields.scannedPlatforms)
+	if value_17 == nil and M.is_not_null(fields.scannedPlatforms) then return nil end
+	local value_18 = M.User_from_json(fields.user)
+	if value_18 == nil and M.is_not_null(fields.user) then return nil end
+	local value_19 = M.number_from_json(fields.userId)
+	if value_19 == nil and M.is_not_null(fields.userId) then return nil end
+	local value_20 = M.Sale_from_json(fields.sale)
+	if value_20 == nil and M.is_not_null(fields.sale) then return nil end
+	local value_21 = M.number_from_json(fields.viewsCount)
+	if value_21 == nil and M.is_not_null(fields.viewsCount) then return nil end
+	local value_22 = M.number_from_json(fields.downloadsCount)
+	if value_22 == nil and M.is_not_null(fields.downloadsCount) then return nil end
+	local value_23 = M.number_from_json(fields.purchasesCount)
+	if value_23 == nil and M.is_not_null(fields.purchasesCount) then return nil end
+	local value_24 = M.boolean_from_json(fields.published)
+	if value_24 == nil and M.is_not_null(fields.published) then return nil end
+	return { id = value_1, url = value_2, title = value_3, shortText = value_4, type = value_5, classification = value_6, embed = value_7, coverUrl = value_8, stillCoverUrl = value_9, createdAt = value_10, publishedAt = value_11, minPrice = value_12, canBeBought = value_13, hasDemo = value_14, inPressSystem = value_15, platforms = value_16, scannedPlatforms = value_17, user = value_18, userId = value_19, sale = value_20, viewsCount = value_21, downloadsCount = value_22, purchasesCount = value_23, published = value_24 }
 end
 
-function M.write_BuildFile(value)
+function M.json_from_BuildFile(value)
 	--: is(value, BuildFile)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.id
-	if v1 ~= nil then fields.id = M.write_number(v1) end
-	local v2 = value.size
-	if v2 ~= nil then fields.size = M.write_number(v2) end
-	local v3 = value.state
-	if v3 ~= nil then fields.state = M.write_text(v3) end
-	local v4 = value.type
-	if v4 ~= nil then fields.type = M.write_text(v4) end
-	local v5 = value.subType
-	if v5 ~= nil then fields.subType = M.write_text(v5) end
-	local v6 = value.createdAt
-	if v6 ~= nil then fields.createdAt = M.write_text(v6) end
-	local v7 = value.updatedAt
-	if v7 ~= nil then fields.updatedAt = M.write_text(v7) end
+	local value_1 = value.id
+	if value_1 ~= nil then fields.id = M.json_from_number(value_1) end
+	local value_2 = value.size
+	if value_2 ~= nil then fields.size = M.json_from_number(value_2) end
+	local value_3 = value.state
+	if value_3 ~= nil then fields.state = M.json_from_text(value_3) end
+	local value_4 = value.type
+	if value_4 ~= nil then fields.type = M.json_from_text(value_4) end
+	local value_5 = value.subType
+	if value_5 ~= nil then fields.subType = M.json_from_text(value_5) end
+	local value_6 = value.createdAt
+	if value_6 ~= nil then fields.createdAt = M.json_from_text(value_6) end
+	local value_7 = value.updatedAt
+	if value_7 ~= nil then fields.updatedAt = M.json_from_text(value_7) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_BuildFile(value)
+function M.BuildFile_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(BuildFile))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_number(fields.id)
-	if v1 == nil and M.is_something(fields.id) then return nil end
-	local v2 = M.read_number(fields.size)
-	if v2 == nil and M.is_something(fields.size) then return nil end
-	local v3 = M.read_text(fields.state)
-	if v3 == nil and M.is_something(fields.state) then return nil end
-	local v4 = M.read_text(fields.type)
-	if v4 == nil and M.is_something(fields.type) then return nil end
-	local v5 = M.read_text(fields.subType)
-	if v5 == nil and M.is_something(fields.subType) then return nil end
-	local v6 = M.read_text(fields.createdAt)
-	if v6 == nil and M.is_something(fields.createdAt) then return nil end
-	local v7 = M.read_text(fields.updatedAt)
-	if v7 == nil and M.is_something(fields.updatedAt) then return nil end
-	return { id = v1, size = v2, state = v3, type = v4, subType = v5, createdAt = v6, updatedAt = v7 }
+	local value_1 = M.number_from_json(fields.id)
+	if value_1 == nil and M.is_not_null(fields.id) then return nil end
+	local value_2 = M.number_from_json(fields.size)
+	if value_2 == nil and M.is_not_null(fields.size) then return nil end
+	local value_3 = M.text_from_json(fields.state)
+	if value_3 == nil and M.is_not_null(fields.state) then return nil end
+	local value_4 = M.text_from_json(fields.type)
+	if value_4 == nil and M.is_not_null(fields.type) then return nil end
+	local value_5 = M.text_from_json(fields.subType)
+	if value_5 == nil and M.is_not_null(fields.subType) then return nil end
+	local value_6 = M.text_from_json(fields.createdAt)
+	if value_6 == nil and M.is_not_null(fields.createdAt) then return nil end
+	local value_7 = M.text_from_json(fields.updatedAt)
+	if value_7 == nil and M.is_not_null(fields.updatedAt) then return nil end
+	return { id = value_1, size = value_2, state = value_3, type = value_4, subType = value_5, createdAt = value_6, updatedAt = value_7 }
 end
 
-function M.write_List_of_BuildFile(value)
+function M.json_from_List_of_BuildFile(value)
 	--: is(value, List(BuildFile))
 	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
-	for i, one in ipairs(value) do items[i] = M.write_BuildFile(one) end
+	for i, item in ipairs(value) do items[i] = M.json_from_BuildFile(item) end
 	return { discriminator = "list", items = items }
 end
-function M.read_List_of_BuildFile(value)
+function M.List_of_BuildFile_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(List(BuildFile)))
-	local items, own = schema.items(value), {}
-	--: is(own, List(BuildFile))
+	local items, list = schema.items_from_json(value), {}
+	--: is(list, List(BuildFile))
 	if not items then return nil end
-	for i, each in ipairs(items) do
-		local one = M.read_BuildFile(each)
-		if one == nil then return nil end
-		own[i] = one
+	for i, item in ipairs(items) do
+		local item_value = M.BuildFile_from_json(item)
+		if item_value == nil then return nil end
+		list[i] = item_value
 	end
-	return own
+	return list
 end
 
-function M.write_Build(value)
+function M.json_from_Build(value)
 	--: is(value, Build)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.id
-	if v1 ~= nil then fields.id = M.write_number(v1) end
-	local v2 = value.parentBuildId
-	if v2 ~= nil then fields.parentBuildId = M.write_number(v2) end
-	local v3 = value.state
-	if v3 ~= nil then fields.state = M.write_text(v3) end
-	local v4 = value.uploadId
-	if v4 ~= nil then fields.uploadId = M.write_number(v4) end
-	local v5 = value.gameId
-	if v5 ~= nil then fields.gameId = M.write_number(v5) end
-	local v6 = value.userId
-	if v6 ~= nil then fields.userId = M.write_number(v6) end
-	local v7 = value.version
-	if v7 ~= nil then fields.version = M.write_number(v7) end
-	local v8 = value.userVersion
-	if v8 ~= nil then fields.userVersion = M.write_text(v8) end
-	local v9 = value.files
-	if v9 ~= nil then fields.files = M.write_List_of_BuildFile(v9) end
-	local v10 = value.user
-	if v10 ~= nil then fields.user = M.write_User(v10) end
-	local v11 = value.upload
-	if v11 ~= nil then fields.upload = M.write_Upload(v11) end
-	local v12 = value.game
-	if v12 ~= nil then fields.game = M.write_Game(v12) end
-	local v13 = value.createdAt
-	if v13 ~= nil then fields.createdAt = M.write_text(v13) end
-	local v14 = value.updatedAt
-	if v14 ~= nil then fields.updatedAt = M.write_text(v14) end
+	local value_1 = value.id
+	if value_1 ~= nil then fields.id = M.json_from_number(value_1) end
+	local value_2 = value.parentBuildId
+	if value_2 ~= nil then fields.parentBuildId = M.json_from_number(value_2) end
+	local value_3 = value.state
+	if value_3 ~= nil then fields.state = M.json_from_text(value_3) end
+	local value_4 = value.uploadId
+	if value_4 ~= nil then fields.uploadId = M.json_from_number(value_4) end
+	local value_5 = value.gameId
+	if value_5 ~= nil then fields.gameId = M.json_from_number(value_5) end
+	local value_6 = value.userId
+	if value_6 ~= nil then fields.userId = M.json_from_number(value_6) end
+	local value_7 = value.version
+	if value_7 ~= nil then fields.version = M.json_from_number(value_7) end
+	local value_8 = value.userVersion
+	if value_8 ~= nil then fields.userVersion = M.json_from_text(value_8) end
+	local value_9 = value.files
+	if value_9 ~= nil then fields.files = M.json_from_List_of_BuildFile(value_9) end
+	local value_10 = value.user
+	if value_10 ~= nil then fields.user = M.json_from_User(value_10) end
+	local value_11 = value.upload
+	if value_11 ~= nil then fields.upload = M.json_from_Upload(value_11) end
+	local value_12 = value.game
+	if value_12 ~= nil then fields.game = M.json_from_Game(value_12) end
+	local value_13 = value.createdAt
+	if value_13 ~= nil then fields.createdAt = M.json_from_text(value_13) end
+	local value_14 = value.updatedAt
+	if value_14 ~= nil then fields.updatedAt = M.json_from_text(value_14) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Build(value)
+function M.Build_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Build))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_number(fields.id)
-	if v1 == nil and M.is_something(fields.id) then return nil end
-	local v2 = M.read_number(fields.parentBuildId)
-	if v2 == nil and M.is_something(fields.parentBuildId) then return nil end
-	local v3 = M.read_text(fields.state)
-	if v3 == nil and M.is_something(fields.state) then return nil end
-	local v4 = M.read_number(fields.uploadId)
-	if v4 == nil and M.is_something(fields.uploadId) then return nil end
-	local v5 = M.read_number(fields.gameId)
-	if v5 == nil and M.is_something(fields.gameId) then return nil end
-	local v6 = M.read_number(fields.userId)
-	if v6 == nil and M.is_something(fields.userId) then return nil end
-	local v7 = M.read_number(fields.version)
-	if v7 == nil and M.is_something(fields.version) then return nil end
-	local v8 = M.read_text(fields.userVersion)
-	if v8 == nil and M.is_something(fields.userVersion) then return nil end
-	local v9 = M.read_List_of_BuildFile(fields.files)
-	if v9 == nil and M.is_something(fields.files) then return nil end
-	local v10 = M.read_User(fields.user)
-	if v10 == nil and M.is_something(fields.user) then return nil end
-	local v11 = M.read_Upload(fields.upload)
-	if v11 == nil and M.is_something(fields.upload) then return nil end
-	local v12 = M.read_Game(fields.game)
-	if v12 == nil and M.is_something(fields.game) then return nil end
-	local v13 = M.read_text(fields.createdAt)
-	if v13 == nil and M.is_something(fields.createdAt) then return nil end
-	local v14 = M.read_text(fields.updatedAt)
-	if v14 == nil and M.is_something(fields.updatedAt) then return nil end
-	return { id = v1, parentBuildId = v2, state = v3, uploadId = v4, gameId = v5, userId = v6, version = v7, userVersion = v8, files = v9, user = v10, upload = v11, game = v12, createdAt = v13, updatedAt = v14 }
+	local value_1 = M.number_from_json(fields.id)
+	if value_1 == nil and M.is_not_null(fields.id) then return nil end
+	local value_2 = M.number_from_json(fields.parentBuildId)
+	if value_2 == nil and M.is_not_null(fields.parentBuildId) then return nil end
+	local value_3 = M.text_from_json(fields.state)
+	if value_3 == nil and M.is_not_null(fields.state) then return nil end
+	local value_4 = M.number_from_json(fields.uploadId)
+	if value_4 == nil and M.is_not_null(fields.uploadId) then return nil end
+	local value_5 = M.number_from_json(fields.gameId)
+	if value_5 == nil and M.is_not_null(fields.gameId) then return nil end
+	local value_6 = M.number_from_json(fields.userId)
+	if value_6 == nil and M.is_not_null(fields.userId) then return nil end
+	local value_7 = M.number_from_json(fields.version)
+	if value_7 == nil and M.is_not_null(fields.version) then return nil end
+	local value_8 = M.text_from_json(fields.userVersion)
+	if value_8 == nil and M.is_not_null(fields.userVersion) then return nil end
+	local value_9 = M.List_of_BuildFile_from_json(fields.files)
+	if value_9 == nil and M.is_not_null(fields.files) then return nil end
+	local value_10 = M.User_from_json(fields.user)
+	if value_10 == nil and M.is_not_null(fields.user) then return nil end
+	local value_11 = M.Upload_from_json(fields.upload)
+	if value_11 == nil and M.is_not_null(fields.upload) then return nil end
+	local value_12 = M.Game_from_json(fields.game)
+	if value_12 == nil and M.is_not_null(fields.game) then return nil end
+	local value_13 = M.text_from_json(fields.createdAt)
+	if value_13 == nil and M.is_not_null(fields.createdAt) then return nil end
+	local value_14 = M.text_from_json(fields.updatedAt)
+	if value_14 == nil and M.is_not_null(fields.updatedAt) then return nil end
+	return { id = value_1, parentBuildId = value_2, state = value_3, uploadId = value_4, gameId = value_5, userId = value_6, version = value_7, userVersion = value_8, files = value_9, user = value_10, upload = value_11, game = value_12, createdAt = value_13, updatedAt = value_14 }
 end
 
-function M.write_Upload(value)
+function M.json_from_Upload(value)
 	--: is(value, Upload)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.id
-	if v1 ~= nil then fields.id = M.write_number(v1) end
-	local v2 = value.storage
-	if v2 ~= nil then fields.storage = M.write_text(v2) end
-	local v3 = value.host
-	if v3 ~= nil then fields.host = M.write_text(v3) end
-	local v4 = value.filename
-	if v4 ~= nil then fields.filename = M.write_text(v4) end
-	local v5 = value.displayName
-	if v5 ~= nil then fields.displayName = M.write_text(v5) end
-	local v6 = value.size
-	if v6 ~= nil then fields.size = M.write_number(v6) end
-	local v7 = value.channelName
-	if v7 ~= nil then fields.channelName = M.write_text(v7) end
-	local v8 = value.build
-	if v8 ~= nil then fields.build = M.write_Build(v8) end
-	local v9 = value.buildId
-	if v9 ~= nil then fields.buildId = M.write_number(v9) end
-	local v10 = value.type
-	if v10 ~= nil then fields.type = M.write_text(v10) end
-	local v11 = value.preorder
-	if v11 ~= nil then fields.preorder = M.write_boolean(v11) end
-	local v12 = value.demo
-	if v12 ~= nil then fields.demo = M.write_boolean(v12) end
-	local v13 = value.platforms
-	if v13 ~= nil then fields.platforms = M.write_Platforms(v13) end
-	local v14 = value.launchTargets
-	if v14 ~= nil then fields.launchTargets = M.write_any(v14) end
-	local v15 = value.launchTargetsSource
-	if v15 ~= nil then fields.launchTargetsSource = M.write_text(v15) end
-	local v16 = value.launchTargetsScannerVersion
-	if v16 ~= nil then fields.launchTargetsScannerVersion = M.write_text(v16) end
-	local v17 = value.launchTargetsExtractedSize
-	if v17 ~= nil then fields.launchTargetsExtractedSize = M.write_number(v17) end
-	local v18 = value.createdAt
-	if v18 ~= nil then fields.createdAt = M.write_text(v18) end
-	local v19 = value.updatedAt
-	if v19 ~= nil then fields.updatedAt = M.write_text(v19) end
+	local value_1 = value.id
+	if value_1 ~= nil then fields.id = M.json_from_number(value_1) end
+	local value_2 = value.storage
+	if value_2 ~= nil then fields.storage = M.json_from_text(value_2) end
+	local value_3 = value.host
+	if value_3 ~= nil then fields.host = M.json_from_text(value_3) end
+	local value_4 = value.filename
+	if value_4 ~= nil then fields.filename = M.json_from_text(value_4) end
+	local value_5 = value.displayName
+	if value_5 ~= nil then fields.displayName = M.json_from_text(value_5) end
+	local value_6 = value.size
+	if value_6 ~= nil then fields.size = M.json_from_number(value_6) end
+	local value_7 = value.channelName
+	if value_7 ~= nil then fields.channelName = M.json_from_text(value_7) end
+	local value_8 = value.build
+	if value_8 ~= nil then fields.build = M.json_from_Build(value_8) end
+	local value_9 = value.buildId
+	if value_9 ~= nil then fields.buildId = M.json_from_number(value_9) end
+	local value_10 = value.type
+	if value_10 ~= nil then fields.type = M.json_from_text(value_10) end
+	local value_11 = value.preorder
+	if value_11 ~= nil then fields.preorder = M.json_from_boolean(value_11) end
+	local value_12 = value.demo
+	if value_12 ~= nil then fields.demo = M.json_from_boolean(value_12) end
+	local value_13 = value.platforms
+	if value_13 ~= nil then fields.platforms = M.json_from_Platforms(value_13) end
+	local value_14 = value.launchTargets
+	if value_14 ~= nil then fields.launchTargets = M.json_from_any(value_14) end
+	local value_15 = value.launchTargetsSource
+	if value_15 ~= nil then fields.launchTargetsSource = M.json_from_text(value_15) end
+	local value_16 = value.launchTargetsScannerVersion
+	if value_16 ~= nil then fields.launchTargetsScannerVersion = M.json_from_text(value_16) end
+	local value_17 = value.launchTargetsExtractedSize
+	if value_17 ~= nil then fields.launchTargetsExtractedSize = M.json_from_number(value_17) end
+	local value_18 = value.createdAt
+	if value_18 ~= nil then fields.createdAt = M.json_from_text(value_18) end
+	local value_19 = value.updatedAt
+	if value_19 ~= nil then fields.updatedAt = M.json_from_text(value_19) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Upload(value)
+function M.Upload_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Upload))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_number(fields.id)
-	if v1 == nil and M.is_something(fields.id) then return nil end
-	local v2 = M.read_text(fields.storage)
-	if v2 == nil and M.is_something(fields.storage) then return nil end
-	local v3 = M.read_text(fields.host)
-	if v3 == nil and M.is_something(fields.host) then return nil end
-	local v4 = M.read_text(fields.filename)
-	if v4 == nil and M.is_something(fields.filename) then return nil end
-	local v5 = M.read_text(fields.displayName)
-	if v5 == nil and M.is_something(fields.displayName) then return nil end
-	local v6 = M.read_number(fields.size)
-	if v6 == nil and M.is_something(fields.size) then return nil end
-	local v7 = M.read_text(fields.channelName)
-	if v7 == nil and M.is_something(fields.channelName) then return nil end
-	local v8 = M.read_Build(fields.build)
-	if v8 == nil and M.is_something(fields.build) then return nil end
-	local v9 = M.read_number(fields.buildId)
-	if v9 == nil and M.is_something(fields.buildId) then return nil end
-	local v10 = M.read_text(fields.type)
-	if v10 == nil and M.is_something(fields.type) then return nil end
-	local v11 = M.read_boolean(fields.preorder)
-	if v11 == nil and M.is_something(fields.preorder) then return nil end
-	local v12 = M.read_boolean(fields.demo)
-	if v12 == nil and M.is_something(fields.demo) then return nil end
-	local v13 = M.read_Platforms(fields.platforms)
-	if v13 == nil and M.is_something(fields.platforms) then return nil end
-	local v14 = M.read_any(fields.launchTargets)
-	if v14 == nil and M.is_something(fields.launchTargets) then return nil end
-	local v15 = M.read_text(fields.launchTargetsSource)
-	if v15 == nil and M.is_something(fields.launchTargetsSource) then return nil end
-	local v16 = M.read_text(fields.launchTargetsScannerVersion)
-	if v16 == nil and M.is_something(fields.launchTargetsScannerVersion) then return nil end
-	local v17 = M.read_number(fields.launchTargetsExtractedSize)
-	if v17 == nil and M.is_something(fields.launchTargetsExtractedSize) then return nil end
-	local v18 = M.read_text(fields.createdAt)
-	if v18 == nil and M.is_something(fields.createdAt) then return nil end
-	local v19 = M.read_text(fields.updatedAt)
-	if v19 == nil and M.is_something(fields.updatedAt) then return nil end
-	return { id = v1, storage = v2, host = v3, filename = v4, displayName = v5, size = v6, channelName = v7, build = v8, buildId = v9, type = v10, preorder = v11, demo = v12, platforms = v13, launchTargets = v14, launchTargetsSource = v15, launchTargetsScannerVersion = v16, launchTargetsExtractedSize = v17, createdAt = v18, updatedAt = v19 }
+	local value_1 = M.number_from_json(fields.id)
+	if value_1 == nil and M.is_not_null(fields.id) then return nil end
+	local value_2 = M.text_from_json(fields.storage)
+	if value_2 == nil and M.is_not_null(fields.storage) then return nil end
+	local value_3 = M.text_from_json(fields.host)
+	if value_3 == nil and M.is_not_null(fields.host) then return nil end
+	local value_4 = M.text_from_json(fields.filename)
+	if value_4 == nil and M.is_not_null(fields.filename) then return nil end
+	local value_5 = M.text_from_json(fields.displayName)
+	if value_5 == nil and M.is_not_null(fields.displayName) then return nil end
+	local value_6 = M.number_from_json(fields.size)
+	if value_6 == nil and M.is_not_null(fields.size) then return nil end
+	local value_7 = M.text_from_json(fields.channelName)
+	if value_7 == nil and M.is_not_null(fields.channelName) then return nil end
+	local value_8 = M.Build_from_json(fields.build)
+	if value_8 == nil and M.is_not_null(fields.build) then return nil end
+	local value_9 = M.number_from_json(fields.buildId)
+	if value_9 == nil and M.is_not_null(fields.buildId) then return nil end
+	local value_10 = M.text_from_json(fields.type)
+	if value_10 == nil and M.is_not_null(fields.type) then return nil end
+	local value_11 = M.boolean_from_json(fields.preorder)
+	if value_11 == nil and M.is_not_null(fields.preorder) then return nil end
+	local value_12 = M.boolean_from_json(fields.demo)
+	if value_12 == nil and M.is_not_null(fields.demo) then return nil end
+	local value_13 = M.Platforms_from_json(fields.platforms)
+	if value_13 == nil and M.is_not_null(fields.platforms) then return nil end
+	local value_14 = M.any_from_json(fields.launchTargets)
+	if value_14 == nil and M.is_not_null(fields.launchTargets) then return nil end
+	local value_15 = M.text_from_json(fields.launchTargetsSource)
+	if value_15 == nil and M.is_not_null(fields.launchTargetsSource) then return nil end
+	local value_16 = M.text_from_json(fields.launchTargetsScannerVersion)
+	if value_16 == nil and M.is_not_null(fields.launchTargetsScannerVersion) then return nil end
+	local value_17 = M.number_from_json(fields.launchTargetsExtractedSize)
+	if value_17 == nil and M.is_not_null(fields.launchTargetsExtractedSize) then return nil end
+	local value_18 = M.text_from_json(fields.createdAt)
+	if value_18 == nil and M.is_not_null(fields.createdAt) then return nil end
+	local value_19 = M.text_from_json(fields.updatedAt)
+	if value_19 == nil and M.is_not_null(fields.updatedAt) then return nil end
+	return { id = value_1, storage = value_2, host = value_3, filename = value_4, displayName = value_5, size = value_6, channelName = value_7, build = value_8, buildId = value_9, type = value_10, preorder = value_11, demo = value_12, platforms = value_13, launchTargets = value_14, launchTargetsSource = value_15, launchTargetsScannerVersion = value_16, launchTargetsExtractedSize = value_17, createdAt = value_18, updatedAt = value_19 }
 end
 
-function M.write_CaveStats(value)
+function M.json_from_CaveStats(value)
 	--: is(value, CaveStats)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.installedAt
-	if v1 ~= nil then fields.installedAt = M.write_text(v1) end
-	local v2 = value.lastTouchedAt
-	if v2 ~= nil then fields.lastTouchedAt = M.write_text(v2) end
-	local v3 = value.secondsRun
-	if v3 ~= nil then fields.secondsRun = M.write_number(v3) end
-	local v4 = value.localSecondsRun
-	if v4 ~= nil then fields.localSecondsRun = M.write_number(v4) end
-	local v5 = value.localLastRunAt
-	if v5 ~= nil then fields.localLastRunAt = M.write_text(v5) end
+	local value_1 = value.installedAt
+	if value_1 ~= nil then fields.installedAt = M.json_from_text(value_1) end
+	local value_2 = value.lastTouchedAt
+	if value_2 ~= nil then fields.lastTouchedAt = M.json_from_text(value_2) end
+	local value_3 = value.secondsRun
+	if value_3 ~= nil then fields.secondsRun = M.json_from_number(value_3) end
+	local value_4 = value.localSecondsRun
+	if value_4 ~= nil then fields.localSecondsRun = M.json_from_number(value_4) end
+	local value_5 = value.localLastRunAt
+	if value_5 ~= nil then fields.localLastRunAt = M.json_from_text(value_5) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_CaveStats(value)
+function M.CaveStats_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(CaveStats))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_text(fields.installedAt)
-	if v1 == nil and M.is_something(fields.installedAt) then return nil end
-	local v2 = M.read_text(fields.lastTouchedAt)
-	if v2 == nil and M.is_something(fields.lastTouchedAt) then return nil end
-	local v3 = M.read_number(fields.secondsRun)
-	if v3 == nil and M.is_something(fields.secondsRun) then return nil end
-	local v4 = M.read_number(fields.localSecondsRun)
-	if v4 == nil and M.is_something(fields.localSecondsRun) then return nil end
-	local v5 = M.read_text(fields.localLastRunAt)
-	if v5 == nil and M.is_something(fields.localLastRunAt) then return nil end
-	return { installedAt = v1, lastTouchedAt = v2, secondsRun = v3, localSecondsRun = v4, localLastRunAt = v5 }
+	local value_1 = M.text_from_json(fields.installedAt)
+	if value_1 == nil and M.is_not_null(fields.installedAt) then return nil end
+	local value_2 = M.text_from_json(fields.lastTouchedAt)
+	if value_2 == nil and M.is_not_null(fields.lastTouchedAt) then return nil end
+	local value_3 = M.number_from_json(fields.secondsRun)
+	if value_3 == nil and M.is_not_null(fields.secondsRun) then return nil end
+	local value_4 = M.number_from_json(fields.localSecondsRun)
+	if value_4 == nil and M.is_not_null(fields.localSecondsRun) then return nil end
+	local value_5 = M.text_from_json(fields.localLastRunAt)
+	if value_5 == nil and M.is_not_null(fields.localLastRunAt) then return nil end
+	return { installedAt = value_1, lastTouchedAt = value_2, secondsRun = value_3, localSecondsRun = value_4, localLastRunAt = value_5 }
 end
 
-function M.write_CaveInstallInfo(value)
+function M.json_from_CaveInstallInfo(value)
 	--: is(value, CaveInstallInfo)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.installedSize
-	if v1 ~= nil then fields.installedSize = M.write_number(v1) end
-	local v2 = value.installLocation
-	if v2 ~= nil then fields.installLocation = M.write_text(v2) end
-	local v3 = value.installFolder
-	if v3 ~= nil then fields.installFolder = M.write_text(v3) end
-	local v4 = value.pinned
-	if v4 ~= nil then fields.pinned = M.write_boolean(v4) end
+	local value_1 = value.installedSize
+	if value_1 ~= nil then fields.installedSize = M.json_from_number(value_1) end
+	local value_2 = value.installLocation
+	if value_2 ~= nil then fields.installLocation = M.json_from_text(value_2) end
+	local value_3 = value.installFolder
+	if value_3 ~= nil then fields.installFolder = M.json_from_text(value_3) end
+	local value_4 = value.pinned
+	if value_4 ~= nil then fields.pinned = M.json_from_boolean(value_4) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_CaveInstallInfo(value)
+function M.CaveInstallInfo_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(CaveInstallInfo))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_number(fields.installedSize)
-	if v1 == nil and M.is_something(fields.installedSize) then return nil end
-	local v2 = M.read_text(fields.installLocation)
-	if v2 == nil and M.is_something(fields.installLocation) then return nil end
-	local v3 = M.read_text(fields.installFolder)
-	if v3 == nil and M.is_something(fields.installFolder) then return nil end
-	local v4 = M.read_boolean(fields.pinned)
-	if v4 == nil and M.is_something(fields.pinned) then return nil end
-	return { installedSize = v1, installLocation = v2, installFolder = v3, pinned = v4 }
+	local value_1 = M.number_from_json(fields.installedSize)
+	if value_1 == nil and M.is_not_null(fields.installedSize) then return nil end
+	local value_2 = M.text_from_json(fields.installLocation)
+	if value_2 == nil and M.is_not_null(fields.installLocation) then return nil end
+	local value_3 = M.text_from_json(fields.installFolder)
+	if value_3 == nil and M.is_not_null(fields.installFolder) then return nil end
+	local value_4 = M.boolean_from_json(fields.pinned)
+	if value_4 == nil and M.is_not_null(fields.pinned) then return nil end
+	return { installedSize = value_1, installLocation = value_2, installFolder = value_3, pinned = value_4 }
 end
 
-function M.write_UserGameInteraction(value)
+function M.json_from_UserGameInteraction(value)
 	--: is(value, UserGameInteraction)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.userId
-	if v1 ~= nil then fields.userId = M.write_number(v1) end
-	local v2 = value.gameId
-	if v2 ~= nil then fields.gameId = M.write_number(v2) end
-	local v3 = value.secondsRun
-	if v3 ~= nil then fields.secondsRun = M.write_number(v3) end
-	local v4 = value.lastRunAt
-	if v4 ~= nil then fields.lastRunAt = M.write_text(v4) end
-	local v5 = value.syncedAt
-	if v5 ~= nil then fields.syncedAt = M.write_text(v5) end
+	local value_1 = value.userId
+	if value_1 ~= nil then fields.userId = M.json_from_number(value_1) end
+	local value_2 = value.gameId
+	if value_2 ~= nil then fields.gameId = M.json_from_number(value_2) end
+	local value_3 = value.secondsRun
+	if value_3 ~= nil then fields.secondsRun = M.json_from_number(value_3) end
+	local value_4 = value.lastRunAt
+	if value_4 ~= nil then fields.lastRunAt = M.json_from_text(value_4) end
+	local value_5 = value.syncedAt
+	if value_5 ~= nil then fields.syncedAt = M.json_from_text(value_5) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_UserGameInteraction(value)
+function M.UserGameInteraction_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(UserGameInteraction))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_number(fields.userId)
-	if v1 == nil and M.is_something(fields.userId) then return nil end
-	local v2 = M.read_number(fields.gameId)
-	if v2 == nil and M.is_something(fields.gameId) then return nil end
-	local v3 = M.read_number(fields.secondsRun)
-	if v3 == nil and M.is_something(fields.secondsRun) then return nil end
-	local v4 = M.read_text(fields.lastRunAt)
-	if v4 == nil and M.is_something(fields.lastRunAt) then return nil end
-	local v5 = M.read_text(fields.syncedAt)
-	if v5 == nil and M.is_something(fields.syncedAt) then return nil end
-	return { userId = v1, gameId = v2, secondsRun = v3, lastRunAt = v4, syncedAt = v5 }
+	local value_1 = M.number_from_json(fields.userId)
+	if value_1 == nil and M.is_not_null(fields.userId) then return nil end
+	local value_2 = M.number_from_json(fields.gameId)
+	if value_2 == nil and M.is_not_null(fields.gameId) then return nil end
+	local value_3 = M.number_from_json(fields.secondsRun)
+	if value_3 == nil and M.is_not_null(fields.secondsRun) then return nil end
+	local value_4 = M.text_from_json(fields.lastRunAt)
+	if value_4 == nil and M.is_not_null(fields.lastRunAt) then return nil end
+	local value_5 = M.text_from_json(fields.syncedAt)
+	if value_5 == nil and M.is_not_null(fields.syncedAt) then return nil end
+	return { userId = value_1, gameId = value_2, secondsRun = value_3, lastRunAt = value_4, syncedAt = value_5 }
 end
 
-function M.write_Cave(value)
+function M.json_from_Cave(value)
 	--: is(value, Cave)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.id
-	if v1 ~= nil then fields.id = M.write_text(v1) end
-	local v2 = value.game
-	if v2 ~= nil then fields.game = M.write_Game(v2) end
-	local v3 = value.upload
-	if v3 ~= nil then fields.upload = M.write_Upload(v3) end
-	local v4 = value.build
-	if v4 ~= nil then fields.build = M.write_Build(v4) end
-	local v5 = value.stats
-	if v5 ~= nil then fields.stats = M.write_CaveStats(v5) end
-	local v6 = value.installInfo
-	if v6 ~= nil then fields.installInfo = M.write_CaveInstallInfo(v6) end
-	local v7 = value.interaction
-	if v7 ~= nil then fields.interaction = M.write_UserGameInteraction(v7) end
+	local value_1 = value.id
+	if value_1 ~= nil then fields.id = M.json_from_text(value_1) end
+	local value_2 = value.game
+	if value_2 ~= nil then fields.game = M.json_from_Game(value_2) end
+	local value_3 = value.upload
+	if value_3 ~= nil then fields.upload = M.json_from_Upload(value_3) end
+	local value_4 = value.build
+	if value_4 ~= nil then fields.build = M.json_from_Build(value_4) end
+	local value_5 = value.stats
+	if value_5 ~= nil then fields.stats = M.json_from_CaveStats(value_5) end
+	local value_6 = value.installInfo
+	if value_6 ~= nil then fields.installInfo = M.json_from_CaveInstallInfo(value_6) end
+	local value_7 = value.interaction
+	if value_7 ~= nil then fields.interaction = M.json_from_UserGameInteraction(value_7) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Cave(value)
+function M.Cave_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Cave))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_text(fields.id)
-	if v1 == nil and M.is_something(fields.id) then return nil end
-	local v2 = M.read_Game(fields.game)
-	if v2 == nil and M.is_something(fields.game) then return nil end
-	local v3 = M.read_Upload(fields.upload)
-	if v3 == nil and M.is_something(fields.upload) then return nil end
-	local v4 = M.read_Build(fields.build)
-	if v4 == nil and M.is_something(fields.build) then return nil end
-	local v5 = M.read_CaveStats(fields.stats)
-	if v5 == nil and M.is_something(fields.stats) then return nil end
-	local v6 = M.read_CaveInstallInfo(fields.installInfo)
-	if v6 == nil and M.is_something(fields.installInfo) then return nil end
-	local v7 = M.read_UserGameInteraction(fields.interaction)
-	if v7 == nil and M.is_something(fields.interaction) then return nil end
-	return { id = v1, game = v2, upload = v3, build = v4, stats = v5, installInfo = v6, interaction = v7 }
+	local value_1 = M.text_from_json(fields.id)
+	if value_1 == nil and M.is_not_null(fields.id) then return nil end
+	local value_2 = M.Game_from_json(fields.game)
+	if value_2 == nil and M.is_not_null(fields.game) then return nil end
+	local value_3 = M.Upload_from_json(fields.upload)
+	if value_3 == nil and M.is_not_null(fields.upload) then return nil end
+	local value_4 = M.Build_from_json(fields.build)
+	if value_4 == nil and M.is_not_null(fields.build) then return nil end
+	local value_5 = M.CaveStats_from_json(fields.stats)
+	if value_5 == nil and M.is_not_null(fields.stats) then return nil end
+	local value_6 = M.CaveInstallInfo_from_json(fields.installInfo)
+	if value_6 == nil and M.is_not_null(fields.installInfo) then return nil end
+	local value_7 = M.UserGameInteraction_from_json(fields.interaction)
+	if value_7 == nil and M.is_not_null(fields.interaction) then return nil end
+	return { id = value_1, game = value_2, upload = value_3, build = value_4, stats = value_5, installInfo = value_6, interaction = value_7 }
 end
 
-function M.write_List_of_Cave(value)
+function M.json_from_List_of_Cave(value)
 	--: is(value, List(Cave))
 	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
-	for i, one in ipairs(value) do items[i] = M.write_Cave(one) end
+	for i, item in ipairs(value) do items[i] = M.json_from_Cave(item) end
 	return { discriminator = "list", items = items }
 end
-function M.read_List_of_Cave(value)
+function M.List_of_Cave_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(List(Cave)))
-	local items, own = schema.items(value), {}
-	--: is(own, List(Cave))
+	local items, list = schema.items_from_json(value), {}
+	--: is(list, List(Cave))
 	if not items then return nil end
-	for i, each in ipairs(items) do
-		local one = M.read_Cave(each)
-		if one == nil then return nil end
-		own[i] = one
+	for i, item in ipairs(items) do
+		local item_value = M.Cave_from_json(item)
+		if item_value == nil then return nil end
+		list[i] = item_value
 	end
-	return own
+	return list
 end
 
-function M.write_Fetch_Caves_gives(value)
-	--: is(value, Fetch_Caves_gives)
+function M.json_from_Fetch_Caves_result(value)
+	--: is(value, Fetch_Caves_result)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.items
-	if v1 ~= nil then fields.items = M.write_List_of_Cave(v1) end
-	local v2 = value.nextCursor
-	if v2 ~= nil then fields.nextCursor = M.write_text(v2) end
+	local value_1 = value.items
+	if value_1 ~= nil then fields.items = M.json_from_List_of_Cave(value_1) end
+	local value_2 = value.nextCursor
+	if value_2 ~= nil then fields.nextCursor = M.json_from_text(value_2) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Fetch_Caves_gives(value)
+function M.Fetch_Caves_result_from_json(value)
 	--: is(value, Optional(Json))
-	--: returns(Optional(Fetch_Caves_gives))
-	local fields = schema.fields(value)
+	--: returns(Optional(Fetch_Caves_result))
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_List_of_Cave(fields.items)
-	if v1 == nil and M.is_something(fields.items) then return nil end
-	local v2 = M.read_text(fields.nextCursor)
-	if v2 == nil and M.is_something(fields.nextCursor) then return nil end
-	return { items = v1, nextCursor = v2 }
+	local value_1 = M.List_of_Cave_from_json(fields.items)
+	if value_1 == nil and M.is_not_null(fields.items) then return nil end
+	local value_2 = M.text_from_json(fields.nextCursor)
+	if value_2 == nil and M.is_not_null(fields.nextCursor) then return nil end
+	return { items = value_1, nextCursor = value_2 }
 end
 
-function M.write_Fetch_Cave_gives(value)
-	--: is(value, Fetch_Cave_gives)
+function M.json_from_Fetch_Cave_result(value)
+	--: is(value, Fetch_Cave_result)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.cave
-	if v1 ~= nil then fields.cave = M.write_Cave(v1) end
-	local v2 = value.windowsPrefixPath
-	if v2 ~= nil then fields.windowsPrefixPath = M.write_text(v2) end
+	local value_1 = value.cave
+	if value_1 ~= nil then fields.cave = M.json_from_Cave(value_1) end
+	local value_2 = value.windowsPrefixPath
+	if value_2 ~= nil then fields.windowsPrefixPath = M.json_from_text(value_2) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Fetch_Cave_gives(value)
+function M.Fetch_Cave_result_from_json(value)
 	--: is(value, Optional(Json))
-	--: returns(Optional(Fetch_Cave_gives))
-	local fields = schema.fields(value)
+	--: returns(Optional(Fetch_Cave_result))
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_Cave(fields.cave)
-	if v1 == nil and M.is_something(fields.cave) then return nil end
-	local v2 = M.read_text(fields.windowsPrefixPath)
-	if v2 == nil and M.is_something(fields.windowsPrefixPath) then return nil end
-	return { cave = v1, windowsPrefixPath = v2 }
+	local value_1 = M.Cave_from_json(fields.cave)
+	if value_1 == nil and M.is_not_null(fields.cave) then return nil end
+	local value_2 = M.text_from_json(fields.windowsPrefixPath)
+	if value_2 == nil and M.is_not_null(fields.windowsPrefixPath) then return nil end
+	return { cave = value_1, windowsPrefixPath = value_2 }
 end
 
-function M.write_Map_of_any(value)
+function M.json_from_Map_of_any(value)
 	--: is(value, Map(String, Json))
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	for name, one in pairs(value) do fields[name] = M.write_any(one) end
+	for name, field_value in pairs(value) do fields[name] = M.json_from_any(field_value) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Map_of_any(value)
+function M.Map_of_any_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Map(String, Json)))
-	local fields, own = schema.fields(value), {}
-	--: is(own, Map(String, Json))
+	local fields, map = schema.fields_from_json(value), {}
+	--: is(map, Map(String, Json))
 	if not fields then return nil end
-	for name, each in pairs(fields) do
-		local one = M.read_any(each)
-		if one == nil then return nil end
-		own[name] = one
+	for name, field in pairs(fields) do
+		local field_value = M.any_from_json(field)
+		if field_value == nil then return nil end
+		map[name] = field_value
 	end
-	return own
+	return map
 end
 
-function M.write_InstallLocationSizeInfo(value)
+function M.json_from_InstallLocationSizeInfo(value)
 	--: is(value, InstallLocationSizeInfo)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.installedSize
-	if v1 ~= nil then fields.installedSize = M.write_number(v1) end
-	local v2 = value.freeSize
-	if v2 ~= nil then fields.freeSize = M.write_number(v2) end
-	local v3 = value.totalSize
-	if v3 ~= nil then fields.totalSize = M.write_number(v3) end
+	local value_1 = value.installedSize
+	if value_1 ~= nil then fields.installedSize = M.json_from_number(value_1) end
+	local value_2 = value.freeSize
+	if value_2 ~= nil then fields.freeSize = M.json_from_number(value_2) end
+	local value_3 = value.totalSize
+	if value_3 ~= nil then fields.totalSize = M.json_from_number(value_3) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_InstallLocationSizeInfo(value)
+function M.InstallLocationSizeInfo_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(InstallLocationSizeInfo))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_number(fields.installedSize)
-	if v1 == nil and M.is_something(fields.installedSize) then return nil end
-	local v2 = M.read_number(fields.freeSize)
-	if v2 == nil and M.is_something(fields.freeSize) then return nil end
-	local v3 = M.read_number(fields.totalSize)
-	if v3 == nil and M.is_something(fields.totalSize) then return nil end
-	return { installedSize = v1, freeSize = v2, totalSize = v3 }
+	local value_1 = M.number_from_json(fields.installedSize)
+	if value_1 == nil and M.is_not_null(fields.installedSize) then return nil end
+	local value_2 = M.number_from_json(fields.freeSize)
+	if value_2 == nil and M.is_not_null(fields.freeSize) then return nil end
+	local value_3 = M.number_from_json(fields.totalSize)
+	if value_3 == nil and M.is_not_null(fields.totalSize) then return nil end
+	return { installedSize = value_1, freeSize = value_2, totalSize = value_3 }
 end
 
-function M.write_InstallLocationSummary(value)
+function M.json_from_InstallLocationSummary(value)
 	--: is(value, InstallLocationSummary)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.id
-	if v1 ~= nil then fields.id = M.write_text(v1) end
-	local v2 = value.path
-	if v2 ~= nil then fields.path = M.write_text(v2) end
-	local v3 = value.sizeInfo
-	if v3 ~= nil then fields.sizeInfo = M.write_InstallLocationSizeInfo(v3) end
+	local value_1 = value.id
+	if value_1 ~= nil then fields.id = M.json_from_text(value_1) end
+	local value_2 = value.path
+	if value_2 ~= nil then fields.path = M.json_from_text(value_2) end
+	local value_3 = value.sizeInfo
+	if value_3 ~= nil then fields.sizeInfo = M.json_from_InstallLocationSizeInfo(value_3) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_InstallLocationSummary(value)
+function M.InstallLocationSummary_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(InstallLocationSummary))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_text(fields.id)
-	if v1 == nil and M.is_something(fields.id) then return nil end
-	local v2 = M.read_text(fields.path)
-	if v2 == nil and M.is_something(fields.path) then return nil end
-	local v3 = M.read_InstallLocationSizeInfo(fields.sizeInfo)
-	if v3 == nil and M.is_something(fields.sizeInfo) then return nil end
-	return { id = v1, path = v2, sizeInfo = v3 }
+	local value_1 = M.text_from_json(fields.id)
+	if value_1 == nil and M.is_not_null(fields.id) then return nil end
+	local value_2 = M.text_from_json(fields.path)
+	if value_2 == nil and M.is_not_null(fields.path) then return nil end
+	local value_3 = M.InstallLocationSizeInfo_from_json(fields.sizeInfo)
+	if value_3 == nil and M.is_not_null(fields.sizeInfo) then return nil end
+	return { id = value_1, path = value_2, sizeInfo = value_3 }
 end
 
-function M.write_Install_Locations_Add_gives(value)
-	--: is(value, Install_Locations_Add_gives)
+function M.json_from_Install_Locations_Add_result(value)
+	--: is(value, Install_Locations_Add_result)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.installLocation
-	if v1 ~= nil then fields.installLocation = M.write_InstallLocationSummary(v1) end
+	local value_1 = value.installLocation
+	if value_1 ~= nil then fields.installLocation = M.json_from_InstallLocationSummary(value_1) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Install_Locations_Add_gives(value)
+function M.Install_Locations_Add_result_from_json(value)
 	--: is(value, Optional(Json))
-	--: returns(Optional(Install_Locations_Add_gives))
-	local fields = schema.fields(value)
+	--: returns(Optional(Install_Locations_Add_result))
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_InstallLocationSummary(fields.installLocation)
-	if v1 == nil and M.is_something(fields.installLocation) then return nil end
-	return { installLocation = v1 }
+	local value_1 = M.InstallLocationSummary_from_json(fields.installLocation)
+	if value_1 == nil and M.is_not_null(fields.installLocation) then return nil end
+	return { installLocation = value_1 }
 end
 
-function M.write_Install_Locations_Scan_gives(value)
-	--: is(value, Install_Locations_Scan_gives)
+function M.json_from_Install_Locations_Scan_result(value)
+	--: is(value, Install_Locations_Scan_result)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.numFoundItems
-	if v1 ~= nil then fields.numFoundItems = M.write_number(v1) end
-	local v2 = value.numImportedItems
-	if v2 ~= nil then fields.numImportedItems = M.write_number(v2) end
+	local value_1 = value.numFoundItems
+	if value_1 ~= nil then fields.numFoundItems = M.json_from_number(value_1) end
+	local value_2 = value.numImportedItems
+	if value_2 ~= nil then fields.numImportedItems = M.json_from_number(value_2) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Install_Locations_Scan_gives(value)
+function M.Install_Locations_Scan_result_from_json(value)
 	--: is(value, Optional(Json))
-	--: returns(Optional(Install_Locations_Scan_gives))
-	local fields = schema.fields(value)
+	--: returns(Optional(Install_Locations_Scan_result))
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_number(fields.numFoundItems)
-	if v1 == nil and M.is_something(fields.numFoundItems) then return nil end
-	local v2 = M.read_number(fields.numImportedItems)
-	if v2 == nil and M.is_something(fields.numImportedItems) then return nil end
-	return { numFoundItems = v1, numImportedItems = v2 }
+	local value_1 = M.number_from_json(fields.numFoundItems)
+	if value_1 == nil and M.is_not_null(fields.numFoundItems) then return nil end
+	local value_2 = M.number_from_json(fields.numImportedItems)
+	if value_2 == nil and M.is_not_null(fields.numImportedItems) then return nil end
+	return { numFoundItems = value_1, numImportedItems = value_2 }
 end
 
-function M.write_SandboxOptions(value)
+function M.json_from_SandboxOptions(value)
 	--: is(value, SandboxOptions)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.type
-	if v1 ~= nil then fields.type = M.write_text(v1) end
-	local v2 = value.noNetwork
-	if v2 ~= nil then fields.noNetwork = M.write_boolean(v2) end
-	local v3 = value.allowEnv
-	if v3 ~= nil then fields.allowEnv = M.write_List_of_text(v3) end
+	local value_1 = value.type
+	if value_1 ~= nil then fields.type = M.json_from_text(value_1) end
+	local value_2 = value.noNetwork
+	if value_2 ~= nil then fields.noNetwork = M.json_from_boolean(value_2) end
+	local value_3 = value.allowEnv
+	if value_3 ~= nil then fields.allowEnv = M.json_from_List_of_text(value_3) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_SandboxOptions(value)
+function M.SandboxOptions_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(SandboxOptions))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_text(fields.type)
-	if v1 == nil and M.is_something(fields.type) then return nil end
-	local v2 = M.read_boolean(fields.noNetwork)
-	if v2 == nil and M.is_something(fields.noNetwork) then return nil end
-	local v3 = M.read_List_of_text(fields.allowEnv)
-	if v3 == nil and M.is_something(fields.allowEnv) then return nil end
-	return { type = v1, noNetwork = v2, allowEnv = v3 }
+	local value_1 = M.text_from_json(fields.type)
+	if value_1 == nil and M.is_not_null(fields.type) then return nil end
+	local value_2 = M.boolean_from_json(fields.noNetwork)
+	if value_2 == nil and M.is_not_null(fields.noNetwork) then return nil end
+	local value_3 = M.List_of_text_from_json(fields.allowEnv)
+	if value_3 == nil and M.is_not_null(fields.allowEnv) then return nil end
+	return { type = value_1, noNetwork = value_2, allowEnv = value_3 }
 end
 
-function M.write_LaunchDefaults(value)
+function M.json_from_LaunchDefaults(value)
 	--: is(value, LaunchDefaults)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.sandbox
-	if v1 ~= nil then fields.sandbox = M.write_boolean(v1) end
-	local v2 = value.sandboxType
-	if v2 ~= nil then fields.sandboxType = M.write_text(v2) end
-	local v3 = value.sandboxNoNetwork
-	if v3 ~= nil then fields.sandboxNoNetwork = M.write_boolean(v3) end
-	local v4 = value.sandboxAllowEnv
-	if v4 ~= nil then fields.sandboxAllowEnv = M.write_List_of_text(v4) end
+	local value_1 = value.sandbox
+	if value_1 ~= nil then fields.sandbox = M.json_from_boolean(value_1) end
+	local value_2 = value.sandboxType
+	if value_2 ~= nil then fields.sandboxType = M.json_from_text(value_2) end
+	local value_3 = value.sandboxNoNetwork
+	if value_3 ~= nil then fields.sandboxNoNetwork = M.json_from_boolean(value_3) end
+	local value_4 = value.sandboxAllowEnv
+	if value_4 ~= nil then fields.sandboxAllowEnv = M.json_from_List_of_text(value_4) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_LaunchDefaults(value)
+function M.LaunchDefaults_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(LaunchDefaults))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_boolean(fields.sandbox)
-	if v1 == nil and M.is_something(fields.sandbox) then return nil end
-	local v2 = M.read_text(fields.sandboxType)
-	if v2 == nil and M.is_something(fields.sandboxType) then return nil end
-	local v3 = M.read_boolean(fields.sandboxNoNetwork)
-	if v3 == nil and M.is_something(fields.sandboxNoNetwork) then return nil end
-	local v4 = M.read_List_of_text(fields.sandboxAllowEnv)
-	if v4 == nil and M.is_something(fields.sandboxAllowEnv) then return nil end
-	return { sandbox = v1, sandboxType = v2, sandboxNoNetwork = v3, sandboxAllowEnv = v4 }
+	local value_1 = M.boolean_from_json(fields.sandbox)
+	if value_1 == nil and M.is_not_null(fields.sandbox) then return nil end
+	local value_2 = M.text_from_json(fields.sandboxType)
+	if value_2 == nil and M.is_not_null(fields.sandboxType) then return nil end
+	local value_3 = M.boolean_from_json(fields.sandboxNoNetwork)
+	if value_3 == nil and M.is_not_null(fields.sandboxNoNetwork) then return nil end
+	local value_4 = M.List_of_text_from_json(fields.sandboxAllowEnv)
+	if value_4 == nil and M.is_not_null(fields.sandboxAllowEnv) then return nil end
+	return { sandbox = value_1, sandboxType = value_2, sandboxNoNetwork = value_3, sandboxAllowEnv = value_4 }
 end
 
-function M.Meta_Authenticate(connection, arguments, done, hearing)
+function M.Meta_Authenticate(connection, arguments, callback, handlers)
 	--: is(connection, services.Connection)
-	--: is(arguments, Meta_Authenticate_takes)
-	--: is(done, Function({ Optional(Meta_Authenticate_gives), services.CallOutcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	--: returns(services.Call)
-	local own = {}
-	--: is(own, services.Arguments)
-	own.secret = M.write_text(arguments.secret)
-	return connection.call("Meta.Authenticate", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.discriminator == "answer" then done(M.read_Meta_Authenticate_gives(outcome.value), outcome) else done(nil, outcome) end
+	--: is(arguments, Meta_Authenticate_arguments)
+	--: is(callback, Function({ Optional(Meta_Authenticate_result), services.CallOutcome }, {}))
+	--: is(handlers, Optional(services.ProgressHandlers))
+	--: returns(results.Operation)
+	local argument_fields = {}
+	--: is(argument_fields, services.Arguments)
+	argument_fields.secret = M.json_from_text(arguments.secret)
+	return connection.call("Meta.Authenticate", argument_fields, { on_partial_result = handlers and handlers.on_partial_result, on_progress = handlers and handlers.on_progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then callback(M.Meta_Authenticate_result_from_json(outcome.value), outcome) else callback(nil, outcome) end
 	end })
 end
 
-function M.Fetch_Caves(connection, arguments, done, hearing)
+function M.Fetch_Caves(connection, arguments, callback, handlers)
 	--: is(connection, services.Connection)
-	--: is(arguments, Fetch_Caves_takes)
-	--: is(done, Function({ Optional(Fetch_Caves_gives), services.CallOutcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	--: returns(services.Call)
-	local own = {}
-	--: is(own, services.Arguments)
-	local v1 = arguments.limit
-	if v1 ~= nil then own.limit = M.write_number(v1) end
-	local v2 = arguments.search
-	if v2 ~= nil then own.search = M.write_text(v2) end
-	local v3 = arguments.sortBy
-	if v3 ~= nil then own.sortBy = M.write_text(v3) end
-	local v4 = arguments.filters
-	if v4 ~= nil then own.filters = M.write_CavesFilters(v4) end
-	local v5 = arguments.reverse
-	if v5 ~= nil then own.reverse = M.write_boolean(v5) end
-	local v6 = arguments.cursor
-	if v6 ~= nil then own.cursor = M.write_text(v6) end
-	local v7 = arguments.profileId
-	if v7 ~= nil then own.profileId = M.write_number(v7) end
-	return connection.call("Fetch.Caves", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.discriminator == "answer" then done(M.read_Fetch_Caves_gives(outcome.value), outcome) else done(nil, outcome) end
+	--: is(arguments, Fetch_Caves_arguments)
+	--: is(callback, Function({ Optional(Fetch_Caves_result), services.CallOutcome }, {}))
+	--: is(handlers, Optional(services.ProgressHandlers))
+	--: returns(results.Operation)
+	local argument_fields = {}
+	--: is(argument_fields, services.Arguments)
+	local value_1 = arguments.limit
+	if value_1 ~= nil then argument_fields.limit = M.json_from_number(value_1) end
+	local value_2 = arguments.search
+	if value_2 ~= nil then argument_fields.search = M.json_from_text(value_2) end
+	local value_3 = arguments.sortBy
+	if value_3 ~= nil then argument_fields.sortBy = M.json_from_text(value_3) end
+	local value_4 = arguments.filters
+	if value_4 ~= nil then argument_fields.filters = M.json_from_CavesFilters(value_4) end
+	local value_5 = arguments.reverse
+	if value_5 ~= nil then argument_fields.reverse = M.json_from_boolean(value_5) end
+	local value_6 = arguments.cursor
+	if value_6 ~= nil then argument_fields.cursor = M.json_from_text(value_6) end
+	local value_7 = arguments.profileId
+	if value_7 ~= nil then argument_fields.profileId = M.json_from_number(value_7) end
+	return connection.call("Fetch.Caves", argument_fields, { on_partial_result = handlers and handlers.on_partial_result, on_progress = handlers and handlers.on_progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then callback(M.Fetch_Caves_result_from_json(outcome.value), outcome) else callback(nil, outcome) end
 	end })
 end
 
-function M.Fetch_Cave(connection, arguments, done, hearing)
+function M.Fetch_Cave(connection, arguments, callback, handlers)
 	--: is(connection, services.Connection)
-	--: is(arguments, Fetch_Cave_takes)
-	--: is(done, Function({ Optional(Fetch_Cave_gives), services.CallOutcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	--: returns(services.Call)
-	local own = {}
-	--: is(own, services.Arguments)
-	own.caveId = M.write_text(arguments.caveId)
-	local v2 = arguments.profileId
-	if v2 ~= nil then own.profileId = M.write_number(v2) end
-	return connection.call("Fetch.Cave", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.discriminator == "answer" then done(M.read_Fetch_Cave_gives(outcome.value), outcome) else done(nil, outcome) end
+	--: is(arguments, Fetch_Cave_arguments)
+	--: is(callback, Function({ Optional(Fetch_Cave_result), services.CallOutcome }, {}))
+	--: is(handlers, Optional(services.ProgressHandlers))
+	--: returns(results.Operation)
+	local argument_fields = {}
+	--: is(argument_fields, services.Arguments)
+	argument_fields.caveId = M.json_from_text(arguments.caveId)
+	local value_2 = arguments.profileId
+	if value_2 ~= nil then argument_fields.profileId = M.json_from_number(value_2) end
+	return connection.call("Fetch.Cave", argument_fields, { on_partial_result = handlers and handlers.on_partial_result, on_progress = handlers and handlers.on_progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then callback(M.Fetch_Cave_result_from_json(outcome.value), outcome) else callback(nil, outcome) end
 	end })
 end
 
-function M.Uninstall_Perform(connection, arguments, done, hearing)
+function M.Uninstall_Perform(connection, arguments, callback, handlers)
 	--: is(connection, services.Connection)
-	--: is(arguments, Uninstall_Perform_takes)
-	--: is(done, Function({ Optional(Map(String, Json)), services.CallOutcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	--: returns(services.Call)
-	local own = {}
-	--: is(own, services.Arguments)
-	own.caveId = M.write_text(arguments.caveId)
-	local v2 = arguments.hard
-	if v2 ~= nil then own.hard = M.write_boolean(v2) end
-	return connection.call("Uninstall.Perform", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.discriminator == "answer" then done(M.read_Map_of_any(outcome.value), outcome) else done(nil, outcome) end
+	--: is(arguments, Uninstall_Perform_arguments)
+	--: is(callback, Function({ Optional(Map(String, Json)), services.CallOutcome }, {}))
+	--: is(handlers, Optional(services.ProgressHandlers))
+	--: returns(results.Operation)
+	local argument_fields = {}
+	--: is(argument_fields, services.Arguments)
+	argument_fields.caveId = M.json_from_text(arguments.caveId)
+	local value_2 = arguments.hard
+	if value_2 ~= nil then argument_fields.hard = M.json_from_boolean(value_2) end
+	return connection.call("Uninstall.Perform", argument_fields, { on_partial_result = handlers and handlers.on_partial_result, on_progress = handlers and handlers.on_progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then callback(M.Map_of_any_from_json(outcome.value), outcome) else callback(nil, outcome) end
 	end })
 end
 
-function M.Install_Locations_Add(connection, arguments, done, hearing)
+function M.Install_Locations_Add(connection, arguments, callback, handlers)
 	--: is(connection, services.Connection)
-	--: is(arguments, Install_Locations_Add_takes)
-	--: is(done, Function({ Optional(Install_Locations_Add_gives), services.CallOutcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	--: returns(services.Call)
-	local own = {}
-	--: is(own, services.Arguments)
-	local v1 = arguments.id
-	if v1 ~= nil then own.id = M.write_text(v1) end
-	own.path = M.write_text(arguments.path)
-	return connection.call("Install.Locations.Add", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.discriminator == "answer" then done(M.read_Install_Locations_Add_gives(outcome.value), outcome) else done(nil, outcome) end
+	--: is(arguments, Install_Locations_Add_arguments)
+	--: is(callback, Function({ Optional(Install_Locations_Add_result), services.CallOutcome }, {}))
+	--: is(handlers, Optional(services.ProgressHandlers))
+	--: returns(results.Operation)
+	local argument_fields = {}
+	--: is(argument_fields, services.Arguments)
+	local value_1 = arguments.id
+	if value_1 ~= nil then argument_fields.id = M.json_from_text(value_1) end
+	argument_fields.path = M.json_from_text(arguments.path)
+	return connection.call("Install.Locations.Add", argument_fields, { on_partial_result = handlers and handlers.on_partial_result, on_progress = handlers and handlers.on_progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then callback(M.Install_Locations_Add_result_from_json(outcome.value), outcome) else callback(nil, outcome) end
 	end })
 end
 
-function M.Install_Locations_Scan(connection, arguments, done, hearing)
+function M.Install_Locations_Scan(connection, arguments, callback, handlers)
 	--: is(connection, services.Connection)
-	--: is(arguments, Install_Locations_Scan_takes)
-	--: is(done, Function({ Optional(Install_Locations_Scan_gives), services.CallOutcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	--: returns(services.Call)
-	local own = {}
-	--: is(own, services.Arguments)
-	local v1 = arguments.legacyMarketPath
-	if v1 ~= nil then own.legacyMarketPath = M.write_text(v1) end
-	return connection.call("Install.Locations.Scan", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.discriminator == "answer" then done(M.read_Install_Locations_Scan_gives(outcome.value), outcome) else done(nil, outcome) end
+	--: is(arguments, Install_Locations_Scan_arguments)
+	--: is(callback, Function({ Optional(Install_Locations_Scan_result), services.CallOutcome }, {}))
+	--: is(handlers, Optional(services.ProgressHandlers))
+	--: returns(results.Operation)
+	local argument_fields = {}
+	--: is(argument_fields, services.Arguments)
+	local value_1 = arguments.legacyMarketPath
+	if value_1 ~= nil then argument_fields.legacyMarketPath = M.json_from_text(value_1) end
+	return connection.call("Install.Locations.Scan", argument_fields, { on_partial_result = handlers and handlers.on_partial_result, on_progress = handlers and handlers.on_progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then callback(M.Install_Locations_Scan_result_from_json(outcome.value), outcome) else callback(nil, outcome) end
 	end })
 end
 
-function M.Launch(connection, arguments, done, hearing)
+function M.Launch(connection, arguments, callback, handlers)
 	--: is(connection, services.Connection)
-	--: is(arguments, Launch_takes)
-	--: is(done, Function({ Optional(Map(String, Json)), services.CallOutcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	--: returns(services.Call)
-	local own = {}
-	--: is(own, services.Arguments)
-	own.caveId = M.write_text(arguments.caveId)
-	local v2 = arguments.prereqsDir
-	if v2 ~= nil then own.prereqsDir = M.write_text(v2) end
-	local v3 = arguments.forcePrereqs
-	if v3 ~= nil then own.forcePrereqs = M.write_boolean(v3) end
-	local v4 = arguments.sandbox
-	if v4 ~= nil then own.sandbox = M.write_boolean(v4) end
-	local v5 = arguments.sandboxOptions
-	if v5 ~= nil then own.sandboxOptions = M.write_SandboxOptions(v5) end
-	local v6 = arguments.commandTemplate
-	if v6 ~= nil then own.commandTemplate = M.write_text(v6) end
-	local v7 = arguments.target
-	if v7 ~= nil then own.target = M.write_text(v7) end
-	local v8 = arguments.compatibilityLayer
-	if v8 ~= nil then own.compatibilityLayer = M.write_text(v8) end
-	local v9 = arguments.profileId
-	if v9 ~= nil then own.profileId = M.write_number(v9) end
-	local v10 = arguments.allowedStrategies
-	if v10 ~= nil then own.allowedStrategies = M.write_List_of_text(v10) end
-	local v11 = arguments.defaults
-	if v11 ~= nil then own.defaults = M.write_LaunchDefaults(v11) end
-	return connection.call("Launch", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.discriminator == "answer" then done(M.read_Map_of_any(outcome.value), outcome) else done(nil, outcome) end
+	--: is(arguments, Launch_arguments)
+	--: is(callback, Function({ Optional(Map(String, Json)), services.CallOutcome }, {}))
+	--: is(handlers, Optional(services.ProgressHandlers))
+	--: returns(results.Operation)
+	local argument_fields = {}
+	--: is(argument_fields, services.Arguments)
+	argument_fields.caveId = M.json_from_text(arguments.caveId)
+	local value_2 = arguments.prereqsDir
+	if value_2 ~= nil then argument_fields.prereqsDir = M.json_from_text(value_2) end
+	local value_3 = arguments.forcePrereqs
+	if value_3 ~= nil then argument_fields.forcePrereqs = M.json_from_boolean(value_3) end
+	local value_4 = arguments.sandbox
+	if value_4 ~= nil then argument_fields.sandbox = M.json_from_boolean(value_4) end
+	local value_5 = arguments.sandboxOptions
+	if value_5 ~= nil then argument_fields.sandboxOptions = M.json_from_SandboxOptions(value_5) end
+	local value_6 = arguments.commandTemplate
+	if value_6 ~= nil then argument_fields.commandTemplate = M.json_from_text(value_6) end
+	local value_7 = arguments.target
+	if value_7 ~= nil then argument_fields.target = M.json_from_text(value_7) end
+	local value_8 = arguments.compatibilityLayer
+	if value_8 ~= nil then argument_fields.compatibilityLayer = M.json_from_text(value_8) end
+	local value_9 = arguments.profileId
+	if value_9 ~= nil then argument_fields.profileId = M.json_from_number(value_9) end
+	local value_10 = arguments.allowedStrategies
+	if value_10 ~= nil then argument_fields.allowedStrategies = M.json_from_List_of_text(value_10) end
+	local value_11 = arguments.defaults
+	if value_11 ~= nil then argument_fields.defaults = M.json_from_LaunchDefaults(value_11) end
+	return connection.call("Launch", argument_fields, { on_partial_result = handlers and handlers.on_partial_result, on_progress = handlers and handlers.on_progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then callback(M.Map_of_any_from_json(outcome.value), outcome) else callback(nil, outcome) end
 	end })
 end
 

@@ -53,7 +53,7 @@ end
 local function add(self, node)
 	--: is(self, Rows); is(node, Element)
 	--: returns(Element)
-	local group = { node = node, lines = nil, is_near = false, names = "", height = nil, stands = nil, reader = changes.reader(self.soon) } --: is(group, Group)
+	local group = { node = node, lines = nil, is_near = false, names = "", height = nil, stands = nil, reader = changes.create_change_reader(self.soon) } --: is(group, Group)
 	self.groups[#self.groups + 1] = group
 	self.sight.observe(node)
 	return node
@@ -65,7 +65,7 @@ local function forget(self, group)
 	for _, line in ipairs(group.lines or {}) do
 		-- It may stand in another group by now.
 		if self.lines[line.id] == line then
-			changes.forget(line.reader)
+			changes.stop_tracking_reads(line.reader)
 			self.lines[line.id] = nil
 		end
 	end
@@ -136,7 +136,7 @@ local function show(self, group, at)
 	for i, id in ipairs(ids.all) do
 		local index, line = from + i - 1, self.lines[id]
 		if not line or line.reader.is_invalidated or line.is_unseen and group.is_near or line.index ~= index or line.made ~= el.create_row_cells or line.look ~= el.row_style_rule then
-			local reader, is_unseen = line and line.reader or changes.reader(self.soon), not group.is_near
+			local reader, is_unseen = line and line.reader or changes.create_change_reader(self.soon), not group.is_near
 			local wanted, why = changes.track_reads(reader, function() return self.make(id, index, is_unseen) end)
 			if not wanted then error(why or "", 0) end
 			local new = { id = id, index = index, is_unseen = is_unseen, made = el.create_row_cells, look = el.row_style_rule, reader = reader, wanted = wanted } --: is(new, Line)
@@ -168,7 +168,7 @@ local function show(self, group, at)
 		if self.lines[line.id] == line and not is_in[line.id] then
 			local index, is_there = source.find_index_of(line.id)
 			if not (is_there and index == line.index) then
-				changes.forget(line.reader)
+				changes.stop_tracking_reads(line.reader)
 				self.lines[line.id] = nil
 			end
 		end
@@ -187,7 +187,7 @@ local function empty(self, group, height)
 	--: returns()
 	local node = group.node
 	local style = node.style
-	if not group.is_near then changes.forget(group.reader) end
+	if not group.is_near then changes.stop_tracking_reads(group.reader) end
 	if group.lines then
 		group.stands = nil
 		style.contentVisibility, style.containIntrinsicBlockSize = "", ""
@@ -292,7 +292,7 @@ function M.new(o)
 	-- each: CSS pixels for each line, as measured last (the geometric mean). Until then a guess, as groups without any height would all be in sight, and all be asked for.
 	-- later: the next of those that aren't near to be brought up to date; nil if all are. held: where to go, while it isn't known yet where that is, or its lines aren't here. stood: the line that it stood at last.
 	local self = setmetatable({ browser = browser, matcher = o.matcher, when_idle = o.when_idle, table = node, port = o.port, el = o.el, make = o.make, soon = o.soon, shown = o.shown, groups = groups, lines = lines, sight = sight, size = SIZE, wide = 1, each = 30, width = 0,
-		later = nil, marked = nil, held = nil, stood = nil, going = changes.reader(o.soon), watcher = nil, is_closed = false }, Rows)
+		later = nil, marked = nil, held = nil, stood = nil, going = changes.create_change_reader(o.soon), watcher = nil, is_closed = false }, Rows)
 	--: is(self.later, Optional(Number)); is(self.marked, Optional(Element)); is(self.held, Optional(Place)); is(self.stood, Optional(String)); is(self.watcher, Optional(browsers.ResizeObserver))
 	seen = function(entries)
 		for _, entry in ipairs(entries) do
@@ -404,7 +404,7 @@ function Rows:update(el)
 		local group = table.remove(self.groups)
 		if group then
 			self.sight.unobserve(group.node)
-			changes.forget(group.reader)
+			changes.stop_tracking_reads(group.reader)
 			forget(self, group)
 			group.node.remove()
 		end
@@ -477,7 +477,7 @@ function Rows:go(place)
 	--: is(place, Optional(Place))
 	--: returns()
 	self.held, self.stood = nil, place and place.id
-	changes.forget(self.going)
+	changes.stop_tracking_reads(self.going)
 	if not place then return end
 	local source = self.el.item_source
 	local index = changes.track_reads(self.going, function()
@@ -542,9 +542,9 @@ function Rows:close()
 	self.sight.disconnect()
 	local watcher = self.watcher
 	if watcher then watcher.disconnect() end
-	changes.forget(self.going)
+	changes.stop_tracking_reads(self.going)
 	for _, group in ipairs(self.groups) do
-		changes.forget(group.reader)
+		changes.stop_tracking_reads(group.reader)
 		forget(self, group)
 	end
 end

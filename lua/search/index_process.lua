@@ -93,10 +93,10 @@ function M.serve(options)
 		--: is(path, String)
 		--: returns()
 		if locks_by_path[path] then return end
-		local database, error_message = sqlite_database.open(options.library, path .. M.LOCK_SUFFIX)
+		local database, error_message = sqlite_database.open_database(options.library, path .. M.LOCK_SUFFIX)
 		if not database then error(error_message or "", 0) end
 		if not pcall(function()
-			database:run("begin exclusive")
+			database:execute("begin exclusive")
 		end) then
 			database:close()
 			error("another copy of the program is updating this index", 0)

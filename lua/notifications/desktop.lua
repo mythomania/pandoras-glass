@@ -2,7 +2,7 @@
 -- dbus.service hands it out. program_name: who says it, for people
 --
 -- What it can't show, it says beforehand (Desktop Notifications Specification 1.3); the text is written so that "<" stays a "<". If that program ends, nobody knows whether anybody saw it.
-local bus_outcomes = require("services.bus_outcomes")
+local results_from_bus_calls = require("services.results_from_bus_calls")
 local made = require("dbus.made.org_freedesktop_Notifications")
 local notifiers = require("notifications.notifier")
 local problems = require("dbus.call_errors")
@@ -11,7 +11,7 @@ local services = require("dbus.service")
 local values = require("dbus.variant_values")
 
 local PATH = "/org/freedesktop/Notifications"
-local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS }
+local OPTIONS = { timeout_ms = results_from_bus_calls.CALL_TIMEOUT_MS }
 --: is(OPTIONS, services.CallOptions)
 local URGENCIES = { low = 0, normal = 1, critical = 2 }
 --: is(URGENCIES, Map(String, Number))
@@ -32,7 +32,7 @@ return function(tools, service, program_name)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Set(String) }, {}))
 		--: returns()
-		bus_outcomes.ask(steps, false, function(done) return made.call.GetCapabilities(object, OPTIONS, done) end, fail, function(answer)
+		results_from_bus_calls.run_call(steps, false, function(done) return made.call.GetCapabilities(object, OPTIONS, done) end, fail, function(answer)
 			local all = {} --: is(all, Set(String))
 			for _, one in ipairs(answer.capabilities) do all[one] = true end
 			next_(all)
@@ -106,7 +106,7 @@ return function(tools, service, program_name)
 			local hints = { urgency = values.variant("y", values.number(URGENCIES[notification.urgency] or 1)) }
 			made.call.Notify(object, program_name, 0, "", notification.title, text, actions, hints, math.floor(notification.shown_ms or USUAL), OPTIONS, function(answer, problem)
 				if is_over then return end
-				if not answer then return finish(bus_outcomes.error_result_from_problem(problem, true)) end
+				if not answer then return finish(results_from_bus_calls.error_result_from_problem(problem, true)) end
 				id = answer.id
 				if is_unwanted then return take_back(answer.id) end
 				for _, f in ipairs(early) do f() end

@@ -7,14 +7,14 @@ local xml = require("net.xml")
 local M = {}
 
 --: local Entry = metadata_entries.MetadataEntry
---: local Element = xml.Element
+--: local Element = xml.XmlElement
 
 -- The first element of a stack is the top layer. Missing attributes have the defaults of the specification.
 local function list_layers(stack, list_limit)
 	--: is(stack, Element); is(list_limit, krita.LayerListLimit)
 	--: returns(List(Entry))
 	local layer_entries = {} --: is(layer_entries, List(Entry))
-	for _, element in ipairs(xml.children(stack, nil, nil)) do
+	for _, element in ipairs(xml.get_child_elements(stack, nil, nil)) do
 		if element.name ~= "layer" and element.name ~= "stack" then continue end
 		if list_limit.remaining_layer_count <= 0 then
 			list_limit.omitted_layer_count = list_limit.omitted_layer_count + 1
@@ -43,7 +43,7 @@ function M.read_facts(texts)
 	local facts = { width = nil, height = nil, sections = {}, properties = {}, problems = {} } --: is(facts, krita.LayeredImageFacts)
 	local stack_xml = texts["stack.xml"]
 	local image, parse_error = nil, nil --: is(image, Optional(Element)); is(parse_error, Optional(String))
-	if stack_xml then image, parse_error = xml.read(stack_xml) end
+	if stack_xml then image, parse_error = xml.parse(stack_xml) end
 	if image and image.name ~= "image" then image = nil end
 	if not stack_xml then facts.problems[1] = "there is no stack.xml in the file" elseif not image then facts.problems[1] = "stack.xml can't be read: " .. (parse_error or "it has no image") end
 	if not image then return facts end
@@ -58,7 +58,7 @@ function M.read_facts(texts)
 	metadata_entries.add_text(image_entries, "OpenRaster version", attributes.version)
 	if #image_entries > 0 then facts.sections[1] = metadata_entries.create_group_entry("Image", image_entries) end
 	local count = { remaining_layer_count = krita.MAX_LISTED_LAYERS, omitted_layer_count = 0 } --: is(count, krita.LayerListLimit)
-	local top = xml.child(image, "stack", nil)
+	local top = xml.find_child_element(image, "stack", nil)
 	local layers = top and list_layers(top, count) or {}
 	if #layers > 0 then facts.sections[#facts.sections + 1] = metadata_entries.create_group_entry("Layers", layers) end
 	if count.omitted_layer_count > 0 then facts.problems[#facts.problems + 1] = count.omitted_layer_count .. " more layers aren't listed" end

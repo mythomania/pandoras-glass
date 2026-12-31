@@ -20,7 +20,7 @@ local hash = require("web.hash")
 local utf8 = require("unicode.utf8")
 local outcomes = require("services.results_from_responses")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local services = require("net.service")
 
 --: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), random_bytes = Function({ Number }, { String }) }
@@ -67,18 +67,18 @@ local function field(value, name)
 	--: is(value, Optional(Json))
 	--: is(name, String)
 	--: returns(Optional(Json))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	return fields and fields[name]
 end
 local function each(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))
-	return schema.items(value) or {}
+	return schema.items_from_json(value) or {}
 end
 local function text(value)
 	--: is(value, Optional(Json))
 	--: returns(String)
-	return schema.text(value) or ""
+	return schema.text_from_json(value) or ""
 end
 
 -- RFC 9051: date-time
@@ -88,7 +88,7 @@ local function seconds(date)
 	local day, month, year, hour, minute, second, sign, hours, minutes = date:match("(%d+)%-(%a+)%-(%d+) (%d+):(%d+):(%d+) ([+-])(%d%d)(%d%d)")
 	if not day or not month or not year or not hour or not minute or not second or not hours or not minutes then return 0 end
 	local off = ((tonumber(hours) or 0) * 3600 + (tonumber(minutes) or 0) * 60) * (sign == "-" and -1 or 1)
-	return http.days(tonumber(year) or 1970, MONTHS[month:lower()] or 1, tonumber(day) or 1) * 86400 + (tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0) - off
+	return http.unix_day_from_date(tonumber(year) or 1970, MONTHS[month:lower()] or 1, tonumber(day) or 1) * 86400 + (tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0) - off
 end
 
 local function persons(value)
@@ -115,10 +115,10 @@ local function fetched(data)
 		--: is(all, Map(String, Json))
 		for _, list in ipairs({ "msg-att-dynamic", "msg-att-static" }) do
 			for _, about in ipairs(each(field(fetch, list))) do
-				for name, value in pairs(schema.fields(about) or {}) do all[name] = value end
+				for name, value in pairs(schema.fields_from_json(about) or {}) do all[name] = value end
 			end
 		end
-		number = schema.number(all.UID)
+		number = schema.number_from_json(all.UID)
 		if number then found[number] = all end
 	end
 	return found
@@ -203,7 +203,7 @@ local function resting(tools, connect, close_after_ms, happened)
 		current = nil
 		local close = own and own.close
 		if close then close() end
-		if own and happened then happened({ discriminator = "away", error_message = why, again_ms = nil }) end
+		if own and happened then happened({ discriminator = "disconnected", error_message = why, reconnect_after_ms = nil }) end
 	end
 	local function rest() if count == 0 and not is_held then let_go("nobody needed the connection") end end
 	local function rest_later() if count == 0 and not is_held then tools.schedule(rest, tools.now_ms() + close_after_ms) end end
@@ -213,7 +213,7 @@ local function resting(tools, connect, close_after_ms, happened)
 		if own then return own end
 		local new = first or connect()
 		first, current = nil, new
-		local follow = new.follow
+		local follow = new.subscribe_to_events
 		if happened and follow then follow(function(happening) if current == new then happened(happening) end end) end
 		return new
 	end
@@ -231,7 +231,7 @@ local function resting(tools, connect, close_after_ms, happened)
 		end
 		count = count + 1
 		tools.schedule(rest, nil)
-		return opened().call(name, arguments, { on_partial_result = hearing.on_partial_result, progress = hearing.progress, on_ended = function(outcome)
+		return opened().call(name, arguments, { on_partial_result = hearing.on_partial_result, on_progress = hearing.on_progress, on_ended = function(outcome)
 			count = count - 1
 			rest_later()
 			hearing.on_ended(outcome)
@@ -310,8 +310,8 @@ local function mailbox_of(options, surroundings)
 				stays = nil
 				for _, one in ipairs(answer.data) do
 					local code = field(field(one, "resp-text"), "resp-text-code")
-					now = schema.number(field(code, "UIDVALIDITY")) or now
-					following = schema.number(field(code, "UIDNEXT")) or following
+					now = schema.number_from_json(field(code, "UIDVALIDITY")) or now
+					following = schema.number_from_json(field(code, "UIDNEXT")) or following
 					local flags = field(code, "PERMANENTFLAGS")
 					if flags then
 						local all = {}
@@ -353,7 +353,7 @@ local function mailbox_of(options, surroundings)
 			if not answer then return fail(trouble(outcome, false)) end
 			notice(answer.data)
 			next_(fetched(answer.data))
-		end, { part = nil, progress = progress }))
+		end, { on_partial_result = nil, on_progress = progress }))
 	end
 
 	local function mails_of(steps, own, numbers, fail, next_)
@@ -393,9 +393,9 @@ local function mailbox_of(options, surroundings)
 				for _, one in ipairs(answer.data) do
 					local list = field(one, "SEARCH")
 					is_told = is_told or list ~= nil
-					for _, number in ipairs(each(list)) do numbers[#numbers + 1] = schema.number(number) or 0 end
+					for _, number in ipairs(each(list)) do numbers[#numbers + 1] = schema.number_from_json(number) or 0 end
 				end
-				if not is_told then return fail(outcomes.no_answer(false)) end
+				if not is_told then return fail(outcomes.error_result_for_invalid_response(false)) end
 				table.sort(numbers, function(a, b) return a > b end)
 				next_(numbers)
 			end))
@@ -551,7 +551,7 @@ local function mailbox_of(options, surroundings)
 			--: returns()
 			open_again(steps, own, fail, function()
 				fetch(steps, { number }, { object({ ["BODY.PEEK"] = object({ section = object({}) }) }) }, fail, function(found)
-					local bytes = schema.text(field(found[number] and found[number].BODY, "nstring"))
+					local bytes = schema.text_from_json(field(found[number] and found[number].BODY, "nstring"))
 					if bytes then next_(bytes) else fail(results.failed("the mail no longer exists")) end
 				end, function(done, all) steps.report_progress({ completed_count = done, total_count = all, unit = "bytes" }) end)
 			end)
@@ -804,7 +804,7 @@ local function mailbox_of(options, surroundings)
 			local function hear(happening)
 				--: is(happening, services.ServiceEvent)
 				--: returns()
-				if happening.discriminator == "away" then follower.on_interrupted(happening.error_message)
+				if happening.discriminator == "disconnected" then follower.on_interrupted(happening.error_message)
 				else look() end
 			end
 			followers[hear] = true
@@ -861,10 +861,10 @@ local function account(options)
 		local reference = sent and sent.reference
 		local id = reference and reference.message_id or message.new_id(from, hash.hex_from_bytes(tools.random_bytes(16)))
 		local bytes = message.write(given.mail, from, { unix_time = sent and sent.sent_at_unix_seconds or tools.now_unix_seconds(), message_id = id, shows_hidden = true })
-		return imap.append(own, { mailbox = given.name, ["flag-list"] = sent and { "\\Seen" } or { "\\Draft", "\\Seen" }, ["date-time"] = nil, literal = bytes }, outcomes.expect(true, fail, function(answer)
-			--: is(answer, imap.Append_gives)
+		return imap.append(own, { mailbox = given.name, ["flag-list"] = sent and { "\\Seen" } or { "\\Draft", "\\Seen" }, ["date-time"] = nil, literal = bytes }, outcomes.create_response_callback(true, fail, function(answer)
+			--: is(answer, imap.Append_result)
 			local at = field(answer.said["resp-text-code"], "APPENDUID")
-			next_({ message_id = id, validity = schema.number(field(at, "nz-number")), number = schema.number(field(at, "append-uid")) })
+			next_({ message_id = id, validity = schema.number_from_json(field(at, "nz-number")), number = schema.number_from_json(field(at, "append-uid")) })
 		end))
 	end
 
@@ -888,7 +888,7 @@ local function account(options)
 		local function remove(told)
 			--: is(told, results.ResultCallback(Nothing))
 			--: returns(Running)
-			return imap.delete(own, { mailbox = name }, outcomes.expect(true, told, function()
+			return imap.delete(own, { mailbox = name }, outcomes.create_response_callback(true, told, function()
 				forget(name, GONE)
 				told(results.success_without_value)
 			end))
@@ -900,7 +900,7 @@ local function account(options)
 			local encoded = new_name(to)
 			if not encoded then return results.deliver_later(tools, told, NO_NAME) end
 			local steps = results.create_operation_sequence()
-			steps.set_current_operation(imap.rename(own, { mailbox = { name, encoded } }, outcomes.expect(true, told, function()
+			steps.set_current_operation(imap.rename(own, { mailbox = { name, encoded } }, outcomes.create_response_callback(true, told, function()
 				forget(name, "the mailbox is now called " .. to)
 				-- Those inside of it have other names now, too.
 				M.list(steps, function(why) told({ discriminator = "unclear", error_message = "it was renamed, but can't be found: " .. results.error_message_from_result(why) }) end, function()
@@ -967,7 +967,7 @@ local function account(options)
 		--: is(told, results.ResultCallback(Mailbox))
 		local encoded = new_name(name)
 		if not encoded then return results.deliver_later(tools, told, NO_NAME) end
-		return imap.create(own, { mailbox = encoded }, outcomes.expect(true, told, function() told(results.success(M.mailbox(encoded, "ordinary"))) end))
+		return imap.create(own, { mailbox = encoded }, outcomes.create_response_callback(true, told, function() told(results.success(M.mailbox(encoded, "ordinary"))) end))
 	end }, function()
 		for _, name in ipairs(known_names()) do forget(name, "it was closed") end
 		kept.close("it was closed")

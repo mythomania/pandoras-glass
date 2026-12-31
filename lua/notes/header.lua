@@ -5,7 +5,7 @@
 --   header.name: "title", which is always there, and only once
 local json = require("web.json")
 local property = require("search.property")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 
 local M = {}
 
@@ -46,15 +46,15 @@ function M.read(content)
 		local quoted, rest = line:match('^("[^"]*"): (.*)$')
 		if not quoted or not rest or quoted:find("\\", 1, true) then quoted, rest = line:match('^(".-[^\\]"): (.*)$') end
 		local name, value = quoted and json.parse(quoted), rest and json.parse(rest)
-		local own = schema.text(name)
+		local own = schema.text_from_json(name)
 		if own and value ~= nil then
-			local text, number = schema.text(value), schema.number(value)
+			local text, number = schema.text_from_json(value), schema.number_from_json(value)
 			if text then all[#all + 1] = { discriminator = "text", name = own, text = text }
 			elseif number then all[#all + 1] = { discriminator = "number", name = own, number = number }
 			elseif value == true or value == false then all[#all + 1] = { discriminator = "yes or no", name = own, is_true = value == true }
 			else
-				local fields = schema.fields(value)
-				local seconds = fields and schema.number(fields[TIME])
+				local fields = schema.fields_from_json(value)
+				local seconds = fields and schema.number_from_json(fields[TIME])
 				if seconds then all[#all + 1] = { discriminator = "time", name = own, unix_seconds = seconds } end
 			end
 		end

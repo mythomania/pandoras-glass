@@ -1,5 +1,5 @@
 -- Reads and writes the times in documents: RFC 3339, also without a time or a time zone, which then is UTC.
-local rfc3339 = require("services.times")
+local rfc3339 = require("services.rfc3339")
 
 local M = {}
 
@@ -9,7 +9,7 @@ function M.parse(text)
 	--: is(text, String)
 	--: returns(Optional(Number))
 	if text:find("^%d%d%d%d%-%d%d%-%d%d$") then text = text .. "T00:00:00Z" elseif text:find("^%d%d%d%d%-%d%d%-%d%d[T ]%d%d:%d%d:%d%d%.?%d*$") then text = text .. "Z" end
-	return rfc3339.seconds(text)
+	return rfc3339.unix_seconds_from_timestamp(text)
 end
 
 -- Returns the year, month and day.

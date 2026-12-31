@@ -1158,7 +1158,7 @@ function M.new(o)
 		--: is(path, String); is(told, Function({ way.Thumbnail }, {}))
 		--: returns(Function({}, {}))
 		local at, ask = disk.entry_address_from_path(reach, path), nothing --: is(ask, Function({}, {}))
-		local reader = changes.reader(function() o.wake(ask, o.now_ms()) end)
+		local reader = changes.create_change_reader(function() o.wake(ask, o.now_ms()) end)
 		ask = function()
 			local small = changes.track_reads(reader, function() return o.smalls.find_thumbnail_by_address(at) end)
 			if small then told(small) end
@@ -1166,7 +1166,7 @@ function M.new(o)
 		ask()
 		return function()
 			o.wake(ask, nil)
-			changes.forget(reader)
+			changes.stop_tracking_reads(reader)
 		end
 	end
 	local held = helds.new({ small_at = small_of, small = o.smalls.of_bytes, most_bytes = function() return o.settings.now().max_drag_preview_megabytes.value * 1000000 end, now_ms = o.now_ms, wake = o.wake })

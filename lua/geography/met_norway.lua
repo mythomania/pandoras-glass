@@ -7,7 +7,7 @@ local outcomes = require("services.results_from_responses")
 local places = require("geography.geographic_location")
 local results = require("results")
 local services = require("net.service")
-local times = require("services.times")
+local rfc3339 = require("services.rfc3339")
 
 --: Options = { connection = services.Connection }
 
@@ -36,7 +36,7 @@ return function(options)
 			local hours = {}
 			--: is(hours, List(places.Hour))
 			for _, one in ipairs(answer.properties.timeseries) do
-				local at, now = times.seconds(one.time), one.data.instant
+				local at, now = rfc3339.unix_seconds_from_timestamp(one.time), one.data.instant
 				local details, following = now and now.details, one.data.next_1_hours or one.data.next_6_hours
 				local celsius = details and details.air_temperature
 				if at and details and celsius then

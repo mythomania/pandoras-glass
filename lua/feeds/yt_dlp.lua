@@ -11,7 +11,7 @@ local keys = require("search.item_keys")
 local json = require("web.json")
 local places = require("commands.path_capabilities")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local yt_dlp = require("commands.made.yt_dlp")
 
 --: local Json = json.Json
@@ -58,7 +58,7 @@ return function(options)
 			if result.discriminator ~= "done" then return told(result) end
 			local worked, value = pcall(function() return json.parse(table.concat(output)) end)
 			if not worked then value = nil end
-			local fields = value ~= nil and schema.fields(value) or nil
+			local fields = value ~= nil and schema.fields_from_json(value) or nil
 			if fields then told(results.success(fields)) else told(results.failed("yt-dlp said nothing that can be understood")) end
 		end)
 	end
@@ -119,21 +119,21 @@ return function(options)
 		arguments[#arguments + 1] = yt_dlp.itself.text(address)
 		return ask(arguments, function(result)
 			if result.discriminator ~= "done" then return told(result) end
-			local own = schema.fields((schema.items(result.value.entries) or {})[1]) or result.value
+			local own = schema.fields_from_json((schema.items_from_json(result.value.entries) or {})[1]) or result.value
 			local media = {}
 			--: is(media, List(feeds.Medium))
-			local formats = schema.items(own.formats) or {}
+			local formats = schema.items_from_json(own.formats) or {}
 			for i = #formats, 1, -1 do
-				local one = schema.fields(formats[i] or false)
-				local id = one and schema.text(one.format_id)
+				local one = schema.fields_from_json(formats[i] or false)
+				local id = one and schema.text_from_json(one.format_id)
 				if not one or not id then continue end
-				local ending = schema.text(one.ext) or "bin"
+				local ending = schema.text_from_json(one.ext) or "bin"
 				-- Without what it's made of it can't be told; these are what sites have for hearing alone.
 				local is_sound = one.vcodec == "none" and one.acodec ~= "none" or ending == "mp3" or ending == "m4a" or ending == "ogg" or ending == "opus" or ending == "flac"
 				local is_picture = one.vcodec == "none" and one.acodec == "none"
-				media[#media + 1] = { discriminator = is_picture and "other" or is_sound and "sound" or "film", label = schema.text(one.format_note) or schema.text(one.format) or id, content_type = (is_sound and "audio/" or "video/") .. ending,
-					size_bytes = schema.number(one.filesize) or schema.number(one.filesize_approx), seconds = schema.number(own.duration), height_pixels = schema.number(one.height),
-					save = function(place, told_it) return save(schema.text(own.webpage_url) or address, id, ending:gsub("%W", ""), place, told_it) end }
+				media[#media + 1] = { discriminator = is_picture and "other" or is_sound and "sound" or "film", label = schema.text_from_json(one.format_note) or schema.text_from_json(one.format) or id, content_type = (is_sound and "audio/" or "video/") .. ending,
+					size_bytes = schema.number_from_json(one.filesize) or schema.number_from_json(one.filesize_approx), seconds = schema.number_from_json(own.duration), height_pixels = schema.number_from_json(one.height),
+					save = function(place, told_it) return save(schema.text_from_json(own.webpage_url) or address, id, ending:gsub("%W", ""), place, told_it) end }
 			end
 			told(results.success(media))
 		end)
@@ -145,20 +145,20 @@ return function(options)
 		return ask({ yt_dlp.itself.dump_single_json(), yt_dlp.itself.flat_playlist(), yt_dlp.itself.text(options.address) }, function(result)
 			if result.discriminator ~= "done" then return told(result) end
 			local all = result.value
-			local made = { about = { title = schema.text(all.title) or "", text = schema.text(all.description) or "", page_address = schema.text(all.webpage_url) or options.address }, entries = {} } --: is(made, Read)
+			local made = { about = { title = schema.text_from_json(all.title) or "", text = schema.text_from_json(all.description) or "", page_address = schema.text_from_json(all.webpage_url) or options.address }, entries = {} } --: is(made, Read)
 			local alone = { discriminator = "object", fields = all } --: is(alone, Json)
 			local distinct = keys.create_deduplicator()
-			for i, one in ipairs(schema.items(all.entries) or { alone }) do
-				local own = schema.fields(one)
+			for i, one in ipairs(schema.items_from_json(all.entries) or { alone }) do
+				local own = schema.fields_from_json(one)
 				if not own then continue end
-				local page = schema.text(own.webpage_url) or schema.text(own.url) or ""
-				local id = schema.text(own.id) or page
+				local page = schema.text_from_json(own.webpage_url) or schema.text_from_json(own.url) or ""
+				local id = schema.text_from_json(own.id) or page
 				local tags, authors = {}, {}
 				--: is(tags, List(String)); is(authors, List(String))
-				for _, tag in ipairs(schema.items(own.tags) or {}) do tags[#tags + 1] = schema.text(tag) end
-				authors[1] = schema.text(own.uploader) or schema.text(own.channel)
+				for _, tag in ipairs(schema.items_from_json(own.tags) or {}) do tags[#tags + 1] = schema.text_from_json(tag) end
+				authors[1] = schema.text_from_json(own.uploader) or schema.text_from_json(own.channel)
 				local item = page == "" and i or nil
-				local entry = { key = distinct(page ~= "" and page or id), title = schema.text(own.title) or "", text = schema.text(own.description) or "", page_address = page, authors = authors, tags = tags, published_at_unix_seconds = schema.number(own.timestamp),
+				local entry = { key = distinct(page ~= "" and page or id), title = schema.text_from_json(own.title) or "", text = schema.text_from_json(own.description) or "", page_address = page, authors = authors, tags = tags, published_at_unix_seconds = schema.number_from_json(own.timestamp),
 					list_media = function(told_it) return media_of(item and options.address or page, item, told_it) end } --: is(entry, feeds.Entry)
 				made.entries[#made.entries + 1] = entry
 			end

@@ -12,7 +12,7 @@ local json = require("web.json")
 local known_ones = require("agent_sessions.known")
 local results = require("results")
 local rows = require("object_store.sqlite_database")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sessions = require("agent_sessions.session")
 
 --: local Running = results.Operation
@@ -22,7 +22,7 @@ local sessions = require("agent_sessions.session")
 -- columns: those of the table of sessions
 --: Tables = { sessions = String, columns = Map(String, Boolean) }
 
-local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
+local fields_of, items_of, text_of, number_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json, schema.number_from_json
 local NONE = {} --: is(NONE, Fields)
 local MESSAGES_AT_ONCE, SESSIONS_AT_ONCE = 50, 50
 local QUIET = { idle = true, ["agent-switched"] = true } --: is(QUIET, Map(String, Boolean))
@@ -58,10 +58,10 @@ return function(options)
 		--: is(result, results.Result(T))
 		local ok, trouble = pcall(function()
 			local all = { sessions = "session", columns = {} } --: is(all, Tables)
-			if db:query("select 1 from sqlite_master where type = 'table' and name = 'session_v2'"):read_first_row({}) then all.sessions = "session_v2" end
-			local columns = db:query("select name from pragma_table_info(?)")
+			if db:prepare("select 1 from sqlite_master where type = 'table' and name = 'session_v2'"):read_first_row({}) then all.sessions = "session_v2" end
+			local columns = db:prepare("select name from pragma_table_info(?)")
 			columns:for_each_row({ all.sessions }, function()
-				all.columns[columns:text(1) or ""] = true
+				all.columns[columns:get_text_or_blob(1) or ""] = true
 				return false
 			end)
 			result = results.success(f(db, all))
@@ -160,12 +160,12 @@ return function(options)
 	local function messages(db, condition, values)
 		--: is(db, rows.Database)
 		--: is(condition, String)
-		--: is(values, List(rows.Value))
+		--: is(values, List(rows.SqliteValue))
 		--: returns(List(Message))
-		local all, query = {}, db:query("select id, type, seq, time_updated, data from session_message where session_id = ? and " .. condition)
+		local all, query = {}, db:prepare("select id, type, seq, time_updated, data from session_message where session_id = ? and " .. condition)
 		--: is(all, List(Message))
 		query:for_each_row(values, function()
-			local one = { id = query:text(1) or "", type = query:text(2) or "", seq = query:number(3) or 0, updated_ms = query:number(4) or 0, data = query:text(5) or "" } --: is(one, Message)
+			local one = { id = query:get_text_or_blob(1) or "", type = query:get_text_or_blob(2) or "", seq = query:get_number(3) or 0, updated_ms = query:get_number(4) or 0, data = query:get_text_or_blob(5) or "" } --: is(one, Message)
 			all[#all + 1] = one
 			return false
 		end)
@@ -208,11 +208,11 @@ return function(options)
 			--: is(told, results.ResultCallback(sessions.Usage))
 			--: returns(Running)
 			return results.deliver_later(tools, told, read(function(db, tables)
-				local query = db:query("with recursive own(id) as (select ? union select s.id from " .. tables.sessions .. " s join own on s.parent_id = own.id) " .. sums(tables))
+				local query = db:prepare("with recursive own(id) as (select ? union select s.id from " .. tables.sessions .. " s join own on s.parent_id = own.id) " .. sums(tables))
 				query:read_first_row({ id })
-				local cached, cost = query:number(2) or 0, query:number(5) or 0
+				local cached, cost = query:get_number(2) or 0, query:get_number(5) or 0
 				-- A model whose price it doesn't know costs 0 there.
-				local usage = { input_tokens = (query:number(1) or 0) + cached + (query:number(3) or 0), cached_input_tokens = cached, output_tokens = query:number(4) or 0, estimated_us_dollars = cost > 0 and cost or nil } --: is(usage, sessions.Usage)
+				local usage = { input_tokens = (query:get_number(1) or 0) + cached + (query:get_number(3) or 0), cached_input_tokens = cached, output_tokens = query:get_number(4) or 0, estimated_us_dollars = cost > 0 and cost or nil } --: is(usage, sessions.Usage)
 				return usage
 			end))
 		end
@@ -281,17 +281,17 @@ return function(options)
 
 	-- which: SQL that says which of all, with what it's given.
 	local function read_sessions(which, given)
-		--: is(which, String); is(given, List(rows.Value))
+		--: is(which, String); is(given, List(rows.SqliteValue))
 		--: returns(results.Result(List(sessions.Session)))
 		return read(function(db, tables)
 			local all = {}
 			--: is(all, List(sessions.Session))
 			local model = "(select json_extract(m.data, '$.model.id') from session_message m where m.session_id = s.id and m.type = 'assistant' and json_valid(m.data) order by m.seq desc limit 1)"
-			local query = db:query("select id, title, directory, time_created, time_updated, " .. model .. " from " .. tables.sessions .. " s where (parent_id is null or parent_id = '') and " .. which)
+			local query = db:prepare("select id, title, directory, time_created, time_updated, " .. model .. " from " .. tables.sessions .. " s where (parent_id is null or parent_id = '') and " .. which)
 			query:for_each_row(given, function()
-				local created, updated, title = query:number(4), query:number(5), query:text(2)
-				local about = { program_name = "OpenCode", title = title ~= "" and title or nil, directory = query:text(3), started_at_unix_seconds = created and created / 1000, changed_at_unix_seconds = updated and updated / 1000, model_name = query:text(6) } --: is(about, sessions.About)
-				all[#all + 1] = open_session(query:text(1) or "", about)
+				local created, updated, title = query:get_number(4), query:get_number(5), query:get_text_or_blob(2)
+				local about = { program_name = "OpenCode", title = title ~= "" and title or nil, directory = query:get_text_or_blob(3), started_at_unix_seconds = created and created / 1000, changed_at_unix_seconds = updated and updated / 1000, model_name = query:get_text_or_blob(6) } --: is(about, sessions.About)
+				all[#all + 1] = open_session(query:get_text_or_blob(1) or "", about)
 				return false
 			end)
 			return all

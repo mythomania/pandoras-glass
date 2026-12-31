@@ -18,7 +18,7 @@ local kept_programs = require("persistent_processes.persistent_process")
 local known_ones = require("agent_sessions.known")
 local results = require("results")
 local running = require("agent_sessions.running_session")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sessions = require("agent_sessions.session")
 local talking = require("persistent_processes.message_client")
 
@@ -34,7 +34,7 @@ local talking = require("persistent_processes.message_client")
 -- What a client asked the program, by the id of the question
 --: SaidControl = { control_kind = String, of_message = Optional(String), control_number = Number }
 
-local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
+local fields_of, items_of, text_of, number_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json, schema.number_from_json
 local NONE = {} --: is(NONE, Fields)
 local KIND, NOT_OPEN = "claude code", "it isn't open any more"
 -- So many messages that say nothing are dropped at once.

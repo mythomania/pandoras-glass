@@ -52,7 +52,7 @@ function M.create_grammar_unpacker(options)
 			local stream, error_message = options.start("writing/grammar_unpacking_process_start.lua", {})
 			if not stream then return handle_answer(error_message or "no process can be started") end
 			local decode_messages = telling.create_decoder()
-			link = streams.link(stream, { on_data = function(data) for _, message in ipairs(decode_messages(data)) do handle_answer(telling.decode_texts(message)[1] or "") end end,
+			link = streams.create_link(stream, { on_data = function(data) for _, message in ipairs(decode_messages(data)) do handle_answer(telling.decode_texts(message)[1] or "") end end,
 				on_ended = function(end_reason)
 					worker_link = nil
 					handle_answer("the process that unpacks has ended: " .. end_reason)

@@ -622,8 +622,8 @@ local function get_selected_keys(served_object)
 	if not choice then return {} end
 	local cached_selection = window.cached_selection
 	if cached_selection and cached_selection.id == served_object.id and not cached_selection.change_reader.is_invalidated then return cached_selection.selected_keys end
-	if cached_selection then change_tracking.forget(cached_selection.change_reader) end
-	local reader = change_tracking.reader(function() end)
+	if cached_selection then change_tracking.stop_tracking_reads(cached_selection.change_reader) end
+	local reader = change_tracking.create_change_reader(function() end)
 	local keys = change_tracking.track_reads(reader, function() return choice.list_selected_keys() end) or {}
 	window.cached_selection = { id = served_object.id, selected_keys = keys, change_reader = reader, was_change_reported = false }
 	return keys

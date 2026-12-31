@@ -12,7 +12,7 @@ local results = require("results")
 local s3 = require("services.s3")
 local s3_objects = require("files.s3_objects")
 local services = require("net.service")
-local times = require("services.times")
+local rfc3339 = require("services.rfc3339")
 local files = require("files.file")
 
 --: Options = { tools = results.EventLoop, connection = services.Connection, bucket = String, key_property = String }
@@ -39,12 +39,12 @@ return function(options)
 		--: is(token, Optional(String))
 		--: is(told, results.ResultCallback(results.ListPage(files.File)))
 		--: returns(Running)
-		return s3.ListObjectsV2(connection, { Bucket = bucket, ContinuationToken = token }, outcomes.expect(false, told, function(answer)
-			--: is(answer, s3.ListObjectsV2_gives)
+		return s3.ListObjectsV2(connection, { Bucket = bucket, ContinuationToken = token }, outcomes.create_response_callback(false, told, function(answer)
+			--: is(answer, s3.ListObjectsV2_result)
 			local items = {} --: is(items, List(files.File))
 			for _, one in ipairs(answer.Contents or {}) do
 				local key = one.Key or ""
-				if fits(key) then items[#items + 1] = objects.file(key, { name = key, size = one.Size or 0, changed_at_unix_seconds = times.seconds(one.LastModified or ""), tag = one.ETag or "" }, nil) end
+				if fits(key) then items[#items + 1] = objects.file(key, { name = key, size = one.Size or 0, changed_at_unix_seconds = rfc3339.unix_seconds_from_timestamp(one.LastModified or ""), tag = one.ETag or "" }, nil) end
 			end
 			local next_token = answer.NextContinuationToken
 			told(results.success_with_list_page(items, next_token and function(more) return list(fits, next_token, more) end))

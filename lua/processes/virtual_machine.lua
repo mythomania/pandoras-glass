@@ -7,7 +7,7 @@ local json = require("web.json")
 local qmp = require("processes.qmp")
 local results = require("results")
 local running = require("processes.running_program")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 
 -- qapi/run-state.json, RunState. All others stand still.
 local RUNS = { running = true, suspended = true, ["finish-migrate"] = true }
@@ -27,8 +27,8 @@ return function(tools, conversation, own_process)
 		--: is(next_, Function({ running.State }, {}))
 		--: returns()
 		conversation.ask(steps, "query-status", {}, false, fail, function(answer)
-			local fields = schema.fields(answer)
-			local status = schema.text(fields and fields.status) or ""
+			local fields = schema.fields_from_json(answer)
+			local status = schema.text_from_json(fields and fields.status) or ""
 			next_(ENDED[status] and "ended" or RUNS[status] and "running" or "paused")
 		end)
 	end
@@ -109,14 +109,14 @@ return function(tools, conversation, own_process)
 				if state == "ended" then return told(results.failed("it has ended")) end
 				conversation.ask(steps, "query-memory-size-summary", {}, false, told, function(memory)
 					conversation.ask(steps, "query-blockstats", {}, false, told, function(disks)
-						local sizes, read, written = schema.fields(memory), 0, 0
-						for _, one in ipairs(schema.items(disks) or {}) do
-							local disk = schema.fields(one)
-							local stats = schema.fields(disk and disk.stats)
-							read, written = read + (schema.number(stats and stats.rd_bytes) or 0), written + (schema.number(stats and stats.wr_bytes) or 0)
+						local sizes, read, written = schema.fields_from_json(memory), 0, 0
+						for _, one in ipairs(schema.items_from_json(disks) or {}) do
+							local disk = schema.fields_from_json(one)
+							local stats = schema.fields_from_json(disk and disk.stats)
+							read, written = read + (schema.number_from_json(stats and stats.rd_bytes) or 0), written + (schema.number_from_json(stats and stats.wr_bytes) or 0)
 						end
 						-- What it was given: how much of that it has touched, only its process knows.
-						local bytes = (schema.number(sizes and sizes["base-memory"]) or 0) + (schema.number(sizes and sizes["plugged-memory"]) or 0)
+						local bytes = (schema.number_from_json(sizes and sizes["base-memory"]) or 0) + (schema.number_from_json(sizes and sizes["plugged-memory"]) or 0)
 						local use = { processor_seconds = nil, memory_bytes = bytes, read_bytes = read, written_bytes = written } --: is(use, running.Use)
 						told(results.success(use))
 					end)
@@ -140,8 +140,8 @@ return function(tools, conversation, own_process)
 		end, function(state)
 			if state == "ended" then return told(results.success({})) end
 			conversation.ask(steps, "query-name", {}, false, told, function(answer)
-				local fields = schema.fields(answer)
-				told(results.success({ machine(schema.text(fields and fields.name) or "virtual machine", conversation.number()) }))
+				local fields = schema.fields_from_json(answer)
+				told(results.success({ machine(schema.text_from_json(fields and fields.name) or "virtual machine", conversation.number()) }))
 			end)
 		end)
 		return steps.operation

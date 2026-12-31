@@ -8,14 +8,14 @@ local http = require("net.http")
 local json = require("web.json")
 local model = require("language_models.model")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local streams = require("net.streams")
 
 local M = {}
 
 --: local Running = results.Operation
 --: local Fields = schema.Fields
---: Options = { tools = http.HttpClientDependencies, reach = streams.Connector, path = String, headers = List(http.Header), silent_ms = Number }
+--: Options = { tools = http.HttpClientDependencies, reach = streams.Connector, path = String, headers = List(http.HeaderField), silent_ms = Number }
 --: Heard = { text = Optional(String), ending = Optional(OneOf("finished", "too long", "refused")), trouble = Optional(results.ErrorResult) }
 --: local Told = results.ResultCallback(results.ListPage(model.Piece))
 
@@ -24,7 +24,7 @@ local function read(text)
 	--: returns(Optional(Fields))
 	local worked, value = pcall(function() return json.parse(text) end)
 	if not worked then value = nil end
-	return value ~= nil and schema.fields(value) or nil
+	return value ~= nil and schema.fields_from_json(value) or nil
 end
 
 function M.error_result_from_response(status, fields, headers)
@@ -32,9 +32,9 @@ function M.error_result_from_response(status, fields, headers)
 	--: is(fields, Optional(Fields))
 	--: is(headers, Map(String, String))
 	--: returns(results.ErrorResult)
-	local problem = fields and schema.fields(fields.error)
-	local why = problem and schema.text(problem.message) or ("it answered %d"):format(status)
-	if status == 429 or status == 408 or status >= 500 then return { discriminator = "not now", error_message = why, retry_after_ms = http.after_ms(headers, 0) } end
+	local problem = fields and schema.fields_from_json(fields.error)
+	local why = problem and schema.text_from_json(problem.message) or ("it answered %d"):format(status)
+	if status == 429 or status == 408 or status >= 500 then return { discriminator = "not now", error_message = why, retry_after_ms = http.retry_after_ms_from_headers(headers, 0) } end
 	return results.failed(why)
 end
 
@@ -45,9 +45,9 @@ function M.get_json(options, path, told)
 	--: returns(Running)
 	local steps, status, headers, parts = results.create_operation_sequence(), 0, {}, {}
 	--: is(headers, Map(String, String)); is(parts, List(String))
-	local stop = http.ask(options.tools, options.reach, { method = "GET", target = path, headers = options.headers, body = "", silent_ms = options.silent_ms }, { head = function(head) status, headers = head.status, head.headers end, body = function(piece) parts[#parts + 1] = piece end,
+	local stop = http.send_request(options.tools, options.reach, { method = "GET", target = path, headers = options.headers, body = "", idle_timeout_ms = options.silent_ms }, { on_head = function(head) status, headers = head.status, head.headers end, on_body_bytes = function(piece) parts[#parts + 1] = piece end,
 		on_ended = function(ending)
-			if ending.discriminator ~= "whole" then return told({ discriminator = "not now", error_message = ending.error_message }) end
+			if ending.discriminator ~= "complete" then return told({ discriminator = "not now", error_message = ending.error_message }) end
 			local fields = read(table.concat(parts))
 			if status ~= 200 then return told(M.error_result_from_response(status, fields, headers)) end
 			if fields then told(results.success(fields)) else told(results.failed("the answer can't be understood")) end
@@ -112,9 +112,9 @@ function M.ask(options, body, understand, told)
 		tell()
 	end
 	local sent = { { "Content-Type", "application/json" }, { "Accept", "text/event-stream" } }
-	--: is(sent, List(http.Header))
+	--: is(sent, List(http.HeaderField))
 	for _, one in ipairs(options.headers) do sent[#sent + 1] = one end
-	local stop = http.ask(tools, options.reach, { method = "POST", target = options.path, headers = sent, body = json.serialize({ discriminator = "object", fields = body }), silent_ms = options.silent_ms }, { head = function(head) status, headers = head.status, head.headers end, body = function(bytes)
+	local stop = http.send_request(tools, options.reach, { method = "POST", target = options.path, headers = sent, body = json.serialize({ discriminator = "object", fields = body }), idle_timeout_ms = options.silent_ms }, { on_head = function(head) status, headers = head.status, head.headers end, on_body_bytes = function(bytes)
 		buffer = buffer .. bytes
 		if status ~= 200 then return end
 		while true do
@@ -127,7 +127,7 @@ function M.ask(options, body, understand, told)
 		end
 	end, on_ended = function(ending)
 		if is_done or over then return end
-		if status ~= 0 and status ~= 200 and ending.discriminator == "whole" then over = M.error_result_from_response(status, read(buffer), headers) else over = { discriminator = "not now", error_message = ending.error_message ~= "" and ending.error_message or "the answer broke off" } end
+		if status ~= 0 and status ~= 200 and ending.discriminator == "complete" then over = M.error_result_from_response(status, read(buffer), headers) else over = { discriminator = "not now", error_message = ending.error_message ~= "" and ending.error_message or "the answer broke off" } end
 		tell()
 	end })
 	local own = { cancel = function()

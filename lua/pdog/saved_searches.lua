@@ -136,7 +136,7 @@ function M.new(o)
 	--: is(o, Options)
 	--: returns(SavedSearches)
 	local store, tools = o.store, o.tools
-	local kept = store.named(NAME)
+	local kept = store.get_named_object(NAME)
 	local made = {} --: is(made, Map(String, Made))
 	local places = nil --: is(places, Optional(Map(String, Place)))
 

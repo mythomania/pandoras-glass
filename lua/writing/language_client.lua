@@ -18,8 +18,8 @@ local json = require("web.json")
 local language_server_protocol = require("writing.language_server_protocol")
 local path_capabilities = require("commands.path_capabilities")
 local results = require("results")
-local rpc = require("net.rpc")
-local schema = require("net.schema")
+local rpc = require("net.json_rpc_peer")
+local schema = require("net.json_schema")
 local argument_list = require("commands.argument_list")
 
 local M = {}
@@ -38,11 +38,11 @@ local M = {}
 -- on_refresh_needed(): The problems can be different although no text has changed, or the server has ended and the texts have to be opened
 -- again.
 --: LanguageClientOptions = { event_loop = results.EventLoop, server_name = Optional(String), program = process_runner.Program, server_command = argument_list.Call, folder = folders.Folder, folder_capability = path_capabilities.PathCapability, home_folder_capability = Optional(path_capabilities.PathCapability), language_id_by_extension = Map(String, String), response_timeout_ms = Number, max_memory_bytes = Optional(Number), watch_files = Optional(WatchFiles), on_refresh_needed = Optional(Function({}, {})) }
---: ServerProcess = { peer = rpc.Peer, stop = Function({}, {}) }
+--: ServerProcess = { peer = rpc.JsonRpcPeer, stop = Function({}, {}) }
 -- A server that has been initialized. last_version_by_uri: Also has the texts that were closed, because a version number must not be used
 -- twice. text_change_count: How often any text was opened, changed or closed. sends_unversioned_diagnostics: It has sent diagnostics without a
 -- version. on_server_stopped: Called when the session ends.
---: ServerSession = { peer = rpc.Peer, stop = Function({}, {}), server_capabilities = Fields, uses_utf8_positions = Boolean, open_text_by_uri = Map(String, ServerText), last_version_by_uri = Map(String, Number), text_change_count = Number, sends_unversioned_diagnostics = Boolean, on_server_stopped = Set(Function({}, {})), stop_watching_files = Optional(Function({}, {})) }
+--: ServerSession = { peer = rpc.JsonRpcPeer, stop = Function({}, {}), server_capabilities = Fields, uses_utf8_positions = Boolean, open_text_by_uri = Map(String, ServerText), last_version_by_uri = Map(String, Number), text_change_count = Number, sends_unversioned_diagnostics = Boolean, on_server_stopped = Set(Function({}, {})), stop_watching_files = Optional(Function({}, {})) }
 -- A text that is open on the server. diagnostics: Those of this version, or nil if they aren't known yet. on_diagnostics: Waits for them.
 -- stop_separate_check: Stops the separate server that checks this version. open_count: How many TextOpenings there are.
 --: ServerText = { text_uri = String, language_id = String, version_number = Number, content = String, diagnostics = Optional(List(Json)), on_diagnostics = List(Function({ List(Json) }, {})), stop_separate_check = Optional(Function({}, {})), open_count = Number }
@@ -64,7 +64,7 @@ local MAX_EXCERPT_TEXT_BYTES = 300
 local FILE_CHANGE_TYPES = { new = 1, changed = 2, gone = 3 } --: is(FILE_CHANGE_TYPES, Map(String, Number))
 local FILES_CHANGED_METHOD = "workspace/didChangeWatchedFiles"
 
-local get_fields, get_items, get_text, get_number = schema.fields, schema.items, schema.text, schema.number
+local get_fields, get_items, get_text, get_number = schema.fields_from_json, schema.items_from_json, schema.text_from_json, schema.number_from_json
 local NO_FIELDS = {} --: is(NO_FIELDS, Fields)
 local JSON_NULL = { discriminator = "null" } --: is(JSON_NULL, Json)
 local function json_object(fields)
@@ -192,7 +192,7 @@ function M.create_assistant(options)
 		readable_paths[#readable_paths + 1] = options.folder_capability
 		local home_folder_capability, max_memory_bytes = options.home_folder_capability, options.max_memory_bytes
 		local current_peer, stop_process = nil, nil
-		--: is(current_peer, Optional(rpc.Peer)); is(stop_process, Optional(Function({}, {})))
+		--: is(current_peer, Optional(rpc.JsonRpcPeer)); is(stop_process, Optional(Function({}, {})))
 		local function finish(error_message)
 			--: is(error_message, Optional(String))
 			--: returns()
@@ -200,7 +200,7 @@ function M.create_assistant(options)
 			is_over = true
 			local known_peer, known_stop = current_peer, stop_process
 			if known_stop then known_stop() end
-			if known_peer then known_peer.fail() end
+			if known_peer then known_peer.fail_pending_calls() end
 			if error_message then on_unexpected_end(error_message) end
 		end
 		local function fail_invalid_message() finish(server_name .. " sent something invalid") end
@@ -222,7 +222,7 @@ function M.create_assistant(options)
 			started_process:stop()
 		end
 		local root_uri = folder_uri:gsub("/$", "")
-		local peer = rpc.peer(function(text)
+		local peer = rpc.create_peer(function(text)
 			started_process:write(language_server_protocol.encode_message(text))
 			if started_process:get_buffered_byte_count() > MAX_BUFFERED_BYTES then event_loop.schedule(function() finish(server_name .. " doesn't respond") end, event_loop.now_ms()) end
 		end, on_notification, function(method, params)
@@ -242,7 +242,7 @@ function M.create_assistant(options)
 		end)
 		current_peer = peer
 		local is_supported, content_formats, is_initialized = true, json_list({ "markdown", "plaintext" }), false
-		peer.ask("initialize", { processId = JSON_NULL, clientInfo = json_object({ name = "pdog" }), rootUri = root_uri, workspaceFolders = json_list({ json_object({ uri = root_uri, name = "folder" }) }), capabilities = json_object({
+		peer.call("initialize", { processId = JSON_NULL, clientInfo = json_object({ name = "pdog" }), rootUri = root_uri, workspaceFolders = json_list({ json_object({ uri = root_uri, name = "folder" }) }), capabilities = json_object({
 			general = json_object({ positionEncodings = json_list({ "utf-8", "utf-16" }) }), workspace = json_object({ configuration = is_supported, workspaceFolders = is_supported, didChangeWatchedFiles = json_object({ dynamicRegistration = options.watch_files ~= nil }) }),
 			textDocument = json_object({ publishDiagnostics = json_object({ versionSupport = is_supported }), diagnostic = json_object({}), hover = json_object({ contentFormat = content_formats }), definition = json_object({}), references = json_object({}), rename = json_object({ prepareSupport = false }),
 				completion = json_object({ completionItem = json_object({ snippetSupport = false, documentationFormat = content_formats }) }), codeAction = json_object({ codeActionLiteralSupport = json_object({ codeActionKind = json_object({ valueSet = json_list({ "quickfix" }) }) }) }) }),
@@ -259,7 +259,7 @@ function M.create_assistant(options)
 	end
 
 	local function send_did_open(peer, text, version)
-		--: is(peer, rpc.Peer); is(text, ServerText); is(version, Number)
+		--: is(peer, rpc.JsonRpcPeer); is(text, ServerText); is(version, Number)
 		--: returns()
 		peer.send_notification("textDocument/didOpen", { textDocument = json_object({ uri = text.text_uri, languageId = text.language_id, version = version, text = text.content }) })
 	end
@@ -385,7 +385,7 @@ function M.create_assistant(options)
 		local is_over, request_id = false, nil
 		--: is(request_id, Optional(Number))
 		if current_session ~= session then return results.deliver_later(event_loop, callback, create_server_ended_error()) end
-		request_id = session.peer.ask(method, params, function(result, rpc_error)
+		request_id = session.peer.call(method, params, function(result, rpc_error)
 			if is_over then return end
 			is_over = true
 			if rpc_error then
@@ -402,7 +402,7 @@ function M.create_assistant(options)
 			local known_request_id = request_id
 			if is_over or not known_request_id then return end
 			is_over = true
-			session.peer.forget(known_request_id)
+			session.peer.forget_call(known_request_id)
 			session.peer.send_notification("$/cancelRequest", { id = known_request_id })
 			callback({ discriminator = "not now", error_message = server_name .. " doesn't respond", retry_after_ms = options.response_timeout_ms })
 		end, event_loop.now_ms() + options.response_timeout_ms)
@@ -410,7 +410,7 @@ function M.create_assistant(options)
 			local known_request_id = request_id
 			if is_over or not known_request_id then return end
 			is_over = true
-			session.peer.forget(known_request_id)
+			session.peer.forget_call(known_request_id)
 			session.peer.send_notification("$/cancelRequest", { id = known_request_id })
 			event_loop.schedule(function() callback({ discriminator = "stopped" }) end, event_loop.now_ms())
 		end }
@@ -508,7 +508,7 @@ function M.create_assistant(options)
 				local document = get_fields(change_fields.textDocument) or NO_FIELDS
 				add_edits(get_text(document.uri) or "", get_number(document.version), change_fields.edits)
 			end
-		else for _, uri in ipairs(schema.sorted(changes_by_uri)) do add_edits(uri, nil, changes_by_uri[uri]) end end
+		else for _, uri in ipairs(schema.list_sorted_names(changes_by_uri)) do add_edits(uri, nil, changes_by_uri[uri]) end end
 		return server_edits
 	end
 

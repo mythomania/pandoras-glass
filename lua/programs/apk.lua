@@ -11,7 +11,7 @@ local places = require("commands.path_capabilities")
 local plans = require("change_plans.change_plan")
 local results = require("results")
 local running = require("repositories.command_queue")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sources = require("programs.package_source")
 local whole_run = require("programs.run_to_completion")
 local words = require("commands.argument_list")
@@ -27,14 +27,14 @@ local NONE = {} --: is(NONE, schema.Fields)
 local function fields_of(value)
 	--: is(value, Optional(json.Json))
 	--: returns(schema.Fields)
-	return schema.fields(value) or NONE
+	return schema.fields_from_json(value) or NONE
 end
 
 local function texts_of(value)
 	--: is(value, Optional(json.Json))
 	--: returns(List(String))
 	local all = {} --: is(all, List(String))
-	for _, one in ipairs(schema.items(value) or {}) do all[#all + 1] = schema.text(one) end
+	for _, one in ipairs(schema.items_from_json(value) or {}) do all[#all + 1] = schema.text_from_json(one) end
 	return all
 end
 
@@ -75,14 +75,14 @@ return function(options)
 			local missing = whole.stderr_text:match("WARNING: ([%a ]*opening [^\n]*)")
 			if missing then return fail({ discriminator = "not now", error_message = missing, retry_after_ms = nil }) end
 			local value, why = json.parse(whole.output)
-			local list = schema.items(value)
+			local list = schema.items_from_json(value)
 			if not list then return fail(results.failed(why or "apk told something else than a list")) end
 			local all = {} --: is(all, List(Package))
 			for _, one in ipairs(list) do
 				local fields = fields_of(one)
-				local name, version = schema.text(fields.name), schema.text(fields.version)
+				local name, version = schema.text_from_json(fields.name), schema.text_from_json(fields.version)
 				if name and version then
-					all[#all + 1] = { name = name, version = version, about = schema.text(fields.description), installed_bytes = schema.number(fields["installed-size"]) or 0, file_bytes = schema.number(fields["file-size"]) or 0,
+					all[#all + 1] = { name = name, version = version, about = schema.text_from_json(fields.description), installed_bytes = schema.number_from_json(fields["installed-size"]) or 0, file_bytes = schema.number_from_json(fields["file-size"]) or 0,
 						needed_by = texts_of(fields["reverse-depends"]) }
 				end
 			end

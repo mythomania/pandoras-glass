@@ -1,9 +1,9 @@
 -- Implements screens.brightness_control for panels whose backlight the kernel controls, such as those of laptops.
 local brightness_control = require("screens.brightness_control")
-local bus_outcomes = require("services.bus_outcomes")
+local results_from_bus_calls = require("services.results_from_bus_calls")
 local dbus_service = require("dbus.service")
 local logind_session = require("dbus.made.org_freedesktop_login1_Session")
-local polling = require("services.polling")
+local state_subscriptions = require("services.state_subscriptions")
 local results = require("results")
 
 local M = {}
@@ -45,7 +45,7 @@ function M.create_brightness_controls(event_loop, list_panels, subscribe_to_chan
 			end,
 			subscribe_to_changes = function(listener)
 				--: is(listener, results.EventListener(Number))
-				return polling.follow(event_loop, read_brightness, subscribe_to_changes, tostring, listener)
+				return state_subscriptions.subscribe_to_state(event_loop, read_brightness, subscribe_to_changes, tostring, listener)
 			end,
 		}
 	end
@@ -68,8 +68,8 @@ function M.create_logind_level_setter(session)
 	--: returns(SetBacklightLevel)
 	return function(panel_name, level, callback)
 		--: is(panel_name, String); is(level, Number); is(callback, results.ResultCallback(results.NoValue))
-		return bus_outcomes.tell_done(function(done)
-			return logind_session.call.SetBrightness(session, "backlight", panel_name, level, { timeout_ms = bus_outcomes.WITHIN_MS }, done)
+		return results_from_bus_calls.start_operation_without_value(function(done)
+			return logind_session.call.SetBrightness(session, "backlight", panel_name, level, { timeout_ms = results_from_bus_calls.CALL_TIMEOUT_MS }, done)
 		end, callback)
 	end
 end

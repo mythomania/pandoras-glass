@@ -30,7 +30,7 @@ function M.new()
 	--: is(hovered_paths, PathSet)
 	--: is(pressed_paths, PathSet)
 	--: is(queried_widths, Set(Number))
-	return setmetatable({ hovered_paths = hovered_paths, pressed_paths = pressed_paths, queried_widths = queried_widths, width = 0, focused_path = nil, is_focused_by_keyboard = false, requested_focus_path = nil, changes = change_tracking.new() }, InteractionState)
+	return setmetatable({ hovered_paths = hovered_paths, pressed_paths = pressed_paths, queried_widths = queried_widths, width = 0, focused_path = nil, is_focused_by_keyboard = false, requested_focus_path = nil, changes = change_tracking.create_change_log() }, InteractionState)
 end
 
 -- Requests the focus for the element, which gets it if it exists after the next update.
@@ -44,7 +44,7 @@ end
 function InteractionState:is_hovered(path)
 	--: is(path, String)
 	--: returns(Boolean)
-	self.changes:read("over " .. path)
+	self.changes:record_read("over " .. path)
 	return self.hovered_paths[path] == true
 end
 
@@ -52,7 +52,7 @@ end
 function InteractionState:is_pressed(path)
 	--: is(path, String)
 	--: returns(Boolean)
-	self.changes:read("down " .. path)
+	self.changes:record_read("down " .. path)
 	return self.pressed_paths[path] == true
 end
 
@@ -60,7 +60,7 @@ end
 function InteractionState:is_focused(path)
 	--: is(path, String)
 	--: returns(Boolean, Boolean)
-	self.changes:read("at " .. path)
+	self.changes:record_read("at " .. path)
 	local is_focused = self.focused_path == path
 	return is_focused, is_focused and self.is_focused_by_keyboard
 end
@@ -68,7 +68,7 @@ end
 function InteractionState:has_focus_within(path)
 	--: is(path, String)
 	--: returns(Boolean)
-	self.changes:read("in " .. path)
+	self.changes:record_read("in " .. path)
 	return self.focused_path ~= nil and is_at_or_inside(self.focused_path, path)
 end
 
@@ -76,7 +76,7 @@ end
 function InteractionState:is_narrower_than(width)
 	--: is(width, Number)
 	--: returns(Boolean)
-	self.changes:read(("w %d"):format(width))
+	self.changes:record_read(("w %d"):format(width))
 	self.queried_widths[width] = true
 	return self.width < width
 end

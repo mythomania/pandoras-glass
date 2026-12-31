@@ -2,7 +2,7 @@
 --
 -- Mutter arranges logical monitors, each of which is shown by one or more screens. They have to touch each other and start at 0, 0, and one
 -- of them has to be the primary one: the current one stays it, or the first one becomes it if the current one is turned off.
-local bus_outcomes = require("services.bus_outcomes")
+local results_from_bus_calls = require("services.results_from_bus_calls")
 local call_errors = require("dbus.call_errors")
 local dbus_service = require("dbus.service")
 local display_config = require("dbus.made.org_gnome_Mutter_DisplayConfig")
@@ -14,7 +14,7 @@ local variant_values = require("dbus.variant_values")
 local M = {}
 
 local INTERFACE, OBJECT_PATH = "org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig"
-local CALL_OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS, no_start = true } --: is(CALL_OPTIONS, dbus_service.CallOptions)
+local CALL_OPTIONS = { timeout_ms = results_from_bus_calls.CALL_TIMEOUT_MS, no_start = true } --: is(CALL_OPTIONS, dbus_service.CallOptions)
 -- Methods of ApplyMonitorsConfig. With the persistent one, GNOME would ask the user whether to keep the arrangement.
 local VERIFY, TEMPORARY = 0, 1
 -- Values of PowerSaveMode, which holds for all screens. Below 0: not supported.
@@ -104,7 +104,7 @@ function M.create_screen_manager(service)
 		--: is(steps, results.OperationSequence); is(on_error, Function({ results.ErrorResult }, {}))
 		--: is(on_state, Function({ DisplayState }, {}))
 		--: returns()
-		bus_outcomes.ask(steps, false, function(done)
+		results_from_bus_calls.run_call(steps, false, function(done)
 			return display_config.call.GetCurrentState(object, CALL_OPTIONS, done)
 		end, on_error, on_state)
 	end
@@ -112,7 +112,7 @@ function M.create_screen_manager(service)
 		--: is(steps, results.OperationSequence); is(on_error, Function({ results.ErrorResult }, {}))
 		--: is(on_power_mode, Function({ Number }, {}))
 		--: returns()
-		bus_outcomes.ask(steps, false, function(done)
+		results_from_bus_calls.run_call(steps, false, function(done)
 			return display_config.read.PowerSaveMode(object, CALL_OPTIONS, done)
 		end, on_error, on_power_mode)
 	end
@@ -186,7 +186,7 @@ function M.create_screen_manager(service)
 			end
 			local first_logical_monitor = new_logical_monitors[1]
 			if first_logical_monitor and not has_primary then first_logical_monitor.item5 = true end
-			bus_outcomes.ask(steps, method ~= VERIFY, function(done)
+			results_from_bus_calls.run_call(steps, method ~= VERIFY, function(done)
 				return display_config.call.ApplyMonitorsConfig(object, state.serial, method, new_logical_monitors, {}, CALL_OPTIONS, done)
 			end, callback, function() callback(results.success_without_value) end)
 		end)
@@ -210,7 +210,7 @@ function M.create_screen_manager(service)
 		read_power_mode(steps, callback, function(power_mode)
 			if power_mode < 0 then return callback(results.failed("the desktop can't put these screens to sleep")) end
 			if (power_mode > POWER_ON) == is_asleep then return callback(results.success_without_value) end
-			bus_outcomes.ask(steps, true, function(done)
+			results_from_bus_calls.run_call(steps, true, function(done)
 				return display_config.write.PowerSaveMode(object, is_asleep and POWER_OFF or POWER_ON, CALL_OPTIONS, done)
 			end, callback, function() callback(results.success_without_value) end)
 		end)

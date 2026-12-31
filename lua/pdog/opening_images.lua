@@ -29,7 +29,7 @@ local sources = require("video.media_source")
 local views = require("pdog.viewers.image")
 local way = require("pdog.viewer")
 
---: Shared = { changes = changes.Changes, users = Number, own = Optional(filled.BackgroundImage), why = Optional(String), stop = Function({}, {}) }
+--: Shared = { changes = changes.ChangeLog, users = Number, own = Optional(filled.BackgroundImage), why = Optional(String), stop = Function({}, {}) }
 --: Options = { unreadable = Function({ String }, {}), memory = memories.Memory, home = String, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), read = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }), png = png_encoders.PngEncoder, reading = readings.MetadataReader, cropping = crop_files.ImageCropper, pixels = Function({ List(boards.Item), turned.ImageRectangle, Number }, { memories.UInt32s }) }
 --: extends(turned.BlockGridAxis, planes.GridLines)
 --: extends(larges.LargeImageView, shown.LargeImage)
@@ -185,7 +185,7 @@ return function(o)
 		--: returns(Shared)
 		local file = background.file
 		local path, is_over = file:sub(1, 2) == "~/" and o.home .. file:sub(2) or file, false --: is(is_over, Boolean)
-		local new = { changes = changes.new(), users = 0, own = nil, why = nil, stop = function() end } --: is(new, Shared)
+		local new = { changes = changes.create_change_log(), users = 0, own = nil, why = nil, stop = function() end } --: is(new, Shared)
 		local opening = o.open({ path = path }, function(picture)
 			if picture and is_over then return picture:close() end
 			if picture then
@@ -221,7 +221,7 @@ return function(o)
 			shared.stop()
 		end } --: is(new, filled.BackgroundImage)
 		new.get_image = function()
-			shared.changes:read("")
+			shared.changes:record_read("")
 			local own = shared.own
 			if not own then
 				new.error_message = shared.why

@@ -1,5 +1,5 @@
 -- The PortConnections of JACK, through its D-Bus service (jackdbus). It doesn't see a server that was started without jackdbus, and never starts one.
-local bus_outcomes = require("services.bus_outcomes")
+local results_from_bus_calls = require("services.results_from_bus_calls")
 local create_port_connections = require("audio_io.port_connections_from_snapshots")
 local org_jackaudio_JackControl = require("dbus.made.org_jackaudio_JackControl")
 local org_jackaudio_JackPatchbay = require("dbus.made.org_jackaudio_JackPatchbay")
@@ -7,7 +7,7 @@ local port_connections = require("audio_io.port_connections")
 local results = require("results")
 local service = require("dbus.service")
 
-local CALL_OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS, no_start = true }
+local CALL_OPTIONS = { timeout_ms = results_from_bus_calls.CALL_TIMEOUT_MS, no_start = true }
 --: is(CALL_OPTIONS, service.CallOptions)
 -- JackPortIsInput in jack/types.h, and the port type in jackdbus's patchbay.c
 local PORT_FLAG_INPUT, PORT_TYPE_MIDI = 1, 1
@@ -23,9 +23,9 @@ return function(event_loop, bus)
 	local function read_snapshot(operation_sequence, on_error, on_success)
 		--: is(operation_sequence, results.OperationSequence); is(on_error, Function({ results.ErrorResult }, {})); is(on_success, Function({ create_port_connections.ServerSnapshot }, {}))
 		--: returns()
-		bus_outcomes.ask(operation_sequence, false, function(callback) return org_jackaudio_JackControl.call.IsStarted(controller, CALL_OPTIONS, callback) end, on_error, function(status)
+		results_from_bus_calls.run_call(operation_sequence, false, function(callback) return org_jackaudio_JackControl.call.IsStarted(controller, CALL_OPTIONS, callback) end, on_error, function(status)
 			if not status.started then return on_error({ discriminator = "not now", error_message = NOT_RUNNING_MESSAGE, retry_after_ms = nil }) end
-			bus_outcomes.ask(operation_sequence, false, function(callback) return org_jackaudio_JackPatchbay.call.GetGraph(controller, 0, CALL_OPTIONS, callback) end, on_error, function(graph)
+			results_from_bus_calls.run_call(operation_sequence, false, function(callback) return org_jackaudio_JackPatchbay.call.GetGraph(controller, 0, CALL_OPTIONS, callback) end, on_error, function(graph)
 				local snapshot = { ports = {}, connections = {} } --: is(snapshot, create_port_connections.ServerSnapshot)
 				-- Clients: ID, name, ports. Ports: ID, name, flags, type.
 				for _, client in ipairs(graph.clients_and_ports) do
@@ -43,11 +43,11 @@ return function(event_loop, bus)
 
 	local function connect_ports(operation_sequence, output_port, input_port, on_error, on_success)
 		--: is(connect_ports, create_port_connections.ConnectionChange)
-		bus_outcomes.ask(operation_sequence, true, function(callback) return org_jackaudio_JackPatchbay.call.ConnectPortsByID(controller, output_port.id, input_port.id, CALL_OPTIONS, callback) end, on_error, function() on_success() end)
+		results_from_bus_calls.run_call(operation_sequence, true, function(callback) return org_jackaudio_JackPatchbay.call.ConnectPortsByID(controller, output_port.id, input_port.id, CALL_OPTIONS, callback) end, on_error, function() on_success() end)
 	end
 	local function disconnect_ports(operation_sequence, output_port, input_port, on_error, on_success)
 		--: is(disconnect_ports, create_port_connections.ConnectionChange)
-		bus_outcomes.ask(operation_sequence, true, function(callback) return org_jackaudio_JackPatchbay.call.DisconnectPortsByID(controller, output_port.id, input_port.id, CALL_OPTIONS, callback) end, on_error, function() on_success() end)
+		results_from_bus_calls.run_call(operation_sequence, true, function(callback) return org_jackaudio_JackPatchbay.call.DisconnectPortsByID(controller, output_port.id, input_port.id, CALL_OPTIONS, callback) end, on_error, function() on_success() end)
 	end
 
 	local function subscribe_to_changes(unordered_listener)

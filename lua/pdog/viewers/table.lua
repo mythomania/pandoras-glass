@@ -250,7 +250,7 @@ return function(o)
 			local look = kind == "csv" and drafts.look or file.look
 			local inner = tables_of(kind, around.resource.name, look, around.get_address)
 			if not inner then return told(nil) end
-			local choices, scale, noted = choices_from(own.choices), 1, changes.new()
+			local choices, scale, noted = choices_from(own.choices), 1, changes.create_change_log()
 			if type(own.scale) == "number" then scale = own.scale end
 			local all = with_choices(tools, inner, choices)
 			-- by_name: the open tables. kept: saved state of tables that haven't been opened yet. current: the visible table; nil: the list is visible
@@ -869,11 +869,11 @@ return function(o)
 			end
 			local function page()
 				--: returns(things.Page)
-				noted:read("page")
+				noted:record_read("page")
 				local own_text = text
 				if is_text and own_text then return own_text.page(around.get_theme("text", around.resource).text(scale), {}) end
 				local one = current
-				if one then one.grid.changes:read("about") end
+				if one then one.grid.changes:record_read("about") end
 				local top, sheet = top_of()
 				return { title = around.resource.name, style_sheet = sheet, header_elements = top, main_element = { discriminator = "document", key = "cells", document_name = one and "table " .. one.name or "list", accessible_name = one and one.name or around.resource.name } }
 			end
@@ -961,8 +961,8 @@ return function(o)
 
 			local history = { text = "", can = function() return false end, step = function() return false end } --: is(history, way.History)
 			history.can = function(is_forth)
-				noted:read("unsaved")
-				noted:read("page")
+				noted:record_read("unsaved")
+				noted:record_read("page")
 				local own_text = text
 				if is_text and own_text then
 					history.text = own_text.history.text
@@ -1042,19 +1042,19 @@ return function(o)
 					told_closed = tell
 					settled()
 				end, unsaved = function()
-					noted:read("unsaved")
-					noted:read("page")
+					noted:record_read("unsaved")
+					noted:record_read("page")
 					local own_text = text
 					if is_text and own_text then return own_text.unsaved() end
 					return count() > 0 or drafts.text() ~= nil
 				end, get_status_message = function()
-					noted:read("unsaved")
-					noted:read("page")
+					noted:record_read("unsaved")
+					noted:record_read("page")
 					local unsaved = count()
 					if is_text or drafts.text() then return nil end
 					return unsaved > 0 and (unsaved == 1 and "Unsaved changes in 1 row" or "Unsaved changes in " .. unsaved .. " rows") or nil
 				end, serialize_state = out, actions = actions, choosers = function()
-					noted:read("page")
+					noted:record_read("page")
 					local one = current
 					return one and not is_text and one.choosers() or {}
 				end, text = function()

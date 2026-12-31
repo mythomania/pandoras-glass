@@ -132,27 +132,27 @@ function IMPLS.our_store(world)
 		world.tools.schedule(function() end, ends)
 		world.run(function() return world.tools.now_ms() >= ends end, function() return "a moment" end)
 	end)
-	local open = require("object_store.open_store")({ start = support.companions(world.sockets), memory = support.memory, library = support.sqlite, schedule = world.sockets.schedule, files = support.files,
+	local open = require("object_store.open_store")({ start_worker_process = support.companions(world.sockets), memory = support.memory, library = support.sqlite, schedule = world.sockets.schedule, files = support.files,
 		random_bytes = world.tools.random_bytes, now_unix_seconds = world.tools.now_unix_seconds, now_ms = world.tools.now_ms, log = function() end })
 	local function start()
 		local keeper = assert(open(path))
 		world.finally(keeper.close)
 		-- As a program does it that shares its store: it looks before whatever it does.
 		local tools = { now_ms = world.tools.now_ms, schedule = function(f, at) world.tools.schedule(function()
-			keeper.notice()
+			keeper.detect_external_changes()
 			f()
 		end, at) end }
-		return require("notes.store_notebook").open({ tools = tools, clock = clock(), name = "made up", store = keeper.person }), keeper
+		return require("notes.store_notebook").open({ tools = tools, clock = clock(), name = "made up", store = keeper.user_store }), keeper
 	end
 	local own = { has_tasks = true, has_task_dates = true, has_headings_to_link = true, has_same_titles = true, parts_stay = true }
 	local keeper
 	own.notebook, keeper = start()
 	own.again = function() return (start()) end
 	own.raw = function()
-		keeper.notice()
+		keeper.detect_external_changes()
 		local all = {}
-		for _, id in ipairs(keeper.person.find_objects({ object_type = "note" }).ids()) do
-			local thing = keeper.person.find_object(id)
+		for _, id in ipairs(keeper.user_store.find_objects({ object_type = "note" }).ids()) do
+			local thing = keeper.user_store.find_object(id)
 			local said = { thing.text("title"), thing.text("day") or "", thing.text("text") }
 			for _, tag in ipairs(thing.links("tagged")) do said[#said + 1] = "tag " .. tag.text("title") end
 			for _, part in ipairs(thing.list_child_objects()) do said[#said + 1] = part.text("name") .. " " .. tostring(part.text("text") or part.number("number")) end
@@ -162,10 +162,10 @@ function IMPLS.our_store(world)
 		return all
 	end
 	own.type = function(title, text)
-		keeper.notice()
-		for _, id in ipairs(keeper.person.find_objects({ object_type = "note" }).ids()) do
-			local thing = keeper.person.find_object(id)
-			if thing.text("title") == title then return keeper.person.change({ "typed" }, function() thing.set("text", thing.text("text") .. "\n" .. text .. "\n") end) end
+		keeper.detect_external_changes()
+		for _, id in ipairs(keeper.user_store.find_objects({ object_type = "note" }).ids()) do
+			local thing = keeper.user_store.find_object(id)
+			if thing.text("title") == title then return keeper.user_store.change({ "typed" }, function() thing.set("text", thing.text("text") .. "\n" .. text .. "\n") end) end
 		end
 		error("no " .. title)
 	end
@@ -178,8 +178,8 @@ function IMPLS.notion(world)
 	local columns = { Name = "title", Tags = "multi_select", Kind = "rich_text", When = "date", Stage = "select", Count = "number", Done = "checkbox", Site = "url" }
 	local there = require("pdog_tests.notion_server").new(world.tools, "made-up", columns, function() return NOW end)
 	local json, module, beside = require("web.json"), require("notes.notion"), world.directory()
-	local read = assert(require("net.openapi").read(assert(json.parse(support.read(support.root .. "/data/net/notion.json"), 100))))
-	local connection = require("net.routes").connect(world.tools, there.reach, read.service_description, read.routes, { base = "", headers = module.HEADERS, sign = module.sign("made-up") })
+	local read = assert(require("net.openapi").service_from_document(assert(json.parse(support.read(support.root .. "/data/net/notion.json"), 100))))
+	local connection = require("net.routes").connect(world.tools, there.reach, read.service_description, read.routes, { base_path = "", headers = module.HEADERS, sign_request = module.sign("made-up") })
 	local function start()
 		return world.value(function(told) return module.open({ tools = world.tools, clock = clock(), name = "made up", connection = connection, data_source_id = there.source_id, poll_ms = 100, unfinished = require("notes.note_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
 	end

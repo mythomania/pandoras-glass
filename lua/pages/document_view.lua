@@ -107,7 +107,7 @@ function M.new(options)
 	local room = { w = 600, h = 400, screen_w = 600, screen_h = 400, density = 1 }
 	--: is(room, Room)
 	local sources, tints = {}, {} --: is(sources, Map(Element, documents.DocumentBlock)); is(tints, Map(documents.CodeBlock, List(paint.Tint)))
-	local self = setmetatable({ sources = sources, tints = tints, options = options, page = page, sheets = styles.open(page, {}), sheet = "", changes = changes.new(), texts = texts, pieces = pieces, held = held, former = former, sheets_held = sheets_held, opened = opened, pending_operations = waiting, old = old, found = found, found_in = found_in, looked = 0,
+	local self = setmetatable({ sources = sources, tints = tints, options = options, page = page, sheets = styles.open(page, {}), sheet = "", changes = changes.create_change_log(), texts = texts, pieces = pieces, held = held, former = former, sheets_held = sheets_held, opened = opened, pending_operations = waiting, old = old, found = found, found_in = found_in, looked = 0,
 		room = room, laid = nil, formula = nil, source = nil, from = nil, to = nil, version = 0, report = nil, wanted = "", ignores_case = true }, Viewing)
 	--: is(self.formula, Optional(Function({ Element, properties.Style }, { laying.Laid }))); is(self.laid, Optional(Laid)); is(self.source, Optional(Source)); is(self.from, Optional(Point)); is(self.to, Optional(Point)); is(self.report, Optional(outside.Report))
 	return self
@@ -443,14 +443,14 @@ end
 -- What is shown now, as it was given.
 function Viewing:now()
 	--: returns(Optional(Source))
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.source
 end
 
 -- Its pieces ---------------------------------------------------------------------------------------------------------------------
 
 function Viewing:keys()
-	self.changes:read("")
+	self.changes:record_read("")
 	return lay(self).keys
 end
 
@@ -562,7 +562,7 @@ end
 function Viewing:get_block_layout(key)
 	--: is(key, String)
 	--: returns(Optional(Piece))
-	self.changes:read("")
+	self.changes:record_read("")
 	local own = lay(self)
 	local known = self.pieces[key]
 	if known then return known end
@@ -707,7 +707,7 @@ end
 
 -- The color behind all of it: white if the page says nothing, as in browsers.
 function Viewing:canvas()
-	self.changes:read("")
+	self.changes:record_read("")
 	local color = lay(self).canvas
 	return color >= 0x1000000 and color or self.options.is_clear and 0 or 0xFFFFFFFF
 end
@@ -716,8 +716,8 @@ end
 function Viewing:stamp(key)
 	--: is(key, String)
 	--: returns(List(Number))
-	self.changes:read("")
-	self.changes:read("selection")
+	self.changes:record_read("")
+	self.changes:record_read("selection")
 	local one, from, to = self:get_block_layout(key), self.from, self.to
 	if not one then return { 0 } end
 	local out = { self.version }
@@ -813,7 +813,7 @@ end
 
 function Viewing:selected()
 	--: returns(String)
-	self.changes:read("selection")
+	self.changes:record_read("selection")
 	local from, to = self.from, self.to
 	if not from or not to then return "" end
 	from, to = ordered(from, to)
@@ -931,8 +931,8 @@ end
 
 function Viewing:found_now()
 	--: returns(Number, Optional(Number), Boolean)
-	self.changes:read("")
-	self.changes:read("selection")
+	self.changes:record_read("")
+	self.changes:record_read("selection")
 	return #self.found, selected_one(self), self.wanted == "" or self.looked >= #lay(self).boxed.texts
 end
 
@@ -1119,7 +1119,7 @@ end
 
 function Viewing:outside()
 	--: returns(outside.Report)
-	self.changes:read("")
+	self.changes:record_read("")
 	local known = self.report
 	if not known then
 		known = outside.find(self.page, self.sheets, { setting = setting_of(self), is_any_width = true, is_any_look = true })
@@ -1155,7 +1155,7 @@ end
 
 function Viewing:html()
 	--: returns(tree.Page)
-	self.changes:read("")
+	self.changes:record_read("")
 	-- A tree of its own, as whoever gets it changes it.
 	local own, source = { root = tree.element("html", {}, -1), quirks = "no" }, self.source
 	--: is(own, tree.Page)

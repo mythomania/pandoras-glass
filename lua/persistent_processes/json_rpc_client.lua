@@ -14,8 +14,8 @@
 local json = require("web.json")
 local kept_programs = require("persistent_processes.persistent_process")
 local results = require("results")
-local rpc = require("net.rpc")
-local schema = require("net.schema")
+local rpc = require("net.json_rpc_peer")
+local schema = require("net.json_schema")
 local talking = require("persistent_processes.message_client")
 
 local M = {}
@@ -34,7 +34,7 @@ local M = {}
 
 local DEEPEST = 256
 local NULL = { discriminator = "null" } --: is(NULL, Json)
-local fields_of, text_of, number_of = schema.fields, schema.text, schema.number
+local fields_of, text_of, number_of = schema.fields_from_json, schema.text_from_json, schema.number_from_json
 
 local function written(fields)
 	--: is(fields, Fields)

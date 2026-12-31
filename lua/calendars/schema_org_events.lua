@@ -5,7 +5,7 @@ local calendars = require("calendars.calendar")
 local days = require("times.days")
 local facts = require("pages.structured_data")
 local pages = require("pages.page")
-local times = require("services.times")
+local rfc3339 = require("services.rfc3339")
 
 local function day_of(text)
 	--: is(text, String)
@@ -41,7 +41,7 @@ local function when_of(from_text, to_text)
 		local head, zone = text:match("^(.-T%d%d:%d%d[%d:.]*)([Z+-].*)$")
 		if not head or not zone then return nil end
 		if not head:find("T%d%d:%d%d:%d%d") then head = head .. ":00" end
-		return times.seconds(head .. zone:gsub("^([+-]%d%d):?(%d%d)$", "%1:%2"))
+		return rfc3339.unix_seconds_from_timestamp(head .. zone:gsub("^([+-]%d%d):?(%d%d)$", "%1:%2"))
 	end
 	local from, to = seconds_of(from_text), seconds_of(to_text)
 	if from then return { discriminator = "times", from_unix_seconds = from, to_unix_seconds = math.max(from, to or from), zone_name = nil } end

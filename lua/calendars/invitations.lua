@@ -16,7 +16,7 @@ local fields = require("icalendar_vcard.fields")
 local kept = require("calendars.icalendar_calendar")
 local mails = require("mail.mail")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 
 local M = {}
 
@@ -33,10 +33,10 @@ local VERBS = { comes = "Accepted", ["doesn't come"] = "Declined", ["may come"] 
 --: is(VERBS, Map(String, String))
 
 local function whole_of(format, text)
-	--: is(format, content_lines.Format)
+	--: is(format, content_lines.ContentLineFormat)
 	--: is(text, String)
 	--: returns(Optional(Component))
-	return schema.fields(content_lines.parse(format, text)[1])
+	return schema.fields_from_json(content_lines.parse_components(format, text)[1])
 end
 local function id_of(event)
 	--: is(event, Component)
@@ -56,7 +56,7 @@ function M.of(options, sender)
 	local function text_of(whole)
 		--: is(whole, Component)
 		--: returns(String)
-		return content_lines.write(format, { discriminator = "object", fields = whole }, "VCALENDAR")
+		return content_lines.format_component(format, { discriminator = "object", fields = whole }, "VCALENDAR")
 	end
 	-- The card with this event, and what is in it; nil: there is none.
 	local function find(steps, uid, fail, next_)

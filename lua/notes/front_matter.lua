@@ -7,7 +7,7 @@
 --   front.property(name, value) -> what a value of JSON is as properties
 local json = require("web.json")
 local property = require("search.property")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local tree = require("data.syntax_tree")
 local reader = require("data.yaml_read")
 local values = require("net.yaml")
@@ -53,7 +53,7 @@ local function find(content)
 				local _, last = inner:find("\n", math.max(entry.full_end_byte, 1), true)
 				if inner:sub(entry.full_end_byte, entry.full_end_byte) == "\n" then last = entry.full_end_byte end
 				local value = nil --: is(value, Optional(json.Json))
-				if is_sound(one) then value = values.value(one) end
+				if is_sound(one) then value = values.json_from_node(one) end
 				entries[#entries + 1] = { name = name, from_byte = inner_from + entry.start_byte, to_byte = inner_from - 1 + (last or #inner), value = value }
 			end
 			return { entries = entries, inner_from = inner_from, inner_to = at, body_from = next_at - 1, ends = ends }
@@ -75,7 +75,7 @@ function M.property(name, value)
 		elseif type(one) == "number" then all[#all + 1] = { discriminator = "number", name = name, number = one }
 		elseif type(one) == "boolean" then all[#all + 1] = { discriminator = "yes or no", name = name, is_true = one } end
 	end
-	local items = schema.items(value)
+	local items = schema.items_from_json(value)
 	if items then for _, one in ipairs(items) do add(one) end else add(value) end
 	return all
 end
@@ -83,8 +83,8 @@ end
 local function is_understood(value)
 	--: is(value, Optional(json.Json))
 	--: returns(Boolean)
-	for _, one in ipairs(value ~= nil and schema.items(value) or {}) do if type(one) == "table" and one.discriminator ~= "null" then return false end end
-	return value ~= nil and schema.fields(value) == nil
+	for _, one in ipairs(value ~= nil and schema.items_from_json(value) or {}) do if type(one) == "table" and one.discriminator ~= "null" then return false end end
+	return value ~= nil and schema.fields_from_json(value) == nil
 end
 
 -- Those for whom others have another name.

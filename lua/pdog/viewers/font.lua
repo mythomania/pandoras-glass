@@ -85,7 +85,7 @@ function M.new(opener, installing)
 		--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
 		if kinds.category_id_from_file_name(around.resource.name) ~= "font" then return told(nil) end
-		local noted, saved = changes.new(), around.saved_state
+		local noted, saved = changes.create_change_log(), around.saved_state
 		local before = type(saved) == "table" and saved.discriminator == "object" and saved.fields or {} --: is(before, Map(String, Json))
 		-- axes, features: what differs from the defaults of the face.
 		local opened, face, index, names, axes, features = nil, nil, 1, {}, numbers_of(before.axes), numbers_of(before.features)
@@ -169,10 +169,10 @@ function M.new(opener, installing)
 
 		local function never() return false end
 		local face_chooser = { id = "font_face", label = around.label("font_face"), get_value_text = function()
-			noted:read("")
+			noted:record_read("")
 			return names[index] or ("%d of %d"):format(index, opened and opened.faces or 1)
 		end, is_always_visible = never, clear_value = nil, text_field = nil, list_groups = function()
-			noted:read("")
+			noted:record_read("")
 			local choices = {} --: is(choices, List(choosers.ChooserChoice))
 			for i = 1, opened and opened.faces or 0 do choices[i] = { id = ("%d"):format(i), label = names[i] or ("Face %d"):format(i), is_checked = i == index } end
 			return { { label = "", discriminator = "one", choices = choices } }
@@ -180,12 +180,12 @@ function M.new(opener, installing)
 			for i = 1, opened and opened.faces or 0 do if id == ("%d"):format(i) then return pick_face(i) end end
 		end } --: is(face_chooser, choosers.Chooser)
 		local style_chooser = { id = "font_style", label = around.label("font_style"), get_value_text = function()
-			noted:read("")
+			noted:record_read("")
 			local own = face
 			local style = own and own.named_instances[style_now(own) or 0]
 			return style and style.instance_name or nil
 		end, is_always_visible = never, clear_value = nil, text_field = nil, list_groups = function()
-			noted:read("")
+			noted:record_read("")
 			local choices, own = {}, face --: is(choices, List(choosers.ChooserChoice))
 			local now = own and style_now(own)
 			for i, style in ipairs(own and own.named_instances or {}) do choices[i] = { id = ("%d"):format(i), label = style.instance_name, is_checked = i == now } end
@@ -208,12 +208,12 @@ function M.new(opener, installing)
 			changed()
 		end
 		local feature_chooser = { id = "font_features", label = around.label("font_features"), get_value_text = function()
-			noted:read("")
+			noted:record_read("")
 			local count = 0
 			for _ in pairs(features) do count = count + 1 end
 			return count > 0 and ("%d changed"):format(count) or nil
 		end, is_always_visible = never, clear_value = usual_features, text_field = nil, list_groups = function()
-			noted:read("")
+			noted:record_read("")
 			local choices = {} --: is(choices, List(choosers.ChooserChoice))
 			for _, one in ipairs(features_of.list_selectable_features(face and face.font_features or {})) do
 				local value = features[one.selectable_feature_tag]
@@ -314,7 +314,7 @@ function M.new(opener, installing)
 			opened = new
 			local is_closed = false
 			local view = { page = function()
-				noted:read("")
+				noted:record_read("")
 				local sheet, own = around.get_theme("font", around.resource).font_file, face
 				local top = {} --: is(top, List(things.PageElement))
 				if own then
@@ -338,14 +338,14 @@ function M.new(opener, installing)
 				local trouble = new.font_preview:get_error_message() or face and face.is_incomplete and "the file is incomplete" or nil
 				return trouble and "Can't show all of this font: " .. trouble .. "." or nil
 			end, choosers = function()
-				noted:read("")
+				noted:record_read("")
 				local out, own = {}, face --: is(out, List(choosers.Chooser))
 				if new.faces > 1 then out[#out + 1] = face_chooser end
 				if own and #own.named_instances > 1 then out[#out + 1] = style_chooser end
 				if own and #features_of.list_selectable_features(own.font_features) > 0 then out[#out + 1] = feature_chooser end
 				return out
 			end, serialize_state = function() return { discriminator = "object", fields = { face = index, axes = json_of(axes), features = json_of(features) } } end, actions = function()
-				noted:read("")
+				noted:record_read("")
 				local out = {} --: is(out, List(invoking.Action))
 				if can_install() then out[#out + 1] = { id = "install_font", required_parameters = {}, run = function(_, context)
 					context.finish()

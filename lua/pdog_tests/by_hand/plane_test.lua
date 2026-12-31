@@ -253,13 +253,13 @@ local function start(rtl, saved)
 	--: is(rtl, Boolean)
 	--: is(saved, Optional(keeping.SavedUiState))
 	--: returns(Used)
-	local person, kept, clock, noted, turned = persons.new(support.style(16).fonts, 1, rtl), keeping.new(saved), { now_ms = 0 }, changes.new(), 0
+	local person, kept, clock, noted, turned = persons.new(support.style(16).fonts, 1, rtl), keeping.new(saved), { now_ms = 0 }, changes.create_change_log(), 0
 	--: is(clock, trials.TestClock)
 	local plane = kept:get_plane_view("map")
 	local list = plane_page.list(kept)
 	local area, give = plane_page.areas(plane, noted)
 	local model = { area = area, give = give, list = list, plane = plane, w = 1200, h = 1800, turned = function()
-		noted:read("turned")
+		noted:record_read("turned")
 		return turned
 	end, turn = function(by)
 		turned = turned + by
@@ -576,11 +576,11 @@ end
 
 -- As a picture's is only known when it was opened.
 function M.a_plane_that_gets_another_size()
-	local person, kept, noted, w, h = persons.new(support.style(16).fonts, 1, false), keeping.new(nil), changes.new(), 210, 297
+	local person, kept, noted, w, h = persons.new(support.style(16).fonts, 1, false), keeping.new(nil), changes.create_change_log(), 210, 297
 	local plane = kept:get_plane_view("map")
 	local list, area, give = plane_page.list(kept), plane_page.areas(plane, noted)
 	local root = shown.new({ user_preferences = person, ui_state = kept, get_page = function()
-		noted:read("size")
+		noted:record_read("size")
 		return plane_page.page({ area = area, give = give, list = list, plane = plane, w = w, h = h, turned = function() return 0 end, turn = function() end })
 	end, find_picture = function() return MAP end })
 	local t = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, create_root_element = root, width = W, height = H, clock = { now_ms = 0 } })

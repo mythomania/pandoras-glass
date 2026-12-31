@@ -127,7 +127,7 @@ function M.new(browser, native, o)
 		browser.queueMicrotask(function() update() end)
 	end
 	local function done() settle() end
-	local reader, update_texts = changes.reader(soon), native.texts(signal)
+	local reader, update_texts = changes.create_change_reader(soon), native.texts(signal)
 	local all_planes = planes.new({ browser = browser, native = native, matcher = matcher, root = root, prefix = prefix, signal = signal, kept = kept, soon = soon, settle = done, large = o.large, share = o.share, pictures = o.pictures })
 	local update_drawn = drawns.new({ browser = browser, matcher = matcher, root = root, find = o.drawn, settle = done, signal = signal })
 	local function page_now()
@@ -209,7 +209,7 @@ function M.new(browser, native, o)
 			end })
 			local active, asked = asked_of(el)
 			local at = place or kept_place(id, el.content_key)
-			tables[id] = { rows = shown, el = el, reader = changes.reader(soon), shows = el.content_key, asked = asked, active = active, first = at and at.first }
+			tables[id] = { rows = shown, el = el, reader = changes.create_change_reader(soon), shows = el.content_key, asked = asked, active = active, first = at and at.first }
 			shown:update(el)
 			return shown:go(at)
 		end
@@ -289,7 +289,7 @@ function M.new(browser, native, o)
 			local own = tables[id]
 			if own and not document.getElementById(id) then
 				own.rows:close()
-				changes.forget(own.reader)
+				changes.stop_tracking_reads(own.reader)
 				tables[id] = nil
 			end
 		end

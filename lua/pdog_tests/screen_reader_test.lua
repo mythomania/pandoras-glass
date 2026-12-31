@@ -73,7 +73,7 @@ local NAMES = { "Ada", "Bert", "Cleo", "Dora", "Emil", "Fay", "Gus", "Hal", "Ida
 --: Texts = { status = String, alert = String, done = String }
 -- A field, a button, a disabled button and a list of people of which three fit in, or a table of them. says: with a status and an alert
 -- before it.
---: Shown = { trial = trials.TestWindow, loop = Loop, reader = atspi.AtspiServer, choice = choices.ListSelection, heard = List(String), pressed = List(String), field = fields.Field, said = things_changes.Changes, texts = Texts }
+--: Shown = { trial = trials.TestWindow, loop = Loop, reader = atspi.AtspiServer, choice = choices.ListSelection, heard = List(String), pressed = List(String), field = fields.Field, said = things_changes.ChangeLog, texts = Texts }
 local function start(listening, password, as_table, says)
 	--: is(says, Optional(Boolean))
 	--: is(listening, Boolean)
@@ -97,7 +97,7 @@ local function start(listening, password, as_table, says)
 	--: is(clock, trials.TestClock)
 	local list = lists.new({ name = "People", item_source = source, source_queries = kept:get_item_query_queue():create_queries_for_source(source), list_selection = choice,
 		open_items = function() end })
-	local said, texts = things_changes.new(), { status = "", alert = "", done = "" }
+	local said, texts = things_changes.create_change_log(), { status = "", alert = "", done = "" }
 	--: is(texts, Texts)
 	local field = kept:get_text_field("find", { is_password = password, now_ms = function() return clock.now_ms end })
 	local function button(name, disabled)
@@ -127,7 +127,7 @@ local function start(listening, password, as_table, says)
 		}
 		--: is(children, List(elements.Element))
 		if says then
-			said:read("texts")
+			said:record_read("texts")
 			for i, role in ipairs({ "status", "alert" }) do
 				local text = role == "status" and texts.status or texts.alert
 				table.insert(children, i, { discriminator = "text", key = role, text = text, style = style, color = 0xff000000, control = { role = role, name = text } })

@@ -116,7 +116,7 @@ end
 function M.new(options)
 	--: is(options, DrawingToolsOptions)
 	--: returns(DrawingTools)
-	local plane, change_tracker = options.plane, change_tracking.new()
+	local plane, change_tracker = options.plane, change_tracking.create_change_log()
 	local stroke_color, fill_color, line_width = options.initial_color, 0, options.initial_line_width
 	pcall(function()
 		local fields = json_validation.expect_fields(options.saved_state)
@@ -447,7 +447,7 @@ function M.new(options)
 		--: is(id, String); is(label, String); is(get_color, Function({}, { Number })); is(set_color, Function({ Number }, {})); is(can_be_none, Boolean)
 		--: returns(chooser.Chooser)
 		return color_choosers.create_color_chooser({ id = id, label = label, get_color = function()
-			change_tracker:read("")
+			change_tracker:record_read("")
 			return get_color()
 		end, set_color = set_color, list_other_choices = function() return can_be_none and { { id = "none", label = "None", sample_color = 0, is_checked = get_color() == 0 } } or {} end, select_other_choice = function() set_color(0) end, palette = options.palette,
 			prompt_for_text = function(question, text, _, callback) options.ask_for_text(question, text, nil, callback) end, open_color_dialog = options.color_dialog, pick_screen_color = options.pick_color, preview_color = nil, show_message = options.show_message })
@@ -463,10 +463,10 @@ function M.new(options)
 		handle_change()
 	end, true)
 	local line_width_chooser = { id = "stroke_size", label = "Size", get_value_text = function()
-		change_tracker:read("")
+		change_tracker:record_read("")
 		return tostring(line_width) .. " px"
 	end, is_always_visible = function() return true end, list_groups = function()
-		change_tracker:read("")
+		change_tracker:record_read("")
 		local choices, is_known = {}, false --: is(choices, List(chooser.ChooserChoice))
 		for index, offered_width in ipairs(LINE_WIDTHS) do
 			choices[index] = { id = tostring(offered_width), label = tostring(offered_width) .. " px", is_checked = offered_width == line_width }
@@ -481,7 +481,7 @@ function M.new(options)
 	end } --: is(line_width_chooser, chooser.Chooser)
 
 	return { tools = tools, selection_tool = selection, get_displayed_board = function()
-		change_tracker:read("")
+		change_tracker:record_read("")
 		local board, item_translation = selection.get_displayed_board()
 		local current_draft, ids_to_erase = draft, erased_ids
 		if not board or not current_draft and not ids_to_erase then return board, item_translation end
@@ -500,7 +500,7 @@ function M.new(options)
 		apply_settings_to_selection("line_width", "change size")
 		handle_change()
 	end, list_choosers = function()
-		change_tracker:read("")
+		change_tracker:record_read("")
 		if not can_change() then return {} end
 		local board, shown_choosers = options.get_board(), {} --: is(shown_choosers, List(chooser.Chooser))
 		if not board or not active_tool_id and #selection.get_selected_ids() == 0 then return shown_choosers end
@@ -510,7 +510,7 @@ function M.new(options)
 		if boards.supports_feature(board, "line_width") then shown_choosers[#shown_choosers + 1] = line_width_chooser end
 		return shown_choosers
 	end, serialize_state = function() return { discriminator = "object", fields = { stroke = stroke_color, fill = fill_color, size = line_width } } end, get_active_tool_id = function()
-		change_tracker:read("")
+		change_tracker:record_read("")
 		return active_tool_id
 	end, create_text_item = function(text) return create_text_item(text, 0, 0) end, paste = function(source, x, y)
 		local count = selection.paste(source, x, y, line_width * options.text_size_per_line_width)

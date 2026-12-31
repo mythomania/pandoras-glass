@@ -283,12 +283,12 @@ local function create_cell(self, character_index)
 	return elements.create_part("cell " .. character_index, function()
 		local code_point = characters.code_point_at_index(self.face.code_point_ranges, character_index)
 		local colors, words = self.options.get_colors(), describe_character(self.options.character_names, code_point)
-		self.changes:read("over " .. character_index)
+		self.changes:record_read("over " .. character_index)
 		local chunk = get_chunk(self, character_index)
 		local glyph = chunk.glyph_ids[character_index - chunk.chunk_start_index + 1] or -1
-		self.changes:read("chunk " .. chunk.chunk_start_index)
-		self.changes:read("epoch")
-		self.changes:read("painted " .. glyph)
+		self.changes:record_read("chunk " .. chunk.chunk_start_index)
+		self.changes:record_read("epoch")
+		self.changes:record_read("painted " .. glyph)
 		local children = { { discriminator = "drawing", key = "back", width = 0, height = 0, draw = draw_cell_background, draw_arguments = { colors.hover_background_color } }, { discriminator = "drawing", key = "glyph", width = CELL_SIZE, height = CELL_SIZE, draw = self.draw_cell, draw_arguments = { character_index, chunk.revision, self.epoch, self.color_draw_count_by_glyph_id[glyph] or 0, colors.ink }, needs_visible_box = true } } --: is(children, List(elements.Element))
 		if self.hovered_character_index == character_index then
 			children[3] = { discriminator = "group", key = "hint", layout_manager = HINTED, overlay = { measure_and_place = arrange.place_below, on_outside_press = nil }, children = { { discriminator = "drawing", key = "plate", width = 0, height = 0, draw = draw_tooltip_background, draw_arguments = { colors.fill, colors.line } }, create_label(self, "name", words, TOOLTIP_TEXT_SIZE, colors.ink) } }
@@ -320,7 +320,7 @@ end
 local function create_axis_row(self, axis)
 	--: is(self, View); is(axis, faces.VariationAxis)
 	--: returns(elements.Element)
-	self.changes:read("epoch")
+	self.changes:record_read("epoch")
 	local value, range = self.axes[axis.axis_tag] or axis.default_axis_value, axis.max_axis_value - axis.min_axis_value
 	local label, widest = axis.axis_name ~= "" and axis.axis_name or axis.axis_tag, "" --: is(widest, String)
 	for _, other_axis in ipairs(self.face.variation_axes) do
@@ -338,7 +338,7 @@ local function create_item(self, key)
 	--: is(self, View); is(key, String)
 	--: returns(elements.Element)
 	return elements.create_part(key, function()
-		self.changes:read("rows")
+		self.changes:record_read("rows")
 		local row, colors = self.row_by_key[key], self.options.get_colors()
 		if not row then return { discriminator = "drawing", width = 0, height = 0, draw = draw_nothing, draw_arguments = {} } end
 		local section = row.section
@@ -347,9 +347,9 @@ local function create_item(self, key)
 			if not axis then return { discriminator = "drawing", width = 0, height = 0, draw = draw_nothing, draw_arguments = {} } end
 			return { discriminator = "group", layout_manager = PADDED, children = { { discriminator = "group", key = "in", layout_manager = COLUMN, children = { create_axis_row(self, axis), { discriminator = "drawing", key = "below", width = 0, height = 4, draw = draw_nothing, draw_arguments = {} } } } } }
 		elseif row.discriminator == "size" then
-			self.changes:read("size " .. row.text_size_px)
-			self.changes:read("epoch")
-			self.changes:read("painted")
+			self.changes:record_read("size " .. row.text_size_px)
+			self.changes:record_read("epoch")
+			self.changes:record_read("painted")
 			local text_size = nil --: is(text_size, Optional(TextSize))
 			for _, each in ipairs(self.sizes) do if each.text_size_px == row.text_size_px then text_size = each end end
 			if not text_size then return { discriminator = "drawing", width = 0, height = 0, draw = draw_nothing, draw_arguments = {} } end
@@ -377,7 +377,7 @@ function View:create_element(key)
 	local known_element = self.element_cache
 	if known_element then return known_element end
 	local source = { count_items = function()
-		self.changes:read("rows")
+		self.changes:record_read("rows")
 		return #self.row_keys
 	end, find_key_at = function(index) return self.row_keys[index] end, find_index_of = function(name) return self.row_index_by_key[name], self.row_index_by_key[name] ~= nil end, get_name = function(name) return name end }
 	--: is(source, controls.ItemSource)
@@ -437,7 +437,7 @@ end
 -- Returns why the font can't be drawn, or nil.
 function View:get_error_message()
 	--: returns(Optional(String))
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.error_message
 end
 
@@ -451,7 +451,7 @@ end
 function M.create_font_view(options)
 	--: is(options, FontViewOptions)
 	--: returns(View)
-	local view = setmetatable({ options = options, face = options.face, text = options.face.sample_text, scroll_bar_state = bars.new(), changes = changes.new(), searchable_content = nil, has_fixed_size = nil, sections = characters.list_block_sections(options.face.code_point_ranges, options.character_names.blocks), column_count = 16, epoch = 0, view_width = 600, axes = {}, features = {},
+	local view = setmetatable({ options = options, face = options.face, text = options.face.sample_text, scroll_bar_state = bars.new(), changes = changes.create_change_log(), searchable_content = nil, has_fixed_size = nil, sections = characters.list_block_sections(options.face.code_point_ranges, options.character_names.blocks), column_count = 16, epoch = 0, view_width = 600, axes = {}, features = {},
 		sizes = {}, chunks = {}, wanted_sizes = {}, wanted_chunks = {}, wanted_colors = {}, color_image_by_key = {}, color_draw_count_by_glyph_id = {}, color_draw_count = 0, drawn_glyph_by_outline = weak_map(), row_keys = {}, row_by_key = {}, row_index_by_key = {}, hovered_character_index = nil, error_message = nil, element_cache = nil,
 		is_busy = false, is_waiting = false, is_closed = false, draw_cell = draw_nothing }, View)
 	--: is(view.searchable_content, Optional(searching.SearchableContent)); is(view.has_fixed_size, Optional(Boolean))

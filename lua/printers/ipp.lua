@@ -6,7 +6,7 @@ local json = require("web.json")
 local outcomes = require("services.results_from_responses")
 local printers = require("printers.printer")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local services = require("net.service")
 
 --: local Fields = schema.Fields
@@ -38,8 +38,8 @@ local function texts(value)
 	--: returns(List(String))
 	local all = {}
 	--: is(all, List(String))
-	for _, one in ipairs(schema.items(value) or {}) do
-		local text = schema.text(one)
+	for _, one in ipairs(schema.items_from_json(value) or {}) do
+		local text = schema.text_from_json(one)
 		if text and text ~= "none" then all[#all + 1] = text end
 	end
 	return all
@@ -79,9 +79,9 @@ return function(tools, connection)
 		--: returns()
 		steps.set_current_operation(connection.call(name, arguments, { on_ended = function(outcome)
 			if outcome.discriminator ~= "answer" then return fail(outcome) end
-			local answer = schema.fields(outcome.value)
-			local all = schema.items(answer and answer[group])
-			next_(schema.fields(all and all[1]) or {})
+			local answer = schema.fields_from_json(outcome.value)
+			local all = schema.items_from_json(answer and answer[group])
+			next_(schema.fields_from_json(all and all[1]) or {})
 		end }))
 	end
 
@@ -98,9 +98,9 @@ return function(tools, connection)
 		--: returns()
 		ask(steps, "Get-Printer-Attributes", { ["requested-attributes"] = text_list({ "copies-supported", "sides-supported", "media-supported", "media-ready", "media-source-supported", "page-ranges-supported" }) }, "printer-attributes", false,
 			function(outcome) fail(outcomes.error_result_from_outcome(outcome, false)) end, function(about)
-				local copies, ready, is_known = schema.fields(about["copies-supported"]), {}, false
+				local copies, ready, is_known = schema.fields_from_json(about["copies-supported"]), {}, false
 				--: is(ready, Set(String))
-				local known = { choices = { most_copies = schema.number(copies and copies.to) or 1, sides = {}, papers = {}, trays = {}, can_choose_pages = about["page-ranges-supported"] == true }, papers = {}, trays = {}, sides = {} }
+				local known = { choices = { most_copies = schema.number_from_json(copies and copies.to) or 1, sides = {}, papers = {}, trays = {}, can_choose_pages = about["page-ranges-supported"] == true }, papers = {}, trays = {}, sides = {} }
 				--: is(known, Known)
 				local choices = known.choices
 				for _, one in ipairs(texts(about["media-ready"])) do ready[one], is_known = true, true end
@@ -163,14 +163,14 @@ return function(tools, connection)
 		--: is(told, results.ResultCallback(List(printers.Job)))
 		return connection.call("Get-Jobs", { ["which-jobs"] = "not-completed", ["requested-attributes"] = text_list({ "job-id", "job-name", "job-state", "job-originating-user-name" }) }, { on_ended = function(outcome)
 			if outcome.discriminator ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, false)) end
-			local answer, all = schema.fields(outcome.value), {}
+			local answer, all = schema.fields_from_json(outcome.value), {}
 			--: is(all, List(printers.Job))
-			for _, one in ipairs(schema.items(answer and answer["job-attributes"]) or {}) do
-				local job = schema.fields(one) or {}
+			for _, one in ipairs(schema.items_from_json(answer and answer["job-attributes"]) or {}) do
+				local job = schema.fields_from_json(one) or {}
 				--: is(job, Fields)
-				local id, state = schema.number(job["job-id"]), STATES[schema.text(job["job-state"]) or ""]
+				local id, state = schema.number_from_json(job["job-id"]), STATES[schema.text_from_json(job["job-state"]) or ""]
 				if id and state then
-					all[#all + 1] = { title = schema.text(job["job-name"]) or "", owner_name = schema.text(job["job-originating-user-name"]), state = state, cancel = function(own) return cancel_job(id, own) end }
+					all[#all + 1] = { title = schema.text_from_json(job["job-name"]) or "", owner_name = schema.text_from_json(job["job-originating-user-name"]), state = state, cancel = function(own) return cancel_job(id, own) end }
 				end
 			end
 			told(results.success(all))
@@ -208,10 +208,10 @@ return function(tools, connection)
 					again()
 				end, function(job)
 					last_heard = tools.now_ms()
-					local state, reasons = schema.text(job["job-state"]), {}
+					local state, reasons = schema.text_from_json(job["job-state"]), {}
 					--: is(reasons, List(String))
 					for i, one in ipairs(texts(job["job-state-reasons"])) do reasons[i] = readable(one) end
-					local pages, all_pages = schema.number(job["job-impressions-completed"]), schema.number(job["job-impressions"])
+					local pages, all_pages = schema.number_from_json(job["job-impressions-completed"]), schema.number_from_json(job["job-impressions"])
 					if pages and pages > 0 and not is_over then own_steps.report_progress({ completed_count = pages, total_count = all_pages and all_pages > 0 and all_pages or nil, unit = "pages" }) end
 					local why = #reasons > 0 and table.concat(reasons, ", ") or "the printer has given it up"
 					if state == "completed" then
@@ -238,8 +238,8 @@ return function(tools, connection)
 			--: is(arguments, services.Arguments)
 			is_sent = true
 			ask(own_steps, "Print-Job", arguments, "job-attributes", true, function(outcome) told(outcomes.error_result_from_outcome(outcome, true)) end, function(job)
-				local id = schema.number(job["job-id"])
-				if not id then return told(outcomes.no_answer(true)) end
+				local id = schema.number_from_json(job["job-id"])
+				if not id then return told(outcomes.error_result_for_invalid_response(true)) end
 				watch(id)
 			end)
 		end)

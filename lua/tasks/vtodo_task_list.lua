@@ -11,7 +11,7 @@ local hash = require("web.hash")
 local repeats = require("times.recurrence")
 local results = require("results")
 local rules = require("times.recurrence_rule_format")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local tasks = require("tasks.task")
 local zones = require("times.time_zones")
 
@@ -19,7 +19,7 @@ local M = {}
 
 --: TaskListDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
 --: extends(TaskListDependencies, results.EventLoop)
---: Options = { dependencies = TaskListDependencies, cards = card.Cards, format = content_lines.Format, zones_of = fields.ZonesOf, local_time_zone = zones.TimeZone, name = String, poll_ms = Number }
+--: Options = { dependencies = TaskListDependencies, cards = card.Cards, format = content_lines.ContentLineFormat, zones_of = fields.ZonesOf, local_time_zone = zones.TimeZone, name = String, poll_ms = Number }
 --: local Component = schema.Fields
 --: local Running = results.Operation
 --: local Task = tasks.Task
@@ -35,7 +35,7 @@ function M.task_list(options)
 	local function read(own)
 		--: is(own, card.Card)
 		--: returns(Optional(Read))
-		local whole = schema.fields(content_lines.parse(format, own.text)[1])
+		local whole = schema.fields_from_json(content_lines.parse_components(format, own.text)[1])
 		local todo = whole and fields.list_components(whole, "VTODO")[1]
 		if not whole or not todo then return nil end
 		local part_of = ""
@@ -141,7 +141,7 @@ function M.task_list(options)
 	local function text_of(whole)
 		--: is(whole, Component)
 		--: returns(String)
-		return content_lines.write(format, { discriminator = "object", fields = whole }, "VCALENDAR")
+		return content_lines.format_component(format, { discriminator = "object", fields = whole }, "VCALENDAR")
 	end
 	local function no(told, why)
 		--: is(told, Function({ results.ErrorResult }, {}))

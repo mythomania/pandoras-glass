@@ -9,8 +9,8 @@ local podman = require("commands.made.podman")
 local results = require("results")
 local running = require("processes.running_program")
 local runs = require("repositories.command_queue")
-local schema = require("net.schema")
-local times = require("services.times")
+local schema = require("net.json_schema")
+local rfc3339 = require("services.rfc3339")
 
 --: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, environment = List(String) }
 --: Known = { id = String, started = String }
@@ -85,7 +85,7 @@ return function(options)
 			return steps.operation
 		end
 
-		local program = { name = name, command = command, started_at_unix_seconds = times.seconds(started), find_state = function(told)
+		local program = { name = name, command = command, started_at_unix_seconds = rfc3339.unix_seconds_from_timestamp(started), find_state = function(told)
 			local steps = results.create_operation_sequence()
 			look(steps, told, function(state) told(results.success(state)) end)
 			return steps.operation
@@ -123,24 +123,24 @@ return function(options)
 		--: is(all, List(running.RunningProgram)); is(found, List(json.Json))
 		local function next_one()
 			--: returns()
-			local fields = schema.fields(table.remove(found, 1))
+			local fields = schema.fields_from_json(table.remove(found, 1))
 			if not fields then return told(results.success(all)) end
-			local id, names, words = schema.text(fields.Id), schema.items(fields.Names), {}
+			local id, names, words = schema.text_from_json(fields.Id), schema.items_from_json(fields.Names), {}
 			--: is(words, List(String))
-			for _, one in ipairs(schema.items(fields.Command) or {}) do words[#words + 1] = schema.text(one) or "" end
-			if not id or not STATES[schema.text(fields.State) or ""] then return next_one() end
+			for _, one in ipairs(schema.items_from_json(fields.Command) or {}) do words[#words + 1] = schema.text_from_json(one) or "" end
+			if not id or not STATES[schema.text_from_json(fields.State) or ""] then return next_one() end
 			-- `ps` writes when it began in whole seconds.
 			runs.run_read_only(runner, steps, podman.inspect.call({ podman.inspect.type("container"), podman.inspect.format(HOW), podman.inspect.text(id) }), function(trouble)
 				if trouble.discriminator ~= "failed" then return told(trouble) end
 				next_one()
 			end, function(output)
 				local started = output:match('"([^"]*)"')
-				if started then all[#all + 1] = container(id, schema.text(names and names[1]) or id:sub(1, 12), #words > 0 and table.concat(words, " ") or nil, started) end
+				if started then all[#all + 1] = container(id, schema.text_from_json(names and names[1]) or id:sub(1, 12), #words > 0 and table.concat(words, " ") or nil, started) end
 				next_one()
 			end)
 		end
 		runs.run_read_only(runner, steps, podman.ps.call({ podman.ps.all(), podman.ps.format("json") }), told, function(output)
-			local items = schema.items((json.parse(output)))
+			local items = schema.items_from_json((json.parse(output)))
 			if not items then return told(results.failed("podman told something else than its containers")) end
 			for i, one in ipairs(items) do found[i] = one end
 			next_one()

@@ -58,7 +58,7 @@ Both were faults of the first version, and both had a rule behind them (found by
   that opened web addresses and logged a failure, because the program's way to open what is at an address (`program.open`) knew no web addresses. Now `program.open`
   opens a web address where links open and says a failure as it says every other one, and the source is handed that. Nothing else opens an address by itself.
 - **An import is heard by whoever follows properties** (a saved search that is shown, a folder's columns). Setting and removing had told them, each by remembering to;
-  the importer writes through the store's keeper directly and told nobody. Now the keeper tells of every change that goes through it, with the things that changed
+  the importer writes through the store's manager directly and told nobody. Now the manager tells of every change that goes through it, with the things that changed
   (`settable_in_store.follow`), so an import, taking it back and doing it again are heard like any other change, and nobody who writes has to remember.
 
 ## How each is read

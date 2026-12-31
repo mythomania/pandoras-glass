@@ -3,7 +3,7 @@ local timestamps = require("documents.timestamps")
 local documents = require("documents.document")
 local json = require("web.json")
 local nested_markup = require("documents.nested_markup")
-local json_schema = require("net.schema")
+local json_schema = require("net.json_schema")
 
 local M = {}
 
@@ -22,7 +22,7 @@ local NODE_TYPE_BY_STYLE = { emphasized = "Emph", strong = "Strong", struck = "S
 --: is(NODE_TYPE_BY_STYLE, Map(documents.InlineStyle, String))
 local CHECKED_BOX, UNCHECKED_BOX = "\226\152\146", "\226\152\144"
 
-local get_fields, get_items, get_text, get_number = json_schema.fields, json_schema.items, json_schema.text, json_schema.number
+local get_fields, get_items, get_text, get_number = json_schema.fields_from_json, json_schema.items_from_json, json_schema.text_from_json, json_schema.number_from_json
 local function get_items_or_empty(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))

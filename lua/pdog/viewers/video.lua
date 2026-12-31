@@ -160,7 +160,7 @@ return function(o)
 		around.begins(function(begins)
 			-- Some picture formats use the containers of films.
 			if begins.discriminator ~= "done" or not recognized.is(begins.value, "film") or recognized.is(begins.value, "picture") then return told(nil) end
-			local noted, all, now_ms, last_kept = changes.new(), around.kept:get_timer_queue(), around.now_ms, kept_of(around.saved_state)
+			local noted, all, now_ms, last_kept = changes.create_change_log(), around.kept:get_timer_queue(), around.now_ms, kept_of(around.saved_state)
 			-- Without it, the user has just opened the film, and it plays.
 			local volumes = o.volumes
 			local state = last_kept or { at = 0, volume = volumes and volumes.first() or 1, is_muted = false, speed = 1, sound = 0, text = nil } --: is(state, Kept)
@@ -203,7 +203,7 @@ return function(o)
 			--: is(picture, Optional(films.VideoFrame)); is(image, Optional(pixel_images.PixelImage)); is(lines, List(films.DecodedSubtitleLine)); is(waits_since, Optional(Number))
 			-- The pixels of the last pictures that were drawn. A window can draw its last list again while it makes the next one, and so can a magnifier that shows it.
 			local drawn = {} --: is(drawn, List(memories.UInt32s))
-			local seen_changes, state_text, kept_at, scale_now = changes.new(), "", 0, 1
+			local seen_changes, state_text, kept_at, scale_now = changes.create_change_log(), "", 0, 1
 			-- What moves with the sound of a file without video: alone in the window (shows_levels), or over the lower part of its cover.
 			local look, shows_levels, display = nil, false, o.display --: is(look, Optional(Function({}, { Optional(moving_levels.AudioAnalysis) })))
 			-- Whether it played when hear() last looked: what moves is only made when it's drawn, so it's drawn when playing begins.
@@ -576,7 +576,7 @@ return function(o)
 			local function tip(value)
 				--: is(value, Number)
 				--: returns(toolbars.SliderTip)
-				noted:read("tip")
+				noted:record_read("tip")
 				local at = value * length()
 				if is_dragging or not film or not film.video_track then return { text = clock(at), image = nil } end
 				local waiting = tip_timer
@@ -623,8 +623,8 @@ return function(o)
 			local next_frame = each_frame.new(all, function() noted:record_change("position") end)
 			local function share_now()
 				--: returns(Number)
-				noted:read("now")
-				noted:read("position")
+				noted:record_read("now")
+				noted:record_read("position")
 				local whole, now = length(), player
 				if whole <= 0 then return 0 end
 				if now and now.is_playing and not is_dragging then next_frame(whole * 1000 / FINEST) end
@@ -646,7 +646,7 @@ return function(o)
 			local volume = { discriminator = "slider", id = "volume", label = "Volume", width_px = 72, get_value = function() return state.is_muted and 0 or state.volume end, get_value_text = function() return percent(state.is_muted and 0 or state.volume) end,
 				set_value = function(value, is_dragged) set_volume(value, not is_dragged) end, get_tip = function(value) return { text = percent(value), image = nil } end, min_toolbar_width_px = 330 } --: is(volume, toolbars.ToolbarSlider)
 			local bar = { id = "player", label = "Player", is_idle_hidden = function() return player ~= nil and player.is_playing and film ~= nil and film.video_track ~= nil end, list_items = function()
-				noted:read("now")
+				noted:record_read("now")
 				local now, own = player, film
 				if not now or not own then return {} end
 				local out = { button("play_pause", now.is_playing and "pause" or now.has_playback_ended and "again" or "play") } --: is(out, List(toolbars.ToolbarItem))
@@ -670,8 +670,8 @@ return function(o)
 			end
 			local function settings()
 				--: returns(List(choosers.Chooser))
-				noted:read("settings")
-				noted:read("now")
+				noted:record_read("settings")
+				noted:record_read("now")
 				local own, out = film, {} --: is(out, List(choosers.Chooser))
 				if not own or not player then return out end
 				local speeds = {} --: is(speeds, List(choosers.ChooserChoice))
@@ -692,7 +692,7 @@ return function(o)
 			end
 			local function actions()
 				--: returns(List(invoking.Action))
-				noted:read("now")
+				noted:record_read("now")
 				local now, own, out = player, film, {} --: is(out, List(invoking.Action))
 				if not now or not own then return out end
 				-- says: what is told, as with a key or the menu nothing else shows it.
@@ -854,21 +854,21 @@ return function(o)
 				end
 				local is_plain = not has_picture()
 				local view = { page = function()
-					noted:read("")
+					noted:record_read("")
 					if has_picture() then return placed.page(wide, high, "nothing", nil) end
 					return { title = around.resource.name, style_sheet = around.get_theme("unknown", around.resource).unknown, header_elements = {}, main_element = { discriminator = "text", key = "name", text = around.resource.name } }
 				end, size = function(w, h)
-					noted:read("")
+					noted:record_read("")
 					if not has_picture() then return PLAIN_W, PLAIN_H end
 					return placed.size(wide, high, wide, high, w, h)
 				end, shape = function()
-					noted:read("")
+					noted:record_read("")
 					return has_picture() and placed.shape(wide, high) or nil
 				end, zoom = (not is_plain or film ~= nil and film.sound_tracks[1] ~= nil and display ~= nil) and placed.zoom or nil, find_large_image = function()
-					noted:read("")
+					noted:record_read("")
 					return has_picture() and large or nil
 				end, about = function()
-					noted:read("")
+					noted:record_read("")
 					local known = facts
 					if not known then return nil end
 					local out = {} --: is(out, List(String))
@@ -878,8 +878,8 @@ return function(o)
 					if codec then out[#out + 1] = codec end
 					return out[1] and table.concat(out, " · ") or nil
 				end, toolbars = function() return player and { bar } or {} end, choosers = settings, actions = actions, label = label, get_status_message = function()
-					noted:read("")
-					noted:read("now")
+					noted:record_read("")
+					noted:record_read("now")
 					return gone or trouble and "Can't play the file: " .. trouble .. (trouble:find("%.%s*$") and "" or ".") or player and player.error_message and "Some of it can't be played: " .. player.error_message .. (player.error_message:find("%.%s*$") and "" or ".") or nil
 				end, serialize_state = function()
 					state.at = position()

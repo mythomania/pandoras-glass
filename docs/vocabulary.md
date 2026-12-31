@@ -284,6 +284,35 @@ Connections and the web page:
 | `invitation` | the token and link that let one device in, once |
 | `serve_<noun>` | handles a request of the other end |
 
+Services and their protocols:
+
+| Term | Meaning |
+|---|---|
+| `Service`, `service_description` | the operations of a server or program with their types, whatever the protocol is |
+| service `Operation` | one thing that a service can be asked to do, as in OpenAPI. Not a `results.Operation`, which is running |
+| `effect` | what repeating an operation does: `"read_only"`, `"idempotent"`, `"non_idempotent"` or `"unknown"`, as in RFC 9110, 9.2 |
+| `CallOutcome` | how a call to a service ended, in more detail than a `Result` |
+| `deviations` | where a value differs from the type that the service declares |
+| `Gap` | a part of a description that is missing or isn't supported |
+| `Route` | how an operation is sent as an HTTP request |
+| `security_scheme`, `security_requirements` | as in OpenAPI |
+| `named_types` | the types that others refer to by name |
+| `xml_mapping`, `xml_namespace` | how a field is written in XML; the namespace of an element or attribute |
+| `any_of`, `all_of` | as in JSON Schema |
+| `rule`, `grammar` | as in ABNF, RFC 5234 |
+| content line, component, property, parameter | as in RFC 5545 and RFC 6350 |
+
+The object store:
+
+| Term | Meaning |
+|---|---|
+| `Store`, `StoreManager` | gives access to stored objects as one author; gives access to everything |
+| `StoredObject`, `ObjectSnapshot` | an object that can be changed; the same as it is or was, only for reading |
+| `Author` | the program or the user that made a change |
+| `Content` | bytes of any size that never change, identified by their SHA-256 |
+| `create_limited_store` | returns a store for one object and its descendants |
+| `change_number` | identifies a change, in the order in which they were made |
+
 Time, windows and actions:
 
 | Term | Meaning |

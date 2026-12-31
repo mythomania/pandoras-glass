@@ -61,9 +61,9 @@ local function run_in(folder, typed, stored, windows, records)
 	assert(disk.replace_file(folder .. "/kept.json", '{"version":1,"maker":"abcdef00000000000000000000000000","records":[' .. table.concat(records, ",") .. ']}'))
 	if stored then
 		assert(disk.make_private(folder .. "/stores"))
-		local database = assert(rows.open(support.sqlite, folder .. "/stores/pdog"))
-		database:run("create table if not exists copied (text text not null) strict")
-		database:run("insert into copied values ('" .. stored .. "')")
+		local database = assert(rows.open_database(support.sqlite, folder .. "/stores/pdog"))
+		database:execute("create table if not exists copied (text text not null) strict")
+		database:execute("insert into copied values ('" .. stored .. "')")
 		database:close()
 	end
 end
@@ -82,10 +82,10 @@ local function seen_in(folder)
 	table.sort(out.windows)
 	for _, one in ipairs(disk.list(folder .. "/stores") or {}) do
 		if one.name:find("%-") then continue end
-		local database = assert(rows.open(support.sqlite, folder .. "/stores/" .. one.name))
+		local database = assert(rows.open_database(support.sqlite, folder .. "/stores/" .. one.name))
 		local texts = {}
-		local all = database:query("select text from copied order by rowid")
-		all:for_each_row({}, function() texts[#texts + 1] = all:text(1) end)
+		local all = database:prepare("select text from copied order by rowid")
+		all:for_each_row({}, function() texts[#texts + 1] = all:get_text_or_blob(1) end)
 		out.stores[one.name] = table.concat(texts, " ")
 		database:close()
 	end

@@ -45,7 +45,7 @@ return function(system, watch_process, keeps, place)
 		-- Until it's waited for, one that has ended is still in the kernel's list.
 		local id = pid
 		watch_process(id, function() c.waitpid(id, c.WNOHANG) end)
-		local own, read, word = socket.socket(ours), messages.reader(), nil
+		local own, read, word = socket.socket(ours), messages.create_message_decoder(), nil
 		--: is(word, Optional(String))
 		socket.watch(ours, function()
 			local got = own:recv(4096, 0)

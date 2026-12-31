@@ -1,101 +1,99 @@
--- Addresses on the web and elsewhere (RFC 3986), taken apart and put together.
---
---   addresses.read(text) -> an Address, or nil if it isn't one with a scheme
---   addresses.write(address) -> text
---   addresses.inside(base, text) -> the Address that text means in a document at base, or nil: "../a?b" as well as a whole one
---   addresses.target(address) -> what a request over HTTP begins with: "/a?b"
---   Address: scheme and host in small letters. port: as said, or what the scheme usually has, or nil. path: as written, and "/" if there is none with a host.
---     query, fragment: without "?" and "#", or nil. login: what is before "@", or nil: whoever writes an address for people leaves that out
+-- Parses, resolves and writes URLs (RFC 3986).
 local M = {}
 
---: Address = { scheme = String, login = Optional(String), host = String, port = Optional(Number), path = String, query = Optional(String), fragment = Optional(String) }
+-- scheme, host: In lowercase. port: As given, or the default port of the scheme. path: As written, or "/" if a URL with a host has none.
+-- query, fragment: Without "?" and "#". userinfo: What comes before "@", such as a user name and password, so don't show it to people.
+--: Url = { scheme = String, userinfo = Optional(String), host = String, port = Optional(Number), path = String, query = Optional(String), fragment = Optional(String) }
 
-local PORTS = { http = 80, https = 443, ftp = 21 }
---: is(PORTS, Map(String, Number))
+local DEFAULT_PORTS = { http = 80, https = 443, ftp = 21 }
+--: is(DEFAULT_PORTS, Map(String, Number))
 
 -- RFC 3986, section 5.2.4.
-local function without_dots(path)
+local function remove_dot_segments(path)
 	--: is(path, String)
 	--: returns(String)
-	local all, is_open = {}, false
-	--: is(all, List(String))
-	for part in (path .. "/"):gmatch("([^/]*)/") do
-		is_open = part == "." or part == ".."
-		if part == ".." then all[#all > 1 and #all or 2] = nil elseif part ~= "." then all[#all + 1] = part end
+	local segments, ends_with_slash = {}, false
+	--: is(segments, List(String))
+	for segment in (path .. "/"):gmatch("([^/]*)/") do
+		ends_with_slash = segment == "." or segment == ".."
+		if segment == ".." then segments[#segments > 1 and #segments or 2] = nil elseif segment ~= "." then segments[#segments + 1] = segment end
 	end
-	return table.concat(all, "/") .. (is_open and "/" or "")
+	return table.concat(segments, "/") .. (ends_with_slash and "/" or "")
 end
 
-local function split(text)
+local function split_query_and_fragment(text)
 	--: is(text, String)
 	--: returns(String, Optional(String), Optional(String))
-	local before, fragment = text:match("^([^#]*)#(.*)$")
-	local rest = before or text
-	local path, query = rest:match("^([^?]*)%?(.*)$")
-	return path or rest, query, fragment
+	local before_fragment, fragment = text:match("^([^#]*)#(.*)$")
+	local without_fragment = before_fragment or text
+	local path, query = without_fragment:match("^([^?]*)%?(.*)$")
+	return path or without_fragment, query, fragment
 end
 
-local function clean(text)
+local function clean_input(text)
 	--: is(text, String)
 	--: returns(String)
-	-- As browsers do it: what can't be in one is written so that it can.
-	return (text:gsub("^%s+", ""):gsub("%s+$", ""):gsub("[\r\n\t]", ""):gsub("[%z\1-\32\"<>\127-\255]", function(one)
-		--: is(one, String)
-		return ("%%%02X"):format(one:byte() or 0)
+	-- Browsers do the same: characters that a URL can't contain are percent-encoded.
+	return (text:gsub("^%s+", ""):gsub("%s+$", ""):gsub("[\r\n\t]", ""):gsub("[%z\1-\32\"<>\127-\255]", function(character)
+		--: is(character, String)
+		return ("%%%02X"):format(character:byte() or 0)
 	end))
 end
 
-function M.read(text)
+-- Returns nil if the text has no scheme, or if the host of an http, https or ftp URL is missing or invalid.
+function M.parse_url(text)
 	--: is(text, String)
-	--: returns(Optional(Address))
-	local scheme, rest = clean(text):match("^(%a[%w+.-]*):(.*)$")
-	if not scheme or not rest then return nil end
+	--: returns(Optional(Url))
+	local scheme, after_scheme = clean_input(text):match("^(%a[%w+.-]*):(.*)$")
+	if not scheme or not after_scheme then return nil end
 	scheme = scheme:lower()
-	local before, query, fragment = split(rest)
-	local place, path = before:match("^//([^/]*)(.*)$")
-	if not place or not path then return { scheme = scheme, login = nil, host = "", port = nil, path = before, query = query, fragment = fragment } end
-	local login, host = place:match("^(.*)@([^@]*)$")
-	host = host or place
+	local before_query, query, fragment = split_query_and_fragment(after_scheme)
+	local authority, path = before_query:match("^//([^/]*)(.*)$")
+	if not authority or not path then return { scheme = scheme, userinfo = nil, host = "", port = nil, path = before_query, query = query, fragment = fragment } end
+	local userinfo, host = authority:match("^(.*)@([^@]*)$")
+	host = host or authority
 	local name, port = host:match("^(.-):(%d*)$")
-	-- "[::1]:80"
+	-- The colons in an IPv6 address such as "[::1]" don't separate a port.
 	if name and name:find("^%[") and not name:find("%]$") then name, port = nil, nil end
 	host = (name or host):lower()
-	if PORTS[scheme] and (host == "" or not (host:find("^[%w%-._~!$&'()*+,;=]+$") or host:find("^%[[%x:.]+%]$"))) then return nil end
-	return { scheme = scheme, login = login, host = host, port = tonumber(port or "") or PORTS[scheme], path = path == "" and "/" or without_dots(path), query = query, fragment = fragment }
+	if DEFAULT_PORTS[scheme] and (host == "" or not (host:find("^[%w%-._~!$&'()*+,;=]+$") or host:find("^%[[%x:.]+%]$"))) then return nil end
+	return { scheme = scheme, userinfo = userinfo, host = host, port = tonumber(port or "") or DEFAULT_PORTS[scheme], path = path == "" and "/" or remove_dot_segments(path), query = query, fragment = fragment }
 end
 
-function M.write(address)
-	--: is(address, Address)
+function M.serialize_url(url)
+	--: is(url, Url)
 	--: returns(String)
-	local port, login, query, fragment = address.port, address.login, address.query, address.fragment
-	return address.scheme .. ":" .. ((address.host ~= "" or address.scheme == "file") and "//" .. (login and login .. "@" or "") .. address.host .. (port and port ~= PORTS[address.scheme] and (":%d"):format(port) or "") or "")
-		.. address.path .. (query and "?" .. query or "") .. (fragment and "#" .. fragment or "")
+	local port, userinfo, query, fragment = url.port, url.userinfo, url.query, url.fragment
+	return url.scheme .. ":" .. ((url.host ~= "" or url.scheme == "file") and "//" .. (userinfo and userinfo .. "@" or "") .. url.host .. (port and port ~= DEFAULT_PORTS[url.scheme] and (":%d"):format(port) or "") or "")
+		.. url.path .. (query and "?" .. query or "") .. (fragment and "#" .. fragment or "")
 end
 
-function M.target(address)
-	--: is(address, Address)
+-- Returns the path and query, which an HTTP request begins with, such as "/a?b".
+function M.get_request_target(url)
+	--: is(url, Url)
 	--: returns(String)
-	local query = address.query
-	return address.path .. (query and "?" .. query or "")
+	local query = url.query
+	return url.path .. (query and "?" .. query or "")
 end
 
-function M.resolve_reference(base, text)
-	--: is(base, Address)
-	--: is(text, String)
-	--: returns(Optional(Address))
-	local whole = M.read(text)
-	if whole then return whole end
-	if text:find("^%s*%a[%w+.-]*:") then return nil end
-	local written = clean(text)
-	if written:find("^//") then return M.read(base.scheme .. ":" .. written) end
-	local path, query, fragment = split(written)
-	local own = { scheme = base.scheme, login = base.login, host = base.host, port = base.port, path = path, query = query, fragment = fragment } --: is(own, Address)
+-- Resolves a reference in a document at `base`, such as "../a?b" or a whole URL. Returns nil if it's an invalid URL.
+function M.resolve_reference(base, reference)
+	--: is(base, Url)
+	--: is(reference, String)
+	--: returns(Optional(Url))
+	local absolute_url = M.parse_url(reference)
+	if absolute_url then return absolute_url end
+	if reference:find("^%s*%a[%w+.-]*:") then return nil end
+	local cleaned = clean_input(reference)
+	if cleaned:find("^//") then return M.parse_url(base.scheme .. ":" .. cleaned) end
+	local path, query, fragment = split_query_and_fragment(cleaned)
+	local resolved = { scheme = base.scheme, userinfo = base.userinfo, host = base.host, port = base.port, path = path, query = query, fragment = fragment } --: is(resolved, Url)
 	if path == "" then
-		own.path = base.path
-		if not query then own.query = base.query end
-	elseif path:sub(1, 1) ~= "/" then own.path = without_dots((base.path:match("^(.*/)") or "/") .. path)
-	else own.path = without_dots(path) end
-	return own
+		resolved.path = base.path
+		if not query then resolved.query = base.query end
+	elseif path:sub(1, 1) ~= "/" then resolved.path = remove_dot_segments((base.path:match("^(.*/)") or "/") .. path)
+	else resolved.path = remove_dot_segments(path) end
+	return resolved
 end
 
 return M

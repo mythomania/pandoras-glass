@@ -223,10 +223,10 @@ return function(outside, start)
 	local SMALL, MOST_FOR_SMALL = 320, 64 * 2 ^ 20
 	-- Whether what people do is lost with the next start of the computer: by where it's kept, or as a file of the state can't be written at the moment. By the places alone, so what is saved elsewhere isn't meant, and nor is the cache.
 	local is_kept_for_good = state_place.is_lasting and place_for("data").is_lasting and place_for("settings").is_lasting
-	local unwritten, losing = {}, changes.new() --: is(unwritten, Set(String))
+	local unwritten, losing = {}, changes.create_change_log() --: is(unwritten, Set(String))
 	local function loses()
 		--: returns(Boolean)
-		losing:read("losing")
+		losing:record_read("losing")
 		return not is_kept_for_good or next(unwritten) ~= nil
 	end
 	-- What the program saves for itself. So much may wait in memory before long texts wait instead (bytes).
@@ -494,7 +494,7 @@ return function(outside, start)
 	local keeper = clipboard.keeper
 	local properties_made = nil --: is(properties_made, Optional(set_properties_of.SetProperties))
 	if keeper then
-		local places = require("pdog.address_references").in_store(require("search.stored_editable_properties")({ store = keeper.person, event_loop = tools_ }), kept.keeping, function(keys)
+		local places = require("pdog.address_references").in_store(require("search.stored_editable_properties")({ store = keeper.user_store, event_loop = tools_ }), kept.keeping, function(keys)
 			kept.on_disk.hold(keys)
 			kept.on_disk.sweep()
 		end)
@@ -503,14 +503,14 @@ return function(outside, start)
 		end
 		-- With the actions that import bookmarks into the same store (docs/bookmarks.md).
 		local own_properties = require("pdog.startup.bookmarks")({ files = sys.files, random_bytes = sys.random_bytes, open_database = sys.open_database, cache = sys.find_app_folder_path("cache"), home = home, config = sys.getenv("XDG_CONFIG_HOME"), tools = tools_,
-			kept = places, store = keeper.person, path_of = on_disk.path_from_address,
+			kept = places, store = keeper.user_store, path_of = on_disk.path_from_address,
 			properties = set_properties_of.new({ kept = places, path_of = on_disk.path_from_address, at_of = function(path) return on_disk.entry_address_from_path(reach, path) end, folder = disk.get_folder,
-				kinds = require("search.stored_property_types")({ store = keeper.person }), find = things.find, where = where_is, today = function() return (days.date_and_time_from_clock(zones.clock_from_unix_seconds(zone, sys.now_unix_seconds()))) end }) })
+				kinds = require("search.stored_property_types")({ store = keeper.user_store }), find = things.find, where = where_is, today = function() return (days.date_and_time_from_clock(zones.clock_from_unix_seconds(zone, sys.now_unix_seconds()))) end }) })
 		properties_made = own_properties
 		own_properties.follow(function(keys) if searches_early then searches_early.changed(keys) end end)
 	end
 	local set_properties = properties_made
-	local saved_searches = keeper and saved_searches_of.new({ store = keeper.person, tools = tools_, look = function(words, add, ended, reads, only) return app().search(words, add, ended, reads, only) end,
+	local saved_searches = keeper and saved_searches_of.new({ store = keeper.user_store, tools = tools_, look = function(words, add, ended, reads, only) return app().search(words, add, ended, reads, only) end,
 		in_store = set_properties and set_properties.find_kept or nil, path_of = on_disk.path_from_address, folder = disk.get_folder, roots = function() return app().searched_folders() end,
 		begin = function(at, listing) begins[at] = function(side) return require("pdog.search_rows_codec").Listing(side).write(listing, at) end end }) or nil
 	searches_early = saved_searches or nil
@@ -670,7 +670,7 @@ return function(outside, start)
 			if tray_early then tray_early.menu_changed() end
 		end)
 	end }, action_switches = switched, origin_of = origins.new(sys.files), open_link = open_address and function(address, told) open_address(address, function(why) if why then told(why) end end) end, is_gone = things.is_gone, keeping = kept.keeping,
-		download = sys.network and require("pdog.downloads")({ create_tcp_connector = sys.network.create_tcp_connector, secure = sys.network.secure, dependencies = sys.network.dependencies, most_bytes = 256 * 1024 * 1024 --[[ they're held in memory until they're complete ]] }), target_of = target_of, palette = shipped.palette, pick_color = function(got) pick(function(color) if color then got(color) end end) end, lists = listings.tools, copy_color = function() copy_color(nil) end, copies = copies, places = (function(all)
+		download = sys.network and require("pdog.downloads")({ create_tcp_connector = sys.network.create_tcp_connector, create_tls_connector = sys.network.create_tls_connector, dependencies = sys.network.dependencies, max_content_bytes = 256 * 1024 * 1024 --[[ they're held in memory until they're complete ]] }), target_of = target_of, palette = shipped.palette, pick_color = function(got) pick(function(color) if color then got(color) end end) end, lists = listings.tools, copy_color = function() copy_color(nil) end, copies = copies, places = (function(all)
 			places_known = all
 			return saved_searches and saved_searches.named(all) or all
 		end)(listings.named({ [copying.PLACE] = { name = "Clipboard history", empty = nil }, [require("pdog.shelf").PLACE] = { name = require("pdog.shelf").TITLE, empty = "Drag files, images or text here" }, [require("pdog.trash_actions").PLACE] = { name = require("pdog.trash_actions").TITLE, empty = shipped.list_empty.trash } })), shelf = shelf, properties = set_properties, started_extensions = extensions, conditions = function(scopes) return set_properties and set_properties.suggest(true, scopes) or require("pdog.condition_input").plain(scopes) end, searches = saved_searches or nil, open_with = open_with, reach = reach, types = types, ways = ways.list, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.set_termination_deferred, now_unix_seconds = sys.now_unix_seconds, follow = follow, now_ms = sys.now_ms, wake = sys.schedule, log = log,

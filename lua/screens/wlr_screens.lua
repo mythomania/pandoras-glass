@@ -224,7 +224,7 @@ local function open_connection(connector, uses_power_manager, connection_listene
 	end
 	cancel_opening = connector.open(function(stream, error_message)
 		if not stream then return finish(error_message or "it can't be reached", false) end
-		link = net_streams.link(stream, { on_data = handle_received, on_ended = function(reason)
+		link = net_streams.create_link(stream, { on_data = handle_received, on_ended = function(reason)
 			finish(reason == "closed" and "the desktop has ended" or reason, false)
 		end, on_bytes_sent = nil })
 		send_wayland_request(DISPLAY_ID, 1, wire_format.u32(REGISTRY_ID))

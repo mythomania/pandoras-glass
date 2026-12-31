@@ -30,7 +30,7 @@ M.MARKS = { { key = "a", x = 100, y = 150, width = 200, height = 300 }, { key = 
 -- What a person gave last, and asks for another.
 function M.areas(plane, noted)
 	--: is(plane, planes.PlaneView)
-	--: is(noted, changes.Changes)
+	--: is(noted, changes.ChangeLog)
 	--: returns(Function({}, { String }), Function({ Boolean }, {}))
 	local last = nil
 	--: is(last, Optional(planes.PlaneArea))
@@ -40,7 +40,7 @@ function M.areas(plane, noted)
 		return area and ("%d %d %d %d"):format(area.x, area.y, area.width, area.height) or "none"
 	end
 	return function()
-		noted:read("area")
+		noted:record_read("area")
 		return (plane:is_selecting_area() and "gives " or "has ") .. words(plane:is_selecting_area() and plane:get_visible_selected_area() or last)
 	end, function(is_new)
 		plane:select_area(function(area)

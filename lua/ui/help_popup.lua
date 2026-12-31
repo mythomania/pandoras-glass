@@ -165,7 +165,7 @@ function HelpPopup:update_popup(focused_field, text_x, text_y, window_width, win
 		local explanation_cache = { text_color = 0, elements_by_markdown = {} } --: is(explanation_cache, ExplanationCache)
 		local function create_root_element()
 			--: returns(elements.Element)
-			help.changes:read("")
+			help.changes:record_read("")
 			local popup = help.popup
 			if not popup then return { discriminator = "drawing", width = 1, height = 1, draw = function() end, draw_arguments = {} } end
 			return create_popup_element(self.options, help, popup, explanation_cache)

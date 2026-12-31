@@ -1181,8 +1181,8 @@ local function create_element(self)
 	--: is(self, GridView)
 	--: returns(elements.Element)
 	local grid, bar, across, colors = self.grid, self.scroll_bar_state, self.horizontal_scroll_bar_state, self.options.get_colors()
-	bar.changes:read("wanted")
-	across.changes:read("wanted")
+	bar.changes:record_read("wanted")
+	across.changes:record_read("wanted")
 	self.resolved_colors = colors
 	local requested_vertical_start, requested_horizontal_start = bar.requested_visible_start, across.requested_visible_start
 	bar.requested_visible_start, across.requested_visible_start = nil, nil

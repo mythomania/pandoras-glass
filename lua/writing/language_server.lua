@@ -9,8 +9,8 @@ local language_assistants = require("writing.language_assistant")
 local json = require("web.json")
 local language_server_protocol = require("writing.language_server_protocol")
 local results = require("results")
-local rpc = require("net.rpc")
-local schema = require("net.schema")
+local rpc = require("net.json_rpc_peer")
+local schema = require("net.json_schema")
 local utf8 = require("unicode.utf8")
 
 local M = {}
@@ -35,7 +35,7 @@ local INVALID_REQUEST, SERVER_NOT_INITIALIZED, REQUEST_FAILED, CONTENT_MODIFIED,
 -- The delay before a retry if the assistant doesn't say when to try again.
 local RETRY_DELAY_MS = 1000
 
-local get_fields, get_items, get_text, get_number = schema.fields, schema.items, schema.text, schema.number
+local get_fields, get_items, get_text, get_number = schema.fields_from_json, schema.items_from_json, schema.text_from_json, schema.number_from_json
 local NO_FIELDS = {} --: is(NO_FIELDS, Fields)
 local JSON_NULL = { discriminator = "null" } --: is(JSON_NULL, Json)
 local SEVERITY_NUMBERS = { mistake = 1, doubt = 2, hint = 4 }
@@ -77,7 +77,7 @@ function M.create_language_server(event_loop, language_assistant, folder_path, l
 	local editor_texts = {} --: is(editor_texts, Map(String, EditorText))
 	local running_requests = {} --: is(running_requests, Map(Json, results.Operation))
 	local last_changed_path = nil --: is(last_changed_path, Optional(String))
-	local current_peer = nil --: is(current_peer, Optional(rpc.Peer))
+	local current_peer = nil --: is(current_peer, Optional(rpc.JsonRpcPeer))
 	local function send_notification(method, params)
 		--: is(method, String); is(params, Fields)
 		--: returns()
@@ -308,11 +308,11 @@ function M.create_language_server(event_loop, language_assistant, folder_path, l
 	-- Calls callback(open_text, byte_offset, operations, respond, fail) once the assistant has the current text. Only the first call of
 	-- respond or fail has an effect.
 	local function answer_request(request, callback)
-		--: is(request, rpc.SlowQuestion); is(callback, Function({ language_assistants.OpenText, Number, results.OperationSequence, Function({ Json }, {}), Function({ results.ErrorResult }, {}) }, {}))
+		--: is(request, rpc.DeferredRequest); is(callback, Function({ language_assistants.OpenText, Number, results.OperationSequence, Function({ Json }, {}), Function({ results.ErrorResult }, {}) }, {}))
 		--: returns()
 		local editor_text = find_editor_text(request.params)
 		local indexed_text = editor_text and editor_text.editor_text
-		if not editor_text or not indexed_text then return request.respond(JSON_NULL) end
+		if not editor_text or not indexed_text then return request.send_result(JSON_NULL) end
 		report_changed_files()
 		local byte_offset, operations, is_over = byte_offset_from_json_position(indexed_text, request.params.position), results.create_operation_sequence(), false
 		local request_id = request.id
@@ -321,21 +321,21 @@ function M.create_language_server(event_loop, language_assistant, folder_path, l
 			--: returns()
 			if is_over then return end
 			is_over, running_requests[request_id] = true, nil
-			if editor_text.editor_text ~= indexed_text then return request.fail_with(CONTENT_MODIFIED, "the text was changed") end
+			if editor_text.editor_text ~= indexed_text then return request.send_error(CONTENT_MODIFIED, "the text was changed") end
 			reply()
 		end
 		running_requests[request_id] = { cancel = function()
 			if is_over then return end
 			is_over, running_requests[request_id] = true, nil
 			operations.operation.cancel()
-			request.fail_with(REQUEST_CANCELLED, "it was cancelled")
+			request.send_error(REQUEST_CANCELLED, "it was cancelled")
 		end }
 		editor_text.on_assistant_text_current[#editor_text.on_assistant_text_current + 1] = function()
 			local open_text = editor_text.assistant_text
 			if is_over then return end
-			if editor_text.editor_text ~= indexed_text or not open_text then return finish(function() request.respond(JSON_NULL) end) end
-			callback(open_text, byte_offset, operations, function(answer) finish(function() request.respond(answer) end) end, function(error_result)
-				finish(function() request.fail_with(REQUEST_FAILED, replace_invalid_utf8(results.error_message_from_result(error_result))) end)
+			if editor_text.editor_text ~= indexed_text or not open_text then return finish(function() request.send_result(JSON_NULL) end) end
+			callback(open_text, byte_offset, operations, function(answer) finish(function() request.send_result(answer) end) end, function(error_result)
+				finish(function() request.send_error(REQUEST_FAILED, replace_invalid_utf8(results.error_message_from_result(error_result))) end)
 			end)
 		end
 		update_assistant(editor_text, false)
@@ -383,7 +383,7 @@ function M.create_language_server(event_loop, language_assistant, folder_path, l
 			end))
 		end)
 	end }
-	--: is(REQUEST_HANDLERS, Map(String, Function({ rpc.SlowQuestion }, {})))
+	--: is(REQUEST_HANDLERS, Map(String, Function({ rpc.DeferredRequest }, {})))
 
 	local function initialize(params)
 		--: is(params, Fields)
@@ -420,27 +420,27 @@ function M.create_language_server(event_loop, language_assistant, folder_path, l
 			if not can_watch or not known_peer then return end
 			-- Also reports folders, because their files are gone when they are deleted or renamed.
 			local watchers = json_list({ json_object({ globPattern = "**/*" }) })
-			known_peer.ask("client/registerCapability", { registrations = json_list({ json_object({ id = "files", method = "workspace/didChangeWatchedFiles", registerOptions = json_object({ watchers = watchers }) }) }) }, function() end)
+			known_peer.call("client/registerCapability", { registrations = json_list({ json_object({ id = "files", method = "workspace/didChangeWatchedFiles", registerOptions = json_object({ watchers = watchers }) }) }) }, function() end)
 		end }
 	--: is(NOTIFICATION_HANDLERS, Map(String, Function({ Fields }, {})))
 
-	local peer = rpc.peer(function(message) listener.send_bytes(language_server_protocol.encode_message(message)) end, function(method, params)
+	local peer = rpc.create_peer(function(message) listener.send_bytes(language_server_protocol.encode_message(message)) end, function(method, params)
 		if method == "exit" then return end_connection(server_state == "done", nil) end
 		local handle_notification = NOTIFICATION_HANDLERS[method]
 		if server_state == "ready" and handle_notification then handle_notification(params) end
 	end, function() return nil end, function(request)
 		if server_state == "new" and request.method == "initialize" then
-			request.respond(initialize(request.params))
+			request.send_result(initialize(request.params))
 			return true
 		elseif server_state == "new" then
-			request.fail_with(SERVER_NOT_INITIALIZED, "initialize comes first")
+			request.send_error(SERVER_NOT_INITIALIZED, "initialize comes first")
 			return true
 		elseif server_state ~= "ready" or request.method == "initialize" then
-			request.fail_with(INVALID_REQUEST, server_state == "ready" and "it was initialized before" or "it was shut down")
+			request.send_error(INVALID_REQUEST, server_state == "ready" and "it was initialized before" or "it was shut down")
 			return true
 		elseif request.method == "shutdown" then
 			server_state = "done"
-			request.respond(JSON_NULL)
+			request.send_result(JSON_NULL)
 			return true
 		end
 		local handle_request = REQUEST_HANDLERS[request.method]

@@ -332,9 +332,9 @@ function M.create_plane_layout(plane, content_width, content_height, horizontal_
 	--: is(get_plane_content, Function({}, { zoomable_planes.PlaneContent }))
 	--: returns(elements.ScrollingLayout)
 	return { place_visible_items = function(items, available_space, _, offset)
-		plane.changes:read("wanted")
+		plane.changes:record_read("wanted")
 		plane:scroll_to_active_mark(get_plane_content())
-		horizontal_scroll_bar.changes:read("wanted")
+		horizontal_scroll_bar.changes:record_read("wanted")
 		local view_size, x, requested_visible_start = { width = available_space.width, height = available_space.height or 0 }, available_space.horizontal_scroll_position or 0, horizontal_scroll_bar.requested_visible_start
 		--: is(view_size, zoomable_planes.ViewSize)
 		local width, height = plane:compute_scaled_size(content_width, content_height, view_size)

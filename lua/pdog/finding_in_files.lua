@@ -59,7 +59,7 @@ return function(o)
 		--: is(around, way.ViewerContext); is(of_folder, way.Files); is(saved, Optional(Json)); is(close, Function({}, {}))
 		local texts, path = of_folder.texts, of_folder.path
 		local worked, was = pcall(function() return saved and values.expect_fields(saved) or {} end)
-		local noted, before = changes.new(), worked and was or {}
+		local noted, before = changes.create_change_log(), worked and was or {}
 		--: is(before, Map(String, Json))
 		local timer, shows, running = nil, nil, nil --: is(timer, Optional(timers.Timer)); is(shows, Optional(timers.Timer)); is(running, Optional(results.Operation))
 		local is_on, checks, typed = true, {}, {} --: is(checks, Map(String, Boolean)); is(typed, Map(String, fields.Field))
@@ -326,7 +326,7 @@ return function(o)
 		local function page(sheet)
 			--: is(sheet, looks.StyleSheet)
 			--: returns(things.Page)
-			noted:read("page")
+			noted:record_read("page")
 			local lines, options = {}, {} --: is(lines, List(things.PageElement)); is(options, List(things.PageElement))
 			for _, id in ipairs(TYPED) do
 				local field, label = typed[id], LABELS[id] or ""
@@ -395,7 +395,7 @@ return function(o)
 			for _, id in ipairs(CHECKS) do out[id] = checks[id] == true end
 			return { discriminator = "object", fields = out }
 		end, actions = function()
-			noted:read("page")
+			noted:record_read("page")
 			local out = {} --: is(out, List(invoking.Action))
 			local function add(id, run)
 				--: is(id, String); is(run, Function({}, {}))

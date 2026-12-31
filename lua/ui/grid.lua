@@ -198,7 +198,7 @@ end
 function M.new(options)
 	--: is(options, GridOptions)
 	--: returns(Grid)
-	local self = setmetatable({ grid_options = options, table = options.table, changes = change_tracking.new(), order = {}, conditions = NO_CONDITIONS, lines = {}, frozen_lines = {}, scroll_top = 0, scroll_left = 0, is_first = false, is_last = false, start_fraction = 0, end_fraction = 1, view_height = 20, view_width = 80, shape = NO_SHAPE, layout_details = NO_EXTRAS, chosen_widths = {}, fitted_widths = {}, column_offsets = { 0 },
+	local self = setmetatable({ grid_options = options, table = options.table, changes = change_tracking.create_change_log(), order = {}, conditions = NO_CONDITIONS, lines = {}, frozen_lines = {}, scroll_top = 0, scroll_left = 0, is_first = false, is_last = false, start_fraction = 0, end_fraction = 1, view_height = 20, view_width = 80, shape = NO_SHAPE, layout_details = NO_EXTRAS, chosen_widths = {}, fitted_widths = {}, column_offsets = { 0 },
 		first_column = 1, last_column = 0, active_cell = nil, selected_ranges = {}, command_queue = {}, is_command_running = false, is_started = false, query_number = 0, running_operation = nil, query_progress = nil, completed_query = nil, error_message = nil, row_count = nil, total_row_count = nil, compute_line_height = nil, line_tops = { 0 }, line_index_by_row_number = {}, is_dragged = false, can_change = false, edited_cell = nil, last_copied_cells = nil, cut_range = nil, hint = nil, is_focus_requested = false, pending_change_count = 0, search_text = "", match_count = nil, current_match_index = nil, searchable_content = nil, last_status_text = "", last_shown_hint = nil, from_saved = nil }, Grid)
 	--: is(self.table, tables.Table); is(self.order, List(tables.Order)); is(self.conditions, List(properties.Condition))
 	--: is(self.lines, List(GridLine)); is(self.frozen_lines, List(GridLine)); is(self.shape, tables.Shape); is(self.layout_details, tables.TableLayoutDetails)
@@ -2201,7 +2201,7 @@ function Grid:get_searchable_content()
 			notify_changed(self)
 		end)
 	end, move_by_matches = function(match_delta) find_search_match(self, match_delta) end, get_state = function()
-		self.changes:read("")
+		self.changes:record_read("")
 		local match_count = self.match_count
 		return { match_count = match_count or 0, current_match_index = self.current_match_index, is_complete = match_count ~= nil, current_match_text = self:get_status().cell_text }
 	end } --: is(new_content, search_bars.SearchableContent)
@@ -2260,7 +2260,7 @@ end
 -- Returns what to display.
 function Grid:get_visible_cells()
 	--: returns(VisibleCells)
-	self.changes:read("")
+	self.changes:record_read("")
 	local columns, offsets, lines = self.table.columns, self.column_offsets, self.lines
 	local frozen_rows, held_high = measure_frozen_rows(self)
 	local held_columns = count_frozen_columns(self)

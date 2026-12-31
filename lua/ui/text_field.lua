@@ -101,7 +101,7 @@ function M.new(options, saved_state, linked_field)
 	local read_outline = nil
 	--: is(read_outline, Optional(ReadOutlineFunction))
 	local token_provider = nil --: is(token_provider, Optional(editor.TokenProvider))
-	local field = setmetatable({ edited_text = edited_text, linked_fields = linked_fields, read_outline = read_outline, help = help, token_provider = token_provider, comparison = comparison, change_marks = change_marks, cancel_change_marking = cancel_change_marking, code_options = code, folding = folding, edit_revision = 0, live_highlighting = coloring, stop_following_edits = unfollow, highlight_revision = 0, changes = change_tracking.new(), on_text_changed = options.on_text_changed, last_recorded_content = edited_text.content,
+	local field = setmetatable({ edited_text = edited_text, linked_fields = linked_fields, read_outline = read_outline, help = help, token_provider = token_provider, comparison = comparison, change_marks = change_marks, cancel_change_marking = cancel_change_marking, code_options = code, folding = folding, edit_revision = 0, live_highlighting = coloring, stop_following_edits = unfollow, highlight_revision = 0, changes = change_tracking.create_change_log(), on_text_changed = options.on_text_changed, last_recorded_content = edited_text.content,
 		is_focus_requested = false, is_caret_reveal_requested = false, styled_editor = styled_editor, open_search = open_search, try_begin_editing = try_begin_editing, initial_scroll_position = initial_scroll_position }, Field)
 	linked_fields = field.linked_fields
 	if other_field and #linked_fields == 0 then linked_fields[1] = other_field end
@@ -240,7 +240,7 @@ end
 function Field:can_undo_or_redo(is_forth)
 	--: is(is_forth, Boolean)
 	--: returns(Boolean)
-	self.changes:read("")
+	self.changes:record_read("")
 	return #(is_forth and self.edited_text.redo_stack or self.edited_text.undo_stack) > 0
 end
 
@@ -264,7 +264,7 @@ end
 
 function Field:is_editable()
 	--: returns(Boolean)
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.edited_text.can_change
 end
 
@@ -540,7 +540,7 @@ end
 -- Returns a number that changes when only the highlighting has changed.
 function Field:get_highlight_revision()
 	--: returns(Number)
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.highlight_revision
 end
 
@@ -554,7 +554,7 @@ end
 -- Returns a number that changes with each edit.
 function Field:get_edit_revision()
 	--: returns(Number)
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.edit_revision
 end
 

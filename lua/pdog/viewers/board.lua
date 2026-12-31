@@ -132,7 +132,7 @@ function M.new(o)
 		local format = found
 		local saved = around.saved_state
 		local before = type(saved) == "table" and saved.discriminator == "object" and saved.fields or {} --: is(before, Map(String, json.Json))
-		local as, noted = before.as, changes.new()
+		local as, noted = before.as, changes.create_change_log()
 		if as ~= "text" and as ~= "board" then as = o.find_default_view("board") end
 
 		-- text: the view of its text, once somebody wanted it. gone: why what is shown isn't what is in the file.
@@ -451,7 +451,7 @@ function M.new(o)
 			--: returns(way.View)
 			local function other()
 				--: returns(Optional(way.View))
-				noted:read("as")
+				noted:record_read("as")
 				return is_text and text or nil
 			end
 			local function action(id, run)
@@ -465,7 +465,7 @@ function M.new(o)
 			local view = { page = function()
 				local own = other()
 				if own then return own.page() end
-				noted:read("")
+				noted:record_read("")
 				local document, now = around.get_theme("board", around.resource).document, frame
 				local held = now and there.held(files_on(now), plane:get_scale()) or nil
 				if there.look() then version = version + 1 end
@@ -489,13 +489,13 @@ function M.new(o)
 				local of = own and own.text
 				return of and of() or nil
 			end, get_status_message = function()
-				noted:read("says")
+				noted:record_read("says")
 				local own = other()
 				local says = own and own.get_status_message
 				if own then return says and says() or nil end
 				return gone and "Can't show this file as a board: " .. gone or nil
 			end, unsaved = function()
-				noted:read("as")
+				noted:record_read("as")
 				local own = text
 				local is_unsaved = own and own.unsaved
 				return #pending > 0 or is_unsaved ~= nil and is_unsaved()
@@ -522,7 +522,7 @@ function M.new(o)
 				fields.drawing = all.serialize_state()
 				return { discriminator = "object", fields = fields }
 			end, tools = tools_now(), begins_editing = around.is_draft, choosers = function()
-				noted:read("as")
+				noted:record_read("as")
 				local own = other()
 				local of = own and own.choosers
 				if own then return of and of() or {} end
@@ -536,7 +536,7 @@ function M.new(o)
 				local history = own and own.history
 				return history ~= nil and history.step(is_back)
 			end, text = "edit text" }, actions = function()
-				noted:read("as")
+				noted:record_read("as")
 				local out, own = {}, text --: is(out, List(invoking.Action))
 				if is_text then out[1] = action("as_board", function() show("board") end) else out[1] = action("as_text", function() show("text") end) end
 				local is_unsaved = own and own.unsaved
@@ -612,7 +612,7 @@ function M.new(o)
 				end
 				return out
 			end, about = function()
-				noted:read("")
+				noted:record_read("")
 				local now = board
 				if not now or is_text then return nil end
 				return ("%d item%s"):format(#now.items, #now.items == 1 and "" or "s")
