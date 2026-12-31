@@ -23,8 +23,9 @@ function M.create_downloader(options)
 		--: returns(results.Operation)
 		local url, specific_error = urls.parse_url(url_text), nil --: is(specific_error, Optional(String))
 		if not url or url.scheme ~= "http" and url.scheme ~= "https" then
-			callback(nil, "only http and https URLs can be downloaded")
-			return { cancel = function() end }
+			local is_canceled = false
+			options.dependencies.schedule(function() if not is_canceled then callback(nil, "only http and https URLs can be downloaded") end end, options.dependencies.now_ms())
+			return { cancel = function() is_canceled = true end }
 		end
 		local is_public_so_far = false
 		local fetcher = url_fetcher.create_url_fetcher({ dependencies = options.dependencies, has_cookies = false, headers = { { "Accept", "*/*" } }, get_allowed_connector = function(scheme, host, port)

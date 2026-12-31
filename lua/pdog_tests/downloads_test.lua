@@ -181,4 +181,28 @@ function tests.another_file_under_the_same_address()
 	world.close()
 end
 
+-- net.downloading: a URL that it refuses is reported like any other failure, after the call has returned, and not at all once it is canceled.
+function tests.a_url_that_cannot_be_downloaded()
+	local world = neighbors.new(support)
+	local function refuse_connector() error("nothing may be opened for this") end
+	local download = require("net.downloading").create_downloader({ dependencies = world.tools, max_content_bytes = 1000, create_tcp_connector = refuse_connector, create_tls_connector = refuse_connector })
+	local messages, has_returned = {}, false
+	local function note(content, error_message)
+		assert(has_returned, "the callback was called before the call returned")
+		assert(content == nil)
+		messages[#messages + 1] = error_message
+	end
+	download("ftp://127.0.0.1/x", note)
+	has_returned = true
+	world.run(function() return #messages > 0 end)
+	eq(messages[1], "only http and https URLs can be downloaded")
+
+	local canceled_messages, is_later = {}, false
+	download("ftp://127.0.0.1/x", function(_, error_message) canceled_messages[#canceled_messages + 1] = error_message end).cancel()
+	world.tools.schedule(function() is_later = true end, world.tools.now_ms() + 20)
+	world.run(function() return is_later end)
+	eq(#canceled_messages, 0)
+	world.close()
+end
+
 return tests
