@@ -57,7 +57,7 @@ local KINDS = {
 	page = function(_, text) return { discriminator = "page", html = text or HTML } end,
 	document = function(world, text)
 		local own = samples.FORMATS.markdown(world)
-		return { discriminator = "document", document = world.value(function(told) return own.reader.read({ content = text or MARKDOWN, format = assert(documents.format(own.reader.formats, own.format)) }, told) end).value }
+		return { discriminator = "document", document = world.value(function(told) return own.reader.read_document({ content = text or MARKDOWN, format = assert(documents.find_format_by_name(own.reader.supported_formats, own.format)) }, told) end).value }
 	end,
 }
 

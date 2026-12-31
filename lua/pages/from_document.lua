@@ -12,11 +12,11 @@ local tree = require("pages.dom_tree")
 local M = {}
 
 --: local Element = tree.Element
---: local Block = documents.Block
---: local Mark = documents.Mark
+--: local Block = documents.DocumentBlock
+--: local Mark = documents.InlineMark
 -- colored: how the text of a block of code is built, nil: it isn't known, or not yet.
 -- instead(address): a link that stands where the picture with that address would be: what it says after the text of the picture, and where it leads, or nil: nowhere; nil: the picture is there. nil: always.
---: Options = { colored = Function({ documents.Code }, { Optional(syntax.Node) }), instead = Optional(GetImageReplacement) }
+--: Options = { colored = Function({ documents.CodeBlock }, { Optional(syntax.Node) }), instead = Optional(GetImageReplacement) }
 --: GetImageReplacement = Function({ String }, { Optional(ImageReplacementLink) })
 --: ImageReplacementLink = { label = String, target_url = Optional(String) }
 -- Colors as #rrggbb or #rrggbbaa. text_px: how large most text is. families: as CSS has them. fixed_part: how large code is, of the text around it, 0.9 if nil. spoken: of what somebody says; nil: as links. is_part: it's shown inside something else, such as a cell, which has the space around it.
@@ -76,7 +76,7 @@ function M.page(document, options)
 	--: returns(tree.Page, Map(Element, Block))
 	local sources, notes, names = {}, {}, {}
 	--: is(names, Set(String))
-	--: is(sources, Map(Element, Block)); is(notes, List(documents.Note))
+	--: is(sources, Map(Element, Block)); is(notes, List(documents.FootnoteMark))
 	local add_blocks
 	local leads, ids = {}, {} --: is(leads, Map(Mark, documents.TextBlock)); is(ids, Map(Block, String))
 	for _, one in ipairs(document.link_targets or {}) do leads[one.link] = one.block end
@@ -118,27 +118,27 @@ function M.page(document, options)
 	local function around(mark, text)
 		--: is(mark, Mark); is(text, String)
 		--: returns(Element, Boolean)
-		if mark.discriminator == "look" then return mark.text_style == "spoken" and new("span", { class = "spoken" }) or new(LOOKS[mark.text_style] or "span"), false
+		if mark.discriminator == "style" then return mark.text_style == "spoken" and new("span", { class = "spoken" }) or new(LOOKS[mark.text_style] or "span"), false
 		-- data-written: what copying gives instead of the text in it (pages.document_view, page/pdog/drawing_documents.js).
-		elseif mark.discriminator == "substituted" then return new("span", { class = "substituted", title = mark.placeholder, ["data-written"] = mark.placeholder }), false
+		elseif mark.discriminator == "placeholder" then return new("span", { class = "substituted", title = mark.placeholder, ["data-written"] = mark.placeholder }), false
 		elseif mark.discriminator == "code" then return new("code"), false
 		elseif mark.discriminator == "link" then
 			local title = mark.title
 			local target = leads[mark]
-			local own = { href = target and "#" .. id_of(target) or mark.address }
+			local own = { href = target and "#" .. id_of(target) or mark.destination }
 			--: is(own, Map(String, String))
 			if title then own.title = title end
 			return new("a", own), false
-		elseif mark.discriminator == "picture" then
+		elseif mark.discriminator == "image" then
 			local title, instead = mark.title, options.instead
-			local other = instead and instead(mark.address)
+			local other = instead and instead(mark.destination)
 			if other then
 				local to = other.target_url
-				local link = to and new("a", { href = to, title = mark.address }) or new("span", { class = "said", title = mark.address })
+				local link = to and new("a", { href = to, title = mark.destination }) or new("span", { class = "said", title = mark.destination })
 				tree.append_child(link, tree.text((text ~= "" and text .. " · " or "") .. other.label))
 				return link, true
 			end
-			local own, width, height = { src = mark.address, alt = text }, mark.html_width, mark.html_height
+			local own, width, height = { src = mark.destination, alt = text }, mark.html_width, mark.html_height
 			--: is(own, Map(String, String))
 			if title then own.title = title end
 			if width then own.width = width end
@@ -152,7 +152,7 @@ function M.page(document, options)
 			local as_code = new("code")
 			tree.append_child(as_code, tree.text(source))
 			return as_code, true
-		elseif mark.discriminator == "note" then
+		elseif mark.discriminator == "footnote" then
 			notes[#notes + 1] = mark
 			local number = ("%d"):format(#notes)
 			local above, link = new("sup"), new("a", { href = "#note-" .. number, id = "note-back-" .. number, role = "doc-noteref" })
@@ -162,7 +162,7 @@ function M.page(document, options)
 		elseif mark.discriminator == "citation" then
 			local parts = {}
 			--: is(parts, List(String))
-			for i, one in ipairs(mark.cited) do
+			for i, one in ipairs(mark.cited_sources) do
 				local before, after = one.prefix, one.suffix
 				parts[i] = (before ~= "" and before .. " " or "") .. one.key .. (after ~= "" and " " .. after or "")
 			end
@@ -173,7 +173,7 @@ function M.page(document, options)
 		elseif mark.discriminator == "deletion" then return new("del"), false
 		elseif mark.discriminator == "comment" then return new("span", { class = "comment-on", title = mark.text }), false
 		elseif mark.discriminator == "tag" then return new("span", { class = "said", title = mark.name }), false
-		elseif mark.discriminator == "embedded" then return new("span", { class = "said", title = mark.address }), false
+		elseif mark.discriminator == "embed" then return new("span", { class = "said", title = mark.destination }), false
 		else return new("span", { class = "said", title = mark.description }), false end
 	end
 
@@ -204,8 +204,8 @@ function M.page(document, options)
 		cut(0)
 		cut(#text)
 		for _, mark in ipairs(marks) do
-			cut(mark.from_byte)
-			cut(mark.to_byte)
+			cut(mark.start_byte)
+			cut(mark.end_byte)
 		end
 		table.sort(cuts)
 		-- Those around others first.
@@ -214,8 +214,8 @@ function M.page(document, options)
 		for i, mark in ipairs(marks) do ordered[i], places[mark] = mark, i end
 		table.sort(ordered, function(a, b)
 			--: is(a, Mark); is(b, Mark)
-			if a.from_byte ~= b.from_byte then return a.from_byte < b.from_byte end
-			if a.to_byte ~= b.to_byte then return a.to_byte > b.to_byte end
+			if a.start_byte ~= b.start_byte then return a.start_byte < b.start_byte end
+			if a.end_byte ~= b.end_byte then return a.end_byte > b.end_byte end
 			return (places[a] or 0) < (places[b] or 0)
 		end)
 		--: Open = { mark = Mark, element = Element }
@@ -226,21 +226,21 @@ function M.page(document, options)
 			-- Only as long as all around it is the same.
 			local kept = 0
 			for k, one in ipairs(open) do
-				if one.mark.to_byte > from then if kept == k - 1 then kept = k end end
+				if one.mark.end_byte > from then if kept == k - 1 then kept = k end end
 			end
 			for k = #open, kept + 1, -1 do open[k] = nil end
 			local is_open = {}
 			--: is(is_open, Set(Mark))
 			for _, one in ipairs(open) do is_open[one.mark] = true end
 			for _, mark in ipairs(ordered) do
-				local is_place = mark.from_byte == mark.to_byte and mark.from_byte == from
-				if is_place or mark.from_byte <= from and mark.to_byte > from and not is_open[mark] then
+				local is_place = mark.start_byte == mark.end_byte and mark.start_byte == from
+				if is_place or mark.start_byte <= from and mark.end_byte > from and not is_open[mark] then
 					local last = open[#open]
 					local parent = last and last.element or into
 					if from >= replaced_to or is_place and from >= replaced_to then
-						local element, is_instead = around(mark, text:sub(mark.from_byte + 1, mark.to_byte))
+						local element, is_instead = around(mark, text:sub(mark.start_byte + 1, mark.end_byte))
 						tree.append_child(parent, element)
-						if is_instead then replaced_to = math.max(replaced_to, mark.to_byte) elseif not is_place then open[#open + 1] = { mark = mark, element = element } end
+						if is_instead then replaced_to = math.max(replaced_to, mark.end_byte) elseif not is_place then open[#open + 1] = { mark = mark, element = element } end
 					end
 				end
 			end
@@ -302,8 +302,8 @@ function M.page(document, options)
 			local text, node = block.text, options.colored(block)
 			if node and #block.marks == 0 then add_colored(code, text, node) else add_text(code, text, block.marks) end
 		elseif block.discriminator == "list" then
-			own = new(block.is_numbered and "ol" or "ul")
-			if block.is_numbered and block.first_number ~= 1 then own.attributes.start = ("%d"):format(block.first_number) end
+			own = new(block.is_ordered and "ol" or "ul")
+			if block.is_ordered and block.first_item_number ~= 1 then own.attributes.start = ("%d"):format(block.first_item_number) end
 			-- Without room between them if none of them has more than one text.
 			local is_tight = true
 			for _, item in ipairs(block.items) do
@@ -342,11 +342,11 @@ function M.page(document, options)
 				local tr = new("tr")
 				tree.append_child(own, tr)
 				for _, cell in ipairs(row) do
-					local td = new(cell.is_heading and "th" or "td", { dir = "auto" })
+					local td = new(cell.is_header and "th" or "td", { dir = "auto" })
 					local align = cell.align
 					if align then td.attributes.align = align end
-					if cell.columns > 1 then td.attributes.colspan = ("%d"):format(cell.columns) end
-					if cell.rows > 1 then td.attributes.rowspan = ("%d"):format(cell.rows) end
+					if cell.column_span > 1 then td.attributes.colspan = ("%d"):format(cell.column_span) end
+					if cell.row_span > 1 then td.attributes.rowspan = ("%d"):format(cell.row_span) end
 					tree.append_child(tr, td)
 					local only = cell.blocks[1]
 					if only and #cell.blocks == 1 and only.discriminator == "paragraph" then
@@ -355,7 +355,7 @@ function M.page(document, options)
 					else add_blocks(td, cell.blocks) end
 				end
 			end
-		elseif block.discriminator == "line" then own = new("hr")
+		elseif block.discriminator == "thematic break" then own = new("hr")
 		else
 			own = new("p", { class = "unknown" })
 			tree.append_child(own, tree.text(block.description))

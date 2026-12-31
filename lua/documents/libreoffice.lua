@@ -35,7 +35,7 @@ local function converter(options, sources, targets, how, known_losses)
 	--: returns(converters.Converter)
 	local runner = running.new({ event_loop = options.tools, program = options.program, working_directory = options.work.place, environment = {}, is_busy_message = function() return false end })
 	local all, reads = {}, {}
-	--: is(all, List(converters.Target)); is(reads, List(documents.Format))
+	--: is(all, List(converters.Target)); is(reads, List(documents.DocumentFormat))
 	for _, id in ipairs(targets) do
 		local format = formats[id]
 		if format then all[#all + 1] = { format = format, looks = {}, has_contents = false, has_numbered_headings = false, has_written_out_citations = false, takes_pictures = false } end
@@ -77,11 +77,11 @@ local function converter(options, sources, targets, how, known_losses)
 							local converted, losses, reader = { content = content, format = format, is_checked = false }, {}, options.reader
 							--: is(converted, converters.Converted); is(losses, List(results.DataLoss))
 							losses[1] = known_losses[format.file_extension]
-							if not reader or not documents.format(reader.formats, original.format.name) or not documents.format(reader.formats, format.name) then return finish(results.success_with_data_losses(converted, losses)) end
-							steps.set_current_operation(reader.read(original, function(before)
+							if not reader or not documents.find_format_by_name(reader.supported_formats, original.format.name) or not documents.find_format_by_name(reader.supported_formats, format.name) then return finish(results.success_with_data_losses(converted, losses)) end
+							steps.set_current_operation(reader.read_document(original, function(before)
 								if before.discriminator == "stopped" then return finish(before) end
 								if before.discriminator ~= "done" then return finish(results.success_with_data_losses(converted, losses)) end
-								steps.set_current_operation(reader.read({ content = content, format = format }, function(after)
+								steps.set_current_operation(reader.read_document({ content = content, format = format }, function(after)
 									if after.discriminator == "stopped" then return finish(after) end
 									if after.discriminator ~= "done" then return finish(results.success_with_data_losses(converted, losses)) end
 									for _, one in ipairs(comparing.find_data_losses(before.value.value.blocks, after.value.value.blocks)) do losses[#losses + 1] = one end

@@ -15,7 +15,7 @@ local zips = require("files.formats.zip")
 
 local M = {}
 
-M.FORMAT = { name = "EPUB", file_extension = "epub" } --: is(M.FORMAT, documents.Format)
+M.FORMAT = { name = "EPUB", file_extension = "epub" } --: is(M.FORMAT, documents.DocumentFormat)
 
 local child, children = tags.child, tags.children
 
@@ -42,8 +42,8 @@ end
 function M.reader(tools)
 	--: is(tools, zips.ZipFormatDependencies)
 	--: returns(documents.DocumentReader)
-	return { formats = { M.FORMAT }, read = function(original, told)
-		--: is(original, documents.Original)
+	return { supported_formats = { M.FORMAT }, read_document = function(original, told)
+		--: is(original, documents.SerializedDocument)
 		--: is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(archives.open(tools, original.content, function(opened)
@@ -66,24 +66,24 @@ function M.reader(tools)
 				end
 				local language, none = html.language(read), {}
 				--: is(none, List(results.DataLoss))
-				local reading, why = language.read(parts)
+				local reading, why = language.parse(parts)
 				if not reading then return told(results.failed(why or "")) end
-				told(results.success_with_data_losses(source.document(tools, M.FORMAT, language, { content = original.content, part_texts = parts, parsed_document = reading, is_text = false, pack = function(new, _, heard)
+				told(results.success_with_data_losses(source.create_document(tools, M.FORMAT, language, { content = original.content, part_texts = parts, parsed_document = reading, is_text = false, pack_parts = function(new, _, heard)
 					local files = {}
 					--: is(files, Map(String, String))
 					for number, text in ipairs(new) do if text ~= parts[number] then files[paths[number] or ""] = text end end
 					return archive.write(files, heard)
-				end, finish = function(document, its)
+				end, add_format_functions = function(document, its)
 					local numbers = {} --: is(numbers, Map(String, Number))
 					for number, path in ipairs(paths) do numbers[path] = number end
 					document.link_targets = source.find_link_targets(its, function(part, address)
 						local name = address:match("#(.+)$")
 						return address:sub(1, 1) == "#" and part or numbers[path_from(paths[part] or "", address)], name and percent.decode(name)
 					end)
-					document.read_picture = function(picture, heard)
-						local at = its.marks[picture]
+					document.read_embedded_image = function(picture, heard)
+						local at = its.mark_places[picture]
 						if not at then return results.deliver_later(tools, heard, results.failed("the image isn't in this EPUB")) end
-						return archive.read(path_from(paths[at.part] or "", picture.address), heard)
+						return archive.read(path_from(paths[at.part_index] or "", picture.destination), heard)
 					end
 				end }), none))
 			end

@@ -118,9 +118,9 @@ local function outline_of(read_)
 	--: returns(List(Headed))
 	local all, content = {}, read_.document.content
 	--: is(all, List(Headed))
-	for _, block in ipairs(documents.texts(read_.document.blocks)) do
+	for _, block in ipairs(documents.list_text_blocks(read_.document.blocks)) do
 		if block.discriminator ~= "heading" then continue end
-		local at = read_.reading.blocks_at[block]
+		local at = read_.reading.block_places[block]
 		if not at then continue end
 		local from, text_to = noted.line(content, begin_of(content, at))
 		local line = content:sub(from + 1, text_to)
@@ -140,7 +140,7 @@ local function outline_of(read_)
 	return all
 end
 local function heading_at(read_, block)
-	--: is(read_, keepings.Read); is(block, documents.Block)
+	--: is(read_, keepings.Read); is(block, documents.DocumentBlock)
 	--: returns(Optional(Headed))
 	for _, own in ipairs(outline_of(read_)) do if own.block == block then return own end end
 	return nil
@@ -499,7 +499,7 @@ function M.notation(options)
 
 	local function find_part(read_, part)
 		--: is(read_, keepings.Read); is(part, String)
-		--: returns(Optional(documents.Block))
+		--: returns(Optional(documents.DocumentBlock))
 		local id, custom, all = part:match("^id:(.+)$"), part:match("^#(.+)$"), outline_of(read_)
 		for _, own in ipairs(all) do
 			local drawer = own.drawer
@@ -513,16 +513,16 @@ function M.notation(options)
 			local _, at = content:find("<<" .. small .. ">>", 1, true)
 			local _, named = ("\n" .. content):find("\n#+name: " .. small .. "\n", 1, true)
 			local best, from = nil, -1
-			--: is(best, Optional(documents.Block))
+			--: is(best, Optional(documents.DocumentBlock))
 			local function look(blocks)
-				--: is(blocks, List(documents.Block))
+				--: is(blocks, List(documents.DocumentBlock))
 				--: returns()
 				for _, block in ipairs(blocks) do
-					local own = read_.reading.blocks_at[block]
+					local own = read_.reading.block_places[block]
 					if own and at and own.source_start_byte < at and at <= own.source_end_byte and own.source_start_byte >= from then best, from = block, own.source_start_byte end
 					if own and not at and named and not best and begin_of(content, own) >= named - 1 then best = block end
 					local go = look
-					go(documents.get_child_blocks(block))
+					go(documents.list_child_blocks(block))
 				end
 			end
 			look(read_.document.blocks)
@@ -534,9 +534,9 @@ function M.notation(options)
 	end
 
 	local function name_part(content, read_, block)
-		--: is(content, String); is(read_, keepings.Read); is(block, documents.Block)
+		--: is(content, String); is(read_, keepings.Read); is(block, documents.DocumentBlock)
 		--: returns(Optional(String), Optional(String), Optional(String))
-		local at = read_.reading.blocks_at[block]
+		local at = read_.reading.block_places[block]
 		if not at then return nil, nil, "links can't point to this" end
 		local name = hash.hex_from_bytes(hash.sha1(content .. at.source_start_byte)):sub(1, 8)
 		if block.discriminator == "heading" then
@@ -553,7 +553,7 @@ function M.notation(options)
 		local before = content:sub(begin_of(content, at) + 1, at.source_end_byte):match("^[ \t]*<<([^<>\n]+)>>")
 		if before then return before, content, nil end
 		if block.discriminator == "paragraph" then
-			local text_at = read_.reading.texts[block]
+			local text_at = read_.reading.text_places[block]
 			local first = text_at and text_at.source_segments[1]
 			local from, ends = noted.line(content, first and first.source_start_byte or begin_of(content, at))
 			local line = content:sub(from + 1, ends)

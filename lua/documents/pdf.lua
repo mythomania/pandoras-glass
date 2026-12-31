@@ -30,8 +30,8 @@ function M.reader(options)
 	--: is(options, Options)
 	--: returns(documents.DocumentReader)
 	local runner = running.new({ event_loop = options.tools, program = options.program, working_directory = options.place, environment = {}, is_busy_message = function() return false end })
-	return { formats = { formats.pdf }, read = function(original, told)
-		--: is(original, documents.Original)
+	return { supported_formats = { formats.pdf }, read_document = function(original, told)
+		--: is(original, documents.SerializedDocument)
 		--: is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
 		if original.format.name ~= "PDF" then return results.deliver_later(options.tools, told, results.failed("this Reader only knows PDF")) end
 		return running.queued(runner, function(steps, done)
@@ -40,12 +40,12 @@ function M.reader(options)
 				local top, why = tags.read(output, false, false)
 				if not top then return done(results.failed(why or "")) end
 				local blocks, names, title, has_text = {}, {}, nil, false
-				--: is(blocks, List(documents.Block)); is(names, List(String)); is(title, Optional(String))
+				--: is(blocks, List(documents.DocumentBlock)); is(names, List(String)); is(title, Optional(String))
 				local function page(element)
 					--: is(element, tags.Element)
 					--: returns()
 					local inner = {}
-					--: is(inner, List(documents.Block))
+					--: is(inner, List(documents.DocumentBlock))
 					for _, flow in ipairs(children(element, "flow")) do
 						for _, block in ipairs(children(flow, "block")) do
 							local text = {}
@@ -81,7 +81,7 @@ function M.reader(options)
 				end
 				look(top)
 				if not has_text then return done(results.failed("there is no text in it, only pictures")) end
-				local document = { format = original.format, content = original.content, title = title, author_names = names, blocks = blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil, link_targets = nil }
+				local document = { format = original.format, content = original.content, title = title, author_names = names, blocks = blocks, create_changed_document = nil, suggest_changes = nil, read_embedded_image = nil, find_source_range = nil, link_targets = nil }
 				--: is(document, documents.Document)
 				local losses = { { lost_item_description = "headings, lists, tables, links and pictures", reason = "a PDF only says where each letter is" } }
 				--: is(losses, List(results.DataLoss))

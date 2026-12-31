@@ -20,20 +20,20 @@ local M = {}
 
 M.MOST_BLOCKS = 12
 
---: Reading = { reader = documents.DocumentReader, format = documents.Format }
+--: Reading = { reader = documents.DocumentReader, format = documents.DocumentFormat }
 
 -- Of a PNG or JSON with a character card.
 local function card_reader(inner)
 	--: is(inner, documents.DocumentReader)
 	--: returns(documents.DocumentReader)
-	return { formats = inner.formats, read = function(original, told)
-		--: is(original, documents.Original); is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
+	return { supported_formats = inner.supported_formats, read_document = function(original, told)
+		--: is(original, documents.SerializedDocument); is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
 		local card, why = cards.read(original.content)
 		if not card then
 			told(results.failed(why or "No character card."))
 			return { cancel = function() end }
 		end
-		return inner.read({ content = as_document.markdown(card), format = original.format }, told)
+		return inner.read_document({ content = as_document.markdown(card), format = original.format }, told)
 	end }
 end
 
@@ -51,19 +51,19 @@ end
 -- The pictures that are in the document itself, by the address that it has for them; none for those that are text.
 function M.pictures(document)
 	--: is(document, documents.Document)
-	--: returns(Map(String, documents.Picture))
-	local out = {} --: is(out, Map(String, documents.Picture))
-	if not document.read_picture then return out end
-	for _, block in ipairs(documents.texts(document.blocks)) do for _, mark in ipairs(block.marks) do if mark.discriminator == "picture" and not out[mark.address] then out[mark.address] = mark else end end end
+	--: returns(Map(String, documents.ImageMark))
+	local out = {} --: is(out, Map(String, documents.ImageMark))
+	if not document.read_embedded_image then return out end
+	for _, block in ipairs(documents.list_text_blocks(document.blocks)) do for _, mark in ipairs(block.marks) do if mark.discriminator == "image" and not out[mark.destination] then out[mark.destination] = mark else end end end
 	return out
 end
 
 function M.beginning(document)
 	--: is(document, documents.Document)
 	--: returns(documents.Document)
-	local blocks = {} --: is(blocks, List(documents.Block))
+	local blocks = {} --: is(blocks, List(documents.DocumentBlock))
 	for i = 1, math.min(M.MOST_BLOCKS, #document.blocks) do blocks[i] = document.blocks[i] end
-	local own = { format = document.format, content = "", title = document.title, author_names = {}, blocks = blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil, link_targets = nil } --: is(own, documents.Document)
+	local own = { format = document.format, content = "", title = document.title, author_names = {}, blocks = blocks, create_changed_document = nil, suggest_changes = nil, read_embedded_image = nil, find_source_range = nil, link_targets = nil } --: is(own, documents.Document)
 	return own
 end
 

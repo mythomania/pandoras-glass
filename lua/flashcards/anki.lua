@@ -61,13 +61,13 @@ end
 
 local function blocks_of(text)
 	--: is(text, String)
-	--: returns(List(documents.Block))
+	--: returns(List(documents.DocumentBlock))
 	local reading = source.create_parsed_document()
 	html.collect(reading, 1, text, false)
 	return reading.blocks
 end
 local function written(blocks)
-	--: is(blocks, List(documents.Block))
+	--: is(blocks, List(documents.DocumentBlock))
 	--: returns(String, Optional(String))
 	local why = nil
 	--: is(why, Optional(String))
@@ -238,7 +238,7 @@ function M.open(options)
 			local all = {}
 			--: is(all, List(Card))
 			for _, one in ipairs(listed.value) do
-				local known = { { discriminator = "text", name = "question", text = documents.plain(one.question) }, { discriminator = "text", name = "answer", text = documents.plain(one.answer) } }
+				local known = { { discriminator = "text", name = "question", text = documents.plain_text_from_blocks(one.question) }, { discriminator = "text", name = "answer", text = documents.plain_text_from_blocks(one.answer) } }
 				--: is(known, List(property.Property))
 				for _, own in ipairs(one.properties) do known[#known + 1] = own end
 				if property.matches_conditions(known, wanted) then all[#all + 1] = one end

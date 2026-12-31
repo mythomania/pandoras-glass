@@ -24,22 +24,22 @@ local results = require("results")
 
 local M = {}
 
---: Target = { format = documents.Format, looks = List(documents.Format), has_contents = Boolean, has_numbered_headings = Boolean, has_written_out_citations = Boolean, takes_pictures = Boolean }
+--: Target = { format = documents.DocumentFormat, looks = List(documents.DocumentFormat), has_contents = Boolean, has_numbered_headings = Boolean, has_written_out_citations = Boolean, takes_pictures = Boolean }
 --: Citing = { entries = results.Content(String), style = Optional(String) }
---: Order = { original = documents.Original, target = Target, title = Optional(results.Content(String)), look = Optional(documents.Original), has_contents = Boolean, has_numbered_headings = Boolean, citing = Optional(Citing), pictures = Optional(folders.Folder) }
---: Converted = { content = results.Content(String), format = documents.Format, is_checked = Boolean }
---: Converter = { sources = List(documents.Format), targets = List(Target), convert = results.ReadOnly(Function({ Order, results.ResultCallback(results.WithDataLosses(Converted)) }, { results.Operation })) }
+--: Order = { original = documents.SerializedDocument, target = Target, title = Optional(results.Content(String)), look = Optional(documents.SerializedDocument), has_contents = Boolean, has_numbered_headings = Boolean, citing = Optional(Citing), pictures = Optional(folders.Folder) }
+--: Converted = { content = results.Content(String), format = documents.DocumentFormat, is_checked = Boolean }
+--: Converter = { sources = List(documents.DocumentFormat), targets = List(Target), convert = results.ReadOnly(Function({ Order, results.ResultCallback(results.WithDataLosses(Converted)) }, { results.Operation })) }
 
 function M.target(converter, format)
-	--: is(converter, Converter); is(format, documents.Format)
+	--: is(converter, Converter); is(format, documents.DocumentFormat)
 	--: returns(Optional(Target))
 	for _, one in ipairs(converter.targets) do if one.format.name == format.name then return one end end
 	return nil
 end
 function M.source(converter, format)
-	--: is(converter, Converter); is(format, documents.Format)
+	--: is(converter, Converter); is(format, documents.DocumentFormat)
 	--: returns(Boolean)
-	return documents.format(converter.sources, format.name) ~= nil
+	return documents.find_format_by_name(converter.sources, format.name) ~= nil
 end
 
 function M.problem_of(converter, order)
@@ -48,7 +48,7 @@ function M.problem_of(converter, order)
 	local from, target, look = order.original.format, M.target(converter, order.target.format), order.look
 	if not M.source(converter, from) then return from.name .. " can't be read here" end
 	if not target then return order.target.format.name .. " can't be made here" end
-	if look and not documents.format(target.looks, look.format.name) then return ("the look of %s can't come from %s here"):format(target.format.name, look.format.name) end
+	if look and not documents.find_format_by_name(target.looks, look.format.name) then return ("the look of %s can't come from %s here"):format(target.format.name, look.format.name) end
 	if order.has_contents and not target.has_contents then return "a table of contents can't be made here" end
 	if order.has_numbered_headings and not target.has_numbered_headings then return "headings can't be numbered here" end
 	if order.citing and not target.has_written_out_citations then return "citations can't be written out here" end
@@ -57,40 +57,40 @@ function M.problem_of(converter, order)
 end
 
 function M.from_reader_and_writer(tools, reader, writer)
-	--: is(tools, results.EventLoop); is(reader, documents.DocumentReader); is(writer, documents.Writer)
+	--: is(tools, results.EventLoop); is(reader, documents.DocumentReader); is(writer, documents.DocumentWriter)
 	--: returns(Converter)
 	local targets = {}
 	--: is(targets, List(Target))
-	for i, format in ipairs(writer.formats) do targets[i] = { format = format, looks = {}, has_contents = false, has_numbered_headings = false, has_written_out_citations = false, takes_pictures = false } end
+	for i, format in ipairs(writer.supported_formats) do targets[i] = { format = format, looks = {}, has_contents = false, has_numbered_headings = false, has_written_out_citations = false, takes_pictures = false } end
 	local own = nil
 	--: is(own, Optional(Converter))
-	local made = { sources = reader.formats, targets = targets, convert = function(order, told)
+	local made = { sources = reader.supported_formats, targets = targets, convert = function(order, told)
 		--: is(order, Order)
 		--: is(told, results.ResultCallback(results.WithDataLosses(Converted)))
 		local problem = own and M.problem_of(own, order)
 		if problem then return results.deliver_later(tools, told, results.failed(problem)) end
 		local steps = results.create_operation_sequence()
-		steps.set_current_operation(reader.read(order.original, function(read)
+		steps.set_current_operation(reader.read_document(order.original, function(read)
 			if read.discriminator ~= "done" then return told(read) end
 			local before = read.value.value
-			steps.set_current_operation(writer.write({ format = order.target.format, title = order.title or before.title, blocks = before.blocks }, function(written)
+			steps.set_current_operation(writer.write_document({ format = order.target.format, title = order.title or before.title, blocks = before.blocks }, function(written)
 				if written.discriminator ~= "done" then return told(written) end
 				local losses, content = {}, written.value.value
 				--: is(losses, List(results.DataLoss))
 				for _, one in ipairs(read.value.data_losses) do losses[#losses + 1] = one end
 				for _, one in ipairs(written.value.data_losses) do losses[#losses + 1] = one end
-				if before.read_picture then
-					for _, block in ipairs(documents.texts(before.blocks)) do
-						for _, mark in ipairs(block.marks) do if mark.discriminator == "picture" and not mark.address:find("^%a+:") then losses[#losses + 1] = { lost_item_description = "a picture", identifying_content = mark.address, reason = "only its address is in the new document" } else continue end end
+				if before.read_embedded_image then
+					for _, block in ipairs(documents.list_text_blocks(before.blocks)) do
+						for _, mark in ipairs(block.marks) do if mark.discriminator == "image" and not mark.destination:find("^%a+:") then losses[#losses + 1] = { lost_item_description = "a picture", identifying_content = mark.destination, reason = "only its address is in the new document" } else continue end end
 					end
 				end
-				local format = documents.format(reader.formats, order.target.format.name)
+				local format = documents.find_format_by_name(reader.supported_formats, order.target.format.name)
 				-- Another program than this one would have to read it.
 				if not format then
 					local converted = { content = content, format = order.target.format, is_checked = false } --: is(converted, Converted)
 					return told(results.success_with_data_losses(converted, losses))
 				end
-				steps.set_current_operation(reader.read({ content = content, format = format }, function(again)
+				steps.set_current_operation(reader.read_document({ content = content, format = format }, function(again)
 					if again.discriminator == "stopped" then return told(again) end
 					local converted = { content = content, format = order.target.format, is_checked = false } --: is(converted, Converted)
 					if again.discriminator ~= "done" then return told(results.success_with_data_losses(converted, losses)) end

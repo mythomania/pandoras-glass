@@ -17,11 +17,11 @@ local LONGEST = 200000
 
 function M.new(reader_of, arrived)
 	--: is(reader_of, Function({ String }, { Optional(syntax.SyntaxReader) })); is(arrived, Function({}, {}))
-	--: returns(Function({ documents.Code }, { Optional(syntax.Node) }))
+	--: returns(Function({ documents.CodeBlock }, { Optional(syntax.Node) }))
 	local known, count = {}, 0
 	--: is(known, Map(String, Known))
 	return function(block)
-		--: is(block, documents.Code)
+		--: is(block, documents.CodeBlock)
 		local language, text = block.language, block.text
 		if not language or #text > LONGEST then return nil end
 		local key = language .. "\0" .. text

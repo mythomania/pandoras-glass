@@ -42,7 +42,7 @@ lua/bind/struct_calling_convention.lua: Leaf
 lua/bind/call_plan.lua: Size Place Ask Piece Slot Param Result Call Field Layout Check Order Constant Kind Id Library
 lua/bind/preprocess.lua: File Trouble Headers Options Frame Condition
 lua/bind/records.lua: Constant Shape Words
-lua/bind/tokens.lua: Token Comment
+lua/bind/tokens.lua: Token
 lua/bind/wrappers.lua: Description Room
 lua/boards/board.lua: Point Text Shape Address Group Picture Stroke Line Unknown Item Add Edit Board Changed File
 lua/boards/canvas.lua: Read
@@ -136,7 +136,7 @@ lua/documents/archive.lua: Archive Holder
 lua/documents/chat_markdown.lua: Values
 lua/documents/document_diff.lua: Changed Removed Added Difference Step Counts
 lua/documents/document_converter.lua: Target Order
-lua/documents/document.lua: Format Notation Look Link Picture Formula Note Deletion Comment Tag Embedded Mark Paragraph Heading Code Item Group Cell Line Unknown Block Span Lead NewText Removal Change Suggestion Document New Writer
+lua/documents/document.lua: Document
 lua/documents/docx.lua: Style Level Field Open Paragraph Range
 lua/documents/html.lua: Flow
 lua/documents/text_merge.lua: Conflict
@@ -150,7 +150,7 @@ lua/documents/pandoc_tree.lua: Read Text Attributes
 lua/documents/pdf.lua: Options
 lua/documents/searchable_text.lua: Sheet Options Texts Read
 lua/documents/short_markdown.lua: Run Part
-lua/documents/source_mapped_document.lua: Piece TextPlace Edit Pack Language Held Said Turned Plan End
+lua/documents/source_mapped_document.lua: TextPlace
 lua/documents/syntax.lua: What Node Problem
 lua/documents/source_mapped_xml.lua: Text Element Node
 lua/documents/tesseract.lua: Options
@@ -168,7 +168,7 @@ lua/draw/shape.lua: Shape
 lua/pdog/application_source.lua: Options
 lua/pdog/window_layout.lua: Layout
 lua/pdog/sorted_filtered_list.lua: Value Arranged
-lua/pdog/list_sorting.lua: Part Choice Group Kind Suggestion Reading Read Line Opened More Arranged Clock
+lua/pdog/list_sorting.lua: Part Choice Group Kind Reading Read Line Opened More Arranged Clock
 lua/pdog/ask_notices.lua: Options Notices
 lua/pdog/open_requests.lua: Action Asked Options Tools Asking
 lua/pdog/external_questions.lua: Who How Ask Options
@@ -500,7 +500,7 @@ lua/kernel/yaml.lua: Node
 lua/keys/global_shortcuts.lua: Pressed Heard Keys
 lua/language_models/anthropic.lua: Options
 lua/language_models/events.lua: Options Heard
-lua/language_models/model.lua: Text Picture Speaker Message Question End Piece Model Models Answer
+lua/language_models/model.lua: Text Picture Speaker Message Question Piece Model Models Answer
 lua/language_models/openai.lua: Options
 lua/flashcards/anki.lua: Options Entry
 lua/flashcards/deck.lua: NewText Card NewCard
@@ -690,7 +690,7 @@ lua/pages/styles.lua: Place Mark Pending Prepared Unknown Asked Condition Face S
 lua/pages/tables.lua: Within Tables Spot Side Sides Track Grid Kind Held
 lua/pages/dom_tree.lua: Element Text Node Page
 lua/pages/css_values.lua: Sum Length Color
-lua/pages/document_view.lua: Source Loaded Load Highlight Heading Options Point Lead Said Piece Room Found Held Laid Kept Shown
+lua/pages/document_view.lua: Source Loaded Load Highlight Heading Options Point Said Piece Room Found Held Laid Kept Shown
 lua/pages/webkit.lua: Png Options Node Said Placed
 lua/pdf/fonts.lua: Sample
 lua/pdf/pdf_text.lua: Rect
@@ -726,7 +726,7 @@ lua/repositories/folder_state.lua: Status Heard
 lua/repositories/git.lua: Author Options
 lua/repositories/git_commit.lua: Options Listener Watch Repository Job Run
 lua/repositories/git_folder_state.lua: Options Found
-lua/repositories/git_objects.lua: Source Decoder Found Object Pack
+lua/repositories/git_objects.lua: Source Decoder Found Object
 lua/repositories/git_objects_work.lua: System Said
 lua/repositories/jj.lua: Author Options Bookmark Done
 lua/repositories/repository_implementation.lua: Found Part Names Side Branches Sources Program Options
@@ -841,7 +841,6 @@ lua/text/fontconfig.lua: Element Open Text Num Truth Value Property Choice Expr 
 lua/text/fonts.lua: Box Face Record Database System Files Opened Options Language Declared Cluster Stretch Family Fonts
 lua/text/glyphs.lua: Entry
 lua/text/harfbuzz.lua: Axis Colors Take Point Color Stop Stops Solid Picture Linear Radial Paint Variations
-lua/text/language.lua: Tag
 lua/text/layout.lua: Fonts Stops Style Begun Glyph Shaped Item Line Origin Piece Segment Cluster Rect
 lua/text/line_edits.lua: Block Marks Blocks Line
 lua/text/virtualized_layout.lua: Top Row
@@ -883,7 +882,7 @@ lua/ui/window_border.lua: Of
 lua/ui/edit_review.lua: Options Row
 lua/ui/elements.lua: Person Items Status Above Text Draw Drawing Under As Clip Group View Part Element
 lua/ui/window_fade.lua: Hole
-lua/ui/text_field.lua: Options Code Worn Spot Outline
+lua/ui/text_field.lua: Options Worn Spot Outline
 lua/ui/field_help.lua: Wants Options Said Item Popup Key
 lua/ui/object_fit_css.lua: Picture Pictures
 lua/ui/grid.lua: Options Line Place Area Seen How About Typed Cut Copied Command Answered Waits Saved Moved

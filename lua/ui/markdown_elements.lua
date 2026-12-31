@@ -33,20 +33,20 @@ local function cut(text, budget)
 end
 
 local function marks_of(all, length, name)
-	--: is(all, List(documents.Mark)); is(length, Number); is(name, Optional(String))
+	--: is(all, List(documents.InlineMark)); is(length, Number); is(name, Optional(String))
 	--: returns(List(colorer.HighlightedRange))
 	local out = {} --: is(out, List(colorer.HighlightedRange))
 	if name then out[1] = { from_byte = 0, to_byte = length, name = name } return out end
-	local sorted = {} --: is(sorted, List(documents.Mark))
+	local sorted = {} --: is(sorted, List(documents.InlineMark))
 	for i, one in ipairs(all) do sorted[i] = one end
-	table.sort(sorted, function(a, b) return a.from_byte < b.from_byte end)
+	table.sort(sorted, function(a, b) return a.start_byte < b.start_byte end)
 	local at = 0
 	for _, one in ipairs(sorted) do
-		local kind = one.discriminator == "look" and LOOKS[one.text_style] or one.discriminator == "code" and "text.literal" or one.discriminator == "link" and "markup.link.url" or nil
+		local kind = one.discriminator == "style" and LOOKS[one.text_style] or one.discriminator == "code" and "text.literal" or one.discriminator == "link" and "markup.link.url" or nil
 		-- They don't overlap for whoever draws them: of several the outermost counts.
-		if kind and one.from_byte >= at and one.from_byte < min(one.to_byte, length) then
-			at = min(one.to_byte, length)
-			out[#out + 1] = { from_byte = one.from_byte, to_byte = at, name = kind }
+		if kind and one.start_byte >= at and one.start_byte < min(one.end_byte, length) then
+			at = min(one.end_byte, length)
+			out[#out + 1] = { from_byte = one.start_byte, to_byte = at, name = kind }
 		end
 	end
 	return out
@@ -73,9 +73,9 @@ end
 local QUOTED, COLUMN, CLOSE = beside(12, true), arrange.column(6), arrange.column(2)
 local LISTS = {} --: is(LISTS, Map(Number, elements.LayoutManager))
 
-local described = nil --: is(described, Optional(Function({ List(documents.Block), Options, Budget }, { List(elements.Element) })))
+local described = nil --: is(described, Optional(Function({ List(documents.DocumentBlock), Options, Budget }, { List(elements.Element) })))
 local function group(blocks, o, budget, how)
-	--: is(blocks, List(documents.Block)); is(o, Options); is(budget, Budget); is(how, elements.LayoutManager)
+	--: is(blocks, List(documents.DocumentBlock)); is(o, Options); is(budget, Budget); is(how, elements.LayoutManager)
 	--: returns(elements.Element)
 	local known = described
 	return { discriminator = "group", arrange = how, children = known and known(blocks, o, budget) or {} }
@@ -84,7 +84,7 @@ end
 described = function(blocks, o, budget)
 	local out, person = {}, o.person --: is(out, List(elements.Element))
 	local function words(text, marks, name, size, letters)
-		--: is(text, String); is(marks, List(documents.Mark)); is(name, Optional(String)); is(size, Number); is(letters, Optional(String))
+		--: is(text, String); is(marks, List(documents.InlineMark)); is(name, Optional(String)); is(size, Number); is(letters, Optional(String))
 		--: returns()
 		if not text:find("%S") then return end
 		local lettered, shown = person.lettered, cut(text, budget)
@@ -96,18 +96,18 @@ described = function(blocks, o, budget)
 		if one.discriminator == "paragraph" then words(one.text, one.marks, nil, o.size, nil)
 		elseif one.discriminator == "heading" then words(one.text, one.marks, "text.strong", o.size + max(0, 3 - one.level), nil)
 		elseif one.discriminator == "code" then words(one.text:gsub("\n+$", ""), one.marks, nil, o.size - 1, "fixed")
-		elseif one.discriminator == "line" then out[#out + 1] = { discriminator = "drawing", w = 0, h = 1, draw = bar, args = { o.line } }
+		elseif one.discriminator == "thematic break" then out[#out + 1] = { discriminator = "drawing", w = 0, h = 1, draw = bar, args = { o.line } }
 		elseif one.discriminator == "quote" then
 			out[#out + 1] = { discriminator = "group", arrange = QUOTED, children = { { discriminator = "drawing", w = 0, h = 0, draw = bar, args = { o.line } }, group(one.blocks, o, budget, COLUMN) } }
 		elseif one.discriminator == "group" then out[#out + 1] = group(one.blocks, o, budget, COLUMN)
 		elseif one.discriminator == "list" then
-			local width = o.size * (one.is_numbered and 1.5 + 0.5 * #tostring(one.first_number + #one.items) or STEP * 0.75)
+			local width = o.size * (one.is_ordered and 1.5 + 0.5 * #tostring(one.first_item_number + #one.items) or STEP * 0.75)
 			local how = LISTS[width] or beside(width, false)
 			LISTS[width] = how
 			local rows = {} --: is(rows, List(elements.Element))
 			for i, item in ipairs(one.items) do
 				if budget.left <= 0 then break end
-				local sign = item.is_checked ~= nil and (item.is_checked and "☑" or "☐") or one.is_numbered and (one.first_number + i - 1) .. "." or "•"
+				local sign = item.is_checked ~= nil and (item.is_checked and "☑" or "☐") or one.is_ordered and (one.first_item_number + i - 1) .. "." or "•"
 				rows[i] = { discriminator = "group", arrange = how, children = { { discriminator = "text", text = sign, style = person.style(o.size), color = o.ink, halo = o.halo, is_single_line = true }, group(item.blocks, o, budget, CLOSE) } }
 			end
 			out[#out + 1] = { discriminator = "group", arrange = CLOSE, children = rows }
@@ -115,7 +115,7 @@ described = function(blocks, o, budget)
 			-- A line for each row, as the popups that this is for are too narrow for more.
 			for _, row in ipairs(one.rows) do
 				local cells, is_heading = {}, false --: is(cells, List(String)); is(is_heading, Boolean)
-				for i, cell in ipairs(row) do cells[i], is_heading = documents.plain(cell.blocks):gsub("\n", " "), is_heading or cell.is_heading end
+				for i, cell in ipairs(row) do cells[i], is_heading = documents.plain_text_from_blocks(cell.blocks):gsub("\n", " "), is_heading or cell.is_header end
 				words(table.concat(cells, " · "), {}, is_heading and "text.strong" or nil, o.size, nil)
 			end
 		else end

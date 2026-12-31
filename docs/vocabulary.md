@@ -356,6 +356,25 @@ Sound, video and media:
 | `port`, `connection` | as in PipeWire and JACK: an input or output for one channel of an app or device; an output that is connected to an input |
 | `sink`, `source` of a sound server | as in PulseAudio: a device or stream that takes sound; one that provides it |
 
+Documents:
+
+| Term | Meaning |
+|---|---|
+| `Document` | what was read from the content of a file. Immutable: a change creates another one |
+| `DocumentReader`, `DocumentWriter` | reads documents of its formats; creates the content of a new file |
+| `block` | a paragraph, a heading, a list, a table and so on. A `text_block` has a text of its own |
+| `mark` | what is known about a range of a block's text: a style, a link, a footnote, a comment |
+| `text_style` | how a range of a text looks, such as "strong" |
+| `destination` | where a link leads or an image is, as the document says it, as in CommonMark |
+| `thematic break` | a line across, as in CommonMark |
+| `footnote` | a footnote or an endnote of a document. In lua/notes, a `note` is something that the user writes |
+| `placeholder` | what the source has where the document shows another text |
+| `passage` | a range of the text of one block |
+| `suggested_replacements`, `insertion`, `deletion` | tracked changes that can be accepted or rejected |
+| `source_segment` | a part of a block's text with the part of the source that it comes from |
+| `part` of a document | one of the texts in its content, such as an XML file in a docx file |
+| `syntax_context`, `segment_context` | what a format needs to know about a place to write text there |
+
 In all parts:
 
 | Term | Meaning |

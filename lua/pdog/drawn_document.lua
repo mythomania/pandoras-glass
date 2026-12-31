@@ -74,7 +74,7 @@ return function(o)
 			-- Other encodings show their text.
 			if not text_files.is_text(content) then return told(nil) end
 		end
-		one.reader.read({ content = content, format = one.format }, function(result)
+		one.reader.read_document({ content = content, format = one.format }, function(result)
 			if result.discriminator ~= "done" or #result.value.value.blocks == 0 then return told(nil) end
 			told(previews.create_thumbnail(o.tools, result.value.value))
 		end)
@@ -91,7 +91,7 @@ return function(o)
 		local restyle = function() end
 		local person = around.person
 		-- held: the pictures that are in the document itself, by the address that it has for them.
-		local document, last, held = nil, nil, {} --: is(document, Optional(documents.Document)); is(last, Optional(results.Operation)); is(held, Map(String, documents.Picture))
+		local document, last, held = nil, nil, {} --: is(document, Optional(documents.Document)); is(last, Optional(results.Operation)); is(held, Map(String, documents.ImageMark))
 		local function style_of(letters)
 			--: is(letters, String)
 			--: returns(layouts.TextStyle)
@@ -111,7 +111,7 @@ return function(o)
 				fixed_part = 0.9 * style_of(FIXED).size / style_of(GENERAL).size, families = GENERAL, fixed_families = FIXED, word = ink, number = ink, comment = pale, name = ink, added = css(colors.added), removed = css(colors.removed), comment_highlight_color = raised }
 		end
 		local function marks(code, told)
-			--: is(code, documents.Code); is(told, Function({ List(colorers.HighlightedRange) }, {}))
+			--: is(code, documents.CodeBlock); is(told, Function({ List(colorers.HighlightedRange) }, {}))
 			--: returns()
 			local language = code.language
 			local name = language and languages.find_by_name(o.languages(), language:match("^[^%s,{]+") or "")
@@ -140,7 +140,7 @@ return function(o)
 				end)
 			end
 			local inside, now = held[address], document
-			local read_inside = now and now.read_picture
+			local read_inside = now and now.read_embedded_image
 			if inside and read_inside then
 				steps.set_current_operation(read_inside(inside, function(found)
 					if found.discriminator ~= "done" then return told(found) end
@@ -180,7 +180,7 @@ return function(o)
 				local again = links.image_address_from_retry_link(address)
 				if again then return try_again(again) end
 				-- A link inside a book leads to a part of this page, or to nothing.
-				if document and document.read_picture and not links.loaded(address) and not address:find("^%a[%w+.-]*:") then return around.show_message("The link's target isn't in the document.") end
+				if document and document.read_embedded_image and not links.loaded(address) and not address:find("^%a[%w+.-]*:") then return around.show_message("The link's target isn't in the document.") end
 				local follow = around.follow_link
 				if follow then follow(address) end
 			end })
@@ -207,7 +207,7 @@ return function(o)
 			if before then before.cancel() end
 			local one = readers[format]
 			if not one then return ready("Unsupported format.") end
-			last = one.reader.read({ content = content, format = one.format }, function(result)
+			last = one.reader.read_document({ content = content, format = one.format }, function(result)
 				if is_closed then return end
 				if result.discriminator ~= "done" then return ready(results.error_message_from_result(result)) end
 				let_go()
@@ -239,15 +239,15 @@ return function(o)
 		end, go = function(id) part:scroll_to_element_id(id) end, place = function(told)
 			local at, now = around.kept:get_scroll_position(kept_place).key, document
 			local block = viewing:block_at(at or viewing:keys()[1] or "")
-			local find = now and now.find_in_source
+			local find = now and now.find_source_range
 			if not block or not find or block.text == "" then return end
 			-- One letter is enough: its mark and the rest are next to it.
 			local to = 1
 			while to < #block.text and (block.text:byte(to + 1) or 0) >= 0x80 and (block.text:byte(to + 1) or 0) < 0xC0 do to = to + 1 end
-			find({ block = block, from_byte = 0, to_byte = to }, function(result)
+			find({ block = block, start_byte = 0, end_byte = to }, function(result)
 				if result.discriminator == "done" and now then
 					local span = result.value
-					told({ from_byte = span.from_byte, to_byte = span.from_byte, text = "" })
+					told({ from_byte = span.start_byte, to_byte = span.start_byte, text = "" })
 				else end
 			end)
 		end, load = function(once)

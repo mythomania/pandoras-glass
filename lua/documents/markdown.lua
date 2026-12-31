@@ -33,9 +33,9 @@ local tags = require("documents.source_mapped_xml")
 
 local M = {}
 
---: local Block = documents.Block
+--: local Block = documents.DocumentBlock
 --: local TextBlock = documents.TextBlock
---: local Mark = documents.Mark
+--: local Mark = documents.InlineMark
 --: local Reading = source.ParsedDocument
 -- from: of its text in the source. pad: how many spaces its text begins with that aren't there, as they are a part of a tab. to: where the line ends in the source
 -- is_lazy: it goes on with a paragraph of something that it isn't marked as a part of
@@ -45,13 +45,13 @@ local M = {}
 --: Inside = { put = Function({ Block, Number, Number }, {}), fill = Function({ TextBlock, List(Line), String }, {}), blocks = Function({ List(Line), String }, { List(Block) }), reading = Reading, source = String, links = Map(String, LinkTo), notes = Map(String, NoteText), before = String, ends_paragraph = Function({ Line }, { Boolean }) }
 --: BlockRule = { read = Function({ List(Line), Number, Inside }, { Optional(Number) }), ends_paragraph = Function({ Line }, { Boolean }) }
 --: MarkFactory = Function({ Number, Number, String }, { Optional(Mark) })
---: InlineParser = { text = String, add_text = Function({ String, Number, Number, Boolean, Optional(String) }, {}), add_mark = Function({ MarkFactory, Number, Number, Number, Number }, {}), delimiter = Function({ Number, Number, Boolean, Boolean }, {}), at = Function({ Number }, { Number }), first = Number, last = Number, inside = Inside, can_link = Boolean }
+--: InlineParser = { text = String, add_inline_text = Function({ String, Number, Number, Boolean, Optional(String) }, {}), add_inline_mark = Function({ MarkFactory, Number, Number, Number, Number }, {}), delimiter = Function({ Number, Number, Boolean, Boolean }, {}), at = Function({ Number }, { Number }), first = Number, last = Number, inside = Inside, can_link = Boolean }
 --: SpanRule = { trigger_characters = String, read = Function({ String, Number, InlineParser }, { Optional(Number) }) }
 --: MarkSerializer = Function({ Mark, String, String, html.DataLossCallback }, { Optional(nesting.Written) })
 --: MarkdownSerializerExtension = { serialize_mark = MarkSerializer, guard = Function({ String }, { String }) }
 --: Parts = { blocks = List(BlockRule), inline_rules = List(SpanRule), serializer_extension = Optional(MarkdownSerializerExtension), is_front_certain = Optional(Boolean) }
 
-M.FORMAT = { name = "Markdown", file_extension = "md" } --: is(M.FORMAT, documents.Format)
+M.FORMAT = { name = "Markdown", file_extension = "md" } --: is(M.FORMAT, documents.DocumentFormat)
 
 local PUNCTUATION = "[!-/:-@%[\\%]^_`{-~]"
 
@@ -229,7 +229,7 @@ function M.line(lines, number, inside)
 	--: returns(Optional(Number))
 	local line = lines[number]
 	if not line or not is_line(line.text) then return nil end
-	inside.put({ discriminator = "line" }, number, number)
+	inside.put({ discriminator = "thematic break" }, number, number)
 	return number + 1
 end
 RULES.line = { read = M.line, ends_paragraph = function(line) return is_line(line.text) end }
@@ -245,25 +245,25 @@ end
 local function code_of(lines, first, last, language, inside, columns)
 	--: is(lines, List(Line)); is(first, Number); is(last, Number); is(language, Optional(String)); is(inside, Inside); is(columns, Number)
 	--: returns(TextBlock)
-	local own = source.texts(1, inside.reading.marks)
+	local own = source.create_text_builder(1, inside.reading.mark_places)
 	local start = lines[first - 1]
 	local empty_at = start and start.to or 0
 	for i = first, last do
 		local line = lines[i]
 		if line then
 			line = without(line, columns)
-			if line.pad > 0 then own.add((" "):rep(line.pad), line.text_start_byte - 1, line.text_start_byte, false, "tab") end
-			own.add(line.text:sub(line.pad + 1), line.text_start_byte, line.text_start_byte + #line.text - line.pad, true, "code")
+			if line.pad > 0 then own.add_text((" "):rep(line.pad), line.text_start_byte - 1, line.text_start_byte, false, "tab") end
+			own.add_text(line.text:sub(line.pad + 1), line.text_start_byte, line.text_start_byte + #line.text - line.pad, true, "code")
 			local following = lines[i + 1]
 			if i < last and following then
 				local next_ = without(following, columns)
-				own.add("\n", line.to, next_.text_start_byte - (next_.pad > 0 and 1 or 0), next_.text_start_byte == line.to + 1 and next_.pad == 0, "code")
+				own.add_text("\n", line.to, next_.text_start_byte - (next_.pad > 0 and 1 or 0), next_.text_start_byte == line.to + 1 and next_.pad == 0, "code")
 			end
 		end
 	end
-	local block = { discriminator = "code", text = own.text(), marks = own.marks, language = language }
+	local block = { discriminator = "code", text = own.get_text(), marks = own.marks, language = language }
 	--: is(block, TextBlock)
-	inside.reading.texts[block] = own.place("fenced", first > last and empty_at or nil, inside.before)
+	inside.reading.text_places[block] = own.create_text_place("fenced", first > last and empty_at or nil, inside.before)
 	return block
 end
 function M.fenced_code(lines, number, inside)
@@ -306,12 +306,12 @@ function M.formula(lines, number, inside)
 	--: is(texts, List(String))
 	for i = number + 1, last - 1 do texts[#texts + 1] = (lines[i] or line).text end
 	local said = table.concat(texts, "\n")
-	local own = source.texts(1, inside.reading.marks)
-	own.add(said, first.text_start_byte, ends.to, false, "formula")
-	own.mark({ discriminator = "formula", from_byte = 0, to_byte = #said, notation = "TeX", source = said, is_display = true }, first.text_start_byte, ends.to, ends.to, ends.to)
+	local own = source.create_text_builder(1, inside.reading.mark_places)
+	own.add_text(said, first.text_start_byte, ends.to, false, "formula")
+	own.add_mark({ discriminator = "formula", start_byte = 0, end_byte = #said, notation = "TeX", source = said, is_display = true }, first.text_start_byte, ends.to, ends.to, ends.to)
 	local block = { discriminator = "paragraph", text = said, marks = own.marks }
 	--: is(block, TextBlock)
-	inside.reading.texts[block] = own.place("paragraph", nil, inside.before)
+	inside.reading.text_places[block] = own.create_text_place("paragraph", nil, inside.before)
 	inside.put(block, number, last)
 	return last + 1
 end
@@ -367,7 +367,7 @@ function M.list(lines, number, inside)
 	local begins = first and marker_of(first.text)
 	if not first or not begins or first.is_lazy then return nil end
 	local items, at, last_line = {}, number, number
-	--: is(items, List(documents.Item))
+	--: is(items, List(documents.ListItem))
 	while true do
 		local line = lines[at]
 		local marker = line and marker_of(line.text)
@@ -418,7 +418,7 @@ function M.list(lines, number, inside)
 		end
 		items[#items + 1] = { blocks = inside.blocks(inner, inside.before .. (" "):rep(marker.width)), is_checked = is_checked }
 	end
-	inside.put({ discriminator = "list", items = items, is_numbered = begins.number ~= nil, first_number = begins.number or 1 }, number, last_line)
+	inside.put({ discriminator = "list", items = items, is_ordered = begins.number ~= nil, first_item_number = begins.number or 1 }, number, last_line)
 	return last_line + 1
 end
 RULES.list = { read = M.list, ends_paragraph = function(line)
@@ -493,9 +493,9 @@ function M.html(lines, number, inside)
 	local reading = source.create_parsed_document()
 	html.collect(reading, 1, (" "):rep(line.text_start_byte) .. text, false)
 	local own = inside.reading
-	for block, at in pairs(reading.texts) do own.texts[block] = at end
-	for mark, at in pairs(reading.marks) do own.marks[mark] = at end
-	for block, at in pairs(reading.blocks_at) do own.blocks_at[block] = at end
+	for block, at in pairs(reading.text_places) do own.text_places[block] = at end
+	for mark, at in pairs(reading.mark_places) do own.mark_places[mark] = at end
+	for block, at in pairs(reading.block_places) do own.block_places[block] = at end
 	if #reading.blocks == 1 and reading.blocks[1] then inside.put(reading.blocks[1], number, last)
 	elseif #reading.blocks > 1 then inside.put({ discriminator = "group", group_role = "HTML", blocks = reading.blocks }, number, last) end
 	return last + 1
@@ -613,19 +613,19 @@ function M.table(lines, number, inside)
 		aligns[i] = is_left and is_right and "center" or is_left and "left" or is_right and "right" or nil
 	end
 	local rows, at = {}, number
-	--: is(rows, List(List(documents.Cell)))
+	--: is(rows, List(List(documents.DocumentTableCell)))
 	while true do
 		local line = lines[at]
 		if not line or is_blank(line) or at > number and inside.ends_paragraph(line) then break end
 		if at ~= number + 1 then
 			local found, row = cells_of(line), {}
-			--: is(row, List(documents.Cell))
+			--: is(row, List(documents.DocumentTableCell))
 			for i = 1, columns do
 				local block = { discriminator = "paragraph", text = "", marks = {} }
 				--: is(block, TextBlock)
 				local own = found[i]
 				if own then inside.fill(block, { own }, "cell") end
-				row[i] = { blocks = own and own.text ~= "" and { block } or {}, is_heading = at == number, align = aligns[i], columns = 1, rows = 1 }
+				row[i] = { blocks = own and own.text ~= "" and { block } or {}, is_header = at == number, align = aligns[i], column_span = 1, row_span = 1 }
 			end
 			rows[#rows + 1] = row
 		end
@@ -682,11 +682,11 @@ function M.escape_sign(text, at, run)
 	local follows = text:sub(at + 1, at + 1)
 	if follows == "\n" then
 		local next_at = text:match("^[ ]*()", at + 2) or at + 2
-		run.add_text("\n", at, next_at, false)
+		run.add_inline_text("\n", at, next_at, false)
 		return next_at
 	end
 	if not follows:find("^" .. PUNCTUATION) then return nil end
-	run.add_text(follows, at, at + 2, false)
+	run.add_inline_text(follows, at, at + 2, false)
 	return at + 2
 end
 
@@ -696,7 +696,7 @@ function M.line_break(text, at, run)
 	-- Two spaces before it say that it's to be seen.
 	local start, next_at = text:match("^()[ ]*\n[ ]*()", at)
 	if not start or not next_at then return nil end
-	run.add_text(text:find("^  +\n", at) and "\n" or " ", at, next_at, false)
+	run.add_inline_text(text:find("^  +\n", at) and "\n" or " ", at, next_at, false)
 	return next_at
 end
 
@@ -705,7 +705,7 @@ function M.entity(text, at, run)
 	--: returns(Optional(Number))
 	local said, next_at = tags.entity(text, at, true)
 	if not said then return nil end
-	run.add_text(said, at, next_at, false)
+	run.add_inline_text(said, at, next_at, false)
 	return next_at
 end
 
@@ -717,21 +717,21 @@ function M.code(text, at, run)
 	while true do
 		local first, last = text:find("`+", ends)
 		if not first or not last then
-			run.add_text(signs, at, at + #signs, true)
+			run.add_inline_text(signs, at, at + #signs, true)
 			return at + #signs
 		end
 		if last - first + 1 == #signs then
 			local to = first
 			local inner = text:sub(from, to - 1)
 			if inner:find("^[ \n]") and inner:find("[ \n]$") and inner:find("[^ \n]") then from, to = from + 1, to - 1 end
-			run.add_mark(function(from_byte, to_byte) return { discriminator = "code", from_byte = from_byte, to_byte = to_byte } end, at, from, to, last + 1)
+			run.add_inline_mark(function(from_byte, to_byte) return { discriminator = "code", start_byte = from_byte, end_byte = to_byte } end, at, from, to, last + 1)
 			-- What is said between belongs to the mark that was just begun.
 			local where = from
 			while where < to do
 				local newline = text:find("\n", where, true)
 				if not newline or newline >= to then newline = to end
-				if newline > where then run.add_text(text:sub(where, newline - 1), where, newline, true, "code") end
-				if newline < to then run.add_text(" ", newline, newline + 1, false) end
+				if newline > where then run.add_inline_text(text:sub(where, newline - 1), where, newline, true, "code") end
+				if newline < to then run.add_inline_text(" ", newline, newline + 1, false) end
 				where = newline + 1
 			end
 			return last + 1
@@ -747,8 +747,8 @@ function M.address(text, at, run)
 	local mail = not inner and text:match("^<([%w.!#$%%&'*+/=?^_`{|}~%-]+@[%w.%-]+)>", at)
 	local address = inner or mail
 	if not address then return nil end
-	run.add_mark(function(from_byte, to_byte) return { discriminator = "link", from_byte = from_byte, to_byte = to_byte, address = (mail and "mailto:" or "") .. address, title = nil } end, at, at + 1, at + 1 + #address, at + #address + 2)
-	run.add_text(address, at + 1, at + 1 + #address, true, "address")
+	run.add_inline_mark(function(from_byte, to_byte) return { discriminator = "link", start_byte = from_byte, end_byte = to_byte, destination = (mail and "mailto:" or "") .. address, title = nil } end, at, at + 1, at + 1 + #address, at + #address + 2)
+	run.add_inline_text(address, at + 1, at + 1 + #address, true, "address")
 	return at + #address + 2
 end
 
@@ -758,7 +758,7 @@ function M.html_span(text, at, run)
 	--: returns(Optional(Number))
 	local comment, ends = text:match("^<!%-%-(.-)%-%->()", at)
 	if comment and ends then
-		run.add_mark(function(from_byte) return { discriminator = "comment", from_byte = from_byte, to_byte = from_byte, author_name = nil, text = comment:match("^%s*(.-)%s*$") or "" } end, at, ends, ends, ends)
+		run.add_inline_mark(function(from_byte) return { discriminator = "comment", start_byte = from_byte, end_byte = from_byte, author_name = nil, text = comment:match("^%s*(.-)%s*$") or "" } end, at, ends, ends, ends)
 		return ends
 	end
 	local name, next_at = text:match("^<(%a[%w%-]*)%s*/?>()", at)
@@ -784,21 +784,21 @@ function M.html_span(text, at, run)
 		local element = top and tags.children(top, nil)[1]
 		if low == "br" then
 			local further = text:match("^\n()", next_at) or next_at
-			run.add_text("\n", at, further, false)
+			run.add_inline_text("\n", at, further, false)
 			return further
 		end
 		if low == "img" and element then
 			local reading = source.create_parsed_document()
 			html.collect(reading, 1, tag, false)
 			local block = reading.blocks[1]
-			local own = block and documents.text_block(block)
+			local own = block and documents.text_block_from_block(block)
 			local mark = own and own.marks[1]
 			if own and mark then
-				run.add_mark(function(from_byte, to_byte)
-					mark.from_byte, mark.to_byte = from_byte, to_byte
+				run.add_inline_mark(function(from_byte, to_byte)
+					mark.start_byte, mark.end_byte = from_byte, to_byte
 					return mark
 				end, at, next_at, next_at, next_at)
-				if own.text ~= "" then run.add_text(own.text, at, next_at, false, "picture") end
+				if own.text ~= "" then run.add_inline_text(own.text, at, next_at, false, "picture") end
 				return next_at
 			end
 		end
@@ -810,14 +810,14 @@ function M.html_span(text, at, run)
 			local reading = source.create_parsed_document()
 			html.collect(reading, 1, tag .. "x</" .. low .. ">", false)
 			local block = reading.blocks[1]
-			local own = block and documents.text_block(block)
+			local own = block and documents.text_block_from_block(block)
 			local mark = own and own.marks[1]
 			if mark and (mark.discriminator ~= "link" or run.can_link) and own and own.text == "x" and attributes then
 				make = function(from_byte, to_byte)
-					mark.from_byte, mark.to_byte = from_byte, to_byte
+					mark.start_byte, mark.end_byte = from_byte, to_byte
 					return mark
 				end
-				run.add_mark(make, at, next_at, to, to + #low + 3)
+				run.add_inline_mark(make, at, next_at, to, to + #low + 3)
 				return to + #low + 3
 			end
 		end
@@ -825,7 +825,7 @@ function M.html_span(text, at, run)
 	next_at = next_at or text:match("^</%a[%w%-]*%s*>()", at) or text:match("^<%?.-%?>()", at) or text:match("^<!%a[^>]*>()", at)
 	if not next_at then return nil end
 	local written = text:sub(at, next_at - 1)
-	run.add_mark(function(from_byte) return { discriminator = "unknown", from_byte = from_byte, to_byte = from_byte, description = "HTML: " .. written } end, at, next_at, next_at, next_at)
+	run.add_inline_mark(function(from_byte) return { discriminator = "unknown", start_byte = from_byte, end_byte = from_byte, description = "HTML: " .. written } end, at, next_at, next_at, next_at)
 	return next_at
 end
 
@@ -902,9 +902,9 @@ end
 
 local function cited_in(inner)
 	--: is(inner, String)
-	--: returns(Optional(List(documents.Cited)))
+	--: returns(Optional(List(documents.CitedSource)))
 	local cited = {}
-	--: is(cited, List(documents.Cited))
+	--: is(cited, List(documents.CitedSource))
 	for part in (inner .. ";"):gmatch("([^;]*);") do
 		local before, key, said = part:match("^(.-)%-?@([%w_][%w_:.#$%%&%-+?<>~/]*)(.*)$")
 		if not before or not key or not said or before:find("%w$") then return nil end
@@ -920,9 +920,9 @@ function M.citation(text, at, run)
 	if not to then return nil end
 	local cited = text:find("@", at, true) and cited_in(text:sub(at + 1, to - 1))
 	if not cited or text:find("^[%(%[]", to + 1) then return nil end
-	run.add_mark(function(from_byte, to_byte) return { discriminator = "citation", from_byte = from_byte, to_byte = to_byte, cited = cited } end, at, to + 1, to + 1, to + 1)
+	run.add_inline_mark(function(from_byte, to_byte) return { discriminator = "citation", start_byte = from_byte, end_byte = to_byte, cited_sources = cited } end, at, to + 1, to + 1, to + 1)
 	local said = text:sub(at, to):gsub("\n", " ")
-	run.add_text(said, at, to + 1, false, "citation")
+	run.add_inline_text(said, at, to + 1, false, "citation")
 	return to + 1
 end
 
@@ -934,10 +934,10 @@ function M.parse_footnote_reference(text, at, run)
 	if not note or not next_at or note.is_used then return nil end
 	note.is_used = true
 	local blocks, reading = run.inside.blocks(note.lines, run.inside.before .. "    "), run.inside.reading
-	run.add_mark(function(from_byte)
-		local mark = { discriminator = "note", from_byte = from_byte, to_byte = from_byte, blocks = blocks }
+	run.add_inline_mark(function(from_byte)
+		local mark = { discriminator = "footnote", start_byte = from_byte, end_byte = from_byte, blocks = blocks }
 		--: is(mark, Mark)
-		reading.goes_with[mark] = { { part = 1, source_start_byte = note.from, inner_from = note.from, inner_to = note.to, source_end_byte = note.to } }
+		reading.dependent_places[mark] = { { part_index = 1, source_start_byte = note.from, inner_start_byte = note.from, inner_end_byte = note.to, source_end_byte = note.to } }
 		return mark
 	end, at, next_at, next_at, next_at)
 	return next_at
@@ -979,8 +979,8 @@ function M.link(text, at, run)
 	local leads, next_at = target(text, open, to, run.inside)
 	if not leads or not is_picture and holds_link(text, open + 1, to, run.inside) then return nil end
 	if is_picture then
-		run.add_mark(function(from_byte, to_byte) return { discriminator = "picture", from_byte = from_byte, to_byte = to_byte, address = leads.address, title = leads.title } end, at, open + 1, to, next_at)
-	else run.add_mark(function(from_byte, to_byte) return { discriminator = "link", from_byte = from_byte, to_byte = to_byte, address = leads.address, title = leads.title } end, at, open + 1, to, next_at) end
+		run.add_inline_mark(function(from_byte, to_byte) return { discriminator = "image", start_byte = from_byte, end_byte = to_byte, destination = leads.address, title = leads.title } end, at, open + 1, to, next_at)
+	else run.add_inline_mark(function(from_byte, to_byte) return { discriminator = "link", start_byte = from_byte, end_byte = to_byte, destination = leads.address, title = leads.title } end, at, open + 1, to, next_at) end
 	return next_at
 end
 
@@ -999,8 +999,8 @@ function M.formula_span(text, at, run)
 	end
 	local formula = inner
 	if not formula or not next_at then return nil end
-	run.add_mark(function(from_byte, to_byte) return { discriminator = "formula", from_byte = from_byte, to_byte = to_byte, notation = "TeX", source = formula, is_display = is_alone } end, at, next_at, next_at, next_at)
-	run.add_text(formula, at, next_at, false, "formula")
+	run.add_inline_mark(function(from_byte, to_byte) return { discriminator = "formula", start_byte = from_byte, end_byte = to_byte, notation = "TeX", source = formula, is_display = is_alone } end, at, next_at, next_at, next_at)
+	run.add_inline_text(formula, at, next_at, false, "formula")
 	return next_at
 end
 
@@ -1010,7 +1010,7 @@ function M.emphasis(text, at, run)
 	local sign = text:sub(at, at)
 	local signs = sign == "*" and text:match("^%*+", at) or sign == "_" and text:match("^_+", at) or text:match("^~+", at) or sign
 	if sign == "~" and #signs > 2 then
-		run.add_text(signs, at, at + #signs, true)
+		run.add_inline_text(signs, at, at + #signs, true)
 		return at + #signs
 	end
 	local before, follows = at > 1 and text:sub(at - 1, at - 1) or "", text:sub(at + #signs, at + #signs)
@@ -1061,8 +1061,8 @@ function M.pair(bits, first, last, marked)
 			if not found or not opener then break end
 			local use = closer.sign == "~" and closer.size or (opener.to - opener.from >= 2 and closer.to - closer.from >= 2) and 2 or 1
 			local look = closer.sign == "~" and "struck" or use == 2 and "strong" or "emphasized"
-			--: is(look, documents.LookOf)
-			marked[#marked + 1] = { make = function(from_byte, to_byte) return { discriminator = "look", from_byte = from_byte, to_byte = to_byte, text_style = look } end, first = found, last = ends,
+			--: is(look, documents.InlineStyle)
+			marked[#marked + 1] = { make = function(from_byte, to_byte) return { discriminator = "style", start_byte = from_byte, end_byte = to_byte, text_style = look } end, first = found, last = ends,
 				from = opener.to - use, inner_from = opener.to, inner_to = closer.from, to = closer.from + use }
 			opener.to, closer.from = opener.to - use, closer.from + use
 			for between = found + 1, ends - 1 do is_off[between] = true end
@@ -1127,10 +1127,10 @@ local function read_text(block, lines, kind, inside, parts)
 		local function run_of()
 			local known = run
 			if known then return known end
-			local own = { text = text, add_text = say, at = at_source, first = from, last = to - 1, inside = inside, can_link = can_link, delimiter = function(begins, ends, can_open, can_close)
+			local own = { text = text, add_inline_text = say, at = at_source, first = from, last = to - 1, inside = inside, can_link = can_link, delimiter = function(begins, ends, can_open, can_close)
 				--: is(begins, Number); is(ends, Number)
 				bits[#bits + 1] = { text = "", kind = "text", from = at_source(begins), to = at_source(ends - 1) + 1, is_exact = true, sign = text:sub(begins, begins), size = ends - begins, can_open = can_open, can_close = can_close }
-			end, add_mark = function(make, begins, inner_from, inner_to, ends)
+			end, add_inline_mark = function(make, begins, inner_from, inner_to, ends)
 				--: is(begins, Number); is(inner_from, Number); is(inner_to, Number); is(ends, Number)
 				say("", begins, begins, true)
 				local own_mark = { make = make, first = #bits, last = #bits + 1, from = at_source(begins), inner_from = at_source(inner_from), inner_to = at_source(inner_to), to = at_source(ends) }
@@ -1187,15 +1187,15 @@ local function read_text(block, lines, kind, inside, parts)
 	end
 	read(1, #text + 1, true)
 
-	local own = source.texts(1, inside.reading.marks)
+	local own = source.create_text_builder(1, inside.reading.mark_places)
 	local offsets = {}
 	--: is(offsets, List(Number))
 	for i, one in ipairs(bits) do
-		offsets[i] = own.length()
-		own.add(one.text, one.from, one.to, one.is_exact, one.kind)
+		offsets[i] = own.get_byte_length()
+		own.add_text(one.text, one.from, one.to, one.is_exact, one.kind)
 	end
-	offsets[#bits + 1] = own.length()
-	local whole, made = own.text(), {}
+	offsets[#bits + 1] = own.get_byte_length()
+	local whole, made = own.get_text(), {}
 	--: is(made, List({ mark = Mark, of = Marked, number = Number }))
 	for i, one in ipairs(marked) do
 		local from_byte, to_byte = offsets[one.first + 1] or 0, offsets[one.last] or 0
@@ -1205,14 +1205,14 @@ local function read_text(block, lines, kind, inside, parts)
 		end
 	end
 	table.sort(made, function(a, b)
-		if a.mark.from_byte ~= b.mark.from_byte then return a.mark.from_byte < b.mark.from_byte end
-		if a.mark.to_byte ~= b.mark.to_byte then return a.mark.to_byte > b.mark.to_byte end
+		if a.mark.start_byte ~= b.mark.start_byte then return a.mark.start_byte < b.mark.start_byte end
+		if a.mark.end_byte ~= b.mark.end_byte then return a.mark.end_byte > b.mark.end_byte end
 		return a.of.from == b.of.from and a.number < b.number or a.of.from < b.of.from
 	end)
-	for _, one in ipairs(made) do own.mark(one.mark, one.of.from, one.of.inner_from, one.of.inner_to, one.of.to) end
+	for _, one in ipairs(made) do own.add_mark(one.mark, one.of.from, one.of.inner_from, one.of.inner_to, one.of.to) end
 	block.text, block.marks = whole, own.marks
 	local first = lines[1]
-	inside.reading.texts[block] = own.place(kind, first and first.text_start_byte or nil, inside.before)
+	inside.reading.text_places[block] = own.create_text_place(kind, first and first.text_start_byte or nil, inside.before)
 end
 
 local function lines_of(text)
@@ -1303,7 +1303,7 @@ local function read_with(parts)
 				if not first or not last then return end
 				while start > 1 and is_blank(own[start - 1]) do start = start - 1 end
 				local previous = own[start - 1]
-				if not reading.blocks_at[block] then reading.blocks_at[block] = { part = 1, source_start_byte = previous and previous.to or first.text_start_byte, source_end_byte = last.to, line_prefix = before } end
+				if not reading.block_places[block] then reading.block_places[block] = { part_index = 1, source_start_byte = previous and previous.to or first.text_start_byte, source_end_byte = last.to, line_prefix = before } end
 			end, fill = function() end }
 			--: is(inside, Inside)
 			inside.fill = function(block, its_lines, kind) queue[#queue + 1] = function() read_text(block, its_lines, kind, inside, parts) end end
@@ -1333,7 +1333,7 @@ local function read_with(parts)
 		end
 		local first = top[1]
 		local start = first and first.text_start_byte or #text
-		reading.begin_at = { part = 1, source_start_byte = start, source_end_byte = start, line_prefix = "" }
+		reading.start_place = { part_index = 1, source_start_byte = start, source_end_byte = start, line_prefix = "" }
 		return reading, nil
 	end
 end
@@ -1394,21 +1394,21 @@ end
 local function simply(mark, under, lose)
 	--: is(mark, Mark); is(under, String); is(lose, html.DataLossCallback)
 	--: returns(Optional(nesting.Written))
-	if mark.discriminator == "look" then
+	if mark.discriminator == "style" then
 		local sign, tag = LOOKS[mark.text_style], TAGS[mark.text_style] or "u"
 		return { opening = sign or "<" .. tag .. ">", closing = sign or "</" .. tag .. ">", instead = nil }
 	elseif mark.discriminator == "code" then
 		local signs = fence(under, 1)
 		local gap = (under:find("^`") or under:find("`$") or under:find("^ .* $")) and " " or ""
 		return { opening = signs .. gap, closing = gap .. signs, instead = under }
-	elseif mark.discriminator == "link" then return { opening = "[", closing = "](" .. address_written(mark.address) .. titled(mark.title) .. ")", instead = nil }
-	elseif mark.discriminator == "picture" and (mark.html_width or mark.html_height) then
+	elseif mark.discriminator == "link" then return { opening = "[", closing = "](" .. address_written(mark.destination) .. titled(mark.title) .. ")", instead = nil }
+	elseif mark.discriminator == "image" and (mark.html_width or mark.html_height) then
 		-- Markdown has no syntax for a size, so this is HTML. In the attributes, "|" would end the cell of a table, and an empty line the paragraph.
 		local written = html.serialize_mark(mark, under, lose)
 		if not written then return nil end
 		local tag = (written.opening .. (written.instead or "") .. written.closing):gsub("[|\n]", { ["|"] = "&#124;", ["\n"] = "&#10;" })
 		return { opening = "", closing = "", instead = tag }
-	elseif mark.discriminator == "picture" then return { opening = "![", closing = "](" .. address_written(mark.address) .. titled(mark.title) .. ")", instead = escaped(under) }
+	elseif mark.discriminator == "image" then return { opening = "![", closing = "](" .. address_written(mark.destination) .. titled(mark.title) .. ")", instead = escaped(under) }
 	elseif mark.discriminator == "formula" then
 		if mark.notation == "TeX" then
 			local sign = mark.is_display and "$$" or "$"
@@ -1418,7 +1418,7 @@ local function simply(mark, under, lose)
 	elseif mark.discriminator == "citation" then
 		local parts = {}
 		--: is(parts, List(String))
-		for _, one in ipairs(mark.cited) do parts[#parts + 1] = (one.prefix ~= "" and one.prefix .. " " or "") .. "@" .. one.key .. (one.suffix ~= "" and ", " .. one.suffix or "") end
+		for _, one in ipairs(mark.cited_sources) do parts[#parts + 1] = (one.prefix ~= "" and one.prefix .. " " or "") .. "@" .. one.key .. (one.suffix ~= "" and ", " .. one.suffix or "") end
 		return { opening = "[", closing = "]", instead = table.concat(parts, "; ") }
 	elseif mark.discriminator == "comment" then
 		if not mark.text:find("--", 1, true) then return { opening = "<!-- " .. mark.text .. " -->", closing = "", instead = nil } end
@@ -1426,7 +1426,7 @@ local function simply(mark, under, lose)
 	elseif mark.discriminator == "insertion" then return html.serialize_mark(mark, under, lose)
 	elseif mark.discriminator == "deletion" then return html.serialize_mark(mark, under, lose)
 	elseif mark.discriminator == "tag" then return html.serialize_mark(mark, under, lose)
-	elseif mark.discriminator == "embedded" then return html.serialize_mark(mark, under, lose)
+	elseif mark.discriminator == "embed" then return html.serialize_mark(mark, under, lose)
 	elseif mark.discriminator == "unknown" then
 		local tag = mark.description:match("^HTML: (.*)$")
 		if tag then return { opening = tag, closing = "", instead = nil } end
@@ -1440,7 +1440,7 @@ function M.serialize_mark(mark, under, text, lose)
 	local written = simply(mark, under, lose)
 	-- "**" next to a letter or a space means nothing where a mark begins or ends in a word, and then only HTML does.
 	if written and written.opening:find("^[*~]") then
-		local before, follows = text:sub(mark.from_byte, mark.from_byte), text:sub(mark.to_byte + 1, mark.to_byte + 1)
+		local before, follows = text:sub(mark.start_byte, mark.start_byte), text:sub(mark.end_byte + 1, mark.end_byte + 1)
 		local is_wrong = under:find("^%s") or under:find("%s$") or under:find("^" .. PUNCTUATION) and is_letter(before) or under:find(PUNCTUATION .. "$") and is_letter(follows)
 		if is_wrong then return html.serialize_mark(mark, under, lose) end
 	end
@@ -1469,7 +1469,7 @@ function M.serialize(blocks, lose, first_note, more)
 			local said = text_written(text, "", more)
 			return is_cell and said:gsub("\\\n", "<br>") or said
 		end, function(mark, under)
-			if mark.discriminator == "note" then
+			if mark.discriminator == "footnote" then
 				count = count + 1
 				local name = "[^" .. count .. "]"
 				local inner = M.serialize(mark.blocks, lose, 1000 * count, more)
@@ -1483,7 +1483,7 @@ function M.serialize(blocks, lose, first_note, more)
 		--: returns(Optional(String))
 		local notes, text = {}, nil
 		--: is(notes, List(String)); is(text, Optional(String))
-		local own = documents.text_block(block)
+		local own = documents.text_block_from_block(block)
 		if own and own.discriminator == "code" then
 			if #own.marks > 0 then lose("marks in code", "Markdown has none there") end
 			local signs = fence(own.text, 3)
@@ -1495,7 +1495,7 @@ function M.serialize(blocks, lose, first_note, more)
 			local first = own.marks[1]
 			if own.text == "" and #own.marks == 0 then return nil end
 			text = inline(own, notes, false)
-			if not first or first.from_byte > 0 then text = guarded(text) end
+			if not first or first.start_byte > 0 then text = guarded(text) end
 			text = text:gsub("\\\n([^\n]*)", function(line)
 				--: is(line, String)
 				return "\\\n" .. guarded(line)
@@ -1505,7 +1505,7 @@ function M.serialize(blocks, lose, first_note, more)
 			--: is(items, List(String))
 			for _, item in ipairs(block.items) do for i, inner in ipairs(item.blocks) do is_loose = is_loose or i > 1 and inner.discriminator ~= "list" end end
 			for i, item in ipairs(block.items) do
-				local sign = block.is_numbered and block.first_number + i - 1 .. ". " or "- "
+				local sign = block.is_ordered and block.first_item_number + i - 1 .. ". " or "- "
 				items[i] = lines_with((item.is_checked ~= nil and (item.is_checked and "[x] " or "[ ] ") or "") .. M.join_blocks(item.blocks, one, is_loose), sign, (" "):rep(#sign))
 			end
 			text = table.concat(items, is_loose and "\n\n" or "\n")
@@ -1519,7 +1519,7 @@ function M.serialize(blocks, lose, first_note, more)
 				columns = math.max(columns, #row)
 				for _, cell in ipairs(row) do
 					local inner = cell.blocks[1]
-					is_simple = is_simple and #cell.blocks <= 1 and (not inner or inner.discriminator == "paragraph") and cell.columns == 1 and cell.rows == 1 and (cell.is_heading == (i == 1))
+					is_simple = is_simple and #cell.blocks <= 1 and (not inner or inner.discriminator == "paragraph") and cell.column_span == 1 and cell.row_span == 1 and (cell.is_header == (i == 1))
 				end
 			end
 			if not is_simple or not head then
@@ -1534,7 +1534,7 @@ function M.serialize(blocks, lose, first_note, more)
 					for k = 1, columns do
 						local cell = row[k]
 						local inner = cell and cell.blocks[1]
-						local its = inner and documents.text_block(inner)
+						local its = inner and documents.text_block_from_block(inner)
 						cells[k] = its and inline(its, notes, true) or ""
 					end
 					lines[#lines + 1] = "| " .. table.concat(cells, " | ") .. " |"
@@ -1546,7 +1546,7 @@ function M.serialize(blocks, lose, first_note, more)
 				end
 				text = table.concat(lines, "\n")
 			end
-		elseif block.discriminator == "line" then text = "***"
+		elseif block.discriminator == "thematic break" then text = "***"
 		elseif block.discriminator == "unknown" then lose("something", "it wasn't understood when it was read", block.description)
 		else return nil end
 		if not text then return nil end
@@ -1584,7 +1584,7 @@ end
 
 function M.language(parts)
 	--: is(parts, Parts)
-	--: returns(source.Language)
+	--: returns(source.DocumentSyntax)
 	local in_html = html.language(function() return nil, nil end)
 	local function is_html(place)
 		--: is(place, source.TextPlace)
@@ -1604,7 +1604,7 @@ function M.language(parts)
 	local function write(text, place, kind)
 		--: is(text, String); is(place, source.TextPlace); is(kind, String)
 		--: returns(Optional(String), Optional(String))
-		if place.syntax_context == "fenced" then return text:gsub("\n", "\n" .. place.before), nil end
+		if place.syntax_context == "fenced" then return text:gsub("\n", "\n" .. place.line_prefix), nil end
 		if kind == "code" then
 			if text:find("[`\n]") then return nil, "this can't be in code in a line of text" end
 			return text, nil
@@ -1614,39 +1614,39 @@ function M.language(parts)
 			if place.syntax_context == "heading" then return nil, "a heading is one line" end
 			if place.syntax_context == "cell" then return text_written(text, "", parts.serializer_extension):gsub("\\\n", "<br>"), nil end
 		end
-		return text_written(text, place.before, parts.serializer_extension), nil
+		return text_written(text, place.line_prefix, parts.serializer_extension), nil
 	end
 	local read = read_with(parts)
 	return {
-		read = function(texts)
+		parse = function(texts)
 			next_note = 1
 			for number in (texts[1] or ""):gmatch("%[%^(%d+)%]") do next_note = math.max(next_note, (tonumber(number) or 0) + 1) end
 			return read(texts)
 		end,
-		escape = function(text, place, piece)
-			if is_html(place) then return in_html.escape(text, place, piece) end
-			return write(text, place, piece.run)
+		escape_text = function(text, place, piece)
+			if is_html(place) then return in_html.escape_text(text, place, piece) end
+			return write(text, place, piece.segment_context)
 		end,
-		fresh = function(text, place)
-			if is_html(place) then return in_html.fresh(text, place) end
+		escape_first_text = function(text, place)
+			if is_html(place) then return in_html.escape_first_text(text, place) end
 			return write(text, place, "text")
 		end,
-		mark = function(texts, block, place, mark, reading)
-			if is_html(place) then return in_html.mark(texts, block, place, mark, reading) end
+		create_mark_edits = function(texts, block, place, mark, reading)
+			if is_html(place) then return in_html.create_mark_edits(texts, block, place, mark, reading) end
 			if place.syntax_context == "fenced" then return nil, "a block of code has no marks in Markdown" end
-			if mark.discriminator == "note" then
-				local at = reading.blocks_at[block]
+			if mark.discriminator == "footnote" then
+				local at = reading.block_places[block]
 				if not at then return nil, "no note can be put here" end
 				local name = "[^" .. next_note .. "]"
 				local text, why = strict(mark.blocks, next_note + 1)
 				if not text then return nil, why end
-				if mark.from_byte < mark.to_byte then return nil, "a note is at a place, and not on a text" end
+				if mark.start_byte < mark.end_byte then return nil, "a note is at a place, and not on a text" end
 				local edits, trouble = source.create_wrapping_edits(texts, block, place, mark, reading, name, "")
 				if not edits then return nil, trouble end
 				edits[#edits + 1] = { part_index = 1, source_start_byte = at.source_end_byte, source_end_byte = at.source_end_byte, text = moved_in("\n\n" .. name .. ": " .. moved_in(text, "    "), at.line_prefix) }
 				return edits, nil
 			end
-			local under, lost = block.text:sub(mark.from_byte + 1, mark.to_byte), nil
+			local under, lost = block.text:sub(mark.start_byte + 1, mark.end_byte), nil
 			--: is(lost, Optional(String))
 			local more, own = parts.serializer_extension, nil
 			--: is(own, Optional(nesting.Written))
@@ -1656,35 +1656,35 @@ function M.language(parts)
 			own = own or M.serialize_mark(mark, under, block.text, lose)
 			if not own or lost then return nil, lost or "Markdown has nothing for this" end
 			local instead = own.instead
-			if instead then return source.instead(texts, block, place, mark, reading, own.opening .. instead .. own.closing) end
+			if instead then return source.create_replacing_edits(texts, block, place, mark, reading, own.opening .. instead .. own.closing) end
 			return source.create_wrapping_edits(texts, block, place, mark, reading, own.opening, own.closing)
 		end,
-		unmark = function(texts, block, place, mark, reading, has_text_kept)
-			local at = reading.marks[mark]
-			if not is_html(place) and at and has_text_kept and at.inner_from == at.inner_to and mark.from_byte < mark.to_byte then
-				return { { part_index = 1, source_start_byte = at.source_start_byte, source_end_byte = at.source_end_byte, text = text_written(block.text:sub(mark.from_byte + 1, mark.to_byte), place.before, parts.serializer_extension) } }, nil
+		create_unmark_edits = function(texts, block, place, mark, reading, has_text_kept)
+			local at = reading.mark_places[mark]
+			if not is_html(place) and at and has_text_kept and at.inner_start_byte == at.inner_end_byte and mark.start_byte < mark.end_byte then
+				return { { part_index = 1, source_start_byte = at.source_start_byte, source_end_byte = at.source_end_byte, text = text_written(block.text:sub(mark.start_byte + 1, mark.end_byte), place.line_prefix, parts.serializer_extension) } }, nil
 			end
-			return in_html.unmark(texts, block, place, mark, reading, has_text_kept)
+			return in_html.create_unmark_edits(texts, block, place, mark, reading, has_text_kept)
 		end,
-		blocks = function(blocks, at)
+		serialize_blocks = function(blocks, at)
 			local text, why = strict(blocks, next_note)
 			if not text then return nil, why end
 			if not at then return text .. "\n\n", nil end
 			return moved_in("\n\n" .. text, at.line_prefix), nil
 		end,
-		suggest = function(_, _, place, new, suggestion)
+		create_suggestion_edits = function(_, _, place, new, suggestion)
 			if place.syntax_context == "fenced" or place.syntax_context == "code" then return nil, "suggestions can't be added in code" end
-			local written, why = write(new.text, place, "text")
-			if is_html(place) then written, why = in_html.fresh(new.text, place) end
+			local written, why = write(new.replacement_text, place, "text")
+			if is_html(place) then written, why = in_html.escape_first_text(new.replacement_text, place) end
 			if not written then return nil, why end
 			return html.suggested(place, new, suggestion, written)
 		end,
-		mend = function(texts, edits)
+		complete_edits = function(texts, edits)
 			local text, first = texts[1] or "", {}
 			--: is(first, Map(Number, Boolean))
 			for _, edit in ipairs(edits) do
 				local start = edit.source_start_byte
-				if edit.kind == "paragraph" and not first[start] then
+				if edit.syntax_context == "paragraph" and not first[start] then
 					first[start] = true
 					local from = start
 					while from > 0 and text:sub(from, from) ~= "\n" do from = from - 1 end
@@ -1713,22 +1713,22 @@ function M.reader(tools, parts)
 	--: is(tools, results.EventLoop)
 	--: is(parts, Optional(Parts))
 	--: returns(documents.DocumentReader)
-	return { formats = { M.FORMAT }, read = function(original, told)
-		--: is(original, documents.Original)
+	return { supported_formats = { M.FORMAT }, read_document = function(original, told)
+		--: is(original, documents.SerializedDocument)
 		--: is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
 		local language, none = M.language(parts or M.default_syntax), {}
 		--: is(none, List(results.DataLoss))
-		local reading, why = language.read({ original.content })
+		local reading, why = language.parse({ original.content })
 		if not reading then return results.deliver_later(tools, told, results.failed(why or "")) end
-		return results.deliver_later(tools, told, results.success_with_data_losses(source.document(tools, M.FORMAT, language, { content = original.content, part_texts = { original.content }, parsed_document = reading, pack = source.pack_text(tools), finish = function() end, is_text = true }), none))
+		return results.deliver_later(tools, told, results.success_with_data_losses(source.create_document(tools, M.FORMAT, language, { content = original.content, part_texts = { original.content }, parsed_document = reading, pack_parts = source.pack_text(tools), add_format_functions = function() end, is_text = true }), none))
 	end }
 end
 
 function M.writer(tools)
 	--: is(tools, results.EventLoop)
-	--: returns(documents.Writer)
-	return { formats = { M.FORMAT }, write = function(new, told)
-		--: is(new, documents.New)
+	--: returns(documents.DocumentWriter)
+	return { supported_formats = { M.FORMAT }, write_document = function(new, told)
+		--: is(new, documents.NewDocument)
 		--: is(told, results.ResultCallback(results.WithDataLosses(String)))
 		local losses, title = {}, new.title
 		--: is(losses, List(results.DataLoss))

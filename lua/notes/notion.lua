@@ -205,17 +205,17 @@ local tag = { trigger_characters = "<", read = function(text, at, run)
 	local after = at + (name and more and #name + #more + 2 or 0)
 	local address = more and (" " .. more):match(' url="([^"]*)"')
 	if not name or not LEADS[name] or not more or not address or not run.can_link then return nil end
-	local function make(from_byte, to_byte) return { discriminator = "link", from_byte = from_byte, to_byte = to_byte, address = address, title = nil } end
+	local function make(from_byte, to_byte) return { discriminator = "link", start_byte = from_byte, end_byte = to_byte, destination = address, title = nil } end
 	--: is(make, markdown.MarkFactory)
 	if more:find("/%s*$") then
-		run.add_mark(make, at, at, after, after)
-		run.add_text(address, at, after, false, "tag")
+		run.add_inline_mark(make, at, at, after, after)
+		run.add_inline_text(address, at, after, false, "tag")
 		return after
 	end
 	local called_so, closing = text:match("^([^<]*)(</%l+>)", after)
 	if not called_so or not closing then return nil end
 	local ends = after + #called_so
-	run.add_mark(make, at, after, ends, ends + #closing)
+	run.add_inline_mark(make, at, after, ends, ends + #closing)
 	return ends + #closing
 end } --: is(tag, markdown.SpanRule)
 local usual_paragraph = markdown.rules.paragraph

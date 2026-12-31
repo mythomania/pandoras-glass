@@ -25,17 +25,17 @@ function M.reader(options)
 	--: returns(documents.DocumentReader)
 	local runner = running.new({ event_loop = options.tools, program = options.program, working_directory = options.place, is_busy_message = function() return false end, environment = { "OMP_THREAD_LIMIT=1" } })
 	local own = { formats.png, formats.jpeg, formats.tiff }
-	--: is(own, List(documents.Format))
-	return { formats = own, read = function(original, told)
-		--: is(original, documents.Original)
+	--: is(own, List(documents.DocumentFormat))
+	return { supported_formats = own, read_document = function(original, told)
+		--: is(original, documents.SerializedDocument)
 		--: is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
-		if not documents.format(own, original.format.name) then return results.deliver_later(options.tools, told, results.failed(original.format.name .. " can't be read here")) end
+		if not documents.find_format_by_name(own, original.format.name) then return results.deliver_later(options.tools, told, results.failed(original.format.name .. " can't be read here")) end
 		return running.queued(runner, function(steps, done)
 			--: is(steps, results.OperationSequence); is(done, results.ResultCallback(results.WithDataLosses(documents.Document)))
 			local call = tesseract.call({ tesseract.raw("stdin"), tesseract.raw("stdout"), tesseract.l(table.concat(options.languages, "+")), tesseract.raw("tsv") })
 			running.ask(runner, steps, call, { has_side_effects = false, input = original.content }, done, function(output)
 				local blocks, losses, words, last = {}, {}, {}, ""
-				--: is(blocks, List(documents.Block)); is(losses, List(results.DataLoss)); is(words, List(String))
+				--: is(blocks, List(documents.DocumentBlock)); is(losses, List(results.DataLoss)); is(words, List(String))
 				local function flush()
 					if #words > 0 then blocks[#blocks + 1] = { discriminator = "paragraph", text = table.concat(words, " "), marks = {} } end
 					words = {}
@@ -52,7 +52,7 @@ function M.reader(options)
 					end
 				end
 				flush()
-				local document = { format = original.format, content = original.content, title = nil, author_names = {}, blocks = blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil, link_targets = nil }
+				local document = { format = original.format, content = original.content, title = nil, author_names = {}, blocks = blocks, create_changed_document = nil, suggest_changes = nil, read_embedded_image = nil, find_source_range = nil, link_targets = nil }
 				--: is(document, documents.Document)
 				done(results.success_with_data_losses(document, losses))
 			end)

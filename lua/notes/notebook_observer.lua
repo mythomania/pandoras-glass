@@ -13,23 +13,23 @@ local property_observer = require("search.property_observer")
 local task = require("tasks.task")
 local task_observer = require("tasks.task_observer")
 
---: Place = OneOf("Address.address", "AttachedFile.read", "Cited.key", "Cited.prefix", "Cited.suffix", "Code.text", "Comment.author_name", "Comment.text", "Deletion.by", "Document.author_names", "Document.content", "Document.read_picture", "Document.title", "Embedded.address", "File.content", "FileThere.address", "FileThere.subpath", "Formula.source", "Group.group_role", "Group.text", "Heading.text", "Insertion.by", "ItemMetadata.link", "Line.text", "Link.address", "Link.title", "New.title", "NewFile.content", "NewHeading.text", "NewNote.title", "NewTask.notes", "NewTask.title", "NewText.text", "NewTitle.title", "Note.title", "Notebook.write_down", "Original.content", "Paragraph.text", "Picture.address", "Picture.title", "Shape.text", "Substituted.placeholder", "Tag.name", "Task.notes", "Task.title", "TaskChanges.notes", "TaskChanges.title", "Text.text", "TextContains.text", "TextEquals.text", "TextProperty.text", "ToAddress.address", "ToNote.part", "ToNothing.title", "Unknown.description", "UnknownMark.description", "UnreadText.read", "Writer.write")
+--: Place = OneOf("Address.address", "AttachedFile.read", "CitedSource.key", "CitedSource.prefix", "CitedSource.suffix", "CodeBlock.text", "CommentMark.author_name", "CommentMark.text", "DeletionMark.author_name", "Document.author_names", "Document.content", "Document.read_embedded_image", "Document.title", "DocumentWriter.write_document", "EmbedMark.destination", "File.content", "FileThere.address", "FileThere.subpath", "FormulaMark.source", "Group.text", "GroupBlock.group_role", "HeadingBlock.text", "ImageMark.destination", "ImageMark.title", "InsertionMark.author_name", "ItemMetadata.link", "Line.text", "LinkMark.destination", "LinkMark.title", "NewDocument.title", "NewFile.content", "NewHeading.text", "NewNote.title", "NewTask.notes", "NewTask.title", "NewTitle.title", "Note.title", "Notebook.write_down", "ParagraphBlock.text", "Picture.address", "PlaceholderMark.placeholder", "ReplaceTextChange.replacement_text", "SerializedDocument.content", "Shape.text", "TagMark.name", "Task.notes", "Task.title", "TaskChanges.notes", "TaskChanges.title", "Text.text", "TextContains.text", "TextEquals.text", "TextProperty.text", "ToAddress.address", "ToNote.part", "ToNothing.title", "UnknownBlock.description", "UnknownMark.description", "UnreadText.read")
 --: NewFile = { name = String, content = call_observer.ObservedContent }
 --: Note = { key = String, title = call_observer.ObservedContent, properties = List(property_observer.Property), day = Optional(days.Day), read = Function({ results.ResultCallback(notebook.Page) }, { results.Operation }), list_links_here = Function({ results.ResultCallback(List(notebook.Reference)) }, { results.Operation }) }
---: Saying = { block = document_observer.Block, properties = List(property_observer.Property) }
---: TaskThere = { block = Optional(document_observer.Block), task = task_observer.Task }
+--: Saying = { block = document_observer.DocumentBlock, properties = List(property_observer.Property) }
+--: TaskThere = { block = Optional(document_observer.DocumentBlock), task = task_observer.Task }
 --: Page = { note = Note, document = document_observer.Document, links = List(Link), sayings = List(Saying), tasks = List(TaskThere), board = Optional(board_observer.File) }
 --: ToNote = { discriminator = "note", part = Optional(call_observer.ObservedContent), open = Function({ results.ResultCallback(notebook.Spot) }, { results.Operation }) }
 --: ToAddress = { discriminator = "address", address = call_observer.ObservedContent }
 --: ToNothing = { discriminator = "nothing yet", title = call_observer.ObservedContent }
 --: Target = OneOf(ToNote, notebook.ToFile, ToAddress, ToNothing, notebook.ToUnknown)
 --: Link = { block = Optional(document_observer.TextBlock), from_byte = Number, to_byte = Number, property_name = Optional(String), is_embedded = Boolean, to = Target }
---: Spot = { page = Page, block = Optional(document_observer.Block), is_part_lost = Boolean }
+--: Spot = { page = Page, block = Optional(document_observer.DocumentBlock), is_part_lost = Boolean }
 --: Reference = { page = Page, link = Link }
---: GoalNote = { discriminator = "note", page = Page, block = Optional(document_observer.Block) }
+--: GoalNote = { discriminator = "note", page = Page, block = Optional(document_observer.DocumentBlock) }
 --: Goal = OneOf(GoalNote, notebook.ToFile, ToAddress, ToNothing)
---: NewNote = { discriminator = "new note", title = Optional(call_observer.ObservedContent), day = Optional(days.Day), blocks = List(document_observer.Block), properties = List(property_observer.Property), board = Optional(board_observer.File), links = Optional(List(NewNoteLink)) }
---: GoalNew = { discriminator = "new note", note = NewNote, block = Optional(document_observer.Block) }
+--: NewNote = { discriminator = "new note", title = Optional(call_observer.ObservedContent), day = Optional(days.Day), blocks = List(document_observer.DocumentBlock), properties = List(property_observer.Property), board = Optional(board_observer.File), links = Optional(List(NewNoteLink)) }
+--: GoalNew = { discriminator = "new note", note = NewNote, block = Optional(document_observer.DocumentBlock) }
 --: GoalOfNew = OneOf(GoalNote, notebook.ToFile, ToAddress, ToNothing, GoalNew)
 --: NewNoteLink = { block = document_observer.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = GoalOfNew }
 --: NewBoard = { discriminator = "new board", page = Page, board = board_observer.File }
@@ -37,7 +37,7 @@ local task_observer = require("tasks.task_observer")
 --: NewTitle = { discriminator = "new title", note = Note, title = call_observer.ObservedContent }
 --: NewProperties = { discriminator = "new properties", note = Note, taken = List(property_observer.Property), put = List(property_observer.Property) }
 --: NewHeading = { discriminator = "new heading", page = Page, block = document_observer.TextBlock, text = call_observer.ObservedContent }
---: NewSayings = { discriminator = "new sayings", page = Page, block = document_observer.Block, taken = List(property_observer.Property), put = List(property_observer.Property) }
+--: NewSayings = { discriminator = "new sayings", page = Page, block = document_observer.DocumentBlock, taken = List(property_observer.Property), put = List(property_observer.Property) }
 --: NewLink = { discriminator = "new link", page = Page, block = document_observer.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = Goal }
 --: Removal = { discriminator = "removal", note = Note }
 --: Edit = OneOf(NewNote, NewContent, NewBoard, NewTitle, NewProperties, NewHeading, NewSayings, NewLink, Removal)
@@ -60,9 +60,9 @@ local task_observer = require("tasks.task_observer")
 --: Notebook_note_of_day = { does = "notebook.Notebook.note_of_day", on = notebook.Notebook, given = days.Day, result = Optional(results.Result(Note)) }
 --: Notebook_add_file = { does = "notebook.Notebook.add_file", on = notebook.Notebook, given = NewFile, result = Optional(results.Result(notebook.AttachedFile)) }
 --: Notebook_subscribe_to_changes = { does = "notebook.Notebook.subscribe_to_changes", on = notebook.Notebook, heard = Optional(call_observer.SubscriptionEvent(Happening)) }
---: Call = OneOf(AttachedFile_read, Note_read, Note_list_links_here, ToNote_open, Changed_undo, Notebook_find_one, Notebook_find_items, Notebook_change, Notebook_foresee, Notebook_write_down, Notebook_note_of_day, Notebook_add_file, Notebook_subscribe_to_changes, document_observer.Document_change, document_observer.Document_suggest, document_observer.Document_read_picture, document_observer.Document_find_in_source, document_observer.DocumentReader_read, document_observer.Writer_write, property_observer.Call, task_observer.Task_finish, task_observer.Task_reopen, task_observer.Task_change, task_observer.Task_add_part, task_observer.Task_remove, task_observer.TaskList_list_tasks, task_observer.TaskList_find_one, task_observer.TaskList_add_task, task_observer.TaskList_subscribe_to_changes, task_observer.TaskList_remove_with_all_tasks, task_observer.TaskAccount_list_task_lists, task_observer.TaskAccount_add_task_list)
+--: Call = OneOf(AttachedFile_read, Note_read, Note_list_links_here, ToNote_open, Changed_undo, Notebook_find_one, Notebook_find_items, Notebook_change, Notebook_foresee, Notebook_write_down, Notebook_note_of_day, Notebook_add_file, Notebook_subscribe_to_changes, document_observer.Document_create_changed_document, document_observer.Document_suggest_changes, document_observer.Document_read_embedded_image, document_observer.Document_find_source_range, document_observer.DocumentReader_read_document, document_observer.DocumentWriter_write_document, property_observer.Call, task_observer.Task_finish, task_observer.Task_reopen, task_observer.Task_change, task_observer.Task_add_part, task_observer.Task_remove, task_observer.TaskList_list_tasks, task_observer.TaskList_find_one, task_observer.TaskList_add_task, task_observer.TaskList_subscribe_to_changes, task_observer.TaskList_remove_with_all_tasks, task_observer.TaskAccount_list_task_lists, task_observer.TaskAccount_add_task_list)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { AttachedFile = Optional(Function({ notebook.AttachedFile }, {})), Note = Optional(Function({ Note }, {})), ToNote = Optional(Function({ ToNote }, {})), Changed = Optional(Function({ Changed }, {})), Notebook = Optional(Function({ notebook.Notebook }, {})), Document = Optional(Function({ document_observer.Document }, {})), DocumentReader = Optional(Function({ document.DocumentReader }, {})), Writer = Optional(Function({ document.Writer }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Task = Optional(Function({ task_observer.Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})) }
+--: Visitor = { AttachedFile = Optional(Function({ notebook.AttachedFile }, {})), Note = Optional(Function({ Note }, {})), ToNote = Optional(Function({ ToNote }, {})), Changed = Optional(Function({ Changed }, {})), Notebook = Optional(Function({ notebook.Notebook }, {})), Document = Optional(Function({ document_observer.Document }, {})), DocumentReader = Optional(Function({ document.DocumentReader }, {})), DocumentWriter = Optional(Function({ document.DocumentWriter }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Task = Optional(Function({ task_observer.Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- By wrapper, the original object, which unwrap() returns.
@@ -113,17 +113,17 @@ end
 local function document_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(document_observer.Visitor)
-	return { Document = visitor.Document, DocumentReader = visitor.DocumentReader, Writer = visitor.Writer }
+	return { Document = visitor.Document, DocumentReader = visitor.DocumentReader, DocumentWriter = visitor.DocumentWriter }
 end
 local function kind_document_TextBlock(watcher)
 	--: is(watcher, Watcher)
 	--: returns(call_observer.ValueWrapper(document.TextBlock, document_observer.TextBlock))
 	return document_observer.kinds.TextBlock(document_watcher(watcher))
 end
-local function kind_document_Block(watcher)
+local function kind_document_DocumentBlock(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Block, document_observer.Block))
-	return document_observer.kinds.Block(document_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(document.DocumentBlock, document_observer.DocumentBlock))
+	return document_observer.kinds.DocumentBlock(document_watcher(watcher))
 end
 local function walk_document_Document(value, visitor)
 	--: is(value, document_observer.Document)
@@ -299,7 +299,7 @@ function kinds.Saying(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.Saying)
 		--: returns(Saying)
-		local own = { block = kind_document_Block(watcher).create_observed_value(value.block), properties = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.properties) } --: is(own, Saying)
+		local own = { block = kind_document_DocumentBlock(watcher).create_observed_value(value.block), properties = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.properties) } --: is(own, Saying)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -307,7 +307,7 @@ end
 function texts.Saying(value)
 	--: is(value, Saying)
 	--: returns(String)
-	return call_observer.format_record("Saying", call_observer.format_field("block", document_observer.texts.Block(value.block)) .. call_observer.format_field("properties", call_observer.create_list_formatter(property_observer.texts.Property)(value.properties)))
+	return call_observer.format_record("Saying", call_observer.format_field("block", document_observer.texts.DocumentBlock(value.block)) .. call_observer.format_field("properties", call_observer.create_list_formatter(property_observer.texts.Property)(value.properties)))
 end
 
 function kinds.TaskThere(watcher)
@@ -316,7 +316,7 @@ function kinds.TaskThere(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.TaskThere)
 		--: returns(TaskThere)
-		local own = { block = call_observer.create_optional_wrapper(kind_document_Block(watcher)).create_observed_value(value.block), task = kind_task_Task(watcher).create_observed_value(value.task) } --: is(own, TaskThere)
+		local own = { block = call_observer.create_optional_wrapper(kind_document_DocumentBlock(watcher)).create_observed_value(value.block), task = kind_task_Task(watcher).create_observed_value(value.task) } --: is(own, TaskThere)
 		return own
 	end
 	local function unwrap(value)
@@ -337,7 +337,7 @@ end
 function texts.TaskThere(value)
 	--: is(value, TaskThere)
 	--: returns(String)
-	return call_observer.format_record("TaskThere", call_observer.format_field("block", call_observer.create_optional_formatter(document_observer.texts.Block)(value.block)) .. call_observer.format_field("task", task_observer.texts.Task(value.task)))
+	return call_observer.format_record("TaskThere", call_observer.format_field("block", call_observer.create_optional_formatter(document_observer.texts.DocumentBlock)(value.block)) .. call_observer.format_field("task", task_observer.texts.Task(value.task)))
 end
 function walks.TaskThere(value, visitor)
 	--: is(value, TaskThere)
@@ -610,7 +610,7 @@ function kinds.Spot(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.Spot)
 		--: returns(Spot)
-		local own = { page = kinds.Page(watcher).create_observed_value(value.page), block = call_observer.create_optional_wrapper(kind_document_Block(watcher)).create_observed_value(value.block), is_part_lost = value.is_part_lost } --: is(own, Spot)
+		local own = { page = kinds.Page(watcher).create_observed_value(value.page), block = call_observer.create_optional_wrapper(kind_document_DocumentBlock(watcher)).create_observed_value(value.block), is_part_lost = value.is_part_lost } --: is(own, Spot)
 		return own
 	end
 	local function unwrap(value)
@@ -632,7 +632,7 @@ end
 function texts.Spot(value)
 	--: is(value, Spot)
 	--: returns(String)
-	return call_observer.format_record("Spot", call_observer.format_field("page", texts.Page(value.page)) .. call_observer.format_field("block", call_observer.create_optional_formatter(document_observer.texts.Block)(value.block)) .. call_observer.format_field("is_part_lost", call_observer.text_from_boolean(value.is_part_lost)))
+	return call_observer.format_record("Spot", call_observer.format_field("page", texts.Page(value.page)) .. call_observer.format_field("block", call_observer.create_optional_formatter(document_observer.texts.DocumentBlock)(value.block)) .. call_observer.format_field("is_part_lost", call_observer.text_from_boolean(value.is_part_lost)))
 end
 function walks.Spot(value, visitor)
 	--: is(value, Spot)
@@ -684,7 +684,7 @@ function kinds.GoalNote(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.GoalNote)
 		--: returns(GoalNote)
-		local own = { discriminator = "note", page = kinds.Page(watcher).create_observed_value(value.page), block = call_observer.create_optional_wrapper(kind_document_Block(watcher)).create_observed_value(value.block) } --: is(own, GoalNote)
+		local own = { discriminator = "note", page = kinds.Page(watcher).create_observed_value(value.page), block = call_observer.create_optional_wrapper(kind_document_DocumentBlock(watcher)).create_observed_value(value.block) } --: is(own, GoalNote)
 		return own
 	end
 	local function unwrap(value)
@@ -706,7 +706,7 @@ end
 function texts.GoalNote(value)
 	--: is(value, GoalNote)
 	--: returns(String)
-	return call_observer.format_record("GoalNote", call_observer.format_field("page", texts.Page(value.page)) .. call_observer.format_field("block", call_observer.create_optional_formatter(document_observer.texts.Block)(value.block)))
+	return call_observer.format_record("GoalNote", call_observer.format_field("page", texts.Page(value.page)) .. call_observer.format_field("block", call_observer.create_optional_formatter(document_observer.texts.DocumentBlock)(value.block)))
 end
 function walks.GoalNote(value, visitor)
 	--: is(value, GoalNote)
@@ -768,7 +768,7 @@ function kinds.NewNote(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.NewNote)
 		--: returns(NewNote)
-		local own = { discriminator = "new note", title = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "NewNote.title"))).create_observed_value(value.title), day = value.day, blocks = call_observer.create_list_wrapper(kind_document_Block(watcher)).create_observed_value(value.blocks), properties = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.properties), board = call_observer.create_optional_wrapper(kind_board_File(watcher)).create_observed_value(value.board), links = call_observer.create_optional_wrapper(call_observer.create_list_wrapper(kinds.NewNoteLink(watcher))).create_observed_value(value.links) } --: is(own, NewNote)
+		local own = { discriminator = "new note", title = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "NewNote.title"))).create_observed_value(value.title), day = value.day, blocks = call_observer.create_list_wrapper(kind_document_DocumentBlock(watcher)).create_observed_value(value.blocks), properties = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.properties), board = call_observer.create_optional_wrapper(kind_board_File(watcher)).create_observed_value(value.board), links = call_observer.create_optional_wrapper(call_observer.create_list_wrapper(kinds.NewNoteLink(watcher))).create_observed_value(value.links) } --: is(own, NewNote)
 		return own
 	end
 	local function unwrap(value)
@@ -794,7 +794,7 @@ end
 function texts.NewNote(value)
 	--: is(value, NewNote)
 	--: returns(String)
-	return call_observer.format_record("NewNote", call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.text_from_content)(value.title)) .. call_observer.format_field("day", call_observer.create_optional_formatter(days_observer.texts.Day)(value.day)) .. call_observer.format_field("blocks", call_observer.create_list_formatter(document_observer.texts.Block)(value.blocks)) .. call_observer.format_field("properties", call_observer.create_list_formatter(property_observer.texts.Property)(value.properties)) .. call_observer.format_field("board", call_observer.create_optional_formatter(board_observer.texts.File)(value.board)) .. call_observer.format_field("links", call_observer.create_optional_formatter(call_observer.create_list_formatter(texts.NewNoteLink))(value.links)))
+	return call_observer.format_record("NewNote", call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.text_from_content)(value.title)) .. call_observer.format_field("day", call_observer.create_optional_formatter(days_observer.texts.Day)(value.day)) .. call_observer.format_field("blocks", call_observer.create_list_formatter(document_observer.texts.DocumentBlock)(value.blocks)) .. call_observer.format_field("properties", call_observer.create_list_formatter(property_observer.texts.Property)(value.properties)) .. call_observer.format_field("board", call_observer.create_optional_formatter(board_observer.texts.File)(value.board)) .. call_observer.format_field("links", call_observer.create_optional_formatter(call_observer.create_list_formatter(texts.NewNoteLink))(value.links)))
 end
 function walks.NewNote(value, visitor)
 	--: is(value, NewNote)
@@ -809,7 +809,7 @@ function kinds.GoalNew(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.GoalNew)
 		--: returns(GoalNew)
-		local own = { discriminator = "new note", note = kinds.NewNote(watcher).create_observed_value(value.note), block = call_observer.create_optional_wrapper(kind_document_Block(watcher)).create_observed_value(value.block) } --: is(own, GoalNew)
+		local own = { discriminator = "new note", note = kinds.NewNote(watcher).create_observed_value(value.note), block = call_observer.create_optional_wrapper(kind_document_DocumentBlock(watcher)).create_observed_value(value.block) } --: is(own, GoalNew)
 		return own
 	end
 	local function unwrap(value)
@@ -831,7 +831,7 @@ end
 function texts.GoalNew(value)
 	--: is(value, GoalNew)
 	--: returns(String)
-	return call_observer.format_record("GoalNew", call_observer.format_field("note", texts.NewNote(value.note)) .. call_observer.format_field("block", call_observer.create_optional_formatter(document_observer.texts.Block)(value.block)))
+	return call_observer.format_record("GoalNew", call_observer.format_field("note", texts.NewNote(value.note)) .. call_observer.format_field("block", call_observer.create_optional_formatter(document_observer.texts.DocumentBlock)(value.block)))
 end
 function walks.GoalNew(value, visitor)
 	--: is(value, GoalNew)
@@ -1126,7 +1126,7 @@ function kinds.NewSayings(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.NewSayings)
 		--: returns(NewSayings)
-		local own = { discriminator = "new sayings", page = kinds.Page(watcher).create_observed_value(value.page), block = kind_document_Block(watcher).create_observed_value(value.block), taken = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.taken), put = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.put) } --: is(own, NewSayings)
+		local own = { discriminator = "new sayings", page = kinds.Page(watcher).create_observed_value(value.page), block = kind_document_DocumentBlock(watcher).create_observed_value(value.block), taken = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.taken), put = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.put) } --: is(own, NewSayings)
 		return own
 	end
 	local function unwrap(value)
@@ -1150,7 +1150,7 @@ end
 function texts.NewSayings(value)
 	--: is(value, NewSayings)
 	--: returns(String)
-	return call_observer.format_record("NewSayings", call_observer.format_field("page", texts.Page(value.page)) .. call_observer.format_field("block", document_observer.texts.Block(value.block)) .. call_observer.format_field("taken", call_observer.create_list_formatter(property_observer.texts.Property)(value.taken)) .. call_observer.format_field("put", call_observer.create_list_formatter(property_observer.texts.Property)(value.put)))
+	return call_observer.format_record("NewSayings", call_observer.format_field("page", texts.Page(value.page)) .. call_observer.format_field("block", document_observer.texts.DocumentBlock(value.block)) .. call_observer.format_field("taken", call_observer.create_list_formatter(property_observer.texts.Property)(value.taken)) .. call_observer.format_field("put", call_observer.create_list_formatter(property_observer.texts.Property)(value.put)))
 end
 function walks.NewSayings(value, visitor)
 	--: is(value, NewSayings)
@@ -1699,17 +1699,17 @@ function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
 	--: returns()
-	if call.does == "document.Document.change" then
+	if call.does == "document.Document.create_changed_document" then
 		document_observer.visit(call, document_visitor(visitor))
-	elseif call.does == "document.Document.suggest" then
+	elseif call.does == "document.Document.suggest_changes" then
 		document_observer.visit(call, document_visitor(visitor))
-	elseif call.does == "document.Document.read_picture" then
+	elseif call.does == "document.Document.read_embedded_image" then
 		document_observer.visit(call, document_visitor(visitor))
-	elseif call.does == "document.Document.find_in_source" then
+	elseif call.does == "document.Document.find_source_range" then
 		document_observer.visit(call, document_visitor(visitor))
-	elseif call.does == "document.DocumentReader.read" then
+	elseif call.does == "document.DocumentReader.read_document" then
 		document_observer.visit(call, document_visitor(visitor))
-	elseif call.does == "document.Writer.write" then
+	elseif call.does == "document.DocumentWriter.write_document" then
 		document_observer.visit(call, document_visitor(visitor))
 	elseif call.does == "property.UnreadText.read" then
 		property_observer.visit(call, property_visitor(visitor))
@@ -1782,17 +1782,17 @@ end
 function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
-	if call.does == "document.Document.change" then
+	if call.does == "document.Document.create_changed_document" then
 		return document_observer.to_text(call)
-	elseif call.does == "document.Document.suggest" then
+	elseif call.does == "document.Document.suggest_changes" then
 		return document_observer.to_text(call)
-	elseif call.does == "document.Document.read_picture" then
+	elseif call.does == "document.Document.read_embedded_image" then
 		return document_observer.to_text(call)
-	elseif call.does == "document.Document.find_in_source" then
+	elseif call.does == "document.Document.find_source_range" then
 		return document_observer.to_text(call)
-	elseif call.does == "document.DocumentReader.read" then
+	elseif call.does == "document.DocumentReader.read_document" then
 		return document_observer.to_text(call)
-	elseif call.does == "document.Writer.write" then
+	elseif call.does == "document.DocumentWriter.write_document" then
 		return document_observer.to_text(call)
 	elseif call.does == "property.UnreadText.read" then
 		return property_observer.to_text(call)

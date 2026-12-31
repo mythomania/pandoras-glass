@@ -4,7 +4,7 @@ What docs/interfaces.md says holds here, too. This is what is particular to them
 
 | Interface | What it is for | Impls |
 |---|---|---|
-| `documents.document`: Reader, Document, Writer | what a text says and how it's built, changing it, making a new one | Markdown, HTML, Org, plain text, docx, epub, odt (all ours; odt is only read); pandoc; pdftotext; Tesseract |
+| `documents.document`: DocumentReader, Document, DocumentWriter | what a text says and how it's built, changing it, making a new one | Markdown, HTML, Org, plain text, docx, epub, odt (all ours; odt is only read); pandoc; pdftotext; Tesseract |
 | `documents.document_converter`: Converter | from one format to another | pandoc, LibreOffice, any Reader with any Writer |
 | `documents.syntax`: SyntaxReader | how a program is built | tree-sitter, our own parser of Lua |
 | `writing.language_assistant`: Helper | mistakes, completion, definitions, renaming | language servers, Hunspell, our type checker (types.md, "In an editor") |
@@ -15,28 +15,28 @@ Ordinary functions that work with any of them: `documents.document_diff` (two ve
 
 ## Documents
 
-**A Document is a value.** It is what was read from some bytes, and `content` has these bytes. `document.change` tells another Document and touches no
+**A Document is a value.** It is what was read from some bytes, and `content` has these bytes. `document.create_changed_document` creates another Document and touches no
 file: whoever wants to keep it writes its `content` where the old one was, with `file.replace`. So what a change loses is known before anything is changed.
 Undoing is having the old one.
 
-**A text and marks over it, not a tree of pieces.** "\*wor\*ld" is the text `world` with the mark "emphasized" over its first three bytes. In a tree, as
-pandoc and unified have one, the word is in two nodes, and nobody who looks for "world" finds it. Marks can overlap. A link, a note, a citation, a
-picture, a formula and a tracked change are marks, too. A note that only has a number in the text is a mark over nothing, at its place.
+**A text and marks over it, not a tree of pieces.** "\*wor\*ld" is the text `world` with a `StyleMark` "emphasized" over its first three bytes. In a tree, as
+pandoc and unified have one, the word is in two nodes, and nobody who looks for "world" finds it. Marks can overlap. A link, a footnote, a citation, an
+image, a formula and a tracked change are marks, too. A footnote that only has a number in the text is a mark over nothing, at its place.
 Around the texts there is a tree: lists, quotes and tables have blocks in them.
 
 **Each place knows where it comes from, and only the impl knows how.** The impl keeps for each piece of a text which bytes of the source it
-came from. A change replaces these bytes and no others. `find_in_source` tells where a passage is, for formats that a person can read as text.
+came from. A change replaces these bytes and no others. `find_source_range` tells where a passage is, for formats that a person can read as text.
 A passage is given back as the block and two numbers in it, so there are no addresses. A block of another Document, or of the same before it
 changed, is refused.
 
 **Nothing is changed blindly.** After each change the new source is read again. If a text doesn't say what it should then, for example since
 the new text would be a list in Markdown, the change fails and says so. This is one function for all of them (`documents/source_mapped_document.lua`).
 
-**What can't be changed in place has no `change`.** That is nil for what pandoc, pdftotext and Tesseract read, as they don't know where something came from, and for odt, whose reader does but has no writer yet.
-What's left is making a new one: `writer.write`. Its name says that nothing of the old file comes along that isn't in the blocks. Nothing falls back from
+**What can't be changed in place has no `create_changed_document`.** That is nil for what pandoc, pdftotext and Tesseract read, as they don't know where something came from, and for odt, whose reader does but has no writer yet.
+What's left is making a new one: `writer.write_document`. Its name says that nothing of the old file comes along that isn't in the blocks. Nothing falls back from
 the one to the other.
 
-**Tracked changes.** `document.suggest` puts new texts beside the old ones, by somebody. They are the marks "insertion" and "deletion", and accepting or rejecting one is a
+**Tracked changes.** `document.suggest_changes` puts new texts beside the old ones, by somebody. They are the marks "insertion" and "deletion", and accepting or rejecting one is a
 change like any other. `comparing.new_texts` makes suggestions of what is different between two versions.
 
 **Losses are found by looking.** Programs that convert say little of what they leave out: pandoc turns a citation into plain text on the way to docx, without

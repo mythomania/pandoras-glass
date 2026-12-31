@@ -559,7 +559,7 @@ lua/data/toml_read.lua Key: name from to
 lua/data/syntax_tree.lua Span: from to
 lua/data/syntax_tree.lua Node: node_type value style tag anchor items comments entry over inside spots spans
 lua/data/syntax_tree.lua Read: root comments starts mistakes
-lua/data/syntax_tree.lua Spec: read value set rename move remove add goes_with source_of typed_of copied pieces
+lua/data/syntax_tree.lua Spec: read value set rename move remove add source_of typed_of copied pieces
 lua/data/syntax_tree.lua Want: name node said
 lua/data/syntax_tree.lua -: text read
 lua/data/yaml_read.lua Reading: text stop comments named depth pause
@@ -656,49 +656,49 @@ lua/documents/document_converter.lua Citing: entries style
 lua/documents/document_converter.lua Order: original target title look has_contents has_numbered_headings pictures
 lua/documents/document_converter.lua Converted: content format is_checked
 lua/documents/document_converter.lua Converter: sources targets convert
-lua/documents/document.lua Format: name file_extension
-lua/documents/document.lua Look: discriminator from_byte to_byte text_style
-lua/documents/document.lua InlineCode: discriminator from_byte to_byte
-lua/documents/document.lua Link: discriminator from_byte to_byte address title
-lua/documents/document.lua Picture: discriminator from_byte to_byte address title
-lua/documents/document.lua Formula: discriminator from_byte to_byte notation source is_display
-lua/documents/document.lua Note: discriminator from_byte to_byte blocks
-lua/documents/document.lua Cited: key prefix suffix
-lua/documents/document.lua Citation: discriminator from_byte to_byte
-lua/documents/document.lua Insertion: discriminator from_byte to_byte by at_unix_seconds
-lua/documents/document.lua Deletion: discriminator from_byte to_byte by at_unix_seconds
-lua/documents/document.lua Comment: discriminator from_byte to_byte author_name text
-lua/documents/document.lua Tag: discriminator from_byte to_byte name
-lua/documents/document.lua Embedded: discriminator from_byte to_byte address
-lua/documents/document.lua Substituted: discriminator from_byte to_byte
-lua/documents/document.lua UnknownMark: discriminator from_byte to_byte description
-lua/documents/document.lua Paragraph: discriminator text marks
-lua/documents/document.lua Heading: discriminator text marks level name
-lua/documents/document.lua Code: discriminator text marks language
-lua/documents/document.lua Item: blocks is_checked
-lua/documents/document.lua ListBlock: discriminator items is_numbered
-lua/documents/document.lua Quote: discriminator blocks
-lua/documents/document.lua Group: discriminator blocks
-lua/documents/document.lua Cell: blocks is_heading align columns rows
+lua/documents/document.lua DocumentFormat: name file_extension
+lua/documents/document.lua StyleMark: discriminator start_byte end_byte text_style
+lua/documents/document.lua CodeMark: discriminator start_byte end_byte
+lua/documents/document.lua LinkMark: discriminator start_byte end_byte destination title
+lua/documents/document.lua ImageMark: discriminator start_byte end_byte destination title
+lua/documents/document.lua FormulaMark: discriminator start_byte end_byte notation source is_display
+lua/documents/document.lua FootnoteMark: discriminator start_byte end_byte blocks
+lua/documents/document.lua CitedSource: key prefix suffix
+lua/documents/document.lua CitationMark: discriminator start_byte end_byte
+lua/documents/document.lua InsertionMark: discriminator start_byte end_byte author_name suggested_at_unix_seconds
+lua/documents/document.lua DeletionMark: discriminator start_byte end_byte author_name suggested_at_unix_seconds
+lua/documents/document.lua CommentMark: discriminator start_byte end_byte author_name text
+lua/documents/document.lua TagMark: discriminator start_byte end_byte name
+lua/documents/document.lua EmbedMark: discriminator start_byte end_byte destination
+lua/documents/document.lua PlaceholderMark: discriminator start_byte end_byte
+lua/documents/document.lua UnknownMark: discriminator start_byte end_byte description
+lua/documents/document.lua ParagraphBlock: discriminator text marks
+lua/documents/document.lua HeadingBlock: discriminator text marks level name
+lua/documents/document.lua CodeBlock: discriminator text marks language
+lua/documents/document.lua ListItem: blocks is_checked
+lua/documents/document.lua ListBlock: discriminator items
+lua/documents/document.lua QuoteBlock: discriminator blocks
+lua/documents/document.lua GroupBlock: discriminator blocks
+lua/documents/document.lua DocumentTableCell: blocks align
 lua/documents/document.lua TableBlock: discriminator rows
-lua/documents/document.lua Line: discriminator
-lua/documents/document.lua Unknown: discriminator description
-lua/documents/document.lua Passage: block from_byte to_byte
-lua/documents/document.lua Span: from_byte to_byte
-lua/documents/document.lua Lead: link block
-lua/documents/document.lua NewText: discriminator block from_byte to_byte text
-lua/documents/document.lua Marking: discriminator block mark
-lua/documents/document.lua Unmarking: discriminator block mark
-lua/documents/document.lua Removal: discriminator block
-lua/documents/document.lua Addition: discriminator after blocks
-lua/documents/document.lua Acceptance: discriminator block mark
-lua/documents/document.lua Rejection: discriminator block mark
-lua/documents/document.lua Suggestion: by at_unix_seconds texts
-lua/documents/document.lua Document: format content title author_names blocks change suggest read_picture
-lua/documents/document.lua Original: content format
-lua/documents/document.lua DocumentReader: formats read
-lua/documents/document.lua New: format title blocks
-lua/documents/document.lua Writer: formats write
+lua/documents/document.lua ThematicBreakBlock: discriminator
+lua/documents/document.lua UnknownBlock: discriminator description
+lua/documents/document.lua Passage: block start_byte end_byte
+lua/documents/document.lua SourceRange: start_byte end_byte
+lua/documents/document.lua LinkTarget: link block
+lua/documents/document.lua ReplaceTextChange: discriminator block start_byte end_byte
+lua/documents/document.lua AddMarkChange: discriminator block mark
+lua/documents/document.lua RemoveMarkChange: discriminator block mark
+lua/documents/document.lua RemoveBlockChange: discriminator block
+lua/documents/document.lua InsertBlocksChange: discriminator blocks
+lua/documents/document.lua AcceptSuggestionChange: discriminator block mark
+lua/documents/document.lua RejectSuggestionChange: discriminator block mark
+lua/documents/document.lua SuggestedReplacements: author_name suggested_at_unix_seconds
+lua/documents/document.lua Document: format content title author_names blocks
+lua/documents/document.lua SerializedDocument: content format
+lua/documents/document.lua DocumentReader: supported_formats
+lua/documents/document.lua NewDocument: format title blocks
+lua/documents/document.lua DocumentWriter: supported_formats
 lua/documents/docx.lua Style: name level list looks
 lua/documents/docx.lua Level: is_numbered first
 lua/documents/docx.lua Field: code is_result from_byte from inner_from
@@ -748,19 +748,17 @@ lua/documents/searchable_text.lua Texts: read_text
 lua/documents/searchable_text.lua Read: format content
 lua/documents/short_markdown.lua Run: text text_style
 lua/documents/short_markdown.lua Part: block_type depth sign runs
-lua/documents/source_mapped_document.lua Piece: from_byte to_byte part source_start_byte source_end_byte is_exact run
-lua/documents/source_mapped_document.lua MarkPlace: part source_start_byte inner_from inner_to source_end_byte
-lua/documents/source_mapped_document.lua TextPlace: part before
-lua/documents/source_mapped_document.lua BlockPlace: part source_start_byte source_end_byte
-lua/documents/source_mapped_document.lua Edit: source_start_byte source_end_byte text kind
-lua/documents/source_mapped_document.lua ParsedDocument: blocks title author_names texts marks goes_with ids
-lua/documents/source_mapped_document.lua Language: read escape mark blocks suggest
-lua/documents/source_mapped_document.lua Held: content pack finish is_text
-lua/documents/source_mapped_document.lua Builder: add mark length text marks pieces place
-lua/documents/source_mapped_document.lua Said: discriminator text marks block
-lua/documents/source_mapped_document.lua Turned: from_byte to_byte text
-lua/documents/source_mapped_document.lua Plan: edits
-lua/documents/source_mapped_document.lua End: to block
+lua/documents/source_mapped_document.lua SourceSegment: start_byte end_byte part_index source_start_byte source_end_byte is_exact
+lua/documents/source_mapped_document.lua MarkPlace: part_index source_start_byte source_end_byte
+lua/documents/source_mapped_document.lua TextPlace: source_segments part_index syntax_context line_prefix
+lua/documents/source_mapped_document.lua BlockPlace: part_index source_start_byte source_end_byte line_prefix
+lua/documents/source_mapped_document.lua SourceEdit: part_index source_start_byte source_end_byte text syntax_context
+lua/documents/source_mapped_document.lua ParsedDocument: blocks title author_names
+lua/documents/source_mapped_document.lua SourceMappedContent: content is_text
+lua/documents/source_mapped_document.lua TextBuilder: marks source_segments
+lua/documents/source_mapped_document.lua ExpectedText: discriminator text marks block
+lua/documents/source_mapped_document.lua ReplacedRange: from_byte to_byte text
+lua/documents/source_mapped_document.lua TextEnd: source_end_byte block
 lua/documents/syntax.lua Node: node_type called from_byte to_byte name is_wrong nodes
 lua/documents/syntax.lua Problem: from_byte to_byte message
 lua/documents/syntax.lua Syntax: tree problems
@@ -3077,7 +3075,7 @@ lua/pages/document_element.lua Screen: w h density
 lua/pages/document_element.lua Options: name ui_state screen ring
 lua/pages/document_element.lua Spot: y h
 lua/pages/document_element.lua Arranged: of made
-lua/pages/document_element.lua Cell: name is_heading x y w h
+lua/pages/document_element.lua Cell: name x y w h
 lua/pages/document_element.lua Row: cells x y w h
 lua/pages/document_element.lua Area: x y w h
 lua/pages/layout_boxes.lua LinesIn: discriminator laid number atoms
@@ -3824,7 +3822,7 @@ lua/terminals/terminal_session.lua Held: terminal run output ended
 lua/terminals/terminal_session.lua Listener: follower has_begun
 lua/terminals/local_terminals.lua Options: start event_loop environment history_bytes decompress
 lua/terminals/looks.lua Style: look key turned
-lua/terminals/parser.lua Heard: text control escape
+lua/terminals/parser.lua Heard: text control
 lua/terminals/terminal_element.lua Ended: discriminator
 lua/terminals/terminal_element.lua Waits: discriminator waits_for
 lua/terminals/terminal_element.lua WantsToOpen: discriminator address

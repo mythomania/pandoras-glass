@@ -10,11 +10,11 @@ local M = {}
 --: ProblemInDocument = { passage = documents.Passage, problem = helpers.Problem }
 --: Laid = { block = documents.TextBlock, from_byte = Number }
 function M.list_problems(tools, helper, blocks, told)
-	--: is(tools, results.EventLoop); is(helper, helpers.LanguageAssistant); is(blocks, List(documents.Block)); is(told, results.ResultCallback(List(ProblemInDocument)))
+	--: is(tools, results.EventLoop); is(helper, helpers.LanguageAssistant); is(blocks, List(documents.DocumentBlock)); is(told, results.ResultCallback(List(ProblemInDocument)))
 	--: returns(results.Operation)
 	local laid, out, length = {}, {}, 0
 	--: is(laid, List(Laid)); is(out, List(String))
-	for _, block in ipairs(documents.texts(blocks)) do
+	for _, block in ipairs(documents.list_text_blocks(blocks)) do
 		if block.discriminator == "code" then continue
 		else
 			laid[#laid + 1] = { block = block, from_byte = length }
@@ -44,9 +44,9 @@ function M.list_problems(tools, helper, blocks, told)
 						local is_wanted = to_byte <= #where.block.text
 						for _, mark in ipairs(where.block.marks) do
 							local is_left_out = mark.discriminator == "code" or mark.discriminator == "formula" or mark.discriminator == "citation" or mark.discriminator == "deletion"
-							if is_left_out and mark.from_byte < to_byte and mark.to_byte > from_byte then is_wanted = false end
+							if is_left_out and mark.start_byte < to_byte and mark.end_byte > from_byte then is_wanted = false end
 						end
-						if is_wanted then all[#all + 1] = { passage = { block = where.block, from_byte = from_byte, to_byte = to_byte }, problem = problem } end
+						if is_wanted then all[#all + 1] = { passage = { block = where.block, start_byte = from_byte, end_byte = to_byte }, problem = problem } end
 					end
 				end
 				told(results.success(all))

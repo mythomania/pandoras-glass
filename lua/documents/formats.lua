@@ -8,7 +8,7 @@ local function add(id, name, file_extension)
 	--: returns()
 	M[id] = { name = name, file_extension = file_extension }
 end
---: is(M, Map(String, documents.Format))
+--: is(M, Map(String, documents.DocumentFormat))
 
 add("markdown", "Markdown", "md")
 add("html", "HTML", "html")

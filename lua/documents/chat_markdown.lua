@@ -16,7 +16,7 @@ local source = require("documents.source_mapped_document")
 
 local M = {}
 
---: local Block = documents.Block
+--: local Block = documents.DocumentBlock
 --: local TextBlock = documents.TextBlock
 --: Values = { names = List(String), by_name = Map(String, String) }
 
@@ -53,8 +53,8 @@ function M.placeholder(text, at, run)
 	local said = name and values_of(run.inside)[name:lower()]
 	if not said or not next_at or said == "" then return nil end
 	local written = text:sub(at, next_at - 1)
-	run.add_mark(function(from_byte, to_byte) return { discriminator = "substituted", from_byte = from_byte, to_byte = to_byte, placeholder = written } end, at, at, next_at, next_at)
-	run.add_text(said, at, next_at, false, "placeholder")
+	run.add_inline_mark(function(from_byte, to_byte) return { discriminator = "placeholder", start_byte = from_byte, end_byte = to_byte, placeholder = written } end, at, at, next_at, next_at)
+	run.add_inline_text(said, at, next_at, false, "placeholder")
 	return next_at
 end
 
@@ -64,7 +64,7 @@ function M.line_break(text, at, run)
 	--: returns(Optional(Number))
 	local start, next_at = text:match("^()[ ]*\n[ ]*()", at)
 	if not start or not next_at then return nil end
-	run.add_text("\n", at, next_at, false)
+	run.add_inline_text("\n", at, next_at, false)
 	return next_at
 end
 
@@ -140,12 +140,12 @@ local function mark_spoken(block)
 	--: returns()
 	local text = block.text
 	if block.discriminator == "code" or not text:find('["\194\226\227\239]') then return end
-	local skipped = {} --: is(skipped, List(documents.Mark))
-	for _, mark in ipairs(block.marks) do if mark.discriminator == "code" or mark.discriminator == "formula" or mark.discriminator == "picture" then skipped[#skipped + 1] = mark else end end
+	local skipped = {} --: is(skipped, List(documents.InlineMark))
+	for _, mark in ipairs(block.marks) do if mark.discriminator == "code" or mark.discriminator == "formula" or mark.discriminator == "image" then skipped[#skipped + 1] = mark else end end
 	local function is_skipped(at)
 		--: is(at, Number)
 		--: returns(Boolean)
-		for _, mark in ipairs(skipped) do if at > mark.from_byte and at <= mark.to_byte then return true end end
+		for _, mark in ipairs(skipped) do if at > mark.start_byte and at <= mark.end_byte then return true end end
 		return false
 	end
 	local at = 1
@@ -168,7 +168,7 @@ local function mark_spoken(block)
 			end
 		end
 		if found then
-			block.marks[#block.marks + 1] = { discriminator = "look", from_byte = at - 1, to_byte = found - 1, text_style = "spoken" }
+			block.marks[#block.marks + 1] = { discriminator = "style", start_byte = at - 1, end_byte = found - 1, text_style = "spoken" }
 			at = found
 		else at = at + 1 end
 	end
@@ -178,14 +178,14 @@ function M.reader(tools)
 	--: is(tools, results.EventLoop)
 	--: returns(documents.DocumentReader)
 	local own = markdown.reader(tools, parts())
-	return { formats = { M.FORMAT }, read = function(original, told)
-		--: is(original, documents.Original); is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
-		return own.read(original, function(result)
+	return { supported_formats = { M.FORMAT }, read_document = function(original, told)
+		--: is(original, documents.SerializedDocument); is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
+		return own.read_document(original, function(result)
 			if result.discriminator ~= "done" then return told(result) end
 			local read = result.value.value
-			for _, block in ipairs(documents.texts(read.blocks)) do mark_spoken(block) end
+			for _, block in ipairs(documents.list_text_blocks(read.blocks)) do mark_spoken(block) end
 			-- The marks added here aren't in the source, so nothing can be changed in place.
-			local document = { format = read.format, content = read.content, title = read.title, author_names = read.author_names, blocks = read.blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = read.find_in_source, link_targets = read.link_targets }
+			local document = { format = read.format, content = read.content, title = read.title, author_names = read.author_names, blocks = read.blocks, create_changed_document = nil, suggest_changes = nil, read_embedded_image = nil, find_source_range = read.find_source_range, link_targets = read.link_targets }
 			--: is(document, documents.Document)
 			told(results.success_with_data_losses(document, result.value.data_losses))
 		end)

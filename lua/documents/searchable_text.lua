@@ -19,10 +19,10 @@ local tables = require("tables.table")
 local M = {}
 
 --: local Running = results.Operation
---: Sheet = { format = documents.Format, open = Function({ files.File }, { tables.Tables }) }
+--: Sheet = { format = documents.DocumentFormat, open = Function({ files.File }, { tables.Tables }) }
 --: Options = { tools = results.EventLoop, reader = documents.DocumentReader, sheets = List(Sheet), most_bytes = Number }
---: Texts = { read_text = Function({ files.File, Optional(String), results.ResultCallback(Optional(results.Content(String))) }, { Running }), read_document = Function({ files.File, Optional(String), results.ResultCallback(Optional(documents.Document)) }, { Running }) }
---: Read = { format = documents.Format, content = String }
+--: Texts = { read_text = Function({ files.File, Optional(String), results.ResultCallback(Optional(results.Content(String))) }, { Running }), read_document_from_file = Function({ files.File, Optional(String), results.ResultCallback(Optional(documents.Document)) }, { Running }) }
+--: Read = { format = documents.DocumentFormat, content = String }
 
 M.BEGINS = 4096
 
@@ -60,12 +60,12 @@ local function name_of(begins)
 end
 
 function M.format(begins, name, formats)
-	--: is(begins, String); is(name, Optional(String)); is(formats, List(documents.Format))
-	--: returns(Optional(documents.Format))
+	--: is(begins, String); is(name, Optional(String)); is(formats, List(documents.DocumentFormat))
+	--: returns(Optional(documents.DocumentFormat))
 	local ending = name and name:match("%.([^.]+)$")
 	if ending then for _, one in ipairs(formats) do if one.file_extension == ending:lower() then return one end end end
 	local by_content = known[name_of(begins) or ""]
-	return by_content and documents.format(formats, by_content.name)
+	return by_content and documents.find_format_by_name(formats, by_content.name)
 end
 
 function M.new(options)
@@ -73,8 +73,8 @@ function M.new(options)
 	--: returns(Texts)
 	local tools, reader, most_bytes = options.tools, options.reader, options.most_bytes
 	local formats = {}
-	--: is(formats, List(documents.Format))
-	for _, one in ipairs(reader.formats) do formats[#formats + 1] = one end
+	--: is(formats, List(documents.DocumentFormat))
+	for _, one in ipairs(reader.supported_formats) do formats[#formats + 1] = one end
 	for _, one in ipairs(options.sheets) do formats[#formats + 1] = one.format end
 
 	-- What it is, and all of it; next_(nil) if it's nothing of all this.
@@ -103,7 +103,7 @@ function M.new(options)
 		local steps = results.create_operation_sequence()
 		recognize(steps, file, name, told, function(read)
 			if not read then return told(results.success(nil)) end
-			steps.set_current_operation(reader.read({ content = read.content, format = read.format }, function(document)
+			steps.set_current_operation(reader.read_document({ content = read.content, format = read.format }, function(document)
 				if document.discriminator ~= "done" then return told(document) end
 				told(results.success(document.value.value))
 			end))
@@ -135,14 +135,14 @@ function M.new(options)
 		end))
 	end
 
-	return { read_document = read_document, read_text = function(file, name, told)
+	return { read_document_from_file = read_document, read_text = function(file, name, told)
 		local steps = results.create_operation_sequence()
 		recognize(steps, file, name, told, function(read)
 			if not read then return told(results.success(nil)) end
 			for _, one in ipairs(options.sheets) do if one.format.name == read.format.name then return read_sheet(steps, one, file, told) end end
-			steps.set_current_operation(reader.read({ content = read.content, format = read.format }, function(document)
+			steps.set_current_operation(reader.read_document({ content = read.content, format = read.format }, function(document)
 				if document.discriminator ~= "done" then return told(document) end
-				local text = documents.plain(document.value.value.blocks)
+				local text = documents.plain_text_from_blocks(document.value.value.blocks)
 				if not is_utf8(text) then return told(results.failed("its text isn't UTF-8")) end
 				told(results.success(text))
 			end))

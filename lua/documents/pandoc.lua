@@ -61,20 +61,20 @@ local NEEDS_PICTURES = { docx = true, odt = true, epub = true, pptx = true, pdf 
 -- Those that keep what is suggested as such.
 local KEEPS_SUGGESTIONS = { docx = true, markdown = true } --: is(KEEPS_SUGGESTIONS, Set(String))
 -- A text with gaps that pandoc fills (https://pandoc.org/MANUAL.html#templates).
-M.TEMPLATE = { name = "template of pandoc", file_extension = "template" } --: is(M.TEMPLATE, documents.Format)
+M.TEMPLATE = { name = "template of pandoc", file_extension = "template" } --: is(M.TEMPLATE, documents.DocumentFormat)
 
 local function all_formats(is_wanted)
 	--: is(is_wanted, Function({ Known }, { Boolean }))
-	--: returns(List(documents.Format))
+	--: returns(List(documents.DocumentFormat))
 	local ids, list = {}, {}
-	--: is(ids, List(String)); is(list, List(documents.Format))
+	--: is(ids, List(String)); is(list, List(documents.DocumentFormat))
 	for id, one in pairs(KNOWN) do if is_wanted(one) then ids[#ids + 1] = id end end
 	table.sort(ids)
 	for i, id in ipairs(ids) do list[i] = formats[id] end
 	return list
 end
 local function known(format)
-	--: is(format, documents.Format)
+	--: is(format, documents.DocumentFormat)
 	--: returns(Optional(Known), String)
 	for id, one in pairs(KNOWN) do
 		local own = formats[id]
@@ -129,8 +129,8 @@ function M.reader(options)
 	--: is(options, Options)
 	--: returns(documents.DocumentReader)
 	local runner = runner_of(options)
-	return { formats = all_formats(function(one) return one.reads ~= nil end), read = function(original, told)
-		--: is(original, documents.Original)
+	return { supported_formats = all_formats(function(one) return one.reads ~= nil end), read_document = function(original, told)
+		--: is(original, documents.SerializedDocument)
 		--: is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
 		local own = known(original.format)
 		local from = own and own.reads
@@ -141,7 +141,7 @@ function M.reader(options)
 				local losses = {}
 				--: is(losses, List(results.DataLoss))
 				warnings(said, losses)
-				local document = { format = original.format, content = original.content, title = read.title, author_names = read.author_names, blocks = read.blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil, link_targets = nil }
+				local document = { format = original.format, content = original.content, title = read.title, author_names = read.author_names, blocks = read.blocks, create_changed_document = nil, suggest_changes = nil, read_embedded_image = nil, find_source_range = nil, link_targets = nil }
 				--: is(document, documents.Document)
 				done(results.success_with_data_losses(document, losses))
 			end)
@@ -151,10 +151,10 @@ end
 
 function M.writer(options)
 	--: is(options, Options)
-	--: returns(documents.Writer)
+	--: returns(documents.DocumentWriter)
 	local runner = runner_of(options)
-	return { formats = all_formats(function(one) return one.writes ~= nil and one.writes ~= "pdf" end), write = function(new, told)
-		--: is(new, documents.New)
+	return { supported_formats = all_formats(function(one) return one.writes ~= nil and one.writes ~= "pdf" end), write_document = function(new, told)
+		--: is(new, documents.NewDocument)
 		--: is(told, results.ResultCallback(results.WithDataLosses(String)))
 		local own = known(new.format)
 		local to = own and own.writes
@@ -253,11 +253,11 @@ end
 
 -- Without the citations, when they were asked to be written out.
 local function without_citations(blocks)
-	--: is(blocks, List(documents.Block))
+	--: is(blocks, List(documents.DocumentBlock))
 	--: returns()
-	for _, block in ipairs(documents.texts(blocks)) do
+	for _, block in ipairs(documents.list_text_blocks(blocks)) do
 		local marks = {}
-		--: is(marks, List(documents.Mark))
+		--: is(marks, List(documents.InlineMark))
 		for _, mark in ipairs(block.marks) do if mark.discriminator == "citation" then continue else marks[#marks + 1] = mark end end
 		block.marks = marks
 	end
@@ -271,7 +271,7 @@ function M.converter(options)
 	for _, format in ipairs(all_formats(function(one) return one.writes ~= nil and (one.writes ~= "pdf" or typst ~= nil) end)) do
 		local own = known(format)
 		local looks = {}
-		--: is(looks, List(documents.Format))
+		--: is(looks, List(documents.DocumentFormat))
 		for i, id in ipairs(own and own.looks or {}) do looks[i] = id == "template" and M.TEMPLATE or formats[id] or M.TEMPLATE end
 		targets[#targets + 1] = { format = format, looks = looks, has_contents = own ~= nil and own.has_contents, has_numbered_headings = own ~= nil and own.has_numbered_headings, has_written_out_citations = true, takes_pictures = true }
 	end
@@ -337,7 +337,7 @@ function M.converter(options)
 						--: returns()
 						local reader, again = options.reader, target and target.reads
 						local function compare(old, new)
-							--: is(old, List(documents.Block)); is(new, List(documents.Block))
+							--: is(old, List(documents.DocumentBlock)); is(new, List(documents.DocumentBlock))
 							--: returns()
 							for _, one in ipairs(comparing.find_data_losses(old, new)) do losses[#losses + 1] = one end
 							converted.is_checked = true
@@ -349,10 +349,10 @@ function M.converter(options)
 							if trouble.discriminator == "stopped" then return finish(trouble) end
 							finish(results.success_with_data_losses(converted, losses))
 						end
-						if reader and not citing and documents.format(reader.formats, order.original.format.name) and documents.format(reader.formats, converted.format.name) then
-							return steps.set_current_operation(reader.read(order.original, function(old)
+						if reader and not citing and documents.find_format_by_name(reader.supported_formats, order.original.format.name) and documents.find_format_by_name(reader.supported_formats, converted.format.name) then
+							return steps.set_current_operation(reader.read_document(order.original, function(old)
 								if old.discriminator ~= "done" then return give_up(old) end
-								steps.set_current_operation(reader.read({ content = converted.content, format = converted.format }, function(new)
+								steps.set_current_operation(reader.read_document({ content = converted.content, format = converted.format }, function(new)
 									if new.discriminator ~= "done" then return give_up(new) end
 									compare(old.value.value.blocks, new.value.value.blocks)
 								end))
@@ -367,10 +367,10 @@ function M.converter(options)
 						running.ask(runner, steps, pandoc.call(arguments), { has_side_effects = false, input = input }, without_text(finish), function(content, said)
 							warnings(citing and said or said_before .. said, losses)
 							if pdf_place then
-								for _, block in ipairs(documents.texts(before.blocks)) do
+								for _, block in ipairs(documents.list_text_blocks(before.blocks)) do
 									for _, mark in ipairs(block.marks) do
-										if mark.discriminator == "citation" then for _, one in ipairs(mark.cited) do losses[#losses + 1] = { lost_item_description = "that something is cited", identifying_content = one.key, reason = "no list of what is cited was handed over, so it's only a text" } end
-										elseif mark.discriminator == "insertion" or mark.discriminator == "deletion" then losses[#losses + 1] = { lost_item_description = "that something is only suggested", identifying_content = block.text:sub(mark.from_byte + 1, mark.to_byte), reason = "in the PDF it's as if it were accepted" }
+										if mark.discriminator == "citation" then for _, one in ipairs(mark.cited_sources) do losses[#losses + 1] = { lost_item_description = "that something is cited", identifying_content = one.key, reason = "no list of what is cited was handed over, so it's only a text" } end
+										elseif mark.discriminator == "insertion" or mark.discriminator == "deletion" then losses[#losses + 1] = { lost_item_description = "that something is only suggested", identifying_content = block.text:sub(mark.start_byte + 1, mark.end_byte), reason = "in the PDF it's as if it were accepted" }
 										elseif mark.discriminator == "comment" then losses[#losses + 1] = { lost_item_description = "a comment", identifying_content = mark.text, reason = "pandoc puts none into a PDF" }
 										else continue end
 									end

@@ -12,7 +12,7 @@ local results = require("results")
 
 local M = {}
 
---: local Block = documents.Block
+--: local Block = documents.DocumentBlock
 --: local TextBlock = documents.TextBlock
 --: DifferentPart = { discriminator = OneOf("same", "removed", "added"), text = String }
 --: Same = { discriminator = "same", before = TextBlock, after = TextBlock }
@@ -157,7 +157,7 @@ end
 function M.compare(before, after)
 	--: is(before, List(Block)); is(after, List(Block))
 	--: returns(List(Difference))
-	local a, b = documents.texts(before), documents.texts(after)
+	local a, b = documents.list_text_blocks(before), documents.list_text_blocks(after)
 	local function keys(list)
 		--: is(list, List(TextBlock))
 		--: returns(List(String))
@@ -206,22 +206,22 @@ end
 
 function M.new_texts(differences)
 	--: is(differences, List(Difference))
-	--: returns(List(documents.NewText))
+	--: returns(List(documents.ReplaceTextChange))
 	local all = {}
-	--: is(all, List(documents.NewText))
+	--: is(all, List(documents.ReplaceTextChange))
 	for _, one in ipairs(differences) do
 		if one.discriminator == "changed" then
 			local at, last = 0, nil
-			--: is(last, Optional(documents.NewText))
+			--: is(last, Optional(documents.ReplaceTextChange))
 			for _, part in ipairs(one.parts) do
 				if part.discriminator == "same" then at, last = at + #part.text, nil
 				elseif part.discriminator == "removed" then
-					local new = { discriminator = "new text", block = one.before, from_byte = at, to_byte = at + #part.text, text = "" }
-					--: is(new, documents.NewText)
+					local new = { discriminator = "replace text", block = one.before, start_byte = at, end_byte = at + #part.text, replacement_text = "" }
+					--: is(new, documents.ReplaceTextChange)
 					all[#all + 1], at = new, at + #part.text
 					last = all[#all]
-				elseif last then last.text = part.text
-				else all[#all + 1] = { discriminator = "new text", block = one.before, from_byte = at, to_byte = at, text = part.text } end
+				elseif last then last.replacement_text = part.text
+				else all[#all + 1] = { discriminator = "replace text", block = one.before, start_byte = at, end_byte = at, replacement_text = part.text } end
 			end
 		else continue end
 	end
@@ -245,50 +245,50 @@ local function counts_of(blocks)
 	local function text_of(block)
 		--: is(block, TextBlock)
 		--: returns()
-		for word in documents.accepted(block):gmatch("%S+") do add(words, word, word) end
+		for word in documents.get_text_with_suggestions_accepted(block):gmatch("%S+") do add(words, word, word) end
 		if block.discriminator == "heading" then add(own, "heading " .. block.level .. block.text, ("a heading of level %d"):format(block.level), block.text)
 		elseif block.discriminator == "code" then
 			add(own, "code " .. block.text:gsub("\n$", ""), "that something is code", block.text:sub(1, 60))
 			if block.language then add(own, "language " .. block.language, "that the code is in " .. block.language) end
 		else end
 		for _, mark in ipairs(block.marks) do
-			local under = block.text:sub(mark.from_byte + 1, mark.to_byte)
+			local under = block.text:sub(mark.start_byte + 1, mark.end_byte)
 			local short = under:sub(1, 60)
-			if mark.discriminator == "look" then for word in under:gmatch("%S+") do add(own, mark.text_style .. word, "that something is " .. mark.text_style, word) end
+			if mark.discriminator == "style" then for word in under:gmatch("%S+") do add(own, mark.text_style .. word, "that something is " .. mark.text_style, word) end
 			elseif mark.discriminator == "code" then add(own, "inline" .. under, "that something is code", short)
 			elseif mark.discriminator == "link" then
-				add(own, "link" .. mark.address, "a link", mark.address)
+				add(own, "link" .. mark.destination, "a link", mark.destination)
 				if mark.title then add(own, "title" .. mark.title, "the title of a link", mark.title) end
-			elseif mark.discriminator == "picture" then
+			elseif mark.discriminator == "image" then
 				add(own, "picture", "a picture")
 				if mark.html_width or mark.html_height then add(own, "picture size", "the size of a picture") end
 			elseif mark.discriminator == "formula" then add(own, "formula", "a formula")
-			elseif mark.discriminator == "note" then
+			elseif mark.discriminator == "footnote" then
 				add(own, "note", "a note")
 				if look then look(mark.blocks) end
-			elseif mark.discriminator == "citation" then for _, one in ipairs(mark.cited) do add(own, "cited" .. one.key, "that something is cited", one.key) end
+			elseif mark.discriminator == "citation" then for _, one in ipairs(mark.cited_sources) do add(own, "cited" .. one.key, "that something is cited", one.key) end
 			elseif mark.discriminator == "insertion" then add(own, "insertion" .. under, "that something is only suggested", short)
 			elseif mark.discriminator == "deletion" then add(own, "deletion" .. under, "that something is suggested to go", short)
 			elseif mark.discriminator == "comment" then add(own, "comment" .. mark.text, "a comment", mark.text)
 			elseif mark.discriminator == "tag" then add(own, "tag" .. mark.name, "that something is a tag", mark.name)
-			elseif mark.discriminator == "embedded" then add(own, "embedded" .. mark.address, "embedded content", mark.address)
+			elseif mark.discriminator == "embed" then add(own, "embedded" .. mark.destination, "embedded content", mark.destination)
 			else continue end
 		end
 	end
 	look = function(list)
 		for _, block in ipairs(list) do
-			local text = documents.text_block(block)
+			local text = documents.text_block_from_block(block)
 			if text then text_of(text)
 			else
-				local inner = documents.get_child_blocks(block)
+				local inner = documents.list_child_blocks(block)
 				if block.discriminator == "list" then
 					for _, item in ipairs(block.items) do
-						add(own, "item " .. tostring(block.is_numbered), block.is_numbered and "an item of a numbered list" or "an item of a list")
+						add(own, "item " .. tostring(block.is_ordered), block.is_ordered and "an item of a numbered list" or "an item of a list")
 						if item.is_checked ~= nil then add(own, "checked " .. tostring(item.is_checked), "whether an item is checked") end
 					end
 				elseif block.discriminator == "table" then for _, row in ipairs(block.rows) do for _ in ipairs(row) do add(own, "cell", "a cell of a table") end end
 				elseif block.discriminator == "quote" then add(own, "quote", "that something is a quote")
-				elseif block.discriminator == "line" then add(own, "line", "a line across")
+				elseif block.discriminator == "thematic break" then add(own, "line", "a line across")
 				else end
 				local go = look
 				if go then go(inner) end

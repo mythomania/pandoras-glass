@@ -15,7 +15,7 @@ local zips = require("files.formats.zip")
 
 local M = {}
 
---: local Block = documents.Block
+--: local Block = documents.DocumentBlock
 --: local Element = tags.Element
 --: local Reading = source.ParsedDocument
 -- Of a style: what it says itself. looks: true or false for each look that it says something of; is_named: a person can choose it, instead of being made by a program for how one text looks.
@@ -25,7 +25,7 @@ local M = {}
 -- What is read: content.xml, styles.xml and meta.xml; objects: content.xml of each object in it, by its folder
 --: Parts = { content = String, styles = Optional(String), about = Optional(String), objects = Map(String, String) }
 
-M.FORMAT = { name = "OpenDocument text (odt)", file_extension = "odt" } --: is(M.FORMAT, documents.Format)
+M.FORMAT = { name = "OpenDocument text (odt)", file_extension = "odt" } --: is(M.FORMAT, documents.DocumentFormat)
 
 -- What a cell or a row can be repeated: spreadsheets fill the rest of a sheet with it.
 local MOST_REPEATED = 200
@@ -151,7 +151,7 @@ local function read(parts)
 	local body = child(child(content, "body") or content, "text")
 	if not body then return nil, "it has no text content" end
 	local ids = {} --: is(ids, Map(String, Number))
-	reading.ids[1] = ids
+	reading.id_positions[1] = ids
 
 	-- Several paragraphs as one text, as for a comment or what was deleted.
 	local function plain_of(element)
@@ -184,24 +184,24 @@ local function read(parts)
 
 	-- Adds what a paragraph says. after: gets the blocks that are in a frame. Gives the first bookmark in it.
 	local function say(own, element, usual, after)
-		--: is(own, source.Builder); is(element, Element); is(usual, Set(String)); is(after, List(Block))
+		--: is(own, source.TextBuilder); is(element, Element); is(usual, Set(String)); is(after, List(Block))
 		--: returns(Optional(String))
 		local looks_now, is_after_space, name = source.create_style_tracker(own), true, nil --: is(is_after_space, Boolean); is(name, Optional(String))
 		local commented = {} --: is(commented, Map(String, { from_byte = Number, element = Element }))
-		for id in pairs(inserted) do inserted[id] = own.length() end
+		for id in pairs(inserted) do inserted[id] = own.get_byte_length() end
 		local function end_insertion(id, at)
 			--: is(id, String); is(at, Element)
 			--: returns()
 			local from_byte, change = inserted[id], changed[id]
-			if from_byte and change and own.length() > from_byte then
-				own.mark({ discriminator = "insertion", from_byte = from_byte, to_byte = own.length(), by = change.by, at_unix_seconds = change.at_unix_seconds }, at.start_byte, at.start_byte, at.end_byte, at.end_byte)
+			if from_byte and change and own.get_byte_length() > from_byte then
+				own.add_mark({ discriminator = "insertion", start_byte = from_byte, end_byte = own.get_byte_length(), author_name = change.by, suggested_at_unix_seconds = change.at_unix_seconds }, at.start_byte, at.start_byte, at.end_byte, at.end_byte)
 			end
 		end
 		local function picture_of(frame, looks)
 			--: is(frame, Element); is(looks, Set(String))
 			--: returns(Boolean)
 			local object, picture = child(frame, "object"), child(frame, "image")
-			local from_byte = own.length()
+			local from_byte = own.get_byte_length()
 			local folder = object and (attribute(object, "href") or ""):gsub("^%./", "") or ""
 			local formula = object and (parts.objects[folder] or child(object, "math") and text) or nil
 			local top = formula and (formula == text and object and child(object, "math") or root_of(formula, "math")) or nil
@@ -209,11 +209,11 @@ local function read(parts)
 			if top and formula then
 				local semantics = child(top, "semantics")
 				local shown = semantics and children(semantics, nil)[1] or top
-				own.add(tags.plain(formula, shown, false):gsub("%s+", " "), frame.start_byte, frame.end_byte, false, "formula")
-				own.mark({ discriminator = "formula", from_byte = from_byte, to_byte = own.length(), notation = "MathML", source = formula:sub(top.start_byte + 1, top.end_byte), is_display = false }, frame.start_byte, frame.end_byte, frame.end_byte, frame.end_byte)
+				own.add_text(tags.plain(formula, shown, false):gsub("%s+", " "), frame.start_byte, frame.end_byte, false, "formula")
+				own.add_mark({ discriminator = "formula", start_byte = from_byte, end_byte = own.get_byte_length(), notation = "MathML", source = formula:sub(top.start_byte + 1, top.end_byte), is_display = false }, frame.start_byte, frame.end_byte, frame.end_byte, frame.end_byte)
 			elseif picture then
-				own.add(said_in(frame, "desc") or said_in(frame, "title") or "", frame.start_byte, frame.end_byte, false, "picture")
-				own.mark({ discriminator = "picture", from_byte = from_byte, to_byte = own.length(), address = (attribute(picture, "href") or ""):gsub("^%./", ""), title = nil }, frame.start_byte, frame.end_byte, frame.end_byte, frame.end_byte)
+				own.add_text(said_in(frame, "desc") or said_in(frame, "title") or "", frame.start_byte, frame.end_byte, false, "picture")
+				own.add_mark({ discriminator = "image", start_byte = from_byte, end_byte = own.get_byte_length(), destination = (attribute(picture, "href") or ""):gsub("^%./", ""), title = nil }, frame.start_byte, frame.end_byte, frame.end_byte, frame.end_byte)
 			else return false end
 			is_after_space = false
 			return true
@@ -230,23 +230,23 @@ local function read(parts)
 						if collapsed == "" then return end
 						is_after_space = collapsed:sub(-1) == " "
 						looks_now(looks)
-						own.add(collapsed, from, to, false, "")
+						own.add_text(collapsed, from, to, false, "")
 					end)
 					continue
 				end
-				local one, from_byte = node, own.length() --: is(one, Element)
+				local one, from_byte = node, own.get_byte_length() --: is(one, Element)
 				local kind = one.name
 				local function put(said)
 					--: is(said, String)
 					--: returns()
 					looks_now(looks)
-					own.add(said, one.start_byte, one.end_byte, false, "")
+					own.add_text(said, one.start_byte, one.end_byte, false, "")
 					is_after_space = said == "\n"
 				end
 				local function mark(what)
-					--: is(what, documents.Mark)
+					--: is(what, documents.InlineMark)
 					--: returns()
-					own.mark(what, one.start_byte, one.inner_from, one.inner_to, one.end_byte)
+					own.add_mark(what, one.start_byte, one.inner_from, one.inner_to, one.end_byte)
 				end
 				if kind == "s" then put((" "):rep(math.min(number_of(one, "c") or 1, 1000)))
 				elseif kind == "tab" then put("\t")
@@ -268,7 +268,7 @@ local function read(parts)
 					inside(one, own_looks)
 				elseif kind == "a" then
 					inside(one, looks)
-					mark({ discriminator = "link", from_byte = from_byte, to_byte = own.length(), address = attribute(one, "href") or "", title = attribute(one, "title") })
+					mark({ discriminator = "link", start_byte = from_byte, end_byte = own.get_byte_length(), destination = attribute(one, "href") or "", title = attribute(one, "title") })
 				elseif kind == "bookmark" or kind == "bookmark-start" or kind == "reference-mark" or kind == "reference-mark-start" then
 					local own_name = attribute(one, "name")
 					name = name or own_name
@@ -276,17 +276,17 @@ local function read(parts)
 				elseif kind == "note" then
 					local noted, go, note = {}, blocks_in, child(one, "note-body") --: is(noted, List(Block))
 					if note and go then go(note, noted, nil, 0) end
-					own.mark({ discriminator = "note", from_byte = from_byte, to_byte = from_byte, blocks = noted }, one.start_byte, one.end_byte, one.end_byte, one.end_byte)
+					own.add_mark({ discriminator = "footnote", start_byte = from_byte, end_byte = from_byte, blocks = noted }, one.start_byte, one.end_byte, one.end_byte, one.end_byte)
 				elseif kind == "annotation" then
 					local id = attribute(one, "name")
 					if id then commented[id] = { from_byte = from_byte, element = one }
-					else mark({ discriminator = "comment", from_byte = from_byte, to_byte = from_byte, author_name = said_in(one, "creator"), text = plain_of(one) }) end
+					else mark({ discriminator = "comment", start_byte = from_byte, end_byte = from_byte, author_name = said_in(one, "creator"), text = plain_of(one) }) end
 				elseif kind == "annotation-end" then
 					local id = attribute(one, "name") or ""
 					local begun = commented[id]
 					if begun then
 						commented[id] = nil
-						own.mark({ discriminator = "comment", from_byte = begun.from_byte, to_byte = from_byte, author_name = said_in(begun.element, "creator"), text = plain_of(begun.element) }, begun.element.start_byte, begun.element.end_byte, one.start_byte, one.end_byte)
+						own.add_mark({ discriminator = "comment", start_byte = begun.from_byte, end_byte = from_byte, author_name = said_in(begun.element, "creator"), text = plain_of(begun.element) }, begun.element.start_byte, begun.element.end_byte, one.start_byte, one.end_byte)
 					end
 				elseif kind == "change-start" then inserted[attribute(one, "change-id") or ""] = from_byte
 				elseif kind == "change-end" then
@@ -298,11 +298,11 @@ local function read(parts)
 					local was = change and change.is_deletion and plain_of(change.element) or ""
 					if change and was ~= "" then
 						put(was)
-						mark({ discriminator = "deletion", from_byte = from_byte, to_byte = own.length(), by = change.by, at_unix_seconds = change.at_unix_seconds })
+						mark({ discriminator = "deletion", start_byte = from_byte, end_byte = own.get_byte_length(), author_name = change.by, suggested_at_unix_seconds = change.at_unix_seconds })
 					end
 				elseif kind == "bibliography-mark" then
 					inside(one, looks)
-					mark({ discriminator = "citation", from_byte = from_byte, to_byte = own.length(), cited = { { key = attribute(one, "identifier") or "", prefix = "", suffix = "" } } })
+					mark({ discriminator = "citation", start_byte = from_byte, end_byte = own.get_byte_length(), cited_sources = { { key = attribute(one, "identifier") or "", prefix = "", suffix = "" } } })
 				elseif kind == "frame" then
 					local go = blocks_in
 					if not picture_of(one, looks) and go then go(one, after, nil, 0) end
@@ -321,16 +321,16 @@ local function read(parts)
 			return all
 		end)()) do end_insertion(id, element) end
 		for _, begun in pairs(commented) do
-			own.mark({ discriminator = "comment", from_byte = begun.from_byte, to_byte = begun.from_byte, author_name = said_in(begun.element, "creator"), text = plain_of(begun.element) }, begun.element.start_byte, begun.element.start_byte, begun.element.end_byte, begun.element.end_byte)
+			own.add_mark({ discriminator = "comment", start_byte = begun.from_byte, end_byte = begun.from_byte, author_name = said_in(begun.element, "creator"), text = plain_of(begun.element) }, begun.element.start_byte, begun.element.start_byte, begun.element.end_byte, begun.element.end_byte)
 		end
-		own.trim(" ")
+		own.remove_last_character(" ")
 		return name
 	end
 
 	-- What a paragraph is, by its style and those above it.
 	--: Kind = { is_quote = Boolean, is_code = Boolean, is_title = Boolean, is_line = Boolean, level = Optional(Number), looks = Set(String) }
 	-- Code that goes on, with what gathers its text.
-	--: OpenCode = { open_block = documents.Code, gathered_text = source.Builder }
+	--: OpenCode = { open_block = documents.CodeBlock, gathered_text = source.TextBuilder }
 	local function kind_of(name)
 		--: is(name, Optional(String))
 		--: returns(Kind)
@@ -375,18 +375,18 @@ local function read(parts)
 		local function table_of(whole)
 			--: is(whole, Element)
 			--: returns(documents.TableBlock)
-			local rows = {} --: is(rows, List(List(documents.Cell)))
+			local rows = {} --: is(rows, List(List(documents.DocumentTableCell)))
 			local function rows_in(within, is_heading)
 				--: is(within, Element); is(is_heading, Boolean)
 				--: returns()
 				for _, row in ipairs(children(within, nil)) do
 					if row.name == "table-row" then
-						local cells = {} --: is(cells, List(documents.Cell))
+						local cells = {} --: is(cells, List(documents.DocumentTableCell))
 						for _, cell in ipairs(children(row, "table-cell")) do
 							for _ = 1, math.min(number_of(cell, "number-columns-repeated") or 1, MOST_REPEATED) do
 								local inner = {} --: is(inner, List(Block))
 								go(cell, inner, nil, 0)
-								cells[#cells + 1] = { blocks = inner, is_heading = is_heading, columns = number_of(cell, "number-columns-spanned") or 1, rows = number_of(cell, "number-rows-spanned") or 1 }
+								cells[#cells + 1] = { blocks = inner, is_header = is_heading, column_span = number_of(cell, "number-columns-spanned") or 1, row_span = number_of(cell, "number-rows-spanned") or 1 }
 							end
 						end
 						for _ = 1, math.min(number_of(row, "number-rows-repeated") or 1, MOST_REPEATED) do rows[#rows + 1] = cells end
@@ -407,13 +407,13 @@ local function read(parts)
 				return
 			end
 			local level = (lists[style or ""] or {})[depth + 1]
-			local made, key = { discriminator = "list", items = {}, is_numbered = level ~= nil and level.is_numbered, first_number = level and level.first or 1 }, (style or "") .. " " .. depth --: is(made, documents.ListBlock)
+			local made, key = { discriminator = "list", items = {}, is_ordered = level ~= nil and level.is_numbered, first_item_number = level and level.first or 1 }, (style or "") .. " " .. depth --: is(made, documents.ListBlock)
 			local goes_on = attribute(whole, "continue-numbering") == "true" or attribute(whole, "continue-list") ~= nil
-			if goes_on then made.first_number = made.first_number + (counted[key] or 0) end
+			if goes_on then made.first_item_number = made.first_item_number + (counted[key] or 0) end
 			for _, item in ipairs(children(whole, nil)) do
 				if item.name == "list-item" or item.name == "list-header" then
 					local inner = {} --: is(inner, List(Block))
-					if #made.items == 0 then made.first_number = number_of(item, "start-value") or made.first_number end
+					if #made.items == 0 then made.first_item_number = number_of(item, "start-value") or made.first_item_number end
 					go(item, inner, style, depth + 1)
 					made.items[#made.items + 1] = { blocks = inner, is_checked = nil }
 				end
@@ -427,25 +427,25 @@ local function read(parts)
 				local level = one.name == "h" and (number_of(one, "outline-level") or 1) or kind.is_title and 1 or kind.level
 				local open = code
 				if kind.is_code and not level and open then
-					open.gathered_text.add("\n", one.start_byte, one.start_byte, false, "")
+					open.gathered_text.add_text("\n", one.start_byte, one.start_byte, false, "")
 					say(open.gathered_text, one, {}, after)
-					open.open_block.text = open.gathered_text.text()
+					open.open_block.text = open.gathered_text.get_text()
 				else
 					code = nil
-					local own = source.texts(1, reading.marks)
+					local own = source.create_text_builder(1, reading.mark_places)
 					local name = say(own, one, level and {} or kind.looks, after)
-					local block = { discriminator = "paragraph", text = own.text(), marks = own.marks } --: is(block, documents.TextBlock)
+					local block = { discriminator = "paragraph", text = own.get_text(), marks = own.marks } --: is(block, documents.TextBlock)
 					if level then
-						block = { discriminator = "heading", text = own.text(), marks = own.marks, level = level, name = name }
+						block = { discriminator = "heading", text = own.get_text(), marks = own.marks, level = level, name = name }
 						-- As LibreOffice names them in links.
-						ids[own.text() .. "|outline"] = one.start_byte
+						ids[own.get_text() .. "|outline"] = one.start_byte
 					elseif kind.is_code then
-						local new = { discriminator = "code", text = own.text(), marks = own.marks, language = nil } --: is(new, documents.Code)
+						local new = { discriminator = "code", text = own.get_text(), marks = own.marks, language = nil } --: is(new, documents.CodeBlock)
 						block, code = new, { open_block = new, gathered_text = own }
 					end
-					reading.texts[block] = own.place("text", not one.is_single and one.inner_to or nil, "")
-					local is_empty = own.length() == 0 and #own.marks == 0
-					if is_empty and kind.is_line then out[#out + 1] = { discriminator = "line" }
+					reading.text_places[block] = own.create_text_place("text", not one.is_single and one.inner_to or nil, "")
+					local is_empty = own.get_byte_length() == 0 and #own.marks == 0
+					if is_empty and kind.is_line then out[#out + 1] = { discriminator = "thematic break" }
 					elseif is_empty and #after > 0 then -- It only holds what comes now.
 					elseif kind.is_quote and not level then
 						local known = quote and out[quote]
@@ -464,12 +464,12 @@ local function read(parts)
 				if one.name == "list" then list_of(one)
 				elseif one.name == "table" then out[#out + 1] = table_of(one)
 				elseif one.name == "frame" then
-					local own, after = source.texts(1, reading.marks), {} --: is(after, List(Block))
+					local own, after = source.create_text_builder(1, reading.mark_places), {} --: is(after, List(Block))
 					local holder = { discriminator = "element", name = "p", prefix = "", attributes = {}, nodes = { one }, start_byte = one.start_byte, inner_from = one.start_byte, inner_to = one.end_byte, end_byte = one.end_byte, is_single = false } --: is(holder, Element)
 					say(own, holder, {}, after)
 					if #own.marks > 0 then
-						local block = { discriminator = "paragraph", text = own.text(), marks = own.marks } --: is(block, documents.Paragraph)
-						reading.texts[block] = own.place("text", one.end_byte, "")
+						local block = { discriminator = "paragraph", text = own.get_text(), marks = own.marks } --: is(block, documents.ParagraphBlock)
+						reading.text_places[block] = own.create_text_place("text", one.end_byte, "")
 						out[#out + 1] = block
 					end
 					for _, each in ipairs(after) do out[#out + 1] = each end
@@ -501,8 +501,8 @@ end
 function M.reader(tools)
 	--: is(tools, zips.ZipFormatDependencies)
 	--: returns(documents.DocumentReader)
-	return { formats = { M.FORMAT }, read = function(original, told)
-		--: is(original, documents.Original)
+	return { supported_formats = { M.FORMAT }, read_document = function(original, told)
+		--: is(original, documents.SerializedDocument)
 		--: is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
 		local steps, none = results.create_operation_sequence(), {} --: is(none, List(results.DataLoss))
 		steps.set_current_operation(archives.open(tools, original.content, function(opened)
@@ -522,9 +522,9 @@ function M.reader(tools)
 				if not worked then return told(results.failed("it isn't a readable OpenDocument text: " .. read_or_why)) end
 				local got = read_or_why.reading
 				if not got then return told(results.failed("it isn't a readable OpenDocument text: " .. (read_or_why.why or ""))) end
-				local document = { format = M.FORMAT, content = original.content, title = got.title, author_names = got.author_names, blocks = got.blocks, change = nil, suggest = nil, read_picture = function(picture, heard)
-					return archive.read(percent.decode(picture.address), heard)
-				end, find_in_source = nil, link_targets = source.find_link_targets(got, place_of(got.ids[1] or {})) } --: is(document, documents.Document)
+				local document = { format = M.FORMAT, content = original.content, title = got.title, author_names = got.author_names, blocks = got.blocks, create_changed_document = nil, suggest_changes = nil, read_embedded_image = function(picture, heard)
+					return archive.read(percent.decode(picture.destination), heard)
+				end, find_source_range = nil, link_targets = source.find_link_targets(got, place_of(got.id_positions[1] or {})) } --: is(document, documents.Document)
 				told(results.success_with_data_losses(document, none))
 			end
 			local wanted = { "META-INF/manifest.xml", "content.xml", "styles.xml", "meta.xml" } --: is(wanted, List(String))
