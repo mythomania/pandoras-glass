@@ -339,4 +339,35 @@ return {
 		stop()
 		eq(table.concat(seen, " "), "1 disconnected connected 5")
 	end,
+	-- With a stand-in for win.dll, which can't run here.
+	windows_refuses_a_connection_with_an_address_filter = function()
+		local waiting, connects = {}, 0
+		local turns = { wake = function(callback, at_ms) waiting[callback] = at_ms end, watch = function() return function() end end }
+		local network = require("windows.network")({ c = { win_connect = function()
+				connects = connects + 1
+				return nil, 1
+			end, win_message = function() return 0 end }, memory = support.memory, turns = turns, now_ms = function() return 0 end, now_unix_seconds = function() return 0 end, certificates = function() return nil end, log = error })
+		local function run_waiting()
+			local callbacks = waiting
+			waiting = {}
+			for callback in pairs(callbacks) do callback() end
+		end
+		local function always() return true end
+		local stream, error_message, call_count = nil, nil, 0
+		local connector = network.create_tcp_connector("example.org", 80, always)
+		connector.open(function(...)
+			stream, error_message = ...
+			call_count = call_count + 1
+		end)
+		eq(call_count, 0, "it calls back only after open has returned")
+		run_waiting()
+		eq(call_count, 1) eq(stream, nil) assert(error_message:find("local network", 1, true), error_message)
+		connector.open(function() error("called after it was stopped") end)()
+		run_waiting()
+		eq(connects, 0)
+		-- Without a filter it connects as before.
+		network.create_tcp_connector("example.org", 80).open(function() end)
+		run_waiting()
+		eq(connects, 1)
+	end,
 }

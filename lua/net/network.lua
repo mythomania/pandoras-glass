@@ -1,7 +1,7 @@
 -- Access to everything outside of this computer, implemented by linux.network and windows.network.
 --
 -- create_tcp_connector(host, port, is_allowed): is_allowed(address): Whether to connect to an address that the host name resolved to. Nil
--- allows all. TODO: windows.network ignores it, because Windows resolves the name itself (win_connect).
+-- allows all. windows.network can't check addresses yet, so it refuses every connection that comes with this function.
 -- create_tls_connector: The same inside TLS. Returns nil and an error message if the app was started without TLS or the system has no
 -- trusted root certificates.
 -- load_trust_store: Returns the trusted root certificates, or nil and an error message for the same reasons.

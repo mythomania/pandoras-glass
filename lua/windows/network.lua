@@ -21,6 +21,7 @@ local win = require("c.win")
 
 -- When it's given up (ms), and what is kept of what a program writes to its standard error (bytes).
 local GIVE_UP_MS, LEAVE_MS, LOOK_MS, MOST_SAID = 30000, 2000, 10, 4096
+local ADDRESS_FILTER_UNSUPPORTED_MESSAGE = "on Windows, the app can't check yet whether this leads into the local network, so it doesn't connect"
 
 --: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), certificates = Function({}, { Optional(String) }), random_bytes = Function({ Number }, { String }), decoder = Function({}, { net_http.ContentDecoder }), tls = Optional(c_tls.Library), log = Function({ String }, {}) }
 --: local Tools = networks.NetworkClientDependencies
@@ -74,10 +75,21 @@ return function(opts)
 			finish("it was stopped")
 		end
 	end
-	local function to(host, port)
-		--: is(host, String); is(port, Number)
+	-- Connections with an address filter are refused. win_connect resolves the name and connects on a thread of its own, so the addresses never
+	-- get here, and a lookup before it could give other addresses than its own.
+	-- TODO: Give win.dll a function that resolves a name and one that connects to an address, and filter between them as linux.tcp_client does.
+	local function to(host, port, is_allowed)
+		--: is(host, String); is(port, Number); is(is_allowed, Optional(Function({ String }, { Boolean })))
 		--: returns(streams.Connector)
 		assert(port > 0 and port <= 65535 and port % 1 == 0, "a port is a whole number up to 65535")
+		if is_allowed then
+			return { name = host .. ":" .. port, open = function(done)
+				--: is(done, streams.StreamCallback)
+				local function refuse() done(nil, ADDRESS_FILTER_UNSUPPORTED_MESSAGE) end
+				turns.wake(refuse, opts.now_ms())
+				return function() turns.wake(refuse, nil) end
+			end }
+		end
 		return { name = host .. ":" .. port, open = function(done) return open(host, port, done) end }
 	end
 
@@ -192,11 +204,11 @@ return function(opts)
 	end
 	--: extends(Listener, web.Listener)
 
-	local network = { create_tcp_connector = to, load_trust_store = trust, dependencies = tools, create_program_connector = program, create_tls_connector = function(host, port)
-		--: is(host, String); is(port, Number)
+	local network = { create_tcp_connector = to, load_trust_store = trust, dependencies = tools, create_program_connector = program, create_tls_connector = function(host, port, is_allowed)
+		--: is(host, String); is(port, Number); is(is_allowed, Optional(Function({ String }, { Boolean })))
 		local own, why = trust()
 		if not own then return nil, why end
-		return tls.create_tls_connector(tools, own, to(host, port), host), nil
+		return tls.create_tls_connector(tools, own, to(host, port, is_allowed), host), nil
 	end } --: is(network, networks.Network)
 	return network, listen
 end
