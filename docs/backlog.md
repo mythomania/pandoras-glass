@@ -439,8 +439,6 @@ might as well think carefully about it".
   "open containing folder", "where is this"); a click on any part of a path, wherever one is shown; Ctrl+click or a right click on the name at the window. Each
   opens that folder with what one came from selected. Open: the name at the window shows no path, so there is no part of it to click yet; and Ctrl+click elsewhere
   opens a new tab.
-- **Width and height of images in formatted documents:** `<img width="128">` in Markdown and HTML is shown at the picture's own size, as the mark for a picture
-  (`lua/documents/html.lua`) only has its address and title. The layout can do both. To check as well: what is shown in place of a picture that is missing.
 - **Where a window opens that a command opened** (`bin/pdog PATH`): "why doesnt it open on the workspace the cursor is on/under the cursor". Hyprland places it, probably by
   the `HL_INITIAL_WORKSPACE_TOKEN` that the command inherited. The assistant's proposal, not answered yet: what is newly opened appears at the cursor where the desktop
   allows it, and restored windows go back to their places.

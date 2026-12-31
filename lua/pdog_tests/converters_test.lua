@@ -29,4 +29,19 @@ return neighbors.each(support, WRITERS, { a_new_document_says_the_same = functio
 	for line in (named(comparing.find_data_losses(before.blocks, after.blocks)) .. "\n"):gmatch("([^\n]+)\n") do lost[#lost + 1] = line end
 	for _, line in ipairs(lost) do assert(named(written.data_losses):find(line:match("^(.*) %("), 1, true), "lost, and not said: " .. line .. "\nsaid: " .. named(written.data_losses)) end
 	eq(after.title, "Made up", "title")
+end, pictures_keep_their_size_and_alternative_text = function(world, own, eq)
+	local source = "| <img src=\"a.png\" width=\"128\" height='50%' alt=\"It's a cat | dog\"> | ![b](b.png) |\n|---|---|\n\nText <img src=c.png height=9 alt=cat title=\"alt=5\"> more\n"
+	local function pictures(content, format)
+		local all = {}
+		for _, block in ipairs(documents.texts(read(world, our_reader(world), { content = content, format = format }).value.blocks)) do for _, mark in ipairs(block.marks) do
+			all[#all + 1] = table.concat({ mark.discriminator, mark.address, block.text:sub(mark.from_byte + 1, mark.to_byte), mark.title or "-", mark.html_width or "-", mark.html_height or "-" }, ", ")
+		end end
+		return table.concat(all, "\n")
+	end
+	local expected = "picture, a.png, It's a cat | dog, -, 128, 50%\npicture, b.png, b, -, -, -\npicture, c.png, cat, alt=5, -, 9"
+	eq(pictures(source, formats.markdown), expected, "read")
+	local before = read(world, our_reader(world), { content = source, format = formats.markdown }).value
+	local written = world.value(function(told) return own.writer.write({ format = own.format, title = nil, blocks = before.blocks }, told) end)
+	eq(#written.data_losses, 0, "losses")
+	eq(pictures(written.value, own.format), expected, "written and read again")
 end })

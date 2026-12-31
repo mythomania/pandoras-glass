@@ -110,7 +110,10 @@ local function text_in(list)
 			local target = items(own[3])
 			local address, title = text_of(target[1]) or "", text_of(target[2]) or ""
 			if kind == "Link" then marks[#marks + 1] = { discriminator = "link", from_byte = from_byte, to_byte = length, address = address, title = title ~= "" and title or nil }
-			else marks[#marks + 1] = { discriminator = "picture", from_byte = from_byte, to_byte = length, address = address, title = title ~= "" and title or nil } end
+			else
+				local values = attributes_of(own[1]).values
+				marks[#marks + 1] = { discriminator = "picture", from_byte = from_byte, to_byte = length, address = address, title = title ~= "" and title or nil, html_width = values.width, html_height = values.height }
+			end
 		elseif kind == "Note" then
 			local inner = blocks_of and blocks_of(own) or {}
 			marks[#marks + 1] = { discriminator = "note", from_byte = from_byte, to_byte = from_byte, blocks = inner }
@@ -369,7 +372,14 @@ function M.write(blocks, title, lose)
 			elseif mark.discriminator == "look" then return around(TAGS[mark.text_style] or "Emph")
 			elseif mark.discriminator == "code" then return { opening = "", closing = "", instead = node("Code", "[" .. attributes("") .. "," .. json.serialize_text(under) .. "]") }
 			elseif mark.discriminator == "link" or mark.discriminator == "picture" then
-				local own = around(mark.discriminator == "link" and "Link" or "Image", attributes(""))
+				local size = {}
+				--: is(size, List(List(String)))
+				if mark.discriminator == "picture" then
+					local width, height = mark.html_width, mark.html_height
+					if width then size[1] = { "width", width } end
+					if height then size[#size + 1] = { "height", height } end
+				else end
+				local own = around(mark.discriminator == "link" and "Link" or "Image", attributes("", nil, size))
 				return { opening = own.opening, closing = "],[" .. json.serialize_text(mark.address) .. "," .. json.serialize_text(mark.title or "") .. "]]}" .. NEXT, instead = nil }
 			elseif mark.discriminator == "formula" then
 				if mark.notation ~= "TeX" then

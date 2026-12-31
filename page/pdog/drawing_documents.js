@@ -198,8 +198,8 @@ export default function drawing_documents({ documents, color, language_of, pictu
 					if (!found) return;
 					revoke = () => URL.revokeObjectURL(found.address);
 					if (is_over) return revoke();
-					// A width in the document has precedence over that of the file.
-					if (!image.hasAttribute("width")) image.width = found.width;
+					// A size in the document has precedence over that of the file. With only a height in pixels, the browser derives the width.
+					if (!image.hasAttribute("width") && !/^\s*\+?\d+(\.\d*)?(?![\d.%])/.test(image.getAttribute("height") ?? "")) image.width = found.width;
 					image.src = found.address;
 				});
 			});

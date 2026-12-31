@@ -259,7 +259,9 @@ local function counts_of(blocks)
 			elseif mark.discriminator == "link" then
 				add(own, "link" .. mark.address, "a link", mark.address)
 				if mark.title then add(own, "title" .. mark.title, "the title of a link", mark.title) end
-			elseif mark.discriminator == "picture" then add(own, "picture", "a picture")
+			elseif mark.discriminator == "picture" then
+				add(own, "picture", "a picture")
+				if mark.html_width or mark.html_height then add(own, "picture size", "the size of a picture") end
 			elseif mark.discriminator == "formula" then add(own, "formula", "a formula")
 			elseif mark.discriminator == "note" then
 				add(own, "note", "a note")

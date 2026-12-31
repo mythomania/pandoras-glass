@@ -5,7 +5,7 @@ local call_observer = require("call_observer")
 
 --: Place = OneOf("Cited.key", "Cited.prefix", "Cited.suffix", "Code.text", "Comment.author_name", "Comment.text", "Deletion.by", "Document.author_names", "Document.content", "Document.read_picture", "Document.title", "Embedded.address", "Formula.source", "Group.group_role", "Heading.text", "Insertion.by", "Link.address", "Link.title", "New.title", "NewText.text", "Original.content", "Paragraph.text", "Picture.address", "Picture.title", "Substituted.placeholder", "Tag.name", "Unknown.description", "UnknownMark.description", "Writer.write")
 --: Link = { discriminator = "link", from_byte = Number, to_byte = Number, address = call_observer.ObservedContent, title = Optional(call_observer.ObservedContent) }
---: Picture = { discriminator = "picture", from_byte = Number, to_byte = Number, address = call_observer.ObservedContent, title = Optional(call_observer.ObservedContent) }
+--: Picture = { discriminator = "picture", from_byte = Number, to_byte = Number, address = call_observer.ObservedContent, title = Optional(call_observer.ObservedContent), html_width = Optional(String), html_height = Optional(String) }
 --: Formula = { discriminator = "formula", from_byte = Number, to_byte = Number, notation = document.Notation, source = call_observer.ObservedContent, is_display = Boolean }
 --: Note = { discriminator = "note", from_byte = Number, to_byte = Number, blocks = List(Block) }
 --: Cited = { key = call_observer.ObservedContent, prefix = call_observer.ObservedContent, suffix = call_observer.ObservedContent }
@@ -147,7 +147,7 @@ function kinds.Picture(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Picture)
 		--: returns(Picture)
-		local own = { discriminator = "picture", from_byte = value.from_byte, to_byte = value.to_byte, address = call_observer.create_content_wrapper(keeps(watcher, "Picture.address")).create_observed_value(value.address), title = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Picture.title"))).create_observed_value(value.title) } --: is(own, Picture)
+		local own = { discriminator = "picture", from_byte = value.from_byte, to_byte = value.to_byte, address = call_observer.create_content_wrapper(keeps(watcher, "Picture.address")).create_observed_value(value.address), title = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Picture.title"))).create_observed_value(value.title), html_width = value.html_width, html_height = value.html_height } --: is(own, Picture)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -155,7 +155,7 @@ end
 function texts.Picture(value)
 	--: is(value, Picture)
 	--: returns(String)
-	return call_observer.format_record("Picture", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("address", call_observer.text_from_content(value.address)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.text_from_content)(value.title)))
+	return call_observer.format_record("Picture", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("address", call_observer.text_from_content(value.address)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.text_from_content)(value.title)) .. call_observer.format_field("html_width", call_observer.create_optional_formatter(call_observer.quote_text)(value.html_width)) .. call_observer.format_field("html_height", call_observer.create_optional_formatter(call_observer.quote_text)(value.html_height)))
 end
 
 function kinds.Formula(watcher)

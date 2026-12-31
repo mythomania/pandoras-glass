@@ -1402,6 +1402,12 @@ local function simply(mark, under, lose)
 		local gap = (under:find("^`") or under:find("`$") or under:find("^ .* $")) and " " or ""
 		return { opening = signs .. gap, closing = gap .. signs, instead = under }
 	elseif mark.discriminator == "link" then return { opening = "[", closing = "](" .. address_written(mark.address) .. titled(mark.title) .. ")", instead = nil }
+	elseif mark.discriminator == "picture" and (mark.html_width or mark.html_height) then
+		-- Markdown has no syntax for a size, so this is HTML. In the attributes, "|" would end the cell of a table, and an empty line the paragraph.
+		local written = html.serialize_mark(mark, under, lose)
+		if not written then return nil end
+		local tag = (written.opening .. (written.instead or "") .. written.closing):gsub("[|\n]", { ["|"] = "&#124;", ["\n"] = "&#10;" })
+		return { opening = "", closing = "", instead = tag }
 	elseif mark.discriminator == "picture" then return { opening = "![", closing = "](" .. address_written(mark.address) .. titled(mark.title) .. ")", instead = escaped(under) }
 	elseif mark.discriminator == "formula" then
 		if mark.notation == "TeX" then

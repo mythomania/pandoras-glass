@@ -170,9 +170,9 @@ function M.collect(reading, part, text, is_xhtml)
 			own.add("\n", node.start_byte, node.end_byte, false, "text")
 			flow.is_after_space = true
 		elseif name == "img" then
-			local from, to = text:sub(node.start_byte + 1, node.end_byte):match("%s[aA][lL][tT]%s*=%s*[\"']()[^\"']*()")
-			if from and to then say(flow, node.start_byte + from - 1, node.start_byte + to - 1, "attribute") end
-			own.mark({ discriminator = "picture", from_byte = from_byte, to_byte = own.length(), address = attributes.src or "", title = attributes.title }, node.start_byte, node.end_byte, node.end_byte, node.end_byte)
+			local from, to = tags.find_attribute_value(text, node, "alt", true)
+			if from and to then say(flow, from, to, "attribute") end
+			own.mark({ discriminator = "picture", from_byte = from_byte, to_byte = own.length(), address = attributes.src or "", title = attributes.title, html_width = attributes.width, html_height = attributes.height }, node.start_byte, node.end_byte, node.end_byte, node.end_byte)
 			flow.is_after_space = false
 		elseif STRANGE[name] then own.mark({ discriminator = "unknown", from_byte = from_byte, to_byte = from_byte, description = name }, node.start_byte, node.end_byte, node.end_byte, node.end_byte)
 		elseif name == "math" then
@@ -415,6 +415,13 @@ local function titled(title)
 	return title and ' title="' .. tags.escaped(title) .. '"' or ""
 end
 
+local function size_attributes(mark)
+	--: is(mark, documents.Picture)
+	--: returns(String)
+	local width, height = mark.html_width, mark.html_height
+	return (width and ' width="' .. tags.escaped(width) .. '"' or "") .. (height and ' height="' .. tags.escaped(height) .. '"' or "")
+end
+
 -- What stands around a text for a mark, but not for notes. nil: HTML has nothing for that.
 function M.serialize_mark(mark, under, lose)
 	--: is(mark, Mark); is(under, String); is(lose, DataLossCallback)
@@ -427,7 +434,7 @@ function M.serialize_mark(mark, under, lose)
 	if mark.discriminator == "look" then return both(TAGS[mark.text_style] or "span")
 	elseif mark.discriminator == "code" then return both("code")
 	elseif mark.discriminator == "link" then return both("a", ' href="' .. tags.escaped(mark.address) .. '"' .. titled(mark.title))
-	elseif mark.discriminator == "picture" then return { opening = '<img src="' .. tags.escaped(mark.address) .. '" alt="', closing = '"' .. titled(mark.title) .. "/>", instead = tags.escaped(under) }
+	elseif mark.discriminator == "picture" then return { opening = '<img src="' .. tags.escaped(mark.address) .. '" alt="', closing = '"' .. titled(mark.title) .. size_attributes(mark) .. "/>", instead = tags.escaped(under) }
 	elseif mark.discriminator == "formula" then
 		if mark.notation == "MathML" then return { opening = "", closing = "", instead = mark.source } end
 		if mark.notation == "Office" then

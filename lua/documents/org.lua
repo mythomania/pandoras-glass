@@ -456,6 +456,7 @@ local function around(mark, under, before, behind, lose)
 		return { opening = "[[" .. address .. "][", closing = "]]", instead = nil }
 	elseif mark.discriminator == "picture" then
 		if under ~= "" and under ~= mark.address then lose("what a picture is called", "Org has nothing for that", under) end
+		if mark.html_width or mark.html_height then lose("the size of a picture", "it isn't written here in Org yet", mark.address) end
 		return { opening = "[[" .. ((mark.address:find("^[%w+]+:") or mark.address:find("^%.*/")) and "" or "file:") .. mark.address .. "]]", closing = "", instead = "" }
 	elseif mark.discriminator == "formula" then
 		if mark.notation ~= "TeX" then lose("a formula", "Org has only those of TeX", mark.source) end

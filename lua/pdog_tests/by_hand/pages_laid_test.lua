@@ -56,7 +56,7 @@ local function laid_out(source, width, all, own_fonts)
 	local layer = laid.new(boxed, { fonts = own_fonts, is_old = page.quirks ~= "no", is_quirky = page.quirks == "quirks", picture = function(element)
 		local w, h = (element.attributes.src or ""):match("width='(%d+)' height='(%d+)'")
 		return w and { tonumber(w), tonumber(h) } or nil
-	end, formula = formula })
+	end, is_picture_missing = function() return false end, formula = formula })
 	local flow = layer.flow(width, 600)
 	return page, layer.whole(flow, width), marks, styling, formula
 end

@@ -138,9 +138,11 @@ function M.page(document, options)
 				tree.append_child(link, tree.text((text ~= "" and text .. " · " or "") .. other.label))
 				return link, true
 			end
-			local own = { src = mark.address, alt = text }
+			local own, width, height = { src = mark.address, alt = text }, mark.html_width, mark.html_height
 			--: is(own, Map(String, String))
 			if title then own.title = title end
+			if width then own.width = width end
+			if height then own.height = height end
 			return new("img", own), true
 		elseif mark.discriminator == "formula" then
 			local source = mark.source

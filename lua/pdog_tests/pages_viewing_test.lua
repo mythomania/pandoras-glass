@@ -244,6 +244,28 @@ function CHECKS.as_a_web_page(world, source, eq)
 	eq(text:find("Winter storage</h1>", 1, true) ~= nil, true, "the text is there")
 end
 
+-- A picture has the size that the page says. If it can't be loaded, its alternative text is shown in full, whatever that size is.
+function CHECKS.sized_pictures(world, source, eq)
+	local text = 'a <img src="b.png" width="16" height="8" alt="Bulbs in sand"> c'
+	local green_pixels = support.memory.UInt32s(64 * 64)
+	for i = 0, 64 * 64 - 1 do green_pixels:set(i, 0xFF00FF00) end
+	local function pixels_with(load)
+		return pixels(shown(world, KINDS[source.discriminator](world, text), { load = load, picture = function(_, told)
+			told({ discriminator = "done", value = { pixels = green_pixels, width = 64, height = 64 } })
+			return { cancel = function() end }
+		end }))
+	end
+	local function answer(result) return function(_, told)
+		told(result)
+		return { cancel = function() end }
+	end end
+	local green = 0
+	for _, pixel in ipairs(pixels_with(answer({ discriminator = "done", value = "bytes" }))) do if pixel == 0xFF00FF00 then green = green + 1 end end
+	eq(green, 16 * 8, "its size")
+	local missing, as_text = pixels_with(answer({ discriminator = "failed", error_message = "no" })), pixels(shown(world, KINDS[source.discriminator](world, "a Bulbs in sand c"), {}))
+	eq(differing(missing, as_text), 0, "like text")
+end
+
 -- A web engine instead: ours until it is there, and again when it's gone.
 function CHECKS.with_an_engine(world, source, eq)
 	local opened, hearing, done, points, closed = nil, nil, nil, {}, 0

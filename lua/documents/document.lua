@@ -57,7 +57,8 @@ local M = {}
 --: Look = { discriminator = "look", from_byte = Number, to_byte = Number, text_style = LookOf }
 --: InlineCode = { discriminator = "code", from_byte = Number, to_byte = Number }
 --: Link = { discriminator = "link", from_byte = Number, to_byte = Number, address = results.Content(String), title = Optional(results.Content(String)) }
---: Picture = { discriminator = "picture", from_byte = Number, to_byte = Number, address = results.Content(String), title = Optional(results.Content(String)) }
+-- html_width, html_height: The size at which the document wants the picture to be shown, as in the attributes of HTML: "128" for CSS pixels or "50%". nil if it has none.
+--: Picture = { discriminator = "picture", from_byte = Number, to_byte = Number, address = results.Content(String), title = Optional(results.Content(String)), html_width = Optional(String), html_height = Optional(String) }
 --: Formula = { discriminator = "formula", from_byte = Number, to_byte = Number, notation = Notation, source = results.Content(String), is_display = Boolean }
 --: Note = { discriminator = "note", from_byte = Number, to_byte = Number, blocks = List(Block) }
 --: Cited = { key = results.Content(String), prefix = results.Content(String), suffix = results.Content(String) }

@@ -100,34 +100,50 @@ local function said(text, is_html)
 end
 
 -- The name, the attributes and where it goes on, of a tag that begins at `at` (counted from 1).
-local function tag(text, at, is_html)
-	--: is(text, String); is(at, Number); is(is_html, Boolean)
+-- value_start_byte, value_end_byte: Where the source has the value of the attribute `located_name`, without its quotation marks. nil if the tag doesn't have it.
+local function tag(text, at, is_html, located_name)
+	--: is(text, String); is(at, Number); is(is_html, Boolean); is(located_name, Optional(String))
 	local name, after = text:match("^<([%a_:][^%s/>]*)()", at)
 	if not name or not after then return nil end
-	local attributes = {}
-	--: is(attributes, Map(String, String))
+	local attributes, value_start_byte, value_end_byte = {}, nil, nil
+	--: is(attributes, Map(String, String)); is(value_start_byte, Optional(Number)); is(value_end_byte, Optional(Number))
 	while true do
 		after = text:match("^[%s/]*()", after) or after
 		if text:sub(after, after) == ">" then break end
 		local key, stop = text:match("^([^%s=/>]+)%s*()", after)
 		if not key or not stop then return nil end
 		if is_html then key = key:lower() end
-		local value = ""
+		local value, value_position = "", stop
 		if text:sub(stop, stop) == "=" then
 			local quote, begins = text:match("^=%s*([\"'])()", stop)
 			if quote and begins then
 				local ends = text:find(quote, begins, true)
 				if not ends then return nil end
-				value, stop = text:sub(begins, ends - 1), ends + 1
+				value, value_position, stop = text:sub(begins, ends - 1), begins, ends + 1
 			else
 				local bare, ends = text:match("^=%s*([^%s>]*)()", stop)
 				value, stop = bare or "", ends or stop + 1
+				value_position = stop - #value
 			end
 		end
-		if attributes[key] == nil then attributes[key] = said(value, is_html) end
+		if attributes[key] == nil then
+			attributes[key] = said(value, is_html)
+			if key == located_name then value_start_byte, value_end_byte = value_position - 1, value_position - 1 + #value end
+		end
 		after = stop
 	end
-	return { name = name, attributes = attributes, after = after + 1, is_single = text:sub(after - 1, after - 1) == "/" }
+	return { name = name, attributes = attributes, after = after + 1, is_single = text:sub(after - 1, after - 1) == "/", value_start_byte = value_start_byte, value_end_byte = value_end_byte }
+end
+
+-- Returns the first byte of an attribute's value in the source and the one after its last, or nil if the element doesn't have the attribute. name: with its prefix, and in lower case for HTML.
+function M.find_attribute_value(text, element, name, is_html)
+	--: is(text, String); is(element, Element); is(name, String); is(is_html, Boolean)
+	--: returns(Number, Number)
+	--: returns(Nil, Nil)
+	local start_tag = tag(text, element.start_byte + 1, is_html, name)
+	local start_byte, end_byte = start_tag and start_tag.value_start_byte, start_tag and start_tag.value_end_byte
+	if not start_byte or not end_byte then return nil, nil end
+	return start_byte, end_byte
 end
 
 local function new_element(name, prefix, attributes, from, inner_from)
