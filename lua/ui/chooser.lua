@@ -231,7 +231,7 @@ local function segments(own, group, o)
 	for i, choice in ipairs(group.choices) do
 		local id, hint = choice.id, choice.shortcut_text
 		local is = hinted(behaviors.create_button_control({ name = choice.label, press = function() own.select_choice(id) end }), hint and choice.label .. " · " .. hint or choice.label)
-		is.role, is.checked_state = "radio", tostring(choice.is_checked)
+		is.role, is.checked_state = "radio", choice.is_checked and "true" or "false"
 		parts[i] = { discriminator = "group", key = id, control = is, layout_manager = ONE, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_segment_background, draw_arguments = { choice.is_checked and 1 or 0, colors.corner_radius_px, colors.active_background_color, colors.active_border_color or colors.text_color, colors.active_background_color, colors.text_color } },
 			create_icon_or_space(choice.icon_name or "", colors.text_color, colors.text_halo) } }
 	end
@@ -287,7 +287,7 @@ local function row_of(own, group, choice, o)
 		if group.discriminator == "do" then o.toggle_panel() end
 	end }) --: is(is, controls.ControlProperties)
 	is.cursor_shape = "pointer"
-	if group.discriminator ~= "do" then is.role, is.checked_state = group.discriminator == "one" and "radio" or "checkbox", tostring(choice.is_checked) end
+	if group.discriminator ~= "do" then is.role, is.checked_state = group.discriminator == "one" and "radio" or "checkbox", choice.is_checked and "true" or "false" end
 	if group.discriminator == "any" then is.set_checked = function() own.select_choice(choice.id) end end
 	local ink, halo = colors.text_color, colors.text_halo
 	if choice.is_destructive then ink, halo = colors.destructive_text_color, colors.destructive_text_halo end

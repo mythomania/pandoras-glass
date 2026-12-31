@@ -6,6 +6,8 @@ local data_exchange = require("window.data_exchange")
 
 local M = {}
 
+-- "mixed": it stands for several values that differ.
+--: CheckedState = OneOf("true", "false", "mixed")
 -- The phases of a gesture that changes several controls (set_stroke_phase in ui.persistent_state).
 --: StrokePhase = OneOf("started", "finished", "canceled")
 
@@ -116,7 +118,7 @@ local M = {}
 --:   should_capture_key = Optional(Function({ Key }, { Boolean })), cursor_shape = Optional(String),
 --:   find_cursor_shape_at = Optional(Function({ Number, Number }, { Optional(String) })), zoom_at = Optional(Function({ Number, Number, Number }, {})),
 --:   is_horizontal = Optional(Boolean), role = String, name = Optional(String), tree_position = Optional(TreePosition), table_cells = Optional(TableCells),
---:   value_text = Optional(String), is_selected = Optional(Boolean), checked_state = Optional(String), is_disabled = Optional(Boolean),
+--:   value_text = Optional(String), is_selected = Optional(Boolean), checked_state = Optional(CheckedState), is_disabled = Optional(Boolean),
 --:   item_selection = Optional(ItemSelection), column_names = Optional(List(String)), is_expanded = Optional(Boolean), popup_role = Optional(String),
 --:   is_modal = Optional(Boolean), active_item_key = Optional(String), scroll_request_id = Optional(Number), is_focusable = Optional(Boolean),
 --:   is_focus_requested = Optional(Boolean), should_reveal_active_item = Optional(Boolean), should_preserve_focus = Optional(Boolean),

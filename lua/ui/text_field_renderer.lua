@@ -129,7 +129,7 @@ end
 
 -- on_editing_ended(how): called once, with "enter" (only for a single-line field), "escape", or "left" when the field loses the focus. nil:
 -- the elements around the field receive these keys.
---: TextFieldControlOptions = { accessible_name = String, text_field = text_fields.Field, on_editing_ended = Optional(Function({ String }, {})) }
+--: TextFieldControlOptions = { accessible_name = String, text_field = text_fields.Field, on_editing_ended = Optional(Function({ text_fields.EditingEndReason }, {})) }
 
 local function type_text_from_key(edited_text, event)
 	--: is(edited_text, text_edit.Text)
@@ -165,7 +165,7 @@ function M.create_text_field_control(options)
 	local ed, on, over = M.get_editor(of), of.edited_text, false
 	of:get_edit_revision()
 	local function finish(how)
-		--: is(how, String)
+		--: is(how, text_fields.EditingEndReason)
 		--: returns()
 		if done and not over then
 			over = true

@@ -198,7 +198,7 @@ end
 -- Returns "true", "false", or "mixed" for a text for which only some entries are selected.
 function EditReview:get_checked_state(row_key)
 	--: is(row_key, String)
-	--: returns(String)
+	--: returns(controls.CheckedState)
 	self.changes:read("chosen")
 	local all, count = self:list_entry_indices(row_key), 0
 	for _, index in ipairs(all) do if self.selected_entries[index] then count = count + 1 end end

@@ -55,7 +55,7 @@ function M.create_disclosure_control(options)
 end
 
 -- checked_state: "true", "false", or "mixed" if it stands for several values that differ. set_checked(is_checked): receives the new state.
---: CheckboxOptions = { name = String, checked_state = String, set_checked = Function({ Boolean }, {}), is_disabled = Optional(Boolean) }
+--: CheckboxOptions = { name = String, checked_state = controls.CheckedState, set_checked = Function({ Boolean }, {}), is_disabled = Optional(Boolean) }
 
 function M.create_checkbox_control(options)
 	--: is(options, CheckboxOptions)

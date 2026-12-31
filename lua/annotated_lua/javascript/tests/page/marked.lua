@@ -153,7 +153,7 @@ function M.run(seed, count, line)
 		--: is(out, List(things.MenuItem))
 		for i = 1, roll(3) do
 			local inner = deep < 2 and roll(3) == 1 and items(deep + 1) or nil
-			out[i] = { key = name(taken), text = text(), press = nothing, is_disabled = roll(4) == 1, checked_state = maybe(roll(2) == 1 and "true" or "mixed"), has_separator_above = roll(3) == 1,
+			out[i] = { key = name(taken), text = text(), press = nothing, is_disabled = roll(4) == 1, checked_state = roll(2) == 1 and (roll(2) == 1 and "true" or "mixed") or nil, has_separator_above = roll(3) == 1,
 				list_submenu_items = inner and function() return inner end or nil, opened_dialog_key = roll(5) == 1 and "a dialog" or nil }
 		end
 		return out
@@ -192,7 +192,7 @@ function M.run(seed, count, line)
 			return { discriminator = "button", key = key, style_rule = look(), state_names = states(), text = text(), accessible_name = maybe(text()), picture_name = maybe("cat"), press = nothing,
 				is_disabled = roll(3) == 1, shortcuts = roll(2) == 1 and { KEYS[roll(#KEYS)] or "", "delete" } or nil, list_menu_items = menu(), opened_dialog_key = maybe("a dialog"), closed_dialog_key = maybe("a dialog") }
 		elseif kind == 6 then
-			local checked = ({ "true", "false", "mixed" })[roll(3)] or ""
+			local checked = ({ "true", "false", "mixed" })[roll(3)] or "false"
 			return { discriminator = "check", key = key, style_rule = look(), state_names = states(), text = text(), checked_state = checked, set_checked = nothing, is_disabled = roll(3) == 1 }
 		elseif kind == 7 then
 			local all = source()

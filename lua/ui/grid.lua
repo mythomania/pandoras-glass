@@ -1815,7 +1815,7 @@ end
 -- direction: which cell to activate next. "stay": none. "away": the user has moved the focus elsewhere, so an invalid text is discarded
 -- with a message.
 function Grid:finish_cell_edit(text, direction)
-	--: is(text, String); is(direction, String)
+	--: is(text, String); is(direction, OneOf("up", "down", "left", "right", "stay", "away"))
 	--: returns()
 	local typed, writes = self.edited_cell, self.grid_options.table_writer
 	if not typed or not writes then return end

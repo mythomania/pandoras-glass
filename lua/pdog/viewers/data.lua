@@ -303,7 +303,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 					if now and not is_known and not now:find("^~?/") then missing = "Not installed" end
 					if not structure.can_change() then out[2] = { style_rule = unset and seen_as("value", rule("much")) or look, page_element = { discriminator = "text", key = "said", style_rule = SAID, text = now or "not set", font_family = is_known and now or nil } }
 					else out[2] = { style_rule = look, page_element = { discriminator = "group", key = "of", style_rule = rule("font"), children = { { discriminator = "one_of", key = "one", accessible_name = one.name or "Font", item_source = fonts_of(type_ ~= nil and type_.discriminator == "text" and type_.format == "code font", now), selected_key = now, set_selected_key = function(text) if text ~= now then structure.pick(key, text) end end },
-						{ discriminator = "check", key = "only", text = "Fixed-width only", checked_state = tostring(fixed_only), set_checked = function(is_on)
+						{ discriminator = "check", key = "only", text = "Fixed-width only", checked_state = fixed_only and "true" or "false", set_checked = function(is_on)
 							fixed_only = is_on
 							noted:record_change("font list")
 						end } } } } end

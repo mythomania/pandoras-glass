@@ -726,6 +726,20 @@ function M.new(options)
 	end
 
 	local slider_layouts = {} --: is(slider_layouts, Map(Number, elements.LayoutManager))
+	local function get_slider_layout(size)
+		--: is(size, Number)
+		--: returns(elements.LayoutManager)
+		local known = slider_layouts[size]
+		if known then return known end
+		local made = { measure_intrinsic_widths = function() return MIN_FIELD_WIDTH_EM * size, FIELD_WIDTH_EM * size end, place_children = function(children, room)
+			local h = SLIDER_HEIGHT_EM * size
+			children.get_child(1):measure(room.width, h)
+			children.get_child(1):set_position(0, 0)
+			return room.width, h
+		end } --: is(made, elements.LayoutManager)
+		slider_layouts[size] = made
+		return made
+	end
 	local function create_slider_element(prepared_style_sheet, surroundings, page_element)
 		--: is(prepared_style_sheet, Dress); is(surroundings, ElementSurroundings); is(page_element, page_descriptions.SliderElement)
 		--: returns(elements.Element)
@@ -734,16 +748,6 @@ function M.new(options)
 		local active_conditions, deferred_conditions = evaluate_conditions(element_style, create_style_context("range", page_element.style_rule, surroundings, path, page_element.is_disabled or false, page_element.state_names))
 		local text_style = derive_text_style(surroundings.inherited_text_style, get_resolved_rule(element_style, active_conditions))
 		local size, set, value = text_style.font_size_rem * em_px, page_element.set_value, page_element.value
-		local arranged = slider_layouts[size]
-		if not arranged then
-			local made = { measure_intrinsic_widths = function() return MIN_FIELD_WIDTH_EM * size, FIELD_WIDTH_EM * size end, place_children = function(children, room)
-				local h = SLIDER_HEIGHT_EM * size
-				children.get_child(1):measure(room.width, h)
-				children.get_child(1):set_position(0, 0)
-				return room.width, h
-			end } --: is(made, elements.LayoutManager)
-			arranged, slider_layouts[size] = made, made
-		end
 		local is = { role = "slider", name = page_element.accessible_name, value_text = page_element.value_text, is_disabled = page_element.is_disabled, is_focusable = true, cursor_shape = "pointer", on_pointer_input = function(p)
 			if page_element.is_disabled or p.discriminator ~= "press" and p.discriminator ~= "move" and p.discriminator ~= "release" or p.discriminator == "press" and p.button ~= "left" then return false end
 			if p.discriminator ~= "move" or p.button == "left" then set(toolbars.value_from_pointer_input(p), p.discriminator ~= "release") end
@@ -758,7 +762,7 @@ function M.new(options)
 		local color, wave, live = text_style.text_color.value, page_element.waveform, page_element.get_live_value
 		local drawing = { discriminator = "drawing", width = 0, height = 0, draw = wave and toolbars.get_waveform_draw_function(wave) or toolbars.draw_slider, draw_arguments = { value, color, window_styles.apply_opacity(color, 0.3), text_style.text_halo and text_style.text_halo.color or 0 } } --: is(drawing, elements.Element)
 		if live then drawing = toolbars.create_live_slider_drawing(live, wave, { color, window_styles.apply_opacity(color, 0.3), text_style.text_halo and text_style.text_halo.color or 0 }) end
-		return create_box(element_style, active_conditions, deferred_conditions, text_style, { key = page_element.key, control = is, child_style_names = NO_STYLE_NAMES, is_vertically_centered = true, intrinsic_widths = { size * MIN_FIELD_WIDTH_EM, size * FIELD_WIDTH_EM }, children = { { discriminator = "group", layout_manager = arranged, children = { drawing } } } })
+		return create_box(element_style, active_conditions, deferred_conditions, text_style, { key = page_element.key, control = is, child_style_names = NO_STYLE_NAMES, is_vertically_centered = true, intrinsic_widths = { size * MIN_FIELD_WIDTH_EM, size * FIELD_WIDTH_EM }, children = { { discriminator = "group", layout_manager = get_slider_layout(size), children = { drawing } } } })
 	end
 
 	-- args: the value, its color, the color of the rest, that of the outline or 0, and the thickness of the bar.
@@ -780,19 +784,9 @@ function M.new(options)
 		local active_conditions, deferred_conditions = evaluate_conditions(element_style, create_style_context("meter", page_element.style_rule, surroundings, path, false, page_element.state_names))
 		local text_style = derive_text_style(surroundings.inherited_text_style, get_resolved_rule(element_style, active_conditions))
 		local size, color = text_style.font_size_rem * em_px, text_style.text_color.value
-		local arranged = slider_layouts[size]
-		if not arranged then
-			local made = { measure_intrinsic_widths = function() return MIN_FIELD_WIDTH_EM * size, FIELD_WIDTH_EM * size end, place_children = function(children, room)
-				local h = SLIDER_HEIGHT_EM * size
-				children.get_child(1):measure(room.width, h)
-				children.get_child(1):set_position(0, 0)
-				return room.width, h
-			end } --: is(made, elements.LayoutManager)
-			arranged, slider_layouts[size] = made, made
-		end
 		local is = { role = "meter", name = page_element.accessible_name, value_text = tostring(max(0, min(1, page_element.value))) } --: is(is, controls.ControlProperties)
 		local drawing = { discriminator = "drawing", width = 0, height = 0, draw = draw_meter, draw_arguments = { page_element.value, color, window_styles.apply_opacity(color, 0.3), text_style.text_halo and text_style.text_halo.color or 0, METER_THICKNESS_EM * size } } --: is(drawing, elements.Element)
-		return create_box(element_style, active_conditions, deferred_conditions, text_style, { key = page_element.key, control = is, child_style_names = NO_STYLE_NAMES, is_vertically_centered = true, intrinsic_widths = { size * MIN_FIELD_WIDTH_EM, size * FIELD_WIDTH_EM }, children = { { discriminator = "group", layout_manager = arranged, children = { drawing } } } })
+		return create_box(element_style, active_conditions, deferred_conditions, text_style, { key = page_element.key, control = is, child_style_names = NO_STYLE_NAMES, is_vertically_centered = true, intrinsic_widths = { size * MIN_FIELD_WIDTH_EM, size * FIELD_WIDTH_EM }, children = { { discriminator = "group", layout_manager = get_slider_layout(size), children = { drawing } } } })
 	end
 
 	-- Layouts for a text and a symbol. The text gets the space that the symbol doesn't need, and is cut off if it doesn't fit.

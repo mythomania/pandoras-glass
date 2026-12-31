@@ -180,7 +180,7 @@ local function panel_of(own, is_open, close, rule)
 				for _, one in ipairs(group.choices) do
 					local id, note = one.id, one.secondary_text
 					local text = note and one.label .. " (" .. note .. ")" or one.label
-					if kind == "any" then inside[#inside + 1] = { discriminator = "check", key = id, text = text, checked_state = tostring(one.is_checked), set_checked = function() own.select_choice(id) end }
+					if kind == "any" then inside[#inside + 1] = { discriminator = "check", key = id, text = text, checked_state = one.is_checked and "true" or "false", set_checked = function() own.select_choice(id) end }
 					else inside[#inside + 1] = { discriminator = "button", key = id, style_rule = rule("bar_press"), state_names = one.is_destructive and DESTRUCTIVE or nil, text = text, accessible_name = one.label, press = function()
 						own.select_choice(id)
 						close()

@@ -47,6 +47,8 @@ local EXACT_DIFFERENCE_OPTIONS = { ignores_space = false } --: is(EXACT_DIFFEREN
 --:   block_words = Optional(line_edits.Blocks),
 --: }
 
+-- Why the user stopped editing a field: "enter" (only in a single-line field), "escape", or "left" if the focus moved elsewhere.
+--: EditingEndReason = OneOf("enter", "escape", "left")
 -- What the search bar (ui.search) does: "find" matches, "replace" them, or go to a "line".
 --: SearchMode = OneOf("find", "replace", "line")
 -- How ui.text_field_renderer displays a field.

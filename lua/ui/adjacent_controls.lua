@@ -29,7 +29,8 @@ local SHOW_DELAY_MS, HIDE_DELAY_MS, DRAG_THRESHOLD_PX = 180, 500, 4
 local ROW_RELEASE_DELAY_MS = 400
 
 --: local Box = controls.Box
--- placement: "top", "right", "bottom", "left", or a corner such as "top_right". anchor_box: the box in the window that the placement refers
+-- placement: "top", "right", "bottom", "left", or a corner such as "top_right". Other names are possible if
+-- AdjacentControlsOptions.open_popup supports them. anchor_box: the box in the window that the placement refers
 -- to, in logical pixels. nil: the whole window. is_always_visible: visible wherever the pointer is.
 --: AdjacentControl = {
 --:   key = String, placement = String, anchor_box = Optional(Box), create_content = Function({ String }, { elements.Element }),

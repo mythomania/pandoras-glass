@@ -101,7 +101,7 @@ function M.create_button_row(o)
 		if button.description then hint = (hint and hint .. "\n" or "") .. button.description end
 		local is = behaviors.create_button_control({ name = button.label, press = function() o.on_button_pressed(id) end }) --: is(is, controls.ControlProperties)
 		is.cursor_shape = "pointer"
-		if is_on ~= nil then is.role, is.checked_state = "radio", tostring(is_on) end
+		if is_on ~= nil then is.role, is.checked_state = "radio", is_on and "true" or "false" end
 		if hint then
 			is.on_pointer_enter = function() o.on_hint_changed(hint) end
 			is.on_pointer_leave = function() o.on_hint_changed(nil) end

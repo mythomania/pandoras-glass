@@ -42,10 +42,12 @@ local abs = math.abs
 --:   user_preferences = elements.UserPreferences, ui_state = persistent_state.UiState, get_colors = Function({}, { Colors }), accessible_name = String,
 --:   thumbnail_options = Optional(ThumbnailOptions), text_size_px = Optional(Number),
 --: }
+--: RegionContentKind = OneOf("names", "numbers", "corner", "cells")
 -- A part of the grid that is drawn at once: some of the columns and rows. content_x, content_y: the position of its content in the
 -- scrolling area, from the first column and from below the header.
 --: GridRegion = {
---:   content_kind = String, x = Number, y = Number, width = Number, height = Number, columns = List(grids.VisibleColumn), rows = List(grids.VisibleRow),
+--:   content_kind = RegionContentKind, x = Number, y = Number, width = Number, height = Number,
+--:   columns = List(grids.VisibleColumn), rows = List(grids.VisibleRow),
 --:   content_x = Number, content_y = Number,
 --: }
 --: extends(text_layouts.Layout, display_lists.RecordableTextLayout)
@@ -94,25 +96,6 @@ local function split_color(color)
 	--: returns(Number, Number, Number)
 	return floor(color / 65536) % 256, floor(color / 256) % 256, color % 256
 end
-local function linear(channel)
-	--: is(channel, Number)
-	--: returns(Number)
-	channel = channel / 255
-	return channel <= 0.04045 and channel / 12.92 or ((channel + 0.055) / 1.055) ^ 2.4
-end
--- Returns the relative luminance as defined by WCAG 2.2.
-local function compute_luminance(color)
-	--: is(color, Number)
-	--: returns(Number)
-	local r, g, b = split_color(color)
-	return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
-end
-local function compute_contrast(first_color, second_color)
-	--: is(first_color, Number); is(second_color, Number)
-	--: returns(Number)
-	local one, other = compute_luminance(first_color), compute_luminance(second_color)
-	return (max(one, other) + 0.05) / (min(one, other) + 0.05)
-end
 local function mix_colors(from_color, to_color, fraction)
 	--: is(from_color, Number); is(to_color, Number); is(fraction, Number)
 	--: returns(Number)
@@ -123,9 +106,9 @@ end
 local function adjust_for_contrast(text_color, background_color)
 	--: is(text_color, Number); is(background_color, Number)
 	--: returns(Number)
-	local to, out = compute_luminance(background_color) > 0.18 and 0xff000000 or 0xffffffff, text_color
+	local to, out = highlight.compute_luminance(background_color) > 0.18 and 0xff000000 or 0xffffffff, text_color
 	for i = 1, 10 do
-		if compute_contrast(out, background_color) >= 4.5 then return out end
+		if highlight.compute_contrast(out, background_color) >= 4.5 then return out end
 		out = mix_colors(text_color, to, i / 10)
 	end
 	return out
@@ -226,7 +209,7 @@ local function is_number_or_date(value, column)
 	return kind == "number" or kind == "integer" or kind == "moment" or kind == "text" and column.interpreted_type ~= nil and tables.get_value_type(tables.read(own, column.interpreted_type)) ~= "text"
 end
 
--- Returns how to align a value horizontally: as its cell style says, or depending on its type.
+-- Returns "start", "middle" or "end": the horizontal alignment from the cell style or, without one, from the type of the value.
 local function compute_alignment(value, cell_style, column)
 	--: is(value, Optional(tables.Value)); is(cell_style, Optional(tables.CellStyle)); is(column, tables.Column)
 	--: returns(String)
@@ -293,7 +276,7 @@ local function draw_cell_text(list, cache, grid_measures, colors, value, cell_st
 	local fill, color = cell_style and cell_style.fill, cell_style and cell_style.ink or nil
 	local halo = not fill and colors.text_halo or nil
 	local behind = fill or colors.opaque_background_color
-	if not color then color = fill and (compute_luminance(fill) > 0.18 and DARK_TEXT_COLOR or LIGHT_TEXT_COLOR) or colors.text_color else color = adjust_for_contrast(color, behind) end
+	if not color then color = fill and (highlight.compute_luminance(fill) > 0.18 and DARK_TEXT_COLOR or LIGHT_TEXT_COLOR) or colors.text_color else color = adjust_for_contrast(color, behind) end
 	local at = side == "end" and x + width - grid_measures.horizontal_padding_px - layout.width or side == "middle" and x + (width - layout.width) / 2 or x + grid_measures.horizontal_padding_px
 	if type(value) == "table" then
 		-- A formula whose result isn't known shows its source.
@@ -687,7 +670,7 @@ local function update_regions(self)
 	local regions = {}
 	--: is(regions, List(GridRegion))
 	local function add(what, x, y, width, height, columns, rows)
-		--: is(what, String); is(x, Number); is(y, Number); is(width, Number); is(height, Number); is(columns, List(grids.VisibleColumn))
+		--: is(what, RegionContentKind); is(x, Number); is(y, Number); is(width, Number); is(height, Number); is(columns, List(grids.VisibleColumn))
 		--: is(rows, List(grids.VisibleRow))
 		--: returns()
 		if width <= 0 or height <= 0 then return end

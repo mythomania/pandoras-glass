@@ -1521,7 +1521,7 @@ function any_other(made, path, around, deep)
 	end
 	if kind == "check" then
 		targets(path)
-		return { discriminator = "check", key = key, style_rule = rule, state_names = states, text = some(8), checked_state = ({ "true", "false", "mixed" })[random(3)] or "", set_checked = nothing }
+		return { discriminator = "check", key = key, style_rule = rule, state_names = states, text = some(8), checked_state = ({ "true", "false", "mixed" })[random(3)] or "false", set_checked = nothing }
 	elseif kind == "one_of" or kind == "choices" then
 		local source, spread = count_source({ "one", "two of them", "three" }), kind == "choices"
 		if spread then rule.should_show_all_options = true else

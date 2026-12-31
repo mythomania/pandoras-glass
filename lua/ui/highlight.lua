@@ -21,7 +21,8 @@ local function linear_from_srgb(c)
 	return c <= 0.04045 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4
 end
 
-local function compute_luminance(color)
+-- Returns the relative luminance as defined in WCAG 2.2, from 0 to 1. Ignores transparency.
+function M.compute_luminance(color)
 	--: is(color, Number)
 	--: returns(Number)
 	return 0.2126 * linear_from_srgb(floor(color / 65536) % 256) + 0.7152 * linear_from_srgb(floor(color / 256) % 256) + 0.0722 * linear_from_srgb(color % 256)
@@ -31,7 +32,7 @@ end
 function M.compute_contrast(one, other)
 	--: is(one, Number); is(other, Number)
 	--: returns(Number)
-	local a, b = compute_luminance(one), compute_luminance(other)
+	local a, b = M.compute_luminance(one), M.compute_luminance(other)
 	return (max(a, b) + 0.05) / (min(a, b) + 0.05)
 end
 

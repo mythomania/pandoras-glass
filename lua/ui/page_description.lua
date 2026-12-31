@@ -40,7 +40,7 @@ local M = {}
 -- the menu of a page.
 --: MenuItem = {
 --:   state_names = Optional(List(String)), shortcuts = Optional(List(String)), key = String, text = String, press = Optional(Function({}, {})),
---:   is_disabled = Optional(Boolean), checked_state = Optional(String), has_separator_above = Optional(Boolean),
+--:   is_disabled = Optional(Boolean), checked_state = Optional(controls.CheckedState), has_separator_above = Optional(Boolean),
 --:   list_submenu_items = Optional(Function({}, { List(MenuItem) })), opened_dialog_key = Optional(String),
 --: }
 -- accessible_name: nil if it's the same as the text. shortcuts: such as "ctrl+shift+z". They work regardless of the focus, unless a text
@@ -61,13 +61,13 @@ local M = {}
 --:   discriminator = "field", key = String, style_rule = Optional(style_sheets.StyleRule), state_names = Optional(List(String)), accessible_name = String,
 --:   text_field = text_fields.Field, font_family = Optional(String), tab_width = Optional(Number), should_indent_wrapped_lines = Optional(Boolean),
 --:   has_line_numbers = Optional(Boolean), display_options = Optional(elements.TextFieldDisplayOptions), highlight_colors = Optional(Map(String, Number)),
---:   is_search_field = Optional(Boolean), on_editing_ended = Optional(Function({ String }, {})),
+--:   is_search_field = Optional(Boolean), on_editing_ended = Optional(Function({ text_fields.EditingEndReason }, {})),
 --: }
 -- checked_state: "true", "false", or "mixed" if it stands for several values that differ. set_checked(is_checked): receives the new state.
 -- accessible_name: nil if it's the same as the text.
 --: CheckboxElement = {
 --:   discriminator = "check", key = String, style_rule = Optional(style_sheets.StyleRule), state_names = Optional(List(String)), text = String,
---:   accessible_name = Optional(String), checked_state = String, set_checked = Function({ Boolean }, {}), is_disabled = Optional(Boolean),
+--:   accessible_name = Optional(String), checked_state = controls.CheckedState, set_checked = Function({ Boolean }, {}), is_disabled = Optional(Boolean),
 --: }
 -- Selects one of several items. It's a dropdown list, or with should_show_all_options in its style rule, a group of radio buttons, which
 -- are styled as checkboxes with the state "one".

@@ -664,7 +664,7 @@ function M.new(browser, native, o)
 		if thing.discriminator == "field" then
 			local tell, field = thing.on_editing_ended, thing.text_field
 			if tell and (name == "escape" or name == "enter" and not field:is_multiline() and not key.is_repeat) then
-				tell(name)
+				tell(name == "escape" and "escape" or "enter")
 				return true, true
 			end
 			return false, keys.is_typing(key, field:is_multiline(), field:is_editable())

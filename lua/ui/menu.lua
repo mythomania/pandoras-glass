@@ -19,7 +19,7 @@ local SUBMENU_DELAY_MS = 250
 -- that can be checked. has_separator_above: the separator isn't part of any item.
 --: MenuItem = {
 --:   state_names = Optional(List(String)), key = String, name = String, run = Optional(Function({}, {})),
---:   list_submenu_items = Optional(Function({}, { List(MenuItem) })), checked_state = Optional(String), is_disabled = Optional(Boolean),
+--:   list_submenu_items = Optional(Function({}, { List(MenuItem) })), checked_state = Optional(controls.CheckedState), is_disabled = Optional(Boolean),
 --:   has_separator_above = Optional(Boolean),
 --: }
 -- item_query_queue, timer_queue: those of the UI.
