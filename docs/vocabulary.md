@@ -9,6 +9,16 @@ LLM.
 
 [texts.md](texts.md) has the rules and terms for interface texts. Its terms also apply to names: `image`, not `picture`; `video`, not `film`; `app`; `folder`; `URL`.
 
+## Names that other files use
+
+The user decided: there are never breaking changes, or else "our library isnt correct", and function names have to be "precise enough to never need changing".
+That holds for each function, type, field and module that other files can use. The assistant's conclusions from it:
+
+- If a function that is added later could rightly have the same name, the name is too vague. `find_one` gets the entry with a given name; one could also be found by its ID.
+- A name says everything that the caller can rely on. If the method makes a difference to the result, it's in the name or a parameter: `resize_lanczos`, not `resize_image`.
+- `new`, `fast`, `simple` and the like only mean something beside what was there before.
+- The name is one part of the promise. The others are what goes in, what comes out, what can go wrong and what the function is allowed to do.
+
 ## How to use it
 
 1. Names that come from a protocol, a C library, a file format or a platform API are kept as they are there. Names in generated files are changed in their generator.
