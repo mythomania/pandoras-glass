@@ -39,9 +39,9 @@ function M.new(o)
 		local held = keys and keys()
 		if not held then return nil end
 		local names = {} --: is(names, List(String))
-		if held.ctrl then names[#names + 1] = "ctrl" end
-		if held.shift then names[#names + 1] = "shift" end
-		if held.alt then names[#names + 1] = "alt" end
+		if held.is_ctrl_pressed then names[#names + 1] = "ctrl" end
+		if held.is_shift_pressed then names[#names + 1] = "shift" end
+		if held.is_alt_pressed then names[#names + 1] = "alt" end
 		return o.keys[table.concat(names, "+")]
 	end
 

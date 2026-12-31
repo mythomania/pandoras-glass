@@ -42,7 +42,7 @@ local function desktop_palette(tools)
 				end }
 				return { handle_event = function(e)
 					if e.discriminator ~= "key" then return false end
-					local key = { key_name = e.key, text = e.text, is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, is_super_pressed = e.is_super_pressed, is_repeat = e["repeat"] or false, time_ms = e.time_ms } --: is(key, controls.Key)
+					local key = { key_name = e.key_name, text = e.text, is_shift_pressed = e.is_shift_pressed, is_ctrl_pressed = e.is_ctrl_pressed, is_alt_pressed = e.is_alt_pressed, is_super_pressed = e.is_super_pressed, is_repeat = e.is_repeat or false, time_ms = e.time_ms } --: is(key, controls.Key)
 					if o.hear and o.hear(key) then return true end
 					local name = bindings.input_from_key_event(key)
 					return name ~= nil and bindings.run_bound_command(tools.bindings, commands, "palette", name, true, { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil })

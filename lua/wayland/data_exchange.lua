@@ -327,7 +327,7 @@ function Selections:drag(offered, serial, from, icon, keys)
 		ended("accepted")
 	end)
 	ours = source
-	if sel.version >= 3 then conn:send(source, 2, u32(offered.allows_move and keys.shift and COPY + MOVE or COPY)) end -- set_actions
+	if sel.version >= 3 then conn:send(source, 2, u32(offered.allows_move and keys.is_shift_pressed and COPY + MOVE or COPY)) end -- set_actions
 	conn:send(sel.device, 0, u32(source) .. u32(from) .. u32(icon or 0) .. u32(serial)) -- start_drag
 	started, let_go = keys, function() ended("dropped outside") end
 	return true

@@ -170,11 +170,11 @@ local function overlay_of(inside, point, view_at, press, cancel, wrap)
 			elseif e.button ~= 1 then cancel()
 			elseif is_down then press(point.x, point.y) end
 		elseif e.discriminator == "key" then
-			local by = e.shift and 10 or 1
-			if e.key == "escape" then cancel()
-			elseif e.key == "enter" or e.key == "space" then if point.is_here then press(point.x, point.y) end
-			elseif e.key == "left" then move(point.x - by, point.y) elseif e.key == "right" then move(point.x + by, point.y)
-			elseif e.key == "up" then move(point.x, point.y - by) elseif e.key == "down" then move(point.x, point.y + by) end
+			local by = e.is_shift_pressed and 10 or 1
+			if e.key_name == "escape" then cancel()
+			elseif e.key_name == "enter" or e.key_name == "space" then if point.is_here then press(point.x, point.y) end
+			elseif e.key_name == "left" then move(point.x - by, point.y) elseif e.key_name == "right" then move(point.x + by, point.y)
+			elseif e.key_name == "up" then move(point.x, point.y - by) elseif e.key_name == "down" then move(point.x, point.y + by) end
 		elseif e.discriminator == "scroll" or e.discriminator == "touch_down" or e.discriminator == "touch_move" or e.discriminator == "touch_up" or e.discriminator == "text" then return nil
 		else return e end
 		return nil

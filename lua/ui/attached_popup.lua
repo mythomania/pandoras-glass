@@ -156,10 +156,10 @@ function AttachedPopup:handle_event(event)
 	elseif event.discriminator == "pointer_button" then
 		if report_pointer_event(event.is_pressed and "press" or "release", event.x, event.y) then return true end
 		local x, y, name = event.x / popup.scale, event.y / popup.scale, BUTTON_NAMES[event.button]
-		local modifiers = { device = "mouse", is_shift_pressed = event.shift, is_ctrl_pressed = event.ctrl, is_alt_pressed = event.alt, time_ms = event.time_ms } --: is(modifiers, input_handlers.PointerModifiers)
+		local modifiers = { device = "mouse", is_shift_pressed = event.is_shift_pressed, is_ctrl_pressed = event.is_ctrl_pressed, is_alt_pressed = event.is_alt_pressed, time_ms = event.time_ms } --: is(modifiers, input_handlers.PointerModifiers)
 		if name and event.is_pressed then input:press_button(x, y, name, modifiers) elseif name then input:release_button(x, y, name) end
 	elseif event.discriminator == "scroll" then
-		input:scroll_wheel(event.x / popup.scale, event.y / popup.scale, event.steps_y and event.steps_y * WHEEL_STEP_PX or event.dy / popup.scale, event.steps_x and event.steps_x * WHEEL_STEP_PX or event.dx / popup.scale)
+		input:scroll_wheel(event.x / popup.scale, event.y / popup.scale, event.steps_y and event.steps_y * WHEEL_STEP_PX or event.delta_y / popup.scale, event.steps_x and event.steps_x * WHEEL_STEP_PX or event.delta_x / popup.scale)
 	else return true end
 	return true
 end

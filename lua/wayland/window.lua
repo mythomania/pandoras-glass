@@ -1226,7 +1226,7 @@ end
 
 function Window:get_pressed_modifiers()
 	--: returns(window_selections.PressedModifiers)
-	if not self.kb then return { shift = false, ctrl = false, alt = false, super = false } end
+	if not self.kb then return { is_shift_pressed = false, is_ctrl_pressed = false, is_alt_pressed = false, is_super_pressed = false } end
 	return self.kb:get_active_modifiers()
 end
 
@@ -1265,7 +1265,7 @@ function Window:seat_capabilities(seat, caps)
 	if has_touch and not touch then
 		local new = touches(function(id) return self:find(id) end, function()
 			local pressed = self:get_pressed_modifiers()
-			return pressed.shift, pressed.ctrl, pressed.alt, pressed.super
+			return pressed.is_shift_pressed, pressed.is_ctrl_pressed, pressed.is_alt_pressed, pressed.is_super_pressed
 		end,
 			function(e) push(self.queue, e) end)
 		touch = conn:new_id(function(opcode, m)
@@ -1373,7 +1373,7 @@ function Window:pointer_event(seat, opcode, m)
 			local x, y = self:pointer_position(on)
 			local pressed = self:get_pressed_modifiers()
 			push(self.queue, { discriminator = "pointer_button", button = button, is_pressed = down, x = x, y = y, time_ms = read_u32(m, 4),
-				shift = pressed.shift, ctrl = pressed.ctrl, alt = pressed.alt, is_super_pressed = pressed.super, popup = on.popup })
+				is_shift_pressed = pressed.is_shift_pressed, is_ctrl_pressed = pressed.is_ctrl_pressed, is_alt_pressed = pressed.is_alt_pressed, is_super_pressed = pressed.is_super_pressed, popup = on.popup })
 		end
 	elseif opcode == 4 then -- axis
 		scrolling.any, scrolling.time = true, read_u32(m, 0)
@@ -1410,9 +1410,9 @@ function Window:scrolled()
 	if not s.any or not on then return end
 	local x, y = self:pointer_position(on)
 	local scale = on.surface.scale
-	push(self.queue, { discriminator = "scroll", x = x, y = y, dx = s.x * scale, dy = s.y * scale, popup = on.popup,
-		steps_x = s.steps_x, steps_y = s.steps_y, source = s.source, stop_x = s.stop_x,
-		stop_y = s.stop_y, time_ms = s.time })
+	push(self.queue, { discriminator = "scroll", x = x, y = y, delta_x = s.x * scale, delta_y = s.y * scale, popup = on.popup,
+		steps_x = s.steps_x, steps_y = s.steps_y, source = s.source, has_ended_x = s.stop_x,
+		has_ended_y = s.stop_y, time_ms = s.time })
 end
 
 function Window:set_cursor_shape(shape)
@@ -1478,7 +1478,7 @@ function Window:keyboard_event(opcode, m, fd)
 		if self.kb then set_modifiers(self.kb, mods) end
 		-- Compositors move windows by keys and drags that begin with one of these, and tell nobody.
 		local pressed = self:get_pressed_modifiers()
-		self.popups.is_carried = pressed.alt or pressed.super
+		self.popups.is_carried = pressed.is_alt_pressed or pressed.is_super_pressed
 		self.popups:may_be_misplaced()
 		local seat = self.seat
 		if seat then seat.selections:keys_changed() end
@@ -1527,7 +1527,7 @@ function Window:route_key(code, time, pressed, is_repeat)
 		if not pressed then
 			local name = self.down[code]
 			self.down[code] = nil
-			if name then push(self.queue, { discriminator = "key_up", key = name, time_ms = time, kernel_number = kernel_number }) end
+			if name then push(self.queue, { discriminator = "key_up", key_name = name, time_ms = time, kernel_number = kernel_number }) end
 			return
 		end
 		local now = self.mods
@@ -1535,12 +1535,12 @@ function Window:route_key(code, time, pressed, is_repeat)
 		local e = kb:process_key_press(code)
 		if mods ~= now and now then set_modifiers(kb, now) end
 		if e then
-			if not is_repeat then self.down[code] = e.key or "" end
+			if not is_repeat then self.down[code] = e.key_name or "" end
 			self:push_key(e, time, is_repeat, kernel_number)
 		elseif not is_repeat then
 			local name = MODIFIERS[kb:get_keysym(code)] or ""
 			self.down[code] = name
-			push(self.queue, { discriminator = "modifier_or_dead_key", key = name, time_ms = time, kernel_number = kernel_number })
+			push(self.queue, { discriminator = "modifier_or_dead_key", key_name = name, time_ms = time, kernel_number = kernel_number })
 		end
 	end
 	local im = self.im
@@ -1557,8 +1557,8 @@ end
 function Window:push_key(e, time, is_repeat, kernel_number)
 	--: is(e, keyboards.InterpretedKeyPress); is(kernel_number, Optional(Number))
 	--: returns()
-	push(self.queue, { discriminator = "key", key = e.key, text = e.text, time_ms = time, shift = e.shift, ctrl = e.ctrl, alt = e.alt,
-		is_super_pressed = e.super, ["repeat"] = is_repeat or nil, kernel_number = kernel_number })
+	push(self.queue, { discriminator = "key", key_name = e.key_name, text = e.text, time_ms = time, is_shift_pressed = e.is_shift_pressed, is_ctrl_pressed = e.is_ctrl_pressed, is_alt_pressed = e.is_alt_pressed,
+		is_super_pressed = e.is_super_pressed, is_repeat = is_repeat or nil, kernel_number = kernel_number })
 end
 
 -- Repeats the held key for every interval that has passed, but skips repeats that

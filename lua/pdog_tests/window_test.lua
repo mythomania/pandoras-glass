@@ -218,7 +218,7 @@ function T.a_wheel_scrolls_both_ways_in_steps()
 	eq(#events, 1, "one event per frame")
 	local e = events[1]
 	eq(e.discriminator, "scroll") eq(e.source, "wheel")
-	eq(e.dx, 30) eq(e.dy, -7.5) eq(e.steps_x, 2) eq(e.steps_y, -0.5)
+	eq(e.delta_x, 30) eq(e.delta_y, -7.5) eq(e.steps_x, 2) eq(e.steps_y, -0.5)
 	eq(e.x, 5) eq(e.y, 6)
 	-- Before version 8 whole steps come as axis_discrete.
 	comp, win, pointer = with_pointer(5)
@@ -230,7 +230,7 @@ function T.a_wheel_scrolls_both_ways_in_steps()
 	comp, win, pointer = with_pointer(4)
 	comp:event(pointer, 4, u32(0) .. u32(0) .. fixed(10))
 	e = pick(win:poll(-1), "scroll")
-	eq(e.dy, 10) eq(e.steps_y, nil)
+	eq(e.delta_y, 10) eq(e.steps_y, nil)
 end
 
 function T.a_touchpad_scrolls_by_distance_and_tells_the_end()
@@ -240,12 +240,12 @@ function T.a_touchpad_scrolls_by_distance_and_tells_the_end()
 	comp:event(pointer, 5)
 	local e = pick(win:poll(-1), "scroll")
 	eq(e.time_ms, 0)
-	eq(e.source, "finger") eq(e.dy, 2.25) eq(e.steps_y, nil) eq(e.stop_y, nil)
+	eq(e.source, "finger") eq(e.delta_y, 2.25) eq(e.steps_y, nil) eq(e.has_ended_y, nil)
 	comp:event(pointer, 6, u32(1))
 	comp:event(pointer, 7, u32(0) .. u32(0))
 	comp:event(pointer, 5)
 	e = pick(win:poll(-1), "scroll")
-	eq(e.stop_y, true) eq(e.stop_x, nil) eq(e.dy, 0)
+	eq(e.has_ended_y, true) eq(e.has_ended_x, nil) eq(e.delta_y, 0)
 end
 
 function T.resizing_and_moving_by_mouse()
@@ -378,15 +378,15 @@ function T.keys_and_modifiers()
 	local comp, win, key, kb = with_keyboard()
 	key(38, true)
 	local e = pick(win:poll(-1), "key")
-	eq(e.key, "a") eq(e.text, "a") eq(e.shift, false) eq(e["repeat"], nil)
+	eq(e.key_name, "a") eq(e.text, "a") eq(e.is_shift_pressed, false) eq(e.is_repeat, nil)
 	key(38, false)
 	comp:event(kb, 4, u32(5) .. u32(1) .. u32(0) .. u32(0) .. u32(0))
 	key(38, true)
 	e = pick(win:poll(-1), "key")
-	eq(e.key, "a") eq(e.text, "A") eq(e.shift, true)
+	eq(e.key_name, "a") eq(e.text, "A") eq(e.is_shift_pressed, true)
 	key(9, true)
 	e = pick(win:poll(-1), "key")
-	eq(e.key, "escape") eq(e.text, nil)
+	eq(e.key_name, "escape") eq(e.text, nil)
 end
 
 -- As a tool that types makes a keyboard for each key, and as a program sees it that was busy meanwhile.
@@ -397,7 +397,7 @@ function T.a_keyboard_that_comes_and_goes_in_one_go()
 	local function leave() comp:event(kb, 2, u32(5) .. u32(surface)) comp:event(seat, 0, u32(0)) end
 	local function keys()
 		local all = {}
-		for _, e in ipairs(win:poll(0)) do if e.discriminator == "key" then all[#all + 1] = e.key end end
+		for _, e in ipairs(win:poll(0)) do if e.discriminator == "key" then all[#all + 1] = e.key_name end end
 		return table.concat(all, " ")
 	end
 	press(38, true) press(38, false) press(9, true) press(9, false) leave()
@@ -420,7 +420,7 @@ function T.dead_keys_compose_without_a_compose_table()
 	local _, win, key = with_keyboard()
 	key(48, true) key(48, false) key(38, true)
 	local e = pick(win:poll(-1), "key")
-	eq(e.text, "á") eq(e.key, "a")
+	eq(e.text, "á") eq(e.key_name, "a")
 end
 
 function T.a_key_has_its_place()
@@ -456,7 +456,7 @@ function T.a_held_key_repeats()
 	key(38, true)
 	win:poll(-1)
 	local e = pick(win:poll(-1), "key")
-	eq(e["repeat"], true) eq(e.text, "a") eq(e.time_ms, 600)
+	eq(e.is_repeat, true) eq(e.text, "a") eq(e.time_ms, 600)
 	assert(comp.now >= 600 and comp.now < 602, "after the delay: " .. comp.now)
 	win:poll(-1)
 	assert(comp.now >= 640 and comp.now < 642, "then at the rate: " .. comp.now)

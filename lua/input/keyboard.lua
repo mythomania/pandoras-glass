@@ -114,7 +114,7 @@ end
 function Keyboard:get_active_modifiers()
 	--: returns(data_exchange.PressedModifiers)
 	local m = self.mods
-	return { shift = band(m, SHIFT) ~= 0, ctrl = band(m, CONTROL) ~= 0, alt = band(m, self.alt_mask) ~= 0, super = band(m, self.super_mask) ~= 0 }
+	return { is_shift_pressed = band(m, SHIFT) ~= 0, is_ctrl_pressed = band(m, CONTROL) ~= 0, is_alt_pressed = band(m, self.alt_mask) ~= 0, is_super_pressed = band(m, self.super_mask) ~= 0 }
 end
 
 function Keyboard:get_real_modifier_mask()
@@ -157,9 +157,9 @@ function Keyboard:event(key, text, keysym)
 	--: returns(Optional(InterpretedKeyPress))
 	if not key and not text then return nil end
 	local modifiers = self:get_active_modifiers()
-	return { key = key, text = text, shift = modifiers.shift, ctrl = modifiers.ctrl, alt = modifiers.alt, super = modifiers.super, keysym = keysym }
+	return { key_name = key, text = text, is_shift_pressed = modifiers.is_shift_pressed, is_ctrl_pressed = modifiers.is_ctrl_pressed, is_alt_pressed = modifiers.is_alt_pressed, is_super_pressed = modifiers.is_super_pressed, keysym = keysym }
 end
---: InterpretedKeyPress = { key = Optional(String), text = Optional(String), shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, keysym = Number }
+--: InterpretedKeyPress = { key_name = Optional(String), text = Optional(String), is_shift_pressed = Boolean, is_ctrl_pressed = Boolean, is_alt_pressed = Boolean, is_super_pressed = Boolean, keysym = Number }
 --: extends(InterpretedKeyPress, data_exchange.PressedModifiers)
 
 function Keyboard:process_key_press(code)

@@ -96,7 +96,7 @@ function MenuPopup:handle_event(event)
 	if event.discriminator == "popup_closed" and event.popup == popup then
 		self.is_closed = true
 	elseif event.discriminator == "key" then
-		local key = { key_name = event.key, text = event.text, is_shift_pressed = event.shift, is_ctrl_pressed = event.ctrl, is_alt_pressed = event.alt, is_super_pressed = event.is_super_pressed, is_repeat = event["repeat"] or false, time_ms = event.time_ms }
+		local key = { key_name = event.key_name, text = event.text, is_shift_pressed = event.is_shift_pressed, is_ctrl_pressed = event.is_ctrl_pressed, is_alt_pressed = event.is_alt_pressed, is_super_pressed = event.is_super_pressed, is_repeat = event.is_repeat or false, time_ms = event.time_ms }
 		--: is(key, controls.Key)
 		input:press_key(key)
 	elseif event.discriminator == "resize" and event.popup == popup then
@@ -110,7 +110,7 @@ function MenuPopup:handle_event(event)
 			-- A press outside only closes the menu.
 			self.is_closed = self.is_closed or event.is_pressed
 		elseif event.button == 1 and event.is_pressed then
-			local modifiers = { device = "mouse", is_shift_pressed = event.shift, is_ctrl_pressed = event.ctrl, is_alt_pressed = event.alt, time_ms = event.time_ms }
+			local modifiers = { device = "mouse", is_shift_pressed = event.is_shift_pressed, is_ctrl_pressed = event.is_ctrl_pressed, is_alt_pressed = event.is_alt_pressed, time_ms = event.time_ms }
 			--: is(modifiers, input_handlers.PointerModifiers)
 			input:press_button(event.x / popup.scale, event.y / popup.scale, "left", modifiers)
 		elseif event.button == 1 then
