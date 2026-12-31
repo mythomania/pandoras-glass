@@ -90,7 +90,7 @@ local function file(self, key)
 	--: is(key, String)
 	--: returns(Optional(String), Optional(String))
 	local before, words = self.filed[key], self.words(key)
-	local after = words and texts.fold(words)
+	local after = words and texts.lowercase_ascii(words)
 	self.filed[key] = after
 	if after then self.gone[key] = nil elseif before then self.gone[key] = before end
 	for _, search in pairs(self.searches) do
@@ -114,7 +114,7 @@ local function move(self, key)
 	--: returns()
 	-- What is still filed the old way has to be found before it is filed anew.
 	local before, words = self.filed[key], self.words(key)
-	if before and words and texts.fold(words) == before then return end
+	if before and words and texts.lowercase_ascii(words) == before then return end
 	if before then
 		take(self.filed, self.all, key, before)
 		for _, search in pairs(self.searches) do
@@ -235,7 +235,7 @@ local function search_for(self, text)
 	--: returns(Search)
 	self.changes:read("order")
 	catch_up(self)
-	local wanted = texts.fold(text)
+	local wanted = texts.lowercase_ascii(text)
 	self.uses = self.uses + 1
 	local known = self.searches[wanted]
 	if known and not known.stale then

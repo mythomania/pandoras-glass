@@ -8,7 +8,7 @@ import font_specimen from "./font_specimen.js";
 import framed_pdf from "./framed_pdf.js";
 /** @import { Parts } from "../browser_client/program.js" */
 
-const picture_of = (/** @type {string} */ svg, /** @type {number} */ w, /** @type {number} */ h) => ({ address: URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })), w, h });
+const picture_of = (/** @type {string} */ svg, /** @type {number} */ w, /** @type {number} */ h) => ({ url: URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })), width: w, height: h });
 
 /** The Bridge of lua/browser_client/javascript_modules.lua, for lua/browser_client/presentation.lua. */
 const bridge = {
@@ -16,7 +16,7 @@ const bridge = {
 	addressed: (/** @type {unknown} */ pictures) => pictures,
 	document_in: (/** @type {any} */ view, /** @type {string} */ name) => view.documents?.(name),
 	difference: (/** @type {import("../ui/text_field.js").Field} */ field) => field.difference(),
-	read_only: (/** @type {any} */ { key, style_rule, letters, field }) => ({ discriminator: "text", key, style_rule, letters, text: field.text(), coloring: field.coloring }),
+	read_only: (/** @type {any} */ { key, style_rule, font_family, text_field }) => ({ discriminator: "text", key, style_rule, font_family, text: text_field.get_text(), live_highlighting: text_field.live_highlighting }),
 	is_text: (/** @type {EventTarget | undefined} */ node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement,
 	is_read_only: (/** @type {EventTarget | undefined} */ node) => (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) && node.readOnly,
 	show_line(/** @type {HTMLTextAreaElement} */ node, /** @type {number} */ line) {
@@ -30,20 +30,20 @@ const bridge = {
 };
 
 /**
- * The Parts of lua/browser_client/javascript_modules.lua. Images have an address instead of pixels, and a text field has its text as a
+ * The Parts of lua/browser_client/javascript_modules.lua. Images have a URL instead of pixels, and a text field has its text as a
  * string, so the types differ from those in Lua.
  * @type {any}
  */
 const parts = {
 	bytes: { bytes_of: bytes_from_text, text_of: text_from_bytes }, is_old_wanted: is_cached_only_requested, bridge, picture_of,
 	// Only the font size of the settings is applied here.
-	person_of: (/** @type {() => import("./theme.js").Theme} */ seen) => ({ rtl: false, has_weights: true, style: (/** @type {number} */ size) => ({ size: size * (seen().font?.size ?? 1) }) }),
+	person_of: (/** @type {() => import("./theme.js").Theme} */ seen) => ({ is_right_to_left: false, has_font_weights: true, get_text_style: (/** @type {number} */ size) => ({ size: size * (seen().font?.size_scale ?? 1) }) }),
 	colorer: (/** @type {import("../browser_client/program.js").Color} */ color) => ({ open: (/** @type {string} */ language, /** @type {unknown} */ _, /** @type {string | undefined} */ around) => ({ ask: (/** @type {string} */ text, /** @type {any} */ told) => color({ language, host_language: around, text }, told) }) }),
-	help_with: (/** @type {import("../ui/text_field.js").Field} */ field, /** @type {any} */ helping) => field.help_with(helping),
+	help_with: (/** @type {import("../ui/text_field.js").Field} */ field, /** @type {any} */ helping) => field.set_help(helping),
 	canvas_shown: (/** @type {() => unknown} */ is, /** @type {(w: number, h: number) => void} */ wants, /** @type {(node: HTMLCanvasElement) => void} */ put) => ({ is, put, wants }),
 	put_there: (/** @type {(node: HTMLElement) => void} */ put) => ({ is: () => ({ role: "document" }), put, wants() {} }),
-	picture_at: (/** @type {string} */ address, /** @type {number} */ w, /** @type {number} */ h) => ({ address, w, h }),
-	image_of(/** @type {string} */ address, /** @type {(image: { address: string, w: number, h: number } | undefined) => void} */ told) {
+	picture_at: (/** @type {string} */ address, /** @type {number} */ w, /** @type {number} */ h) => ({ url: address, width: w, height: h }),
+	image_of(/** @type {string} */ address, /** @type {(image: { url: string, width: number, height: number } | undefined) => void} */ told) {
 		// The Content-Security-Policy of the page (lua/web/server.lua) allows blob: but not data: URLs for images.
 		const [, type, content] = /^data:(image\/[^,;]+)[^,]*;base64,(.*)$/s.exec(address) ?? [];
 		if (type === undefined || content === undefined) return told(undefined);
@@ -56,12 +56,12 @@ const parts = {
 		}
 		const image = new Image();
 		image.src = own;
-		image.decode().then(() => told({ address: own, w: image.naturalWidth || 300, h: image.naturalHeight || 150 }), () => {
+		image.decode().then(() => told({ url: own, width: image.naturalWidth || 300, height: image.naturalHeight || 150 }), () => {
 			URL.revokeObjectURL(own);
 			told(undefined);
 		}).catch(reportError);
 	},
-	let_go: (/** @type {{ address: string }} */ { address }) => URL.revokeObjectURL(address),
+	let_go: (/** @type {{ url: string }} */ { url }) => URL.revokeObjectURL(url),
 	drawing_documents,
 	font_specimen,
 	framed_pdf,

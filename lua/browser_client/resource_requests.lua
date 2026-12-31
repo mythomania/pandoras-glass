@@ -189,7 +189,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 		if given then address = address .. (version ~= "" and "&" or "?") .. "with=" .. browser.encodeURIComponent(given) end
 		local running = { cancel = function() aborting.abort() end, subscribe_to_progress = follow_progress } --: is(running, results.Operation)
 		local none = not_now(NO_CONNECTION)
-		if texts.size(address) > MOST then
+		if texts.utf8_byte_count(address) > MOST then
 			change(thing, given, new_key(), tell_progress, content, hear)
 			return running
 		end

@@ -72,7 +72,7 @@ return function(reach, files_at, removed_at)
 		return steps.operation
 	end
 
-	local files = { trashed = function() return nil end, key = function(at) return at end, is_in_trash = function(at) return texts.starts(at, removed_at .. "/") end, put_in_trash = put_in_trash, put_back = function(one, folder_at, name, told)
+	local files = { trashed = function() return nil end, key = function(at) return at end, is_in_trash = function(at) return texts.starts_with(at, removed_at .. "/") end, put_in_trash = put_in_trash, put_back = function(one, folder_at, name, told)
 		given_folder(folder_at, function(folder, why)
 			if folder == nil then return told(why) end
 			reach.call(one.versioned_address, "move_to", object({ folder = folder, name = name }), function(moved) told(moved.discriminator ~= "done" and results.error_message_from_result(moved) or nil) end)

@@ -1,100 +1,102 @@
--- Writes lua/text/language_data.lua, the language data of text.language, from the Unicode CLDR's JSON release:
+-- Writes lua/text/language_data.lua, which text.language uses, from the JSON release of the Unicode CLDR:
 --
 --   bin/luajit lua/text/from_cldr.lua CLDR-JSON [OUT-FILE]
 --
--- CLDR-JSON: a folder with these files of one release of https://github.com/unicode-org/cldr-json (under cldr-json/ there), all in it itself:
+-- CLDR-JSON: A folder that directly contains these files of a release of https://github.com/unicode-org/cldr-json (there in cldr-json/):
 --
 --   cldr-core/supplemental/likelySubtags.json, cldr-core/supplemental/aliases.json,
---   cldr-localenames-full/main/en/scripts.json,
---   cldr-localenames-full/main/en/languages.json.
+--   cldr-localenames-full/main/en/scripts.json, cldr-localenames-full/main/en/languages.json.
 --
--- What is kept, as space- or "|"-separated strings that text.language unpacks when first used:
---   likely: every likely-subtags rule. Rules whose key is a bare language that stays the language of the result are grouped by the script and
---     region they add ("Latn-US" = "en ..."); the rest are "key=value".
---   aliases: the language aliases whose key is a language subtag alone (iw=he, sh=sr-Latn, cmn=zh).
---   scripts: English names ("key=name|..."), the plain forms (no -alt- or -menu- variants).
---   names: the same of the languages, some with a script or region (en=English|pt-BR=Brazilian Portuguese|...).
+-- The fields of the result, which text.language unpacks when it first needs them:
+--   languages_by_likely_script_and_region: The likely-subtags rules that keep a language and add a script and a region: "Latn-US" = "en
+--   ...".
+--   likely_subtags: All other rules, as "key=value ...".
+--   language_aliases: The replacements for language subtags, as "iw=he sh=sr-Latn cmn=zh ...".
+--   script_names, language_names: English names, as "key=name|...", without the variants with -alt- and -menu-. Some languages have a
+--   script or a
+--     region: "pt-BR=Brazilian Portuguese".
 local root = arg[0]:match("^(.*)lua/text/[^/]*$")
 local formatted = loadfile(root .. "lua/pdog/formatted_text.lua")(root .. ".")
 local json = dofile(root .. "lua/sandbox.lua").modules(root .. "lua/").require("web.json")
-local folder = assert(arg[1], "lua/text/from_cldr.lua CLDR-JSON [OUT-FILE]")
-local out = arg[2] or root .. "lua/text/language_data.lua"
+local input_folder = assert(arg[1], "lua/text/from_cldr.lua CLDR-JSON [OUT-FILE]")
+local output_path = arg[2] or root .. "lua/text/language_data.lua"
 
--- The value at the end of these fields.
-local function load_json(name, ...)
-	local file = assert(io.open(folder .. "/" .. name, "rb"))
+-- Returns the value at the end of a path of fields.
+local function read_json_field(file_name, ...)
+	local file = assert(io.open(input_folder .. "/" .. file_name, "rb"))
 	local value = assert(json.parse(file:read("*a")))
 	file:close()
 	for _, field in ipairs({ ... }) do value = value.fields[field] end
 	return value.fields or value
 end
 
-local function sorted_keys(map)
+local function list_sorted_keys(map)
 	local keys = {}
 	for key in pairs(map) do keys[#keys + 1] = key end
 	table.sort(keys)
 	return keys
 end
 
--- How many code points.
-local function length(text) return select(2, text:gsub("[^\128-\191]", "")) end
+local function count_code_points(text) return select(2, text:gsub("[^\128-\191]", "")) end
 
-local function quote(text) return '"' .. text:gsub('[\\"]', "\\%0") .. '"' end
+local function serialize_string(text) return '"' .. text:gsub('[\\"]', "\\%0") .. '"' end
 
--- The items, each with the separator after it, as texts of about 100 characters that Lua joins.
-local WIDTH = 100
-local function wrap(items, separator, indentation)
+local MAX_LINE_CODE_POINTS = 100
+
+-- Returns a Lua expression for the items, each with the separator after it. It joins strings of about MAX_LINE_CODE_POINTS, one on each
+-- line.
+local function serialize_items(items, separator, indentation)
 	local lines, line = {}, ""
 	for _, item in ipairs(items) do
-		local piece = item .. separator
-		if line ~= "" and length(line) + length(piece) > WIDTH then
-			lines[#lines + 1] = quote(line)
+		local item_with_separator = item .. separator
+		if line ~= "" and count_code_points(line) + count_code_points(item_with_separator) > MAX_LINE_CODE_POINTS then
+			lines[#lines + 1] = serialize_string(line)
 			line = ""
 		end
-		line = line .. piece
+		line = line .. item_with_separator
 	end
-	lines[#lines + 1] = quote(line)
+	lines[#lines + 1] = serialize_string(line)
 	return table.concat(lines, "\n" .. indentation .. ".. ")
 end
 
-local function names(map)
+local function serialize_names(name_by_key)
 	local items = {}
-	for _, key in ipairs(sorted_keys(map)) do
-		if not key:find("-alt-", 1, true) and not key:find("-menu-", 1, true) then items[#items + 1] = key .. "=" .. map[key] end
+	for _, key in ipairs(list_sorted_keys(name_by_key)) do
+		if not key:find("-alt-", 1, true) and not key:find("-menu-", 1, true) then items[#items + 1] = key .. "=" .. name_by_key[key] end
 	end
-	return wrap(items, "|", "\t\t")
+	return serialize_items(items, "|", "\t\t")
 end
 
-local version = load_json("likelySubtags.json", "supplemental", "version", "_cldrVersion")
-local likely = load_json("likelySubtags.json", "supplemental", "likelySubtags")
-local aliases = load_json("aliases.json", "supplemental", "metadata", "alias", "languageAlias")
-local scripts = load_json("scripts.json", "main", "en", "localeDisplayNames", "scripts")
-local languages = load_json("languages.json", "main", "en", "localeDisplayNames", "languages")
+local cldr_version = read_json_field("likelySubtags.json", "supplemental", "version", "_cldrVersion")
+local likely_subtags = read_json_field("likelySubtags.json", "supplemental", "likelySubtags")
+local aliases = read_json_field("aliases.json", "supplemental", "metadata", "alias", "languageAlias")
+local scripts = read_json_field("scripts.json", "main", "en", "localeDisplayNames", "scripts")
+local languages = read_json_field("languages.json", "main", "en", "localeDisplayNames", "languages")
 
-local groups, others = {}, {}
-for _, key in ipairs(sorted_keys(likely)) do
-	local language, added = likely[key]:match("^([^-]*)%-([^-]*%-[^-]*)$")
+local languages_by_added_subtags, other_likely_subtags = {}, {}
+for _, key in ipairs(list_sorted_keys(likely_subtags)) do
+	local language, added_subtags = likely_subtags[key]:match("^([^-]*)%-([^-]*%-[^-]*)$")
 	if language == key and key ~= "und" then
-		groups[added] = groups[added] or {}
-		table.insert(groups[added], key)
+		languages_by_added_subtags[added_subtags] = languages_by_added_subtags[added_subtags] or {}
+		table.insert(languages_by_added_subtags[added_subtags], key)
 	else
-		others[#others + 1] = key .. "=" .. likely[key]
+		other_likely_subtags[#other_likely_subtags + 1] = key .. "=" .. likely_subtags[key]
 	end
 end
-local alias = {}
-for _, key in ipairs(sorted_keys(aliases)) do
-	if key:find("^%l+$") and #key >= 2 and #key <= 8 then alias[#alias + 1] = key .. "=" .. aliases[key].fields._replacement end
+local language_aliases = {}
+for _, key in ipairs(list_sorted_keys(aliases)) do
+	if key:find("^%l+$") and #key >= 2 and #key <= 8 then language_aliases[#language_aliases + 1] = key .. "=" .. aliases[key].fields._replacement end
 end
 
-local parts = { "-- Generated by lua/text/from_cldr.lua from Unicode CLDR ", version, ". Do not edit.\n",
-	"-- Likely subtags, language aliases and English names of scripts and languages; see\n-- lua/text/from_cldr.lua for the encoding.\n",
-	'return {\n\tversion = "', version, '",\n\tlikely_groups = {\n' }
-for _, added in ipairs(sorted_keys(groups)) do parts[#parts + 1] = "\t\t[" .. quote(added) .. "] = " .. wrap(groups[added], " ", "\t\t\t") .. ",\n" end
-parts[#parts + 1] = table.concat({ "\t},\n",
-	"\tlikely = ", wrap(others, " ", "\t\t"), ",\n",
-	"\taliases = ", wrap(alias, " ", "\t\t"), ",\n",
-	"\tscripts = ", names(scripts), ",\n",
-	"\tnames = ", names(languages), ",\n}\n" })
-local file = assert(io.open(out, "wb"))
-file:write(formatted(table.concat(parts)))
+local output_parts = { "-- Generated by lua/text/from_cldr.lua from Unicode CLDR ", cldr_version, ". Do not edit.\n",
+	"-- Likely subtags, language aliases and English names of scripts and languages. See lua/text/from_cldr.lua for the format.\n",
+	'return {\n\tversion = "', cldr_version, '",\n\tlanguages_by_likely_script_and_region = {\n' }
+for _, added_subtags in ipairs(list_sorted_keys(languages_by_added_subtags)) do output_parts[#output_parts + 1] = "\t\t[" .. serialize_string(added_subtags) .. "] = " .. serialize_items(languages_by_added_subtags[added_subtags], " ", "\t\t\t") .. ",\n" end
+output_parts[#output_parts + 1] = table.concat({ "\t},\n",
+	"\tlikely_subtags = ", serialize_items(other_likely_subtags, " ", "\t\t"), ",\n",
+	"\tlanguage_aliases = ", serialize_items(language_aliases, " ", "\t\t"), ",\n",
+	"\tscript_names = ", serialize_names(scripts), ",\n",
+	"\tlanguage_names = ", serialize_names(languages), ",\n}\n" })
+local file = assert(io.open(output_path, "wb"))
+file:write(formatted(table.concat(output_parts)))
 file:close()

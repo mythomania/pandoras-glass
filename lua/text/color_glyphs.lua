@@ -1,186 +1,180 @@
--- Color glyphs (COLRv0 and COLRv1 paint graphs, CBDT and sbix PNG
--- bitmaps) rendered from HarfBuzz's paint operations (text.harfbuzz's
--- Font:paint) into premultiplied pixels. Fills, gradients and images are
--- composited source-over onto the current group within the current clip;
--- groups are composited onto the one below with their mode, per the W3C
--- Compositing and Blending spec that COLRv1 refers to. Clip shapes go through
--- text.glyph_rasterizer's coverage.
+-- Renders color glyphs (COLRv0, COLRv1, and PNG bitmaps in CBDT and sbix) into premultiplied pixels, from the paint operations of HarfBuzz
+-- (text.harfbuzz).
 --
---   paint(memory, outline, png) -> { glyph }; memory: bind.memory;
---     outline: text.glyph_rasterizer's functions; png: draw.png_decoder's
+-- Fills, gradients and images are composited source-over onto the current group, within the current clip. A group is composited onto the
+-- one below it with its mode, as specified in the W3C's "Compositing and Blending", which COLRv1 refers to.
 local bit = require("bit")
 local blending = require("draw.blend")
 local fonts = require("text.fonts")
 local harfbuzz = require("text.harfbuzz")
-local images = require("draw.png_decoder")
+local png_decoders = require("draw.png_decoder")
 local memories = require("bind.memory")
-local outlines = require("text.glyph_rasterizer")
+local glyph_rasterizers = require("text.glyph_rasterizer")
 local pixel_images = require("draw.pixel_image")
 
---: local Affine = harfbuzz.Affine
+--: local Affine = harfbuzz.AffineTransform
 --: local Floats = memories.Floats
 --: local Doubles = memories.Doubles
---: local Picture = pixel_images.PixelImage
+--: local PixelImage = pixel_images.PixelImage
 
 local floor, ceil, min, max, abs, sqrt, atan2, pi =
 	math.floor, math.ceil, math.min, math.max, math.abs, math.sqrt, math.atan2, math.pi
 local band, rshift, lshift, bor = bit.band, bit.rshift, bit.lshift, bit.bor
 
--- Affine maps: x' = a x + c y + e, y' = b x + d y + f. n first, then m.
-local function compose(m, n)
-	--: is(m, Affine)
-	--: is(n, Affine)
+-- Returns the transform that applies `inner` first and then `outer`.
+local function compose_transforms(outer, inner)
+	--: is(outer, Affine)
+	--: is(inner, Affine)
 	--: returns(Affine)
 	return {
-		a = m.a * n.a + m.c * n.b, b = m.b * n.a + m.d * n.b,
-		c = m.a * n.c + m.c * n.d, d = m.b * n.c + m.d * n.d,
-		e = m.a * n.e + m.c * n.f + m.e, f = m.b * n.e + m.d * n.f + m.f,
+		a = outer.a * inner.a + outer.c * inner.b, b = outer.b * inner.a + outer.d * inner.b,
+		c = outer.a * inner.c + outer.c * inner.d, d = outer.b * inner.c + outer.d * inner.d,
+		e = outer.a * inner.e + outer.c * inner.f + outer.e, f = outer.b * inner.e + outer.d * inner.f + outer.f,
 	}
 end
 
-local function invert(m)
-	--: is(m, Affine)
+local function invert_transform(transform)
+	--: is(transform, Affine)
 	--: returns(Optional(Affine))
-	local det = m.a * m.d - m.b * m.c
-	if det == 0 then return nil end
-	local a, b, c, d = m.d / det, -m.b / det, -m.c / det, m.a / det
-	return { a = a, b = b, c = c, d = d, e = -(a * m.e + c * m.f), f = -(b * m.e + d * m.f) }
+	local determinant = transform.a * transform.d - transform.b * transform.c
+	if determinant == 0 then return nil end
+	local a, b, c, d = transform.d / determinant, -transform.b / determinant, -transform.c / determinant, transform.a / determinant
+	return { a = a, b = b, c = c, d = d, e = -(a * transform.e + c * transform.f), f = -(b * transform.e + d * transform.f) }
 end
 
--- Porter-Duff operators: the source and backdrop factors Fa, Fb from the
--- source and backdrop alphas.
-local porter_duff = {
+-- The Porter-Duff operators: functions that return the factors Fa and Fb of source and backdrop from their alphas.
+local PORTER_DUFF_FACTORS = {
 	clear = function() return 0, 0 end,
 	src = function() return 1, 0 end,
 	dest = function() return 0, 1 end,
-	src_over = function(as) return 1, 1 - as end,
-	dest_over = function(_, ab) return 1 - ab, 1 end,
-	src_in = function(_, ab) return ab, 0 end,
-	dest_in = function(as) return 0, as end,
-	src_out = function(_, ab) return 1 - ab, 0 end,
-	dest_out = function(as) return 0, 1 - as end,
-	src_atop = function(as, ab) return ab, 1 - as end,
-	dest_atop = function(as, ab) return 1 - ab, as end,
-	xor = function(as, ab) return 1 - ab, 1 - as end,
+	src_over = function(source_alpha) return 1, 1 - source_alpha end,
+	dest_over = function(_, backdrop_alpha) return 1 - backdrop_alpha, 1 end,
+	src_in = function(_, backdrop_alpha) return backdrop_alpha, 0 end,
+	dest_in = function(source_alpha) return 0, source_alpha end,
+	src_out = function(_, backdrop_alpha) return 1 - backdrop_alpha, 0 end,
+	dest_out = function(source_alpha) return 0, 1 - source_alpha end,
+	src_atop = function(source_alpha, backdrop_alpha) return backdrop_alpha, 1 - source_alpha end,
+	dest_atop = function(source_alpha, backdrop_alpha) return 1 - backdrop_alpha, source_alpha end,
+	xor = function(source_alpha, backdrop_alpha) return 1 - backdrop_alpha, 1 - source_alpha end,
 	plus = function() return 1, 1 end,
 }
 
---: is(porter_duff, Map(String, Function({ Number, Number }, { Number, Number })))
+--: is(PORTER_DUFF_FACTORS, Map(String, Function({ Number, Number }, { Number, Number })))
 
--- Composites layer src onto dst (n pixels) with a Porter-Duff operator.
-local function composite(dst, src, n, factors)
-	--: is(dst, Floats)
-	--: is(src, Floats)
+-- Composites the source onto the backdrop with a Porter-Duff operator.
+local function composite_layers(backdrop, source, pixel_count, get_factors)
+	--: is(backdrop, Floats)
+	--: is(source, Floats)
 	--: returns()
-	for o = 0, 4 * n - 4, 4 do
-		local fa, fb = factors(src:get(o + 3), dst:get(o + 3))
-		for i = o, o + 3 do dst:set(i, min(1, src:get(i) * fa + dst:get(i) * fb)) end
+	for offset = 0, 4 * pixel_count - 4, 4 do
+		local source_factor, backdrop_factor = get_factors(source:get(offset + 3), backdrop:get(offset + 3))
+		for i = offset, offset + 3 do backdrop:set(i, min(1, source:get(i) * source_factor + backdrop:get(i) * backdrop_factor)) end
 	end
 end
 
--- And with a blend function, of the backdrop's color and the source's.
-local function composite_blended(dst, src, n, blend)
-	--: is(dst, Floats)
-	--: is(src, Floats)
+-- Composites the source onto the backdrop with a blend function, which gets the color of the backdrop and then that of the source, not
+-- premultiplied.
+local function blend_layers(backdrop, source, pixel_count, blend)
+	--: is(backdrop, Floats)
+	--: is(source, Floats)
 	--: returns()
-	for o = 0, 4 * n - 4, 4 do
-		local sr, sg, sb, sa = src:get(o), src:get(o + 1), src:get(o + 2), src:get(o + 3)
+	for offset = 0, 4 * pixel_count - 4, 4 do
+		local sr, sg, sb, sa = source:get(offset), source:get(offset + 1), source:get(offset + 2), source:get(offset + 3)
 		if sa > 0 then
-			local br, bg, bb, ba = dst:get(o), dst:get(o + 1), dst:get(o + 2), dst:get(o + 3)
+			local br, bg, bb, ba = backdrop:get(offset), backdrop:get(offset + 1), backdrop:get(offset + 2), backdrop:get(offset + 3)
 			-- co = cs (1 - ab) + cb (1 - as) + as ab B(Cb, Cs)
 			local vr, vg, vb = 0, 0, 0
 			if ba > 0 then vr, vg, vb = br / ba, bg / ba, bb / ba end
 			local r, g, b = blend(vr, vg, vb, sr / sa, sg / sa, sb / sa)
 			local k = sa * ba
-			dst:set(o, sr * (1 - ba) + br * (1 - sa) + k * r)
-			dst:set(o + 1, sg * (1 - ba) + bg * (1 - sa) + k * g)
-			dst:set(o + 2, sb * (1 - ba) + bb * (1 - sa) + k * b)
-			dst:set(o + 3, sa + ba - k)
+			backdrop:set(offset, sr * (1 - ba) + br * (1 - sa) + k * r)
+			backdrop:set(offset + 1, sg * (1 - ba) + bg * (1 - sa) + k * g)
+			backdrop:set(offset + 2, sb * (1 - ba) + bb * (1 - sa) + k * b)
+			backdrop:set(offset + 3, sa + ba - k)
 		end
 	end
 end
 
-local function composite_as(dst, src, n, mode)
-	--: is(mode, String)
+local function composite_by_mode(backdrop, source, pixel_count, composite_mode)
+	--: is(composite_mode, String)
 	--: returns()
-	local factors, one, blend = porter_duff[mode], blending.separable_functions_by_mode[mode], blending.non_separable_functions_by_mode[(mode:gsub("^hsl_", ""))]
-	if factors then return composite(dst, src, n, factors) end
-	if one then
-		blend = function(vr, vg, vb, ur, ug, ub) return one(vr, ur), one(vg, ug), one(vb, ub) end
+	local get_factors, blend_component, blend = PORTER_DUFF_FACTORS[composite_mode], blending.separable_functions_by_mode[composite_mode], blending.non_separable_functions_by_mode[(composite_mode:gsub("^hsl_", ""))]
+	if get_factors then return composite_layers(backdrop, source, pixel_count, get_factors) end
+	if blend_component then
+		blend = function(vr, vg, vb, ur, ug, ub) return blend_component(vr, ur), blend_component(vg, ug), blend_component(vb, ub) end
 	end
-	if not blend then error("no way to composite is called " .. mode) end
-	composite_blended(dst, src, n, blend)
+	if not blend then error("no way to composite is called " .. composite_mode) end
+	blend_layers(backdrop, source, pixel_count, blend)
 end
 
--- A color line: from the first offset to the last, and its colors between
--- them, `count` times offset, r, g, b, a; premultiplied, 0 to 1.
---: Line = { count = Number, first = Number, last = Number, at = Doubles, extend = String }
---: ForeGround = { r = Number, g = Number, b = Number, a = Number }
+-- stop_data: For each stop, its offset and its premultiplied r, g, b, a from 0 to 1.
+--: ResolvedColorLine = { stop_count = Number, first_stop_offset = Number, last_stop_offset = Number, stop_data = Doubles, extend_mode = String }
+--: TextColor = { r = Number, g = Number, b = Number, a = Number }
 
-local function resolve_stops(memory, stops, fg)
+local function resolve_color_line(memory, color_line, text_color)
 	--: is(memory, memories.Memory)
-	--: is(stops, harfbuzz.Stops)
-	--: is(fg, ForeGround)
-	--: returns(Line)
-	local out = {}
-	for i, s in ipairs(stops.list) do
-		local c = s.color
-		local r, g, b, a = c.r, c.g, c.b, c.a / 255
-		if c.fg then
-			r, g, b = fg.r, fg.g, fg.b
-			a = a * fg.a
+	--: is(color_line, harfbuzz.ColorLine)
+	--: is(text_color, TextColor)
+	--: returns(ResolvedColorLine)
+	local resolved_stops = {}
+	for i, color_stop in ipairs(color_line.color_stops) do
+		local color = color_stop.color
+		local r, g, b, a = color.r, color.g, color.b, color.a / 255
+		if color.is_text_color then
+			r, g, b = text_color.r, text_color.g, text_color.b
+			a = a * text_color.a
 		end
-		out[i] = { offset = s.offset, r = r / 255 * a, g = g / 255 * a, b = b / 255 * a, a = a }
+		resolved_stops[i] = { offset = color_stop.offset, r = r / 255 * a, g = g / 255 * a, b = b / 255 * a, a = a }
 	end
-	table.sort(out, function(p, q) return p.offset < q.offset end)
-	local at = memory.Doubles(5 * #out)
-	local first, last = 0, 0
-	for i, s in ipairs(out) do
-		local o = 5 * (i - 1)
-		at:set(o, s.offset)
-		at:set(o + 1, s.r)
-		at:set(o + 2, s.g)
-		at:set(o + 3, s.b)
-		at:set(o + 4, s.a)
-		if i == 1 then first = s.offset end
-		last = s.offset
+	table.sort(resolved_stops, function(p, q) return p.offset < q.offset end)
+	local stop_data = memory.Doubles(5 * #resolved_stops)
+	local first_stop_offset, last_stop_offset = 0, 0
+	for i, resolved_stop in ipairs(resolved_stops) do
+		local data_offset = 5 * (i - 1)
+		stop_data:set(data_offset, resolved_stop.offset)
+		stop_data:set(data_offset + 1, resolved_stop.r)
+		stop_data:set(data_offset + 2, resolved_stop.g)
+		stop_data:set(data_offset + 3, resolved_stop.b)
+		stop_data:set(data_offset + 4, resolved_stop.a)
+		if i == 1 then first_stop_offset = resolved_stop.offset end
+		last_stop_offset = resolved_stop.offset
 	end
-	return { count = #out, first = first, last = last, at = at, extend = stops.extend }
+	return { stop_count = #resolved_stops, first_stop_offset = first_stop_offset, last_stop_offset = last_stop_offset, stop_data = stop_data, extend_mode = color_line.extend_mode }
 end
 
-local function extend_t(t, t0, t1, mode)
-	if mode == "pad" or t1 <= t0 then return t end
-	local span = t1 - t0
-	local u = (t - t0) / span
-	if mode == "repeat" then
-		return t0 + (u - floor(u)) * span
+local function extend_position(position, start_position, end_position, extend_mode)
+	if extend_mode == "pad" or end_position <= start_position then return position end
+	local length = end_position - start_position
+	local repeated_position = (position - start_position) / length
+	if extend_mode == "repeat" then
+		return start_position + (repeated_position - floor(repeated_position)) * length
 	end
-	local k = u % 2
-	if k > 1 then k = 2 - k end
-	return t0 + k * span
+	local reflected_position = repeated_position % 2
+	if reflected_position > 1 then reflected_position = 2 - reflected_position end
+	return start_position + reflected_position * length
 end
 
--- The color of a line at t.
-local function stop_color(line, t)
-	--: is(line, Line)
+-- Returns the premultiplied color of a color line at a position.
+local function calculate_line_color(color_line, position)
+	--: is(color_line, ResolvedColorLine)
 	--: returns(Number, Number, Number, Number)
-	local at, last = line.at, 5 * (line.count - 1)
-	if last < 0 then return 0, 0, 0, 0 end
-	t = extend_t(t, line.first, line.last, line.extend)
-	if t <= line.first then return at:get(1), at:get(2), at:get(3), at:get(4) end
-	if t >= line.last then return at:get(last + 1), at:get(last + 2), at:get(last + 3), at:get(last + 4) end
-	local o = 5
-	while t > at:get(o) do o = o + 5 end
-	local below, above = at:get(o - 5), at:get(o)
-	local f = above > below and (t - below) / (above - below) or 1
-	local r, g, b, a = at:get(o - 4), at:get(o - 3), at:get(o - 2), at:get(o - 1)
-	return r + (at:get(o + 1) - r) * f, g + (at:get(o + 2) - g) * f, b + (at:get(o + 3) - b) * f, a + (at:get(o + 4) - a) * f
+	local stop_data, last_data_offset = color_line.stop_data, 5 * (color_line.stop_count - 1)
+	if last_data_offset < 0 then return 0, 0, 0, 0 end
+	position = extend_position(position, color_line.first_stop_offset, color_line.last_stop_offset, color_line.extend_mode)
+	if position <= color_line.first_stop_offset then return stop_data:get(1), stop_data:get(2), stop_data:get(3), stop_data:get(4) end
+	if position >= color_line.last_stop_offset then return stop_data:get(last_data_offset + 1), stop_data:get(last_data_offset + 2), stop_data:get(last_data_offset + 3), stop_data:get(last_data_offset + 4) end
+	local data_offset = 5
+	while position > stop_data:get(data_offset) do data_offset = data_offset + 5 end
+	local offset_below, offset_above = stop_data:get(data_offset - 5), stop_data:get(data_offset)
+	local fraction = offset_above > offset_below and (position - offset_below) / (offset_above - offset_below) or 1
+	local r, g, b, a = stop_data:get(data_offset - 4), stop_data:get(data_offset - 3), stop_data:get(data_offset - 2), stop_data:get(data_offset - 1)
+	return r + (stop_data:get(data_offset + 1) - r) * fraction, g + (stop_data:get(data_offset + 2) - g) * fraction, b + (stop_data:get(data_offset + 3) - b) * fraction, a + (stop_data:get(data_offset + 4) - a) * fraction
 end
 
--- Bilinear sample of level img at (u, v) in its pixels (centers at +0.5),
--- transparent outside: premultiplied r, g, b, a in 0..1.
-local function sample(img, u, v)
-	--: is(img, Picture)
+-- Returns the premultiplied color at (u, v) in pixels of the image, from 0 to 1. The center of a pixel is at 0.5. Outside of the image, it
+-- is transparent.
+local function sample_bilinearly(image, u, v)
+	--: is(image, PixelImage)
 	--: returns(Number, Number, Number, Number)
 	u, v = u - 0.5, v - 0.5
 	local x0, y0 = floor(u), floor(v)
@@ -189,294 +183,289 @@ local function sample(img, u, v)
 	for dy = 0, 1 do
 		for dx = 0, 1 do
 			local x, y = x0 + dx, y0 + dy
-			if x >= 0 and y >= 0 and x < img.width and y < img.height then
-				local wgt = (dx == 1 and fx or 1 - fx) * (dy == 1 and fy or 1 - fy)
-				local c = img.pixels:get(y * img.width + x)
-				a = a + rshift(c, 24) * wgt
-				r = r + band(rshift(c, 16), 255) * wgt
-				g = g + band(rshift(c, 8), 255) * wgt
-				b = b + band(c, 255) * wgt
+			if x >= 0 and y >= 0 and x < image.width and y < image.height then
+				local weight = (dx == 1 and fx or 1 - fx) * (dy == 1 and fy or 1 - fy)
+				local pixel = image.pixels:get(y * image.width + x)
+				a = a + rshift(pixel, 24) * weight
+				r = r + band(rshift(pixel, 16), 255) * weight
+				g = g + band(rshift(pixel, 8), 255) * weight
+				b = b + band(pixel, 255) * weight
 			end
 		end
 	end
 	return r / 255, g / 255, b / 255, a / 255
 end
 
-return function(memory, outline, png)
+--: ColorGlyphPainter = { create_color_bitmap = Function({ fonts.Face, Number, Number, Number, Number }, { Optional(glyph_rasterizers.GlyphBitmap) }) }
+return function(memory, glyph_rasterizer, png_decoder)
+	--: returns(ColorGlyphPainter)
 	--: is(memory, memories.Memory)
-	--: is(outline, outlines.M)
-	--: is(png, images.PngDecoder)
-	local M = {}
+	--: is(glyph_rasterizer, glyph_rasterizers.GlyphRasterizer)
+	--: is(png_decoder, png_decoders.PngDecoder)
 
-	-- A layer: premultiplied r, g, b, a (0..1) per pixel.
-	local function layer(n)
-		return memory.Floats(n * 4)
+	-- A layer has four numbers for each pixel: premultiplied r, g, b, a from 0 to 1.
+	local function create_layer(pixel_count)
+		return memory.Floats(pixel_count * 4)
 	end
 
-	-- An image at half its size, box-filtered.
-	local function half(img)
-		--: is(img, Picture)
-		--: returns(Picture)
-		local w, h = max(1, floor(img.width / 2)), max(1, floor(img.height / 2))
-		local px = memory.UInt32s(w * h)
-		for y = 0, h - 1 do
-			local above, below = y * 2 * img.width, min(img.height - 1, y * 2 + 1) * img.width
-			for x = 0, w - 1 do
-				local left, right = x * 2, min(img.width - 1, x * 2 + 1)
+	-- Returns the image at half its size (box filter).
+	local function halve_image(image)
+		--: is(image, PixelImage)
+		--: returns(PixelImage)
+		local half_width, half_height = max(1, floor(image.width / 2)), max(1, floor(image.height / 2))
+		local half_pixels = memory.UInt32s(half_width * half_height)
+		for y = 0, half_height - 1 do
+			local row_above, row_below = y * 2 * image.width, min(image.height - 1, y * 2 + 1) * image.width
+			for x = 0, half_width - 1 do
+				local left_column, right_column = x * 2, min(image.width - 1, x * 2 + 1)
 				local r, g, b, a = 0, 0, 0, 0
-				for i = 0, 3 do
-					local c = img.pixels:get((i < 2 and above or below) + (i % 2 == 0 and left or right))
-					a = a + rshift(c, 24)
-					r = r + band(rshift(c, 16), 255)
-					g = g + band(rshift(c, 8), 255)
-					b = b + band(c, 255)
+				for sample_index = 0, 3 do
+					local pixel = image.pixels:get((sample_index < 2 and row_above or row_below) + (sample_index % 2 == 0 and left_column or right_column))
+					a = a + rshift(pixel, 24)
+					r = r + band(rshift(pixel, 16), 255)
+					g = g + band(rshift(pixel, 8), 255)
+					b = b + band(pixel, 255)
 				end
-				px:set(y * w + x, bor(lshift(floor(a / 4 + 0.5), 24), lshift(floor(r / 4 + 0.5), 16),
+				half_pixels:set(y * half_width + x, bor(lshift(floor(a / 4 + 0.5), 24), lshift(floor(r / 4 + 0.5), 16),
 					lshift(floor(g / 4 + 0.5), 8), floor(b / 4 + 0.5)))
 			end
 		end
-		return { width = w, height = h, pixels = px }
+		return { width = half_width, height = half_height, pixels = half_pixels }
 	end
 
 	local function decode_image(image)
-		--: is(image, harfbuzz.Picture)
-		--: returns(Optional(Picture))
-		local w, h = image.w, image.h
+		--: is(image, harfbuzz.GlyphImage)
+		--: returns(Optional(PixelImage))
+		local width, height = image.width, image.height
 		if image.format == "png " then
-			return (png.decode(image.data))
+			return (png_decoder.decode(image.data))
 		end
-		if image.format == "BGRA" and w > 0 and h > 0 and #image.data >= w * h * 4 then
-			-- Premultiplied BGRA rows, top to bottom: 0xAARRGGBB in little-endian
-			-- memory.
-			return { width = w, height = h, pixels = memory.uint32s_from_string(image.data:sub(1, w * h * 4)) }
+		if image.format == "BGRA" and width > 0 and height > 0 and #image.data >= width * height * 4 then
+			-- Rows of premultiplied BGRA from top to bottom, which is 0xAARRGGBB in little-endian memory.
+			return { width = width, height = height, pixels = memory.uint32s_from_string(image.data:sub(1, width * height * 4)) }
 		end
 		return nil
 	end
 
-	-- The canvas of one glyph, and what the operations change.
-	-- clip: what is drawn of each pixel. dst: the group drawn into.
-	--: Transform = { by = Affine, below = Optional(Transform) }
-	--: Clip = { cover = Floats, below = Optional(Clip) }
-	--: Group = { px = Floats, below = Optional(Group) }
+	-- The state of painting one glyph. Transforms, clips and groups are stacks, linked by `below`. coverage: How much of each pixel is
+	-- drawn. layer: What the group has drawn.
+	--: TransformStack = { transform = Affine, below = Optional(TransformStack) }
+	--: ClipStack = { coverage = Floats, below = Optional(ClipStack) }
+	--: GroupStack = { layer = Floats, below = Optional(GroupStack) }
 	local Canvas = {}
 	Canvas.__index = Canvas
 
 	function Canvas:push_clip(contours)
-		--: is(contours, List(harfbuzz.Contour))
+		--: is(contours, List(harfbuzz.GlyphContour))
 		--: returns()
-		local cover, clip = outline.coverage(contours, self.w, self.h, self.transform.by), self.clip
-		--: is(clip, Clip)
-		for i = 0, self.w * self.h - 1 do cover:set(i, cover:get(i) * clip.cover:get(i)) end
-		self.clip = { cover = cover, below = clip }
+		local coverage, clip = glyph_rasterizer.calculate_coverage(contours, self.width, self.height, self.transforms.transform), self.clips
+		--: is(clip, ClipStack)
+		for i = 0, self.width * self.height - 1 do coverage:set(i, coverage:get(i) * clip.coverage:get(i)) end
+		self.clips = { coverage = coverage, below = clip }
 	end
 
-	-- Composites, source-over, color(x, y) (font coordinates of the pixel
-	-- center under the current transform) masked by the clip.
-	function Canvas:fill(color)
-		--: is(color, Function({ Number, Number }, { Number, Number, Number, Number }))
+	-- Fills the clip source-over. get_color(x, y): Returns the premultiplied color at the center of a pixel, in font coordinates of the
+	-- current transform.
+	function Canvas:fill(get_color)
+		--: is(get_color, Function({ Number, Number }, { Number, Number, Number, Number }))
 		--: returns()
-		local by = invert(self.transform.by)
-		if not by then return end
-		local cover, dst = self.clip.cover, self.group.px
-		for y = 0, self.h - 1 do
-			for x = 0, self.w - 1 do
-				local i = y * self.w + x
-				local c = cover:get(i)
-				if c > 0 then
+		local inverse = invert_transform(self.transforms.transform)
+		if not inverse then return end
+		local coverage, target_layer = self.clips.coverage, self.groups.layer
+		for y = 0, self.height - 1 do
+			for x = 0, self.width - 1 do
+				local pixel_index = y * self.width + x
+				local pixel_coverage = coverage:get(pixel_index)
+				if pixel_coverage > 0 then
 					local cx, cy = x + 0.5, y + 0.5
-					local r, g, b, a = color(by.a * cx + by.c * cy + by.e, by.b * cx + by.d * cy + by.f)
+					local r, g, b, a = get_color(inverse.a * cx + inverse.c * cy + inverse.e, inverse.b * cx + inverse.d * cy + inverse.f)
 					if a > 0 then
-						r, g, b, a = r * c, g * c, b * c, a * c
-						local o, ia = i * 4, 1 - a
-						dst:set(o, r + dst:get(o) * ia)
-						dst:set(o + 1, g + dst:get(o + 1) * ia)
-						dst:set(o + 2, b + dst:get(o + 2) * ia)
-						dst:set(o + 3, a + dst:get(o + 3) * ia)
+						r, g, b, a = r * pixel_coverage, g * pixel_coverage, b * pixel_coverage, a * pixel_coverage
+						local data_offset, inverse_alpha = pixel_index * 4, 1 - a
+						target_layer:set(data_offset, r + target_layer:get(data_offset) * inverse_alpha)
+						target_layer:set(data_offset + 1, g + target_layer:get(data_offset + 1) * inverse_alpha)
+						target_layer:set(data_offset + 2, b + target_layer:get(data_offset + 2) * inverse_alpha)
+						target_layer:set(data_offset + 3, a + target_layer:get(data_offset + 3) * inverse_alpha)
 					end
 				end
 			end
 		end
 	end
 
-	function Canvas:linear(op, line)
-		--: is(op, harfbuzz.Linear)
-		--: is(line, Line)
+	function Canvas:fill_linear_gradient(gradient, color_line)
+		--: is(gradient, harfbuzz.PaintLinearGradient)
+		--: is(color_line, ResolvedColorLine)
 		--: returns()
-		-- p1 moved along p0p2 until p0p1 is perpendicular to it
-		-- (COLRv1 PaintLinearGradient).
-		local x0, y0 = op.x0, op.y0
-		local qx, qy = op.x2 - x0, op.y2 - y0
-		local q1x, q1y = op.x1 - x0, op.y1 - y0
+		-- Moves p1 parallel to p0p2 until p0p1 is perpendicular to p0p2 (COLRv1, PaintLinearGradient).
+		local x0, y0 = gradient.x0, gradient.y0
+		local qx, qy = gradient.x2 - x0, gradient.y2 - y0
+		local q1x, q1y = gradient.x1 - x0, gradient.y1 - y0
 		local qq = qx * qx + qy * qy
 		local k = qq > 0 and (q1x * qx + q1y * qy) / qq or 0
 		local dx, dy = q1x - k * qx, q1y - k * qy
 		local dd = dx * dx + dy * dy
 		if dd > 0 then
-			self:fill(function(x, y) return stop_color(line, ((x - x0) * dx + (y - y0) * dy) / dd) end)
+			self:fill(function(x, y) return calculate_line_color(color_line, ((x - x0) * dx + (y - y0) * dy) / dd) end)
 		end
 	end
 
-	function Canvas:radial(op, line)
-		--: is(op, harfbuzz.Radial)
-		--: is(line, Line)
+	function Canvas:fill_radial_gradient(gradient, color_line)
+		--: is(gradient, harfbuzz.PaintRadialGradient)
+		--: is(color_line, ResolvedColorLine)
 		--: returns()
-		local x0, y0, r0 = op.x0, op.y0, op.r0
-		local cdx, cdy, dr = op.x1 - x0, op.y1 - y0, op.r1 - r0
+		local x0, y0, r0 = gradient.x0, gradient.y0, gradient.r0
+		local cdx, cdy, dr = gradient.x1 - x0, gradient.y1 - y0, gradient.r1 - r0
 		local a = cdx * cdx + cdy * cdy - dr * dr
 		self:fill(function(x, y)
-			-- The largest t with r(t) >= 0 whose circle passes
-			-- through the point (two-point conical gradient).
+			-- The largest t with r(t) >= 0 whose circle passes through the point (two-point conical gradient).
 			local pdx, pdy = x - x0, y - y0
 			local b = pdx * cdx + pdy * cdy + r0 * dr
 			local c = pdx * pdx + pdy * pdy - r0 * r0
-			local t
+			local position
 			if abs(a) < 1e-9 then
 				if b == 0 then return 0, 0, 0, 0 end
-				t = c / (2 * b)
-				if r0 + t * dr < 0 then return 0, 0, 0, 0 end
+				position = c / (2 * b)
+				if r0 + position * dr < 0 then return 0, 0, 0, 0 end
 			else
-				local disc = b * b - a * c
-				if disc < 0 then return 0, 0, 0, 0 end
-				local sq = sqrt(disc)
-				local t1, t2 = (b + sq) / a, (b - sq) / a
+				local discriminant = b * b - a * c
+				if discriminant < 0 then return 0, 0, 0, 0 end
+				local discriminant_root = sqrt(discriminant)
+				local t1, t2 = (b + discriminant_root) / a, (b - discriminant_root) / a
 				if t1 < t2 then t1, t2 = t2, t1 end
 				if r0 + t1 * dr >= 0 then
-					t = t1
+					position = t1
 				elseif r0 + t2 * dr >= 0 then
-					t = t2
+					position = t2
 				else
 					return 0, 0, 0, 0
 				end
 			end
-			return stop_color(line, t)
+			return calculate_line_color(color_line, position)
 		end)
 	end
 
-	function Canvas:sweep(op, line)
-		--: is(op, harfbuzz.Sweep)
-		--: is(line, Line)
+	function Canvas:fill_sweep_gradient(gradient, color_line)
+		--: is(gradient, harfbuzz.PaintSweepGradient)
+		--: is(color_line, ResolvedColorLine)
 		--: returns()
-		local cx, cy, start, finish = op.x, op.y, op.start, op.finish
-		if finish == start then return end
+		local cx, cy, start_angle, end_angle = gradient.center_x, gradient.center_y, gradient.start_angle, gradient.end_angle
+		if end_angle == start_angle then return end
 		self:fill(function(x, y)
 			local angle = atan2(y - cy, x - cx)
 			if angle < 0 then angle = angle + 2 * pi end
-			return stop_color(line, (angle - start) / (finish - start))
+			return calculate_line_color(color_line, (angle - start_angle) / (end_angle - start_angle))
 		end)
 	end
 
-	function Canvas:image(op)
-		--: is(op, harfbuzz.Picture)
+	function Canvas:draw_image(image_operation)
+		--: is(image_operation, harfbuzz.GlyphImage)
 		--: returns()
-		local ext = op.extents
-		if not ext or ext.width == 0 or ext.height == 0 then return end
-		local whole = decode_image(op)
-		if not whole then return end
-		local img = whole
-		local by = self.transform.by
-		-- Image pixels per canvas pixel along x. A halving within a factor of
-		-- two of the canvas is read.
-		local scale = img.width / (abs(ext.width) * sqrt(by.a * by.a + by.b * by.b))
-		while scale >= 2 and (img.width > 1 or img.height > 1) do
-			img = half(img)
-			scale = scale / 2
+		local extents = image_operation.extents
+		if not extents or extents.width == 0 or extents.height == 0 then return end
+		local decoded_image = decode_image(image_operation)
+		if not decoded_image then return end
+		local image = decoded_image
+		local transform = self.transforms.transform
+		-- How many pixels of the image are in one pixel of the canvas along x. The image is halved until this is below 2.
+		local image_pixels_per_pixel = image.width / (abs(extents.width) * sqrt(transform.a * transform.a + transform.b * transform.b))
+		while image_pixels_per_pixel >= 2 and (image.width > 1 or image.height > 1) do
+			image = halve_image(image)
+			image_pixels_per_pixel = image_pixels_per_pixel / 2
 		end
-		local xb, yb, ew, eh = ext.x_bearing, ext.y_bearing, ext.width, ext.height
-		self:fill(function(x, y) return sample(img, (x - xb) / ew * img.width, (y - yb) / eh * img.height) end)
+		local xb, yb, ew, eh = extents.x_bearing, extents.y_bearing, extents.width, extents.height
+		self:fill(function(x, y) return sample_bilinearly(image, (x - xb) / ew * image.width, (y - yb) / eh * image.height) end)
 	end
 
-	function Canvas:paint(op)
-		--: is(op, harfbuzz.Paint)
+	function Canvas:apply_operation(operation)
+		--: is(operation, harfbuzz.PaintOperation)
 		--: returns()
-		if op.discriminator == "push_transform" then
-			self.transform = { by = compose(self.transform.by, op.by), below = self.transform }
-		elseif op.discriminator == "pop_transform" then
-			self.transform = self.transform.below or self.transform
-		elseif op.discriminator == "push_clip_glyph" then
-			self:push_clip(self.font:outline(op.gid) or {})
-		elseif op.discriminator == "push_clip_box" then
-			self:push_clip({ { { op.x0, op.y0, 1 }, { op.x1, op.y0, 1 }, { op.x1, op.y1, 1 }, { op.x0, op.y1, 1 } } })
-		elseif op.discriminator == "pop_clip" then
-			self.clip = self.clip.below or self.clip
-		elseif op.discriminator == "color" then
-			local c, fg = op.color, self.fg
-			local r, g, b, a = c.r, c.g, c.b, c.a / 255
-			if c.fg then
-				self.used_fg = true
-				r, g, b, a = fg.r, fg.g, fg.b, a * fg.a
+		if operation.discriminator == "push_transform" then
+			self.transforms = { transform = compose_transforms(self.transforms.transform, operation.transform), below = self.transforms }
+		elseif operation.discriminator == "pop_transform" then
+			self.transforms = self.transforms.below or self.transforms
+		elseif operation.discriminator == "push_clip_glyph" then
+			self:push_clip(self.harfbuzz_font:get_outline(operation.glyph_id) or {})
+		elseif operation.discriminator == "push_clip_box" then
+			self:push_clip({ { { operation.x0, operation.y0, 1 }, { operation.x1, operation.y0, 1 }, { operation.x1, operation.y1, 1 }, { operation.x0, operation.y1, 1 } } })
+		elseif operation.discriminator == "pop_clip" then
+			self.clips = self.clips.below or self.clips
+		elseif operation.discriminator == "color" then
+			local color, text_color = operation.color, self.text_color
+			local r, g, b, a = color.r, color.g, color.b, color.a / 255
+			if color.is_text_color then
+				self.uses_text_color = true
+				r, g, b, a = text_color.r, text_color.g, text_color.b, a * text_color.a
 			end
 			r, g, b = r / 255 * a, g / 255 * a, b / 255 * a
 			self:fill(function() return r, g, b, a end)
-		elseif op.discriminator == "linear" then
-			self:linear(op, self:line(op.stops))
-		elseif op.discriminator == "radial" then
-			self:radial(op, self:line(op.stops))
-		elseif op.discriminator == "sweep" then
-			self:sweep(op, self:line(op.stops))
-		elseif op.discriminator == "image" then
-			self:image(op)
-		elseif op.discriminator == "push_group" then
-			self.group = { px = layer(self.w * self.h), below = self.group }
-		elseif op.discriminator == "pop_group" then
-			local below = self.group.below
-			if below then
-				composite_as(below.px, self.group.px, self.w * self.h, op.mode)
-				self.group = below
+		elseif operation.discriminator == "linear" then
+			self:fill_linear_gradient(operation, self:resolve_line(operation.color_line))
+		elseif operation.discriminator == "radial" then
+			self:fill_radial_gradient(operation, self:resolve_line(operation.color_line))
+		elseif operation.discriminator == "sweep" then
+			self:fill_sweep_gradient(operation, self:resolve_line(operation.color_line))
+		elseif operation.discriminator == "image" then
+			self:draw_image(operation)
+		elseif operation.discriminator == "push_group" then
+			self.groups = { layer = create_layer(self.width * self.height), below = self.groups }
+		elseif operation.discriminator == "pop_group" then
+			local group_below = self.groups.below
+			if group_below then
+				composite_by_mode(group_below.layer, self.groups.layer, self.width * self.height, operation.composite_mode)
+				self.groups = group_below
 			end
 		end
 	end
 
-	function Canvas:line(stops)
-		--: is(stops, harfbuzz.Stops)
-		--: returns(Line)
-		for _, stop in ipairs(stops.list) do
-			if stop.color.fg then self.used_fg = true end
+	function Canvas:resolve_line(color_line)
+		--: is(color_line, harfbuzz.ColorLine)
+		--: returns(ResolvedColorLine)
+		for _, color_stop in ipairs(color_line.color_stops) do
+			if color_stop.color.is_text_color then self.uses_text_color = true end
 		end
-		return resolve_stops(memory, stops, self.fg)
+		return resolve_color_line(memory, color_line, self.text_color)
 	end
 
-	-- A premultiplied component of a pixel with alpha a, as a byte.
-	local function byte(v, a) return floor(min(a, max(0, v)) * 255 + 0.5) end
+	-- Returns a premultiplied component from 0 to 255, at most as large as alpha.
+	local function to_clamped_byte(component, alpha) return floor(min(alpha, max(0, component)) * 255 + 0.5) end
 
-	-- The color glyph gid of face at px pixels per em, its origin dx pixels
-	-- right of a whole pixel, with fg (0xAARRGGBB) the text color: an Image
-	-- (text.glyph_rasterizer) with px. nil when the glyph has no color data that can be
-	-- painted.
-	function M.glyph(face, gid, px, dx, fg)
+	-- Returns nil if the glyph has no color data that can be painted. subpixel_offset: How far its origin is to the right of a whole pixel.
+	-- text_color_number: 0xAARRGGBB.
+	local function create_color_bitmap(face, glyph_id, pixels_per_em, subpixel_offset, text_color_number)
 		--: is(face, fonts.Face)
-		--: is(gid, Number); is(px, Number); is(dx, Number); is(fg, Number)
-		--: returns(Optional(outlines.Image))
-		local ops = face.font:paint(gid, 0)
-		if not ops or #ops == 0 then return nil end
-		local s = px / face.units
-		local e = face.font:glyph_extents(gid)
-		if not e or e.width == 0 or e.height == 0 then return { w = 0, h = 0, left = 0, top = 0 } end
-		local left = floor(e.x_bearing * s + dx) - 1
-		local top = ceil(e.y_bearing * s) + 1
-		local w = ceil((e.x_bearing + e.width) * s + dx) + 1 - left
-		local h = top - floor((e.y_bearing + e.height) * s) + 1
-		local n = w * h
-		local cover = memory.Floats(n)
-		cover:fill(0, n, 1)
-		local everything = { cover = cover, below = nil }
-		--: is(everything, Clip)
-		-- Font units (y up) to the canvas (pixels, y down).
-		local base = { a = s, b = 0, c = 0, d = -s, e = dx - left, f = top }
-		--: is(base, Affine)
-		local text_color = { r = band(rshift(fg, 16), 255), g = band(rshift(fg, 8), 255), b = band(fg, 255), a = rshift(fg, 24) / 255 }
-		--: is(text_color, ForeGround)
-		local canvas = setmetatable({ w = w, h = h, font = face.font, transform = { by = base, below = nil },
-			clip = everything, group = { px = layer(n), below = nil }, used_fg = false, fg = text_color }, Canvas)
-		for _, op in ipairs(ops) do canvas:paint(op) end
-		local dst, out = canvas.group.px, memory.UInt32s(n)
-		for i = 0, n - 1 do
-			local o = i * 4
-			local a = min(1, max(0, dst:get(o + 3)))
-			out:set(i, bor(lshift(floor(a * 255 + 0.5), 24), lshift(byte(dst:get(o), a), 16),
-				lshift(byte(dst:get(o + 1), a), 8), byte(dst:get(o + 2), a)))
+		--: is(glyph_id, Number); is(pixels_per_em, Number); is(subpixel_offset, Number); is(text_color_number, Number)
+		--: returns(Optional(glyph_rasterizers.GlyphBitmap))
+		local operations = face.harfbuzz_font:list_paint_operations(glyph_id, 0)
+		if not operations or #operations == 0 then return nil end
+		local pixels_per_unit = pixels_per_em / face.units_per_em
+		local extents = face.harfbuzz_font:get_glyph_extents(glyph_id)
+		if not extents or extents.width == 0 or extents.height == 0 then return { width = 0, height = 0, left = 0, top = 0 } end
+		local left = floor(extents.x_bearing * pixels_per_unit + subpixel_offset) - 1
+		local top = ceil(extents.y_bearing * pixels_per_unit) + 1
+		local width = ceil((extents.x_bearing + extents.width) * pixels_per_unit + subpixel_offset) + 1 - left
+		local height = top - floor((extents.y_bearing + extents.height) * pixels_per_unit) + 1
+		local pixel_count = width * height
+		local full_coverage = memory.Floats(pixel_count)
+		full_coverage:fill(0, pixel_count, 1)
+		local unclipped = { coverage = full_coverage, below = nil }
+		--: is(unclipped, ClipStack)
+		-- From font units (y up) to pixels of the canvas (y down).
+		local base_transform = { a = pixels_per_unit, b = 0, c = 0, d = -pixels_per_unit, e = subpixel_offset - left, f = top }
+		--: is(base_transform, Affine)
+		local text_color = { r = band(rshift(text_color_number, 16), 255), g = band(rshift(text_color_number, 8), 255), b = band(text_color_number, 255), a = rshift(text_color_number, 24) / 255 }
+		--: is(text_color, TextColor)
+		local canvas = setmetatable({ width = width, height = height, harfbuzz_font = face.harfbuzz_font, transforms = { transform = base_transform, below = nil },
+			clips = unclipped, groups = { layer = create_layer(pixel_count), below = nil }, uses_text_color = false, text_color = text_color }, Canvas)
+		for _, operation in ipairs(operations) do canvas:apply_operation(operation) end
+		local base_layer, color_pixels = canvas.groups.layer, memory.UInt32s(pixel_count)
+		for i = 0, pixel_count - 1 do
+			local data_offset = i * 4
+			local alpha = min(1, max(0, base_layer:get(data_offset + 3)))
+			color_pixels:set(i, bor(lshift(floor(alpha * 255 + 0.5), 24), lshift(to_clamped_byte(base_layer:get(data_offset), alpha), 16),
+				lshift(to_clamped_byte(base_layer:get(data_offset + 1), alpha), 8), to_clamped_byte(base_layer:get(data_offset + 2), alpha)))
 		end
-		return { w = w, h = h, left = left, top = top, px = out, fg = canvas.used_fg }
+		return { width = width, height = height, left = left, top = top, color_pixels = color_pixels, uses_text_color = canvas.uses_text_color }
 	end
 
-	return M
+	return { create_color_bitmap = create_color_bitmap }
 end

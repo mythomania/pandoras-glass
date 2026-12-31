@@ -167,7 +167,7 @@ function M.layout_text(element, text_style, context)
 		end
 		for i, glyph in ipairs(anchored_chunk) do
 			local glyph_x = chunk_x + (glyph.x - chunk_x) * scale + (i - 1) * extra_spacing + anchor_shift
-			local rotation_radians, transform = math.rad(glyph.rotation_degrees), nil --: is(transform, Optional(harfbuzz.Affine))
+			local rotation_radians, transform = math.rad(glyph.rotation_degrees), nil --: is(transform, Optional(harfbuzz.AffineTransform))
 			if subpaths then
 				-- The middle of a glyph is on the path. Glyphs beyond its ends aren't rendered.
 				local path_distance = glyph_x + path_start_distance + glyph.advance * scale / 2
@@ -180,7 +180,7 @@ function M.layout_text(element, text_style, context)
 							local segment_length = sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
 							if not transform and segment_length > 0 and path_distance <= previous_length + segment_length + 1e-9 then
 								local fraction, direction_x, direction_y = (path_distance - previous_length) / segment_length, (bx - ax) / segment_length, (by - ay) / segment_length
-								local path_transform = { a = direction_x, b = direction_y, c = -direction_y, d = direction_x, e = ax + (bx - ax) * fraction, f = ay + (by - ay) * fraction } --: is(path_transform, harfbuzz.Affine)
+								local path_transform = { a = direction_x, b = direction_y, c = -direction_y, d = direction_x, e = ax + (bx - ax) * fraction, f = ay + (by - ay) * fraction } --: is(path_transform, harfbuzz.AffineTransform)
 								transform = affine.multiply(path_transform, { a = glyph.glyph_font_size * scale, b = 0, c = 0, d = glyph.glyph_font_size, e = -glyph.advance * scale / 2, f = glyph.y })
 							end
 							previous_length = previous_length + segment_length

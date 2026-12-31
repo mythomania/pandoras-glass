@@ -530,13 +530,13 @@ function M.new(o)
 			return { ask = function(typed, add, ended)
 				--: is(typed, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
 				local folded, out = {}, {} --: is(folded, List(String)); is(out, List(sources.Entry))
-				for word in texts.fold(typed):gmatch("%S+") do folded[#folded + 1] = word end
+				for word in texts.lowercase_ascii(typed):gmatch("%S+") do folded[#folded + 1] = word end
 				for _, words in ipairs(#folded > 0 and all() or {}) do
 					local fit, at = sources.fit(words, folded), at_of(words)
 					-- Also by what it is, so that "saved" lists them.
 					if not fit and sources.fit(words .. " saved search", folded) then fit = 4 end
 					if fit then
-						local item = { key = at, label = words, secondary_text = "Saved search", run = function() open(at, words) end } --: is(item, palettes.Item)
+						local item = { key = at, label = words, secondary_text = "Saved search", run = function() open(at, words) end } --: is(item, palettes.PaletteItem)
 						out[#out + 1] = { item = item, fit = fit > 3 and fit or nil, opens = at }
 					end
 				end

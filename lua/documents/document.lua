@@ -2,7 +2,7 @@
 -- such as links. Also the interfaces to read, change and write documents, and functions for the texts of any document.
 --
 -- Byte offsets in a text begin at 0, and end_byte is exclusive.
-local fold = require("unicode.folding")
+local search_folding = require("unicode.search_folding")
 local results = require("results")
 
 local M = {}
@@ -197,13 +197,13 @@ local function list_code_point_starts(text)
 end
 
 -- Finds all occurrences of a text. An occurrence is always within one block.
--- ignores_case: Also ignore accents and the width of characters, as in unicode.folding.
+-- ignores_case: Also ignore accents and the width of characters, as in unicode.search_folding.
 function M.list_matching_passages(blocks, searched_text, ignores_case)
 	--: is(blocks, List(DocumentBlock)); is(searched_text, String); is(ignores_case, Boolean)
 	--: returns(List(Passage))
 	local passages = {}
 	--: is(passages, List(Passage))
-	if ignores_case then searched_text = fold(searched_text) end
+	if ignores_case then searched_text = search_folding.fold_for_search(searched_text) end
 	if searched_text == "" then return passages end
 	for _, block in ipairs(M.list_text_blocks(blocks)) do
 		local text = block.text
@@ -213,13 +213,13 @@ function M.list_matching_passages(blocks, searched_text, ignores_case)
 				passages[#passages + 1] = { block = block, start_byte = first_position - 1, end_byte = last_position }
 				first_position, last_position = text:find(searched_text, last_position + 1, true)
 			end
-		elseif fold(text):find(searched_text, 1, true) then
+		elseif search_folding.fold_for_search(text):find(searched_text, 1, true) then
 			-- Folding changes lengths, so each code point is folded separately to know where it came from. A code point that is folded to
 			-- nothing belongs to the previous one.
 			local start_positions, folded_code_points, code_point_by_folded_position, folded_length = list_code_point_starts(text), {}, {}, 0
 			--: is(folded_code_points, List(String)); is(code_point_by_folded_position, Map(Number, Number))
 			for i = 1, #start_positions - 1 do
-				local folded_code_point = fold(text:sub(start_positions[i] or 1, (start_positions[i + 1] or 1) - 1))
+				local folded_code_point = search_folding.fold_for_search(text:sub(start_positions[i] or 1, (start_positions[i + 1] or 1) - 1))
 				folded_code_points[i] = folded_code_point
 				for k = 1, #folded_code_point do code_point_by_folded_position[folded_length + k] = i end
 				folded_length = folded_length + #folded_code_point

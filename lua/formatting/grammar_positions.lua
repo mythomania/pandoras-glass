@@ -1,113 +1,112 @@
--- The places of the grammar: what a style is asked about. formatting.grammar_position_list has them, found by lua/annotated_lua/places.lua in what the parser reads, so no grammar is written down twice.
---
---   places.listed() -> by "Kind\tafter\tbefore", what the language allows between the two: "none", "space" or "line", each with those before it
---   places.questions(grammar, choices) -> what formatting.style's faults asks
---   places.each(program, grammar, on_gap): on_gap(kind, after, before, token) for each two neighbors, by names; token: the number of the second one's first token
--- Comments can stand at every place where the language allows a space, and are in no list.
+-- The positions of the grammar that a style is asked about. lua/annotated_lua/places.lua finds them with the parser and writes
+-- formatting.grammar_position_list. Comments are possible wherever the language allows a space, and aren't in the list.
 local list = require("formatting.grammar_position_list")
 local programs = require("formatting.flat_syntax_tree")
 local styles = require("formatting.style")
 
 local M = {}
 
+-- Returns what the language allows at each position, by "Kind\tafter\tbefore": "none", "space" or "line". Each includes the ones before it.
 function M.get_allowed_gaps()
 	--: returns(Map(String, String))
-	local out = {} --: is(out, Map(String, String))
-	for _, one in ipairs(list.gap_positions) do
-		local allowed, name = one:match("^(%l+)\t(.*)$")
-		if allowed and name then out[name] = allowed end
+	local allowed_gaps = {} --: is(allowed_gaps, Map(String, String))
+	for _, entry in ipairs(list.gap_positions) do
+		local allowed, name = entry:match("^(%l+)\t(.*)$")
+		if allowed and name then allowed_gaps[name] = allowed end
 	end
-	return out
+	return allowed_gaps
 end
 
-function M.questions(grammar, choices)
-	--: is(grammar, programs.Grammar); is(choices, Map(String, List(String)))
-	--: returns(styles.Questions)
+-- answers_by_choice: Those of formatting.spelling.
+function M.create_style_questions(grammar, answers_by_choice)
+	--: is(grammar, programs.Grammar); is(answers_by_choice, Map(String, List(String)))
+	--: returns(styles.StyleQuestions)
 	local names, is_token = {}, {} --: is(names, Set(String)); is(is_token, Set(String))
-	for _, each in ipairs({ grammar.tokens, grammar.node_kinds, grammar.fields }) do
-		for _, name in ipairs(each) do names[name] = true end
+	for _, name_list in ipairs({ grammar.token_names, grammar.node_kind_names, grammar.field_names }) do
+		for _, name in ipairs(name_list) do names[name] = true end
 	end
-	for _, name in ipairs(grammar.tokens) do is_token[name] = true end
-	local joins, children = {}, {} --: is(joins, List(styles.Join)); is(children, Map(String, Set(String)))
-	for _, one in ipairs(list.children) do
-		local parent, field, kinds = one:match("^(%S+)\t(%S+)\t(.*)$")
+	for _, name in ipairs(grammar.token_names) do is_token[name] = true end
+	local joins, children = {}, {} --: is(joins, List(styles.ChildPosition)); is(children, Map(String, Set(String)))
+	for _, entry in ipairs(list.children) do
+		local parent, field, kinds = entry:match("^(%S+)\t(%S+)\t(.*)$")
 		if parent and field and kinds then
-			local own = {} --: is(own, Set(String))
+			local child_kinds = {} --: is(child_kinds, Set(String))
 			for child in kinds:gmatch("%S+") do
-				own[child] = true
+				child_kinds[child] = true
 				joins[#joins + 1] = { parent = parent, field = field, child = child }
 			end
-			children[parent .. "\t" .. field] = own
+			children[parent .. "\t" .. field] = child_kinds
 		end
 	end
-	local known, at = {}, {} --: is(known, List(styles.Known)); is(at, Map(String, styles.Known))
-	local function add(inside, after, before, allowed)
-		--: is(inside, String); is(after, String); is(before, String); is(allowed, String)
+	local gap_positions, gap_position_by_name = {}, {} --: is(gap_positions, List(styles.GapPosition)); is(gap_position_by_name, Map(String, styles.GapPosition))
+	local function add(inside, after, before, allowed_gap)
+		--: is(inside, String); is(after, String); is(before, String); is(allowed_gap, String)
 		--: returns()
 		local name = inside .. "\t" .. after .. "\t" .. before
-		local own = at[name]
-		if own then
-			own.can_line = own.can_line or allowed == "line"
+		local existing = gap_position_by_name[name]
+		if existing then
+			existing.can_line = existing.can_line or allowed_gap == "line"
 			return
 		end
-		local one = {
-			place = { inside = inside, after = after, before = before }, can_space = allowed ~= "none", can_line = allowed == "line",
+		local gap_position = {
+			position = { inside = inside, after = after, before = before }, can_space = allowed_gap ~= "none", can_line = allowed_gap == "line",
 			next = children[inside .. "\t" .. before], last = children[inside .. "\t" .. after],
 		}
-		--: is(one, styles.Known)
-		at[name], known[#known + 1] = one, one
+		--: is(gap_position, styles.GapPosition)
+		gap_position_by_name[name], gap_positions[#gap_positions + 1] = gap_position, gap_position
 	end
-	for _, one in ipairs(list.gap_positions) do
-		local allowed, inside, after, before = one:match("^(%l+)\t(%S+)\t(%S+)\t(%S+)$")
-		-- Nothing stands before the end of an annotation, which is empty.
-		if allowed and inside and after and before and before ~= "annotation_end" then add(inside, after, before, allowed) end
+	for _, entry in ipairs(list.gap_positions) do
+		local allowed_gap, inside, after, before = entry:match("^(%l+)\t(%S+)\t(%S+)\t(%S+)$")
+		-- An annotation_end is empty, and no style is asked about the gap before it.
+		if allowed_gap and inside and after and before and before ~= "annotation_end" then add(inside, after, before, allowed_gap) end
 	end
-	for index = 1, #known do
-		local one = known[index]
-		if one and one.can_space then
-			local allowed = one.can_line and "line" or "space"
+	for index = 1, #gap_positions do
+		local gap_position = gap_positions[index]
+		if gap_position and gap_position.can_space then
+			local allowed_gap = gap_position.can_line and "line" or "space"
 			for _, comment in ipairs({ "comment", "long_comment" }) do
-				-- A comment on a line of its own needs one after it.
-				if comment == "long_comment" or one.can_line then
-					add(one.place.inside, one.place.after, comment, allowed)
-					add(one.place.inside, comment, one.place.before, allowed)
-					add(one.place.inside, comment, "comment", allowed)
-					add(one.place.inside, comment, "long_comment", allowed)
+				-- A line comment needs a line break after it.
+				if comment == "long_comment" or gap_position.can_line then
+					add(gap_position.position.inside, gap_position.position.after, comment, allowed_gap)
+					add(gap_position.position.inside, comment, gap_position.position.before, allowed_gap)
+					add(gap_position.position.inside, comment, "comment", allowed_gap)
+					add(gap_position.position.inside, comment, "long_comment", allowed_gap)
 				end
 			end
 		end
 	end
-	return { places = known, joins = joins, names = names, spellings = choices, blocks = { body = true, orelse = true, statements = true }, is_token = is_token }
+	return { places = gap_positions, child_positions = joins, is_grammar_name = names, spellings = answers_by_choice, is_block_field = { body = true, orelse = true, statements = true }, is_token = is_token }
 end
 
-function M.each(program, grammar, on_gap)
-	--: is(program, programs.Program); is(grammar, programs.Grammar); is(on_gap, Function({ String, String, String, Number }, {}))
+-- Calls on_gap(kind, after, before, token) for each two neighbors in a node. token: The index of the first token of the second one.
+function M.for_each_gap(tree, grammar, on_gap)
+	--: is(tree, programs.FlatSyntaxTree); is(grammar, programs.Grammar); is(on_gap, Function({ String, String, String, Number }, {}))
 	--: returns()
-	local open, element = {}, {} --: is(open, List(Number)); is(element, List(String))
+	local open_nodes, last_element_name = {}, {} --: is(open_nodes, List(Number)); is(last_element_name, List(String))
 	local depth, next_node = 0, 1
-	local function pop() depth = depth - 1 end
-	for t, kind in ipairs(program.kinds) do
-		local name = grammar.tokens[kind] or ""
+	local function close_node() depth = depth - 1 end
+	for token_index, kind in ipairs(tree.token_kind) do
+		local name = grammar.token_names[kind] or ""
 		if name ~= "whitespace" and name ~= "annotation_line" then
-			local from = (program.ends[t - 1] or 0) + 1
+			local start_byte = (tree.token_end[token_index - 1] or 0) + 1
 			if name == "annotation_end" then
-				while grammar.node_kinds[program.node_kind[open[depth] or 0] or 0] ~= "Annotation" do pop() end
+				while grammar.node_kind_names[tree.node_kind[open_nodes[depth] or 0] or 0] ~= "Annotation" do close_node() end
 			else
-				while depth > 1 and (program.node_to[open[depth] or 0] or 0) < from do pop() end
+				while depth > 1 and (tree.node_end[open_nodes[depth] or 0] or 0) < start_byte do close_node() end
 			end
-			local own, own_depth, left, right = open[depth] or 0, depth, element[depth] or "", name
+			local node, node_depth, element_before, element_after = open_nodes[depth] or 0, depth, last_element_name[depth] or "", name
 			if name ~= "comment" and name ~= "long_comment" and name ~= "annotation_end" and name ~= "end_of_source" then
-				while program.node_from[next_node] == from or next_node == 1 do
-					if depth > 0 then element[depth] = grammar.fields[(program.node_field[next_node] or 0) - #grammar.tokens] or "" end
-					if depth == own_depth then right = element[depth] or name end
+				while tree.node_start[next_node] == start_byte or next_node == 1 do
+					if depth > 0 then last_element_name[depth] = grammar.field_names[(tree.node_field[next_node] or 0) - #grammar.token_names] or "" end
+					if depth == node_depth then element_after = last_element_name[depth] or name end
 					depth = depth + 1
-					open[depth], element[depth] = next_node, ""
+					open_nodes[depth], last_element_name[depth] = next_node, ""
 					next_node = next_node + 1
 				end
 			end
-			element[depth] = name
-			if left ~= "" then on_gap(grammar.node_kinds[program.node_kind[own] or 0] or "", left, right, t) end
-			if name == "annotation_end" then pop() end
+			last_element_name[depth] = name
+			if element_before ~= "" then on_gap(grammar.node_kind_names[tree.node_kind[node] or 0] or "", element_before, element_after, token_index) end
+			if name == "annotation_end" then close_node() end
 		end
 	end
 end

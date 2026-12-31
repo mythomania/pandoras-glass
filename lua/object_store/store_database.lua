@@ -26,7 +26,7 @@ local memories = require("bind.memory")
 local packed = require("object_store.record_encoding")
 local property = require("search.property")
 local rows = require("object_store.sqlite_database")
-local fold = require("unicode.folding")
+local search_folding = require("unicode.search_folding")
 local hash = require("web.hash")
 
 local M = {}
@@ -791,7 +791,7 @@ function Kept:sorted_by(thing, field, at)
 	local value = self:heard(thing, field, 0, at)
 	local plain = value and packed.plain(value)
 	if type(plain) == "number" then return plain end
-	if type(plain) == "string" then return fold(beginning(plain, SORTED_BY)) end
+	if type(plain) == "string" then return search_folding.fold_for_search(beginning(plain, SORTED_BY)) end
 	return rows.bytes("")
 end
 

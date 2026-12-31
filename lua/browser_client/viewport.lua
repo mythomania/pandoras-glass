@@ -103,7 +103,7 @@ function M.new(browser, root, signal)
 		if hidden >= 1 and main and main.contains(field) and field.localName ~= "textarea" then by(-hidden) end
 	end, hold_still = function(is_other)
 		local main, height = main_part(), header_height()
-		-- What fills the page (ui.styles) scrolls by itself.
+		-- What fills the page (ui.style_sheet_css) scrolls by itself.
 		if not main or main.querySelector(":scope > :is(textarea, figure, iframe, canvas)") then return function() end end
 		if is_other then return function() put(min(0, over - y()), 0) end end
 		-- A browser scrolls a page that gets shorter, and wouldn't say then where it was; so there is enough room meanwhile, if the top gets lower.

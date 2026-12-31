@@ -56,7 +56,7 @@ local function replace_invalid_utf8(text)
 	--: returns(String)
 	if json.is_utf8(text) then return text end
 	local parts = {} --: is(parts, List(String))
-	for i, code in ipairs((utf8.decode(text))) do parts[i] = utf8.char(code) end
+	for i, code in ipairs((utf8.decode_lossy(text))) do parts[i] = utf8.encode_code_point(code) end
 	return table.concat(parts)
 end
 local function index_lines(content)

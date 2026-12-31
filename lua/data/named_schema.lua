@@ -13,5 +13,5 @@ return function(spoken, doc)
 		local one = inside.entry(i)
 		if one and one.name == "$schema" and one.node_type == "text" then named = spoken.typed_of(doc, one) end
 	end
-	return doc.get_text_range(0, math.min(BEGINS, doc.content.bytes)), named
+	return doc.get_text_range(0, math.min(BEGINS, doc.content.byte_count)), named
 end

@@ -34,7 +34,7 @@ local M = {}
 --: local Place = boards.RotatedRectangle
 --: local Point = boards.Point
 --: local Edit = boards.Edit
---: Options = { can_change = Function({}, { Boolean }), refused = Function({}, {}), plane = planes.Plane, origin = Function({}, { Number, Number }), board = Function({}, { Optional(Board) }), edit = Function({ List(Edit), String }, {}), on_display_changed = Function({}, {}), find_drag_action = Function({ String }, { Optional(String) }), open = Function({ Item }, {}), open_empty = Function({ Number, Number }, {}), new_id = Function({}, { String }) }
+--: Options = { can_change = Function({}, { Boolean }), refused = Function({}, {}), plane = planes.PlaneView, origin = Function({}, { Number, Number }), board = Function({}, { Optional(Board) }), edit = Function({ List(Edit), String }, {}), on_display_changed = Function({}, {}), find_drag_action = Function({ String }, { Optional(String) }), open = Function({ Item }, {}), open_empty = Function({ Number, Number }, {}), new_id = Function({}, { String }) }
 --: Selecting = {
 --:   hand = planes.PlaneTool,
 --:   key = Function({ String }, { Boolean }),
@@ -527,12 +527,12 @@ function M.new(o)
 	local function seen_at(at)
 		--: is(at, planes.PlanePointerEvent)
 		--: returns(Point)
-		return { x = plane.left + at.x / at.unit, y = plane.top + at.y / at.unit }
+		return { x = plane.left + at.x / at.units_per_pixel, y = plane.top + at.y / at.units_per_pixel }
 	end
 	local function input_of(at)
 		--: is(at, planes.PlanePointerEvent)
 		--: returns(String)
-		return "content:" .. (at.button == "middle" and "middle+" or at.shift and "shift+" or at.ctrl and "ctrl+" or "") .. "drag"
+		return "content:" .. (at.button == "middle" and "middle+" or at.is_shift_pressed and "shift+" or at.is_ctrl_pressed and "ctrl+" or "") .. "drag"
 	end
 	local function is_in_frame(frame, x, y)
 		--: is(frame, Optional(Place)); is(x, Number); is(y, Number)
@@ -545,7 +545,7 @@ function M.new(o)
 	-- The key that is down for a drag: what the drag is called with it, what it does, and whether a drag has begun since.
 	local keyed = nil --: is(keyed, Optional({ id = String, input = String, is_used = Boolean }))
 
-	local hand = { takes_middle = true, on_pointer_down = function(at)
+	local hand = { uses_middle_button = true, on_pointer_down = function(at)
 		local board, p = o.board(), point_of(at)
 		if not board then return end
 		local near = at.device == "touch" and NEAR_FINGER or NEAR
@@ -553,7 +553,7 @@ function M.new(o)
 			--: is(is, OneOf("move", "handle", "area", "pan")); is(handle, Optional(Handle)); is(taken, Optional(String))
 			--: returns()
 			local from = is == "pan" and seen_at(at) or p
-			drag = { discriminator = is, from = from, now = from, handle = handle, before = {}, taken = taken, opens = nil, opens_empty = false, again = nil, is_moved = false, shift = at.shift, unit = at.unit }
+			drag = { discriminator = is, from = from, now = from, handle = handle, before = {}, taken = taken, opens = nil, opens_empty = false, again = nil, is_moved = false, shift = at.is_shift_pressed, unit = at.units_per_pixel }
 			update()
 		end
 		local with_key = at.button ~= "middle" and keyed or nil
@@ -567,13 +567,13 @@ function M.new(o)
 			open_again = nil
 			if does == "pan view" then return start("pan", nil, nil) end
 			if does ~= "select area" then return end
-			if not at.shift then selected, selection = {}, selection + 1 end
+			if not at.is_shift_pressed then selected, selection = {}, selection + 1 end
 			start("area", nil, nil)
 			local now = drag
-			if now and at.shift then now.before = ids_of(chosen_in(board)) end
+			if now and at.is_shift_pressed then now.before = ids_of(chosen_in(board)) end
 			return
 		end
-		local again = at.count > 2 and open_again or nil
+		local again = at.press_count > 2 and open_again or nil
 		open_again = nil
 		if again then
 			start("area", nil, nil)
@@ -582,18 +582,18 @@ function M.new(o)
 			return
 		end
 		local items = chosen_in(board)
-		local handle = handle_at(board, items, p.x, p.y, at.unit, near)
+		local handle = handle_at(board, items, p.x, p.y, at.units_per_pixel, near)
 		if handle then return start("handle", handle, nil) end
-		local item = top_at(board, p.x, p.y, near * at.unit)
+		local item = top_at(board, p.x, p.y, near * at.units_per_pixel)
 		if item then
-			if at.count == 2 and not at.shift then
+			if at.press_count == 2 and not at.is_shift_pressed then
 				if not selected[item.id] then choose({ item.id }) end
 				start("move", nil, nil)
 				local now = drag
 				if now then now.opens = item end
 				return
 			end
-			if at.shift then
+			if at.is_shift_pressed then
 				local is_there = selected[item.id] == true
 				if not is_there then
 					selection = selection + 1
@@ -605,24 +605,24 @@ function M.new(o)
 			return start("move", nil, nil)
 		end
 		-- Inside of what is selected, also where it's empty.
-		if not at.shift and at.count == 1 and is_in_frame(frame_of(items, at.unit), p.x, p.y) then return start("move", nil, nil) end
-		local before = at.shift and ids_of(items) or {} --: is(before, List(String))
-		if not at.shift then selected, selection = {}, selection + 1 end
+		if not at.is_shift_pressed and at.press_count == 1 and is_in_frame(frame_of(items, at.units_per_pixel), p.x, p.y) then return start("move", nil, nil) end
+		local before = at.is_shift_pressed and ids_of(items) or {} --: is(before, List(String))
+		if not at.is_shift_pressed then selected, selection = {}, selection + 1 end
 		-- A finger has no wheel and no other button to move the board with.
-		start(does == "pan view" and not at.shift and "pan" or at.device == "touch" and "pan" or "area", nil, nil)
+		start(does == "pan view" and not at.is_shift_pressed and "pan" or at.device == "touch" and "pan" or "area", nil, nil)
 		local now = drag
-		if now then now.before, now.opens_empty = before, at.count == 2 and not at.shift end
-	end, move = function(at)
+		if now then now.before, now.opens_empty = before, at.press_count == 2 and not at.is_shift_pressed end
+	end, on_pointer_move = function(at)
 		local board, now = o.board(), drag
 		if not board or not now then return end
 		if now.discriminator == "pan" then
 			local p = seen_at(at)
-			plane:move(now.now.x - p.x, now.now.y - p.y)
+			plane:scroll_by(now.now.x - p.x, now.now.y - p.y)
 			now.now = p
 			return
 		end
-		now.now, now.shift = point_of(at), at.shift
-		if max(abs(now.now.x - now.from.x), abs(now.now.y - now.from.y)) >= TINY * at.unit then now.is_moved = true end
+		now.now, now.shift = point_of(at), at.is_shift_pressed
+		if max(abs(now.now.x - now.from.x), abs(now.now.y - now.from.y)) >= TINY * at.units_per_pixel then now.is_moved = true end
 		if not now.is_moved then return end
 		if now.discriminator == "area" then sweep(board, now) end
 		update()
@@ -654,19 +654,19 @@ function M.new(o)
 			end
 		end
 		update()
-	end, cancel = function()
+	end, cancel_stroke = function()
 		local was = drag ~= nil
 		drag = nil
 		if was then update() end
 		return was
-	end, cursor = function(at)
+	end, get_cursor_shape = function(at)
 		local board, now = o.board(), drag
 		if now and now.discriminator == "pan" then return "grabbing" end
 		if not now and keyed and keyed.id == "pan view" then return "grab" end
 		if not at or not board then return nil end
 		if now and now.discriminator ~= "handle" then return nil end
 		local p, items = point_of(at), chosen_in(board)
-		local handle = now and now.handle or handle_at(board, items, p.x, p.y, at.unit, NEAR)
+		local handle = now and now.handle or handle_at(board, items, p.x, p.y, at.units_per_pixel, NEAR)
 		if handle then
 			if handle.discriminator == "turn" then return now and "grabbing" or "grab" elseif handle.discriminator == "point" then return "crosshair" end
 			-- The side that it's at as it's seen.
@@ -675,7 +675,7 @@ function M.new(o)
 			local eighth = floor((atan2(handle.down, handle.across) + radians) / (pi / 4) + 0.5) % 8
 			return eighth == 0 and "right_resize" or eighth == 1 and "bottom_right_resize" or eighth == 2 and "bottom_resize" or eighth == 3 and "bottom_left_resize" or eighth == 4 and "left_resize" or eighth == 5 and "top_left_resize" or eighth == 6 and "top_resize" or "top_right_resize"
 		end
-		return o.can_change() and (top_at(board, p.x, p.y, NEAR * at.unit) or is_in_frame(frame_of(items, at.unit), p.x, p.y)) and "move" or nil
+		return o.can_change() and (top_at(board, p.x, p.y, NEAR * at.units_per_pixel) or is_in_frame(frame_of(items, at.units_per_pixel), p.x, p.y)) and "move" or nil
 	end } --: is(hand, planes.PlaneTool)
 
 	local function move_by(dx, dy)
@@ -713,7 +713,7 @@ function M.new(o)
 		local only = items[1]
 		if not only then return false end
 		if name == "escape" then
-			if not hand.cancel() then choose({}) end
+			if not hand.cancel_stroke() then choose({}) end
 			return true
 		elseif name == "enter" and not items[2] then
 			o.open(only)

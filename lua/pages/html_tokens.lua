@@ -40,7 +40,7 @@ local function number_of(digits, base)
 	local code = #digits > 8 and 0x110000 or tonumber("0" .. digits, base) or 0
 	code = WINDOWS[code] or code
 	if code == 0 or code > 0x10FFFF or code >= 0xD800 and code < 0xE000 then return REPLACEMENT end
-	return utf8.char(code)
+	return utf8.encode_code_point(code)
 end
 
 -- What stands at a "&", and the byte after it; nil if it's only a "&".

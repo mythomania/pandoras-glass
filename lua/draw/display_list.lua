@@ -24,17 +24,17 @@ local shapes = require("draw.shape")
 local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, math.huge
 local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 
---: RecordableTextLayout = { size = Number, lines = List(layouts.Line), ink = Method({}, { fonts.Box }) }
+--: RecordableTextLayout = { size = Number, lines = List(layouts.Line), get_ink_box = Method({}, { fonts.InkBox }) }
 --: WithFontSize = { size = Number }
---: extends(layouts.Layout, WithFontSize)
+--: extends(layouts.TextLayout, WithFontSize)
 --: LogicalRect = { x = Number, y = Number, width = Number, height = Number }
 -- Text within these rectangles has another color, such as for selections. They're relative to the position of the text.
 --: TextColorOverride = { color = Number, recolored_rects = List(LogicalRect) }
 -- An outline around letters that keeps them readable on any background. width_em: its width, relative to the text size.
 --: Halo = { color = Number, width_em = Number }
 --: local ColoredRange = layouts.ColoredRange
---: local GlyphImages = glyph_images.M
---: local Affine = harfbuzz.Affine
+--: local GlyphImages = glyph_images.GlyphImages
+--: local Affine = harfbuzz.AffineTransform
 --: local Painter = painters.Painter
 --: ColorOrPaint = OneOf(Number, paints.Paint)
 
@@ -120,7 +120,7 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 local M = {}
 
 local image_by_glyph_image = weak_map()
---: is(image_by_glyph_image, Map(glyph_rasterizers.Image, pixel_images.PixelImage))
+--: is(image_by_glyph_image, Map(glyph_rasterizers.GlyphBitmap, pixel_images.PixelImage))
 
 -- Larger than any screen.
 local UNLIMITED_EXTENT = 1e7
@@ -230,7 +230,7 @@ function DisplayList:text(layout, x, y, color, color_override, halo)
 	--: is(layout, RecordableTextLayout); is(x, Number); is(y, Number); is(color, Number)
 	--: is(color_override, Optional(TextColorOverride)); is(halo, Optional(Halo))
 	--: returns()
-	local ink, halo_reach = layout:ink(), calculate_halo_reach(halo, layout.size)
+	local ink, halo_reach = layout:get_ink_box(), calculate_halo_reach(halo, layout.size)
 	if ink.x0 > ink.x1 then return end
 	add_operation(self, { discriminator = "text", x0 = x + ink.x0 - halo_reach, y0 = y + ink.y0 - halo_reach, x1 = x + ink.x1 + halo_reach, y1 = y + ink.y1 + halo_reach,
 		layout = layout, x = x, y = y, color = color, color_override = color_override, halo = halo })
@@ -243,7 +243,7 @@ function DisplayList:text_line(layout, line, x, y, color, color_override, colors
 	--: is(layout, WithFontSize); is(line, layouts.DrawableLine); is(x, Number); is(y, Number); is(color, Number)
 	--: is(color_override, Optional(TextColorOverride)); is(colors, Optional(List(ColoredRange))); is(halo, Optional(Halo))
 	--: returns()
-	local ink, halo_reach = layouts.line_ink(line, layout.size), calculate_halo_reach(halo, layout.size)
+	local ink, halo_reach = layouts.get_line_ink_box(line, layout.size), calculate_halo_reach(halo, layout.size)
 	if ink.x0 > ink.x1 then return end
 	add_operation(self, { discriminator = "text_line", x0 = x + ink.x0 - halo_reach, y0 = y + ink.y0 - halo_reach, x1 = x + ink.x1 + halo_reach, y1 = y + ink.y1 + halo_reach,
 		size = layout.size, line = line, x = x, y = y, color = color, color_override = color_override, colors = colors, halo = halo })
@@ -356,7 +356,7 @@ local function find_color(colors, code_point_index)
 		local middle = floor((first + last) / 2)
 		local colored_range = colors[middle]
 		if not colored_range then return nil end
-		if code_point_index < colored_range.first_code_point_index then last = middle - 1 elseif code_point_index > colored_range.last_code_point_index then first = middle + 1 else return colored_range.color end
+		if code_point_index < colored_range.first_code_point_offset then last = middle - 1 elseif code_point_index > colored_range.last_code_point_offset then first = middle + 1 else return colored_range.color end
 	end
 	return nil
 end
@@ -366,27 +366,27 @@ local function draw_line(painter, glyphs, line, pixels_per_em, x, y, scale, defa
 	--: is(painter, Painter); is(glyphs, GlyphImages); is(line, layouts.DrawableLine); is(pixels_per_em, Number); is(x, Number); is(y, Number)
 	--: is(scale, Number); is(default_color, Number); is(colors, Optional(List(ColoredRange))); is(halo_width, Optional(Number))
 	--: returns()
-	local ink, halo_reach = layouts.line_ink(line, pixels_per_em / scale), halo_width and halo_width * 1.5 + 2 or 0
+	local ink, halo_reach = layouts.get_line_ink_box(line, pixels_per_em / scale), halo_width and halo_width * 1.5 + 2 or 0
 	if (y + ink.y0) * scale - 1 - halo_reach >= painter.y1 or (y + ink.y1) * scale + 1 + halo_reach <= painter.y0 then return end
 	local baseline_y = round((y + line.ascent) * scale)
 	for _, run in ipairs(line.glyph_runs) do
-		local pen_x, pixels_per_font_unit = run.x, pixels_per_em / run.face.units
+		local pen_x, pixels_per_font_unit = run.x, pixels_per_em / run.face.units_per_em
 		for _, glyph in ipairs(run.glyphs) do
-			local glyph_ink, shift = layouts.glyph_ink(run.face, glyph.gid), glyph.shift
+			local glyph_ink, shift = layouts.get_glyph_ink_box(run.face, glyph.glyph_id), glyph.drawing_offset
 			local glyph_x = (x + (shift and pen_x + shift.x or pen_x)) * scale
 			-- The images of glyphs can be up to two pixels larger than their outlines.
 			if glyph_x + glyph_ink.x0 * pixels_per_font_unit - 2 - halo_reach < painter.x1 and glyph_x + glyph_ink.x1 * pixels_per_font_unit + 2 + halo_reach > painter.x0 then
-				local color = colors and find_color(colors, run.base + glyph.cp) or default_color
-				local glyph_image, pixel_x = glyphs.get_glyph_image(run.face, glyph.gid, pixels_per_em, glyph_x, color)
+				local color = colors and find_color(colors, run.cluster_base_offset + glyph.cluster_offset) or default_color
+				local glyph_image, pixel_x = glyphs.get_glyph_image(run.face, glyph.glyph_id, pixels_per_em, glyph_x, color)
 				if halo_width then glyph_image = glyphs.get_halo_mask(glyph_image, halo_width) end
 				local left, top = pixel_x + glyph_image.left, baseline_y + (shift and round(shift.y * scale) or 0) - glyph_image.top
-				if glyph_image.px then
-					painter:image(glyph_image.px, glyph_image.w, glyph_image.h, left, top)
+				if glyph_image.color_pixels then
+					painter:image(glyph_image.color_pixels, glyph_image.width, glyph_image.height, left, top)
 				elseif glyph_image.alpha then
 					painter:mask(glyph_image, left, top, color)
 				end
 			end
-			pen_x = pen_x + glyph.adv
+			pen_x = pen_x + glyph.advance
 		end
 	end
 end
@@ -441,28 +441,28 @@ local function draw_transformed_line(painter, glyphs, line, size, x, y, placemen
 	local device_scale, baseline_y = sqrt(abs(to_device.a * to_device.d - to_device.b * to_device.c)), y + line.ascent
 	if device_scale == 0 then return end
 	for _, run in ipairs(line.glyph_runs) do
-		local face, pen_x, size_per_font_unit = run.face, x + run.x, size / run.face.units
+		local face, pen_x, size_per_font_unit = run.face, x + run.x, size / run.face.units_per_em
 		for _, glyph in ipairs(run.glyphs) do
-			local glyph_ink, shift = layouts.glyph_ink(face, glyph.gid), glyph.shift
+			local glyph_ink, shift = layouts.get_glyph_ink_box(face, glyph.glyph_id), glyph.drawing_offset
 			local glyph_x, glyph_y = shift and pen_x + shift.x or pen_x, shift and baseline_y + shift.y or baseline_y
 			local x0, y0, x1, y1 = calculate_placed_bounds(placement, glyph_x + glyph_ink.x0 * size_per_font_unit, glyph_y - glyph_ink.y1 * size_per_font_unit, glyph_x + glyph_ink.x1 * size_per_font_unit, glyph_y - glyph_ink.y0 * size_per_font_unit)
 			if x0 < painter.x1 and x1 > painter.x0 and y0 < painter.y1 and y1 > painter.y0 then
-				local color = colors and find_color(colors, run.base + glyph.cp) or default_color
-				if face.color and face.font:color_kind(glyph.gid) then
-					local glyph_image = glyphs.get_glyph_image(face, glyph.gid, size * device_scale, 0, color)
-					if glyph_image.px and glyph_image.w > 0 and glyph_image.h > 0 then
+				local color = colors and find_color(colors, run.cluster_base_offset + glyph.cluster_offset) or default_color
+				if face.has_color_glyphs and face.harfbuzz_font:find_color_format(glyph.glyph_id) then
+					local glyph_image = glyphs.get_glyph_image(face, glyph.glyph_id, size * device_scale, 0, color)
+					if glyph_image.color_pixels and glyph_image.width > 0 and glyph_image.height > 0 then
 						local image = image_by_glyph_image[glyph_image]
 						if not image then
-							local new_image = { pixels = glyph_image.px, width = glyph_image.w, height = glyph_image.h }
+							local new_image = { pixels = glyph_image.color_pixels, width = glyph_image.width, height = glyph_image.height }
 							--: is(new_image, pixel_images.PixelImage)
 							image = new_image
 							image_by_glyph_image[glyph_image] = new_image
 						end
-						local left, top, width, height = glyph_x + glyph_image.left / device_scale, glyph_y - glyph_image.top / device_scale, glyph_image.w / device_scale, glyph_image.h / device_scale
+						local left, top, width, height = glyph_x + glyph_image.left / device_scale, glyph_y - glyph_image.top / device_scale, glyph_image.width / device_scale, glyph_image.height / device_scale
 						shapes.draw_shape(painter, { x = left, y = top, width = width, height = height }, { discriminator = "image", image = image, x = left, y = top, width = width, height = height }, placement)
 					end
 				else
-					local contours = face.font:outline(glyph.gid)
+					local contours = face.harfbuzz_font:get_outline(glyph.glyph_id)
 					if contours and #contours > 0 then
 						local source = shapes.create_outline_coverage(painter, contours, affines.multiply(to_device, { a = size_per_font_unit, b = 0, c = 0, d = -size_per_font_unit, e = glyph_x, f = glyph_y }),
 							glyph_ink.x0, glyph_ink.y0, glyph_ink.x1, glyph_ink.y1)
@@ -470,7 +470,7 @@ local function draw_transformed_line(painter, glyphs, line, size, x, y, placemen
 					end
 				end
 			end
-			pen_x = pen_x + glyph.adv
+			pen_x = pen_x + glyph.advance
 		end
 	end
 end

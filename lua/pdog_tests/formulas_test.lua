@@ -12,7 +12,7 @@ local raster = require("draw.raster")
 local trees = require("pages.dom_tree")
 local utf8 = require("unicode.utf8")
 
---: extends(fonts.FontList, layouts.Fonts)
+--: extends(fonts.FontList, layouts.LayoutFonts)
 
 local M = {}
 local eq = support.eq
@@ -52,9 +52,9 @@ local function written(node)
 	--: returns(String)
 	if node.discriminator == "text" then
 		local parent, text = node.parent, node.text
-		local cps = utf8.decode(text)
+		local cps = utf8.decode_lossy(text)
 		local only = #cps == 1 and cps[1]
-		if parent and parent.name == "mi" and only and not parent.attributes.mathvariant then text = utf8.char(letters.styled(only, "italic")) end
+		if parent and parent.name == "mi" and only and not parent.attributes.mathvariant then text = utf8.encode_code_point(letters.styled(only, "italic")) end
 		return escaped(text)
 	end
 	local out, names = { "<", node.name }, {}
@@ -69,7 +69,7 @@ end
 
 local function fonts_of(path)
 	local all = support.fonts()
-	local list = all.list({ assert((all.face(path))) })
+	local list = all.create_font_list({ assert((all.load_face(path))) })
 	return function() return list end
 end
 

@@ -21,12 +21,12 @@ local T = {}
 local FAMILIES = { serif = "M PLUS 1p", ["sans-serif"] = "M PLUS 1p", monospace = "M PLUS 1p" }
 
 local function fonts_in(families)
-	local system = system_fonts({ hb = support.hb, memory = support.memory, files = support.files,
-		config = { dirs = { support.root .. "/data/fonts" }, accept_filename = function() return true end, accept = function() return true end } })
-	local all = support.fonts("C", { database = system.database, preferred = function() return {} end })
+	local system = system_fonts({ harfbuzz = support.hb, memory = support.memory, files = support.files,
+		config = { directories = { support.root .. "/data/fonts" }, accepts_path = function() return true end, accepts_font = function() return true end } })
+	local all = support.fonts("C", { get_database = system.get_database, list_preferred_families = function() return {} end })
 	local generic = {}
 	for name, own in pairs(families) do generic[name] = { own } end
-	return all, fonts.new(all, { system = system, generic = generic, last = assert(all.face(support.BUNDLED)) })
+	return all, fonts.new(all, { system = system, generic = generic, last = assert(all.load_face(support.BUNDLED)) })
 end
 
 -- What <directory>/fonts.conf says, so that the browser has these fonts only.

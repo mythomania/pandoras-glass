@@ -29,7 +29,7 @@ return function(coloring, help, place)
 		local id = text_files.recognized(begins, coloring.language, way.BEGINS)
 		if begins == "" or not id then return told(nil) end
 		local text = text_files.whole_letters(text_files.decoded(begins, id), way.BEGINS)
-		local short = texts.first_characters(text, SMALL_LETTERS)
+		local short = texts.first_code_points(text, SMALL_LETTERS)
 		told({ text = short == text and text or short .. "…" })
 	end
 	local function open(around, told)
@@ -43,24 +43,24 @@ return function(coloring, help, place)
 			if type(kept_scale) == "number" then scale = kept_scale end
 			local lines, letters, sizes = 0, LETTERS, {} --: is(sizes, List(Number))
 			local begins = field.edited_text:get_text_range(0, BEGINS) .. "\n"
-			if field.code then
-				for line in begins:gmatch("(.-)\n") do sizes[#sizes + 1] = texts.size((line:gsub("\t", "    "))) end
+			if field.code_options then
+				for line in begins:gmatch("(.-)\n") do sizes[#sizes + 1] = texts.utf8_byte_count((line:gsub("\t", "    "))) end
 				table.sort(sizes)
 				letters = math.max(LEAST_LETTERS, math.min(MOST_LETTERS, sizes[math.ceil(#sizes * NEARLY_ALL)] or 0))
 			end
 			for line in begins:gmatch("(.-)\n") do
-				lines = lines + math.max(1, math.ceil(texts.size(line) / letters))
+				lines = lines + math.max(1, math.ceil(texts.utf8_byte_count(line) / letters))
 				if lines > 40 then break end
 			end
 			if help then help(around, field) end
-			field:ask()
+			field:request_focus()
 			told({ page = function()
 				noted:read("scale")
 				return text.page(around.get_theme("text", around.resource).text(scale), {})
 			end, size = function()
-				local size = around.person.style(16).size
+				local size = around.person.get_text_style(16).size
 				local high = lines * size * 1.5 + AROUND + (text.is_troubled() and TROUBLE or 0)
-				return field.code and math.ceil(letters * LETTER * size) + BESIDE or WIDE, math.floor(math.max(LEAST_HIGH, math.min(field.code and CODE_HIGH or MOST_HIGH, high)))
+				return field.code_options and math.ceil(letters * LETTER * size) + BESIDE or WIDE, math.floor(math.max(LEAST_HIGH, math.min(field.code_options and CODE_HIGH or MOST_HIGH, high)))
 			end, close = text.close, closing = text.closing, is_shared = text.is_shared, unsaved = text.unsaved, tools = text.tools, begins_editing = around.is_draft, notes = place and function()
 				local tells = place --: is(tells, Function({ way.ViewerContext, fields.Field }, { Optional(String), Boolean }))
 				return tells(around, field)

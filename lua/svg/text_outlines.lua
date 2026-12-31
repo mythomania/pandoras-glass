@@ -11,8 +11,8 @@ local M = {}
 --: local Face = fonts.Face
 --: local Path = paths.SvgPath
 --: CreateFontList = Function({ List(Face), Optional(fonts.FontListOptions) }, { fonts.FontList })
---: FontProvider = { family_face = Function({ String, Optional(Number), Optional(choices.Choice) }, { Optional(Face) }), preferred_face = Function({ List(String), Optional(Number), Optional(choices.Choice) }, { Optional(Face) }), list = CreateFontList }
---: extends(fonts.FontList, layouts.Fonts)
+--: FontProvider = { family_face = Function({ String, Optional(Number), Optional(choices.FontChoice) }, { Optional(Face) }), preferred_face = Function({ List(String), Optional(Number), Optional(choices.FontChoice) }, { Optional(Face) }), list = CreateFontList }
+--: extends(fonts.FontList, layouts.LayoutFonts)
 
 local GENERIC_FONT_FAMILIES = { ["sans-serif"] = true, serif = true, monospace = true, ["system-ui"] = true, cursive = true, fantasy = true, math = true, emoji = true } --: is(GENERIC_FONT_FAMILIES, Set(String))
 -- Only avoids very small numbers: the results are divided by it.
@@ -34,13 +34,13 @@ end
 local function create_glyph_path(face, gid)
 	--: is(face, Face); is(gid, Number)
 	--: returns(Path)
-	local path, scale = {}, 1 / face.units --: is(path, Path)
+	local path, scale = {}, 1 / face.units_per_em --: is(path, Path)
 	local function append(value)
 		--: is(value, Number)
 		--: returns()
 		path[#path + 1] = value
 	end
-	for _, contour in ipairs(face.font:outline(gid) or {}) do
+	for _, contour in ipairs(face.harfbuzz_font:get_outline(gid) or {}) do
 		local first_point, point_count = contour[1], #contour
 		if first_point then
 			local x, y, point_index = first_point[1], first_point[2], 2
@@ -70,10 +70,10 @@ end
 function M.create_text_shaper(font_provider)
 	--: is(font_provider, FontProvider)
 	--: returns(Function({ String }, { Optional(text_layout.ShapedSvgText) }))
-	local cached_font_lists, cached_glyph_paths = {}, {} --: is(cached_font_lists, Map(String, layouts.Fonts)); is(cached_glyph_paths, Map(String, Path))
+	local cached_font_lists, cached_glyph_paths = {}, {} --: is(cached_font_lists, Map(String, layouts.LayoutFonts)); is(cached_glyph_paths, Map(String, Path))
 	local function find_font_list(families, weight, is_italic)
 		--: is(families, String); is(weight, Number); is(is_italic, Boolean)
-		--: returns(Optional(layouts.Fonts))
+		--: returns(Optional(layouts.LayoutFonts))
 		local cache_key = weight .. (is_italic and "i " or " ") .. families
 		local cached_list = cached_font_lists[cache_key]
 		if cached_list then return cached_list end
@@ -91,8 +91,8 @@ function M.create_text_shaper(font_provider)
 			if face and faces[1] ~= face then table.insert(faces, 1, face) end
 		end
 		if #faces == 0 then return nil end
-		local font_list = font_provider.list(faces, { system = true, weight = regular_weight, families = names })
-		if is_bold or is_italic then font_list = font_list:emphasized(is_bold and is_italic and "bold italic" or is_bold and "bold" or "italic") end
+		local font_list = font_provider.list(faces, { uses_system_fonts = true, weight = regular_weight, preferred_family_names = names })
+		if is_bold or is_italic then font_list = font_list:get_emphasized_list(is_bold and is_italic and "bold italic" or is_bold and "bold" or "italic") end
 		cached_font_lists[cache_key] = font_list
 		return font_list
 	end
@@ -104,10 +104,10 @@ function M.create_text_shaper(font_provider)
 		local font_list = find_font_list(families, weight, is_italic)
 		if not font_list or text == "" then return nil end
 		local primary = font_list.primary
-		local scale, x_glyph = 1 / primary.units, primary.font:glyph(0x78)
-		local x_ink_box = x_glyph and layouts.glyph_ink(primary, x_glyph)
+		local scale, x_glyph = 1 / primary.units_per_em, primary.harfbuzz_font:find_glyph(0x78)
+		local x_ink_box = x_glyph and layouts.get_glyph_ink_box(primary, x_glyph)
 		local shaped_text = { glyphs = {}, ascent = primary.ascender * scale, descent = -primary.descender * scale, x_height = x_ink_box and x_ink_box.y1 > 0 and x_ink_box.y1 * scale or 0.5 } --: is(shaped_text, text_layout.ShapedSvgText)
-		local layout = layouts.new(text, { fonts = font_list, size = LAYOUT_FONT_SIZE, language = language ~= "" and language or nil })
+		local layout = layouts.create_layout(text, { fonts = font_list, size = LAYOUT_FONT_SIZE, language = language ~= "" and language or nil })
 		local line = layout.lines[1]
 		if not line then return shaped_text end
 		local character_positions, character_count = {}, 0 --: is(character_positions, List(Number))
@@ -117,14 +117,14 @@ function M.create_text_shaper(font_provider)
 		end
 		for _, run in ipairs(line.glyph_runs) do
 			for _, glyph in ipairs(run.glyphs) do
-				local cache_key = run.face.id .. " " .. glyph.gid
+				local cache_key = run.face.id .. " " .. glyph.glyph_id
 				local path = cached_glyph_paths[cache_key]
 				if not path then
-					path = create_glyph_path(run.face, glyph.gid)
+					path = create_glyph_path(run.face, glyph.glyph_id)
 					cached_glyph_paths[cache_key] = path
 				end
-				local drawing_offset = glyph.shift
-				shaped_text.glyphs[#shaped_text.glyphs + 1] = { text_position = character_positions[run.base + glyph.cp + 1] or 1, advance = glyph.adv / LAYOUT_FONT_SIZE, x_offset = drawing_offset and drawing_offset.x / LAYOUT_FONT_SIZE or 0, y_offset = drawing_offset and drawing_offset.y / LAYOUT_FONT_SIZE or 0, outline = path }
+				local drawing_offset = glyph.drawing_offset
+				shaped_text.glyphs[#shaped_text.glyphs + 1] = { text_position = character_positions[run.cluster_base_offset + glyph.cluster_offset + 1] or 1, advance = glyph.advance / LAYOUT_FONT_SIZE, x_offset = drawing_offset and drawing_offset.x / LAYOUT_FONT_SIZE or 0, y_offset = drawing_offset and drawing_offset.y / LAYOUT_FONT_SIZE or 0, outline = path }
 			end
 		end
 		return shaped_text

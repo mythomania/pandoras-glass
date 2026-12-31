@@ -98,8 +98,8 @@ local function replace_problems(self, assistant, new_problems)
 	local content, all_problems, seen = self.options.get_current_text(), {}, {} --: is(all_problems, List(LocatedProblem)); is(seen, Set(String))
 	for _, problem in ipairs(self.problems) do if problem.attached_assistant ~= assistant then all_problems[#all_problems + 1] = problem end end
 	for _, problem in ipairs(new_problems) do
-		local start_byte = max(0, min(problem.start_byte, content.bytes))
-		local end_byte = max(start_byte, min(problem.end_byte, content.bytes))
+		local start_byte = max(0, min(problem.start_byte, content.byte_count))
+		local end_byte = max(start_byte, min(problem.end_byte, content.byte_count))
 		local marked_text = piece_tree.get_text_range(content, start_byte, min(end_byte, start_byte + MAX_MARKED_BYTES))
 		local line_end = marked_text:find("[\r\n]")
 		local marked_end_byte = start_byte + (line_end and line_end > 1 and line_end - 1 or #marked_text)

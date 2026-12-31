@@ -30,7 +30,7 @@ local function escaped(text, at)
 		local value = tonumber(code, 16) or 0
 		if value == 0 or value > 0x10FFFF or value >= 0xD800 and value < 0xE000 then value = 0xFFFD end
 		local space = text:match("^\r\n()", after) or text:match("^%s()", after)
-		return utf8.char(value), type(space) == "number" and space or after
+		return utf8.encode_code_point(value), type(space) == "number" and space or after
 	end
 	local one = text:match("^[%z\1-\127\194-\244][\128-\191]*", at + 1) or "\239\191\189"
 	return one, at + 1 + math.max(1, #one)

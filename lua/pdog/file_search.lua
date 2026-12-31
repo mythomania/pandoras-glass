@@ -23,7 +23,7 @@ local M = {}
 
 -- by_index: whether an index was used, so that not all files were read. is_checking: it may not know the newest changes. bytes: how much text was read
 --: Skipped = { by_index = Boolean, is_checking = Boolean, bytes = Number, hidden = Number, ignored = Number, excluded = Number, binary = Number, encoded = Number, large = Number, unreadable = Number }
---: Wanted = { matching = matching.Matching, include = String, exclude = String, has_hidden = Boolean, has_ignored = Boolean }
+--: Wanted = { matching = matching.TextMatcher, include = String, exclude = String, has_hidden = Boolean, has_ignored = Boolean }
 --: Found = { path = String, name = String, content = String, matches = List(pattern.Match) }
 --: Options = { tools = results.EventLoop, folder = left_out.GetFolder, most_bytes = Number, index = Optional(Function({ String }, { Optional(Place) })) }
 -- below: where the folder is in the one that the index is of: "" or "a/b/"
@@ -185,7 +185,7 @@ function M.new(o)
 					if part.value == "" then return told(results.success(nil)) end
 					local text = tail .. part.value
 					if wanted.matching.may_contain_match(text) then return read_all() end
-					look(at + #part.value, wanted.matching.overlap > 0 and text:sub(-wanted.matching.overlap) or "")
+					look(at + #part.value, wanted.matching.chunk_overlap_bytes > 0 and text:sub(-wanted.matching.chunk_overlap_bytes) or "")
 				end))
 			end
 			if size <= SMALL then read_all() else

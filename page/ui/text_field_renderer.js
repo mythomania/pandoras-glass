@@ -4,6 +4,6 @@
  * @param {unknown} _field
  * @returns {{ id: string, label: string, run: () => void }[]}
  */
-export function actions(_field) {
+export function list_available_commands(_field) {
 	return [];
 }

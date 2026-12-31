@@ -77,16 +77,16 @@ local function run(reader, tag, out)
 	local function finish()
 		if #word == 0 then return end
 		local all = table.concat(word)
-		out[#out + 1] = token(name, all, name == "mi" and variant == "normal" and #utf8.decode(all) == 1 and { mathvariant = "normal" } or {})
+		out[#out + 1] = token(name, all, name == "mi" and variant == "normal" and #utf8.decode_lossy(all) == 1 and { mathvariant = "normal" } or {})
 		word = {}
 	end
-	for _, cp in ipairs(utf8.decode(text)) do
-		local one = utf8.char(cp)
+	for _, cp in ipairs(utf8.decode_lossy(text)) do
+		local one = utf8.encode_code_point(cp)
 		if one == "-" then one = "−" end
 		local is_operator = operators.find_properties(one, "infix") or operators.find_properties(one, "prefix") or operators.find_properties(one, "postfix")
 		if one:find("^[%d.]$") and (one ~= "." or name == "mn" and #word > 0) then
 			if name ~= "mn" then finish() end
-			word[#word + 1], name = utf8.char(letters.styled(cp, variant or "")), "mn"
+			word[#word + 1], name = utf8.encode_code_point(letters.styled(cp, variant or "")), "mn"
 		elseif one:find("^%s$") or one == "\194\160" then finish()
 		elseif is_operator then
 			finish()
@@ -98,7 +98,7 @@ local function run(reader, tag, out)
 		else
 			-- Upright letters beside each other are a word, such as "sin".
 			if name ~= "mi" or variant ~= "normal" then finish() end
-			word[#word + 1], name = utf8.char(letters.styled(cp, variant or "")), "mi"
+			word[#word + 1], name = utf8.encode_code_point(letters.styled(cp, variant or "")), "mi"
 		end
 	end
 	finish()

@@ -32,7 +32,7 @@ function M.new(o)
 		--: returns()
 		draft = new
 		local text = new and new.text or ""
-		if o.field:text() ~= text then o.field.edited_text:start_over(text) end
+		if o.field:get_text() ~= text then o.field.edited_text:reset_text(text) end
 	end
 	local function read_real(told)
 		--: is(told, results.ResultCallback(String))
@@ -95,7 +95,7 @@ function M.new(o)
 	end, back = function(saved)
 		if type(saved) ~= "table" or saved.discriminator ~= "object" then return end
 		-- Earlier versions had the text here.
-		local text, base = saved.fields.text or o.field:text(), saved.fields.base
+		local text, base = saved.fields.text or o.field:get_text(), saved.fields.base
 		if type(text) == "string" and text ~= "" and type(base) == "string" then now_draft({ text = text, base = base }) end
 	end }
 end

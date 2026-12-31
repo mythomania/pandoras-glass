@@ -62,7 +62,7 @@ return function(o)
 							local why = started.discriminator ~= "done" and results.error_message_from_result(started) or nil
 							if why then o.say("Can't start “" .. one.name .. "”: " .. why) end
 						end)
-					end } --: is(item, palettes.Item)
+					end } --: is(item, palettes.PaletteItem)
 					out[i] = { item = item, fit = nil }
 				end
 				add(out)

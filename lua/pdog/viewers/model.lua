@@ -61,7 +61,7 @@ local STILL = "Large model: shown as an image."
 local function is_model(name)
 	--: is(name, String)
 	--: returns(Boolean)
-	local folded = texts.fold(name)
+	local folded = texts.lowercase_ascii(name)
 	return folded:find("%.glb$") ~= nil or folded:find("%.gltf$") ~= nil or folded:find("%.vrm$") ~= nil
 end
 
@@ -130,7 +130,7 @@ function M.new(o)
 				if why then around.refuse(why) end
 				return told(nil)
 			end
-			local noted, timers = changes.new(), around.kept:timers()
+			local noted, timers = changes.new(), around.kept:get_timer_queue()
 			local showing, trouble, is_closed = nil, nil, false
 			--: is(showing, Optional(ModelRenderer)); is(trouble, Optional(String))
 			-- standing: which of the file's cameras the view is from, 0 for none.
@@ -200,22 +200,22 @@ function M.new(o)
 			local wheel = function(_, _, _) end
 			--: is(wheel, Function({ Number, Number, Number }, {}))
 			local function point(p)
-				--: is(p, controls.Pointing)
+				--: is(p, controls.PointerInput)
 				--: returns(Boolean)
 				local seen = view
 				if p.discriminator == "wheel" and seen then
 					-- With Ctrl it never comes here: the control's zoom has it (ui.input).
-					if p.dy == 0 or around.drag_of("content:" .. (p.shift and "shift+" or "") .. "wheel") ~= "zoom view" then return false end
-					wheel(p.dy, p.x, p.y)
+					if p.scroll_dy == 0 or around.drag_of("content:" .. (p.is_shift_pressed and "shift+" or "") .. "wheel") ~= "zoom view" then return false end
+					wheel(p.scroll_dy, p.x, p.y)
 					return true
 				elseif p.discriminator == "press" and seen then
 					if p.button == "right" then return false end
-					local does = around.drag_of("content:" .. (p.button == "middle" and "middle+" or p.shift and "shift+" or p.ctrl and "ctrl+" or "") .. "drag")
+					local does = around.drag_of("content:" .. (p.button == "middle" and "middle+" or p.is_shift_pressed and "shift+" or p.is_ctrl_pressed and "ctrl+" or "") .. "drag")
 					if does ~= "turn view" and does ~= "pan view" then return false end
 					held, held_x, held_y = does, p.x, p.y
 					return true
 				elseif p.discriminator == "move" and held and seen then
-					local dx, dy = (p.x - held_x) / max(1, p.h), (p.y - held_y) / max(1, p.h)
+					local dx, dy = (p.x - held_x) / max(1, p.element_height), (p.y - held_y) / max(1, p.element_height)
 					held_x, held_y = p.x, p.y
 					if dx ~= 0 or dy ~= 0 then
 						moved()
@@ -246,15 +246,15 @@ function M.new(o)
 				look(new)
 			end
 			wheel = function(dy, x, y) zoom_at(1.01 ^ -max(-20, min(20, dy)), x, y) end
-			local is = { role = "img", name = around.resource.name, focusable = true, is_focus_requested = true, on_pointer_input = function(p)
-				size_w, size_h = p.w, p.h
+			local is = { role = "img", name = around.resource.name, is_focusable = true, is_focus_requested = true, on_pointer_input = function(p)
+				size_w, size_h = p.element_width, p.element_height
 				return point(p)
-			end, pan = function(dx, dy)
+			end, pan_by = function(dx, dy)
 				local seen = view
 				if not seen then return end
 				moved()
 				look(cameras.move(seen, -dx / max(1, size_h), dy / max(1, size_h)))
-			end, can_pan = function() return view ~= nil end, zoom = function(dy, x, y) wheel(dy, x, y) end, focused = function() asks = false end }
+			end, can_pan = function() return view ~= nil end, zoom_at = function(dy, x, y) wheel(dy, x, y) end, on_focus_change = function() asks = false end }
 			--: is(is, controls.ControlProperties)
 			local document = opened.surface(function()
 				is.is_focus_requested = asks
@@ -335,13 +335,13 @@ function M.new(o)
 				noted:read("camera")
 				local camera = opened.cameras[standing]
 				return camera and camera.name or nil
-			end, is_kept = function() return false end, clear = nil, field = nil, groups = function()
+			end, is_always_visible = function() return false end, clear_value = nil, text_field = nil, list_groups = function()
 				noted:read("camera")
 				local choices = { { id = "0", label = "Orbit", is_checked = standing == 0 } }
-				--: is(choices, List(choosers.Choice))
+				--: is(choices, List(choosers.ChooserChoice))
 				for index, camera in ipairs(opened.cameras) do choices[#choices + 1] = { id = ("%d"):format(index), label = camera.name, is_checked = standing == index } end
 				return { { label = "", discriminator = "one", choices = choices } }
-			end, pick = function(id)
+			end, select_choice = function(id)
 				if id == "0" then return reset() end
 				for index in ipairs(opened.cameras) do if id == ("%d"):format(index) then return stand(index) end end
 			end }
@@ -400,7 +400,7 @@ function M.new(o)
 					top[#top + 1] = { discriminator = "text", key = "still", style_rule = sheet.trouble, text = STILL }
 					top[#top + 1] = { discriminator = "group", key = "still ways", style_rule = sheet.both, children = { { discriminator = "button", key = "model_load_anyway", style_rule = sheet.choice, text = around.label("model_load_anyway"), press = load } } }
 				end
-				return { title = name, style_sheet = sheet, top = top, main = { discriminator = "document", key = "model", document = "model", label = name } }
+				return { title = name, style_sheet = sheet, header_elements = top, main_element = { discriminator = "document", key = "model", document_name = "model", accessible_name = name } }
 			end, documents = function() return document end, size = function(w, h)
 				return min(WIDE, w or WIDE), min(HIGH, h or HIGH)
 			end, zoom = function(by)

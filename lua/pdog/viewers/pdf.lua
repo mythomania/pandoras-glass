@@ -22,7 +22,7 @@ local way = require("pdog.viewer")
 local M = {}
 
 -- own_scale: the one that the person has chosen; nil: as wide as the window.
---: Shown = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), has_fixed_size = Optional(Boolean), changes = changes.Changes, ask = Method({}, {}), zoom = Method({ Optional(Number) }, {}), own_scale = Optional(Number), set_scale = Method({ Optional(Number) }, {}),
+--: Shown = { create_element = Method({ String, Boolean }, { elements.Element }), scroll_bar_state = bars.ScrollBarState, searchable_content = Optional(searching.SearchableContent), has_fixed_size = Optional(Boolean), changes = changes.Changes, ask = Method({}, {}), zoom = Method({ Optional(Number) }, {}), own_scale = Optional(Number), set_scale = Method({ Optional(Number) }, {}),
 --:     page = Method({}, { Number }), go = Method({ Number, Number }, {}), follow_target = Method({ pdfs.Target }, {}), close = Method({}, {}) }
 --: extends(Shown, shown.DocumentView)
 --: Opened = { document = pdfs.Document, shown = Shown }
@@ -38,7 +38,7 @@ local PIXELS_PER_POINT = 4 / 3
 local function is_pdf(name)
 	--: is(name, String)
 	--: returns(Boolean)
-	return texts.fold(name):find("%.pdf$") ~= nil
+	return texts.lowercase_ascii(name):find("%.pdf$") ~= nil
 end
 
 function M.new(opener)
@@ -102,14 +102,14 @@ function M.new(opener)
 			end)
 		end
 		local function saying(sheet)
-			--: is(sheet, looks.Sheet)
+			--: is(sheet, looks.StyleSheet)
 			--: returns(List(things.PageElement))
 			local state, why = opener.state()
 			local out, about = {}, opener.about() --: is(out, List(things.PageElement))
 			local function say(key, text)
 				--: is(key, String); is(text, String)
 				--: returns()
-				out[#out + 1] = { discriminator = "text", key = key, live = "status", text = text }
+				out[#out + 1] = { discriminator = "text", key = key, live_region_politeness = "status", text = text }
 			end
 			local function button(key, text, press)
 				--: is(key, String); is(text, String); is(press, Function({}, {}))
@@ -126,15 +126,15 @@ function M.new(opener)
 				say("fetching", "Downloading…")
 				button("stop", "Cancel", opener.stop)
 			elseif needs_password then
-				local field = around.kept:field("pdf password", { password = true, now_ms = around.now_ms })
+				local field = around.kept:get_text_field("pdf password", { is_password = true, now_ms = around.now_ms })
 				local function try()
-					local password = field:text()
+					local password = field:get_text()
 					-- If it's wrong, the next one replaces it.
-					field:select(0, field:size())
+					field:select(0, field:get_byte_count())
 					begin_here(password)
 				end
 				say("password", is_wrong and "The password is incorrect." or "This file is protected with a password.")
-				out[#out + 1] = { discriminator = "field", key = "password field", label = "Password", field = field, on_editing_ended = function(how) if how == "enter" then try() end end }
+				out[#out + 1] = { discriminator = "field", key = "password field", accessible_name = "Password", text_field = field, on_editing_ended = function(how) if how == "enter" then try() end end }
 				button("open", "Open", try)
 			end
 			return out
@@ -144,10 +144,10 @@ function M.new(opener)
 			noted:read("")
 			local now, sheet = opened, around.get_theme("pdf", around.resource).document.sheet
 			local name = around.resource.name
-			if now then return { title = name, style_sheet = sheet, top = {}, main = { discriminator = "document", key = "pdf", document = "pdf", label = name } } end
+			if now then return { title = name, style_sheet = sheet, header_elements = {}, main_element = { discriminator = "document", key = "pdf", document_name = "pdf", accessible_name = name } } end
 			-- It was downloaded, for this window or another one.
 			if not is_opening and not trouble and not needs_password and opener.state() == "ready" then around.timers:schedule_after(0, function() begin_here(nil) end) end
-			return { title = name, style_sheet = sheet, top = {}, main = { discriminator = "group", key = "says", style_rule = sheet.says, children = saying(sheet) } }
+			return { title = name, style_sheet = sheet, header_elements = {}, main_element = { discriminator = "group", key = "says", style_rule = sheet.says, children = saying(sheet) } }
 		end, documents = function()
 			local now = opened
 			if not now then error("no document is open", 0) end

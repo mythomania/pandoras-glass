@@ -106,27 +106,27 @@ export default function font_specimen(options) {
 			for (const part of waits.keys()) near.observe(part);
 		},
 		wants() {},
-		/** @param {import("../font/font_face.js").Face} face @param {import("./font_views.js").Section[]} sections */
+		/** @param {import("../font/font_face.js").FaceDescription} face @param {import("./font_views.js").Section[]} sections */
 		show(face, sections) {
 			near?.disconnect();
 			waits.clear();
 			sliders.clear();
 			const top = made("section");
-			for (const axis of face.axes) {
-				if (axis.is_hidden || axis.max <= axis.min) continue;
+			for (const axis of face.variation_axes) {
+				if (axis.is_hidden || axis.max_axis_value <= axis.min_axis_value) continue;
 				const row = made("label", undefined, "axis"), input = document.createElement("input"), said = made("output");
-				Object.assign(input, { type: "range", min: String(axis.min), max: String(axis.max), step: "any" });
-				input.oninput = () => options.set_axis(axis.tag, input.valueAsNumber);
-				sliders.set(axis.tag, (value = axis.default) => {
+				Object.assign(input, { type: "range", min: String(axis.min_axis_value), max: String(axis.max_axis_value), step: "any" });
+				input.oninput = () => options.set_axis(axis.axis_tag, input.valueAsNumber);
+				sliders.set(axis.axis_tag, (value = axis.default_axis_value) => {
 					if (input.valueAsNumber !== value) input.value = String(value);
 					said.textContent = String(Math.round(value * 10) / 10);
 				});
-				row.append(made("span", axis.name || axis.tag), input, said);
+				row.append(made("span", axis.axis_name || axis.axis_tag), input, said);
 				top.append(row);
 			}
 			SIZES.forEach((size, i) => top.append(made("div", `${size} px`, "size"), /** @type {HTMLElement} */ (samples[i])));
-			// `next` returns the next code points in the order of `ranges`. The sections count them in the same order.
-			const { ranges } = face;
+			// `next` returns the next code points in the order of `code_point_ranges`. The sections count them in the same order.
+			const { code_point_ranges: ranges } = face;
 			let range = 0, code = ranges[0] ?? 0;
 			const next = (/** @type {number} */ wanted) => {
 				const codes = [];

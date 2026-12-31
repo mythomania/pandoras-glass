@@ -17,13 +17,13 @@ local function texts_of(text, most)
 		for _, one in ipairs(all) do
 			if one.discriminator == "text" then
 				local marks = {}
-				for i, mark in ipairs(one.marks or {}) do marks[i] = mark.highlight_name .. " " .. one.text:sub(mark.start_byte + 1, mark.end_byte) end
+				for i, mark in ipairs(one.highlighted_ranges or {}) do marks[i] = mark.highlight_name .. " " .. one.text:sub(mark.start_byte + 1, mark.end_byte) end
 				out[#out + 1] = one.text .. (#marks > 0 and " [" .. table.concat(marks, ", ") .. "]" or "")
 			elseif one.discriminator == "group" then look(one.children)
 			else assert(one.discriminator == "drawing", one.discriminator) end
 		end
 	end
-	look(marked_up.elements(text, { person = { style = function() return style end, rtl = false }, size = 14, ink = 0xff000000, line = 0xff888888, wide = true, most_bytes = most or 1000 }))
+	look(marked_up.create_elements(text, { user_preferences = { get_text_style = function() return style end, is_right_to_left = false }, text_size_px = 14, text_color = 0xff000000, line_color = 0xff888888, should_fill_width = true, max_bytes = most or 1000 }))
 	return table.concat(out, "\n")
 end
 

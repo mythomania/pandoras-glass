@@ -98,8 +98,8 @@ class EditedField {
 		const node = this.#node, { value, style } = node;
 		this.#wanted = wanted;
 		if (value !== this.#text.data) this.#read(value);
-		style.whiteSpace = wanted.shows.wraps ? "" : "pre";
-		style.overflowX = wanted.shows.wraps ? "" : "auto";
+		style.whiteSpace = wanted.shows.should_wrap_lines ? "" : "pre";
+		style.overflowX = wanted.shows.should_wrap_lines ? "" : "auto";
 		const pen = this.#canvas.getContext("2d");
 		if (pen) pen.font = getComputedStyle(node).font;
 		// The space is a margin of the field, not padding, because padding would scroll sideways with the text.
@@ -137,7 +137,7 @@ class EditedField {
 		if (!pen || !node.isConnected || text !== node.value) return;
 		const style = getComputedStyle(node), ink = style.caretColor, gutter = this.#gutter, dense = devicePixelRatio;
 		lay_over(node, this.#mirror);
-		if (this.#wanted.field.sought) this.#go_there();
+		if (this.#wanted.field.is_caret_reveal_requested) this.#go_there();
 		this.#mirror.scrollTop = node.scrollTop;
 		this.#mirror.scrollLeft = node.scrollLeft;
 		const wide = node.clientWidth + gutter, high = node.clientHeight;
@@ -159,7 +159,7 @@ class EditedField {
 			return from;
 		};
 		const first = line_at(frame.top), end = line_at(frame.bottom);
-		const faint = color_by(ink, code_colors.faint), quiet = color_by(ink, (color) => color % 0x1000000 + 0x70000000);
+		const faint = color_by(ink, code_colors.get_faint_color), quiet = color_by(ink, (color) => color % 0x1000000 + 0x70000000);
 		const from = this.#lines[first] ?? 0, to = end < last ? (this.#lines[end + 1] ?? 0) - 1 : text.length;
 		if (numbers) {
 			const [own, until] = [node.selectionStart, node.selectionEnd].map((at) => text.slice(0, at).split("\n").length - 1), caret = node.selectionDirection === "backward" ? own : until;
@@ -177,8 +177,8 @@ class EditedField {
 		pen.rect(gutter, 0, wide - gutter, high);
 		pen.clip();
 		if (shows.has_selection_match_highlights) this.#draw_same(pen, frame, from, to, color_by(ink, code_colors.get_selection_match_background_color));
-		if (shows.guides) this.#draw_guides(pen, frame, first, end, faint);
-		if (shows.spaces) this.#draw_blanks(pen, frame, from, to, quiet);
+		if (shows.has_indentation_guides) this.#draw_guides(pen, frame, first, end, faint);
+		if (shows.has_visible_whitespace) this.#draw_blanks(pen, frame, from, to, quiet);
 	}
 
 	/** @param {CanvasRenderingContext2D} pen @param {DOMRect} frame @param {number} from @param {number} to @param {string} color */
@@ -254,7 +254,7 @@ class EditedField {
 	/** Scrolls the start of the selection to the middle, because setting a selection doesn't scroll. */
 	#go_there() {
 		const node = this.#node, mirror = this.#mirror, { selectionStart: at } = node;
-		this.#wanted.field.sought = false;
+		this.#wanted.field.is_caret_reveal_requested = false;
 		mirror.scrollTop = mirror.scrollLeft = 0;
 		const rect = this.#rects(at, at + 1)[0], frame = mirror.getBoundingClientRect();
 		if (!rect) return;
@@ -264,7 +264,7 @@ class EditedField {
 
 	/** Shows the line and column, or the size of the selection, in the words of lua/pdog/caret_description.lua. */
 	#say() {
-		const node = this.#node, { is_cursor_position_visible: place, place_stays } = this.#wanted.shows, out = this.#place, text = this.#text.data, { selectionStart: from, selectionEnd: to } = node;
+		const node = this.#node, { is_cursor_position_visible: place, is_cursor_position_always_visible: place_stays } = this.#wanted.shows, out = this.#place, text = this.#text.data, { selectionStart: from, selectionEnd: to } = node;
 		out.hidden = !place;
 		if (!place) return;
 		if (from === to) {

@@ -167,12 +167,12 @@ function M.new(inner, o)
 				-- are those of `inner`'s view, which then also go back to it: "Show as text" is the file's text.
 				local is_made = shown ~= nil and not shown.shares
 				for _, one in ipairs(now.actions()) do
-					if not (is_made and texts.starts(one.id, "as_")) then out[#out + 1], has[one.id] = one, true end
+					if not (is_made and texts.starts_with(one.id, "as_")) then out[#out + 1], has[one.id] = one, true end
 				end
 				if is_made then
 					for _, one in ipairs(first.actions()) do
 						local run = one.run
-						if texts.starts(one.id, "as_") and not has[one.id] then
+						if texts.starts_with(one.id, "as_") and not has[one.id] then
 							has[one.id] = true
 							out[#out + 1] = { id = one.id, required_parameters = one.required_parameters, run = function(given, context)
 								local go = show
@@ -255,7 +255,7 @@ function M.new(inner, o)
 				shown = other
 				put(new)
 				local field = new.text and new.text()
-				if field then field:ask() end
+				if field then field:request_focus() end
 				noted:record_change("")
 				around.on_state_changed()
 			end

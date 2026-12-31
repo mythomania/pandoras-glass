@@ -89,7 +89,7 @@ local function quotes_of(language)
 	--: is(out, List(String))
 	local all = QUOTES[language and language:lower():match("^%a+") or ""] or "“”‘’"
 	if language and language:lower():match("^fr") then all = "«»«»" end
-	for _, cp in ipairs((utf8.decode(all))) do out[#out + 1] = utf8.char(cp) end
+	for _, cp in ipairs((utf8.decode_lossy(all))) do out[#out + 1] = utf8.encode_code_point(cp) end
 	return out
 end
 

@@ -93,12 +93,12 @@ return function(o)
 		if around.is_derived then return end
 		local function path() return not around.is_draft and o.path_of(around.get_address()) or nil end
 		local help = text_help(around, tools, field, "text")
-		-- After a save, a chmod, or a change of the file by another program: what the Helpers found may no longer hold.
+		-- After a save, a chmod, or a change of the file by another program: what the LanguageAssistants found may no longer hold.
 		local folder_at, file_name = thing.split_entry_address(around.get_address())
-		if folder_at and file_name then around.follow(folder_at, file_name, function() if field.help == help then help:ask_again() end end) end
-		help:add_helper(shebang.create_assistant({ event_loop = tools, installed = installed, path = path }))
+		if folder_at and file_name then around.follow(folder_at, file_name, function() if field.help == help then help:request_problems_again() end end) end
+		help:add_assistant(shebang.create_assistant({ event_loop = tools, installed = installed, path = path }))
 		for _, checker in ipairs(ALL) do
-			help:add_helper(checked.create_assistant({ event_loop = tools, checker = checker, start = function(name, text)
+			help:add_assistant(checked.create_assistant({ event_loop = tools, checker = checker, start = function(name, text)
 				local folder = (path() or ""):match("^(.+)/[^/]*$")
 				if not folder or not wants(checker, name, text) then return nil end
 				local program_path, commands = installs.find_program_path(installed, checker.program), commands_now()

@@ -9,7 +9,7 @@ local M = {}
 -- points: x and y of each point in turn. are_segment_ends: For each point, whether a segment of the path ends there. Otherwise the point is
 -- an approximation within a curve.
 --: FlattenedSubpath = { points = List(Number), are_segment_ends = List(Boolean), is_closed = Boolean }
---: local Affine = harfbuzz.Affine
+--: local Affine = harfbuzz.AffineTransform
 
 local MOVE_TO, LINE_TO, CURVE_TO, CLOSE_PATH = 1, 2, 3, 4
 M.MOVE_TO, M.LINE_TO, M.CURVE_TO, M.CLOSE_PATH = MOVE_TO, LINE_TO, CURVE_TO, CLOSE_PATH

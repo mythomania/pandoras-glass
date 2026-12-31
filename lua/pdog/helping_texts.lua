@@ -1,7 +1,7 @@
 -- Helps with the texts of other devices (pdog.text_helping) on this computer.
 --
---   helping_texts(helper_of, tools) -> a TextHelping. helper_of(name) -> a LanguageAssistant for a file with this name, or nil. It must read nothing that the text only names, as the text is the device's. tools: of results
-local helpers = require("writing.language_assistant")
+--   helping_texts(get_assistant, tools) -> a TextHelping. get_assistant(name) -> a LanguageAssistant for a file with this name, or nil. It must read nothing that the text only names, as the text is the device's. tools: of results
+local language_assistants = require("writing.language_assistant")
 local results = require("results")
 local short_markdown = require("documents.short_markdown")
 local text_helping = require("pdog.text_helping")
@@ -11,8 +11,8 @@ local LONGEST, MOST, MOST_ABOUT = 2 ^ 20, 500, 1200
 -- So many are answered at once; after LONGEST_MS nothing more comes, and whoever is too many asks again after AGAIN_MS.
 local MOST_AT_ONCE, LONGEST_MS, AGAIN_MS = 4, 10000, 1000
 
-return function(helper_of, tools)
-	--: is(helper_of, Function({ String }, { Optional(helpers.LanguageAssistant) })); is(tools, results.EventLoop)
+return function(get_assistant, tools)
+	--: is(get_assistant, Function({ String }, { Optional(language_assistants.LanguageAssistant) })); is(tools, results.EventLoop)
 	local count = 0
 
 	local function choices_of(all)
@@ -41,12 +41,12 @@ return function(helper_of, tools)
 
 	-- Opens the text, lets `ask` tell something about it, and closes it.
 	local function with(name, content, told, ask)
-		--: is(name, String); is(content, String); is(told, results.ResultCallback(T)); is(ask, Function({ helpers.OpenText, results.ResultCallback(T) }, { results.Operation }))
+		--: is(name, String); is(content, String); is(told, results.ResultCallback(T)); is(ask, Function({ language_assistants.OpenText, results.ResultCallback(T) }, { results.Operation }))
 		--: returns(results.Operation)
 		if #content > LONGEST then return results.deliver_later(tools, told, results.failed("The file is too large.")) end
 		if count >= MOST_AT_ONCE then return results.deliver_later(tools, told, { discriminator = "not now", error_message = "Too many files are being checked.", retry_after_ms = AGAIN_MS }) end
-		local helper = helper_of(name)
-		if not helper then return results.deliver_later(tools, told, results.failed("No language support for this file type.")) end
+		local assistant = get_assistant(name)
+		if not assistant then return results.deliver_later(tools, told, results.failed("No language support for this file type.")) end
 		count = count + 1
 		local is_over, running = false, nil --: is(running, Optional(results.Operation))
 		local too_long
@@ -56,7 +56,7 @@ return function(helper_of, tools)
 			is_over, count = true, count - 1
 			tools.schedule(too_long, nil)
 			if running then running.cancel() end
-			helper.close(function() end)
+			assistant.close(function() end)
 			told(result)
 		end
 		--: is(finish, results.ResultCallback(T))
@@ -65,7 +65,7 @@ return function(helper_of, tools)
 			finish(results.failed("Timed out."))
 		end
 		tools.schedule(too_long, tools.now_ms() + LONGEST_MS)
-		local opening = helper.open({ relative_path = name, content = content }, function(opened)
+		local opening = assistant.open({ relative_path = name, content = content }, function(opened)
 			if is_over then return end
 			if opened.discriminator ~= "done" then return finish(results.failed("Can't read the file.")) end
 			running = ask(opened.value, finish)
@@ -76,7 +76,7 @@ return function(helper_of, tools)
 
 	-- Changes in other files are for who can open those.
 	local function changes_in(name, all)
-		--: is(name, String); is(all, List(helpers.FileEdit))
+		--: is(name, String); is(all, List(language_assistants.FileEdit))
 		--: returns(Optional(List(text_helping.Change)))
 		local out = {} --: is(out, List(text_helping.Change))
 		for i, one in ipairs(all) do
@@ -109,7 +109,7 @@ return function(helper_of, tools)
 			local current, is_stopped = nil, false --: is(current, Optional(results.Operation))
 			current = text.list_problems(function(result)
 				if result.discriminator ~= "done" then return told_one(results.failed("Can't list the problems.")) end
-				local here, out = {}, {} --: is(here, List(helpers.TextProblem)); is(out, List(text_helping.Choice))
+				local here, out = {}, {} --: is(here, List(language_assistants.TextProblem)); is(out, List(text_helping.Choice))
 				for _, one in ipairs(result.value) do
 					if one.start_byte <= place.at_byte and place.at_byte <= one.end_byte then here[#here + 1] = one end
 				end

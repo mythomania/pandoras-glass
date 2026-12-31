@@ -34,11 +34,11 @@ local function convert_to_utf8(text)
 	--: is(text, String)
 	--: returns(String)
 	if text:sub(1, 3) == "\239\187\191" then return text:sub(4) end
-	if text:sub(1, 2) == "\255\254" then return (encodings.decoded(text:sub(3), "utf-16le")) end
-	if text:sub(1, 2) == "\254\255" then return (encodings.decoded(text:sub(3), "utf-16be")) end
+	if text:sub(1, 2) == "\255\254" then return (encodings.decode_reversibly(text:sub(3), "utf-16le")) end
+	if text:sub(1, 2) == "\254\255" then return (encodings.decode_reversibly(text:sub(3), "utf-16be")) end
 	local encoding_name = text:match("^<%?xml[^>]-encoding%s*=%s*[\"']([%w_.:-]+)[\"']")
 	local lowercase_name = encoding_name and encoding_name:lower()
-	if lowercase_name == "iso-8859-1" or lowercase_name == "windows-1252" then return (encodings.decoded(text, "windows-1252")) end
+	if lowercase_name == "iso-8859-1" or lowercase_name == "windows-1252" then return (encodings.decode_reversibly(text, "windows-1252")) end
 	return text
 end
 

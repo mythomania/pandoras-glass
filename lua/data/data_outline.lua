@@ -37,7 +37,7 @@ local M = {}
 --: local Entry = language.Entry
 --: local Doc = language.Doc
 --: local Edit = language.Edit
---: Options = { field = fields.Field, language = language.Language, description = Optional(descriptions.Description), choice = choices.Choice, query_queue = asking.Asking, name = String, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Number }, {}), show_message = Function({ String }, {}), key = Function({ String }, { Optional(String) }), opened = Optional(List(String)), only_looked = Function({}, {}), is_derived = Optional(Boolean) }
+--: Options = { field = fields.Field, language = language.Language, description = Optional(descriptions.Description), choice = choices.ListSelection, query_queue = asking.ItemQueryQueue, name = String, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Number }, {}), show_message = Function({ String }, {}), key = Function({ String }, { Optional(String) }), opened = Optional(List(String)), only_looked = Function({}, {}), is_derived = Optional(Boolean) }
 -- count: how many are beside it, with it. over: the line of what it's in, by its number, or 0. is_open: nil if it can't be. in_at, in_key: of what it is in. type, about, why: from the description. unset: it isn't in the file; names: what is missing below in_at, down to it;
 -- holds: what counts instead, if that is known.
 --: Unset = { names = List(String), default_text = Optional(String) }
@@ -110,7 +110,7 @@ function M.new(o)
 	local unset_open = {} --: is(unset_open, Set(String))
 	for _, key in ipairs(o.opened or {}) do if key:sub(1, #UNSET) == UNSET then unset_open[key] = true end end
 	for _, name in ipairs(not o.opened and described and described.initially_expanded_paths or {}) do unset_open[UNSET .. "/" .. name], to_open["/0/" .. name] = true, true end
-	is_all_open = o.opened == nil and pieces.length(field.edited_text.content) <= SMALL_BYTES
+	is_all_open = o.opened == nil and field.edited_text.content.byte_count <= SMALL_BYTES
 
 	-- The lines -----------------------------------------------------------------------------------
 
@@ -336,7 +336,7 @@ function M.new(o)
 		if content ~= doc.content and not (is_begun and pieces.is_equal(content, doc.content)) then
 			local before, change = nil, edited --: is(before, Optional(language.Before))
 			if is_begun and change then
-				if pieces.length(content) == pieces.length(doc.content) + change.by then before = { doc = doc, from = change.from, to = change.to, by = change.by } end
+				if content.byte_count == doc.content.byte_count + change.by then before = { doc = doc, from = change.from, to = change.to, by = change.by } end
 			end
 			doc, is_begun, is_read, edited = o.language.read(content, before, nil), true, false, nil
 		end
@@ -359,7 +359,7 @@ function M.new(o)
 		is_read = false
 		noted:record_change("lines")
 	end
-	field.edited_text:follow(function(a, b, s)
+	field.edited_text:subscribe_to_changes(function(a, b, s)
 		-- Whoever changes the text needn't be this: a stroke that is given up undoes its edit there (ui.persistent_state).
 		again()
 		-- Derived text is replaced as a whole, so offsets can't be mapped. Open entries are found again by key, including those that don't exist yet.
@@ -406,21 +406,21 @@ function M.new(o)
 	end
 
 	local last_index = 1
-	local source = { count = function() return up_to_date().root.size end, key_at = key_at, index_of = function(key)
+	local source = { count_items = function() return up_to_date().root.size end, find_key_at = key_at, find_index_of = function(key)
 		local index = index_in(up_to_date(), key)
 		if index then
 			last_index = index
 			return index, true
 		end
 		return last_index, false
-	end, name = function(key)
+	end, get_name = function(key)
 		local line = line_of(key)
 		if not line then return "" end
 		local one = line.entry
 		if one.name then return one.name end
 		if one.node_type == "comment" or not holds_others(one) then return (o.language.typed_of(doc, one)) end
 		return tostring(one.index - 1)
-	end } --: is(source, controls.Source)
+	end } --: is(source, controls.ItemSource)
 
 	local function title(one)
 		--: is(one, Entry)
@@ -439,10 +439,10 @@ function M.new(o)
 
 	local function active()
 		--: returns(Optional(Line))
-		local key = choice.active
+		local key = choice.active_key
 		local line = key and line_of(key) or nil
 		if line then return line end
-		local there = key and key_at(math.min((source.index_of(key)) or 1, source.count()))
+		local there = key and key_at(math.min((source.find_index_of(key)) or 1, source.count_items()))
 		return there and line_of(there) or nil
 	end
 	local function chosen()
@@ -463,7 +463,7 @@ function M.new(o)
 		--: is(key, Optional(String))
 		--: returns()
 		if not key or not line_of(key) then return end
-		choice:select_only({ key })
+		choice:set_selected_keys_and_activate_first({ key })
 	end
 	local function value_of(one)
 		--: is(one, Entry)
@@ -493,7 +493,7 @@ function M.new(o)
 
 	-- Changing ------------------------------------------------------------------------------------
 
-	local function ask_list() if list then list:ask() end end
+	local function ask_list() if list then list:request_focus() end end
 	local function may()
 		if can_change then return true end
 		o.only_looked()
@@ -510,8 +510,8 @@ function M.new(o)
 		to_text()
 		if now_open then to_open = now_open end
 		local made, after = parts.with_line_ends(field.edited_text.content, edit.parts, edit.after)
-		field.edited_text:change(made, kind, { { anchor = after, caret = after } })
-		field:touched()
+		field.edited_text:replace_ranges(made, kind, { { anchor = after, caret = after } })
+		field:record_change()
 		again()
 		if edit.key then
 			reveal(after)
@@ -529,11 +529,11 @@ function M.new(o)
 		--: returns()
 		local own = fields.new({ text = text, now_ms = o.now_ms }, nil)
 		own.edited_text:select(0, #text)
-		own:ask()
+		own:request_focus()
 		typing = { key = key, edited_part = what, field = own, entry = entry, new = new, unset = unset }
 		noted:record_change("typing")
 		again()
-		choice:select_only({ key })
+		choice:set_selected_keys_and_activate_first({ key })
 	end
 	local function toggle(line, is_open)
 		--: is(line, Line); is(is_open, Boolean)
@@ -631,7 +631,7 @@ function M.new(o)
 	local function commit(now)
 		--: is(now, InlineEdit)
 		--: returns(Boolean)
-		local text, one, new = now.field:text(), now.entry, now.new
+		local text, one, new = now.field:get_text(), now.entry, now.new
 		if new then
 			local typed_source, why = o.language.source_of(text, "")
 			if not typed_source then
@@ -664,10 +664,10 @@ function M.new(o)
 		--: returns()
 		local now = typing
 		if not now then return end
-		local new, text = now.new, now.field:text()
+		local new, text = now.new, now.field:get_text()
 		if how == "escape" then
 			stop_typing()
-			if new then choice:activate(key_at(math.min(last_index, source.count()))) end
+			if new then choice:set_active_key(key_at(math.min(last_index, source.count_items()))) end
 			return ask_list()
 		end
 		if new and now.edited_part == "name" then
@@ -676,7 +676,7 @@ function M.new(o)
 			for _, other in ipairs(language.entries(doc.get_container_content(new.in_at, new.in_key))) do
 				if other.name == text then
 					o.show_message("“" .. text .. "” already exists.")
-					now.field:ask()
+					now.field:request_focus()
 					return again()
 				end
 			end
@@ -688,7 +688,7 @@ function M.new(o)
 			stop_typing()
 			if how ~= "left" then ask_list() end
 		else
-			now.field:ask()
+			now.field:request_focus()
 			again()
 		end
 	end
@@ -796,10 +796,10 @@ function M.new(o)
 		--: is(e, controls.Key)
 		--: returns(Boolean)
 		-- What a field has no use for is for nobody else either, but for going to the next.
-		if typing then return e.key ~= "tab" and not (e.ctrl or e.super) end
-		if e.ctrl or e.super or e.shift then return false end
-		local key, line = e.key, active()
-		if e.alt then
+		if typing then return e.key_name ~= "tab" and not (e.is_ctrl_pressed or e.is_super_pressed) end
+		if e.is_ctrl_pressed or e.is_super_pressed or e.is_shift_pressed then return false end
+		local key, line = e.key_name, active()
+		if e.is_alt_pressed then
 			if key ~= "up" and key ~= "down" then return false end
 			move(key == "up" and -1 or 1)
 			return true
@@ -809,7 +809,7 @@ function M.new(o)
 		elseif not line then return false
 		elseif key == "right" then
 			if line.is_expanded == false and (line.unset or line.entry.count > 0) then toggle(line, true)
-			elseif line.is_expanded then choose(key_at((source.index_of(line.entry.key) or 0) + 1)) end
+			elseif line.is_expanded then choose(key_at((source.find_index_of(line.entry.key) or 0) + 1)) end
 		elseif key == "left" then
 			if line.is_expanded then toggle(line, false) else choose(key_at(line.over)) end
 		elseif key == "f2" or key == "enter" then
@@ -821,16 +821,16 @@ function M.new(o)
 		return true
 	end
 	local KEPT = { enter = true, f2 = true, delete = true, insert = true } --: is(KEPT, Set(String))
-	local made = lists.new({ name = o.name, source = source, source_queries = o.query_queue:create_queries_for_source(source), choice = choice, open = function(keys)
+	local made = lists.new({ name = o.name, item_source = source, source_queries = o.query_queue:create_queries_for_source(source), list_selection = choice, open_items = function(keys)
 		local key = keys[1]
 		local line = key and line_of(key)
 		if not line then return end
 		if holds_others(line.entry) then toggle(line, not line.is_expanded) else change("value") end
 	end, on_key_before_list = first_key, should_capture_key = function(e)
-		if e.ctrl or e.super or e.shift then return false end
-		if e.alt then return e.key == "up" or e.key == "down" end
-		return KEPT[e.key or ""] == true
-	end, copy = function(cut)
+		if e.is_ctrl_pressed or e.is_super_pressed or e.is_shift_pressed then return false end
+		if e.is_alt_pressed then return e.key_name == "up" or e.key_name == "down" end
+		return KEPT[e.key_name or ""] == true
+	end, get_copied_text = function(cut)
 		local all = {} --: is(all, List(Entry))
 		for _, one in ipairs(chosen()) do if one.node_type ~= "comment" then all[#all + 1] = one end end
 		if #all == 0 then return nil end
@@ -848,10 +848,10 @@ function M.new(o)
 		end
 		o.show_message((cut and "Cut " or "Copied ") .. said)
 		return text
-	end, paste = paste, level = function(key)
+	end, paste_text = paste, get_tree_position = function(key)
 		local line = line_of(key)
 		if not line then return nil, nil end
-		local level, is_open = { level = line.level, index = math.max(1, line.entry.index), count = line.count }, line.is_expanded --: is(level, controls.Level)
+		local level, is_open = { depth = line.level, sibling_index = math.max(1, line.entry.index), sibling_count = line.count }, line.is_expanded --: is(level, controls.TreePosition)
 		if line.entry.count == 0 and not line.unset then is_open = nil end
 		return level, is_open
 	end, on_press_before_list = nil })
@@ -936,7 +936,7 @@ function M.new(o)
 	local function find_line(wanted)
 		--: is(wanted, String)
 		--: returns(Boolean)
-		local all, now, from = all_lines(), choice.active, 0
+		local all, now, from = all_lines(), choice.active_key, 0
 		for i, line in ipairs(all) do if line.entry.key == now then from = i end end
 		for i = 1, #all do
 			local at = (from + i - 1) % #all + 1
@@ -978,8 +978,8 @@ function M.new(o)
 	end, put = function(all, after, kind)
 		--: is(all, List(edits.TextReplacement)); is(after, Number); is(kind, String)
 		local made, place = parts.with_line_ends(field.edited_text.content, all, after)
-		field.edited_text:change(made, kind, { { anchor = place, caret = place } })
-		field:touched()
+		field.edited_text:replace_ranges(made, kind, { { anchor = place, caret = place } })
+		field:record_change()
 		again()
 	end, go_to = function(key)
 		--: is(key, String)
@@ -1025,7 +1025,7 @@ function M.new(o)
 		return line and is_real(line) and line.entry or nil
 	end, chosen = chosen, path = function()
 		up_to_date()
-		choice:the_active()
+		choice:get_active_key()
 		local line = active()
 		if not line or line.entry.key == NEW then return "" end
 		if line.unset then return (line.entry.key:sub(#UNSET + 2):gsub("/", ".")) end
@@ -1046,7 +1046,7 @@ function M.new(o)
 		local all = chosen()
 		if #all == 0 then return nil end
 		-- This is asked whenever actions are shown. In a large text, how many comments go too is only said after it.
-		local edit = doc.content.bytes <= COUNTED and doc.remove(all) or nil
+		local edit = doc.content.byte_count <= COUNTED and doc.remove(all) or nil
 		return "Delete " .. removal(all, edit and edit.lost or 0)
 	end, find = function(text)
 		--: is(text, String)

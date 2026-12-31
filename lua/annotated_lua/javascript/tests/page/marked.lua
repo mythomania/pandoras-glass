@@ -99,16 +99,16 @@ function M.run(seed, count, line)
 	--: returns()
 	local roll, made = dice(seed), 0
 	local plain, looks_of_cell = { name = "plain" }, { name = "a/b" }
-	--: is(plain, looks.Rule)
-	--: is(looks_of_cell, looks.Rule)
-	local sheet = { several = { name = "several", spread = true }, plain = plain }
-	--: is(sheet, looks.Sheet)
+	--: is(plain, looks.StyleRule)
+	--: is(looks_of_cell, looks.StyleRule)
+	local sheet = { several = { name = "several", should_show_all_options = true }, plain = plain }
+	--: is(sheet, looks.StyleSheet)
 	local function text()
 		--: returns(String)
 		return TEXTS[roll(#TEXTS)] or ""
 	end
 	local function look()
-		--: returns(Optional(looks.Rule))
+		--: returns(Optional(looks.StyleRule))
 		local n = roll(3)
 		if n == 1 then return sheet.several elseif n == 2 then return sheet.plain end
 		return nil
@@ -148,28 +148,28 @@ function M.run(seed, count, line)
 
 	local function items(deep)
 		--: is(deep, Number)
-		--: returns(List(things.Item))
+		--: returns(List(things.MenuItem))
 		local out, taken = {}, nobody()
-		--: is(out, List(things.Item))
+		--: is(out, List(things.MenuItem))
 		for i = 1, roll(3) do
 			local inner = deep < 2 and roll(3) == 1 and items(deep + 1) or nil
-			out[i] = { key = name(taken), text = text(), press = nothing, is_disabled = roll(4) == 1, checked_state = maybe(roll(2) == 1 and "true" or "mixed"), line = roll(3) == 1,
-				items = inner and function() return inner end or nil, opens = roll(5) == 1 and "a dialog" or nil }
+			out[i] = { key = name(taken), text = text(), press = nothing, is_disabled = roll(4) == 1, checked_state = roll(2) == 1 and (roll(2) == 1 and "true" or "mixed") or nil, has_separator_above = roll(3) == 1,
+				list_submenu_items = inner and function() return inner end or nil, opened_dialog_key = roll(5) == 1 and "a dialog" or nil }
 		end
 		return out
 	end
 	local function menu()
-		--: returns(Optional(Function({}, { List(things.Item) })))
+		--: returns(Optional(Function({}, { List(things.MenuItem) })))
 		if roll(2) == 1 then return nil end
 		local all = items(1)
 		return function() return all end
 	end
 	local function source()
-		--: returns(controls.Source)
+		--: returns(controls.ItemSource)
 		local keys, taken = {}, nobody()
 		--: is(keys, List(String))
 		for i = 1, roll(4) - 1 do keys[i] = name(taken) end
-		return { count = function() return #keys end, key_at = function(i) return keys[i] end, index_of = function() return 1, false end, name = function(key) return key .. "!" end }
+		return { count_items = function() return #keys end, find_key_at = function(i) return keys[i] end, find_index_of = function() return 1, false end, get_name = function(key) return key .. "!" end }
 	end
 
 	local function thing(deep, taken)
@@ -181,34 +181,34 @@ function M.run(seed, count, line)
 			local children = {}
 			--: is(children, List(things.PageElement))
 			for i = 1, roll(4) - 1 do children[i] = thing(deep + 1, taken) end
-			return { discriminator = "group", key = "", style_rule = look(), states = states(), label = maybe(text()), children = children }
+			return { discriminator = "group", key = "", style_rule = look(), state_names = states(), accessible_name = maybe(text()), children = children }
 		end
 		local key, own = name(taken), nobody()
-		if kind == 1 then return { discriminator = "heading", key = key, style_rule = look(), states = states(), text = text() }
-		elseif kind == 2 then return { discriminator = "text", key = key, style_rule = look(), states = states(), text = text() }
-		elseif kind == 3 then return { discriminator = "picture", key = key, style_rule = look(), picture = "cat", label = text() }
-		elseif kind == 4 then return { discriminator = "link", key = key, style_rule = look(), text = text(), label = maybe(text()), picture = maybe("cat"), target_url = "https://example.org/?a&b" }
+		if kind == 1 then return { discriminator = "heading", key = key, style_rule = look(), state_names = states(), text = text() }
+		elseif kind == 2 then return { discriminator = "text", key = key, style_rule = look(), state_names = states(), text = text() }
+		elseif kind == 3 then return { discriminator = "picture", key = key, style_rule = look(), picture_name = "cat", alternative_text = text() }
+		elseif kind == 4 then return { discriminator = "link", key = key, style_rule = look(), text = text(), accessible_name = maybe(text()), picture_name = maybe("cat"), target_url = "https://example.org/?a&b" }
 		elseif kind == 5 then
-			return { discriminator = "button", key = key, style_rule = look(), states = states(), text = text(), label = maybe(text()), picture = maybe("cat"), press = nothing,
-				is_disabled = roll(3) == 1, keys = roll(2) == 1 and { KEYS[roll(#KEYS)] or "", "delete" } or nil, menu = menu(), opens = maybe("a dialog"), closes = maybe("a dialog") }
+			return { discriminator = "button", key = key, style_rule = look(), state_names = states(), text = text(), accessible_name = maybe(text()), picture_name = maybe("cat"), press = nothing,
+				is_disabled = roll(3) == 1, shortcuts = roll(2) == 1 and { KEYS[roll(#KEYS)] or "", "delete" } or nil, list_menu_items = menu(), opened_dialog_key = maybe("a dialog"), closed_dialog_key = maybe("a dialog") }
 		elseif kind == 6 then
-			local checked = ({ "true", "false", "mixed" })[roll(3)] or ""
-			return { discriminator = "check", key = key, style_rule = look(), states = states(), text = text(), checked_state = checked, set = nothing, off = roll(3) == 1 }
+			local checked = ({ "true", "false", "mixed" })[roll(3)] or "false"
+			return { discriminator = "check", key = key, style_rule = look(), state_names = states(), text = text(), checked_state = checked, set_checked = nothing, is_disabled = roll(3) == 1 }
 		elseif kind == 7 then
 			local all = source()
-			return { discriminator = "one_of", key = key, style_rule = look(), label = text(), source = all, value = all.key_at(roll(3)), set = nothing, off = roll(3) == 1 }
-		elseif kind == 8 then return { discriminator = "unfold", key = key, style_rule = look(), text = text(), open = roll(2) == 1, set = nothing, inside = thing(deep + 1, own) }
+			return { discriminator = "one_of", key = key, style_rule = look(), accessible_name = text(), item_source = all, selected_key = all.find_key_at(roll(3)), set_selected_key = nothing, is_disabled = roll(3) == 1 }
+		elseif kind == 8 then return { discriminator = "unfold", key = key, style_rule = look(), text = text(), is_open = roll(2) == 1, set_open = nothing, content = thing(deep + 1, own) }
 		elseif kind == 9 then
 			local children = {}
 			--: is(children, List(things.PageElement))
 			for i = 1, roll(4) - 1 do children[i] = thing(deep + 1, own) end
-			return { discriminator = "group", key = key ~= "" and key or "none", style_rule = look(), states = states(), label = maybe(text()), children = children, menu = menu() }
+			return { discriminator = "group", key = key ~= "" and key or "none", style_rule = look(), state_names = states(), accessible_name = maybe(text()), children = children, list_menu_items = menu() }
 		end
 		local inner, other = thing(4, own), thing(4, nobody())
-		local cell = { style_rule = plain, states = states(), text = text() }
-		--: is(cell, things.Cell)
-		return { discriminator = "table", key = key, style_rule = look(), row_look = look(), name = text(), columns = { { name = text() }, { name = text() } }, source = source(),
-			row = function() return { cell, { style_rule = cell.style_rule, page_element = inner }, { style_rule = looks_of_cell, page_element = other } } end, menu = menu(), keys = maybe("x") and { "f2" } or nil }
+		local cell = { style_rule = plain, state_names = states(), text = text() }
+		--: is(cell, things.TableCell)
+		return { discriminator = "table", key = key, style_rule = look(), row_style_rule = look(), accessible_name = text(), columns = { { name = text() }, { name = text() } }, item_source = source(),
+			create_row_cells = function() return { cell, { style_rule = cell.style_rule, page_element = inner }, { style_rule = looks_of_cell, page_element = other } } end, list_menu_items = menu(), shortcuts = maybe("x") and { "f2" } or nil }
 	end
 
 	for _ = 1, count do
@@ -217,16 +217,16 @@ function M.run(seed, count, line)
 		local taken = nobody()
 		local beside = { thing(1, taken), thing(1, taken) }
 		--: is(beside, List(things.PageElement))
-		local page = { title = "Things", style_sheet = sheet, top = beside, main = thing(1, nobody()),
-			dialogs = { { discriminator = "dialog", key = "a dialog", name = text(), open = roll(2) == 1, close = nothing, children = { thing(2, nobody()) } } } }
+		local page = { title = "Things", style_sheet = sheet, header_elements = beside, main_element = thing(1, nobody()),
+			dialogs = { { discriminator = "dialog", key = "a dialog", accessible_name = text(), is_open = roll(2) == 1, close = nothing, children = { thing(2, nobody()) } } } }
 		--: is(page, things.Page)
 		local from, to = roll(2), roll(4)
-		local options = { pictures = function() return { address = "cat.png", w = 32, h = 20 } end, rows = function() return from, to end }
+		local options = { get_picture_resource = function() return { url = "cat.png", width = 32, height = 20 } end, get_visible_rows = function() return from, to end }
 		--: is(options, markup.MarkupOptions)
-		local pieces = markup.page(page, options)
+		local pieces = markup.create_body_nodes(page, options)
 		check_ids(pieces, function(made_from)
-			if made_from.discriminator == "thing" then return markup.nodes_from_page_element(page, made_from.page_element, options, made_from.id_prefix) end
-			if made_from.discriminator == "row" then return { markup.row(page, made_from.table, made_from.id, 1, options, made_from.id_prefix) } end
+			if made_from.discriminator == "thing" then return markup.create_nodes_from_page_element(page, made_from.page_element, options, made_from.id_prefix) end
+			if made_from.discriminator == "row" then return { markup.create_row_from_table(page, made_from.table, made_from.id, 1, options, made_from.id_prefix) } end
 			return {}
 		end)
 		for _, piece in ipairs(pieces) do piece_text(piece, out, "") end

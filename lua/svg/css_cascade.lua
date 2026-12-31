@@ -11,7 +11,7 @@ local css_values = require("pages.css_values")
 
 local M = {}
 
---: local Affine = harfbuzz.Affine
+--: local Affine = harfbuzz.AffineTransform
 --: local Element = dom_tree.Element
 -- Property names and their values as written, without the properties that have no value here. font-size is the exception: a number in CSS
 -- pixels. Custom properties (--name) are included.

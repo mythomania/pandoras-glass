@@ -9,9 +9,9 @@ local M = {}
 -- in it, not in a child node, isn't allowed.
 -- child_nodes: In the order of the text, without fixed symbols and keywords.
 --: SyntaxNode = { node_type = SyntaxNodeType, grammar_name = String, start_byte = Number, end_byte = Number, name = Optional(results.Content(String)), has_error = Boolean, child_nodes = List(SyntaxNode) }
---: SyntaxError = { start_byte = Number, end_byte = Number, message = results.Content(String) }
+--: MarkupSyntaxError = { start_byte = Number, end_byte = Number, message = results.Content(String) }
 -- root_node: Covers the whole text. A reader can stop at the first error; then the root node has no child nodes.
---: SyntaxTree = { root_node = SyntaxNode, syntax_errors = List(SyntaxError) }
+--: SyntaxTree = { root_node = SyntaxNode, syntax_errors = List(MarkupSyntaxError) }
 --: SyntaxReader = { language_name = String, parse = results.ReadOnly(Function({ results.Content(String), results.ResultCallback(SyntaxTree) }, { results.Operation })) }
 
 -- Lists the nodes that contain the byte, outermost first.

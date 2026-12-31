@@ -5,7 +5,7 @@
 --   map.places({ tools, map }) -> Places. map.ways({ tools, map, by }) -> Ways
 -- Which way goes where, it takes from "highway", "oneway", "maxspeed", "access", "foot", "bicycle" and "junction". What signs at a crossing forbid, it doesn't know.
 -- Whoever shows any of it has to say that it's from "OpenStreetMap contributors" (ODbL).
-local folding = require("unicode.folding")
+local search_folding = require("unicode.search_folding")
 local by_pieces = require("search.trigram_index")
 local nearest_of = require("geography.nearest_neighbor_index")
 local places = require("geography.geographic_location")
@@ -98,7 +98,7 @@ function M.create_geocoder(options)
 		local text, near = search.words, search.near
 		local all, order = {}, {}
 		--: is(all, List(places.Place)); is(order, Map(places.Place, Number))
-		local whole, wanted = folding(text), {}
+		local whole, wanted = search_folding.fold_for_search(text), {}
 		--: is(wanted, List(String))
 		for word in text:gmatch("%S+") do wanted[#wanted + 1] = word end
 		for _, i in ipairs(#wanted > 0 and pieces.find_items_containing_all(wanted) or {}) do
@@ -106,7 +106,7 @@ function M.create_geocoder(options)
 			if one then
 				all[#all + 1] = one
 				-- The name itself first, then by the way there.
-				order[one] = (folding(one.name) == whole and 0 or 1e9) + (near and places.meters(near, one.position) or i)
+				order[one] = (search_folding.fold_for_search(one.name) == whole and 0 or 1e9) + (near and places.meters(near, one.position) or i)
 			end
 		end
 		table.sort(all, function(a, b) return (order[a] or 0) < (order[b] or 0) end)

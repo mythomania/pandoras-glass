@@ -3,10 +3,10 @@ local syntax = require("documents.syntax")
 local results = require("results")
 local call_observer = require("call_observer")
 
---: Place = OneOf("SyntaxError.message", "SyntaxNode.name", "SyntaxReader.parse")
+--: Place = OneOf("MarkupSyntaxError.message", "SyntaxNode.name", "SyntaxReader.parse")
 --: SyntaxNode = { node_type = syntax.SyntaxNodeType, grammar_name = String, start_byte = Number, end_byte = Number, name = Optional(call_observer.ObservedContent), has_error = Boolean, child_nodes = List(SyntaxNode) }
---: SyntaxError = { start_byte = Number, end_byte = Number, message = call_observer.ObservedContent }
---: SyntaxTree = { root_node = SyntaxNode, syntax_errors = List(SyntaxError) }
+--: MarkupSyntaxError = { start_byte = Number, end_byte = Number, message = call_observer.ObservedContent }
+--: SyntaxTree = { root_node = SyntaxNode, syntax_errors = List(MarkupSyntaxError) }
 --: Call = { does = "syntax.SyntaxReader.parse", on = syntax.SyntaxReader, given = call_observer.ObservedContent, result = Optional(results.Result(SyntaxTree)) }
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { SyntaxReader = Optional(Function({ syntax.SyntaxReader }, {})) }
@@ -51,21 +51,21 @@ function texts.SyntaxNode(value)
 	return call_observer.format_record("SyntaxNode", call_observer.format_field("node_type", texts.SyntaxNodeType(value.node_type)) .. call_observer.format_field("grammar_name", call_observer.quote_text(value.grammar_name)) .. call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("name", call_observer.create_optional_formatter(call_observer.text_from_content)(value.name)) .. call_observer.format_field("has_error", call_observer.text_from_boolean(value.has_error)) .. call_observer.format_field("child_nodes", call_observer.create_list_formatter(texts.SyntaxNode)(value.child_nodes)))
 end
 
-function kinds.SyntaxError(watcher)
+function kinds.MarkupSyntaxError(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(syntax.SyntaxError, SyntaxError))
+	--: returns(call_observer.ValueWrapper(syntax.MarkupSyntaxError, MarkupSyntaxError))
 	local function create_observed_value(value)
-		--: is(value, syntax.SyntaxError)
-		--: returns(SyntaxError)
-		local own = { start_byte = value.start_byte, end_byte = value.end_byte, message = call_observer.create_content_wrapper(keeps(watcher, "SyntaxError.message")).create_observed_value(value.message) } --: is(own, SyntaxError)
+		--: is(value, syntax.MarkupSyntaxError)
+		--: returns(MarkupSyntaxError)
+		local own = { start_byte = value.start_byte, end_byte = value.end_byte, message = call_observer.create_content_wrapper(keeps(watcher, "MarkupSyntaxError.message")).create_observed_value(value.message) } --: is(own, MarkupSyntaxError)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.SyntaxError(value)
-	--: is(value, SyntaxError)
+function texts.MarkupSyntaxError(value)
+	--: is(value, MarkupSyntaxError)
 	--: returns(String)
-	return call_observer.format_record("SyntaxError", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("message", call_observer.text_from_content(value.message)))
+	return call_observer.format_record("MarkupSyntaxError", call_observer.format_field("start_byte", call_observer.text_from_number(value.start_byte)) .. call_observer.format_field("end_byte", call_observer.text_from_number(value.end_byte)) .. call_observer.format_field("message", call_observer.text_from_content(value.message)))
 end
 
 function kinds.SyntaxTree(watcher)
@@ -74,7 +74,7 @@ function kinds.SyntaxTree(watcher)
 	local function create_observed_value(value)
 		--: is(value, syntax.SyntaxTree)
 		--: returns(SyntaxTree)
-		local own = { root_node = kinds.SyntaxNode(watcher).create_observed_value(value.root_node), syntax_errors = call_observer.create_list_wrapper(kinds.SyntaxError(watcher)).create_observed_value(value.syntax_errors) } --: is(own, SyntaxTree)
+		local own = { root_node = kinds.SyntaxNode(watcher).create_observed_value(value.root_node), syntax_errors = call_observer.create_list_wrapper(kinds.MarkupSyntaxError(watcher)).create_observed_value(value.syntax_errors) } --: is(own, SyntaxTree)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -82,7 +82,7 @@ end
 function texts.SyntaxTree(value)
 	--: is(value, SyntaxTree)
 	--: returns(String)
-	return call_observer.format_record("SyntaxTree", call_observer.format_field("root_node", texts.SyntaxNode(value.root_node)) .. call_observer.format_field("syntax_errors", call_observer.create_list_formatter(texts.SyntaxError)(value.syntax_errors)))
+	return call_observer.format_record("SyntaxTree", call_observer.format_field("root_node", texts.SyntaxNode(value.root_node)) .. call_observer.format_field("syntax_errors", call_observer.create_list_formatter(texts.MarkupSyntaxError)(value.syntax_errors)))
 end
 
 function kinds.SyntaxReader(watcher)

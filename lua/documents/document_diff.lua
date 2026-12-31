@@ -9,9 +9,9 @@ local M = {}
 --: TextDifference = { discriminator = OneOf("same", "removed", "added"), text = String }
 --: UnchangedBlock = { discriminator = "same", before = TextBlock, after = TextBlock }
 --: ChangedBlock = { discriminator = "changed", before = TextBlock, after = TextBlock, parts = List(TextDifference) }
---: RemovedBlock = { discriminator = "removed", before = TextBlock }
+--: RemovedTextBlock = { discriminator = "removed", before = TextBlock }
 --: AddedBlock = { discriminator = "added", after = TextBlock }
---: BlockDifference = OneOf(UnchangedBlock, ChangedBlock, RemovedBlock, AddedBlock)
+--: BlockDifference = OneOf(UnchangedBlock, ChangedBlock, RemovedTextBlock, AddedBlock)
 
 -- Time and memory grow with the square of the number of steps. If two lists differ by more, everything between their equal ends counts as
 -- changed.

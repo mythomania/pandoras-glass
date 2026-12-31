@@ -7,21 +7,22 @@ import { difference } from "../differences.js";
 /** A named range of the text, in bytes. @typedef {{ from_byte: number, to_byte: number, name: string }} Mark */
 
 /** @typedef {{ anchor: number, caret: number }} Selection */
+/** @typedef {"enter" | "escape" | "left"} EditingEndReason */
 // A Version is a snapshot of a text. Here it is the text itself.
 /** @param {string} text */
-export const version = (text) => text;
+export const create_content_from_text = (text) => text;
 /** @param {string} one */
 export const get_version_text = (one) => one;
 /**
- * Returns the text, or undefined if it is longer than `most` bytes in UTF-8.
+ * Returns the text, or undefined if it is longer than `max_bytes` bytes in UTF-8.
  * @param {string} one
- * @param {number} most
+ * @param {number} max_bytes
  */
-export const text_within = (one, most) => one.length <= most && bytes_of(one).length <= most ? one : undefined;
+export const find_text_up_to = (one, max_bytes) => one.length <= max_bytes && bytes_of(one).length <= max_bytes ? one : undefined;
 /** @param {string} a @param {string} b */
 export const is_same = (a, b) => a === b;
 /** Returns the first text unchanged. The Lua module makes the two versions share memory. @param {string} one @param {string} _other */
-export const sharing = (one, _other) => one;
+export const share_content = (one, _other) => one;
 
 /**
  * An edit of lua/text/edit.lua.
@@ -41,26 +42,26 @@ export const sharing = (one, _other) => one;
 
 /**
  * The options of lua/ui/text_field.lua. now_ms isn't used here.
- * @typedef {object} Options
+ * @typedef {object} TextFieldOptions
  * @property {() => number} [now_ms]
  * @property {string | undefined} [text]
  * @property {string | undefined} [content] A Version. Has precedence over `text`.
- * @property {boolean} [multiline]
- * @property {boolean} [can_change]
- * @property {boolean} [password]
+ * @property {boolean} [is_multiline]
+ * @property {boolean} [is_editable]
+ * @property {boolean} [is_password]
  * @property {((text: () => string) => void) | undefined} [on_text_changed] Called when the text has changed, but not for the initial text.
  */
 
 /**
  * Settings for editing code. A page only stores them.
- * @typedef {{ line?: string | undefined, block_comment_markers?: string[] | undefined, indent?: string | undefined, blocks?: unknown }} Code
+ * @typedef {{ line_comment_marker?: string | undefined, block_comment_markers?: string[] | undefined, default_indentation?: string | undefined, block_words?: unknown }} CodeOptions
  */
 /** @typedef {{ from_byte: number, to_byte: number, text: string }} QuotedTextRange */
-/** @typedef {{ text_range: QuotedTextRange, line: number }} Spot */
-/** @typedef {(told: (marks: Mark[]) => void) => (() => void) | undefined} Outline */
+/** @typedef {{ text_range: QuotedTextRange, line_number: number }} LocatedTextRange */
+/** @typedef {(told: (marks: Mark[]) => void) => (() => void) | undefined} ReadOutlineFunction */
 /**
- * A part of the text that is drawn as a unit, in bytes. colon: The end of the name at its start.
- * @typedef {{ start_byte: number, colon: number, end_byte: number }} Token
+ * A part of the text that is drawn as a unit, in bytes. name_end_byte: After its name.
+ * @typedef {{ start_byte: number, name_end_byte: number, end_byte: number }} Token
  */
 /** @typedef {{ list_tokens_in_range: (from: number, to: number) => Token[] }} Tokens */
 
@@ -98,9 +99,9 @@ class Text {
 		this.on_edit_history_changed = undefined;
 		/**
 		 * In a window, called when an edit can't be undone or redone. Never called here.
-		 * @type {((is_forth: boolean) => void) | undefined}
+		 * @type {((is_redo: boolean) => void) | undefined}
 		 */
-		this.stuck = undefined;
+		this.on_history_step_failed = undefined;
 		/** @type {Edit[]} */
 		this.undo_stack = [];
 		/** @type {Edit[]} */
@@ -131,8 +132,8 @@ class Text {
 		return [this.anchor, this.caret];
 	}
 
-	/** In a window, groups edits into one undo step. Has no effect here. @param {boolean} _is_on @param {boolean} _is_back */
-	together(_is_on, _is_back) {}
+	/** In a window, groups edits into one undo step. Has no effect here. @param {boolean} _is_grouping @param {boolean} _should_undo_group */
+	set_edit_grouping(_is_grouping, _should_undo_group) {}
 
 	/** @param {string} text */
 	set_text(text) {
@@ -140,7 +141,7 @@ class Text {
 	}
 
 	/** @param {string} text */
-	start_over(text) {
+	reset_text(text) {
 		this.text = text;
 	}
 
@@ -152,22 +153,22 @@ class Text {
 
 export class Field {
 	/** @type {boolean} */
-	#has_lines;
+	#is_multiline;
 	/** All fields that show this text. If no other one does, empty or only this one. @type {Field[]} */
-	together = [];
+	linked_fields = [];
 	/** Only used in windows. A page shows the result of `difference` beside the text. @type {undefined} */
 	comparison = undefined;
 	/** Only used in windows, which compare in steps. @type {undefined} */
-	stop_marking = undefined;
+	cancel_change_marking = undefined;
 	/** @type {undefined} */
-	unfollow = undefined;
+	stop_following_edits = undefined;
 	/** Only used in windows: the layout of the text. @type {undefined} */
-	worn = undefined;
+	styled_editor = undefined;
 	/** Only used in windows: which lines are folded. @type {undefined} */
 	folding = undefined;
 	/** Where a window scrolls to when it first shows the field. Not used here. @type {unknown} */
 	initial_scroll_position = undefined;
-	#can_change;
+	#is_editable;
 	/** @type {string | undefined} */
 	#base;
 	/**
@@ -177,44 +178,44 @@ export class Field {
 	#difference;
 
 	/**
-	 * @param {Options} options
+	 * @param {TextFieldOptions} options
 	 * @param {SavedFieldState | undefined} saved
 	 * @param {Field} [beside] Another field that shows the same text.
 	 */
 	constructor(options, saved, beside) {
-		this.#has_lines = beside ? beside.has_lines() : options.multiline ?? false;
-		this.#can_change = options.can_change ?? true;
+		this.#is_multiline = beside ? beside.is_multiline() : options.is_multiline ?? false;
+		this.#is_editable = options.is_editable ?? true;
 		this.changes = new Changes();
-		this.changed = options.on_text_changed;
-		this.edited_text = new Text(saved?.content ?? options.content ?? options.text ?? "", this.#has_lines, beside?.edited_text);
-		if (options.password) this.edited_text.password = true;
-		if (beside) this.together = beside.together;
-		if (beside && this.together.length === 0) this.together.push(beside);
-		if (beside) this.together.push(this);
+		this.on_text_changed = options.on_text_changed;
+		this.edited_text = new Text(saved?.content ?? options.content ?? options.text ?? "", this.#is_multiline, beside?.edited_text);
+		if (options.is_password) this.edited_text.password = true;
+		if (beside) this.linked_fields = beside.linked_fields;
+		if (beside && this.linked_fields.length === 0) this.linked_fields.push(beside);
+		if (beside) this.linked_fields.push(this);
 		/** @type {import("../colored.js").Colored | undefined} */
-		this.coloring = undefined;
-		/** @type {Outline | undefined} */
-		this.outline = undefined;
+		this.live_highlighting = undefined;
+		/** @type {ReadOutlineFunction | undefined} */
+		this.read_outline = undefined;
 		/** Whether page/edited.js has to scroll to the selection. */
-		this.sought = false;
-		/** Set by write_as; undefined if the text isn't code. @type {Code | undefined} */
-		this.code = undefined;
+		this.is_caret_reveal_requested = false;
+		/** Set by set_code_options; undefined if the text isn't code. @type {CodeOptions | undefined} */
+		this.code_options = undefined;
 		/** Provides problems, suggestions and explanations. @type {import("../helped.js").Helping | undefined} */
 		this.help = undefined;
 		/** Starts editing a read-only field after a double click. Returns whether it did. @type {(() => boolean) | undefined} */
 		this.try_begin_editing = undefined;
 		/** Opens the search bar for this field, with "find", "replace" or "line". @type {((what: string) => void) | undefined} */
-		this.finds = undefined;
+		this.open_search = undefined;
 		/** True from a request for the focus until the element has received it. */
 		this.is_focus_requested = false;
-		/** Set by mark_tokens. @type {Tokens | undefined} */
-		this.tokens = undefined;
-		/** Set by mark_changes. Line numbers are those of page/differences.js. @type {{ readonly regions: Region[] } | undefined} */
-		this.marks = undefined;
-		/** `stamp` changes with the text or whether it can be edited, `color_stamp` with coloring, change marks and tokens. */
-		this.stamp = 0;
-		this.color_stamp = 0;
-		this.before = this.edited_text.text;
+		/** Set by set_token_reader. @type {Tokens | undefined} */
+		this.token_provider = undefined;
+		/** Set by mark_changes_since. Line numbers are those of page/differences.js. @type {{ readonly regions: Region[] } | undefined} */
+		this.change_marks = undefined;
+		/** `edit_revision` changes with the text or whether it can be edited, `highlight_revision` with coloring, change marks and tokens. */
+		this.edit_revision = 0;
+		this.highlight_revision = 0;
+		this.last_recorded_content = this.edited_text.text;
 		if (saved) [this.edited_text.anchor, this.edited_text.caret] = [saved.anchor, saved.caret];
 		/** Whether the element has the saved selection. */
 		this.is_back = !saved;
@@ -223,20 +224,20 @@ export class Field {
 	/** Separates this field from the others that show the text. Call this when it isn't shown anymore. */
 	detach() {
 		this.edited_text.detach();
-		const at = this.together.indexOf(this);
-		if (at >= 0) this.together.splice(at, 1);
-		this.together = [];
+		const at = this.linked_fields.indexOf(this);
+		if (at >= 0) this.linked_fields.splice(at, 1);
+		this.linked_fields = [];
 	}
 
 	/** Returns undefined for a password, which must never be saved. @returns {SavedFieldState | undefined} */
-	out() {
+	create_saved_state() {
 		if (this.edited_text.password) return undefined;
 		const [anchor, caret] = this.edited_text.selection();
 		return { content: this.edited_text.text, anchor, caret, affinity: "down", undo_stack: [], redo_stack: [] };
 	}
 
 	/**
-	 * Stores the selection of the element for out().
+	 * Stores the selection of the element for create_saved_state().
 	 * @param {HTMLInputElement | HTMLTextAreaElement} node
 	 */
 	note({ value, selectionStart, selectionEnd, selectionDirection }) {
@@ -273,53 +274,53 @@ export class Field {
 	}
 
 	/** Scrolls the caret into view as soon as the field is shown, without focusing the field. */
-	show_caret() {
-		this.sought = true;
-		this.touched();
+	reveal_caret() {
+		this.is_caret_reveal_requested = true;
+		this.record_change();
 	}
 
 	/** @returns {[number, number]} */
-	selection() {
+	get_selection() {
 		return this.edited_text.selection();
 	}
 
 	/**
 	 * Returns the selected text for the clipboard, or undefined if nothing is selected or the text is a password.
-	 * cut: Remove it, if the text can be edited.
-	 * @param {boolean} cut
+	 * should_cut: Remove it, if the text can be edited.
+	 * @param {boolean} should_cut
 	 */
-	lift(cut) {
-		const [anchor, caret] = this.selection(), from = Math.min(anchor, caret), to = Math.max(anchor, caret);
+	copy_selection(should_cut) {
+		const [anchor, caret] = this.get_selection(), from = Math.min(anchor, caret), to = Math.max(anchor, caret);
 		if (from === to || this.edited_text.password) return undefined;
 		const bytes = new TextEncoder().encode(this.edited_text.text), text = decoder.decode(bytes.slice(from, to));
-		if (cut && this.#can_change) {
-			this.replace_with(decoder.decode(bytes.slice(0, from)) + decoder.decode(bytes.slice(to)));
+		if (should_cut && this.#is_editable) {
+			this.update_text(decoder.decode(bytes.slice(0, from)) + decoder.decode(bytes.slice(to)));
 			this.select(from, from);
 			// The browser can only undo changes to a focused field (`write` in page/native.js).
-			this.ask();
+			this.request_focus();
 		}
 		return text;
 	}
 
 	/** @param {string} text */
-	replace_with(text) {
+	update_text(text) {
 		if (text === this.edited_text.text) return;
 		this.edited_text.set_text(text);
-		this.touched();
+		this.record_change();
 	}
 
 	/** @param {string} version */
-	become(version) {
-		this.replace_with(version);
+	update_content(version) {
+		this.update_text(version);
 	}
 
 	/** Always undefined, because the element keeps its scroll position itself. */
-	top() {
+	find_scroll_position() {
 		return undefined;
 	}
 
 	/** Always false, because the browser handles undo. @param {boolean} _is_forth */
-	can_step(_is_forth) {
+	can_undo_or_redo(_is_forth) {
 		return false;
 	}
 
@@ -328,65 +329,65 @@ export class Field {
 		return false;
 	}
 
-	text() {
+	get_text() {
 		this.changes.read("");
 		return this.edited_text.text;
 	}
 
 	/** Returns the length in bytes. */
-	size() {
+	get_byte_count() {
 		return new TextEncoder().encode(this.edited_text.text).length;
 	}
 
-	has_lines() {
-		return this.#has_lines;
+	is_multiline() {
+		return this.#is_multiline;
 	}
 
-	/** @param {Options} options */
-	adopt(options) {
-		this.changed = options.on_text_changed;
-		if (options.can_change !== undefined) this.let_change(options.can_change);
+	/** @param {TextFieldOptions} options */
+	update_options(options) {
+		this.on_text_changed = options.on_text_changed;
+		if (options.is_editable !== undefined) this.set_editable(options.is_editable);
 	}
 
 	/** Returns whether the user can edit the text. */
-	can_change() {
+	is_editable() {
 		this.changes.read("");
-		return this.#can_change;
+		return this.#is_editable;
 	}
 
-	/** @param {boolean} so */
-	let_change(so) {
-		if (this.#can_change === so) return;
-		this.#can_change = so;
-		this.touched();
+	/** @param {boolean} is_editable */
+	set_editable(is_editable) {
+		if (this.#is_editable === is_editable) return;
+		this.#is_editable = is_editable;
+		this.record_change();
 	}
 
 	/** Sets the syntax highlighting, which page/colored.js draws. @param {import("../colored.js").Colored | undefined} colored */
-	color(colored) {
-		this.coloring = colored;
-		this.recolored();
+	set_highlighting_session(colored) {
+		this.live_highlighting = colored;
+		this.record_highlight_change();
 	}
 
 	/** Returns a number that changes when only colors, change marks or tokens have changed. */
-	colored() {
+	get_highlight_revision() {
 		this.changes.read("");
-		return this.color_stamp;
+		return this.highlight_revision;
 	}
 
 	/** Notifies the readers of this field that colors, change marks or tokens have changed. */
-	recolored() {
-		this.color_stamp++;
+	record_highlight_change() {
+		this.highlight_revision++;
 		this.changes.record_change("");
 	}
 
 	/** Returns a number that changes with each edit. */
 	get_edit_revision() {
 		this.changes.read("");
-		return this.stamp;
+		return this.edit_revision;
 	}
 
 	/** @param {import("../helped.js").Helping | undefined} help */
-	help_with(help) {
+	set_help(help) {
 		this.help = help;
 		this.changes.record_change("");
 	}
@@ -397,30 +398,30 @@ export class Field {
 	 * @param {unknown} [_how] Not used: a page compares exactly.
 	 * @param {unknown} [_colored] Not used: a page doesn't show the colors of the base.
 	 */
-	compare(base, _how, _colored) {
+	compare_with(base, _how, _colored) {
 		this.#base = base;
 		this.changes.record_change("");
 	}
 
 	/**
-	 * Sets `marks` to the lines that differ from another text, also after later edits. undefined: none.
+	 * Sets `change_marks` to the lines that differ from another text, also after later edits. undefined: none.
 	 * @param {string | undefined} base
-	 * @param {(run: () => void) => void} _later Not used: `marks.regions` is calculated when it is read.
+	 * @param {(run: () => void) => void} _later Not used: `change_marks.regions` is calculated when it is read.
 	 */
-	mark_changes(base, _later) {
+	mark_changes_since(base, _later) {
 		/** @type {{ text: string, regions: Region[] } | undefined} */
 		let last;
 		const on = this.edited_text;
-		if (base === undefined) this.marks = undefined;
+		if (base === undefined) this.change_marks = undefined;
 		else {
-			this.marks = {
+			this.change_marks = {
 				get regions() {
 					if (last?.text !== on.text) last = { text: on.text, regions: difference(base, on.text).regions };
 					return last.regions;
 				},
 			};
 		}
-		this.recolored();
+		this.record_highlight_change();
 	}
 
 	/**
@@ -429,14 +430,14 @@ export class Field {
 	 * @param {number} to
 	 * @param {string} text
 	 */
-	replace(from, to, text) {
+	replace_range(from, to, text) {
 		const bytes = bytes_of(this.edited_text.text);
-		if (!this.#can_change || from < 0 || to < from || to > bytes.length) return false;
+		if (!this.#is_editable || from < 0 || to < from || to > bytes.length) return false;
 		this.edited_text.set_text(decoder.decode(bytes.slice(0, from)) + text + decoder.decode(bytes.slice(to)));
 		const after = from + encoder.encode(text).length;
 		[this.edited_text.anchor, this.edited_text.caret] = [after, after];
 		this.is_back = false;
-		this.touched();
+		this.record_change();
 		return true;
 	}
 
@@ -445,24 +446,24 @@ export class Field {
 	 * text has changed. undefined: none.
 	 * @param {((text: string) => Token[]) | undefined} read
 	 */
-	mark_tokens(read) {
+	set_token_reader(read) {
 		/** @type {{ text: string, tokens: Token[] } | undefined} */
 		let last;
 		const on = this.edited_text;
-		if (!read) this.tokens = undefined;
+		if (!read) this.token_provider = undefined;
 		else {
-			this.tokens = {
+			this.token_provider = {
 				list_tokens_in_range(from, to) {
 					if (last?.text !== on.text) last = { text: on.text, tokens: read(on.text) };
 					return last.tokens.filter((one) => one.start_byte <= to && one.end_byte >= from);
 				},
 			};
 		}
-		this.recolored();
+		this.record_highlight_change();
 	}
 	/** @returns {Difference | undefined} */
 	difference() {
-		const text = this.text(), base = this.#base;
+		const text = this.get_text(), base = this.#base;
 		if (base === undefined) return this.#difference = undefined;
 		if (this.#difference?.base !== base || this.#difference.text !== text) this.#difference = { base, text, is: difference(base, text) };
 		return this.#difference.is;
@@ -471,29 +472,29 @@ export class Field {
 	 * In a window, moves the caret to the first difference. Has no effect here: lua/browser_client/bar.lua shows the differences beside the
 	 * text.
 	 */
-	go_to_change() {}
-	/** Sets the settings for editing code. Only windows indent automatically so far. @param {Code} code */
-	write_as(code) {
-		this.code = code;
+	select_first_change() {}
+	/** Sets the settings for editing code. Only windows indent automatically so far. @param {CodeOptions} code_options */
+	set_code_options(code_options) {
+		this.code_options = code_options;
 	}
 
-	/** Sets the function that lists what the text defines. @param {Outline} read */
-	outlines_by(read) {
-		this.outline = read;
+	/** Sets the function that lists what the text defines. @param {ReadOutlineFunction} read_outline */
+	set_outline_reader(read_outline) {
+		this.read_outline = read_outline;
 	}
 
 	/**
 	 * Returns the line (from 1) and the text of each mark, without whitespace at the end.
 	 * @param {Mark[]} marks In the order of the text.
-	 * @param {number} most Maximum number of bytes of each text.
+	 * @param {number} max_bytes Maximum number of bytes of each text.
 	 */
-	list_mark_locations(marks, most) {
+	list_mark_locations(marks, max_bytes) {
 		const bytes = new TextEncoder().encode(this.edited_text.text);
 		let at = 0, line = 1;
 		return marks.map(({ from_byte, to_byte }) => {
 			for (; at < from_byte; at++) if (bytes[at] === 10) line++;
-			const text = decoder.decode(bytes.slice(from_byte, Math.min(to_byte, from_byte + most))).trimEnd();
-			return { line, text_range: { from_byte, to_byte: from_byte + new TextEncoder().encode(text).length, text } };
+			const text = decoder.decode(bytes.slice(from_byte, Math.min(to_byte, from_byte + max_bytes))).trimEnd();
+			return { line_number: line, text_range: { from_byte, to_byte: from_byte + new TextEncoder().encode(text).length, text } };
 		});
 	}
 
@@ -502,7 +503,7 @@ export class Field {
 	 * `text`, or only puts the caret there if there is none.
 	 * @param {QuotedTextRange} place
 	 */
-	show_place({ from_byte, to_byte, text }) {
+	select_quoted_text({ from_byte, to_byte, text }) {
 		const whole = this.edited_text.text, bytes = bytes_of(whole);
 		if (to_byte > bytes.length || this.edited_text.get_text_range(from_byte, to_byte) !== text) {
 			/** Returns whether a byte offset is inside a character. @param {number} at */
@@ -520,40 +521,40 @@ export class Field {
 			to_byte = nearest >= 0 ? from_byte + encoder.encode(text).length : from_byte;
 		}
 		if (!this.select(from_byte, to_byte)) return;
-		this.sought = true;
-		this.ask();
+		this.is_caret_reveal_requested = true;
+		this.request_focus();
 	}
 
-	version() {
+	get_content() {
 		return this.edited_text.text;
 	}
 	/** @param {string} version */
-	is_at(version) {
+	has_content(version) {
 		return this.edited_text.text === version;
 	}
 	/** @param {string} _version */
-	share(_version) {}
+	share_content_with(_version) {}
 	/** @param {string} _version */
-	know(_version) {}
+	retain_content(_version) {}
 
-	#touched_alone() {
-		this.stamp++;
+	#record_own_change() {
+		this.edit_revision++;
 		this.changes.record_change("");
 		const { text } = this.edited_text;
-		if (text === this.before) return;
-		this.before = text;
+		if (text === this.last_recorded_content) return;
+		this.last_recorded_content = text;
 		this.edited_text.on_edit_history_changed?.("typed", undefined);
-		this.changed?.(() => text);
+		this.on_text_changed?.(() => text);
 	}
 
 	/** Must be called after a change of `edited_text`. Notifies the readers of this field and of the others that show the text. */
-	touched() {
-		this.#touched_alone();
-		for (const one of this.together.filter((one) => one !== this && one.edited_text.text !== one.before)) one.#touched_alone();
+	record_change() {
+		this.#record_own_change();
+		for (const one of this.linked_fields.filter((one) => one !== this && one.edited_text.text !== one.last_recorded_content)) one.#record_own_change();
 	}
 
-	ask() {
+	request_focus() {
 		this.is_focus_requested = true;
-		this.touched();
+		this.record_change();
 	}
 }

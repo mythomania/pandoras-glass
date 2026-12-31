@@ -299,6 +299,13 @@ function Window:get_available_size()
 	return math.floor(screen.free.w / screen.scale * MOST), math.floor(screen.free.h / screen.scale * MOST)
 end
 
+-- Popups are fitted to one monitor here.
+function Window:get_available_popup_size(_)
+	--: is(_, Boolean)
+	--: returns(Optional(Number), Optional(Number))
+	return self:get_available_size()
+end
+
 -- Windows shows the desktop of a window that comes to the front.
 function Window:switch_to_window()
 	local pane = self.pane

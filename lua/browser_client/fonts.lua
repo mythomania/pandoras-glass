@@ -1,6 +1,6 @@
 -- The fonts of the settings, as far as a browser can use them (docs/fonts.md): by name, if they're installed on the device that shows the page.
 --
---   fonts.put(style, font, code_font): for all that is in the element that has this style. The rules of ui.styles read the variables
+--   fonts.put(style, font, code_font): for all that is in the element that has this style. The rules of ui.style_sheet_css read the variables
 local browsers = require("web.browser")
 local choices = require("text.font_choice")
 local json = require("web.json")
@@ -11,7 +11,7 @@ local M = {}
 local GENERIC = { ["sans-serif"] = true, serif = true, monospace = true, ["system-ui"] = true, cursive = true, fantasy = true, math = true, emoji = true } --: is(GENERIC, Set(String))
 
 local function families(choice, usual)
-	--: is(choice, Optional(choices.Choice)); is(usual, String)
+	--: is(choice, Optional(choices.FontChoice)); is(usual, String)
 	--: returns(String)
 	local out = {} --: is(out, List(String))
 	local function add(name)
@@ -21,7 +21,7 @@ local function families(choice, usual)
 		if name and not name:find("^~?/") then out[#out + 1] = GENERIC[name] and name or json.serialize_surrogateescape_text(name) end
 	end
 	add(choice and choice.family)
-	for _, name in ipairs(choice and choice.fallback or {}) do add(name) end
+	for _, name in ipairs(choice and choice.fallback_families or {}) do add(name) end
 	if #out == 0 then return "" end
 	return table.concat(out, ", ") .. ", " .. usual
 end
@@ -36,9 +36,9 @@ local function tagged(all)
 end
 
 function M.apply_font_styles(style, font, code_font)
-	--: is(style, browsers.CSSStyleDeclaration); is(font, Optional(choices.Choice)); is(code_font, Optional(choices.Choice))
+	--: is(style, browsers.CSSStyleDeclaration); is(font, Optional(choices.FontChoice)); is(code_font, Optional(choices.FontChoice))
 	--: returns()
-	local size, code_size = font and font.size or 1, code_font and code_font.size or 1
+	local size, code_size = font and font.size_scale or 1, code_font and code_font.size_scale or 1
 	-- Without a value, what is set outside of the element applies.
 	local function put(name, value, is_usual)
 		--: is(name, String); is(value, String); is(is_usual, Boolean)

@@ -18,7 +18,7 @@ local function shown(world, name, reading, most_bytes)
 	own.find = function(wanted) return world.value(function(told) return folders.get_entry_by_name(own.folder, wanted, told) end) end
 	own.open = function()
 		local all = support.fonts("C")
-		own.viewing = viewings.new({ fonts = fonts.new(all, { system = nil, generic = {}, last = assert(all.face(support.BUNDLED)) }), math_families = {}, get_document_style = function() return LOOK end, is_dark = function() return false end, follow = function() end,
+		own.viewing = viewings.new({ fonts = fonts.new(all, { system = nil, generic = {}, last = assert(all.load_face(support.BUNDLED)) }), math_families = {}, get_document_style = function() return LOOK end, is_dark = function() return false end, follow = function() end,
 			load = following.create_folder_loader(world.tools, own.folder, 100000), picture = nil, colored = function(block) return own.colored and own.colored(block) end })
 		own.viewing:fit(500, 300, 1920, 1080, 1)
 		own.following = following.new({ tools = world.tools, folder = own.folder, name = name, read = reading, viewing = own.viewing, most_bytes = most_bytes or 100000 })

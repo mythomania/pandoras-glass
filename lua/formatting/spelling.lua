@@ -1,8 +1,5 @@
--- The texts that can be written in more than one way and are the same program: which there are, and the edits that write each as a style has it.
---
---   spelling.CHOICES: what a style is asked, with the answers that there are. lua/annotated_lua/places.lua looks for a way to write something that none of these is about, in all short programs
---   spelling.looks(style) -> what formatting.layout needs of these
---   spelling.compile(style, grammar) -> respell(program) -> edits. What comes out may be respelled further, until there are no more edits. Only tokens change; layout.lua sets the gaps in order after that
+-- The choices between several spellings of the same program, such as `and` and `&&`, and the edits that write a program in the spellings of
+-- a style. lua/annotated_lua/places.lua looks for choices that are missing here.
 local edits = require("text.source_edits")
 local layout = require("formatting.layout")
 local programs = require("formatting.flat_syntax_tree")
@@ -10,30 +7,31 @@ local styles = require("formatting.style")
 
 local M = {}
 
-M.CHOICES = {
+-- The answers that a style can give to each choice. "keep" leaves everything as the author wrote it.
+M.ANSWERS_BY_CHOICE = {
 	["and"] = { "and", "&&", "keep" },
 	["or"] = { "or", "||", "keep" },
 	["not"] = { "not", "!", "keep" },
 	unequal = { "~=", "!=", "keep" },
-	-- LuaJIT takes `+==` for `+=`.
+	-- LuaJIT accepts `+==` as well as `+=`.
 	["compound assignment"] = { "=", "keep" },
-	-- "needed": only where a statement that begins with "(" would go on with the one before
+	-- "needed": Only where a statement that begins with "(" would continue the previous one.
 	semicolons = { "needed", "always", "keep" },
-	-- "on one line": between two statements of one line, and nowhere else
+	-- "on one line": Only between two statements on the same line.
 	["annotation semicolons"] = { "needed", "always", "on one line", "keep" },
 	["table separators"] = { ",", ";", "keep" },
 	["last separator"] = { "none", "always", "on lines", "keep" },
-	-- "double" and "single": unless that quote is in the string
+	-- "double" and "single": Unless the string contains that quote.
 	strings = { "double", "single", "keep" },
-	-- of `[[a]]`. "for escapes": only where quotes would need a backslash, or the text has several lines
+	-- Of `[[a]]`. "for escapes": Only where quotes would need a backslash, or the text has several lines.
 	["long strings"] = { "for escapes", "keep" },
-	-- "upper digits": of hexadecimal numbers, and all else lower, but for LL
+	-- "upper digits": Hexadecimal digits and the suffixes LL and ULL are in upper case, and all else is in lower case.
 	numbers = { "lower", "upper digits", "keep" },
-	-- of `f("a")` and `f({})`
+	-- Of `f("a")` and `f({})`.
 	["sole argument"] = { "parentheses", "bare", "keep" },
-	-- `a.b` and `{ b = 1 }`, or `a["b"]` and `{ ["b"] = 1 }`
+	-- "names": `a.b` and `{ b = 1 }`. "brackets": `a["b"]` and `{ ["b"] = 1 }`.
 	keys = { "names", "brackets", "keep" },
-	-- "arrow": where the body is one value, and nothing after the function would become a part of it
+	-- "arrow": Where the body only returns one value, and what follows the function would not become a part of that value.
 	["short functions"] = { "arrow", "function", "keep" },
 	["lone parameter"] = { "bare", "bars", "keep" },
 	["no parameters"] = { "||", "| |", "keep" },
@@ -44,266 +42,271 @@ M.CHOICES = {
 	["annotation indentation"] = { "tab", "1 space", "2 spaces", "3 spaces", "4 spaces", "8 spaces" },
 	["tab width"] = { "2", "3", "4", "8" },
 }
---: is(M.CHOICES, Map(String, List(String)))
+--: is(M.ANSWERS_BY_CHOICE, Map(String, List(String)))
 
-local NOWHERE = { inside = "", after = "", before = "" } --: is(NOWHERE, styles.Place)
-local function answer(style, choice)
+local NOWHERE = { inside = "", after = "", before = "" } --: is(NOWHERE, styles.GrammarPosition)
+local function get_answer(style, choice)
 	--: is(style, styles.Style); is(choice, String)
 	--: returns(String)
-	local first = styles.cases(styles.find_answers(style, choice, NOWHERE, styles.new_ties()))[1]
+	local first = styles.list_answer_cases(styles.find_answers(style, choice, NOWHERE, styles.create_tie_numbers()))[1]
 	return first and first.answer or "keep"
 end
 
 function M.layout_options_from_style(style)
 	--: is(style, styles.Style)
-	--: returns(layout.Looks)
-	local function step(choice)
+	--: returns(layout.LayoutOptions)
+	local function get_indentation_unit(choice)
 		--: is(choice, String)
 		--: returns(String)
-		local text = answer(style, choice)
+		local text = get_answer(style, choice)
 		return text == "tab" and "\t" or (" "):rep(tonumber(text:match("^%d+")) or 0)
 	end
 	return {
-		unit = step("indentation"), annotation_unit = step("annotation indentation"), tab_width = tonumber(answer(style, "tab width")) or 4,
-		line_end = answer(style, "line end") == "line feed" and "\n" or "\r\n", separator = answer(style, "last separator"), mark = answer(style, "table separators") == ";" and ";" or ",", parts_notes = answer(style, "annotation semicolons") == "on one line",
+		indentation_unit = get_indentation_unit("indentation"), annotation_indentation_unit = get_indentation_unit("annotation indentation"), tab_width = tonumber(get_answer(style, "tab width")) or 4,
+		line_end = get_answer(style, "line end") == "line feed" and "\n" or "\r\n", last_separator = get_answer(style, "last separator"), separator_mark = get_answer(style, "table separators") == ";" and ";" or ",", has_semicolons_within_annotation_lines = get_answer(style, "annotation semicolons") == "on one line",
 	}
 end
 
-local function lower_number(text, has_upper_digits)
+local function lowercase_number(text, has_upper_digits)
 	--: is(text, String); is(has_upper_digits, Boolean)
 	--: returns(String)
 	text = text:lower()
 	if not has_upper_digits then return text end
 	local digits, rest = text:match("^0x([%x_.]*)(.*)$")
-	local marks = rest or text:match("[ul]*$") or ""
-	local shown = marks:find("^[ul]+$") and marks:upper() or marks
-	if digits then return "0x" .. digits:upper() .. shown end
-	return text:sub(1, #text - #marks) .. shown
+	local suffix = rest or text:match("[ul]*$") or ""
+	local lowercase_suffix = suffix:find("^[ul]+$") and suffix:upper() or suffix
+	if digits then return "0x" .. digits:upper() .. lowercase_suffix end
+	return text:sub(1, #text - #suffix) .. lowercase_suffix
 end
 
--- The same string between other quotes, or nil if it has that quote in it.
-local function requoted(text, quote)
+-- Returns nil if the string already has these quotes or contains one.
+local function change_quotes(text, quote)
 	--: is(text, String); is(quote, String)
 	--: returns(Optional(String))
-	local old, inner = text:sub(1, 1), text:sub(2, -2)
-	if old == quote or inner:find(quote, 1, true) then return nil end
-	inner = inner:gsub("\\(.)", function(letter) return letter == old and letter or "\\" .. letter end)
-	return quote .. inner .. quote
+	local old_quote, content = text:sub(1, 1), text:sub(2, -2)
+	if old_quote == quote or content:find(quote, 1, true) then return nil end
+	content = content:gsub("\\(.)", function(letter) return letter == old_quote and letter or "\\" .. letter end)
+	return quote .. content .. quote
 end
 
-function M.compile(style, grammar)
+-- Returns a function that lists the edits for a syntax tree. The result may have to be parsed and respelled again, until there are no more
+-- edits. Only tokens change. The gaps are left to formatting.layout.
+function M.compile_spelling(style, grammar)
 	--: is(style, styles.Style); is(grammar, programs.Grammar)
-	--: returns(Function({ programs.Program }, { List(edits.Edit) }))
-	local token_of, kind_of, field_of = programs.numbers(grammar), {}, {} --: is(kind_of, Map(String, Number)); is(field_of, Map(String, Number))
-	for number, name in ipairs(grammar.node_kinds) do kind_of[name] = number end
-	for number, name in ipairs(grammar.fields) do field_of[name] = #grammar.tokens + number end
-	local function number_of(name)
+	--: returns(Function({ programs.FlatSyntaxTree }, { List(edits.Edit) }))
+	local token_kinds_by_name, node_kinds_by_name, fields_by_name = programs.token_kinds_by_name(grammar), {}, {} --: is(node_kinds_by_name, Map(String, Number)); is(fields_by_name, Map(String, Number))
+	for number, name in ipairs(grammar.node_kind_names) do node_kinds_by_name[name] = number end
+	for number, name in ipairs(grammar.field_names) do fields_by_name[name] = #grammar.token_names + number end
+	local function get_token_kind(name)
 		--: is(name, String)
 		--: returns(Number)
-		return token_of[name] or 0
+		return token_kinds_by_name[name] or 0
 	end
-	local function node_of(name)
+	local function get_node_kind(name)
 		--: is(name, String)
 		--: returns(Number)
-		return kind_of[name] or 0
+		return node_kinds_by_name[name] or 0
 	end
-	local function field(name)
+	local function get_field(name)
 		--: is(name, String)
 		--: returns(Number)
-		return field_of[name] or 0
+		return fields_by_name[name] or 0
 	end
-	local WHITESPACE, MARKER, COMMENT, LONG_COMMENT = number_of("whitespace"), number_of("annotation_line"), number_of("comment"), number_of("long_comment")
-	local OPENED, CLOSED, END = number_of("annotation"), number_of("annotation_end"), number_of("end_of_source")
-	local STRING, LONG_STRING, NUMBER, MARK = number_of("string"), number_of("long_string"), number_of("number"), number_of("byte_order_mark")
-	local OPEN, CLOSE, OPEN_BRACKET, CLOSE_BRACKET = number_of("("), number_of(")"), number_of("["), number_of("]")
-	local COMMA, SEMICOLON, PERIOD, SAFE, BAR, BARS, ARROW, DO = number_of(","), number_of(";"), number_of("."), number_of("?."), number_of("|"), number_of("||"), number_of("->"), number_of("do")
-	local EQUAL, UNEQUAL, RETURNS = number_of("=="), number_of("~="), number_of("return")
-	local CALL, METHOD_CALL, INDEX, ITEM, TABLE, TEXT = node_of("Call"), node_of("MethodCall"), node_of("Index"), node_of("Item"), node_of("Table"), node_of("String")
-	local FUNCTION, RETURN, ANNOTATION, DECLARATION, COMPOUND = node_of("Function"), node_of("Return"), node_of("Annotation"), node_of("FunctionDecl"), node_of("CompoundAssign")
-	local BINARY, UNARY, TERNARY = node_of("Binary"), node_of("Unary"), node_of("Ternary")
-	local ARGS, KEY, VALUES, PARAMS, BODY, FUNC, RIGHT, NO = field("args"), field("key"), field("values"), field("params"), field("body"), field("func"), field("right"), field("no")
-	local IS_BLOCK = { [BODY] = true, [field("orelse")] = true, [field("statements")] = true } --: is(IS_BLOCK, Set(Number))
-	-- What a "(" after it would call.
-	local IS_CALLED = { [CALL] = true, [METHOD_CALL] = true, [INDEX] = true, [node_of("Name")] = true, [node_of("Paren")] = true } --: is(IS_CALLED, Set(Number))
+	local WHITESPACE, MARKER, COMMENT, LONG_COMMENT = get_token_kind("whitespace"), get_token_kind("annotation_line"), get_token_kind("comment"), get_token_kind("long_comment")
+	local OPENED, CLOSED, END = get_token_kind("annotation"), get_token_kind("annotation_end"), get_token_kind("end_of_source")
+	local STRING, LONG_STRING, NUMBER, MARK = get_token_kind("string"), get_token_kind("long_string"), get_token_kind("number"), get_token_kind("byte_order_mark")
+	local OPEN, CLOSE, OPEN_BRACKET, CLOSE_BRACKET = get_token_kind("("), get_token_kind(")"), get_token_kind("["), get_token_kind("]")
+	local COMMA, SEMICOLON, PERIOD, SAFE, BAR, BARS, ARROW, DO = get_token_kind(","), get_token_kind(";"), get_token_kind("."), get_token_kind("?."), get_token_kind("|"), get_token_kind("||"), get_token_kind("->"), get_token_kind("do")
+	local EQUAL, UNEQUAL, RETURNS = get_token_kind("=="), get_token_kind("~="), get_token_kind("return")
+	local CALL, METHOD_CALL, INDEX, ITEM, TABLE, TEXT = get_node_kind("Call"), get_node_kind("MethodCall"), get_node_kind("Index"), get_node_kind("Item"), get_node_kind("Table"), get_node_kind("String")
+	local FUNCTION, RETURN, ANNOTATION, DECLARATION, COMPOUND = get_node_kind("Function"), get_node_kind("Return"), get_node_kind("Annotation"), get_node_kind("FunctionDecl"), get_node_kind("CompoundAssign")
+	local BINARY, UNARY, TERNARY = get_node_kind("Binary"), get_node_kind("Unary"), get_node_kind("Ternary")
+	local ARGS, KEY, VALUES, PARAMS, BODY, FUNC, RIGHT, NO = get_field("args"), get_field("key"), get_field("values"), get_field("params"), get_field("body"), get_field("func"), get_field("right"), get_field("no")
+	local IS_BLOCK = { [BODY] = true, [get_field("orelse")] = true, [get_field("statements")] = true } --: is(IS_BLOCK, Set(Number))
+	-- A "(" after these nodes would call them.
+	local IS_CALLABLE = { [CALL] = true, [METHOD_CALL] = true, [INDEX] = true, [get_node_kind("Name")] = true, [get_node_kind("Paren")] = true } --: is(IS_CALLABLE, Set(Number))
 
 	local wants = {
-		semicolons = answer(style, "semicolons"), noted_semicolons = answer(style, "annotation semicolons"), separators = answer(style, "table separators"), sole = answer(style, "sole argument"), keys = answer(style, "keys"),
-		functions = answer(style, "short functions"), lone = answer(style, "lone parameter"), empty = answer(style, "no parameters"), numbers = answer(style, "numbers"),
-		compound = answer(style, "compound assignment"), comments = answer(style, "ends of comments"), mark = answer(style, "byte order mark"), line_end = answer(style, "line end"),
+		semicolons = get_answer(style, "semicolons"), noted_semicolons = get_answer(style, "annotation semicolons"), separators = get_answer(style, "table separators"), sole = get_answer(style, "sole argument"), keys = get_answer(style, "keys"),
+		functions = get_answer(style, "short functions"), lone = get_answer(style, "lone parameter"), empty = get_answer(style, "no parameters"), numbers = get_answer(style, "numbers"),
+		compound = get_answer(style, "compound assignment"), comments = get_answer(style, "ends of comments"), mark = get_answer(style, "byte order mark"), line_end = get_answer(style, "line end"),
 	}
-	local strings, is_short = answer(style, "strings"), answer(style, "long strings") == "for escapes"
+	local strings, is_short = get_answer(style, "strings"), get_answer(style, "long strings") == "for escapes"
 	local quote = strings == "double" and '"' or strings == "single" and "'" or nil
-	-- Tokens that only have another text.
-	local other = {} --: is(other, Map(Number, String))
-	for choice, both in pairs({ ["and"] = { "and", "&&" }, ["or"] = { "or", "||" }, ["not"] = { "not", "!" }, unequal = { "~=", "!=" } }) do
-		local wanted = answer(style, choice)
-		for _, name in ipairs(both) do
-			if wanted ~= "keep" and name ~= wanted then other[number_of(name)] = " " .. wanted .. " " end
+	-- The new text of tokens that are replaced independently of what is around them.
+	local respelled_tokens = {} --: is(respelled_tokens, Map(Number, String))
+	for choice, spellings in pairs({ ["and"] = { "and", "&&" }, ["or"] = { "or", "||" }, ["not"] = { "not", "!" }, unequal = { "~=", "!=" } }) do
+		local wanted = get_answer(style, choice)
+		for _, name in ipairs(spellings) do
+			if wanted ~= "keep" and name ~= wanted then respelled_tokens[get_token_kind(name)] = " " .. wanted .. " " end
 		end
 	end
 
-	return function(program)
-		--: is(program, programs.Program)
-		local source, kinds, ends, node_kind, node_from, node_to, node_parent, node_field = program.source, program.kinds, program.ends, program.node_kind, program.node_from, program.node_to, program.node_parent, program.node_field
-		-- Of the tokens but white space, counted anew: what is put before and after it, and instead of it. A token goes by becoming a space, so that its neighbors don't become one.
-		local ahead, said, behind, token = {}, {}, {}, {} --: is(ahead, Map(Number, String)); is(said, Map(Number, String)); is(behind, Map(Number, String)); is(token, List(Number))
-		local count, changed = 0, false
-		-- What is put around something goes around what was put around a part of it.
-		local function before(i, text)
+	return function(tree)
+		--: is(tree, programs.FlatSyntaxTree)
+		local source, kinds, ends, node_kind, node_from, node_to, node_parent, node_field = tree.source, tree.token_kind, tree.token_end, tree.node_kind, tree.node_start, tree.node_end, tree.node_parent, tree.node_field
+		-- By the index of the token without white space. A token is removed by replacing it with a space, so that its neighbors don't
+		-- become one token.
+		local text_before, replacement_text, text_after, token = {}, {}, {}, {} --: is(text_before, Map(Number, String)); is(replacement_text, Map(Number, String)); is(text_after, Map(Number, String)); is(token, List(Number))
+		local count, is_changed = 0, false
+		-- Text around a node goes outside of what was already put around a part of it.
+		local function insert_before(i, text)
 			--: is(i, Number); is(text, String)
 			--: returns()
-			ahead[i], changed = text .. (ahead[i] or ""), true
+			text_before[i], is_changed = text .. (text_before[i] or ""), true
 		end
-		local function after(i, text)
+		local function insert_after(i, text)
 			--: is(i, Number); is(text, String)
 			--: returns()
-			behind[i], changed = (behind[i] or "") .. text, true
+			text_after[i], is_changed = (text_after[i] or "") .. text, true
 		end
-		local function instead(i, text)
+		local function replace_token(i, text)
 			--: is(i, Number); is(text, String)
 			--: returns()
-			said[i], changed = text, true
+			replacement_text[i], is_changed = text, true
 		end
-		local function kind_at(i)
+		local function get_kind(i)
 			--: is(i, Number)
 			--: returns(Number)
 			return kinds[token[i] or 0] or 0
 		end
-		local function text_at(i)
+		local function get_text(i)
 			--: is(i, Number)
 			--: returns(String)
-			local t = token[i] or 0
-			return source:sub((ends[t - 1] or 0) + 1, ends[t] or 0)
+			local token_index = token[i] or 0
+			return source:sub((ends[token_index - 1] or 0) + 1, ends[token_index] or 0)
 		end
 
-		local open, element, first, last, held, only = {}, {}, {}, {}, {}, {}
-		--: is(open, List(Number)); is(element, List(Number)); is(first, List(Number)); is(last, List(Number)); is(held, List(Number)); is(only, List(Number))
+		local open_nodes, last_element, first_token, last_token, item_count, last_item = {}, {}, {}, {}, {}, {}
+		--: is(open_nodes, List(Number)); is(last_element, List(Number)); is(first_token, List(Number)); is(last_token, List(Number)); is(item_count, List(Number)); is(last_item, List(Number))
 		local depth, next_node, nodes = 0, 1, #node_kind
-		-- Of the last token that isn't a comment; and of those, the last one that ends something that can be called, or a statement.
-		local last_code, called_end, statement_end = 0, 0, 0
-		-- How semicolons are here, in or outside of annotations, and how many of these are open.
-		local semicolons, noted = wants.semicolons, 0
+		-- last_code_token: The last token that isn't a comment. callable_end_token, statement_end_token: The last token that ended
+		-- something callable, or a statement.
+		local last_code_token, callable_end_token, statement_end_token = 0, 0, 0
+		-- semicolon_answer: The answer that applies here, inside or outside of annotations.
+		local semicolon_answer, annotation_level = wants.semicolons, 0
 
-		-- Whether something after a function would be read as a part of its value, if that weren't closed by "end".
-		local function is_last(node)
+		-- Returns false if something after the function would become a part of its value without the "end".
+		local function can_drop_end(node)
 			--: is(node, Number)
 			--: returns(Boolean)
 			while true do
-				local above, own = node_parent[node] or 0, node_field[node] or 0
-				local kind = node_kind[above] or 0
-				if kind == BINARY and own == RIGHT or kind == UNARY or kind == TERNARY and own == NO then node = above
+				local parent, node_field_number = node_parent[node] or 0, node_field[node] or 0
+				local kind = node_kind[parent] or 0
+				if kind == BINARY and node_field_number == RIGHT or kind == UNARY or kind == TERNARY and node_field_number == NO then node = parent
 				else return kind ~= BINARY and kind ~= TERNARY end
 			end
 		end
 
-		-- Whether nothing but a semicolon is between the end of the body and the "end" at `to`. An arrow function has no place for one.
-		local function ends_at(body, to)
+		-- Returns whether nothing, or only a semicolon, is between the body and the "end" at `to`. An arrow function can't contain that
+		-- semicolon.
+		local function is_end_after_body(body, to)
 			--: is(body, Number); is(to, Number)
 			--: returns(Boolean)
-			return last[body] == to - 1 or last[body] == to - 2 and kind_at(to - 1) == SEMICOLON
+			return last_token[body] == to - 1 or last_token[body] == to - 2 and get_kind(to - 1) == SEMICOLON
 		end
-		local function without_end(body, to)
+		local function remove_end(body, to)
 			--: is(body, Number); is(to, Number)
 			--: returns()
-			local final = last[body] or 0
-			if final == to - 2 then instead(to - 1, " ") end
-			-- The one that this round has put there.
-			local put = behind[final]
-			if put then behind[final] = put:gsub(";$", "") end
-			instead(to, " ")
+			local final = last_token[body] or 0
+			if final == to - 2 then replace_token(to - 1, " ") end
+			-- Removes a semicolon that was inserted in this run.
+			local inserted_text = text_after[final]
+			if inserted_text then text_after[final] = inserted_text:gsub(";$", "") end
+			replace_token(to, " ")
 		end
-		local function close_function(node)
+		local function respell_function(node)
 			--: is(node, Number)
 			--: returns()
-			local from, to = first[node] or 0, last[node] or 0
-			local own, body = kind_at(from), only[node] or 0
-			local is_value = held[node] == 1 and node_kind[body] == RETURN and held[body] == 1
+			local from, to = first_token[node] or 0, last_token[node] or 0
+			local own, body = get_kind(from), last_item[node] or 0
+			local is_value = item_count[node] == 1 and node_kind[body] == RETURN and item_count[body] == 1
 			local arrow = from
 			if own == OPEN or node_field[node] == FUNC then return end
-			local is_arrow = own == BAR or own == BARS or kind_at(from + 1) == ARROW
+			local is_arrow = own == BAR or own == BARS or get_kind(from + 1) == ARROW
 			if is_arrow then
-				while kind_at(arrow) ~= ARROW do arrow = arrow + 1 end
-				local has_do = kind_at(arrow + 1) == DO
-				local return_at = first[body] or 0
-				if wants.functions == "arrow" and has_do and is_value and is_last(node) and return_at == arrow + 2 and ends_at(body, to) then
-					instead(arrow + 1, " ")
-					instead(return_at, " ")
-					without_end(body, to)
+				while get_kind(arrow) ~= ARROW do arrow = arrow + 1 end
+				local has_do = get_kind(arrow + 1) == DO
+				local return_at = first_token[body] or 0
+				if wants.functions == "arrow" and has_do and is_value and can_drop_end(node) and return_at == arrow + 2 and is_end_after_body(body, to) then
+					replace_token(arrow + 1, " ")
+					replace_token(return_at, " ")
+					remove_end(body, to)
 				elseif wants.functions == "function" or wants.functions == "arrow" and has_do then
 					if own == BARS then
-						instead(from, " function()")
+						replace_token(from, " function()")
 					elseif own == BAR then
-						instead(from, " function(")
+						replace_token(from, " function(")
 						local bar = arrow - 1
-						while kind_at(bar) ~= BAR do bar = bar - 1 end
-						instead(bar, ")")
+						while get_kind(bar) ~= BAR do bar = bar - 1 end
+						replace_token(bar, ")")
 					else
-						before(from, " function(")
-						after(from, ")")
+						insert_before(from, " function(")
+						insert_after(from, ")")
 					end
-					instead(arrow, " ")
+					replace_token(arrow, " ")
 					if has_do then
-						instead(arrow + 1, " ")
+						replace_token(arrow + 1, " ")
 					else
-						before(first[body] or 0, " return ")
-						after(to, " end ")
+						insert_before(first_token[body] or 0, " return ")
+						insert_after(to, " end ")
 					end
-				elseif wants.lone == "bare" and own == BAR and arrow == from + 3 and kind_at(from + 1) ~= number_of("...") then
-					instead(from, " ")
-					instead(from + 2, " ")
+				elseif wants.lone == "bare" and own == BAR and arrow == from + 3 and get_kind(from + 1) ~= get_token_kind("...") then
+					replace_token(from, " ")
+					replace_token(from + 2, " ")
 				elseif wants.lone == "bars" and own ~= BAR and own ~= BARS then
-					before(from, " |")
-					after(from, "|")
+					insert_before(from, " |")
+					insert_after(from, "|")
 				elseif wants.empty == "||" and own == BAR and arrow == from + 2 then
-					instead(from, " ||")
-					instead(from + 1, " ")
+					replace_token(from, " ||")
+					replace_token(from + 1, " ")
 				elseif wants.empty == "| |" and own == BARS then
-					instead(from, " | |")
+					replace_token(from, " | |")
 				end
-			elseif wants.functions == "arrow" and is_value and is_last(node) then
-				local return_at = first[body] or 0
-				if kind_at(return_at - 1) == CLOSE and kind_at(from + 1) == OPEN and ends_at(body, to) then
-					instead(from, " ")
-					instead(from + 1, " |")
-					instead(return_at - 1, "| ->")
-					instead(return_at, " ")
-					without_end(body, to)
+			elseif wants.functions == "arrow" and is_value and can_drop_end(node) then
+				local return_at = first_token[body] or 0
+				if get_kind(return_at - 1) == CLOSE and get_kind(from + 1) == OPEN and is_end_after_body(body, to) then
+					replace_token(from, " ")
+					replace_token(from + 1, " |")
+					replace_token(return_at - 1, "| ->")
+					replace_token(return_at, " ")
+					remove_end(body, to)
 				end
 			end
 		end
 
-		-- The token that comes now is behind the node.
-		local function pop(kind)
+		-- Call this when the next token is behind the innermost open node. kind: That of the next token.
+		local function close_node(kind)
 			--: is(kind, Number)
 			--: returns()
-			local node = open[depth] or 0
-			last[node] = count
+			local node = open_nodes[depth] or 0
+			last_token[node] = count
 			depth = depth - 1
 			local own, own_field = node_kind[node] or 0, node_field[node] or 0
-			if IS_CALLED[own] then called_end = last_code end
+			if IS_CALLABLE[own] then callable_end_token = last_code_token end
 			if IS_BLOCK[own_field] then
-				statement_end = last_code
-				-- `x -> y` returns y without saying so, and nothing can end that.
-				local is_unsaid = own == RETURN and kind_at(first[node] or 0) ~= RETURNS
-				if semicolons == "always" and own ~= ANNOTATION and not is_unsaid and kind ~= SEMICOLON then after(last_code, ";") end
-			elseif own_field == ARGS and held[node_parent[node] or 0] == -1 then
-				after(count, ")")
+				statement_end_token = last_code_token
+				-- `x -> y` returns y without a `return`, and can't have a semicolon after it.
+				local is_unsaid = own == RETURN and get_kind(first_token[node] or 0) ~= RETURNS
+				if semicolon_answer == "always" and own ~= ANNOTATION and not is_unsaid and kind ~= SEMICOLON then insert_after(last_code_token, ";") end
+			elseif own_field == ARGS and item_count[node_parent[node] or 0] == -1 then
+				insert_after(count, ")")
 			end
-			if own == FUNCTION then close_function(node) end
+			if own == FUNCTION then respell_function(node) end
 		end
 
-		for t = 1, #kinds do
-			local kind = kinds[t] or 0
+		for token_index = 1, #kinds do
+			local kind = kinds[token_index] or 0
 			if kind ~= WHITESPACE and kind ~= MARKER then
-				local from = (ends[t - 1] or 0) + 1
+				local from = (ends[token_index - 1] or 0) + 1
 				if kind == CLOSED then
-					while node_kind[open[depth] or 0] ~= ANNOTATION do pop(kind) end
+					while node_kind[open_nodes[depth] or 0] ~= ANNOTATION do close_node(kind) end
 				else
-					while depth > 1 and (node_to[open[depth] or 0] or 0) < from do pop(kind) end
+					while depth > 1 and (node_to[open_nodes[depth] or 0] or 0) < from do close_node(kind) end
 				end
 				count = count + 1
 				local i = count
-				token[i] = t
+				token[i] = token_index
 				local is_comment = kind == COMMENT or kind == LONG_COMMENT
 				if not is_comment and kind ~= CLOSED and kind ~= END then
 					while next_node <= nodes and (node_from[next_node] == from or next_node == 1) do
@@ -311,105 +314,106 @@ function M.compile(style, grammar)
 						next_node = next_node + 1
 						local parent, own_field = node_parent[node] or 0, node_field[node] or 0
 						local above = node_kind[parent] or 0
-						if own_field == ARGS and element[depth] ~= OPEN and element[depth] ~= COMMA then
+						if own_field == ARGS and last_element[depth] ~= OPEN and last_element[depth] ~= COMMA then
 							if wants.sole == "parentheses" then
-								-- -1: it has got parentheses. A "(" that begins a line could begin a statement, too, so it's put behind what is called.
-								held[parent] = -1
-								after(last_code, "(")
+								-- -1: Parentheses were inserted. The "(" goes right after the function, because at the start of a line it
+								-- could begin a statement.
+								item_count[parent] = -1
+								insert_after(last_code_token, "(")
 							end
 						elseif above == FUNCTION and own_field == BODY or above == RETURN and own_field == VALUES or own_field == ARGS then
-							held[parent], only[parent] = (held[parent] or 0) + 1, node
+							item_count[parent], last_item[parent] = (item_count[parent] or 0) + 1, node
 						end
-						if depth > 0 then element[depth] = own_field end
+						if depth > 0 then last_element[depth] = own_field end
 						depth = depth + 1
-						open[depth], element[depth], first[node], held[node], only[node] = node, 0, i, 0, 0
+						open_nodes[depth], last_element[depth], first_token[node], item_count[node], last_item[node] = node, 0, i, 0, 0
 					end
 				end
-				local node = open[depth] or 0
-				local holder, left = node_kind[node] or 0, element[depth] or 0
+				local node = open_nodes[depth] or 0
+				local holder, left = node_kind[node] or 0, last_element[depth] or 0
 				if is_comment then
-					if kind == COMMENT and wants.comments == "trimmed" and source:find("^[ \t\v\f\r]", ends[t]) then instead(i, (text_at(i):gsub("%s+$", ""))) end
+					if kind == COMMENT and wants.comments == "trimmed" and source:find("^[ \t\v\f\r]", ends[token_index]) then replace_token(i, (get_text(i):gsub("%s+$", ""))) end
 				elseif kind == STRING then
 					if quote then
-						local text = requoted(text_at(i), quote)
-						if text then instead(i, text) end
+						local text = change_quotes(get_text(i), quote)
+						if text then replace_token(i, text) end
 					end
 				elseif kind == LONG_STRING and is_short then
-					local inner = text_at(i):match("^%[=*%[(.*)%]=*%]$")
-					if inner and not inner:find("[%c\\]") and not inner:find(quote or '"', 1, true) then instead(i, " " .. (quote or '"') .. inner .. (quote or '"')) end
+					local inner = get_text(i):match("^%[=*%[(.*)%]=*%]$")
+					if inner and not inner:find("[%c\\]") and not inner:find(quote or '"', 1, true) then replace_token(i, " " .. (quote or '"') .. inner .. (quote or '"')) end
 				elseif kind == NUMBER then
 					if wants.numbers ~= "keep" then
-						local text = text_at(i)
-						local wanted = lower_number(text, wants.numbers == "upper digits")
-						if wanted ~= text then instead(i, wanted) end
+						local text = get_text(i)
+						local wanted = lowercase_number(text, wants.numbers == "upper digits")
+						if wanted ~= text then replace_token(i, wanted) end
 					end
 				elseif kind == MARK then
-					if wants.mark == "none" then instead(i, "") end
+					if wants.mark == "none" then replace_token(i, "") end
 				elseif kind == SEMICOLON and holder == TABLE then
-					if wants.separators == "," then instead(i, ",") end
+					if wants.separators == "," then replace_token(i, ",") end
 				elseif kind == COMMA and holder == TABLE then
-					if wants.separators == ";" then instead(i, ";") end
+					if wants.separators == ";" then replace_token(i, ";") end
 				elseif kind == SEMICOLON then
-					if semicolons == "always" then
-						if statement_end ~= last_code or statement_end == 0 or last_code ~= i - 1 then instead(i, " ") end
-					elseif semicolons == "needed" then
-						local following = t + 1
+					if semicolon_answer == "always" then
+						if statement_end_token ~= last_code_token or statement_end_token == 0 or last_code_token ~= i - 1 then replace_token(i, " ") end
+					elseif semicolon_answer == "needed" then
+						local following = token_index + 1
 						while kinds[following] == WHITESPACE or kinds[following] == MARKER or kinds[following] == COMMENT or kinds[following] == LONG_COMMENT do following = following + 1 end
-						if kinds[following] ~= OPEN or called_end ~= last_code or statement_end ~= last_code then instead(i, " ") end
+						if kinds[following] ~= OPEN or callable_end_token ~= last_code_token or statement_end_token ~= last_code_token then replace_token(i, " ") end
 					end
-				elseif other[kind] and not (kind == BARS and holder == FUNCTION) and not (kind == UNEQUAL and holder == COMPOUND) then
-					instead(i, other[kind] or "")
+				elseif respelled_tokens[kind] and not (kind == BARS and holder == FUNCTION) and not (kind == UNEQUAL and holder == COMPOUND) then
+					replace_token(i, respelled_tokens[kind] or "")
 				elseif kind == EQUAL and holder == COMPOUND then
-					if wants.compound == "=" then instead(i, "=") end
-				elseif kind == CLOSE and wants.sole == "bare" and left == ARGS and held[node] == 1 then
-					local own = only[node] or 0
-					if (node_kind[own] == TEXT or node_kind[own] == TABLE) and last[own] == i - 1 and kind_at((first[own] or 0) - 1) == OPEN then
-						instead((first[own] or 0) - 1, " ")
-						instead(i, " ")
+					if wants.compound == "=" then replace_token(i, "=") end
+				elseif kind == CLOSE and wants.sole == "bare" and left == ARGS and item_count[node] == 1 then
+					local own = last_item[node] or 0
+					if (node_kind[own] == TEXT or node_kind[own] == TABLE) and last_token[own] == i - 1 and get_kind((first_token[own] or 0) - 1) == OPEN then
+						replace_token((first_token[own] or 0) - 1, " ")
+						replace_token(i, " ")
 					end
-				elseif kind == CLOSE_BRACKET and wants.keys == "names" and (holder == INDEX or holder == ITEM) and kind_at(i - 1) == STRING and kind_at(i - 2) == OPEN_BRACKET then
-					local name = text_at(i - 1):match("^.([%a_\128-\255][%w_\128-\255]*).$")
+				elseif kind == CLOSE_BRACKET and wants.keys == "names" and (holder == INDEX or holder == ITEM) and get_kind(i - 1) == STRING and get_kind(i - 2) == OPEN_BRACKET then
+					local name = get_text(i - 1):match("^.([%a_\128-\255][%w_\128-\255]*).$")
 					if name and not grammar.keywords[name] then
-						instead(i - 2, holder == INDEX and kind_at(i - 3) ~= SAFE and "." or " ")
-						instead(i - 1, name)
-						instead(i, " ")
+						replace_token(i - 2, holder == INDEX and get_kind(i - 3) ~= SAFE and "." or " ")
+						replace_token(i - 1, name)
+						replace_token(i, " ")
 					end
 				elseif holder == TEXT and wants.keys == "brackets" and kind ~= LONG_STRING and node_field[node] == KEY then
 					local above = node_parent[node] or 0
 					local outer = above
 					while node_kind[outer] == INDEX do outer = node_parent[outer] or 0 end
 					if node_kind[above] == ITEM or node_kind[outer] ~= DECLARATION or node_field[above] == FUNC then
-						instead(i, '["' .. text_at(i) .. '"]')
-						if kind_at(i - 1) == PERIOD then instead(i - 1, " ") end
+						replace_token(i, '["' .. get_text(i) .. '"]')
+						if get_kind(i - 1) == PERIOD then replace_token(i - 1, " ") end
 					end
 				end
 				if (kind == LONG_STRING or kind == LONG_COMMENT or kind == STRING) and source:find("[\r\n]", from) then
-					local text = said[i] or text_at(i)
+					local text = replacement_text[i] or get_text(i)
 					local plain = text:gsub("\r\n", "\n"):gsub("\n\r", "\n"):gsub("\r", "\n")
 					if wants.line_end ~= "line feed" then plain = plain:gsub("\n", "\r\n") end
-					if plain ~= text then instead(i, plain) end
+					if plain ~= text then replace_token(i, plain) end
 				end
-				element[depth] = is_comment and left or kind
+				last_element[depth] = is_comment and left or kind
 				if kind == OPENED then
-					noted, semicolons = noted + 1, wants.noted_semicolons
+					annotation_level, semicolon_answer = annotation_level + 1, wants.noted_semicolons
 				elseif kind == CLOSED then
-					pop(kind)
-					noted = noted - 1
-					if noted == 0 then semicolons = wants.semicolons end
+					close_node(kind)
+					annotation_level = annotation_level - 1
+					if annotation_level == 0 then semicolon_answer = wants.semicolons end
 				end
-				if not is_comment then last_code = i end
+				if not is_comment then last_code_token = i end
 			end
 		end
-		local out = {} --: is(out, List(edits.Edit))
-		if not changed then return out end
+		local edits_to_apply = {} --: is(edits_to_apply, List(edits.Edit))
+		if not is_changed then return edits_to_apply end
 		for i = 1, count do
-			local text = said[i]
-			if text or ahead[i] or behind[i] then
-				local t = token[i] or 0
-				out[#out + 1] = { from_byte = ends[t - 1] or 0, to_byte = ends[t] or 0, replacement = (ahead[i] or "") .. (text or text_at(i)) .. (behind[i] or "") }
+			local text = replacement_text[i]
+			if text or text_before[i] or text_after[i] then
+				local token_index = token[i] or 0
+				edits_to_apply[#edits_to_apply + 1] = { from_byte = ends[token_index - 1] or 0, to_byte = ends[token_index] or 0, replacement = (text_before[i] or "") .. (text or get_text(i)) .. (text_after[i] or "") }
 			end
 		end
-		return out
+		return edits_to_apply
 	end
 end
 

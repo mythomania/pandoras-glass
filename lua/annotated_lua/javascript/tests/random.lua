@@ -160,7 +160,7 @@ return function(roll, count)
 			function() return "tostring(" .. num(d - 1) .. " + 0)" end,
 			function() return "tostring(" .. pick(maybe_text(d - 1), truth(d - 1)) .. ")" end,
 			function() return '("%s-%02d"):format(' .. text(0) .. ", " .. num(0) .. " % 60)" end,
-			function() return "texts.fold(" .. text(d - 1) .. ")" end,
+			function() return "texts.lowercase_ascii(" .. text(d - 1) .. ")" end,
 			function() return "(" .. text(0) .. '):gsub("[ab]+", ' .. pick('"<%0>"', '"$"', '""') .. ")" end,
 			function() return "table.concat(" .. of("w") .. ", " .. pick('""', '","') .. ")" end,
 			function() return "shown(" .. pick('{ kind = "circle", r = ' .. num(0) .. " }", '{ kind = "text", s = ' .. text(0) .. " }", '{ kind = "nothing" }') .. ")" end,
@@ -191,7 +191,7 @@ return function(roll, count)
 			function() return text(d - 1) .. " " .. pick("<", "<=", ">", ">=") .. " " .. text(d - 1) end,
 			function() return "(" .. maybe_text(d - 1) .. " and " .. maybe_text(d - 1) .. " and true or false)" end,
 			function() return "(" .. truth(0) .. ") == (" .. truth(0) .. ")" end,
-			function() return "texts.starts(" .. text(d - 1) .. ", " .. text(0) .. ")" end,
+			function() return "texts.starts_with(" .. text(d - 1) .. ", " .. text(0) .. ")" end,
 			function() return "next(" .. pick(of("m"), of("set")) .. ") == nil" end,
 			function() return "(" .. text(0) .. '):find("' .. pick("%d", "^a", "b$", "[^%w]", ".") .. '") ~= nil' end,
 		})[roll(14)]()

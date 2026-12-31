@@ -41,7 +41,7 @@ local function parse_output(text, output_parts, node_type_by_grammar_name)
 		return math.min(#text, (line_start_bytes[tonumber(row) or 0] or #text) + (tonumber(column) or 0))
 	end
 	local open_nodes, root_node, syntax_errors = {}, nil, {}
-	--: is(open_nodes, List(Node)); is(root_node, Optional(Node)); is(syntax_errors, List(syntax.SyntaxError))
+	--: is(open_nodes, List(Node)); is(root_node, Optional(Node)); is(syntax_errors, List(syntax.MarkupSyntaxError))
 	for line in output_parts:gmatch("[^\n]+") do
 		local field_name, grammar_name, start_row, start_column, end_row, end_column, closing_brackets = line:match("^%s*([%w_]*):?%s*%(([%w_]+) %[(%d+), (%d+)%] %- %[(%d+), (%d+)%](%)*)")
 		if not grammar_name then

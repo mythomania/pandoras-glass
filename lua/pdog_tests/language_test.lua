@@ -6,23 +6,23 @@ local T = {}
 function T.parse_and_canonical_form()
 	local t = lang.parse("zh_hant_tw")
 	assert(t.language == "zh" and t.script == "hant" and t.region == "tw")
-	assert(lang.canonical("zh_hant_tw") == "zh-TW")
-	assert(lang.canonical("EN-gb") == "en-GB")
-	assert(lang.canonical("sl-rozaj-biske") == "sl-rozaj-biske")
-	assert(lang.canonical("es-419") == "es-419")
-	assert(lang.canonical("de-CH-x-phonebk") == "de-CH-x-phonebk")
+	assert(lang.canonicalize("zh_hant_tw") == "zh-TW")
+	assert(lang.canonicalize("EN-gb") == "en-GB")
+	assert(lang.canonicalize("sl-rozaj-biske") == "sl-rozaj-biske")
+	assert(lang.canonicalize("es-419") == "es-419")
+	assert(lang.canonicalize("de-CH-x-phonebk") == "de-CH-x-phonebk")
 	-- POSIX locale names: the codeset goes, a modifier naming a script
 	-- gives it.
-	assert(lang.canonical("ja_JP.UTF-8") == "ja")
-	assert(lang.canonical("sr_RS.UTF-8@latin") == "sr-Latn")
-	assert(lang.canonical("de_AT@euro") == "de-AT")
-	assert(lang.canonical("C") == nil and lang.canonical("POSIX") == nil and lang.canonical("") == nil)
-	assert(lang.canonical("not a tag") == nil and lang.canonical("x") == nil)
+	assert(lang.canonicalize("ja_JP.UTF-8") == "ja")
+	assert(lang.canonicalize("sr_RS.UTF-8@latin") == "sr-Latn")
+	assert(lang.canonicalize("de_AT@euro") == "de-AT")
+	assert(lang.canonicalize("C") == nil and lang.canonicalize("POSIX") == nil and lang.canonicalize("") == nil)
+	assert(lang.canonicalize("not a tag") == nil and lang.canonicalize("x") == nil)
 	-- Extended language subtags and CLDR's aliases.
-	assert(lang.canonical("zh-yue") == "yue")
-	assert(lang.canonical("iw") == "he" and lang.canonical("in-ID") == "id")
-	assert(lang.canonical("sh") == "sr-Latn")
-	assert(lang.canonical("cmn-Hant") == "zh-TW")
+	assert(lang.canonicalize("zh-yue") == "yue")
+	assert(lang.canonicalize("iw") == "he" and lang.canonicalize("in-ID") == "id")
+	assert(lang.canonicalize("sh") == "sr-Latn")
+	assert(lang.canonicalize("cmn-Hant") == "zh-TW")
 end
 
 -- Equivalent tags are one value: CLDR's minimal form, preferring a region
@@ -39,11 +39,11 @@ function T.canonical_form_is_minimal()
 		{ "pt", "pt-BR", "pt-Latn-BR" },
 		{ "en", "en-US", "en-Latn-US" },
 	}) do
-		for _, tag in ipairs(group) do assert(lang.canonical(tag) == group[1], tag .. ": " .. tostring(lang.canonical(tag))) end
+		for _, tag in ipairs(group) do assert(lang.canonicalize(tag) == group[1], tag .. ": " .. tostring(lang.canonicalize(tag))) end
 	end
 	assert(lang.minimize("zh-Hant-TW") == "zh-TW" and lang.minimize("ja-Jpan-JP-u-ca-japanese") == "ja-u-ca-japanese")
 	-- Unknown to CLDR: as written, in canonical case.
-	assert(lang.canonical("QAA-latn") == "qaa-Latn")
+	assert(lang.canonicalize("QAA-latn") == "qaa-Latn")
 end
 
 function T.likely_subtags()
@@ -55,7 +55,7 @@ function T.likely_subtags()
 	assert(max("ja") == "ja-Jpan-JP" and max("ko") == "ko-Kore-KR")
 	assert(max("en") == "en-Latn-US" and max("pt") == "pt-Latn-BR")
 	assert(max("und-Hant") == "zh-Hant-TW")
-	assert(lang.script("yue") == "Hant")
+	assert(lang.get_script("yue") == "Hant")
 	-- Not known to CLDR: left as it is.
 	assert(max("qaa") == "qaa")
 end

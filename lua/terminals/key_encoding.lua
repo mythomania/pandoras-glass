@@ -52,7 +52,7 @@ local function numbered(code, how, text, flags)
 	--: is(flags, Number)
 	--: returns(String)
 	local typed = ""
-	if has(flags, 8) and has(flags, 16) and text ~= "" then typed = ";" .. table.concat(utf8.decode(text), ":") end
+	if has(flags, 8) and has(flags, 16) and text ~= "" then typed = ";" .. table.concat(utf8.decode_lossy(text), ":") end
 	return "\27[" .. code .. ((how > 1 or typed ~= "") and ";" .. (how > 1 and how or "") or "") .. typed .. "u"
 end
 
@@ -90,7 +90,7 @@ function M.encode_key_press(press, input)
 	local key = press.key
 	if key.discriminator == "named" then return named(key.name, press, input) end
 	local text, flags = key.text, input.kitty_flags
-	local code = utf8.decode(text)[1] or 0
+	local code = utf8.decode_lossy(text)[1] or 0
 	-- Nobody types a control character by a key of its own: they have names.
 	if code < 32 or code == 127 or code >= 128 and code < 160 then return "" end
 	local how = modifiers(press)
@@ -144,7 +144,7 @@ function M.pointed(point, input, cell_width, cell_height)
 	if point.discriminator == "release" then code = code - (button or 3) + 3 end
 	if input.pointer_form == "utf8" then
 		if point.column > 2015 or point.row > 2015 then return "" end
-		return "\27[M" .. char(32 + code) .. utf8.char(32 + point.column) .. utf8.char(32 + point.row)
+		return "\27[M" .. char(32 + code) .. utf8.encode_code_point(32 + point.column) .. utf8.encode_code_point(32 + point.row)
 	end
 	if point.column > 223 or point.row > 223 then return "" end
 	return "\27[M" .. char(32 + code) .. char(32 + point.column) .. char(32 + point.row)

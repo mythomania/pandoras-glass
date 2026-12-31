@@ -160,7 +160,7 @@ return function(o, of)
 			return all ~= nil and all.is_folder(i)
 		end, value = value, sorts = function(key, part)
 			local own = value(key, part)
-			return type(own) == "string" and texts.fold(own) or own
+			return type(own) == "string" and texts.lowercase_ascii(own) or own
 		end, said = function(key, name) return name == "kind" and kind_of(key) or nil end, properties = function(key)
 			local item = items[key]
 			local all, i = number_of(item)

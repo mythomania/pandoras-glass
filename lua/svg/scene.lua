@@ -10,15 +10,15 @@ local tree = require("pages.dom_tree")
 
 local M = {}
 
---: local Affine = harfbuzz.Affine
+--: local Affine = harfbuzz.AffineTransform
 --: local Element = tree.Element
 --: local Path = paths.SvgPath
 --: local Style = css_cascade.SvgStyle
 --: local BoundingBox = bounding_box_indexes.BoundingBox
---: GradientStop = { stop_offset = Number, red = Number, green = Number, blue = Number, alpha = Number }
+--: SvgGradientStop = { stop_offset = Number, red = Number, green = Number, blue = Number, alpha = Number }
 -- uses_bounding_box_units, here and below: Coordinates are fractions of the bounding box (objectBoundingBox) instead of user units.
 -- A radial gradient has the end circle gradient_end_x, gradient_end_y, end_radius and the focal circle focal_x, focal_y, start_radius.
---: SvgGradient = { is_radial = Boolean, uses_bounding_box_units = Boolean, transform = Affine, spread_method = String, stops = List(GradientStop), gradient_start_x = Number, gradient_start_y = Number, gradient_end_x = Number, gradient_end_y = Number, end_radius = Number, focal_x = Number, focal_y = Number, start_radius = Number }
+--: SvgGradient = { is_radial = Boolean, uses_bounding_box_units = Boolean, transform = Affine, spread_method = String, stops = List(SvgGradientStop), gradient_start_x = Number, gradient_start_y = Number, gradient_end_x = Number, gradient_end_y = Number, end_radius = Number, focal_x = Number, focal_y = Number, start_radius = Number }
 --: SvgPattern = { uses_bounding_box_units = Boolean, content_uses_bounding_box_units = Boolean, transform = Affine, x = Number, y = Number, width = Number, height = Number, view_box = Optional(ViewBox), content_nodes = List(SceneNode), clips_overflow = Boolean }
 --: ViewBox = { x = Number, y = Number, width = Number, height = Number, preserve_aspect_ratio = String }
 --: SvgPaint = { red = Number, green = Number, blue = Number, alpha = Number, gradient = Optional(SvgGradient), pattern = Optional(SvgPattern) }
@@ -250,7 +250,7 @@ function M.create_scene(svg_element, shaped_texts, image_sizes)
 	local function create_gradient(element, context)
 		--: is(element, Element); is(context, ContentContext)
 		--: returns(SvgGradient)
-		local chain, stops = list_template_chain(element), {} --: is(stops, List(GradientStop))
+		local chain, stops = list_template_chain(element), {} --: is(stops, List(SvgGradientStop))
 		local cached_gradient = cached_gradients[element]
 		if cached_gradient then return cached_gradient end
 		for _, template in ipairs(chain) do

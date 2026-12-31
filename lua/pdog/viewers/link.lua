@@ -20,7 +20,7 @@ return function()
 			local address = found
 			told({ page = function()
 				noted:read("address")
-				return { title = around.resource.name, style_sheet = around.get_theme("unknown", around.resource).unknown, top = {}, main = { discriminator = "text", key = "address", text = address } }
+				return { title = around.resource.name, style_sheet = around.get_theme("unknown", around.resource).unknown, header_elements = {}, main_element = { discriminator = "text", key = "address", text = address } }
 			end, size = function() return 420, 72 end, close = way.call_immediately, serialize_state = function() return nil end, actions = way.no_actions, check_for_changes = function()
 				around.read_again(function(result)
 					--: is(result, results.Result(String))

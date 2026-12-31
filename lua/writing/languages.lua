@@ -20,7 +20,7 @@ local M = {}
 -- script. aliases: Other names, as they are used after ``` in Markdown. line_comment_marker: What starts a comment up to the end of the
 -- line. block_comment_markers: The start and end of a comment. is_hidden: It's only used within other languages. is_template: Most texts
 -- are templates for another language. block_words: nil if blocks are only written with brackets.
---: Language = { name = String, display_name = String, file_extensions = List(String), file_names = List(String), interpreter_names = List(String), aliases = List(String), line_comment_marker = Optional(String), block_comment_markers = Optional(List(String)), grammar = Optional(Grammar), is_hidden = Boolean, is_template = Boolean, block_words = Optional(line_edits.Blocks) }
+--: Language = { name = String, display_name = String, file_extensions = List(String), file_names = List(String), interpreter_names = List(String), aliases = List(String), line_comment_marker = Optional(String), block_comment_markers = Optional(List(String)), grammar = Optional(Grammar), is_hidden = Boolean, is_template = Boolean, block_words = Optional(line_edits.BlockWords) }
 
 
 local function split_words(text)
@@ -63,7 +63,7 @@ local function find_by_file_name(languages, file_name)
 	-- The longest known extension: "d.ts" before "ts".
 	local stem, extension = file_name:match("^([^.]*)%.(.*)$")
 	while stem and extension do
-		local lowercase_extension = text_operations.fold(extension)
+		local lowercase_extension = text_operations.lowercase_ascii(extension)
 		for _, language in ipairs(languages) do if contains(language.file_extensions, lowercase_extension) then return language, stem end end
 		local next_part, shorter_extension = extension:match("^([^.]*)%.(.*)$")
 		stem, extension = next_part and stem .. "." .. next_part, shorter_extension
@@ -95,7 +95,7 @@ end
 function M.find_language_by_name(languages, name)
 	--: is(languages, List(Language)); is(name, String)
 	--: returns(Optional(Language))
-	name = text_operations.fold(name)
+	name = text_operations.lowercase_ascii(name)
 	for _, language in ipairs(languages) do if language.name == name then return language end end
 	for _, language in ipairs(languages) do if contains(language.aliases, name) then return language end end
 	return nil

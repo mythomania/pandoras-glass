@@ -55,7 +55,7 @@ local pixel_images = require("draw.pixel_image")
 local placed = require("pages.layout_boxes")
 local properties = require("pages.properties")
 local results = require("results")
-local segment = require("unicode.segment")
+local segment = require("unicode.segmentation")
 local styles = require("pages.styles")
 local syntax = require("documents.syntax")
 local tree = require("pages.dom_tree")
@@ -773,8 +773,8 @@ function Viewing:select_word(point)
 	--: is(point, Point)
 	--: returns()
 	local text = text_of(self, point.text)
-	local cps, offsets = utf8.decode(text)
-	local ends, from = segment.word_breaks(cps), 0
+	local cps, offsets = utf8.decode_lossy(text)
+	local ends, from = segment.find_word_boundaries(cps), 0
 	for i in ipairs(cps) do
 		local after = offsets[i + 1] or #text
 		if ends[i] then
@@ -978,8 +978,8 @@ function Viewing:beside(point, how)
 	local count = #lay(self).boxed.texts
 	local text = text_of(self, point.text)
 	if how == "before" or how == "after" then
-		local cps, offsets = utf8.decode(text)
-		local ends, at = segment.grapheme_breaks(cps), 0
+		local cps, offsets = utf8.decode_lossy(text)
+		local ends, at = segment.find_grapheme_cluster_boundaries(cps), 0
 		for i in ipairs(cps) do
 			local after = offsets[i + 1] or #text
 			if ends[i] then

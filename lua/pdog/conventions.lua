@@ -63,7 +63,7 @@ return {
 		["lua/pages/from_whatwg.lua"] = true,
 		["lua/input/from_xkbcommon.lua"] = true,
 		["lua/unicode/from_ucd/ucd.lua"] = true,
-		["lua/unicode/from_ucd/unicode.lua"] = true,
+		["lua/unicode/from_ucd/property_tables.lua"] = true,
 		["lua/net/from_specifications/generate_module.lua"] = true,
 		["lua/watching_from_annotations/write_wrappers.lua"] = true,
 		["lua/web/codecs_from_annotations/write_codecs.lua"] = true,

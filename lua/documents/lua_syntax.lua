@@ -24,7 +24,7 @@ function M.create_reader(event_loop, parser)
 		local root_node = { node_type = "file", grammar_name = "Chunk", start_byte = 0, end_byte = #text, name = nil, has_error = parse_error ~= nil, child_nodes = {} }
 		--: is(root_node, Node)
 		local syntax_errors = {}
-		--: is(syntax_errors, List(syntax.SyntaxError))
+		--: is(syntax_errors, List(syntax.MarkupSyntaxError))
 		if parse_error then syntax_errors[1] = { start_byte = parse_error.from - 1, end_byte = parse_error.to, message = parse_error.message } end
 		local function add_node(node, sibling_nodes)
 			--: is(node, ParsedNode); is(sibling_nodes, List(Node))

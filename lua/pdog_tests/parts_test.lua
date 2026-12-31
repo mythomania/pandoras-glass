@@ -65,7 +65,7 @@ end
 
 local function list_of(source)
 	local ids = {}
-	for i = 1, source.count() do ids[i] = source.key_at(i) end
+	for i = 1, source.count_items() do ids[i] = source.find_key_at(i) end
 	table.sort(ids)
 	return table.concat(ids, " ")
 end
@@ -273,7 +273,7 @@ function T.a_program_with_a_page_reaches_only_the_page()
 		for _, thing in ipairs({ more.diary, more.other, more.sword }) do eq(program.find_object(thing.id), nil) end
 		eq(list_of(program.find_objects({})), ids(page, more.face, more.blade))
 		eq(list_of(program.find_objects({ object_type = "page", with_parts = true, links = { shows = { more.girl.id, more.sword.id } } })), page.id)
-		eq(program.find_objects({ conditions = text_has("secret"), with_parts = true }).count(), 0)
+		eq(program.find_objects({ conditions = text_has("secret"), with_parts = true }).count_items(), 0)
 		-- Of an entry only its title.
 		local mark = assert(program.find_object(more.blade.id))
 		local entry = mark.links("shows")[1]
@@ -311,10 +311,10 @@ function T.a_list_of_the_past_finds_parts_that_are_moved_meanwhile()
 				store.change({ "x" }, function() page.set("title", "Page") end)
 				tick = 20
 				local list = store.at(then_).find_objects({ object_type = "page", with_parts = true, conditions = text_has("red") })
-				list.count()
+				list.count_items()
 				for _ = 1, moment do keeper.work(0.01) end
 				store.change({ "x" }, function() line.set_link("of", other) end)
-				list.count()
+				list.count_items()
 				tick = 0.1
 				finish(keeper)
 				eq(list_of(list), page.id, "after " .. moment .. " pieces")
@@ -478,7 +478,7 @@ function T.random_parts_are_found_as_by_looking_at_all()
 				lists[#lists + 1] = { list = store.find_objects(asked), query = asked, look_of = now }
 			end
 			local one = lists[random_of(#lists)]
-			one.list.count()
+			one.list.count_items()
 			if random_of(3) == 1 then
 				finish(keeper)
 				for i, shown in ipairs(lists) do

@@ -13,7 +13,7 @@ local M = {}
 -- is_translucent: false if the list covers the whole surface. Otherwise, the rectangles are cleared first.
 function M.redraw_rectangles(surface, list, changed_rectangles, scale, glyphs, is_translucent)
 	--: is(surface, raster.Surface); is(list, display_lists.DisplayList); is(changed_rectangles, List(regions.PixelBounds)); is(scale, Number)
-	--: is(glyphs, glyph_images.M); is(is_translucent, Boolean)
+	--: is(glyphs, glyph_images.GlyphImages); is(is_translucent, Boolean)
 	--: returns()
 	for _, bounds in ipairs(changed_rectangles) do
 		local x0, y0, x1, y1 = bounds[1], bounds[2], bounds[3], bounds[4]

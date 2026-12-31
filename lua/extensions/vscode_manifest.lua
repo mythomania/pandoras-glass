@@ -103,7 +103,7 @@ function M.read(text, translations)
 		local full = type(found) == "string" and found or type(message) == "string" and message or value
 		local line = full:gsub("%c+", " "):match("^%s*(.-)%s*$") or ""
 		if line == "" then return nil end
-		local short = texts.first_characters(line, LONGEST)
+		local short = texts.first_code_points(line, LONGEST)
 		return short == line and line or short .. "…"
 	end
 	local function ids(value)

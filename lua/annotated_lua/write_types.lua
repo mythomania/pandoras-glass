@@ -496,7 +496,7 @@ for _, path in ipairs(order) do
 			changed = changed + 1
 			if writes then
 				local disk = outside.programs().files
-				local good, why = source_edits.put(disk, outside.sha256, assert(disk.path_from_native_path(path)), hashes[path], result.text)
+				local good, why = source_edits.write_if_unchanged(disk, outside.sha256, assert(disk.path_from_native_path(path)), hashes[path], result.text)
 				if not good then
 					failures = failures + 1
 					outside.print_error(path .. ": " .. why)

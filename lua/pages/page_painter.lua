@@ -74,10 +74,10 @@ local function polygon(points)
 	--: is(points, List(Number))
 	--: returns(shapes.Shape)
 	local contour = {}
-	--: is(contour, harfbuzz.Contour)
+	--: is(contour, harfbuzz.GlyphContour)
 	for i = 1, #points, 2 do
 		local point = { points[i] or 0, points[i + 1] or 0, 1 }
-		--: is(point, harfbuzz.Point)
+		--: is(point, harfbuzz.OutlinePoint)
 		contour[#contour + 1] = point
 	end
 	return { path = { contour } }
@@ -282,11 +282,11 @@ local function crossings(bit, top, bottom)
 	local out, run = {}, bit.drawn.glyph_runs[1]
 	--: is(out, List(Stretch))
 	if not run then return out end
-	local scale, x = bit.size / run.face.units, bit.x
+	local scale, x = bit.size / run.face.units_per_em, bit.x
 	for _, glyph in ipairs(run.glyphs) do
-		local box = layouts.glyph_ink(run.face, glyph.gid)
+		local box = layouts.get_glyph_ink_box(run.face, glyph.glyph_id)
 		if box.y0 * scale < -top and box.y1 * scale > -bottom then
-			for _, contour in ipairs(run.face.font:outline(glyph.gid) or {}) do
+			for _, contour in ipairs(run.face.harfbuzz_font:get_outline(glyph.glyph_id) or {}) do
 				local x0, x1, before = math.huge, -math.huge, contour[#contour]
 				for _, point in ipairs(contour) do
 					if before then
@@ -303,7 +303,7 @@ local function crossings(bit, top, bottom)
 				if x0 < x1 then out[#out + 1] = { x + x0, x + x1 } end
 			end
 		end
-		x = x + glyph.adv
+		x = x + glyph.advance
 	end
 	table.sort(out, function(a, b)
 		--: is(a, Stretch); is(b, Stretch)
@@ -362,7 +362,7 @@ local function colored(bit, tints)
 		while k <= bit.last and para.start + (para.offs[k] or 0) < one.from do k = k + 1 end
 		local first = k
 		while k <= bit.last and para.start + (para.offs[k] or 0) < one.to do k = k + 1 end
-		if k > first then out[#out + 1] = { first_code_point_index = first - bit.first, last_code_point_index = k - 1 - bit.first, color = one.color } end
+		if k > first then out[#out + 1] = { first_code_point_offset = first - bit.first, last_code_point_offset = k - 1 - bit.first, color = one.color } end
 	end
 	return out
 end

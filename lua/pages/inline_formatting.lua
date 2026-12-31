@@ -12,10 +12,10 @@ local casing = require("pages.text_transform")
 local faces = require("text.fonts")
 local fonts = require("pages.fonts")
 local layouts = require("text.layout")
-local linebreak = require("unicode.linebreak")
+local linebreak = require("unicode.line_breaking")
 local properties = require("pages.properties")
-local scripts = require("unicode.script")
-local segment = require("unicode.segment")
+local scripts = require("unicode.scripts")
+local segment = require("unicode.segmentation")
 local tree = require("pages.dom_tree")
 local utf8 = require("unicode.utf8")
 local values = require("pages.css_values")
@@ -47,12 +47,12 @@ local EPS = 1 / 64
 --: InlineBox = { id = Number, style = Style, element = Optional(Element), outer = Optional(InlineBox), is_start = Boolean, is_end = Boolean, font = fonts.Font, size = Number }
 -- What code points have in common. box: the innermost element around them, nil if it's only the root. meets: the style of the innermost element that is around them and what is before them.
 --: Span = { style = Style, box = Optional(InlineBox), atom = Optional(Atom), element = Optional(Element), font = fonts.Font, size = Number, meets = Style, is_mark = Boolean, is_opaque = Boolean, language = Optional(String) }
---: Shaped = { glyphs = List(layouts.Glyph), unsafe = Map(Number, Boolean), width = Number }
+--: Shaped = { glyphs = List(layouts.PositionedGlyph), unsafe = Map(Number, Boolean), width = Number }
 -- Code points of one span, level, script and face.
---: Item = { first = Number, last = Number, span = Span, face = Optional(faces.Face), level = Number, script = Optional(String), glyphs = List(layouts.Glyph) }
+--: Item = { first = Number, last = Number, span = Span, face = Optional(faces.Face), level = Number, script = Optional(String), glyphs = List(layouts.PositionedGlyph) }
 -- offs: the byte of each code point, and the one after the last. opens, closes: the elements that begin right before a code point and end right after it, the outer ones first. start: where its
 -- text begins in all of it.
---: Para = { cps = List(Number), offs = List(Number), text = String, spans = List(Span), items = List(Item), item_at = List(Item), adv = Map(Number, Number), unsafe = Map(Number, Boolean), brk = List(Number), gb = List(Boolean), levels = bidi.Para, opens = Map(Number, List(InlineBox)), closes = Map(Number, List(InlineBox)), start = Number, is_ended = Boolean }
+--: Para = { cps = List(Number), offs = List(Number), text = String, spans = List(Span), items = List(Item), item_at = List(Item), adv = Map(Number, Number), unsafe = Map(Number, Boolean), brk = List(Number), gb = List(Boolean), levels = bidi.BidiParagraph, opens = Map(Number, List(InlineBox)), closes = Map(Number, List(InlineBox)), start = Number, is_ended = Boolean }
 
 -- x: of its left edge. y: of its baseline. first, last: its code points. from, to: its bytes in the whole text.
 --: TextBit = { x = Number, y = Number, w = Number, style = Style, element = Optional(Element), font = fonts.Font, size = Number, drawn = layouts.DrawableLine, rtl = Boolean, para = Para, first = Number, last = Number, from = Number, to = Number }
@@ -69,7 +69,7 @@ local EPS = 1 / 64
 
 local TAB, NEWLINE, SPACE, NBSP, SHY, ZWSP, OBJECT = 0x09, 0x0A, 0x20, 0xA0, 0xAD, 0x200B, 0xFFFC
 local LRI, RLI, FSI, PDI, LRM = 0x2066, 0x2067, 0x2068, 0x2069, 0x200E
-local ALLOWED = linebreak.ALLOWED
+local ALLOWED = linebreak.BREAK_OPPORTUNITY
 
 local function is_mark(cp) return cp >= LRI and cp <= PDI end
 
@@ -159,10 +159,10 @@ function M.read(pieces, root, options)
 		--: returns()
 		local text = {}
 		--: is(text, List(String))
-		for i, cp in ipairs(cps) do text[i] = utf8.char(cp) end
+		for i, cp in ipairs(cps) do text[i] = utf8.encode_code_point(cp) end
 		local own = table.concat(text)
-		local _, offs = utf8.decode(own)
-		local none = bidi.paragraph({}, "ltr")
+		local _, offs = utf8.decode_lossy(own)
+		local none = bidi.resolve_paragraph({}, "ltr")
 		paras[#paras + 1] = { cps = cps, offs = offs, text = own, spans = spans, items = {}, item_at = {}, adv = {}, unsafe = {}, brk = {}, gb = {}, levels = none, opens = opens, closes = closes, start = start, is_ended = is_ended }
 		start = start + #own + (is_ended and 1 or 0)
 		cps, spans, opens, closes = {}, {}, {}, {}
@@ -195,7 +195,7 @@ function M.read(pieces, root, options)
 			is_opaque = piece.is_opaque
 			local span = span_of(style, piece.element, nil, false)
 			is_opaque = false
-			for _, cp in ipairs((utf8.decode(text))) do
+			for _, cp in ipairs((utf8.decode_lossy(text))) do
 				if cp == 0x0D then cp = NEWLINE end
 				if cp == NEWLINE and keeps_lines then
 					-- Spaces before the end of a line go, too.
@@ -291,37 +291,37 @@ function M.read(pieces, root, options)
 		for i, cp in ipairs(own) do
 			local span = para.spans[i]
 			-- Where every letter may begin a line, it does so like an ideograph.
-			plain[i] = span and span.style.word_break == "break-all" and segment.wordlike(cp) and 0x4E00 or cp
+			plain[i] = span and span.style.word_break == "break-all" and segment.is_letter_or_number(cp) and 0x4E00 or cp
 		end
-		para.gb = segment.grapheme_breaks(own)
-		local breaks = linebreak.breaks(plain)
+		para.gb = segment.find_grapheme_cluster_boundaries(own)
+		local breaks = linebreak.find_line_breaks(plain)
 		for i in ipairs(own) do
 			local before, after = para.spans[i], para.spans[i + 1]
-			local allowed = breaks[i] or linebreak.NONE
+			local allowed = breaks[i] or linebreak.PROHIBITED_BREAK
 			local one, other = plain[i] or 0, plain[i + 1] or 0
-			if one > SPACE and one < 0x7F and other > SPACE and other < 0x7F then allowed = ascii_break(plain[i - 1] or 0, one, other) and ALLOWED or linebreak.NONE end
+			if one > SPACE and one < 0x7F and other > SPACE and other < 0x7F then allowed = ascii_break(plain[i - 1] or 0, one, other) and ALLOWED or linebreak.PROHIBITED_BREAK end
 			if before and after then
 				local common = before.style
 				if before ~= after then common = after.meets end
-				if not wraps(common) then allowed = linebreak.NONE end
-				if own[i] == SHY and before.style.hyphens == "none" then allowed = linebreak.NONE end
+				if not wraps(common) then allowed = linebreak.PROHIBITED_BREAK end
+				if own[i] == SHY and before.style.hyphens == "none" then allowed = linebreak.PROHIBITED_BREAK end
 			end
 			breaks[i] = allowed
 		end
 		para.brk = breaks
 		local base = root.isolates ~= "plaintext" and (root.is_rtl and "rtl" or "ltr") or nil
-		para.levels = bidi.paragraph(own, base)
+		para.levels = bidi.resolve_paragraph(own, base)
 		-- Pieces of one span, level, script and face.
-		for _, level in ipairs(bidi.get_level_runs(para.levels, #own)) do
-			for _, run in ipairs(scripts.split_into_runs(own, level.first, level.last)) do
-				local from = run.first
-				while from <= run.last do
+		for _, level in ipairs(bidi.list_level_runs(para.levels, #own)) do
+			for _, run in ipairs(scripts.split_into_script_runs(own, level.first_code_point_index, level.last_code_point_index)) do
+				local from = run.first_code_point_index
+				while from <= run.last_code_point_index do
 					local span, to = para.spans[from], from
 					if not span then break end
-					while to < run.last and is_alike(span, para.spans[to + 1]) do to = to + 1 end
+					while to < run.last_code_point_index and is_alike(span, para.spans[to + 1]) do to = to + 1 end
 					if span.atom or span.is_mark then
 						for k = from, to do
-							local item = { first = k, last = k, span = span, face = nil, level = level.level, script = nil, glyphs = {} }
+							local item = { first = k, last = k, span = span, face = nil, level = level.embedding_level, script = nil, glyphs = {} }
 							--: is(item, Item)
 							para.items[#para.items + 1], para.item_at[k] = item, item
 						end
@@ -330,11 +330,11 @@ function M.read(pieces, root, options)
 						--: is(letters, List(Number)); is(resolved, Map(Number, String)); is(ends, List(Boolean))
 						for k = from, to do
 							letters[#letters + 1] = own[k] or SPACE
-							resolved[#letters] = run.script
+							resolved[#letters] = run.script_tag
 							ends[#letters] = para.gb[k] or false
 						end
 						for _, stretch in ipairs(span.font.list:itemize(letters, resolved, ends, span.language)) do
-							local item = { first = from + stretch.first_code_point_index - 1, last = from + stretch.last_code_point_index - 1, span = span, face = stretch.face, level = level.level, script = run.script, glyphs = {} }
+							local item = { first = from + stretch.first_code_point_index - 1, last = from + stretch.last_code_point_index - 1, span = span, face = stretch.face, level = level.embedding_level, script = run.script_tag, glyphs = {} }
 							--: is(item, Item)
 							para.items[#para.items + 1] = item
 							for k = item.first, item.last do para.item_at[k] = item end
@@ -367,10 +367,10 @@ function M.read(pieces, root, options)
 			local final = para.items[last] or first
 			local shaped = shape_item(para, first, first.first, final.last, first.level % 2 == 1)
 			for _, glyph in ipairs(shaped.glyphs) do
-				local cp = first.first + glyph.cp
-				para.adv[cp] = (para.adv[cp] or 0) + glyph.adv
+				local cp = first.first + glyph.cluster_offset
+				para.adv[cp] = (para.adv[cp] or 0) + glyph.advance
 				local item = para.item_at[cp]
-				if item then item.glyphs[#item.glyphs + 1] = { gid = glyph.gid, cp = cp - item.first, adv = glyph.adv, shift = glyph.shift } end
+				if item then item.glyphs[#item.glyphs + 1] = { glyph_id = glyph.glyph_id, cluster_offset = cp - item.first, advance = glyph.advance, drawing_offset = glyph.drawing_offset } end
 			end
 			for cp in pairs(shaped.unsafe) do para.unsafe[cp] = true end
 			at = last + 1
@@ -428,12 +428,12 @@ function M.read(pieces, root, options)
 		--: returns(Shaped)
 		local made = hyphens[span]
 		if not made then
-			local cp = span.font.primary.font:glyph(0x2010) and 0x2010 or 0x2D
-			local text, face, glyphs, width = utf8.char(cp), span.font.primary, {}, 0
-			--: is(glyphs, List(layouts.Glyph))
-			face.font:shape(text, 0, #text, false, "Latn", nil, function(gid, _, advance)
-				glyphs[#glyphs + 1] = { gid = gid, cp = 0, adv = advance * span.size / face.units, shift = nil }
-				width = width + advance * span.size / face.units
+			local cp = span.font.primary.harfbuzz_font:find_glyph(0x2010) and 0x2010 or 0x2D
+			local text, face, glyphs, width = utf8.encode_code_point(cp), span.font.primary, {}, 0
+			--: is(glyphs, List(layouts.PositionedGlyph))
+			face.harfbuzz_font:shape(text, 0, #text, false, "Latn", nil, function(gid, _, advance)
+				glyphs[#glyphs + 1] = { glyph_id = gid, cluster_offset = 0, advance = advance * span.size / face.units_per_em, drawing_offset = nil }
+				width = width + advance * span.size / face.units_per_em
 			end)
 			made = { glyphs = glyphs, unsafe = {}, width = width }
 			--: is(made, Shaped)
@@ -502,23 +502,23 @@ function M.read(pieces, root, options)
 		return n
 	end
 
-	--: Placed = { item = Item, first = Number, last = Number, rtl = Boolean, x = Number, x0 = Number, w = Number, x1 = Number, glyphs = List(layouts.Glyph) }
+	--: Placed = { item = Item, first = Number, last = Number, rtl = Boolean, x = Number, x0 = Number, w = Number, x1 = Number, glyphs = List(layouts.PositionedGlyph) }
 
 	-- The glyphs of a part of an item, without what is dropped.
 	local function glyphs_of(para, item, first, last, rtl, stretch, dropped, s, e)
 		--: is(s, Number); is(e, Number); is(para, Para); is(item, Item); is(first, Number); is(last, Number); is(rtl, Boolean); is(stretch, Number); is(dropped, Function({ Number }, { Boolean }))
-		--: returns(List(layouts.Glyph), Number)
+		--: returns(List(layouts.PositionedGlyph), Number)
 		local all, base = item.glyphs, item.first
 		if rtl ~= (item.level % 2 == 1) or (first > item.first or first == s) and para.unsafe[first] or (last < item.last or last == e) and para.unsafe[last + 1] then
 			all, base = shape_item(para, item, first, last, rtl).glyphs, first
 		end
 		local out, w = {}, 0
-		--: is(out, List(layouts.Glyph))
+		--: is(out, List(layouts.PositionedGlyph))
 		for _, glyph in ipairs(all) do
-			local cp = base + glyph.cp
+			local cp = base + glyph.cluster_offset
 			if cp >= first and cp <= last and not dropped(cp) then
-				local wide = glyph.adv + ((para.cps[cp] == SPACE or para.cps[cp] == NBSP) and stretch or 0)
-				out[#out + 1] = { gid = glyph.gid, cp = cp - first, adv = wide, shift = glyph.shift }
+				local wide = glyph.advance + ((para.cps[cp] == SPACE or para.cps[cp] == NBSP) and stretch or 0)
+				out[#out + 1] = { glyph_id = glyph.glyph_id, cluster_offset = cp - first, advance = wide, drawing_offset = glyph.drawing_offset }
 				w = w + wide
 			end
 		end
@@ -540,22 +540,22 @@ function M.read(pieces, root, options)
 			--: returns(Boolean)
 			return (i < head or i > tail) and para.cps[i] == SPACE
 		end
-		local rtl_base = para.levels.level % 2 == 1
+		local rtl_base = para.levels.paragraph_level % 2 == 1
 		-- Before a line end that somebody wrote, spaces that are kept only stand out as far as they don't fit (CSS Text 3, 4.1.3).
 		local is_end = is_last and tail > hang
 
 		local row = {}
 		--: is(row, List({ item = Item, first = Number, last = Number, rtl = Boolean }))
 		do
-			for _, level in ipairs(e >= s and bidi.get_visual_runs(para.levels, s, e) or {}) do
-				local rtl = level.level % 2 == 1
+			for _, level in ipairs(e >= s and bidi.list_visual_runs_of_line(para.levels, s, e) or {}) do
+				local rtl = level.embedding_level % 2 == 1
 				local parts = {}
 				--: is(parts, List({ item = Item, first = Number, last = Number }))
-				local at = level.first
-				while at <= level.last do
+				local at = level.first_code_point_index
+				while at <= level.last_code_point_index do
 					local item = para.item_at[at]
 					if not item then break end
-					local last = min(level.last, item.last)
+					local last = min(level.last_code_point_index, item.last)
 					-- Tabs stand by themselves, as their width comes from where they are.
 					if para.cps[at] == TAB then last = at else for k = at + 1, last do if para.cps[k] == TAB then last = k - 1 break end end end
 					if rtl then table.insert(parts, 1, { item = item, first = at, last = last }) else parts[#parts + 1] = { item = item, first = at, last = last } end
@@ -614,13 +614,13 @@ function M.read(pieces, root, options)
 					local x0 = x
 					x = x + edge_of(lefts[index], true)
 					local glyphs, w = {}, 0
-					--: is(glyphs, List(layouts.Glyph))
+					--: is(glyphs, List(layouts.PositionedGlyph))
 					if item.span.atom then w = advance(para, first, x, room)
 					elseif para.cps[first] == TAB then w = dropped(first) and 0 or advance(para, first, x + indent, room)
 					elseif item.face then glyphs, w = glyphs_of(para, item, first, last, rtl, stretch, dropped, s, e) end
 					if (last > hang and first <= hang or first > hang) and not is_end then
 						-- What only stands out.
-						for _, glyph in ipairs(glyphs) do if first + glyph.cp > hang then hung = hung + glyph.adv end end
+						for _, glyph in ipairs(glyphs) do if first + glyph.cluster_offset > hang then hung = hung + glyph.advance end end
 						if para.cps[first] == TAB then hung = hung + w end
 					end
 					local own_x = x
@@ -628,9 +628,9 @@ function M.read(pieces, root, options)
 					if last == e and (para.cps[last] == SHY or para.cps[tail] == SHY and tail >= first) and not is_last and item.face then
 						local more = hyphen(item.span)
 						local joined = {}
-						--: is(joined, List(layouts.Glyph))
+						--: is(joined, List(layouts.PositionedGlyph))
 						for _, glyph in ipairs(glyphs) do joined[#joined + 1] = glyph end
-						for _, glyph in ipairs(more.glyphs) do table.insert(joined, rtl and 1 or #joined + 1, { gid = glyph.gid, cp = (para.cps[last] == SHY and last or tail) - first, adv = glyph.adv, shift = nil }) end
+						for _, glyph in ipairs(more.glyphs) do table.insert(joined, rtl and 1 or #joined + 1, { glyph_id = glyph.glyph_id, cluster_offset = (para.cps[last] == SHY and last or tail) - first, advance = glyph.advance, drawing_offset = nil }) end
 						glyphs, w, x = joined, w + more.width, x + more.width
 					end
 					x = x + edge_of(rights[index], false)
@@ -765,16 +765,16 @@ function M.read(pieces, root, options)
 				end
 				-- A font that stands in for another needs its own room, if nobody has said how high a line is.
 				if face ~= span.font.primary and not span.style.line_px and not span.style.line_factor then
-					local scale = span.size / face.units
+					local scale = span.size / face.units_per_em
 					local up, down, gap = floor(face.ascender * scale + 0.5), floor(-face.descender * scale + 0.5), floor(face.line_gap * scale + 0.5)
 					local lead = floor(gap / 2)
 					reach_to(around, up + lead - shift, down + gap - lead + shift)
 				end
-				local run = { face = face, glyphs = one.glyphs, rtl = one.rtl, x = 0, first_code_point_index = 0, last_code_point_index = one.last - one.first, base = 0 }
+				local run = { face = face, glyphs = one.glyphs, is_right_to_left = one.rtl, x = 0, first_code_point_offset = 0, last_code_point_offset = one.last - one.first, cluster_base_offset = 0 }
 				--: is(run, layouts.GlyphRun)
 				local text_last = one.last
 				while text_last > one.first and dropped(text_last) do text_last = text_last - 1 end
-				local bit = { x = left + one.x, y = shift, w = one.w, style = span.style, element = span.element, font = span.font, size = span.size, drawn = { glyph_runs = { run }, ascent = 0, ink = nil, cps = para.cps, first_code_point_index = one.first, fonts = span.font.list, language = span.language }, rtl = one.rtl, para = para, first = one.first,
+				local bit = { x = left + one.x, y = shift, w = one.w, style = span.style, element = span.element, font = span.font, size = span.size, drawn = { glyph_runs = { run }, ascent = 0, ink_box = nil, code_points = para.cps, first_code_point_index = one.first, fonts = span.font.list, language = span.language }, rtl = one.rtl, para = para, first = one.first,
 					last = text_last, from = para.start + (para.offs[one.first] or 0), to = para.start + (para.offs[text_last + 1] or #para.text) }
 				--: is(bit, TextBit)
 				texts[#texts + 1] = bit
@@ -982,18 +982,18 @@ function shape_item(para, item, first, last, rtl)
 	--: returns(Shaped)
 	local span, face = item.span, item.face
 	local glyphs, unsafe, width = {}, {}, 0
-	--: is(glyphs, List(layouts.Glyph)); is(unsafe, Map(Number, Boolean))
+	--: is(glyphs, List(layouts.PositionedGlyph)); is(unsafe, Map(Number, Boolean))
 	if not face then return { glyphs = glyphs, unsafe = unsafe, width = 0 } end
 	local style, offs = span.style, para.offs
-	local scale = span.size / face.units
+	local scale = span.size / face.units_per_em
 	local function shape(a, b, into)
-		--: is(a, Number); is(b, Number); is(into, List(layouts.Glyph))
+		--: is(a, Number); is(b, Number); is(into, List(layouts.PositionedGlyph))
 		--: returns()
 		local from = offs[a] or 0
 		local q = rtl and b or a
-		face.font:shape(para.text, from, (offs[b + 1] or #para.text) - from, rtl, item.script, span.language, function(gid, cluster, advance, dx, dy, is_unsafe)
+		face.harfbuzz_font:shape(para.text, from, (offs[b + 1] or #para.text) - from, rtl, item.script, span.language, function(gid, cluster, advance, dx, dy, is_unsafe)
 			if rtl then while q > a and (offs[q] or 0) > cluster do q = q - 1 end else while q < b and (offs[q + 1] or huge) <= cluster do q = q + 1 end end
-			into[#into + 1] = { gid = gid, cp = q - first, adv = advance * scale, shift = (dx ~= 0 or dy ~= 0) and { x = dx * scale, y = -dy * scale } or nil }
+			into[#into + 1] = { glyph_id = gid, cluster_offset = q - first, advance = advance * scale, drawing_offset = (dx ~= 0 or dy ~= 0) and { x = dx * scale, y = -dy * scale } or nil }
 			if is_unsafe then unsafe[q] = true end
 		end)
 	end
@@ -1006,9 +1006,9 @@ function shape_item(para, item, first, last, rtl)
 			--: is(from, Number); is(to, Number)
 			--: returns()
 			local own, has = {}, {}
-			--: is(own, List(layouts.Glyph)); is(has, Set(Number))
+			--: is(own, List(layouts.PositionedGlyph)); is(has, Set(Number))
 			shape(from, to, own)
-			for _, glyph in ipairs(own) do has[first + glyph.cp] = true end
+			for _, glyph in ipairs(own) do has[first + glyph.cluster_offset] = true end
 			local at = from
 			for k = from, to - 1 do
 				if para.gb[k] and not has[k + 1] then
@@ -1026,16 +1026,16 @@ function shape_item(para, item, first, last, rtl)
 		-- After each letter; and more after each space.
 		for i, glyph in ipairs(glyphs) do
 			local after = glyphs[i + 1]
-			if not after or after.cp ~= glyph.cp then
-				local cp = para.cps[first + glyph.cp]
+			if not after or after.cluster_offset ~= glyph.cluster_offset then
+				local cp = para.cps[first + glyph.cluster_offset]
 				local more = letter_px
 				if cp == ZWSP or cp == SHY then more = 0 end
 				if cp == SPACE or cp == NBSP then more = more + style.word_px end
-				glyphs[i] = { gid = glyph.gid, cp = glyph.cp, adv = glyph.adv + more, shift = glyph.shift }
+				glyphs[i] = { glyph_id = glyph.glyph_id, cluster_offset = glyph.cluster_offset, advance = glyph.advance + more, drawing_offset = glyph.drawing_offset }
 			end
 		end
 	end
-	for _, glyph in ipairs(glyphs) do width = width + glyph.adv end
+	for _, glyph in ipairs(glyphs) do width = width + glyph.advance end
 	return { glyphs = glyphs, unsafe = unsafe, width = width }
 end
 
@@ -1057,8 +1057,8 @@ local function letters(bit)
 	--: is(starts, List({ cp = Number, x0 = Number, x1 = Number }))
 	for _, glyph in ipairs(run and run.glyphs or {}) do
 		local last = starts[#starts]
-		if last and last.cp == glyph.cp then last.x1 = x + glyph.adv else starts[#starts + 1] = { cp = glyph.cp, x0 = x, x1 = x + glyph.adv } end
-		x = x + glyph.adv
+		if last and last.cp == glyph.cluster_offset then last.x1 = x + glyph.advance else starts[#starts + 1] = { cp = glyph.cluster_offset, x0 = x, x1 = x + glyph.advance } end
+		x = x + glyph.advance
 	end
 	for i, one in ipairs(starts) do
 		local after = starts[bit.rtl and i - 1 or i + 1]

@@ -11,10 +11,10 @@ return function(around, tools, field, type_name)
 	--: is(around, way.ViewerContext); is(tools, results.EventLoop); is(field, fields.Field); is(type_name, String)
 	local known = field.help
 	if known then return known end
-	local help = field_help.new({ edited_text = field.edited_text, event_loop = tools, name = around.resource.name, show_message = around.show_message, on_help_changed = function() field:touched() end, review_multi_file_changes = nil, visit = function(spots, title) jumps.visit(field, around, spots, title) end, get_help_settings = function()
+	local help = field_help.new({ edited_text = field.edited_text, event_loop = tools, document_name = around.resource.name, show_message = around.show_message, on_help_changed = function() field:record_change() end, review_multi_file_changes = nil, visit_locations = function(spots, title) jumps.visit(field, around, spots, title) end, get_help_settings = function()
 		local own = around.get_theme(type_name, around.resource).help
-		return { problems = own.problems, completion = own.completion, explanations = own.explanations }
+		return { should_mark_problems = own.problems, should_suggest_while_typing = own.completion, should_explain_on_hover = own.explanations }
 	end })
-	field:help_with(help)
+	field:set_help(help)
 	return help
 end

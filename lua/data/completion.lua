@@ -174,7 +174,7 @@ function M.new(o)
 			local function look(source, wants_name, behind)
 				--: is(source, String); is(wants_name, Boolean); is(behind, String)
 				--: returns(Boolean)
-				local new = pieces.replaced(doc.content, from, to, source)
+				local new = pieces.replace_text_range(doc.content, from, to, source)
 				local now = spoken.read(new, { doc = doc, from = from, to = to, by = #source - (to - from) }, pause)
 				local known = known_at(now, from, own_rules, function(one)
 					-- Files with a name in each line can have one without a value, too; whoever chooses it wants to go on with that.
@@ -237,7 +237,7 @@ function M.new(o)
 				local new, by = doc.content, 0
 				for i = #edits, 1, -1 do
 					local one = edits[i]
-					if one then new, by = pieces.replaced(new, one.start_byte, one.end_byte, one.new_text), by + #one.new_text - (one.end_byte - one.start_byte) end
+					if one then new, by = pieces.replace_text_range(new, one.start_byte, one.end_byte, one.new_text), by + #one.new_text - (one.end_byte - one.start_byte) end
 				end
 				local read = spoken.read(new, { doc = doc, from = first.start_byte, to = last.end_byte, by = by }, pause)
 				return results.success(text_of(name, format, new_content or pieces.get_text(new), read))

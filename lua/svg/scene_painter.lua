@@ -15,7 +15,7 @@ local stroke = require("svg.stroke")
 
 local M = {}
 
---: local Affine = harfbuzz.Affine
+--: local Affine = harfbuzz.AffineTransform
 --: local BoundingBox = bounding_box_indexes.BoundingBox
 --: local Clip = svg_scene.ClipPath
 --: local Gradient = svg_scene.SvgGradient

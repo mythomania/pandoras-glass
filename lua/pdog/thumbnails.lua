@@ -69,7 +69,7 @@ return function(o)
 				thing.list(reach, o.types, folder.address, function(all)
 					local names = {} --: is(names, List(String))
 					for _, each in ipairs(all or {}) do if not thing.is_hidden(each) then names[#names + 1] = each.name end end
-					table.sort(names, function(a, b) return texts.fold(a) < texts.fold(b) end)
+					table.sort(names, function(a, b) return texts.lowercase_ascii(a) < texts.lowercase_ascii(b) end)
 					local seen = {} --: is(seen, List(String))
 					for i, name in ipairs(names) do if i <= NAMES then seen[#seen + 1] = name end end
 					told({ picture = nil, text = table.concat(seen, "\n"), way = "folder", count = #names })

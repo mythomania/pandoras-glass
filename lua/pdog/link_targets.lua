@@ -19,8 +19,8 @@ function M.is_web(address)
 	--: is(address, String)
 	--: returns(Boolean)
 	local scheme = address:match("^(%a[%w+.-]*):")
-	scheme = scheme and texts.fold(scheme)
-	return scheme == "http" or scheme == "https" or scheme == "mailto" or texts.starts(address, "//")
+	scheme = scheme and texts.lowercase_ascii(scheme)
+	return scheme == "http" or scheme == "https" or scheme == "mailto" or texts.starts_with(address, "//")
 end
 
 M.OWN = "pdog:"
@@ -52,8 +52,8 @@ local OFFER = "?load="
 function M.loaded(address)
 	--: is(address, String)
 	--: returns(Optional(String))
-	if texts.starts(address, "//") then return "https:" .. address end
-	return M.is_web(address) and not texts.starts(texts.fold(address), "mailto:") and address or nil
+	if texts.starts_with(address, "//") then return "https:" .. address end
+	return M.is_web(address) and not texts.starts_with(texts.lowercase_ascii(address), "mailto:") and address or nil
 end
 function M.offer(address)
 	--: is(address, String)
@@ -63,7 +63,7 @@ end
 function M.image_address_from_load_link(to)
 	--: is(to, String)
 	--: returns(Optional(String))
-	return texts.starts(to, OFFER) and to:match("^%?load=(.*)$") or nil
+	return texts.starts_with(to, OFFER) and to:match("^%?load=(.*)$") or nil
 end
 
 local AGAIN = "?again="
@@ -71,13 +71,13 @@ function M.failure(address, why)
 	--: is(address, String); is(why, String)
 	--: returns(Offer)
 	local host = address:match("^[^/]*//([^/?#]*)") or address
-	local first = texts.first_characters(why, 1)
-	return { label = "Can't load the image from " .. host .. ". " .. texts.capital(first) .. (texts.strip_prefix(why, first) or "") .. (texts.last_characters(why, 1) == "." and "" or ".") .. " Try again", target_url = AGAIN .. address }
+	local first = texts.first_code_points(why, 1)
+	return { label = "Can't load the image from " .. host .. ". " .. texts.uppercase_ascii(first) .. (texts.strip_prefix(why, first) or "") .. (texts.last_code_points(why, 1) == "." and "" or ".") .. " Try again", target_url = AGAIN .. address }
 end
 function M.image_address_from_retry_link(to)
 	--: is(to, String)
 	--: returns(Optional(String))
-	return texts.starts(to, AGAIN) and to:match("^%?again=(.*)$") or nil
+	return texts.starts_with(to, AGAIN) and to:match("^%?again=(.*)$") or nil
 end
 
 function M.names(address)
@@ -85,16 +85,16 @@ function M.names(address)
 	--: returns(Optional(List(String)), Boolean)
 	-- Org writes "file:" before a path.
 	local after = texts.strip_prefix(address, "file:")
-	if after and not texts.starts(after, "//") then address = after end
+	if after and not texts.starts_with(after, "//") then address = after end
 	local path, out = address:match("^[^?#]*") or "", {} --: is(out, List(String))
-	if path == "" or address:find("^%a[%w+.-]*:") or texts.starts(address, "//") then return nil, false end
+	if path == "" or address:find("^%a[%w+.-]*:") or texts.starts_with(address, "//") then return nil, false end
 	for one in path:gmatch("[^/]+") do
 		local name = percent.decode(one)
 		-- A name with "/" in it would lead elsewhere than it says.
 		if name:find("[/%z]") then return nil, false end
 		if name ~= "." then out[#out + 1] = name end
 	end
-	return out, texts.starts(path, "/")
+	return out, texts.starts_with(path, "/")
 end
 
 function M.path(from, address)

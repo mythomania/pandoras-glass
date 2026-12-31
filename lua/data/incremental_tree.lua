@@ -831,7 +831,7 @@ function M.language(whole, o)
 	local function read(content, before, pause)
 		--: is(content, pieces.PieceTree); is(before, Optional(language.Before)); is(pause, language.Pause)
 		--: returns(Doc)
-		if pieces.length(content) < LEAST then return whole.read(content, before, pause) end
+		if content.byte_count < LEAST then return whole.read(content, before, pause) end
 		local text = pieces.get_text(content)
 		local was = before and made_of(before.doc)
 		local top = was and before and changed(was, text, before, false) or nil

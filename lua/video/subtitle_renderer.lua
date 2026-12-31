@@ -5,10 +5,10 @@ local text_layout = require("text.layout")
 
 local M = {}
 
---: extends(text_layout.Layout, display_list.RecordableTextLayout)
+--: extends(text_layout.TextLayout, display_list.RecordableTextLayout)
 -- The rectangle of the video frame, or its visible part, in logical pixels. `get_text_style` returns the style for a font size.
 --: SubtitleRenderOptions = { x = Number, y = Number, width = Number, height = Number, get_text_style = Function({ Number }, { text_layout.TextStyle }) }
---: SubtitleBlock = { text_layout = text_layout.Layout, line = video_reader.DecodedSubtitleLine }
+--: SubtitleBlock = { text_layout = text_layout.TextLayout, line = video_reader.DecodedSubtitleLine }
 
 -- The font size is this fraction of the height, within limits. A line takes at most MAX_WIDTH_FRACTION of the width.
 local FONT_SIZE_FRACTION, MIN_FONT_SIZE, MAX_FONT_SIZE, MAX_WIDTH_FRACTION = 1 / 20, 13, 44, 0.9
@@ -30,7 +30,7 @@ function M.draw_subtitles(display_list_builder, subtitle_lines, options)
 		local row_blocks = blocks_by_row[floor((subtitle_line.numpad_alignment - 1) / 3) + 1]
 		if subtitle_line.text ~= "" and row_blocks then
 			local text_style, column = options.get_text_style(font_size), (subtitle_line.numpad_alignment - 1) % 3
-			local line_layout = text_layout.new(subtitle_line.text, { fonts = text_style.fonts, size = text_style.size, align = column == 0 and "left" or column == 1 and "center" or "right" })
+			local line_layout = text_layout.create_layout(subtitle_line.text, { fonts = text_style.fonts, size = text_style.size, alignment = column == 0 and "left" or column == 1 and "center" or "right" })
 			line_layout:set_width(options.width * MAX_WIDTH_FRACTION)
 			row_blocks[#row_blocks + 1] = { text_layout = line_layout, line = subtitle_line }
 		end
