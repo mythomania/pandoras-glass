@@ -7,7 +7,7 @@ local support = ...
 local samples = require("pdog_tests.document_samples")(support)
 
 local function our_reader(world)
-	return documents.create_combined_reader(world.tools, { require("documents.markdown").reader(world.tools), require("documents.html").reader(world.tools) })
+	return documents.create_combined_reader(world.tools, { require("documents.markdown").reader(world.tools), require("documents.html").create_reader(world.tools) })
 end
 local function original(world, name) return { content = samples.FORMATS[name](world).content, format = formats[name] } end
 local function read(world, reader, what) return world.value(function(told) return reader.read_document(what, told) end) end
@@ -19,7 +19,7 @@ end
 
 local WRITERS = {
 	markdown = function(world) return { writer = require("documents.markdown").writer(world.tools), format = formats.markdown } end,
-	html = function(world) return { writer = require("documents.html").writer(world.tools), format = formats.html, loses = "p. 3" } end,
+	html = function(world) return { writer = require("documents.html").create_writer(world.tools), format = formats.html, loses = "p. 3" } end,
 }
 return neighbors.each(support, WRITERS, { a_new_document_says_the_same = function(world, own, eq)
 	local before = read(world, our_reader(world), original(world, "markdown")).value

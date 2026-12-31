@@ -75,7 +75,7 @@ As somebody wrote <span class="citation" data-cites="doe99">(Doe 1999, p. 3)</sp
 <p   class='odd'>Last words &amp; more.</p>
 ]]
 M.FORMATS.html = function(world)
-	return { reader = require("documents.html").reader(world.tools), format = "HTML", is_text = true, has_suggestions = true, content = '<!DOCTYPE html>\n<html><head><title>Made up</title><script>if (a < b) {}</script></head><body>\n' .. HTML_BODY .. "</body></html>\n" }
+	return { reader = require("documents.html").create_reader(world.tools), format = "HTML", is_text = true, has_suggestions = true, content = '<!DOCTYPE html>\n<html><head><title>Made up</title><script>if (a < b) {}</script></head><body>\n' .. HTML_BODY .. "</body></html>\n" }
 end
 
 M.FORMATS.epub = function(world)

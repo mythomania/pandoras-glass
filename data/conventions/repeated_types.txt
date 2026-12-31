@@ -138,7 +138,6 @@ lua/documents/document_diff.lua: Changed Removed Added Difference Step Counts
 lua/documents/document_converter.lua: Target Order
 lua/documents/document.lua: Document
 lua/documents/docx.lua: Style Level Field Open Paragraph Range
-lua/documents/html.lua: Flow
 lua/documents/text_merge.lua: Conflict
 lua/documents/libreoffice.lua: Options
 lua/documents/lua_syntax.lua: Mistake Token Parser
@@ -152,7 +151,6 @@ lua/documents/searchable_text.lua: Sheet Options Texts Read
 lua/documents/short_markdown.lua: Run Part
 lua/documents/source_mapped_document.lua: TextPlace
 lua/documents/syntax.lua: What Node Problem
-lua/documents/source_mapped_xml.lua: Text Element Node
 lua/documents/tesseract.lua: Options
 lua/documents/tree_sitter.lua: Language Options
 lua/documents/temporary_files.lua: Work
@@ -675,7 +673,7 @@ lua/pages/html_tokens.lua: Within Kind
 lua/pages/html_tree.lua: Language Format
 lua/pages/webdriver_page.lua: Options Fail
 lua/pages/inline_formatting.lua: Size Atom AtomPiece Piece Options Span Shaped Item Para Line Laid Prepared Rect Placed Reach Late Part Stretch
-lua/pages/page_layout.lua: Options Container Leaf Margin Flow Layer Waiting Open
+lua/pages/page_layout.lua: Options Container Leaf Margin Layer Waiting Open
 lua/pages/media.lua: Setting Answer
 lua/pages/unsupported_features.lua: Item Wanted Options
 lua/pages/page.lua: Link Choice Field Answer Form Feed Page Web

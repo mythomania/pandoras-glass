@@ -555,7 +555,7 @@ end
 
 function M.language()
 	--: returns(source.DocumentSyntax)
-	local in_html, reading_of = html.language(function() return nil, nil end), markdown.language(PARTS)
+	local in_html, reading_of = html.create_syntax(function() return nil, nil end), markdown.language(PARTS)
 	local function write(text, place, kind)
 		--: is(text, String); is(place, source.TextPlace); is(kind, String)
 		--: returns(Optional(String), Optional(String))

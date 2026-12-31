@@ -63,7 +63,7 @@ local function blocks_of(text)
 	--: is(text, String)
 	--: returns(List(documents.DocumentBlock))
 	local reading = source.create_parsed_document()
-	html.collect(reading, 1, text, false)
+	html.add_page(reading, 1, text, false)
 	return reading.blocks
 end
 local function written(blocks)

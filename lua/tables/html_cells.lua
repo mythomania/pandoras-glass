@@ -24,14 +24,14 @@ local BLOCKS = set("address article aside blockquote caption dd div dl dt figure
 local PARTS = set("thead tbody tfoot")
 
 local function is_seen(element)
-	--: is(element, tags.Element)
+	--: is(element, tags.SourceElement)
 	--: returns(Boolean)
 	local style = element.attributes.style
 	return not UNSEEN[element.name] and element.attributes.hidden == nil and not (style and style:lower():find("display%s*:%s*none"))
 end
 
 local function text_of(source, element, is_left_out)
-	--: is(source, String); is(element, tags.Element); is(is_left_out, Function({ tags.Element }, { Boolean }))
+	--: is(source, String); is(element, tags.SourceElement); is(is_left_out, Function({ tags.SourceElement }, { Boolean }))
 	--: returns(String)
 	local out = {} --: is(out, List(String))
 	local function add(one)
@@ -40,10 +40,10 @@ local function text_of(source, element, is_left_out)
 		out[#out + 1] = one:gsub("[ \t\r\n\f]+", " ")
 	end
 	local function walk(own)
-		--: is(own, tags.Element)
+		--: is(own, tags.SourceElement)
 		--: returns()
-		for _, node in ipairs(own.nodes) do
-			if node.discriminator == "text" then tags.decoded(source, node.start_byte, node.end_byte, true, add)
+		for _, node in ipairs(own.child_nodes) do
+			if node.discriminator == "text" then tags.decode_text_segments(source, node.start_byte, node.end_byte, true, add)
 			elseif node.name == "br" then out[#out + 1] = "\n"
 			elseif is_seen(node) and not is_left_out(node) then
 				local is_block = BLOCKS[node.name]
@@ -92,7 +92,7 @@ local function date_of(said, shown)
 end
 
 local function span_of(cell, name)
-	--: is(cell, tags.Element); is(name, String)
+	--: is(cell, tags.SourceElement); is(name, String)
 	--: returns(Number)
 	local count = tonumber(((cell.attributes[name] or ""):match("^%s*(%d+)"))) or 1
 	return math.max(1, math.min(WIDEST, count))
@@ -102,9 +102,9 @@ function M.read(text)
 	--: is(text, String)
 	--: returns(Optional(Cells))
 	if #text > MOST_BYTES or not json.is_utf8(text) then return nil end
-	local top = tags.read(text, true, false)
+	local top = tags.parse(text, true, false)
 	if not top then return nil end
-	local own, count = nil, 0 --: is(own, Optional(tags.Element))
+	local own, count = nil, 0 --: is(own, Optional(tags.SourceElement))
 	local outside = text_of(text, top, function(element)
 		if element.name ~= "table" then return false end
 		own, count = element, count + 1
@@ -117,11 +117,11 @@ function M.read(text)
 	local are_texts = {} --: is(are_texts, Set(String))
 	for name, rules in text:gmatch("%.([%w_-]+)%s*(%b{})") do if rules:find("mso%-number%-format:%s*[\"']?\\@") then are_texts[name] = true end end
 
-	local lines = {} --: is(lines, List(tags.Element))
+	local lines = {} --: is(lines, List(tags.SourceElement))
 	local function gather(element)
-		--: is(element, tags.Element)
+		--: is(element, tags.SourceElement)
 		--: returns()
-		for _, one in ipairs(tags.children(element, nil)) do
+		for _, one in ipairs(tags.list_child_elements(element, nil)) do
 			if one.name == "tr" then if is_seen(one) then lines[#lines + 1] = one end elseif PARTS[one.name] then gather(one) end
 		end
 	end
@@ -138,7 +138,7 @@ function M.read(text)
 				row[at], taken[at], at = tables.NOTHING, (taken[at] or 0) - 1, at + 1
 			end
 		end
-		for _, cell in ipairs(tags.children(line, nil)) do
+		for _, cell in ipairs(tags.list_child_elements(line, nil)) do
 			if cell.name == "td" or cell.name == "th" then
 				pass()
 				local shown, attributes = text_of(text, cell, function() return false end), cell.attributes

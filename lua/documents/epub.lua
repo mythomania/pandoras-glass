@@ -17,7 +17,7 @@ local M = {}
 
 M.FORMAT = { name = "EPUB", file_extension = "epub" } --: is(M.FORMAT, documents.DocumentFormat)
 
-local child, children = tags.child, tags.children
+local child, children = tags.find_child_element, tags.list_child_elements
 
 -- Where an address leads to, seen from a file in the archive.
 local function path_from(path, address)
@@ -34,8 +34,8 @@ end
 
 local function top_of(text)
 	--: is(text, String)
-	--: returns(Optional(tags.Element))
-	local tree = tags.read(text, false, false)
+	--: returns(Optional(tags.SourceElement))
+	local tree = tags.parse(text, false, false)
 	return tree and children(tree, nil)[1]
 end
 
@@ -59,12 +59,12 @@ function M.reader(tools)
 					reading.title = title
 					for _, name in ipairs(author_names) do reading.author_names[#reading.author_names + 1] = name end
 					for number, text in ipairs(texts) do
-						local why = html.collect(reading, number, text, true)
+						local why = html.add_page(reading, number, text, true)
 						if why then return nil, (paths[number] or "") .. ": " .. why end
 					end
 					return reading, nil
 				end
-				local language, none = html.language(read), {}
+				local language, none = html.create_syntax(read), {}
 				--: is(none, List(results.DataLoss))
 				local reading, why = language.parse(parts)
 				if not reading then return told(results.failed(why or "")) end
@@ -103,7 +103,7 @@ function M.reader(tools)
 				local top = top_of(container.value)
 				local roots = top and child(top, "rootfiles")
 				local root = roots and child(roots, "rootfile")
-				local package_path = root and tags.attribute(root, "full-path")
+				local package_path = root and tags.find_attribute_by_local_name(root, "full-path")
 				if not package_path then return told(results.failed("it isn't an EPUB")) end
 				steps.set_current_operation(archive.read(package_path, function(package)
 					if package.discriminator ~= "done" then return told(package) end
@@ -111,17 +111,17 @@ function M.reader(tools)
 					local manifest, spine, about = all and child(all, "manifest"), all and child(all, "spine"), all and child(all, "metadata")
 					if not manifest or not spine then return told(results.failed("it isn't an EPUB")) end
 					for _, one in ipairs(about and children(about, nil) or {}) do
-						local said = tags.plain(package.value, one, false):match("^%s*(.-)%s*$") or ""
+						local said = tags.get_text_content(package.value, one, false):match("^%s*(.-)%s*$") or ""
 						if one.name == "title" and not title and said ~= "" then title = said end
 						if one.name == "creator" and said ~= "" then author_names[#author_names + 1] = said end
 					end
 					local hrefs = {}
 					--: is(hrefs, Map(String, String))
 					for _, one in ipairs(children(manifest, "item")) do
-						if (tags.attribute(one, "media-type") or "") == "application/xhtml+xml" and not (" " .. (tags.attribute(one, "properties") or "") .. " "):find(" nav ", 1, true) then hrefs[tags.attribute(one, "id") or ""] = tags.attribute(one, "href") end
+						if (tags.find_attribute_by_local_name(one, "media-type") or "") == "application/xhtml+xml" and not (" " .. (tags.find_attribute_by_local_name(one, "properties") or "") .. " "):find(" nav ", 1, true) then hrefs[tags.find_attribute_by_local_name(one, "id") or ""] = tags.find_attribute_by_local_name(one, "href") end
 					end
 					for _, one in ipairs(children(spine, "itemref")) do
-						local href = hrefs[tags.attribute(one, "idref") or ""]
+						local href = hrefs[tags.find_attribute_by_local_name(one, "idref") or ""]
 						if href then paths[#paths + 1] = path_from(package_path, href) end
 					end
 					if #paths == 0 then return told(results.failed("it has no text chapters")) end

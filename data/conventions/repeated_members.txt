@@ -706,7 +706,6 @@ lua/documents/docx.lua -: part element order text
 lua/documents/docx.lua Open: list id level at
 lua/documents/docx.lua Paragraph: block list level is_quote
 lua/documents/docx.lua Range: part from to how properties
-lua/documents/html.lua Flow: own is_code
 lua/documents/html.lua -: name blocks
 lua/documents/text_merge.lua Conflict: was theirs
 lua/documents/libreoffice.lua Options: tools program work reader
@@ -749,7 +748,7 @@ lua/documents/searchable_text.lua Read: format content
 lua/documents/short_markdown.lua Run: text text_style
 lua/documents/short_markdown.lua Part: block_type depth sign runs
 lua/documents/source_mapped_document.lua SourceSegment: start_byte end_byte part_index source_start_byte source_end_byte is_exact
-lua/documents/source_mapped_document.lua MarkPlace: part_index source_start_byte source_end_byte
+lua/documents/source_mapped_document.lua MarkPlace: part_index source_start_byte inner_start_byte inner_end_byte source_end_byte
 lua/documents/source_mapped_document.lua TextPlace: source_segments part_index syntax_context line_prefix
 lua/documents/source_mapped_document.lua BlockPlace: part_index source_start_byte source_end_byte line_prefix
 lua/documents/source_mapped_document.lua SourceEdit: part_index source_start_byte source_end_byte text syntax_context
@@ -763,8 +762,8 @@ lua/documents/syntax.lua Node: node_type called from_byte to_byte name is_wrong 
 lua/documents/syntax.lua Problem: from_byte to_byte message
 lua/documents/syntax.lua Syntax: tree problems
 lua/documents/syntax.lua SyntaxReader: read
-lua/documents/source_mapped_xml.lua Text: discriminator start_byte end_byte
-lua/documents/source_mapped_xml.lua Element: discriminator name prefix attributes nodes start_byte inner_from inner_to end_byte is_single
+lua/documents/source_mapped_xml.lua SourceText: discriminator start_byte end_byte
+lua/documents/source_mapped_xml.lua SourceElement: discriminator name prefix attributes start_byte inner_start_byte inner_end_byte end_byte
 lua/documents/tesseract.lua Options: tools program place languages
 lua/documents/tree_sitter.lua Language: name called kinds
 lua/documents/tree_sitter.lua Options: tools program place language

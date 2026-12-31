@@ -20,7 +20,7 @@ local M = {}
 --: local Block = documents.DocumentBlock
 --: local TextBlock = documents.TextBlock
 --: local Mark = documents.InlineMark
---: local Element = tags.Element
+--: local Element = tags.SourceElement
 --: local Reading = source.ParsedDocument
 --: local Edit = source.SourceEdit
 
@@ -55,19 +55,19 @@ local SAYS = { emphasized = "i iCs", strong = "b bCs", struck = "strike dstrike"
 --: is(SAYS, Map(String, String))
 
 local NONE = {} --: is(NONE, schema.Fields)
-local child, children = tags.child, tags.children
+local child, children = tags.find_child_element, tags.list_child_elements
 local function value_of(element, name)
 	--: is(element, Optional(Element)); is(name, String)
 	--: returns(Optional(String))
 	local own = element and child(element, name)
-	return own and tags.attribute(own, "val")
+	return own and tags.find_attribute_by_local_name(own, "val")
 end
 local function is_on(element, name)
 	--: is(element, Optional(Element)); is(name, String)
 	--: returns(Boolean)
 	local own = element and child(element, name)
 	if not own then return false end
-	local value = tags.attribute(own, "val")
+	local value = tags.find_attribute_by_local_name(own, "val")
 	return value ~= "0" and value ~= "false" and value ~= "none" and value ~= "off"
 end
 
@@ -87,7 +87,7 @@ local function looks_of(properties, looks)
 	local raised = value_of(properties, "vertAlign")
 	if raised == "superscript" then looks.raised = true elseif raised == "subscript" then looks.lowered = true end
 	local fonts = properties and child(properties, "rFonts")
-	if fonts and FONTS[tags.attribute(fonts, "ascii") or ""] then looks.code = true end
+	if fonts and FONTS[tags.find_attribute_by_local_name(fonts, "ascii") or ""] then looks.code = true end
 end
 
 local function read(parts)
@@ -97,7 +97,7 @@ local function read(parts)
 	local trees = {}
 	--: is(trees, List(Element))
 	for number, text in ipairs(parts) do
-		local tree, why = tags.read(text, false, false)
+		local tree, why = tags.parse(text, false, false)
 		if not tree then return nil, why end
 		trees[number] = children(tree, nil)[1] or tree
 	end
@@ -112,7 +112,7 @@ local function read(parts)
 	local usual = nil
 	--: is(usual, Optional(String))
 	for _, one in ipairs(children(part(STYLES), "style")) do
-		local id, paragraph = tags.attribute(one, "styleId") or "", child(one, "pPr")
+		local id, paragraph = tags.find_attribute_by_local_name(one, "styleId") or "", child(one, "pPr")
 		local numbers = paragraph and child(paragraph, "numPr")
 		local looks = {}
 		--: is(looks, Set(String))
@@ -120,7 +120,7 @@ local function read(parts)
 		local name, level = value_of(one, "name") or id, value_of(paragraph, "outlineLvl")
 		styles[id] = { name = name, based_on = value_of(one, "basedOn"), level = tonumber(name:lower():match("^heading (%d)$") or "") or level and (tonumber(level) or 9) < 9 and (tonumber(level) or 0) + 1 or nil,
 			list = value_of(numbers, "numId"), list_level = tonumber(value_of(numbers, "ilvl") or "") or 0, looks = looks }
-		if tags.attribute(one, "default") and tags.attribute(one, "type") == "paragraph" then usual = id end
+		if tags.find_attribute_by_local_name(one, "default") and tags.find_attribute_by_local_name(one, "type") == "paragraph" then usual = id end
 	end
 	-- What a style has by itself or from those that it's based on.
 	local function from_styles(id, get)
@@ -136,7 +136,7 @@ local function read(parts)
 		end
 		return nil
 	end
-	for _, one in ipairs(children(part(LINKS), nil)) do links[tags.attribute(one, "Id") or ""] = tags.attribute(one, "Target") end
+	for _, one in ipairs(children(part(LINKS), nil)) do links[tags.find_attribute_by_local_name(one, "Id") or ""] = tags.find_attribute_by_local_name(one, "Target") end
 	do
 		local abstract = {}
 		--: is(abstract, Map(String, Map(String, Level)))
@@ -144,33 +144,33 @@ local function read(parts)
 			local levels = {}
 			--: is(levels, Map(String, Level))
 			for _, level in ipairs(children(one, "lvl")) do
-				levels[tags.attribute(level, "ilvl") or "0"] = { is_numbered = (value_of(level, "numFmt") or "decimal") ~= "bullet" and value_of(level, "numFmt") ~= "none", first = tonumber(value_of(level, "start") or "") or 1 }
+				levels[tags.find_attribute_by_local_name(level, "ilvl") or "0"] = { is_numbered = (value_of(level, "numFmt") or "decimal") ~= "bullet" and value_of(level, "numFmt") ~= "none", first = tonumber(value_of(level, "start") or "") or 1 }
 			end
-			abstract[tags.attribute(one, "abstractNumId") or ""] = levels
+			abstract[tags.find_attribute_by_local_name(one, "abstractNumId") or ""] = levels
 		end
 		for _, one in ipairs(children(part(NUMBERING), "num")) do
 			local levels = {}
 			--: is(levels, Map(String, Level))
 			for level, own in pairs(abstract[value_of(one, "abstractNumId") or ""] or {}) do levels[level] = own end
 			for _, other in ipairs(children(one, "lvlOverride")) do
-				local level = tags.attribute(other, "ilvl") or "0"
+				local level = tags.find_attribute_by_local_name(other, "ilvl") or "0"
 				local start, own = tonumber(value_of(other, "startOverride") or ""), levels[level]
 				if start then levels[level] = { is_numbered = not own or own.is_numbered, first = start } end
 			end
-			bullets[tags.attribute(one, "numId") or ""] = levels
+			bullets[tags.find_attribute_by_local_name(one, "numId") or ""] = levels
 		end
 	end
 	for _, one in ipairs(children(part(ABOUT), nil)) do
-		local said = tags.plain(parts[ABOUT] or "", one, false)
+		local said = tags.get_text_content(parts[ABOUT] or "", one, false)
 		if one.name == "title" and said ~= "" then reading.title = said end
 		if one.name == "creator" then for name in said:gmatch("[^;]+") do reading.author_names[#reading.author_names + 1] = name:match("^%s*(.-)%s*$") end end
 	end
 	local notes, comments = {}, {}
 	--: is(notes, Map(String, { part = Number, element = Element })); is(comments, Map(String, Element))
 	for number, name in pairs({ [NOTES] = "footnote", [ENDNOTES] = "endnote" }) do
-		for _, one in ipairs(children(part(number), name)) do notes[name .. (tags.attribute(one, "id") or "")] = { part = number, element = one } end
+		for _, one in ipairs(children(part(number), name)) do notes[name .. (tags.find_attribute_by_local_name(one, "id") or "")] = { part = number, element = one } end
 	end
-	for _, one in ipairs(children(part(COMMENTS), "comment")) do comments[tags.attribute(one, "id") or ""] = one end
+	for _, one in ipairs(children(part(COMMENTS), "comment")) do comments[tags.find_attribute_by_local_name(one, "id") or ""] = one end
 
 	local blocks_in = nil
 	--: is(blocks_in, Optional(Function({ Number, Element, List(Block) }, {})))
@@ -235,7 +235,7 @@ local function read(parts)
 				if field.is_result and not field.code:find("^%s*HYPERLINK") then return "field" end
 			end
 			local its = child(run, "rPr")
-			return ("%s:%d:%d"):format(how, its and its.start_byte or run.inner_from, its and its.end_byte or run.inner_from)
+			return ("%s:%d:%d"):format(how, its and its.start_byte or run.inner_start_byte, its and its.end_byte or run.inner_start_byte)
 		end
 
 		local content = nil
@@ -272,18 +272,18 @@ local function read(parts)
 					local is_hidden = false
 					for _, field in ipairs(fields) do is_hidden = is_hidden or not field.is_result end
 					if not is_hidden then
-						for _, node in ipairs(one.nodes) do
+						for _, node in ipairs(one.child_nodes) do
 							if node.discriminator == "text" then
-								tags.decoded(text, node.start_byte, node.end_byte, false, function(said, from, to, is_exact) own.add_text(said, from, to, is_exact, run_of(element_, one.name)) end)
+								tags.decode_text_segments(text, node.start_byte, node.end_byte, false, function(said, from, to, is_exact) own.add_text(said, from, to, is_exact, run_of(element_, one.name)) end)
 							else continue end
 						end
 					end
 				elseif one.name == "tab" or one.name == "ptab" then own.add_text("\t", one.start_byte, one.end_byte, false, run_of(element_, "element"))
 				elseif one.name == "br" or one.name == "cr" then
-					if (tags.attribute(one, "type") or "") ~= "page" then own.add_text("\n", one.start_byte, one.end_byte, false, run_of(element_, "element")) end
+					if (tags.find_attribute_by_local_name(one, "type") or "") ~= "page" then own.add_text("\n", one.start_byte, one.end_byte, false, run_of(element_, "element")) end
 				elseif one.name == "noBreakHyphen" then own.add_text("\226\128\145", one.start_byte, one.end_byte, false, run_of(element_, "element"))
 				elseif one.name == "fldChar" then
-					local kind, field = tags.attribute(one, "fldCharType"), fields[#fields]
+					local kind, field = tags.find_attribute_by_local_name(one, "fldCharType"), fields[#fields]
 					if kind == "begin" then fields[#fields + 1] = { code = "", is_result = false, from_byte = from_byte, from = element_.start_byte, inner_from = element_.end_byte }
 					elseif kind == "separate" and field then field.is_result, field.from_byte, field.inner_from = true, from_byte, element_.end_byte
 					elseif kind == "end" and field then
@@ -292,9 +292,9 @@ local function read(parts)
 					end
 				elseif one.name == "instrText" then
 					local field = fields[#fields]
-					if field then field.code = field.code .. tags.plain(text, one, false) end
+					if field then field.code = field.code .. tags.get_text_content(text, one, false) end
 				elseif one.name == "footnoteReference" or one.name == "endnoteReference" then
-					local note = notes[one.name:gsub("Reference$", "") .. (tags.attribute(one, "id") or "")]
+					local note = notes[one.name:gsub("Reference$", "") .. (tags.find_attribute_by_local_name(one, "id") or "")]
 					local go = blocks_in
 					if note and go then
 						local inner = {}
@@ -312,9 +312,9 @@ local function read(parts)
 						--: is(inner, Element)
 						--: returns()
 						for _, other in ipairs(children(inner, nil)) do
-							if other.name == "blip" or other.name == "imagedata" then address = links[tags.attribute(other, "embed") or tags.attribute(other, "id") or tags.attribute(other, "link") or ""] or address end
-							if other.name == "docPr" then said = said or tags.attribute(other, "descr") end
-							if tags.attribute(other, "hr") == "t" then is_rule = true end
+							if other.name == "blip" or other.name == "imagedata" then address = links[tags.find_attribute_by_local_name(other, "embed") or tags.find_attribute_by_local_name(other, "id") or tags.find_attribute_by_local_name(other, "link") or ""] or address end
+							if other.name == "docPr" then said = said or tags.find_attribute_by_local_name(other, "descr") end
+							if tags.find_attribute_by_local_name(other, "hr") == "t" then is_rule = true end
 							look(other)
 						end
 					end
@@ -325,7 +325,7 @@ local function read(parts)
 						own.add_text(said or "", one.start_byte, one.end_byte, false, "picture")
 						own.add_mark({ discriminator = "image", start_byte = from_byte, end_byte = own.get_byte_length(), destination = address, title = nil }, element_.start_byte, element_.end_byte, element_.end_byte, element_.end_byte)
 					end
-				elseif one.name == "sym" then own.add_mark({ discriminator = "unknown", start_byte = from_byte, end_byte = from_byte, description = "a letter of the font " .. (tags.attribute(one, "font") or "") }, one.start_byte, one.end_byte, one.end_byte, one.end_byte) end
+				elseif one.name == "sym" then own.add_mark({ discriminator = "unknown", start_byte = from_byte, end_byte = from_byte, description = "a letter of the font " .. (tags.find_attribute_by_local_name(one, "font") or "") }, one.start_byte, one.end_byte, one.end_byte, one.end_byte) end
 			end
 		end
 
@@ -338,49 +338,49 @@ local function read(parts)
 				local function mark(what)
 					--: is(what, Mark)
 					--: returns()
-					own.add_mark(what, one.start_byte, one.inner_from, one.inner_to, one.end_byte)
+					own.add_mark(what, one.start_byte, one.inner_start_byte, one.inner_end_byte, one.end_byte)
 				end
 				if one.name == "r" then run(one)
 				elseif one.name == "hyperlink" then
-					local anchor, address = tags.attribute(one, "anchor"), links[tags.attribute(one, "id") or ""] or ""
+					local anchor, address = tags.find_attribute_by_local_name(one, "anchor"), links[tags.find_attribute_by_local_name(one, "id") or ""] or ""
 					if go then go(one, {}) end
-					mark({ discriminator = "link", start_byte = from_byte, end_byte = own.get_byte_length(), destination = address .. (anchor and "#" .. anchor or ""), title = tags.attribute(one, "tooltip") })
+					mark({ discriminator = "link", start_byte = from_byte, end_byte = own.get_byte_length(), destination = address .. (anchor and "#" .. anchor or ""), title = tags.find_attribute_by_local_name(one, "tooltip") })
 				elseif one.name == "ins" or one.name == "moveTo" then
 					if go then go(one, {}) end
-					mark({ discriminator = "insertion", start_byte = from_byte, end_byte = own.get_byte_length(), author_name = tags.attribute(one, "author"), suggested_at_unix_seconds = dates.read(tags.attribute(one, "date") or "") })
+					mark({ discriminator = "insertion", start_byte = from_byte, end_byte = own.get_byte_length(), author_name = tags.find_attribute_by_local_name(one, "author"), suggested_at_unix_seconds = dates.read(tags.find_attribute_by_local_name(one, "date") or "") })
 				elseif one.name == "del" or one.name == "moveFrom" then
 					if go then go(one, {}) end
-					mark({ discriminator = "deletion", start_byte = from_byte, end_byte = own.get_byte_length(), author_name = tags.attribute(one, "author"), suggested_at_unix_seconds = dates.read(tags.attribute(one, "date") or "") })
+					mark({ discriminator = "deletion", start_byte = from_byte, end_byte = own.get_byte_length(), author_name = tags.find_attribute_by_local_name(one, "author"), suggested_at_unix_seconds = dates.read(tags.find_attribute_by_local_name(one, "date") or "") })
 				elseif one.name == "fldSimple" then
-					local field = { code = tags.attribute(one, "instr") or "", is_result = true, from_byte = from_byte, from = one.start_byte, inner_from = one.inner_from }
+					local field = { code = tags.find_attribute_by_local_name(one, "instr") or "", is_result = true, from_byte = from_byte, from = one.start_byte, inner_from = one.inner_start_byte }
 					--: is(field, Field)
 					fields[#fields + 1] = field
 					if go then go(one, {}) end
 					table.remove(fields)
-					end_field(field, one.inner_to, one.end_byte)
+					end_field(field, one.inner_end_byte, one.end_byte)
 				elseif one.name == "oMath" or one.name == "oMathPara" then
-					own.add_text(tags.plain(text, one, false), one.start_byte, one.end_byte, false, "formula")
+					own.add_text(tags.get_text_content(text, one, false), one.start_byte, one.end_byte, false, "formula")
 					mark({ discriminator = "formula", start_byte = from_byte, end_byte = own.get_byte_length(), notation = "Office", source = text:sub(one.start_byte + 1, one.end_byte), is_display = one.name == "oMathPara" })
 				elseif one.name == "commentRangeStart" then
-					local id = tags.attribute(one, "id") or ""
+					local id = tags.find_attribute_by_local_name(one, "id") or ""
 					comment_from[id], begun[id] = one, from_byte
 				elseif one.name == "commentRangeEnd" then
-					local id = tags.attribute(one, "id") or ""
+					local id = tags.find_attribute_by_local_name(one, "id") or ""
 					local comment, start = comments[id], comment_from[id]
 					if comment and start then
-						local what = { discriminator = "comment", start_byte = begun[id] or from_byte, end_byte = from_byte, author_name = tags.attribute(comment, "author"), text = tags.plain(parts[COMMENTS] or "", comment, false) }
+						local what = { discriminator = "comment", start_byte = begun[id] or from_byte, end_byte = from_byte, author_name = tags.find_attribute_by_local_name(comment, "author"), text = tags.get_text_content(parts[COMMENTS] or "", comment, false) }
 						--: is(what, Mark)
 						own.add_mark(what, start.start_byte, start.end_byte, one.start_byte, one.end_byte)
 						local places = { { part_index = COMMENTS, source_start_byte = comment.start_byte, inner_start_byte = comment.start_byte, inner_end_byte = comment.end_byte, source_end_byte = comment.end_byte } }
 						--: is(places, List(source.MarkPlace))
 						for _, other in ipairs(children(inside, "r")) do
 							local reference = child(other, "commentReference")
-							if reference and tags.attribute(reference, "id") == id then places[#places + 1] = { part_index = number, source_start_byte = other.start_byte, inner_start_byte = other.start_byte, inner_end_byte = other.end_byte, source_end_byte = other.end_byte } end
+							if reference and tags.find_attribute_by_local_name(reference, "id") == id then places[#places + 1] = { part_index = number, source_start_byte = other.start_byte, inner_start_byte = other.start_byte, inner_end_byte = other.end_byte, source_end_byte = other.end_byte } end
 						end
 						reading.dependent_places[what] = places
 					end
 				elseif one.name == "bookmarkStart" then
-					local own_name, ids = tags.attribute(one, "name"), reading.id_positions[number] or {}
+					local own_name, ids = tags.find_attribute_by_local_name(one, "name"), reading.id_positions[number] or {}
 					name = name or own_name
 					if own_name then ids[own_name] = one.start_byte end
 					reading.id_positions[number] = ids
@@ -420,7 +420,7 @@ local function read(parts)
 			for _, one in ipairs(own.marks) do if one.discriminator == "code" then continue else marks[#marks + 1] = one end end
 			block = { discriminator = "code", text = own.get_text(), marks = marks, language = nil }
 		end
-		reading.text_places[block] = own.create_text_place("text", not element.is_single and element.inner_to or nil, "")
+		reading.text_places[block] = own.create_text_place("text", not element.is_single_tag and element.inner_end_byte or nil, "")
 		local is_quote = style_name == "block text" or style_name == "quote" or style_name == "intense quote" or style_name == "quotations" or style_name == "block quotation"
 		return { block = block, list = list, level = list_level or 0, is_quote = is_quote }
 	end
@@ -508,7 +508,7 @@ local function read(parts)
 										local width = tonumber(value_of(its, "gridSpan") or "") or 1
 										local merge = its and child(its, "vMerge")
 										local above = covering[column]
-										if merge and (tags.attribute(merge, "val") or "continue") == "continue" and above then above.row_span = above.row_span + 1
+										if merge and (tags.find_attribute_by_local_name(merge, "val") or "continue") == "continue" and above then above.row_span = above.row_span + 1
 										else
 											local inner = {}
 											--: is(inner, List(Block))
@@ -541,7 +541,7 @@ local function read(parts)
 	end
 	local body = child(part(BODY), "body")
 	if not body then return nil, "it has no document body" end
-	reading.start_place = { part_index = BODY, source_start_byte = body.inner_from, source_end_byte = body.inner_from, line_prefix = "" }
+	reading.start_place = { part_index = BODY, source_start_byte = body.inner_start_byte, source_end_byte = body.inner_start_byte, line_prefix = "" }
 	local go = blocks_in
 	if go then go(BODY, body, reading.blocks) end
 	return reading, nil
@@ -553,7 +553,7 @@ local function plain(text)
 	--: is(text, String)
 	--: returns(String)
 	-- XML can't hold the others at all.
-	return tags.escaped((text:gsub("[%z\1-\8\11\12\14-\31]", "")))
+	return tags.escape_text((text:gsub("[%z\1-\8\11\12\14-\31]", "")))
 end
 -- The inside of a <w:t>, which it leaves for line breaks and tabs.
 local function in_text(text, name)
@@ -571,7 +571,7 @@ end
 local function properties_with(old, look, is_wanted)
 	--: is(old, String); is(look, String); is(is_wanted, Boolean)
 	--: returns(String)
-	local tree = old ~= "" and tags.read(old, false, false) or nil
+	local tree = old ~= "" and tags.parse(old, false, false) or nil
 	local element = tree and children(tree, nil)[1]
 	local list, gone = {}, " " .. (SAYS[look] or "") .. " "
 	--: is(list, List({ order = Number, text = String }))
@@ -665,10 +665,10 @@ end
 local function style_named(parts, name)
 	--: is(parts, List(String)); is(name, String)
 	--: returns(Optional(String))
-	local tree = tags.read(parts[STYLES] or "", false, false)
+	local tree = tags.parse(parts[STYLES] or "", false, false)
 	local top = tree and children(tree, nil)[1]
 	for _, one in ipairs(top and children(top, "style") or {}) do
-		if (value_of(one, "name") or ""):lower() == name then return tags.attribute(one, "styleId") end
+		if (value_of(one, "name") or ""):lower() == name then return tags.find_attribute_by_local_name(one, "styleId") end
 	end
 	return nil
 end
@@ -755,13 +755,13 @@ local function blocks_written(parts, blocks, properties)
 			out[#out + 1] = "</w:tbl>"
 		elseif block.discriminator == "list" then
 			-- One that the document has already, as each has its own numbers.
-			local tree, reading = tags.read(parts[NUMBERING] or "", false, false), nil
+			local tree, reading = tags.parse(parts[NUMBERING] or "", false, false), nil
 			--: is(reading, Optional(String))
 			local top = tree and children(tree, nil)[1]
 			for _, one in ipairs(top and children(top, "num") or {}) do
 				for _, other in ipairs(top and children(top, "abstractNum") or {}) do
 					local level = child(other, "lvl")
-					if tags.attribute(other, "abstractNumId") == value_of(one, "abstractNumId") and level and ((value_of(level, "numFmt") or "") == "decimal") == block.is_ordered then reading = tags.attribute(one, "numId") end
+					if tags.find_attribute_by_local_name(other, "abstractNumId") == value_of(one, "abstractNumId") and level and ((value_of(level, "numFmt") or "") == "decimal") == block.is_ordered then reading = tags.find_attribute_by_local_name(one, "numId") end
 				end
 			end
 			if not reading then return nil, "this document has no such list whose signs could be used" end
@@ -983,10 +983,10 @@ function M.reader(tools)
 						if text.discriminator ~= "done" then return told(text) end
 						parts[number] = text.value
 						if number == LINKS then
-							local tree = tags.read(text.value, false, false)
+							local tree = tags.parse(text.value, false, false)
 							local top = tree and children(tree, nil)[1]
 							for _, one in ipairs(top and children(top, nil) or {}) do
-								local kind, target = (tags.attribute(one, "Type") or ""):match("([^/]+)$"), tags.attribute(one, "Target") or ""
+								local kind, target = (tags.find_attribute_by_local_name(one, "Type") or ""):match("([^/]+)$"), tags.find_attribute_by_local_name(one, "Target") or ""
 								for which, name in pairs(KINDS) do if name == kind then paths[which] = target:find("^/") and target:sub(2) or folder .. target end end
 							end
 						end
@@ -998,10 +998,10 @@ function M.reader(tools)
 				if not archive.files[paths[LINKS] or ""] then return read_next(BODY) end
 				steps.set_current_operation(archive.read(paths[LINKS] or "", function(text)
 					if text.discriminator ~= "done" then return told(text) end
-					local tree = tags.read(text.value, false, false)
+					local tree = tags.parse(text.value, false, false)
 					local top = tree and children(tree, nil)[1]
 					for _, one in ipairs(top and children(top, nil) or {}) do
-						local kind, target = (tags.attribute(one, "Type") or ""):match("([^/]+)$"), tags.attribute(one, "Target") or ""
+						local kind, target = (tags.find_attribute_by_local_name(one, "Type") or ""):match("([^/]+)$"), tags.find_attribute_by_local_name(one, "Target") or ""
 						for which, name in pairs(KINDS) do if name == kind then paths[which] = target:find("^/") and target:sub(2) or folder .. target end end
 					end
 					read_next(BODY)
@@ -1009,10 +1009,10 @@ function M.reader(tools)
 			end
 			steps.set_current_operation(archive.read("_rels/.rels", function(text)
 				if text.discriminator ~= "done" then return told(results.failed("it isn't a Word document")) end
-				local tree = tags.read(text.value, false, false)
+				local tree = tags.parse(text.value, false, false)
 				local top = tree and children(tree, nil)[1]
 				for _, one in ipairs(top and children(top, nil) or {}) do
-					if (tags.attribute(one, "Type") or ""):find("/officeDocument$") then return whole(((tags.attribute(one, "Target") or ""):gsub("^/", ""))) end
+					if (tags.find_attribute_by_local_name(one, "Type") or ""):find("/officeDocument$") then return whole(((tags.find_attribute_by_local_name(one, "Target") or ""):gsub("^/", ""))) end
 				end
 				told(results.failed("it isn't a Word document"))
 			end))

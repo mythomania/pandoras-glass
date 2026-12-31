@@ -63,7 +63,7 @@ function M.read(given)
 				return own
 			end)
 		end
-		return tags.decode_entities(value, false)
+		return tags.decode_character_references(value, false)
 	end
 	local top = tree.element("", {}, 0, "svg")
 	local open, at, count = { top }, 1, 0 --: is(open, List(Element))

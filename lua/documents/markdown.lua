@@ -145,7 +145,7 @@ local function unescaped(text)
 		if not found then break end
 		parts[#parts + 1] = text:sub(at, found - 1)
 		local said, stop = nil, found
-		if text:sub(found, found) == "&" then said, stop = tags.entity(text, found, true) end
+		if text:sub(found, found) == "&" then said, stop = tags.decode_character_reference(text, found, true) end
 		if said then parts[#parts + 1], at = said, stop
 		elseif text:find("^\\" .. PUNCTUATION, found) then parts[#parts + 1], at = text:sub(found + 1, found + 1), found + 2
 		else parts[#parts + 1], at = text:sub(found, found), found + 1 end
@@ -491,7 +491,7 @@ function M.html(lines, number, inside)
 		return last + 1
 	end
 	local reading = source.create_parsed_document()
-	html.collect(reading, 1, (" "):rep(line.text_start_byte) .. text, false)
+	html.add_page(reading, 1, (" "):rep(line.text_start_byte) .. text, false)
 	local own = inside.reading
 	for block, at in pairs(reading.text_places) do own.text_places[block] = at end
 	for mark, at in pairs(reading.mark_places) do own.mark_places[mark] = at end
@@ -703,7 +703,7 @@ end
 function M.entity(text, at, run)
 	--: is(text, String); is(run, InlineParser)
 	--: returns(Optional(Number))
-	local said, next_at = tags.entity(text, at, true)
+	local said, next_at = tags.decode_character_reference(text, at, true)
 	if not said then return nil end
 	run.add_inline_text(said, at, next_at, false)
 	return next_at
@@ -780,8 +780,8 @@ function M.html_span(text, at, run)
 		local low = name:lower()
 		local tag = text:sub(at, next_at - 1)
 		local to = text:lower():find("</" .. low .. ">", next_at, true)
-		local top = tags.read(tag, true, false)
-		local element = top and tags.children(top, nil)[1]
+		local top = tags.parse(tag, true, false)
+		local element = top and tags.list_child_elements(top, nil)[1]
 		if low == "br" then
 			local further = text:match("^\n()", next_at) or next_at
 			run.add_inline_text("\n", at, further, false)
@@ -789,7 +789,7 @@ function M.html_span(text, at, run)
 		end
 		if low == "img" and element then
 			local reading = source.create_parsed_document()
-			html.collect(reading, 1, tag, false)
+			html.add_page(reading, 1, tag, false)
 			local block = reading.blocks[1]
 			local own = block and documents.text_block_from_block(block)
 			local mark = own and own.marks[1]
@@ -806,9 +806,9 @@ function M.html_span(text, at, run)
 			local attributes = element.attributes
 			local make = nil
 			--: is(make, Optional(MarkFactory))
-			-- html.collect knows what each means, so it's asked about one with a letter in it.
+			-- html.add_page() knows what each element means, so it parses the element with a letter in it.
 			local reading = source.create_parsed_document()
-			html.collect(reading, 1, tag .. "x</" .. low .. ">", false)
+			html.add_page(reading, 1, tag .. "x</" .. low .. ">", false)
 			local block = reading.blocks[1]
 			local own = block and documents.text_block_from_block(block)
 			local mark = own and own.marks[1]
@@ -1585,7 +1585,7 @@ end
 function M.language(parts)
 	--: is(parts, Parts)
 	--: returns(source.DocumentSyntax)
-	local in_html = html.language(function() return nil, nil end)
+	local in_html = html.create_syntax(function() return nil, nil end)
 	local function is_html(place)
 		--: is(place, source.TextPlace)
 		--: returns(Boolean)
@@ -1677,7 +1677,7 @@ function M.language(parts)
 			local written, why = write(new.replacement_text, place, "text")
 			if is_html(place) then written, why = in_html.escape_first_text(new.replacement_text, place) end
 			if not written then return nil, why end
-			return html.suggested(place, new, suggestion, written)
+			return html.create_suggestion_edits(place, new, suggestion, written)
 		end,
 		complete_edits = function(texts, edits)
 			local text, first = texts[1] or "", {}

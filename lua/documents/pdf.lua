@@ -18,10 +18,10 @@ local M = {}
 --: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability }
 
 local pdftotext = made.itself
-local children, attribute = tags.children, tags.attribute
+local children, attribute = tags.list_child_elements, tags.find_attribute_by_local_name
 
 local function number(element, name)
-	--: is(element, tags.Element); is(name, String)
+	--: is(element, tags.SourceElement); is(name, String)
 	--: returns(Number)
 	return tonumber(attribute(element, name) or "") or 0
 end
@@ -37,12 +37,12 @@ function M.reader(options)
 		return running.queued(runner, function(steps, done)
 			--: is(steps, results.OperationSequence); is(done, results.ResultCallback(results.WithDataLosses(documents.Document)))
 			running.ask(runner, steps, pdftotext.call({ pdftotext.bbox_layout(), pdftotext.enc("UTF-8"), pdftotext.raw("-"), pdftotext.raw("-") }), { has_side_effects = false, input = original.content }, done, function(output)
-				local top, why = tags.read(output, false, false)
+				local top, why = tags.parse(output, false, false)
 				if not top then return done(results.failed(why or "")) end
 				local blocks, names, title, has_text = {}, {}, nil, false
 				--: is(blocks, List(documents.DocumentBlock)); is(names, List(String)); is(title, Optional(String))
 				local function page(element)
-					--: is(element, tags.Element)
+					--: is(element, tags.SourceElement)
 					--: returns()
 					local inner = {}
 					--: is(inner, List(documents.DocumentBlock))
@@ -53,11 +53,11 @@ function M.reader(options)
 							for i, line in ipairs(children(block, "line")) do
 								if i > 1 then text[#text + 1] = " " end
 								local last = nil
-								--: is(last, Optional(tags.Element))
+								--: is(last, Optional(tags.SourceElement))
 								for _, word in ipairs(children(line, "word")) do
 									-- A note's number or a sign can be a word of its own right after another.
 									if last and number(word, "xMin") - number(last, "xMax") > (number(last, "yMax") - number(last, "yMin")) * 0.05 then text[#text + 1] = " " end
-									text[#text + 1] = tags.plain(output, word, false)
+									text[#text + 1] = tags.get_text_content(output, word, false)
 									last = word
 								end
 							end
@@ -68,12 +68,12 @@ function M.reader(options)
 					blocks[#blocks + 1] = { discriminator = "group", group_role = "page", blocks = inner }
 				end
 				local function look(element)
-					--: is(element, tags.Element)
+					--: is(element, tags.SourceElement)
 					--: returns()
 					for _, one in ipairs(children(element, nil)) do
 						if one.name == "page" then page(one)
 						elseif one.name == "title" then
-							local said = tags.plain(output, one, false)
+							local said = tags.get_text_content(output, one, false)
 							if said ~= "" then title = said end
 						elseif one.name == "meta" then if attribute(one, "name") == "Author" then names[1] = attribute(one, "content") end
 						else look(one) end

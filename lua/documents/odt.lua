@@ -16,7 +16,7 @@ local zips = require("files.formats.zip")
 local M = {}
 
 --: local Block = documents.DocumentBlock
---: local Element = tags.Element
+--: local Element = tags.SourceElement
 --: local Reading = source.ParsedDocument
 -- Of a style: what it says itself. looks: true or false for each look that it says something of; is_named: a person can choose it, instead of being made by a program for how one text looks.
 --: Style = { name = String, above = Optional(String), is_named = Boolean, looks = Map(String, Boolean), list = Optional(String), level = Optional(Number) }
@@ -38,7 +38,7 @@ local PLAIN = { ["internet link"] = true, ["visited internet link"] = true, ["fo
 local APART = { ["tracked-changes"] = true, ["sequence-decls"] = true, ["variable-decls"] = true, ["user-field-decls"] = true, forms = true, number = true, ["annotation-end"] = true, ["ruby-text"] = true, title = true, desc = true,
 	["soft-page-break"] = true, ["event-listeners"] = true, ["bookmark-end"] = true, ["reference-mark-end"] = true, ["dde-connection-decls"] = true, ["alphabetical-index-auto-mark-file"] = true } --: is(APART, Set(String))
 
-local child, children, attribute = tags.child, tags.children, tags.attribute
+local child, children, attribute = tags.find_child_element, tags.list_child_elements, tags.find_attribute_by_local_name
 
 -- 19.498: names can have other letters than XML allows, as "_20_" for a space.
 local function shown_name(name)
@@ -57,7 +57,7 @@ end
 local function root_of(text, name)
 	--: is(text, String); is(name, String)
 	--: returns(Optional(Element), Optional(String))
-	local tree, why = tags.read(text, false, false)
+	local tree, why = tags.parse(text, false, false)
 	local root = tree and child(tree, name)
 	return root, why or not root and "there is no " .. name .. " in it" or nil
 end
@@ -141,7 +141,7 @@ local function read(parts)
 	local about = parts.about and root_of(parts.about, "document-meta")
 	local author, first_author = nil, nil --: is(author, Optional(String)); is(first_author, Optional(String))
 	for _, one in ipairs(about and children(child(about, "meta") or about, nil) or {}) do
-		local said = tags.plain(parts.about or "", one, false):match("^%s*(.-)%s*$") or ""
+		local said = tags.get_text_content(parts.about or "", one, false):match("^%s*(.-)%s*$") or ""
 		if said ~= "" then
 			if one.name == "title" then reading.title = said elseif one.name == "creator" then author = said elseif one.name == "initial-creator" then first_author = said end
 		end
@@ -159,7 +159,7 @@ local function read(parts)
 		--: returns(String)
 		local lines = {} --: is(lines, List(String))
 		for _, one in ipairs(children(element, nil)) do
-			if one.name == "p" or one.name == "h" then lines[#lines + 1] = tags.plain(text, one, false) elseif one.name == "list" or one.name == "list-item" then lines[#lines + 1] = plain_of(one) end
+			if one.name == "p" or one.name == "h" then lines[#lines + 1] = tags.get_text_content(text, one, false) elseif one.name == "list" or one.name == "list-item" then lines[#lines + 1] = plain_of(one) end
 		end
 		return table.concat(lines, "\n")
 	end
@@ -167,7 +167,7 @@ local function read(parts)
 		--: is(element, Element); is(name, String)
 		--: returns(Optional(String))
 		local one = child(element, name)
-		return one and tags.plain(text, one, false) or nil
+		return one and tags.get_text_content(text, one, false) or nil
 	end
 	for _, region in ipairs(children(child(body, "tracked-changes") or body, "changed-region")) do
 		local what = children(region, nil)[1]
@@ -209,7 +209,7 @@ local function read(parts)
 			if top and formula then
 				local semantics = child(top, "semantics")
 				local shown = semantics and children(semantics, nil)[1] or top
-				own.add_text(tags.plain(formula, shown, false):gsub("%s+", " "), frame.start_byte, frame.end_byte, false, "formula")
+				own.add_text(tags.get_text_content(formula, shown, false):gsub("%s+", " "), frame.start_byte, frame.end_byte, false, "formula")
 				own.add_mark({ discriminator = "formula", start_byte = from_byte, end_byte = own.get_byte_length(), notation = "MathML", source = formula:sub(top.start_byte + 1, top.end_byte), is_display = false }, frame.start_byte, frame.end_byte, frame.end_byte, frame.end_byte)
 			elseif picture then
 				own.add_text(said_in(frame, "desc") or said_in(frame, "title") or "", frame.start_byte, frame.end_byte, false, "picture")
@@ -221,9 +221,9 @@ local function read(parts)
 		local function inside(within, looks)
 			--: is(within, Element); is(looks, Set(String))
 			--: returns()
-			for _, node in ipairs(within.nodes) do
+			for _, node in ipairs(within.child_nodes) do
 				if node.discriminator == "text" then
-					tags.decoded(text, node.start_byte, node.end_byte, false, function(said, from, to)
+					tags.decode_text_segments(text, node.start_byte, node.end_byte, false, function(said, from, to)
 						-- 6.1.2
 						local collapsed = said:gsub("[ \t\r\n]+", " ")
 						if is_after_space then collapsed = collapsed:gsub("^ ", "") end
@@ -246,7 +246,7 @@ local function read(parts)
 				local function mark(what)
 					--: is(what, documents.InlineMark)
 					--: returns()
-					own.add_mark(what, one.start_byte, one.inner_from, one.inner_to, one.end_byte)
+					own.add_mark(what, one.start_byte, one.inner_start_byte, one.inner_end_byte, one.end_byte)
 				end
 				if kind == "s" then put((" "):rep(math.min(number_of(one, "c") or 1, 1000)))
 				elseif kind == "tab" then put("\t")
@@ -443,7 +443,7 @@ local function read(parts)
 						local new = { discriminator = "code", text = own.get_text(), marks = own.marks, language = nil } --: is(new, documents.CodeBlock)
 						block, code = new, { open_block = new, gathered_text = own }
 					end
-					reading.text_places[block] = own.create_text_place("text", not one.is_single and one.inner_to or nil, "")
+					reading.text_places[block] = own.create_text_place("text", not one.is_single_tag and one.inner_end_byte or nil, "")
 					local is_empty = own.get_byte_length() == 0 and #own.marks == 0
 					if is_empty and kind.is_line then out[#out + 1] = { discriminator = "thematic break" }
 					elseif is_empty and #after > 0 then -- It only holds what comes now.
@@ -465,7 +465,7 @@ local function read(parts)
 				elseif one.name == "table" then out[#out + 1] = table_of(one)
 				elseif one.name == "frame" then
 					local own, after = source.create_text_builder(1, reading.mark_places), {} --: is(after, List(Block))
-					local holder = { discriminator = "element", name = "p", prefix = "", attributes = {}, nodes = { one }, start_byte = one.start_byte, inner_from = one.start_byte, inner_to = one.end_byte, end_byte = one.end_byte, is_single = false } --: is(holder, Element)
+					local holder = { discriminator = "element", name = "p", prefix = "", attributes = {}, child_nodes = { one }, start_byte = one.start_byte, inner_start_byte = one.start_byte, inner_end_byte = one.end_byte, end_byte = one.end_byte, is_single_tag = false } --: is(holder, Element)
 					say(own, holder, {}, after)
 					if #own.marks > 0 then
 						local block = { discriminator = "paragraph", text = own.get_text(), marks = own.marks } --: is(block, documents.ParagraphBlock)
@@ -547,7 +547,7 @@ function M.reader(tools)
 						for object in text.value:gmatch("<draw:object%s[^>]*xlink:href=\"%.?/?([^\"]+)\"") do
 							if not known[object] then
 								known[object] = true
-								wanted[#wanted + 1] = tags.decode_entities(object, false) .. "/content.xml"
+								wanted[#wanted + 1] = tags.decode_character_references(object, false) .. "/content.xml"
 							end
 						end
 					end
