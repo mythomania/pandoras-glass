@@ -366,9 +366,19 @@ function tests.repeats_as_others_understand_them()
 	-- What never comes up again ends.
 	local never = repeats.create_rule("year", 1)
 	never.months, never.days_of_month = { 2 }, { 30 }
-	local found, has_given_up = repeats.list_occurrence_clocks(never, 0, 1, 1e15)
+	local found, has_more = repeats.list_occurrence_clocks(never, 0, 1, 1e15)
 	eq(#found, 0)
-	eq(has_given_up, true)
+	eq(has_more, false)
+	-- A list has a limit and says so. A count has none.
+	local daily = repeats.create_rule("day", 1)
+	local limit = repeats.MAX_OCCURRENCES
+	found, has_more = repeats.list_occurrence_clocks(daily, 0, 0, limit * 86400)
+	eq(#found, limit)
+	eq(has_more, false)
+	found, has_more = repeats.list_occurrence_clocks(daily, 0, 0, (limit + 5) * 86400)
+	eq(#found, limit)
+	eq(has_more, true)
+	eq(repeats.count_occurrences(daily, 0, (limit + 5) * 86400), limit + 5)
 end
 
 -- What Python's zoneinfo makes of random times and of those around changes: ZONE TIME OFFSET CLOCK TIME-OF-CLOCK

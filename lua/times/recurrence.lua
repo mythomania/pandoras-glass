@@ -113,17 +113,16 @@ local function sorted_copy(numbers)
 	return sorted_numbers
 end
 
--- Returns the clock values of the occurrences with start_clock <= clock < end_clock in ascending order, at most MAX_OCCURRENCES. Also
--- returns whether it stopped because the rule seems to have no further occurrences.
--- first_clock: The first occurrence. It counts as one even if it doesn't match the rule.
-function M.list_occurrence_clocks(rule, first_clock, start_clock, end_clock)
+-- Calls visit(clock) for the occurrences with start_clock <= clock < end_clock in ascending order, until it returns false. The first
+-- occurrence is always first_clock, even if the rule doesn't match it.
+local function visit_occurrences(rule, first_clock, start_clock, end_clock, visit)
 	--: is(rule, RecurrenceRule)
 	--: is(first_clock, Number)
 	--: is(start_clock, Number)
 	--: is(end_clock, Number)
-	--: returns(List(Number), Boolean)
-	local clocks, occurrence_count, empty_period_count = {}, 0, 0
-	--: is(clocks, List(Number))
+	--: is(visit, Function({ Number }, { Boolean }))
+	--: returns()
+	local occurrence_count, empty_period_count = 0, 0
 	local unit, interval = rule.unit, math.max(1, math.floor(rule.interval))
 	local is_matching_day = create_day_filter(rule, first_clock)
 	local start_day, hour, minute, second = days.date_and_time_from_clock(first_clock)
@@ -162,18 +161,21 @@ function M.list_occurrence_clocks(rule, first_clock, start_clock, end_clock)
 		empty_period_count = #period_clocks == 0 and empty_period_count + 1 or 0
 		for _, clock in ipairs(period_clocks) do
 			local last_clock, max_occurrence_count = rule.last_clock, rule.occurrence_count
-			if last_clock and clock > last_clock or max_occurrence_count and occurrence_count >= max_occurrence_count or clock >= end_clock or #clocks >= M.MAX_OCCURRENCES then
+			if last_clock and clock > last_clock or max_occurrence_count and occurrence_count >= max_occurrence_count or clock >= end_clock then
 				is_finished = true
 				return
 			end
 			if clock > first_clock then
 				occurrence_count = occurrence_count + 1
-				if clock >= start_clock then clocks[#clocks + 1] = clock end
+				if clock >= start_clock and not visit(clock) then
+					is_finished = true
+					return
+				end
 			end
 		end
 	end
 	occurrence_count = 1
-	if first_clock >= start_clock and first_clock < end_clock then clocks[1] = first_clock end
+	if first_clock >= start_clock and first_clock < end_clock and not visit(first_clock) then return end
 
 	local function list_clocks_in_days(start_day_number, end_day_number)
 		--: is(start_day_number, Number)
@@ -253,7 +255,42 @@ function M.list_occurrence_clocks(rule, first_clock, start_clock, end_clock)
 		if period_start >= end_clock then break end
 		add_period(period_clocks)
 	end
-	return clocks, empty_period_count >= MAX_EMPTY_PERIODS
+end
+
+-- Returns the clock values of the occurrences with start_clock <= clock < end_clock in ascending order, at most MAX_OCCURRENCES, and
+-- whether there are more. The first occurrence is always first_clock, even if the rule doesn't match it.
+function M.list_occurrence_clocks(rule, first_clock, start_clock, end_clock)
+	--: is(rule, RecurrenceRule)
+	--: is(first_clock, Number)
+	--: is(start_clock, Number)
+	--: is(end_clock, Number)
+	--: returns(List(Number), Boolean)
+	local clocks, has_more = {}, false
+	--: is(clocks, List(Number))
+	visit_occurrences(rule, first_clock, start_clock, end_clock, function(clock)
+		--: is(clock, Number)
+		if #clocks >= M.MAX_OCCURRENCES then
+			has_more = true
+			return false
+		end
+		clocks[#clocks + 1] = clock
+		return true
+	end)
+	return clocks, has_more
+end
+
+-- Returns the number of occurrences before end_clock, without a limit.
+function M.count_occurrences(rule, first_clock, end_clock)
+	--: is(rule, RecurrenceRule)
+	--: is(first_clock, Number)
+	--: is(end_clock, Number)
+	--: returns(Number)
+	local count = 0
+	visit_occurrences(rule, first_clock, first_clock, end_clock, function(_)
+		count = count + 1
+		return true
+	end)
+	return count
 end
 
 return M

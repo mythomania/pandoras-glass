@@ -444,7 +444,7 @@ function M.create_with_event_lookup(options)
 		if not start then return nil end
 		if rule then
 			local times = rule.occurrence_count
-			local count = times and #repeats.list_occurrence_clocks(rule, start.clock, start.clock, clock) or 0
+			local count = times and repeats.count_occurrences(rule, start.clock, clock) or 0
 			local last = rule.last_clock
 			local new = { unit = rule.unit, interval = rule.interval, occurrence_count = times and not is_before and times - count or nil, last_clock = last, months = rule.months, weeks_of_year = rule.weeks_of_year, days_of_year = rule.days_of_year,
 				days_of_month = rule.days_of_month, weekdays = rule.weekdays, hours = rule.hours, minutes = rule.minutes, seconds = rule.seconds, set_positions = rule.set_positions, week_starts_on = rule.week_starts_on } --: is(new, repeats.RecurrenceRule)
