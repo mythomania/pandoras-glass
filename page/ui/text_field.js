@@ -13,11 +13,11 @@ export const version = (text) => text;
 /** @param {string} one */
 export const get_version_text = (one) => one;
 /**
- * Returns the text, or undefined if it is longer than `most` UTF-16 code units. The Lua module counts bytes.
+ * Returns the text, or undefined if it is longer than `most` bytes in UTF-8.
  * @param {string} one
  * @param {number} most
  */
-export const text_within = (one, most) => one.length <= most ? one : undefined;
+export const text_within = (one, most) => one.length <= most && bytes_of(one).length <= most ? one : undefined;
 /** @param {string} a @param {string} b */
 export const is_same = (a, b) => a === b;
 /** Returns the first text unchanged. The Lua module makes the two versions share memory. @param {string} one @param {string} _other */
@@ -64,7 +64,8 @@ export const sharing = (one, _other) => one;
  */
 /** @typedef {{ list_tokens_in_range: (from: number, to: number) => Token[] }} Tokens */
 
-const encoder = new TextEncoder(), decoder = new TextDecoder();
+// ignoreBOM: Keep a byte order mark at the start, because positions count it.
+const encoder = new TextEncoder(), decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 /** The text that was last encoded, and its UTF-8. @type {{ text: string, bytes: Uint8Array }} */
 let encoded = { text: "", bytes: new Uint8Array() };
 /** @param {string} text */
@@ -497,10 +498,27 @@ export class Field {
 	}
 
 	/**
-	 * Selects a range, scrolls to it and requests the focus. Unlike in a window, ignores `text`, so the range may have moved.
+	 * Selects a range, scrolls to it and requests the focus. If the range contains another text by now, selects the nearest occurrence of
+	 * `text`, or only puts the caret there if there is none.
 	 * @param {QuotedTextRange} place
 	 */
-	show_place({ from_byte, to_byte }) {
+	show_place({ from_byte, to_byte, text }) {
+		const whole = this.edited_text.text, bytes = bytes_of(whole);
+		if (to_byte > bytes.length || this.edited_text.get_text_range(from_byte, to_byte) !== text) {
+			/** Returns whether a byte offset is inside a character. @param {number} at */
+			const is_inside = (at) => ((bytes[at] ?? 0) & 0xc0) === 0x80;
+			let start = Math.min(from_byte, bytes.length);
+			while (is_inside(start)) start++;
+			const index = decoder.decode(bytes.subarray(0, start)).length;
+			const after = whole.indexOf(text, index), before = index > 0 ? whole.lastIndexOf(text, index - 1) : -1;
+			/** Converts a UTF-16 position to a byte offset. @param {number} at */
+			const byte_offset = (at) => encoder.encode(whole.slice(0, at)).length;
+			const is_before = before >= 0 && (after < 0 || from_byte - byte_offset(before) <= byte_offset(after) - from_byte);
+			const nearest = is_before ? before : after;
+			from_byte = nearest >= 0 ? byte_offset(nearest) : Math.min(from_byte, bytes.length);
+			while (is_inside(from_byte)) from_byte--;
+			to_byte = nearest >= 0 ? from_byte + encoder.encode(text).length : from_byte;
+		}
 		if (!this.select(from_byte, to_byte)) return;
 		this.sought = true;
 		this.ask();
