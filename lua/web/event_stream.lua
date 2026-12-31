@@ -52,6 +52,7 @@ end
 
 -- Cancels everything that was started for the connection.
 function Connection:on_connection_closed()
+	--: returns()
 	if self.is_closed then return end
 	self.is_closed = true
 	local connections = self.event_stream.connections
@@ -62,7 +63,10 @@ function Connection:on_connection_closed()
 	for _, stop_waiting in pairs(cancel_waiting_by_call_key) do stop_waiting() end
 end
 
-function Connection:on_data_received() self.last_received_at_ms = self.event_stream.now_ms() end
+function Connection:on_data_received()
+	--: returns()
+	self.last_received_at_ms = self.event_stream.now_ms()
+end
 --: extends(Connection, ConnectionListener)
 
 local function close_connection(self, close_code)
@@ -204,7 +208,10 @@ function EventStream:disconnect_device(device_id)
 	for _, connection in ipairs(copy_connections(self)) do if connection.device_id == device_id then close_connection(connection, GOING_AWAY_CODE) end end
 end
 
-function EventStream:stop() for _, connection in ipairs(copy_connections(self)) do close_connection(connection, GOING_AWAY_CODE) end end
+function EventStream:stop()
+	--: returns()
+	for _, connection in ipairs(copy_connections(self)) do close_connection(connection, GOING_AWAY_CODE) end
+end
 
 M.EventStream = EventStream
 

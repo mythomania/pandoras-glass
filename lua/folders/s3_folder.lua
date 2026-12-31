@@ -28,6 +28,7 @@ local times = require("services.times")
 
 return function(options)
 	--: is(options, S3FolderOptions)
+	--: returns(folders.Folder)
 	local event_loop, connection, bucket = options.event_loop, options.connection, options.bucket
 	local M = {}
 	local objects = s3_objects.new({ event_loop = event_loop, connection = connection, bucket = bucket, key_property = nil })

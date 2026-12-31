@@ -141,7 +141,9 @@ local function update_hash_words(hash_words, bytes)
 end
 
 -- Creates a SHA-256 digest of data that arrives in parts. finish() returns the hash; don't use the digest after that.
+--: Sha256Digest = { add_bytes = Function({ String }, {}), finish = Function({}, { String }) }
 function M.create_sha256_digest()
+	--: returns(Sha256Digest)
 	local hash_words, remaining_bytes, byte_count = {}, "", 0
 	--: is(hash_words, List(Number))
 	for i, hash_word in ipairs(INITIAL_HASH_WORDS) do hash_words[i] = hash_word end
@@ -164,6 +166,7 @@ function M.create_sha256_digest()
 end
 function M.sha256(bytes)
 	--: is(bytes, String)
+	--: returns(String)
 	local digest = M.create_sha256_digest()
 	digest.add_bytes(bytes)
 	return digest.finish()

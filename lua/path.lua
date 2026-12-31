@@ -24,6 +24,7 @@ end
 
 -- Joins two to four parts with "/". An absolute part discards the parts before it.
 function M.join(first_part, second_part, third_part, fourth_part)
+	--: is(first_part, String); is(second_part, String)
 	--: is(third_part, Optional(String))
 	--: is(fourth_part, Optional(String))
 	--: returns(String)
@@ -42,6 +43,8 @@ end
 
 -- Resolves "." and ".." and collapses separators. Works on the text alone, so links are not followed.
 function M.normalize(path)
+	--: is(path, String)
+	--: returns(String)
 	local root, parts = split_root_and_parts(path)
 	local normalized_parts = {}
 	for _, part in ipairs(parts) do
@@ -60,6 +63,8 @@ function M.normalize(path)
 end
 
 function M.dirname(path)
+	--: is(path, String)
+	--: returns(String)
 	local root, parts = split_root_and_parts(path)
 	if #parts <= 1 then return root ~= "" and root or "." end
 	parts[#parts] = nil

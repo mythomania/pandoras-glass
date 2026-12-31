@@ -82,6 +82,7 @@ end
 return function(source, read_included_page)
 	--: is(source, String)
 	--: is(read_included_page, Function({ String }, { Optional(String) }))
+	--: returns(text_blocks.Blocks)
 	local page_blocks = {}
 	--: is(page_blocks, text_blocks.Blocks)
 	local macro_lines_by_name, strings_by_name, registers_by_name, original_names_by_alias = {}, { R = "(R)", Tm = "(TM)", lq = "\"", rq = "\"" }, { [".g"] = 1, [".$"] = 0 }, {}

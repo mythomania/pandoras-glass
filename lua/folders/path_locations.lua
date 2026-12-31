@@ -15,7 +15,10 @@ local M = {}
 --: PathLocations = { register_file = Function({ String, files.File }, { files.File }), register_file_entry = Function({ String, folders.FileEntry }, { folders.FileEntry }), register_folder = Function({ String, folders.Folder }, { folders.Folder }), register_subfolder = Function({ String, folders.Subfolder }, { folders.Subfolder }), find_folder_path = Function({ folders.Folder }, { Optional(String) }), find_file_path = Function({ files.File }, { Optional(String) }), record_rename = Function({ String, String }, {}), record_removal = Function({ String }, {}), record_hard_link = Function({ String, String }, {}) }
 
 -- A placeholder for is_same_as and has_same_path until the object is registered.
-function M.never_same() return false end
+function M.never_same()
+	--: returns(Boolean)
+	return false
+end
 
 function M.create_path_locations()
 	--: returns(PathLocations)

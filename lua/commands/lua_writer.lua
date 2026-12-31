@@ -53,6 +53,7 @@ return function(program_name, commands, source_description)
 	--: is(program_name, String)
 	--: is(commands, List(Command))
 	--: is(source_description, String)
+	--: returns(String)
 	-- Merges the descriptions of the same command from several sources.
 	local merged_commands = {} --: is(merged_commands, List(Command))
 	local commands_by_name = {} --: is(commands_by_name, Map(String, Command))

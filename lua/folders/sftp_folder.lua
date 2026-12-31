@@ -63,6 +63,7 @@ end
 -- from the same call.
 return function(options)
 	--: is(options, SftpFolderOptions)
+	--: returns(folders.Folder, Function({ String }, { folders.Folder }))
 	local event_loop, connection = options.event_loop, options.connection
 	local M = {}
 	local locations = path_locations.create_path_locations()

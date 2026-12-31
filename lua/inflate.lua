@@ -211,6 +211,7 @@ return function(memory)
 	-- The functions for the steps. They return CONTINUE, an error message, or nil if more input is needed. With more input, "stored" and
 	-- "codes" continue where they stopped, and the other steps are repeated from their start.
 	function Decoder:read_header()
+		--: returns(Optional(String))
 		local start_position = self.input_position
 		local first_byte, second_byte = self:read_bits(8), self:read_bits(8)
 		if not first_byte or not second_byte then
@@ -269,6 +270,7 @@ return function(memory)
 	end
 
 	function Decoder:read_block_header()
+		--: returns(Optional(String))
 		local is_last_bit, block_type = self:read_bits(1), self:read_bits(2)
 		if not is_last_bit or not block_type then
 			return nil
@@ -506,6 +508,7 @@ return function(memory)
 
 	function Decoder:read_trailer(emit)
 		--: is(emit, Function({ String }, {}))
+		--: returns(Optional(String))
 		self:read_bits(self.bit_count % 8)
 		local expected_checksum = self:read_uint32(not self.is_gzip)
 		local expected_size = not self.is_gzip and 0 or self:read_uint32(false)
@@ -525,6 +528,7 @@ return function(memory)
 
 	function Decoder:push(data, emit)
 		--: is(data, String); is(emit, Function({ String }, {}))
+		--: returns(Optional(Boolean), Optional(String))
 		if self.error_message ~= "" then
 			return nil, self.error_message
 		end
@@ -565,6 +569,7 @@ return function(memory)
 	end
 
 	function Decoder:finish()
+		--: returns(Optional(Boolean), Optional(String))
 		if self.error_message ~= "" then
 			return nil, self.error_message
 		elseif not self.is_finished or self.input_position <= #self.input then

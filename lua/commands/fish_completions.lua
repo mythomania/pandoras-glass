@@ -64,6 +64,7 @@ local LETTERS_WITH_VALUE = { c = true, p = true, s = true, l = true, o = true, d
 return function(text, source)
 	--: is(text, String)
 	--: is(source, String)
+	--: returns(List(command_description.Command))
 	local commands = {} --: is(commands, List(command_description.Command))
 	local variables = {} --: is(variables, Map(String, String))
 	local function get_or_create_command(command_path)

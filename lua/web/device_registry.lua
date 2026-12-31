@@ -126,6 +126,7 @@ end
 --: DeviceInfo = { id = String, registered_since_unix_seconds = Number, reported_user_agent = String, granted_access = Optional(String), is_connection_private = Boolean }
 -- Returns the devices, the one that was connected first at the start. Readers of `changes` are notified when the list changes.
 function DeviceRegistry:list_devices()
+	--: returns(List(DeviceInfo))
 	self.changes:read("list")
 	local devices = {}
 	--: is(devices, List(DeviceInfo))
@@ -146,7 +147,10 @@ function DeviceRegistry:remove_device(device_id)
 end
 
 -- Invalidates all tokens that weren't used.
-function DeviceRegistry:revoke_invitations() self.invitations_by_token_hash = {} end
+function DeviceRegistry:revoke_invitations()
+	--: returns()
+	self.invitations_by_token_hash = {}
+end
 
 M.DeviceRegistry = DeviceRegistry
 

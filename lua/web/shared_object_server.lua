@@ -119,7 +119,11 @@ function M.new(options)
 	local shared_objects_by_device, running_changes = {}, {}
 	--: is(shared_objects_by_device, Map(String, SharedObjects))
 	--: is(running_changes, List(RunningChange))
-	return setmetatable({ has_running_changes = options.has_running_changes or function() return false end, create_shared_objects = options.create_shared_objects, shared_objects_by_device = shared_objects_by_device, page_build_id = options.page_build_id, now_ms = options.now_ms, log = options.log, schedule_processing = options.schedule_processing, page_state_store = options.page_state_store, pages_by_device = pages_by_device, running_changes = running_changes, connections = connections, hello_count = 0, changes = changes.new() }, SharedObjectServer)
+	local function never_has_running_changes()
+		--: returns(Boolean)
+		return false
+	end
+	return setmetatable({ has_running_changes = options.has_running_changes or never_has_running_changes, create_shared_objects = options.create_shared_objects, shared_objects_by_device = shared_objects_by_device, page_build_id = options.page_build_id, now_ms = options.now_ms, log = options.log, schedule_processing = options.schedule_processing, page_state_store = options.page_state_store, pages_by_device = pages_by_device, running_changes = running_changes, connections = connections, hello_count = 0, changes = changes.new() }, SharedObjectServer)
 end
 
 -- Returns the states of all pages of a device, including those from before the program was started.
@@ -191,9 +195,13 @@ function SharedObjectServer:connect(device_id, websocket)
 	return connection
 end
 
-function Connection:on_data_received() self.last_received_at_ms = self.shared_object_server.now_ms() end
+function Connection:on_data_received()
+	--: returns()
+	self.last_received_at_ms = self.shared_object_server.now_ms()
+end
 
 function Connection:on_connection_closed()
+	--: returns()
 	if self.is_closed then return end
 	self.is_closed = true
 	for _, reading in pairs(self.readings) do changes.forget(reading.reader) end
@@ -248,6 +256,7 @@ function SharedObjectServer:remove_device(device_id)
 end
 
 function SharedObjectServer:stop()
+	--: returns()
 	for _, connection in ipairs(list_connections(self, nil)) do close_connection(connection, GOING_AWAY_CODE) end
 end
 

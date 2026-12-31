@@ -61,6 +61,7 @@ end
 
 return function(options)
 	--: is(options, WebdavFolderOptions)
+	--: returns(folders.Folder)
 	local event_loop, connection = options.event_loop, options.connection
 	local M = {}
 	local locations = path_locations.create_path_locations()

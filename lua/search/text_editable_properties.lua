@@ -16,6 +16,7 @@ local TAG = property.names.tag
 -- text_properties: The storage. find_property_type(name): Returns the declared type, or nil.
 return function(text_properties, find_property_type)
 	--: is(text_properties, editable_properties.EditableProperties); is(find_property_type, Function({ String }, { Optional(property_type.PropertyType) }))
+	--: returns(editable_properties.EditableProperties)
 	local function parse_property(stored_property)
 		--: is(stored_property, Property)
 		--: returns(List(Property))

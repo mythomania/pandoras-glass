@@ -186,6 +186,7 @@ return function(memory, load_dictionary)
 	end
 
 	function Decoder:fill_bit_buffer()
+		--: returns()
 		local bit_buffer, bit_count, input_position, input = self.bit_buffer, self.bit_count, self.input_position, self.input
 		while bit_count <= 24 do
 			bit_buffer = bor(bit_buffer, lshift(input:byte(input_position) or 0, bit_count))
@@ -217,10 +218,14 @@ return function(memory, load_dictionary)
 	end
 
 	-- Returns whether bits after the end of the input were used.
-	function Decoder:is_input_exhausted() return (self.input_position - 1) * 8 - self.bit_count > #self.input * 8 end
+	function Decoder:is_input_exhausted()
+		--: returns(Boolean)
+		return (self.input_position - 1) * 8 - self.bit_count > #self.input * 8
+	end
 
 	-- Returns whole bytes from bit_buffer to the input. After that, input_position is the next byte that wasn't used at all.
 	function Decoder:return_unused_bytes()
+		--: returns()
 		local unused_byte_count = rshift(self.bit_count, 3)
 		local bit_count = self.bit_count - unused_byte_count * 8
 		self.input_position, self.bit_count, self.bit_buffer = self.input_position - unused_byte_count, bit_count, band(self.bit_buffer, lshift(1, bit_count) - 1)
@@ -230,6 +235,7 @@ return function(memory, load_dictionary)
 	-- bits.
 	function Decoder:build_code(code_slot, symbol_count)
 		--: is(code_slot, Number); is(symbol_count, Number)
+		--: returns()
 		local codes, code_lengths, code_offset = self.codes, self.code_lengths, code_slot * CODE_STRIDE
 		codes:fill(code_offset, SYMBOLS_OFFSET, 0)
 		local used_symbol_count, only_symbol = 0, 0
@@ -240,7 +246,10 @@ return function(memory, load_dictionary)
 				codes:set(code_offset + COUNTS_OFFSET + length, codes:get(code_offset + COUNTS_OFFSET + length) + 1)
 			end
 		end
-		if used_symbol_count == 1 then return codes:fill(code_offset, lshift(1, ROOT_BITS), only_symbol * 16) end
+		if used_symbol_count == 1 then
+			codes:fill(code_offset, lshift(1, ROOT_BITS), only_symbol * 16)
+			return
+		end
 		local next_code, next_index, code, index = {}, {}, 0, 0 --: is(next_code, List(Number)); is(next_index, List(Number))
 		for length = 1, 15 do
 			next_code[length], next_index[length] = code, index
@@ -336,6 +345,7 @@ return function(memory, load_dictionary)
 
 	-- Returns the number of block types or prefix codes, 1 to 256, encoded like NBLTYPESL in section 9.2.
 	function Decoder:read_type_count()
+		--: returns(Number)
 		if self:read_bits(1) == 0 then return 1 end
 		local extra_bits = self:read_bits(3)
 		return 1 + lshift(1, extra_bits) + self:read_bits(extra_bits)
@@ -351,6 +361,7 @@ return function(memory, load_dictionary)
 	-- Reads a context map (section 7.3). Returns nil if the data is invalid.
 	function Decoder:read_context_map(size, tree_count)
 		--: is(size, Number); is(tree_count, Number)
+		--: returns(Optional(memories.Bytes))
 		local context_map = memory.Bytes(size)
 		if tree_count == 1 then return context_map end
 		local max_run_length_code = self:read_bits(1) == 1 and self:read_bits(4) + 1 or 0
@@ -381,6 +392,7 @@ return function(memory, load_dictionary)
 	-- The functions for the steps. If the input ends within a step, the step is repeated from its start with more input. So before that is
 	-- checked, a step may only change fields that it sets again. Functions that return false have found invalid data.
 	function Decoder:read_stream_header()
+		--: returns(Boolean)
 		local window_bits = 16
 		if self:read_bits(1) == 1 then
 			local window_code = self:read_bits(3)
@@ -395,9 +407,13 @@ return function(memory, load_dictionary)
 	end
 
 	-- Returns false if the skipped bits aren't zeros.
-	function Decoder:skip_to_byte_boundary() return self:read_bits(self.bit_count % 8) == 0 end
+	function Decoder:skip_to_byte_boundary()
+		--: returns(Boolean)
+		return self:read_bits(self.bit_count % 8) == 0
+	end
 
 	function Decoder:read_meta_block_header()
+		--: returns(Boolean)
 		self.is_last = self:read_bits(1) == 1
 		if self.is_last and self:read_bits(1) == 1 then
 			self.step = "over"
@@ -526,6 +542,7 @@ return function(memory, load_dictionary)
 
 	-- See section 5.
 	function Decoder:read_command()
+		--: returns(Boolean)
 		local symbol = self:read_symbol(self.command_code_slot + self.block_types:get(COMMAND))
 		local cell_index = rshift(symbol, 6) + 1
 		local insert_count = self:read_ranged_value(INSERT_LENGTH_STARTS, INSERT_EXTRA_BITS, (INSERT_CODE_BASES[cell_index] or 0) + band(rshift(symbol, 3), 7))
@@ -575,6 +592,7 @@ return function(memory, load_dictionary)
 
 	function Decoder:copy_from_dictionary(word_reference, emit)
 		--: is(word_reference, Number); is(emit, Function({ String }, {}))
+		--: returns(String)
 		local word_index_bits, length_offset, dictionary_text = WORD_INDEX_BITS[self.remaining_copy_count + 1] or 0, WORD_OFFSETS[self.remaining_copy_count + 1] or 0, dictionary_cache
 		if word_index_bits == 0 then return DAMAGED_MESSAGE end
 		if not dictionary_text then
@@ -593,6 +611,7 @@ return function(memory, load_dictionary)
 	-- See section 4. Returns "" or an error message.
 	function Decoder:read_distance(emit)
 		--: is(emit, Function({ String }, {}))
+		--: returns(String)
 		local last_distances, distance_code, distance = self.last_distances, 0, self.last_distances:get(0)
 		if not self.uses_last_distance then
 			local context = math.min(self.remaining_copy_count, 5) - 2
@@ -636,6 +655,7 @@ return function(memory, load_dictionary)
 	-- Runs one step. Returns "" on success, an error message, or nil if more input is needed.
 	function Decoder:run_next_step(emit)
 		--: is(emit, Function({ String }, {}))
+		--: returns(Optional(String))
 		local step, saved_position, saved_bit_buffer, saved_bit_count = self.step, self.input_position, self.bit_buffer, self.bit_count
 		local error_message = ""
 		if step == "command" or step == "literals" and self.remaining_insert_count == 0 then
@@ -684,6 +704,7 @@ return function(memory, load_dictionary)
 
 	function Decoder:push(data, emit)
 		--: is(data, String); is(emit, Function({ String }, {}))
+		--: returns(Optional(Boolean), Optional(String))
 		if self.error_message ~= "" then return nil, self.error_message end
 		self:return_unused_bytes()
 		self.input, self.input_position = self.input:sub(self.input_position) .. data, 1
@@ -701,6 +722,7 @@ return function(memory, load_dictionary)
 	end
 
 	function Decoder:finish()
+		--: returns(Optional(Boolean), Optional(String))
 		if self.error_message ~= "" then return nil, self.error_message end
 		if self.step ~= "over" then return nil, "compressed data is truncated" end
 		if self.input_position <= #self.input then return nil, "brotli: something follows the data" end
