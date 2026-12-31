@@ -39,7 +39,7 @@ local M = {}
 --: Leading = { condition = property.Condition, number = Number }
 --: Wanted = { kind = Optional(String), order = Optional(String), links = List(Link), with_parts = Boolean, leading = List(Leading), has_more = Boolean, root = Optional(String),
 --:     trying = Function({ Number, Optional(Number), Optional(Map(Number, List(Number))), Optional(Number) }, { Try }), meets = Function({ Number, Number, Optional(Number) }, { Boolean }), can_reach = Function({ Number }, { Boolean }) }
---: local Sorted = kept_things.Sorted
+--: local Sorted = kept_things.SortedPosition
 --: Things = { things = memories.UInt32s, count = Number }
 -- step() -> whether it's done. into: what it has made so far
 --: Job = { step = Function({}, { Boolean }), into = Things, order = Number, version = Number }
@@ -128,7 +128,7 @@ local function place_for(list, one, by_of)
 	while low < high do
 		local middle = math.floor((low + high) / 2)
 		local other = list.things:get(middle)
-		if kept_things.comes_before(by_of(other), other, one.by, one.thing) then low = middle + 1 else high = middle end
+		if kept_things.comes_before(by_of(other), other, one.sort_key, one.thing) then low = middle + 1 else high = middle end
 	end
 	return low
 end
@@ -155,7 +155,7 @@ local function before(a, b)
 	--: is(a, Sorted)
 	--: is(b, Sorted)
 	--: returns(Boolean)
-	return kept_things.comes_before(a.by, a.thing, b.by, b.thing)
+	return kept_things.comes_before(a.sort_key, a.thing, b.sort_key, b.thing)
 end
 
 -- Puts a few in, which aren't in it.
@@ -215,7 +215,7 @@ local function stored(kept, kind, field)
 		local next_page = {}
 		--: is(next_page, List(Sorted))
 		kept:for_each_sorted_object(kind, field, last, math.ceil(AMOUNTS.rows / 4), function(thing, by)
-			local one = { thing = thing, by = by() }
+			local one = { thing = thing, sort_key = by() }
 			--: is(one, Sorted)
 			next_page[#next_page + 1] = one
 		end)
@@ -329,7 +329,7 @@ local function read_all(self, kinds, order)
 			kept:for_each_sorted_object(kind, order, last, AMOUNTS.rows, function(thing, by)
 				count = count + 1
 				add(memory, into, thing)
-				if count == AMOUNTS.rows then last = { thing = thing, by = by() } end
+				if count == AMOUNTS.rows then last = { thing = thing, sort_key = by() } end
 			end)
 			return count < AMOUNTS.rows
 		end, into)
@@ -599,7 +599,7 @@ local function shortest(self, base, order)
 				try = is_in == nil and step or nil
 				if try then return false end
 				read = read + 1
-				if is_in then sort.add({ thing = thing, by = kept:get_sort_key(thing, order, nil) }) end
+				if is_in then sort.add({ thing = thing, sort_key = kept:get_sort_key(thing, order, nil) }) end
 				continue
 			end
 			at = at + 1
@@ -650,7 +650,7 @@ local function walk(self, root, order)
 			try = is_in == nil and step or nil
 			if try then return false end
 			read = read + 1
-			if is_in then sort.add({ thing = thing, by = kept:get_sort_key(thing, order, nil) }) end
+			if is_in then sort.add({ thing = thing, sort_key = kept:get_sort_key(thing, order, nil) }) end
 		end
 		local thing = found[at]
 		if read < #found then return false end
@@ -747,7 +747,7 @@ local function look_back(self, now, change, order)
 					return false
 				end
 				read = read + 1
-				if is_in then sort.add({ thing = thing, by = kept:get_sort_key(thing, order, change) }) end
+				if is_in then sort.add({ thing = thing, sort_key = kept:get_sort_key(thing, order, change) }) end
 			end
 			if read == #changed then stream, part, from = merged(sort.streams()), 5, 0 end
 		else
@@ -896,7 +896,7 @@ local function put_right(self, few)
 			if most <= 0 then return false end
 			is_in = step(AMOUNTS.read)
 		end
-		if is_in then fitting[#fitting + 1] = { thing = thing, by = self.lists.kept:get_sort_key(thing, self.order, nil) } end
+		if is_in then fitting[#fitting + 1] = { thing = thing, sort_key = self.lists.kept:get_sort_key(thing, self.order, nil) } end
 	end
 	take_out(self.shown, few, 0)
 	put_in(self.lists.memory, self.shown, fitting, by_now(self))
@@ -1102,7 +1102,7 @@ local function source(self)
 			-- Whether it comes later isn't known yet. The same for what can't be reached, or it would tell that there is such a thing.
 			if self.is_partial then return nil, false end
 			if not thing or not can_reach then return 1, false end
-			return place_for(self.shown, { thing = thing, by = by(thing) }, by) + 1, false
+			return place_for(self.shown, { thing = thing, sort_key = by(thing) }, by) + 1, false
 		end, name = function(id)
 			now()
 			local thing = kept:find_object_number(id)

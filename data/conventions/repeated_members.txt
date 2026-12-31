@@ -4113,15 +4113,14 @@ lua/object_store/open_store.lua OpenStoreOptions: start_worker_process memory li
 lua/object_store/store_database.lua StoreDatabaseOptions: library memory path random_bytes now_unix_seconds now_ms
 lua/object_store/store_database.lua NewChange: says program version doing
 lua/object_store/store_database.lua StoredChange: n time says program version wrote
-lua/object_store/store_database.lua Maker: doing undoes
-lua/object_store/store_database.lua Current: n doing undoes wrote chunks last first steps
-lua/object_store/store_database.lua Row: table a b value
-lua/object_store/store_database.lua Item: field item
-lua/object_store/store_database.lua Sorted: thing by
-lua/object_store/store_database.lua Order: kind field
-lua/object_store/store_database.lua Folded: thing properties
-lua/object_store/store_database.lua Side: database queries records changed_at remembered waiting before items written waits ids numbers names texts makers orders folded current
-lua/object_store/store_database.lua Going: go_on pause until_ms wrote of side finish
+lua/object_store/store_database.lua ChangeOrigin: doing undone_change
+lua/object_store/store_database.lua ActiveChange: n doing undone_change
+lua/object_store/store_database.lua ListRow: table a b value
+lua/object_store/store_database.lua SetItemAddress: field item
+lua/object_store/store_database.lua SortedPosition: thing
+lua/object_store/store_database.lua SortOrder: kind field
+lua/object_store/store_database.lua SearchableObject: thing properties
+lua/object_store/store_database.lua ConnectionState: database queries records changed_at remembered waiting before items written waits ids numbers names texts makers orders folded current
 lua/object_store/store_database.lua -: made ended item place n wrote
 lua/object_store/ordered_keys.lua OrderedKeys: count key_at index_of
 lua/object_store/record_encoding.lua EncodedStatement: field source made steps bytes
