@@ -29,18 +29,18 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --:   font = readings.OpenedFont,
 --:   face = faces.FaceDescription,
 --:   character_names = names.CharacterNames,
---:   timers = timers.Timers,
---:   person = elements.Person,
+--:   timers = timers.TimerQueue,
+--:   person = elements.UserPreferences,
 --:   get_colors = Function({}, { FontViewColors }),
 --:   copy = Function({ String }, {}),
 --:   show_message = Function({ String }, {}),
---:   get_slider_colors = Function({}, { markings.Colors }),
+--:   get_slider_colors = Function({}, { markings.ControlColors }),
 --:   set_axis = Function({ String, Number }, {}),
 --: }
 -- A text size. requested_width, requested_epoch: The width and the epoch for which it was requested. The epoch changes with the axes, the
 -- features and the text.
 -- glyph_request_count: The number of requests in this epoch.
---: TextSize = { text_size_px = Number, laid_out_text = Optional(readings.LaidOutText), revision = Number, requested_width = Number, requested_epoch = Number, glyph_request_count = Number, draw = elements.Draw }
+--: TextSize = { text_size_px = Number, laid_out_text = Optional(readings.LaidOutText), revision = Number, requested_width = Number, requested_epoch = Number, glyph_request_count = Number, draw = elements.DrawFunction }
 -- CHUNK_CHARACTERS consecutive characters. chunk_start_index: The index of the first one.
 --: CharacterChunk = { chunk_start_index = Number, revision = Number, requested_epoch = Number, glyph_request_count = Number, glyph_ids = List(Number) }
 --: DrawnGlyph = { glyph_list = display.DisplayList, ink = Number, min_x = Number, max_x = Number }
@@ -60,18 +60,18 @@ local MAX_SLIDER_WIDTH_PX = 560
 local View = {}
 View.__index = View
 
-local PADDED, COLUMN, ROW, HINTED = arrange.padded_with_background(MARGIN, 0), arrange.column(2), arrange.row(0), arrange.padded_with_background(8, 5)
-local ON = arrange.padded_with_background(0, 0)
-local ROWS = arrange.grid(nil, 0, MARGIN, MARGIN)
+local PADDED, COLUMN, ROW, HINTED = arrange.create_padded_layout(MARGIN, 0), arrange.create_column_layout(2), arrange.create_row_layout(0), arrange.create_padded_layout(8, 5)
+local ON = arrange.create_padded_layout(0, 0)
+local ROWS = arrange.create_scrolling_grid_layout(nil, 0, MARGIN, MARGIN)
 
 local function draw_cell_background(list, w, h, args, status)
-	if status.hovered then list:round_rect(1, 1, w - 2, h - 2, 6, args[1] or 0) end
+	if status.is_hovered then list:round_rect(1, 1, w - 2, h - 2, 6, args[1] or 0) end
 end
---: is(draw_cell_background, elements.Draw)
+--: is(draw_cell_background, elements.DrawFunction)
 local function draw_tooltip_background(list, w, h, args) list:round_rect(0, 0, w, h, 6, args[1] or 0, 1, args[2]) end
---: is(draw_tooltip_background, elements.Draw)
+--: is(draw_tooltip_background, elements.DrawFunction)
 local function draw_nothing() end
---: is(draw_nothing, elements.Draw)
+--: is(draw_nothing, elements.DrawFunction)
 
 local request_next
 
@@ -201,7 +201,7 @@ local function create_text_size(self, size)
 		local laid_out_text, is_whole = text_size.laid_out_text, true
 		local glyphs = laid_out_text and laid_out_text.glyph_positions or {} --: is(glyphs, List(Number))
 		for i = 1, #glyphs, 3 do
-			if not draw_glyph(self, list, glyphs[i] or 0, glyphs[i + 1] or 0, glyphs[i + 2] or 0, size, nil, status.scale or 1) then is_whole = false end
+			if not draw_glyph(self, list, glyphs[i] or 0, glyphs[i + 1] or 0, glyphs[i + 2] or 0, size, nil, status.pixels_per_unit or 1) then is_whole = false end
 		end
 		if text_size.requested_width ~= w or text_size.requested_epoch ~= self.epoch or not is_whole and text_size.glyph_request_count < MAX_REQUESTS then
 			self.wanted_sizes[size] = w
@@ -226,14 +226,14 @@ end
 -- The first item of args is the index of the character. The others only make it draw again when they change.
 local function create_draw_cell(self)
 	--: is(self, View)
-	--: returns(elements.Draw)
+	--: returns(elements.DrawFunction)
 	return function(list, w, h, args, status)
 		local character_index = args[1] or 1
 		local chunk = get_chunk(self, character_index)
 		local glyph_id, is_there = chunk.glyph_ids[character_index - chunk.chunk_start_index + 1], false
 		if glyph_id then
 			local face, scale = self.face, CELL_GLYPH_SIZE / self.face.units_per_em
-			is_there = draw_glyph(self, list, glyph_id, 0, (h + (face.ascender + face.descender) * scale) / 2, CELL_GLYPH_SIZE, w, status.scale or 1)
+			is_there = draw_glyph(self, list, glyph_id, 0, (h + (face.ascender + face.descender) * scale) / 2, CELL_GLYPH_SIZE, w, status.pixels_per_unit or 1)
 		end
 		if chunk.requested_epoch ~= self.epoch or not is_there and chunk.glyph_request_count < MAX_REQUESTS then
 			self.wanted_chunks[chunk.chunk_start_index] = chunk
@@ -267,7 +267,7 @@ end
 local function create_label(self, key, words, size, color)
 	--: is(self, View); is(key, String); is(words, String); is(size, Number); is(color, Number)
 	--: returns(elements.Element)
-	return { discriminator = "text", key = key, text = words, style = self.options.person.style(size), color = color, is_single_line = true }
+	return { discriminator = "text", key = key, text = words, style = self.options.person.get_text_style(size), color = color, is_single_line = true }
 end
 
 local function describe_character(character_names, code_point)
@@ -289,9 +289,9 @@ local function create_cell(self, character_index)
 		self.changes:read("chunk " .. chunk.chunk_start_index)
 		self.changes:read("epoch")
 		self.changes:read("painted " .. glyph)
-		local children = { { discriminator = "drawing", key = "back", w = 0, h = 0, draw = draw_cell_background, args = { colors.hover_background_color } }, { discriminator = "drawing", key = "glyph", w = CELL_SIZE, h = CELL_SIZE, draw = self.draw_cell, args = { character_index, chunk.revision, self.epoch, self.color_draw_count_by_glyph_id[glyph] or 0, colors.ink }, parted = true } } --: is(children, List(elements.Element))
+		local children = { { discriminator = "drawing", key = "back", width = 0, height = 0, draw = draw_cell_background, draw_arguments = { colors.hover_background_color } }, { discriminator = "drawing", key = "glyph", width = CELL_SIZE, height = CELL_SIZE, draw = self.draw_cell, draw_arguments = { character_index, chunk.revision, self.epoch, self.color_draw_count_by_glyph_id[glyph] or 0, colors.ink }, needs_visible_box = true } } --: is(children, List(elements.Element))
 		if self.hovered_character_index == character_index then
-			children[3] = { discriminator = "group", key = "hint", arrange = HINTED, overlay = { measure_and_place = arrange.place_below, on_outside_press = nil }, children = { { discriminator = "drawing", key = "plate", w = 0, h = 0, draw = draw_tooltip_background, args = { colors.fill, colors.line } }, create_label(self, "name", words, TOOLTIP_TEXT_SIZE, colors.ink) } }
+			children[3] = { discriminator = "group", key = "hint", layout_manager = HINTED, overlay = { measure_and_place = arrange.place_below, on_outside_press = nil }, children = { { discriminator = "drawing", key = "plate", width = 0, height = 0, draw = draw_tooltip_background, draw_arguments = { colors.fill, colors.line } }, create_label(self, "name", words, TOOLTIP_TEXT_SIZE, colors.ink) } }
 		end
 		local function set_over(new_character_index)
 			--: is(new_character_index, Optional(Number))
@@ -305,8 +305,8 @@ local function create_cell(self, character_index)
 		local is = { role = "button", name = words, press = function()
 			self.options.copy(utf8.encode_code_point(code_point))
 			self.options.show_message("Copied " .. ("U+%04X"):format(code_point) .. ".")
-		end, entered = function() set_over(character_index) end, on_pointer_leave = function() if self.hovered_character_index == character_index then set_over(nil) end end } --: is(is, controls.ControlProperties)
-		return { discriminator = "group", key = "cell", is_merged_with_inner_control = true, arrange = ON, is = is, children = children }
+		end, on_pointer_enter = function() set_over(character_index) end, on_pointer_leave = function() if self.hovered_character_index == character_index then set_over(nil) end end } --: is(is, controls.ControlProperties)
+		return { discriminator = "group", key = "cell", is_merged_with_inner_control = true, layout_manager = ON, control = is, children = children }
 	end)
 end
 
@@ -328,10 +328,10 @@ local function create_axis_row(self, axis)
 		if #name > #widest then widest = name end
 	end
 	local bar = { id = "axis", label = label, is_idle_hidden = function() return false end, list_items = function()
-		return { { discriminator = "text", id = "name", text = label, widest = widest, min_toolbar_width_px = nil }, { discriminator = "slider", id = "value", label = label, width_px = nil, value = function() return (value - axis.min_axis_value) / range end, text = function() return format_axis_value(value) end,
-			set = function(slider_ratio) self.options.set_axis(axis.axis_tag, axis.min_axis_value + slider_ratio * range) end, tip = nil, on_pointer_leave = nil, min_toolbar_width_px = nil }, { discriminator = "text", id = "said", text = format_axis_value(value), widest = format_axis_value(-axis.max_axis_value - 0.1), min_toolbar_width_px = nil } }
+		return { { discriminator = "text", id = "name", text = label, widest_text = widest, min_toolbar_width_px = nil }, { discriminator = "slider", id = "value", label = label, width_px = nil, get_value = function() return (value - axis.min_axis_value) / range end, get_value_text = function() return format_axis_value(value) end,
+			set_value = function(slider_ratio) self.options.set_axis(axis.axis_tag, axis.min_axis_value + slider_ratio * range) end, get_tip = nil, on_pointer_leave = nil, min_toolbar_width_px = nil }, { discriminator = "text", id = "said", text = format_axis_value(value), widest_text = format_axis_value(-axis.max_axis_value - 0.1), min_toolbar_width_px = nil } }
 	end } --: is(bar, toolbars.Toolbar)
-	return toolbars.create_toolbar_element(bar, { person = self.options.person, colors = self.options.get_slider_colors(), width_px = max(200, min(MAX_SLIDER_WIDTH_PX, self.view_width - 2 * MARGIN)), run = function() end, on_hovered_tip_changed = function() end, wheel = function() end })
+	return toolbars.create_toolbar_element(bar, { user_preferences = self.options.person, colors = self.options.get_slider_colors(), width_px = max(200, min(MAX_SLIDER_WIDTH_PX, self.view_width - 2 * MARGIN)), run_action = function() end, on_hovered_tip_changed = function() end, on_slider_wheel = function() end })
 end
 
 local function create_item(self, key)
@@ -340,51 +340,51 @@ local function create_item(self, key)
 	return elements.create_part(key, function()
 		self.changes:read("rows")
 		local row, colors = self.row_by_key[key], self.options.get_colors()
-		if not row then return { discriminator = "drawing", w = 0, h = 0, draw = draw_nothing, args = {} } end
+		if not row then return { discriminator = "drawing", width = 0, height = 0, draw = draw_nothing, draw_arguments = {} } end
 		local section = row.section
 		if row.discriminator == "axis" then
 			local axis = self.face.variation_axes[row.first_row_item_index]
-			if not axis then return { discriminator = "drawing", w = 0, h = 0, draw = draw_nothing, args = {} } end
-			return { discriminator = "group", arrange = PADDED, children = { { discriminator = "group", key = "in", arrange = COLUMN, children = { create_axis_row(self, axis), { discriminator = "drawing", key = "below", w = 0, h = 4, draw = draw_nothing, args = {} } } } } }
+			if not axis then return { discriminator = "drawing", width = 0, height = 0, draw = draw_nothing, draw_arguments = {} } end
+			return { discriminator = "group", layout_manager = PADDED, children = { { discriminator = "group", key = "in", layout_manager = COLUMN, children = { create_axis_row(self, axis), { discriminator = "drawing", key = "below", width = 0, height = 4, draw = draw_nothing, draw_arguments = {} } } } } }
 		elseif row.discriminator == "size" then
 			self.changes:read("size " .. row.text_size_px)
 			self.changes:read("epoch")
 			self.changes:read("painted")
 			local text_size = nil --: is(text_size, Optional(TextSize))
 			for _, each in ipairs(self.sizes) do if each.text_size_px == row.text_size_px then text_size = each end end
-			if not text_size then return { discriminator = "drawing", w = 0, h = 0, draw = draw_nothing, args = {} } end
+			if not text_size then return { discriminator = "drawing", width = 0, height = 0, draw = draw_nothing, draw_arguments = {} } end
 			local laid_out_text = text_size.laid_out_text
-			return { discriminator = "group", arrange = PADDED, children = { { discriminator = "group", key = "in", arrange = COLUMN, is = { role = "img", name = ("%s, %d px"):format(self.text, row.text_size_px) }, children = {
+			return { discriminator = "group", layout_manager = PADDED, children = { { discriminator = "group", key = "in", layout_manager = COLUMN, control = { role = "img", name = ("%s, %d px"):format(self.text, row.text_size_px) }, children = {
 				create_label(self, "label", ("%d px"):format(row.text_size_px), LABEL_SIZE, colors.secondary_text_color),
-				{ discriminator = "drawing", key = "sample", w = 0, h = ceil(laid_out_text and laid_out_text.height_px or row.text_size_px * ESTIMATED_HEIGHT_RATIO), draw = text_size.draw, args = { colors.ink, text_size.revision, self.epoch, self.color_draw_count }, parted = true },
-				{ discriminator = "drawing", key = "below", w = 0, h = GROUP_GAP, draw = draw_nothing, args = {} },
+				{ discriminator = "drawing", key = "sample", width = 0, height = ceil(laid_out_text and laid_out_text.height_px or row.text_size_px * ESTIMATED_HEIGHT_RATIO), draw = text_size.draw, draw_arguments = { colors.ink, text_size.revision, self.epoch, self.color_draw_count }, needs_visible_box = true },
+				{ discriminator = "drawing", key = "below", width = 0, height = GROUP_GAP, draw = draw_nothing, draw_arguments = {} },
 			} } } }
 		elseif row.discriminator == "section" and section then
-			return { discriminator = "group", arrange = PADDED, children = { { discriminator = "group", key = "in", arrange = COLUMN, is = { role = "heading", name = section.section_block_name }, children = {
-				{ discriminator = "drawing", key = "above", w = 0, h = GROUP_GAP, draw = draw_nothing, args = {} },
+			return { discriminator = "group", layout_manager = PADDED, children = { { discriminator = "group", key = "in", layout_manager = COLUMN, control = { role = "heading", name = section.section_block_name }, children = {
+				{ discriminator = "drawing", key = "above", width = 0, height = GROUP_GAP, draw = draw_nothing, draw_arguments = {} },
 				create_label(self, "name", section.section_block_name, TOOLTIP_TEXT_SIZE + 1, colors.ink), create_label(self, "count", section.character_count == 1 and "1 character" or ("%d characters"):format(section.character_count), LABEL_SIZE, colors.secondary_text_color),
 			} } } }
 		end
 		local cells = {} --: is(cells, List(elements.Element))
 		for i = 1, row.cell_count do cells[i] = create_cell(self, row.first_row_item_index + i - 1) end
-		return { discriminator = "group", arrange = PADDED, children = { { discriminator = "group", key = "in", arrange = ROW, children = cells } } }
+		return { discriminator = "group", layout_manager = PADDED, children = { { discriminator = "group", key = "in", layout_manager = ROW, children = cells } } }
 	end)
 end
 
-function View:element(key)
+function View:create_element(key)
 	--: is(key, String)
 	--: returns(elements.Element)
 	local known_element = self.element_cache
 	if known_element then return known_element end
-	local source = { count = function()
+	local source = { count_items = function()
 		self.changes:read("rows")
 		return #self.row_keys
-	end, key_at = function(index) return self.row_keys[index] end, index_of = function(name) return self.row_index_by_key[name], self.row_index_by_key[name] ~= nil end, name = function(name) return name end }
-	--: is(source, controls.Source)
-	local own = { discriminator = "view", key = key, bar = self.bar, source = source, item = function(name) return create_item(self, name) end, is = { role = "document", name = self.face.family_name, focusable = true },
-		fill = { leading_space_px = MARGIN, tail = MARGIN, find_item_delta_for_key = ROWS.find_item_delta_for_key, fill = function(items, available_space, index, offset)
-			self.view_width = available_space.w
-			local columns = max(1, floor((available_space.w - 2 * MARGIN) / CELL_SIZE))
+	end, find_key_at = function(index) return self.row_keys[index] end, find_index_of = function(name) return self.row_index_by_key[name], self.row_index_by_key[name] ~= nil end, get_name = function(name) return name end }
+	--: is(source, controls.ItemSource)
+	local own = { discriminator = "view", key = key, scroll_bar_state = self.scroll_bar_state, item_source = source, create_item_element = function(name) return create_item(self, name) end, control = { role = "document", name = self.face.family_name, is_focusable = true },
+		scrolling_layout = { leading_space_px = MARGIN, trailing_space_px = MARGIN, find_item_delta_for_key = ROWS.find_item_delta_for_key, place_visible_items = function(items, available_space, index, offset)
+			self.view_width = available_space.width
+			local columns = max(1, floor((available_space.width - 2 * MARGIN) / CELL_SIZE))
 			if columns ~= self.column_count then
 				self.column_count = columns
 				self.options.timers:schedule_after(0, function()
@@ -392,9 +392,9 @@ function View:element(key)
 					self.changes:record_change("rows")
 				end)
 			end
-			return ROWS.fill(items, available_space, index, offset)
+			return ROWS.place_visible_items(items, available_space, index, offset)
 		end } }
-	--: is(own, elements.View)
+	--: is(own, elements.ViewElement)
 	self.element_cache = own
 	return own
 end
@@ -451,15 +451,15 @@ end
 function M.create_font_view(options)
 	--: is(options, FontViewOptions)
 	--: returns(View)
-	local view = setmetatable({ options = options, face = options.face, text = options.face.sample_text, bar = bars.new(), changes = changes.new(), searched = nil, has_fixed_size = nil, sections = characters.list_block_sections(options.face.code_point_ranges, options.character_names.blocks), column_count = 16, epoch = 0, view_width = 600, axes = {}, features = {},
+	local view = setmetatable({ options = options, face = options.face, text = options.face.sample_text, scroll_bar_state = bars.new(), changes = changes.new(), searchable_content = nil, has_fixed_size = nil, sections = characters.list_block_sections(options.face.code_point_ranges, options.character_names.blocks), column_count = 16, epoch = 0, view_width = 600, axes = {}, features = {},
 		sizes = {}, chunks = {}, wanted_sizes = {}, wanted_chunks = {}, wanted_colors = {}, color_image_by_key = {}, color_draw_count_by_glyph_id = {}, color_draw_count = 0, drawn_glyph_by_outline = weak_map(), row_keys = {}, row_by_key = {}, row_index_by_key = {}, hovered_character_index = nil, error_message = nil, element_cache = nil,
 		is_busy = false, is_waiting = false, is_closed = false, draw_cell = draw_nothing }, View)
-	--: is(view.searched, Optional(searching.Searched)); is(view.has_fixed_size, Optional(Boolean))
+	--: is(view.searchable_content, Optional(searching.SearchableContent)); is(view.has_fixed_size, Optional(Boolean))
 	--: is(view.axes, Map(String, Number)); is(view.features, Map(String, Number)); is(view.sizes, List(TextSize)); is(view.chunks, Map(Number, CharacterChunk)); is(view.wanted_sizes, Map(Number, Number)); is(view.wanted_chunks, Map(Number, CharacterChunk))
 	--: is(view.wanted_colors, Map(String, { glyph = Number, size = Number, color = Number })); is(view.color_image_by_key, Map(String, { picture = Optional(readings.ColorGlyphImage) }))
 	--: is(view.color_draw_count_by_glyph_id, Map(Number, Number))
 	--: is(view.drawn_glyph_by_outline, Map(readings.GlyphOutline, DrawnGlyph)); is(view.row_keys, List(String)); is(view.row_by_key, Map(String, FontViewRow)); is(view.row_index_by_key, Map(String, Number))
-	--: is(view.hovered_character_index, Optional(Number)); is(view.error_message, Optional(String)); is(view.element_cache, Optional(elements.Element)); is(view.draw_cell, elements.Draw)
+	--: is(view.hovered_character_index, Optional(Number)); is(view.error_message, Optional(String)); is(view.element_cache, Optional(elements.Element)); is(view.draw_cell, elements.DrawFunction)
 	for i, size in ipairs(SIZES) do view.sizes[i] = create_text_size(view, size) end
 	view.draw_cell = create_draw_cell(view)
 	update_rows(view)

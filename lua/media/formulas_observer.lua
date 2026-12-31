@@ -15,65 +15,65 @@ local function animated_values_watcher(watcher)
 	--: returns(animated_values_observer.Watcher)
 	return {  }
 end
-local function kind_animated_values_Moving(watcher)
+local function kind_animated_values_KeyframeAnimation(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(animated_values.Moving, animated_values.Moving))
-	return animated_values_observer.kinds.Moving(animated_values_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(animated_values.KeyframeAnimation, animated_values.KeyframeAnimation))
+	return animated_values_observer.kinds.KeyframeAnimation(animated_values_watcher(watcher))
 end
 
-function kinds.Channel(_)
+function kinds.ColorChannel(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(formulas.Channel, formulas.Channel))
+	--: returns(call_observer.ValueWrapper(formulas.ColorChannel, formulas.ColorChannel))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Channel(value)
-	--: is(value, formulas.Channel)
+function texts.ColorChannel(value)
+	--: is(value, formulas.ColorChannel)
 	--: returns(String)
 	return call_observer.quote_text(value)
 end
 
-function kinds.ColorOf(_)
+function kinds.ChannelValue(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(formulas.ColorOf, formulas.ColorOf))
+	--: returns(call_observer.ValueWrapper(formulas.ChannelValue, formulas.ChannelValue))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.ColorOf(value)
-	--: is(value, formulas.ColorOf)
+function texts.ChannelValue(value)
+	--: is(value, formulas.ChannelValue)
 	--: returns(String)
-	return call_observer.format_record("ColorOf", call_observer.format_field("picture", call_observer.text_from_number(value.picture)) .. call_observer.format_field("channel", texts.Channel(value.channel)))
+	return call_observer.format_record("ChannelValue", call_observer.format_field("input_number", call_observer.text_from_number(value.input_number)) .. call_observer.format_field("channel", texts.ColorChannel(value.channel)))
 end
 
-function kinds.Across(_)
+function kinds.PixelX(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(formulas.Across, formulas.Across))
+	--: returns(call_observer.ValueWrapper(formulas.PixelX, formulas.PixelX))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Across(_)
-	--: is(_, formulas.Across)
+function texts.PixelX(_)
+	--: is(_, formulas.PixelX)
 	--: returns(String)
-	return "Across"
+	return "PixelX"
 end
 
-function kinds.Down(_)
+function kinds.PixelY(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(formulas.Down, formulas.Down))
+	--: returns(call_observer.ValueWrapper(formulas.PixelY, formulas.PixelY))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Down(_)
-	--: is(_, formulas.Down)
+function texts.PixelY(_)
+	--: is(_, formulas.PixelY)
 	--: returns(String)
-	return "Down"
+	return "PixelY"
 end
 
-function kinds.Seconds(_)
+function kinds.CurrentTime(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(formulas.Seconds, formulas.Seconds))
+	--: returns(call_observer.ValueWrapper(formulas.CurrentTime, formulas.CurrentTime))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Seconds(_)
-	--: is(_, formulas.Seconds)
+function texts.CurrentTime(_)
+	--: is(_, formulas.CurrentTime)
 	--: returns(String)
-	return "Seconds"
+	return "CurrentTime"
 end
 
 function kinds.Sum(_)
@@ -84,7 +84,7 @@ end
 function texts.Sum(value)
 	--: is(value, formulas.Sum)
 	--: returns(String)
-	return call_observer.format_record("Sum", call_observer.format_field("of", call_observer.create_list_formatter(texts.Formula)(value.of)))
+	return call_observer.format_record("Sum", call_observer.format_field("operands", call_observer.create_list_formatter(texts.Formula)(value.operands)))
 end
 
 function kinds.Product(_)
@@ -95,40 +95,40 @@ end
 function texts.Product(value)
 	--: is(value, formulas.Product)
 	--: returns(String)
-	return call_observer.format_record("Product", call_observer.format_field("of", call_observer.create_list_formatter(texts.Formula)(value.of)))
+	return call_observer.format_record("Product", call_observer.format_field("operands", call_observer.create_list_formatter(texts.Formula)(value.operands)))
 end
 
-function kinds.Least(_)
+function kinds.Minimum(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(formulas.Least, formulas.Least))
+	--: returns(call_observer.ValueWrapper(formulas.Minimum, formulas.Minimum))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Least(value)
-	--: is(value, formulas.Least)
+function texts.Minimum(value)
+	--: is(value, formulas.Minimum)
 	--: returns(String)
-	return call_observer.format_record("Least", call_observer.format_field("of", call_observer.create_list_formatter(texts.Formula)(value.of)))
+	return call_observer.format_record("Minimum", call_observer.format_field("operands", call_observer.create_list_formatter(texts.Formula)(value.operands)))
 end
 
-function kinds.Greatest(_)
+function kinds.Maximum(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(formulas.Greatest, formulas.Greatest))
+	--: returns(call_observer.ValueWrapper(formulas.Maximum, formulas.Maximum))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Greatest(value)
-	--: is(value, formulas.Greatest)
+function texts.Maximum(value)
+	--: is(value, formulas.Maximum)
 	--: returns(String)
-	return call_observer.format_record("Greatest", call_observer.format_field("of", call_observer.create_list_formatter(texts.Formula)(value.of)))
+	return call_observer.format_record("Maximum", call_observer.format_field("operands", call_observer.create_list_formatter(texts.Formula)(value.operands)))
 end
 
-function kinds.Difference(_)
+function kinds.Subtraction(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(formulas.Difference, formulas.Difference))
+	--: returns(call_observer.ValueWrapper(formulas.Subtraction, formulas.Subtraction))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Difference(value)
-	--: is(value, formulas.Difference)
+function texts.Subtraction(value)
+	--: is(value, formulas.Subtraction)
 	--: returns(String)
-	return call_observer.format_record("Difference", call_observer.format_field("a", texts.Formula(value.a)) .. call_observer.format_field("b", texts.Formula(value.b)))
+	return call_observer.format_record("Subtraction", call_observer.format_field("minuend", texts.Formula(value.minuend)) .. call_observer.format_field("subtrahend", texts.Formula(value.subtrahend)))
 end
 
 function kinds.Quotient(_)
@@ -139,7 +139,7 @@ end
 function texts.Quotient(value)
 	--: is(value, formulas.Quotient)
 	--: returns(String)
-	return call_observer.format_record("Quotient", call_observer.format_field("a", texts.Formula(value.a)) .. call_observer.format_field("b", texts.Formula(value.b)))
+	return call_observer.format_record("Quotient", call_observer.format_field("dividend", texts.Formula(value.dividend)) .. call_observer.format_field("divisor", texts.Formula(value.divisor)))
 end
 
 function kinds.Power(_)
@@ -161,7 +161,7 @@ end
 function texts.Sine(value)
 	--: is(value, formulas.Sine)
 	--: returns(String)
-	return call_observer.format_record("Sine", call_observer.format_field("of_radians", texts.Formula(value.of_radians)))
+	return call_observer.format_record("Sine", call_observer.format_field("angle_radians", texts.Formula(value.angle_radians)))
 end
 
 function kinds.IfLess(_)
@@ -172,7 +172,7 @@ end
 function texts.IfLess(value)
 	--: is(value, formulas.IfLess)
 	--: returns(String)
-	return call_observer.format_record("IfLess", call_observer.format_field("a", texts.Formula(value.a)) .. call_observer.format_field("b", texts.Formula(value.b)) .. call_observer.format_field("then_", texts.Formula(value.then_)) .. call_observer.format_field("otherwise", texts.Formula(value.otherwise)))
+	return call_observer.format_record("IfLess", call_observer.format_field("left", texts.Formula(value.left)) .. call_observer.format_field("right", texts.Formula(value.right)) .. call_observer.format_field("value_if_less", texts.Formula(value.value_if_less)) .. call_observer.format_field("value_otherwise", texts.Formula(value.value_otherwise)))
 end
 
 function kinds.Formula(_)
@@ -184,16 +184,16 @@ function texts.Formula(value)
 	--: is(value, formulas.Formula)
 	--: returns(String)
 		if type(value) == "number" then return call_observer.text_from_number(value)
-		elseif value.discriminator == "moving" then return animated_values_observer.texts.Moving(value)
-		elseif value.discriminator == "color of" then return texts.ColorOf(value)
-		elseif value.discriminator == "x px" then return texts.Across(value)
-		elseif value.discriminator == "y px" then return texts.Down(value)
-		elseif value.discriminator == "seconds" then return texts.Seconds(value)
+		elseif value.discriminator == "keyframes" then return animated_values_observer.texts.KeyframeAnimation(value)
+		elseif value.discriminator == "channel" then return texts.ChannelValue(value)
+		elseif value.discriminator == "x px" then return texts.PixelX(value)
+		elseif value.discriminator == "y px" then return texts.PixelY(value)
+		elseif value.discriminator == "seconds" then return texts.CurrentTime(value)
 		elseif value.discriminator == "sum" then return texts.Sum(value)
 		elseif value.discriminator == "product" then return texts.Product(value)
-		elseif value.discriminator == "least" then return texts.Least(value)
-		elseif value.discriminator == "greatest" then return texts.Greatest(value)
-		elseif value.discriminator == "difference" then return texts.Difference(value)
+		elseif value.discriminator == "minimum" then return texts.Minimum(value)
+		elseif value.discriminator == "maximum" then return texts.Maximum(value)
+		elseif value.discriminator == "difference" then return texts.Subtraction(value)
 		elseif value.discriminator == "quotient" then return texts.Quotient(value)
 		elseif value.discriminator == "power" then return texts.Power(value)
 		elseif value.discriminator == "sine" then return texts.Sine(value)

@@ -39,8 +39,8 @@ local function new(tools, document, o)
 	local function style_of(letters)
 		--: is(letters, String)
 		--: returns(layouts.TextStyle)
-		local lettered = person.lettered
-		return letters ~= GENERAL and lettered and lettered(TEXT, letters == FIXED and "fixed" or letters) or person.style(TEXT)
+		local lettered = person.find_text_style_in_font
+		return letters ~= GENERAL and lettered and lettered(TEXT, letters == FIXED and "fixed" or letters) or person.get_text_style(TEXT)
 	end
 	local function look()
 		--: returns(from_document.DocumentStyle)
@@ -61,8 +61,8 @@ local function new(tools, document, o)
 	viewing:set_source({ discriminator = "document", document = document }, false)
 	local around = o.size * AROUND
 	local fitted = { measure_intrinsic_widths = function() return 0, 600 end, place_children = function(children, room)
-		--: is(children, elements.Items); is(room, elements.AvailableSpace)
-		local wide, y = math.max(1, room.w - 2 * around), around
+		--: is(children, elements.LayoutChildren); is(room, elements.AvailableSpace)
+		local wide, y = math.max(1, room.width - 2 * around), around
 		viewing:fit(wide, o.height_px, wide, o.height_px, 1)
 		for i, key in ipairs(viewing:keys()) do
 			if i > children.count then break end
@@ -74,34 +74,34 @@ local function new(tools, document, o)
 			child:set_position(around, y)
 			y = y + high
 		end
-		return room.w, o.height_px
+		return room.width, o.height_px
 	end } --: is(fitted, elements.LayoutManager)
 	local whole = { measure_intrinsic_widths = function() return 0, 600 end, place_children = function(children, room)
-		--: is(children, elements.Items); is(room, elements.AvailableSpace)
+		--: is(children, elements.LayoutChildren); is(room, elements.AvailableSpace)
 		local child = children.get_child(1)
-		child:measure(room.w, o.height_px)
+		child:measure(room.width, o.height_px)
 		child:set_position(0, 0)
-		return room.w, o.height_px
+		return room.width, o.height_px
 	end } --: is(whole, elements.LayoutManager)
 	-- One for each piece, as a drawing is only made again if it has another function.
-	local draws = {} --: is(draws, List(elements.Draw))
+	local draws = {} --: is(draws, List(elements.DrawFunction))
 	for i, key in ipairs(viewing:keys()) do
 		if i > formats.MOST_BLOCKS then break end
 		local function draw(list) viewing:draw(key, list, true, true) end
-		--: is(draw, elements.Draw)
+		--: is(draw, elements.DrawFunction)
 		draws[i] = draw
 	end
 	local function make()
 		--: returns(elements.Element)
 		local pieces = {} --: is(pieces, List(elements.Element))
-		for i, draw in ipairs(draws) do pieces[i] = { discriminator = "drawing", key = "piece " .. i, w = 0, h = 0, draw = draw, args = {} } end
+		for i, draw in ipairs(draws) do pieces[i] = { discriminator = "drawing", key = "piece " .. i, width = 0, height = 0, draw = draw, draw_arguments = {} } end
 		-- Drawings right in a group aren't cut off by it.
-		return { discriminator = "group", key = "preview", arrange = whole, clip = { border = 0, corner_radius = o.get_theme().corner_radii_px.control * 0.5 }, children = { { discriminator = "group", key = "pieces", arrange = fitted, children = pieces } } }
+		return { discriminator = "group", key = "preview", layout_manager = whole, clip_border = { border_width_px = 0, corner_radius_px = o.get_theme().corner_radii_px.control * 0.5 }, children = { { discriminator = "group", key = "pieces", layout_manager = fitted, children = pieces } } }
 	end
-	return setmetatable({ bar = bars.new(), has_fixed_size = true, make = make }, Preview)
+	return setmetatable({ scroll_bar_state = bars.new(), has_fixed_size = true, make = make }, Preview)
 end
 
-function Preview:element(key)
+function Preview:create_element(key)
 	--: is(key, String)
 	--: returns(elements.Element)
 	return elements.create_part(key, self.make)

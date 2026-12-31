@@ -298,7 +298,7 @@ return function(outside, start)
 	local shelf_folder = require("pdog.shelf_folder").new({ history = history, folder_at = disk.get_folder, path_of = on_disk.path_from_address, now = function(path) return kept_early and kept_early.on_disk.now_at(path) end, find = function(at, told) assert(things_early, "nothing can be found yet").find(at, told) end, tools = tools_ })
 	begins[require("pdog.shelf").PLACE] = function(side) return require("folders.folder_codec").Folder(side).write(shelf_folder.folder, require("pdog.shelf").PLACE) end
 	-- What an address can lead to: with more here, other kinds of things are there.
-	local types = described.merge({}, { require("folders.folder_types"), require("files.file_types"), require("pdog.resource_opener_types"), require("processes.program_rows_types"), require("schedules.service_rows_types"), require("audio_io.sound_graph_types"), require("audio_io.connection_keeper_types"), require("pdog.sound_rows_types"), require("pdog.history_rows_types"), require("files.trashed_types"), require("pdog.search_rows_types"), require("software.software_rows_types"), require("search.item_list_types"), require("disks.drive_rows_types") })
+	local types = described.merge({}, { require("folders.folder_types"), require("files.file_types"), require("pdog.resource_opener_types"), require("processes.program_rows_types"), require("schedules.service_rows_types"), require("audio_io.sound_graph_types"), require("audio_io.connection_store_types"), require("pdog.sound_rows_types"), require("pdog.history_rows_types"), require("files.trashed_types"), require("pdog.search_rows_types"), require("software.software_rows_types"), require("search.item_list_types"), require("disks.drive_rows_types") })
 
 	-- Where things go that aren't put into a folder, and what is removed ------------------------------------
 
@@ -344,7 +344,7 @@ return function(outside, start)
 	local person = person_of(function() return look_now().get_theme(nil, nil) end)
 	local bus = sys.connect_accessibility_bus()
 	local copies_early = nil --: is(copies_early, Optional(copying.Copies))
-	local shows = { now_ms = sys.now_ms, open_window = sys.open_window, find_window_role_error = sys.find_window_role_error, create_idle_garbage_collector = sys.create_idle_garbage_collector, collect_garbage_for_ms = sys.collect_garbage_for_ms } --: is(shows, ui_windows.System)
+	local shows = { now_ms = sys.now_ms, open_window = sys.open_window, find_window_role_error = sys.find_window_role_error, create_idle_garbage_collector = sys.create_idle_garbage_collector, collect_garbage_for_ms = sys.collect_garbage_for_ms } --: is(shows, ui_windows.WindowSystem)
 	local windows = ui_windows.new(shows, bus and require("ui.atspi").new(bus, "Pandora's Glass"), function(offered) return copies_early and copies_early.heard(offered) or offered end)
 	windows_early = windows
 
@@ -380,7 +380,7 @@ return function(outside, start)
 	for _, name in ipairs({ "folder", "picture", "film", "model", "data", "text", "unknown" }) do add_known(known_types, name) end
 	do
 		local seen = {}
-		for _, list in ipairs({ shipped.bindings, require("ui.text_commands").bindings }) do for _, one in ipairs(list) do
+		for _, list in ipairs({ shipped.bindings, require("ui.text_commands").key_bindings }) do for _, one in ipairs(list) do
 			if not seen[one.id] then add_known(known_commands, one.id) end
 			seen[one.id] = true
 		end end
@@ -582,8 +582,8 @@ return function(outside, start)
 	-- What a text can do by keys. The text runs these itself (ui.text_field_renderer); here they get their labels, and show their keys.
 	local keys, commands = {}, require("ui.text_commands")
 	for _, one in ipairs(shipped.bindings) do keys[#keys + 1] = one end
-	for _, one in ipairs(commands.bindings) do keys[#keys + 1] = one end
-	for _, one in ipairs(commands.list) do if one.label then people[one.id] = { label = one.label, is_here = true } end end
+	for _, one in ipairs(commands.key_bindings) do keys[#keys + 1] = one end
+	for _, one in ipairs(commands.commands) do if one.label then people[one.id] = { label = one.label, is_here = true } end end
 
 	local copies = copying.new({ mark = "application/x-pdog-copy-" .. sys.random_bytes(8):gsub(".", function(c) return ("%02x"):format(c:byte() or 0) end), others = clipboard.others, switch = clipboard.switch, history = history, reach = reach, path_of = on_disk.path_from_address, shown = sys.files.native_path_from_path, read_file = sys.files.read_file, file_with = given.address_with, open_list = function(list) return app().open_list(list) end, open = function(at, name) app().open(at, name) end, confirm = function(asked) app().confirm(asked) end, settings = open_settings,
 		say = function(text) app().say(text) end, front = function() return app().front() end, place_of = function(path) return sys.get_storage_properties(path, state) end, clear_clipboard = function() windows:clear_clipboard() end, small = function(at) return app().small(at) end,
@@ -660,7 +660,7 @@ return function(outside, start)
 	tools[#tools + 1] = { id = "pick_color", run = copy_color }
 	tools[#tools + 1] = { id = "waiting", run = function() app().show_waiting() end }
 	if sys.create_screen_capturer then tools[#tools + 1] = { id = "capture_screen", run = function() app().capture_screen() end } end
-	copies.restore(function(fn) windows:when_used(fn) end)
+	copies.restore(function(fn) windows:run_at_next_use(fn) end)
 	clipboard.watch(copies)
 
 	local endings = shipped.supported_file_extensions

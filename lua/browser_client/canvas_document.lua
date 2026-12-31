@@ -59,11 +59,11 @@ function M.new(o)
 	-- held: what has taken the pointer, and where that was last. down: those that are down on a canvas.
 	local held, pinch, down = nil, nil, {} --: is(held, Optional(Held)); is(pinch, Optional(Pinch)); is(down, List(PointerEvent))
 	local function tell(one, is, button, e)
-		--: is(one, One); is(is, controls.PointingKind); is(button, Optional(String)); is(e, Told)
+		--: is(one, One); is(is, controls.PointerInputType); is(button, Optional(String)); is(e, Told)
 		--: returns(Boolean)
 		local box, point = one.node.getBoundingClientRect(), one.surface.is().on_pointer_input
 		local x, y, before = e.x - box.left, e.y - box.top, held
-		local takes = point ~= nil and point({ discriminator = is, button = button, x = x, y = y, w = box.width, h = box.height, dx = before and x - before.x or 0, dy = before and y - before.y or 0, count = e.count, shift = e.shift, ctrl = e.ctrl, device = e.device })
+		local takes = point ~= nil and point({ discriminator = is, button = button, x = x, y = y, element_width = box.width, element_height = box.height, scroll_dx = before and x - before.x or 0, scroll_dy = before and y - before.y or 0, press_count = e.count, is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, device = e.device })
 		if is == "press" and takes then held = { one = one, x = x, y = y } elseif is == "release" then held = nil elseif before then before.x, before.y = x, y end
 		if is ~= "move" or takes then settle() end
 		return takes
@@ -132,7 +132,7 @@ function M.new(o)
 			return
 		end
 		tell(one, "move", nil, told_of_two(two))
-		local box, zoom = one.node.getBoundingClientRect(), one.surface.is().zoom
+		local box, zoom = one.node.getBoundingClientRect(), one.surface.is().zoom_at
 		-- `zoom` has 1 % for each.
 		if zoom then zoom(-math.log(two.apart / before.apart) / math.log(1.01), two.x - box.left, two.y - box.top) end
 		pinch = two
@@ -146,11 +146,11 @@ function M.new(o)
 		local one = at(e.target)
 		if not one then return end
 		local box, is, by = one.node.getBoundingClientRect(), one.surface.is(), e.deltaMode == IN_LINES and LINE or 1
-		local x, y, dx, dy, zoom, point = e.clientX - box.left, e.clientY - box.top, e.deltaX * by, e.deltaY * by, is.zoom, is.on_pointer_input
+		local x, y, dx, dy, zoom, point = e.clientX - box.left, e.clientY - box.top, e.deltaX * by, e.deltaY * by, is.zoom_at, is.on_pointer_input
 		if e.ctrlKey then
 			if zoom then zoom(dy, x, y) end
 		-- Without a use for it, the page scrolls.
-		elseif not point or not point({ discriminator = "wheel", button = nil, x = x, y = y, w = box.width, h = box.height, dx = dx, dy = dy, count = 1, shift = e.shiftKey, ctrl = e.metaKey, device = "mouse" }) then return end
+		elseif not point or not point({ discriminator = "wheel", button = nil, x = x, y = y, element_width = box.width, element_height = box.height, scroll_dx = dx, scroll_dy = dy, press_count = 1, is_shift_pressed = e.shiftKey, is_ctrl_pressed = e.metaKey, device = "mouse" }) then return end
 		e.preventDefault()
 		settle()
 	end, { capture = true, passive = false, signal = signal })
@@ -171,7 +171,7 @@ function M.new(o)
 			local surface = nil --: is(surface, Optional(Surface))
 			if from and from.discriminator == "thing" then
 				local thing = from.page_element
-				if thing.discriminator == "document" then surface = o.find(thing.document) else end
+				if thing.discriminator == "document" then surface = o.find(thing.document_name) else end
 			else end
 			if node and surface then
 				local known = nil --: is(known, Optional(One))
@@ -185,10 +185,10 @@ function M.new(o)
 					end
 				end
 				local is = surface.is()
-				local focused = is.focused
+				local focused = is.on_focus_change
 				if is.is_focus_requested then
 					node.focus({ preventScroll = true })
-					if focused then focused(true, false) end
+					if focused then focused({ is_focused = true, is_by_keyboard = false }) end
 				end
 			end
 		end

@@ -352,6 +352,49 @@ Images:
 | `croppable_jpeg` | a JPEG whose blocks can be copied without decoding them |
 | `data_loss_message` | what a new image file lacks compared to the original, for the user |
 
+The user interface:
+
+| Term | Meaning |
+|---|---|
+| element, `PageElement` | the smallest part of a UI (`ui.elements`); a part of a page that is described by its meaning (`ui.page_description`) |
+| control, `ControlProperties` | what an element means to the user, and the input that it accepts |
+| node | the element tree's record of an element while it exists |
+| layout manager, layout style | measures and places the children of an element; the property of a style sheet from which one is made |
+| `item_source`, item | the entries of a list by their keys. An item is a list's, a row a table's, a mark a plane's |
+| active item, selected items | where the keyboard continues; what commands apply to |
+| embedded UI, `NestedUiContext` | a UI inside a part of another one, with its own state |
+| attached popup, adjacent control | a popup beside or above a window, possibly outside of its bounds; a control in one, next to the window |
+| key input, pointer input | a key or button with its modifiers as text, such as "ctrl+z". `binding`: the command that it runs |
+| stroke | a press that is dragged on and gives several controls the same value |
+| preferred width, minimum width | the two widths that `measure_intrinsic_widths` returns, the minimum first |
+| `_px`, `_rem` | logical pixels; multiples of the size of the user's text |
+
+Sound, video and media:
+
+| Term | Meaning |
+|---|---|
+| `sample` | the values of all channels at one time, also in counts and rates: `sample_count`, `samples_per_second`, `first_sample`. PipeWire, PulseAudio and ALSA call this a frame; here, `frame` is only an image of a video |
+| `interleaved_samples` | the values of all channels of the first sample, then those of the second, and so on |
+| `gain`, `volume` | the factor by which a sound is amplified; the same as a setting of the user |
+| `track` | one of several sounds or subtitles of a video: `sound_track`, `subtitle_track`. In a music player, an entry of its queue |
+| `ImageComposition`, `SoundComposition`, `VideoComposition` | describes how sources are combined, without the result |
+| `source` | what provides the pixels or samples of a composition |
+| `StepRenderer`, `StepMixer` | carries out single operations of a composition, on images or sound |
+| `keyframe`; `key_frame` | a point of an animated value; an image of a video that can be decoded without others |
+| `timestamp_seconds`, `position_seconds` | when an image or sample belongs in its stream; where playback or reading is |
+| `duration_seconds` | how long something is. Only the search property `length_seconds` keeps its name, because users write it |
+| `timestamp_ticks` | a time in the unit of a file or stream, its time base |
+| `waveform_peaks`, `pair` | the minimum and maximum of each stretch of samples, for drawing a waveform; one such minimum and maximum |
+| `planes` | the samples of a video frame as the decoder returned them, before their conversion to RGB |
+| `seek`, `scrub` | go to a position; follow the user's drag along the timeline |
+| `live_media` | arrives in real time: a camera, a microphone, a screen or a stream |
+| `recording`, `segment` | live media saved to files; one of the consecutive files |
+| `is_lossless` | the result has exactly the same pixels or samples |
+| `bits_per_second` | a bitrate |
+| `mixing_space` | whether colors are mixed as linear light or as encoded sRGB |
+| `port`, `connection` | as in PipeWire and JACK: an input or output for one channel of an app or device; an output that is connected to an input |
+| `sink`, `source` of a sound server | as in PulseAudio: a device or stream that takes sound; one that provides it |
+
 In all parts:
 
 | Term | Meaning |
@@ -384,7 +427,7 @@ A module is named for what it provides: a noun, singular or plural, or `<noun>_<
 | `looks`, `look`, `dress`, `styles` | `styles`, `appearance`, `style_resolver`, `css` |
 | `ways` | `viewers` |
 | `smalls` | `thumbnails` |
-| `lays` | `layouts` |
+| `lays` | `layout_styles`, and `layouts` for the folder |
 | `signs` | `icons` |
 | `visits`, `travel` | `navigation_history`, `navigation` |
 | `doing` | `file_operations`, `undoable_actions` |
@@ -398,8 +441,8 @@ A module is named for what it provides: a noun, singular or plural, or `<noun>_<
 | `squares` | `treemap` |
 | `person` | `user_preferences` |
 | `meaning` | `accessibility_tree` |
-| `near`, `popped`, `beside` | `popup`, `window_menu_popup`, `side_controls` |
-| `faded`, `edged`, `shifted` | `fade_mask`, `window_border`, `display_list_offset` |
+| `near`, `popped`, `beside` | `attached_popup`, `menu_popup`, `adjacent_controls` |
+| `faded`, `edged`, `shifted` | `window_fade`, `window_border`, `offset_drawing` |
 | `weak` | `weak_map` |
 
 ## Phrases in comments, docs and texts

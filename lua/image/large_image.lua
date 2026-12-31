@@ -110,7 +110,7 @@ end
 -- tiles.
 function M.create_view(image_source, timer_queue)
 	--: is(image_source, ImageSource)
-	--: is(timer_queue, timers.Timers)
+	--: is(timer_queue, timers.TimerQueue)
 	--: returns(LargeImageView)
 	local uncropped_source, crop_rectangle, crop_origin = image_source, { x = 0, y = 0, width = image_source.width, height = image_source.height }, crop_origins[image_source]
 	--: is(crop_rectangle, image_orientation.ImageRectangle)
@@ -158,10 +158,10 @@ function LargeImageView:draw(drawing_list, w, h, visible_box, scale)
 	--: is(scale, Number)
 	--: returns()
 	local crop_rectangle, uncropped_source, image_pyramid = self.part, self.whole, self.steps
-	if not image_pyramid or w <= 0 or h <= 0 or visible_box.w <= 0 or visible_box.h <= 0 then return end
+	if not image_pyramid or w <= 0 or h <= 0 or visible_box.width <= 0 or visible_box.height <= 0 then return end
 	-- Pixels of the original per logical pixel.
 	local source_px_per_x, source_px_per_y = crop_rectangle.width / w, crop_rectangle.height / h
-	local left, top, right, bottom = max(0, visible_box.x * source_px_per_x), max(0, visible_box.y * source_px_per_y), min(crop_rectangle.width, (visible_box.x + visible_box.w) * source_px_per_x), min(crop_rectangle.height, (visible_box.y + visible_box.h) * source_px_per_y)
+	local left, top, right, bottom = max(0, visible_box.x * source_px_per_x), max(0, visible_box.y * source_px_per_y), min(crop_rectangle.width, (visible_box.x + visible_box.width) * source_px_per_x), min(crop_rectangle.height, (visible_box.y + visible_box.height) * source_px_per_y)
 	local visible_source_box = { x = crop_rectangle.x + left, y = crop_rectangle.y + top, width = right - left, height = bottom - top }
 	-- The placeholder is only drawn until the first tile is loaded. Below a transparent tile, both would be visible.
 	local placeholder_image = self.shared.placeholder_image

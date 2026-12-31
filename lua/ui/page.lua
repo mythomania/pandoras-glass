@@ -1,38 +1,39 @@
--- Writes a description (ui.page_description) and its look as a page: HTML and CSS as one would write them by hand. It's the same
--- description that ui.window_renderer shows in a window.
---
---   page.html(page, options) -> the document, with the elements from ui.markup. It's readable without scripts.
---   page.css(page, pictures) -> the style sheet of its look (ui.styles). page.BASE: the part that is the same for all pages, which has to be
---     loaded first.
-local filling_css = require("ui.object_fit_css")
+-- Creates HTML and CSS from a page description (ui.page_description) and its style sheet, similar to handwritten code and readable without
+-- scripts. ui.window_renderer displays the same description in a window.
+local object_fit_css = require("ui.object_fit_css")
 local markup = require("ui.markup")
-local styles = require("ui.styles")
-local things = require("ui.page_description")
+local style_sheet_css = require("ui.style_sheet_css")
+local page_description = require("ui.page_description")
 
 local M = {}
 
-M.BASE, M.css = styles.BASE, styles.css
+M.BASE_CSS, M.create_css = style_sheet_css.BASE_CSS, style_sheet_css.create_css
 
 --: local Piece = markup.HtmlNode
 --: local Attribute = markup.Attribute
 
--- rows: how many rows of a table to write; the page states the total. rtl: right-to-left. styles: the
--- addresses of the style sheets, in order. others: those of additional looks that a script can switch to. scripts: addresses of modules.
--- first: JSON for the scripts, in a script element of that type. pictures: as for page.css. documents: as for ui.markup.
---: Options = { language = String, rtl = Boolean, rows = Number, styles = List(String), others = Optional(List(String)), initial_data_json = Optional(String), scripts = Optional(List(String)), pictures = Optional(filling_css.Pictures), documents = Optional(Function({ String }, { String })) }
+-- max_table_rows: the maximum number of rows per table. The page still contains the total number.
+-- style_sheet_urls: in order. alternative_style_sheet_urls: other style sheets that a script can switch to. script_urls: those of modules.
+-- initial_data_json: JSON for the scripts, written to a script element of this type.
+-- get_picture_resource: as for create_css(). get_document_url: as in ui.markup.
+--: HtmlPageOptions = {
+--:   language = String, is_right_to_left = Boolean, max_table_rows = Number, style_sheet_urls = List(String), alternative_style_sheet_urls = Optional(List(String)),
+--:   initial_data_json = Optional(String), script_urls = Optional(List(String)), get_picture_resource = Optional(object_fit_css.GetPictureResource),
+--:   get_document_url = Optional(Function({ String }, { String })),
+--: }
 
-local function escape(text)
+local function escape_text(text)
 	--: is(text, String)
 	--: returns(String)
 	return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
 end
-local function quoted(text)
+local function escape_attribute_value(text)
 	--: is(text, String)
 	--: returns(String)
 	return (text:gsub("&", "&amp;"):gsub('"', "&quot;"))
 end
 
-local function element(tag, attributes, children)
+local function create_element(tag, attributes, children)
 	--: is(tag, String)
 	--: is(attributes, List(Attribute))
 	--: is(children, List(Piece))
@@ -40,65 +41,65 @@ local function element(tag, attributes, children)
 	return { discriminator = "element", tag = tag, attributes = attributes, children = children }
 end
 
-local VOID = { input = true, meta = true, link = true, img = true }
---: is(VOID, Map(String, Boolean))
--- Elements whose children are on separate lines. Whitespace between those has no effect.
-local BLOCK = { html = true, head = true, body = true, header = true, main = true, aside = true, table = true, thead = true, tbody = true, nav = true, div = true, menu = true, search = true,
+local VOID_TAGS = { input = true, meta = true, link = true, img = true }
+--: is(VOID_TAGS, Map(String, Boolean))
+-- Elements whose children are written on separate lines. Whitespace between these has no effect.
+local BLOCK_TAGS = { html = true, head = true, body = true, header = true, main = true, aside = true, table = true, thead = true, tbody = true, nav = true, div = true, menu = true, search = true,
 	fieldset = true, details = true, dialog = true, select = true, figure = true }
---: is(BLOCK, Map(String, Boolean))
+--: is(BLOCK_TAGS, Map(String, Boolean))
 
--- ids: the ones already written.
-local function write(piece, out, ids, indent)
-	--: is(piece, Piece)
-	--: is(out, List(String))
-	--: is(ids, Map(String, Boolean))
-	--: is(indent, Optional(String))
+-- written_ids: the ids that were already used.
+local function write_node(node, output_parts, written_ids, line_start)
+	--: is(node, Piece)
+	--: is(output_parts, List(String))
+	--: is(written_ids, Map(String, Boolean))
+	--: is(line_start, Optional(String))
 	--: returns()
-	if piece.discriminator == "words" then
-		out[#out + 1] = escape(piece.text)
+	if node.discriminator == "words" then
+		output_parts[#output_parts + 1] = escape_text(node.text)
 		return
 	end
-	if indent then out[#out + 1] = indent end
-	out[#out + 1] = "<" .. piece.tag
-	for _, a in ipairs(piece.attributes) do
+	if line_start then output_parts[#output_parts + 1] = line_start end
+	output_parts[#output_parts + 1] = "<" .. node.tag
+	for _, a in ipairs(node.attributes) do
 		if a[1] == "id" then
-			if ids[a[2]] then error("two things beside each other have the same key: " .. a[2], 0) end
-			ids[a[2]] = true
+			if written_ids[a[2]] then error("two things beside each other have the same key: " .. a[2], 0) end
+			written_ids[a[2]] = true
 		end
-		-- An empty value is equivalent to none, but for these attributes that would be confusing.
-		out[#out + 1] = a[2] == "" and a[1] ~= "alt" and a[1] ~= "value" and " " .. a[1] or (' %s="%s"'):format(a[1], quoted(a[2]))
+		-- An empty value is equivalent to no value, but for these attributes, omitting it would be confusing.
+		output_parts[#output_parts + 1] = a[2] == "" and a[1] ~= "alt" and a[1] ~= "value" and " " .. a[1] or (' %s="%s"'):format(a[1], escape_attribute_value(a[2]))
 	end
-	out[#out + 1] = ">"
-	-- Browsers drop a newline at the very start of a textarea.
-	if piece.tag == "textarea" then out[#out + 1] = "\n" end
-	if VOID[piece.tag] then return end
-	local deep = indent and (BLOCK[piece.tag] or piece.tag == "li" and #piece.children > 1) and #piece.children > 0
-	for _, child in ipairs(piece.children) do
-		-- Browsers read the content of a script literally, up to "</script" (HTML, section 13.2.5.4). In JSON, "<" only occurs in strings.
-		if piece.tag == "script" and child.discriminator == "words" then out[#out + 1] = (child.text:gsub("<", "\\u003c"))
-		else write(child, out, ids, deep and (indent or "") .. (piece.tag == "html" and "" or "\t") or nil) end
+	output_parts[#output_parts + 1] = ">"
+	-- Browsers ignore a newline at the start of a textarea.
+	if node.tag == "textarea" then output_parts[#output_parts + 1] = "\n" end
+	if VOID_TAGS[node.tag] then return end
+	local deep = line_start and (BLOCK_TAGS[node.tag] or node.tag == "li" and #node.children > 1) and #node.children > 0
+	for _, child in ipairs(node.children) do
+		-- Browsers read the content of a script literally up to "</script" (HTML, section 13.2.5.4). In JSON, "<" only occurs in strings.
+		if node.tag == "script" and child.discriminator == "words" then output_parts[#output_parts + 1] = (child.text:gsub("<", "\\u003c"))
+		else write_node(child, output_parts, written_ids, deep and (line_start or "") .. (node.tag == "html" and "" or "\t") or nil) end
 	end
-	if deep and indent then out[#out + 1] = indent end
-	out[#out + 1] = "</" .. piece.tag .. ">"
+	if deep and line_start then output_parts[#output_parts + 1] = line_start end
+	output_parts[#output_parts + 1] = "</" .. node.tag .. ">"
 end
 
-function M.html(page, o)
-	--: is(page, things.Page)
-	--: is(o, Options)
+function M.create_html(page, options)
+	--: is(page, page_description.Page)
+	--: is(options, HtmlPageOptions)
 	--: returns(String)
-	local head = { element("meta", { { "charset", "utf-8" } }, {}), element("meta", { { "name", "viewport" }, { "content", "width=device-width" } }, {}),
-		element("title", {}, { { discriminator = "words", text = page.title } }) }
+	local head = { create_element("meta", { { "charset", "utf-8" } }, {}), create_element("meta", { { "name", "viewport" }, { "content", "width=device-width" } }, {}),
+		create_element("title", {}, { { discriminator = "words", text = page.title } }) }
 	--: is(head, List(Piece))
-	for _, address in ipairs(o.styles) do head[#head + 1] = element("link", { { "rel", "stylesheet" }, { "href", address } }, {}) end
-	for _, address in ipairs(o.others or {}) do head[#head + 1] = element("link", { { "rel", "stylesheet" }, { "href", address }, { "media", "not all" } }, {}) end
-	for _, address in ipairs(o.scripts or {}) do head[#head + 1] = element("script", { { "type", "module" }, { "src", address } }, {}) end
-	if o.initial_data_json then head[#head + 1] = element("script", { { "type", "application/json" } }, { { discriminator = "words", text = o.initial_data_json } }) end
-	local body, out = markup.page(page, { pictures = o.pictures, documents = o.documents, rows = function() return 1, o.rows end }), { "<!doctype html>" }
-	--: is(out, List(String))
+	for _, address in ipairs(options.style_sheet_urls) do head[#head + 1] = create_element("link", { { "rel", "stylesheet" }, { "href", address } }, {}) end
+	for _, address in ipairs(options.alternative_style_sheet_urls or {}) do head[#head + 1] = create_element("link", { { "rel", "stylesheet" }, { "href", address }, { "media", "not all" } }, {}) end
+	for _, address in ipairs(options.script_urls or {}) do head[#head + 1] = create_element("script", { { "type", "module" }, { "src", address } }, {}) end
+	if options.initial_data_json then head[#head + 1] = create_element("script", { { "type", "application/json" } }, { { discriminator = "words", text = options.initial_data_json } }) end
+	local body, parts = markup.create_body_nodes(page, { get_picture_resource = options.get_picture_resource, get_document_url = options.get_document_url, get_visible_rows = function() return 1, options.max_table_rows end }), { "<!doctype html>" }
+	--: is(parts, List(String))
 	local ids = {}
 	--: is(ids, Map(String, Boolean))
-	write(element("html", o.rtl and { { "lang", o.language }, { "dir", "rtl" } } or { { "lang", o.language } }, { element("head", {}, head), element("body", {}, body) }), out, ids, "\n")
-	return table.concat(out) .. "\n"
+	write_node(create_element("html", options.is_right_to_left and { { "lang", options.language }, { "dir", "rtl" } } or { { "lang", options.language } }, { create_element("head", {}, head), create_element("body", {}, body) }), parts, ids, "\n")
+	return table.concat(parts) .. "\n"
 end
 
 return M

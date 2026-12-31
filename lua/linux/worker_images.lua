@@ -34,7 +34,7 @@ return function(system, how)
 	end
 	local start = locked({ start_process = lockeds({ c = system.c, memory = system.memory, architecture = system.architecture, root = system.root, socket = socket, read_file = function(path) return (file.read_file(path)) end, now_ms = system.now_ms }),
 		schedule = socket.schedule, now_ms = system.now_ms, log = log })
-	local media = media_of({ files = file.on_disk(), memory = system.memory, root = system.root, socket = { schedule = socket.schedule, wait = socket.wait }, start = start, now_ms = system.now_ms }, system.architecture, how.libraries_folder, {
+	local media = media_of({ files = file.on_disk(), memory = system.memory, root = system.root, event_loop = { schedule = socket.schedule, wait = socket.wait }, start_process = start, now_ms = system.now_ms }, system.architecture, how.libraries_folder, {
 		family_face = function(name, weight, choice) return its_fonts().load_family_face(name, weight, choice) end, preferred_face = function(names, weight, choice) return its_fonts().load_preferred_face(names, weight, choice) end, list = function(faces, more) return its_fonts().create_font_list(faces, more) end }, system.seconds_since_1970)
 	return { open_worker_image = function(from, told) return media.open_picture(from, told, nil) end, worker_image_encoder = media.write_pictures }
 end

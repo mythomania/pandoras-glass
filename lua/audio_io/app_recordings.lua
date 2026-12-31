@@ -1,24 +1,28 @@
--- The lines of this program that record right now, for a way where nothing but the program itself could end them, as with ALSA.
---
---   own_recordings() -> a Recordings, which is handed to those who open such lines (audio_io.alsa_lines) and to those who list who records (audio_io.alsa_devices)
---     begun(own) -> a function for when it has ended. own: process: the number of the process that has the device; place: which, as "PCH, 0"; end_it(): ends the line, whose follower is told why
---     find(process, place) -> one that this process has there now, or nil
---: Own = { process = Number, place = String, end_it = Function({}, {}) }
---: Recordings = { begun = Function({ Own }, { Function({}, {}) }), find = Function({ Number, String }, { Optional(Own) }) }
+-- Tracks the capture streams of this app that are recording, for sound systems where only the app itself can end them, such as ALSA.
+-- The code that opens streams (audio_io.alsa_card_streams) and the code that lists recording programs (audio_io.alsa_devices) share one AppRecordings.
+
+-- process_id: of the process that has the device open. device_name: as in audio_io.alsa_card_streams.format_device_name().
+-- stop(): ends the stream. Its listener's on_interrupted gets the reason.
+--: AppRecording = { process_id = Number, device_name = String, stop = Function({}, {}) }
+-- add(recording): returns a function that removes it again.
+--: AppRecordings = { add = Function({ AppRecording }, { Function({}, {}) }), find = Function({ Number, String }, { Optional(AppRecording) }) }
 
 return function()
-	local all = {} --: is(all, List(Own))
-	local own = { begun = function(one)
-		--: is(one, Own)
-		all[#all + 1] = one
+	--: returns(AppRecordings)
+	local recordings = {} --: is(recordings, List(AppRecording))
+	local function add(recording)
+		--: is(recording, AppRecording)
+		--: returns(Function({}, {}))
+		recordings[#recordings + 1] = recording
 		return function()
-			for i, other in ipairs(all) do if other == one then table.remove(all, i) break end end
+			for index, other in ipairs(recordings) do if other == recording then table.remove(recordings, index) break end end
 		end
-	end, find = function(process, place)
-		--: is(process, Number); is(place, String)
-		for _, one in ipairs(all) do if one.process == process and one.place == place then return one end end
+	end
+	local function find(process_id, device_name)
+		--: is(process_id, Number); is(device_name, String)
+		--: returns(Optional(AppRecording))
+		for _, recording in ipairs(recordings) do if recording.process_id == process_id and recording.device_name == device_name then return recording end end
 		return nil
-	end }
-	--: is(own, Recordings)
-	return own
+	end
+	return { add = add, find = find }
 end

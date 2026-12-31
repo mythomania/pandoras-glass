@@ -1,11 +1,11 @@
--- audio_io.sound_line's SoundLines for playing on Windows, on the speaker that the person chose there. If they choose another one, the line is over, and a new one is on that.
+-- The PlaybackDevice (audio_io.pcm_stream) of Windows, on the speaker that the person chose there. If they choose another one, the line is over, and a new one is on that.
 --
---   sound_lines({ c, memory, turns, now_ms }) -> a SoundLines; as windows.system has them
+--   sound_lines({ c, memory, turns, now_ms }) -> a PlaybackDevice; as windows.system has them
 -- What has a deadline is a thread in data/c/win/source/sound.c, so a pause of this program only makes a gap if it's longer than the delay that was asked for.
 -- TODO: recording. Windows asks nobody for programs outside its store, so it needs what tells people that it happens (audio_io.app_recordings).
 local memories = require("bind.memory")
 local results = require("results")
-local lines = require("audio_io.sound_line")
+local pcm_stream = require("audio_io.pcm_stream")
 local texts = require("windows.buffer_strings")
 local turns_of = require("windows.event_loop")
 local win = require("c.win")
@@ -20,8 +20,8 @@ return function(options)
 
 	local function line_of(own, channels, rate)
 		--: is(own, win.win_sound); is(channels, Number); is(rate, Number)
-		--: returns(lines.Line)
-		local about, following = memory.Doubles(c.WIN_SOUND_ABOUT), {} --: is(following, Map(results.EventListener(lines.SoundLineEvent), Boolean))
+		--: returns(pcm_stream.PlaybackStream)
+		local about, following = memory.Doubles(c.WIN_SOUND_ABOUT), {} --: is(following, Map(results.EventListener(pcm_stream.PlaybackEvent), Boolean))
 		-- has_told: of the room that there is, until something is written
 		local is_closed, has_told, lost, over = false, false, 0, nil --: is(over, Optional(String))
 		local function look()
@@ -31,9 +31,9 @@ return function(options)
 		end
 		local unwatch = function() end --: is(unwatch, Function({}, {}))
 		local function tell(f)
-			--: is(f, Function({ results.EventListener(lines.SoundLineEvent) }, {}))
+			--: is(f, Function({ results.EventListener(pcm_stream.PlaybackEvent) }, {}))
 			--: returns()
-			local all = {} --: is(all, List(results.EventListener(lines.SoundLineEvent)))
+			local all = {} --: is(all, List(results.EventListener(pcm_stream.PlaybackEvent)))
 			for one in pairs(following) do all[#all + 1] = one end
 			for _, one in ipairs(all) do if following[one] and not is_closed then f(one) end end
 		end
@@ -44,11 +44,11 @@ return function(options)
 			has_told = true
 			local room, missed = about:get(1), lost
 			lost = 0
-			if missed > 0 then tell(function(one) one.on_event({ discriminator = "missed", lost_samples = missed }) end) end
-			tell(function(one) one.on_event({ discriminator = "room", samples = room }) end)
+			if missed > 0 then tell(function(one) one.on_event({ discriminator = "underrun", lost_samples = missed }) end) end
+			tell(function(one) one.on_event({ discriminator = "writable", writable_samples = room }) end)
 		end)
-		local line = { samples_per_second = rate, channels = channels, has_exclusive_access = false, follow = function(follower)
-			--: is(follower, results.EventListener(lines.SoundLineEvent))
+		local line = { samples_per_second = rate, channels = channels, has_exclusive_access = false, subscribe = function(follower)
+			--: is(follower, results.EventListener(pcm_stream.PlaybackEvent))
 			local is_stopped = false
 			turns.wake(function()
 				if is_stopped or is_closed then return end
@@ -62,31 +62,31 @@ return function(options)
 			if is_closed or over or count <= 0 then return 0 end
 			has_told = false
 			return (c.win_sound_write(own, samples:subarray(0, count * channels))) or 0
-		end, mark_samples_complete = function() if not is_closed then c.win_sound_rest(own) end end, find_delay_samples = function()
+		end, mark_samples_complete = function() if not is_closed then c.win_sound_rest(own) end end, get_delay_samples = function()
 			if is_closed or over then return 0 end
 			look()
 			return about:get(2)
-		end, knows_delay = function()
+		end, is_delay_complete = function()
 			if is_closed or over then return false end
 			look()
 			return about:get(3) == 1
-		end, choose_delay = nil, close = function()
+		end, set_delay = nil, close = function()
 			if is_closed then return end
 			is_closed = true
 			unwatch()
 			c.win_sound_close(own)
-		end } --: is(line, lines.Line)
+		end } --: is(line, pcm_stream.PlaybackStream)
 		return line
 	end
 
 	local function open(wanted, told)
-		--: is(wanted, lines.SoundLineOptions); is(told, results.ResultCallback(lines.Line))
+		--: is(wanted, pcm_stream.PcmStreamOptions); is(told, results.ResultCallback(pcm_stream.PlaybackStream))
 		--: returns(results.Operation)
-		local own, code = c.win_sound_open(wanted.channels, wanted.delay_ms)
+		local own, code = c.win_sound_open(wanted.channels, wanted.max_delay_ms)
 		if not own then return results.deliver_later(tools, told, results.failed("no sound: " .. why_of(code))) end
 		local about, unwatch, is_told = memory.Doubles(c.WIN_SOUND_ABOUT), function() end, false --: is(unwatch, Function({}, {}))
 		local function finish(result)
-			--: is(result, results.Result(lines.Line))
+			--: is(result, results.Result(pcm_stream.PlaybackStream))
 			--: returns()
 			if is_told then return end
 			is_told = true
@@ -104,6 +104,6 @@ return function(options)
 		local running = { cancel = function() turns.wake(function() finish({ discriminator = "stopped" }) end, options.now_ms()) end } --: is(running, results.Operation)
 		return running
 	end
-	local own = { name = "Windows", open = open } --: is(own, lines.SoundLines)
+	local own = { name = "Windows", open_stream = open } --: is(own, pcm_stream.PlaybackDevice)
 	return own
 end

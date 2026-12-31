@@ -556,7 +556,7 @@ one wait. The rest follows from the protocol:
 - **The rectangle has to lie inside the parent, and not be empty**, else the connection ends. GTK cuts it, and so does the
   window, against the size the compositor last saw. What lies outside altogether becomes the nearest pixel inside.
 - **With `grab`, a press on another program closes it.** Presses on the program's own window still arrive there, and it
-  decides itself. That's what `away` in `ui.md` needs. Mutter gives the grab only for the latest press of a button or finger, or for the
+  decides itself. That's what `on_outside_press` in `ui.md` needs. Mutter gives the grab only for the latest press of a button or finger, or for the
   latest event of a key; so that's what the window names. Refused, the popup is closed at once, by the same event.
 - **Closed from outside, it's gone when the event `popup_done` arrives**, with all popups in it, the innermost first. `popup:close()` also
   closes those in it. Closing the outer one first would end the connection in Mutter and wlroots.
@@ -1033,7 +1033,7 @@ Measured on the same graphics and in the same private sway, at 60 refreshes per 
 
 **Films are sent as the decoder returns them** (`draw/video_frame_planes.lua`): 4:2:0 has 1.5 bytes per pixel instead of 4, and the card converts colors and scales, which costs the processor up to 1 s per second. A resized window needs no new pictures from the decoder. The converted picture usually has exactly the size at which it's drawn, so that it's resampled once. At 3840×2160 the built-in graphics shows all 60 pictures per second of a film of that size. It got 38 when the card needed 17.6 ms for each, more than the 16.7 between two refreshes, and only began the next one once this one was handed over. Three things changed that:
 
-- **The next picture is converted ahead of time,** in an order of its own after that of the frame (`GpuPainter:prepare_next_video_frame`), so that a frame doesn't wait for the conversion. Which picture comes next goes by the smallest of the last four steps (`Player:coming`), as a film can have more pictures than the screen shows. If it's another one after all, that one is converted with its frame.
+- **The next picture is converted ahead of time,** in an order of its own after that of the frame (`GpuPainter:prepare_next_video_frame`), so that a frame doesn't wait for the conversion. Which picture comes next goes by the smallest of the last four steps (`Player:find_likely_next_frame()`), as a film can have more pictures than the screen shows. If it's another one after all, that one is converted with its frame.
 - **A picture that is drawn at its own size is copied** (`Target:copied`): if it's opaque, at whole pixels, and in a box with square corners. Only the strips around it are cleared. Clearing everything and blending the picture over it took 4.9 ms.
 - **The shader has a short way for up to 4 samples** (`few` in `data/shaders/planes.frag`), which averages both color planes at once. The conversion takes 9.5 ms instead of 11.6. Planes with both colors in one still go the longer way.
 
@@ -1159,4 +1159,4 @@ A magnifier is a group with a map. The others distort, for which a list has `dis
 
 On the processor, a distorting lens of 220 px takes about 6 ms for each frame at scale 1, about half of it for the content. One that covers more than 400 by 400 device pixels is drawn at half resolution while it's dragged, and sharp once it's released. On the card it's always sharp.
 
-A person's `still` (`ui.elements`) comes from the desktop: `reduced-motion` of the portal, or what GNOME and KDE call it (`ui.desktop_stillness`). Lenses only move when they're dragged, so it changes nothing for them.
+`prefers_reduced_motion` (`UserPreferences` in `ui.elements`) comes from the desktop: `reduced-motion` of the portal, or what GNOME and KDE call it (`ui.desktop_reduced_motion`). Lenses only move when they're dragged, so it changes nothing for them.

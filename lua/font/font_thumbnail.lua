@@ -38,15 +38,15 @@ local function new(positioned_glyphs, bounds, face, drawing_options)
 			end
 		end
 	end
-	--: is(draw, elements.Draw)
+	--: is(draw, elements.DrawFunction)
 	local function make()
 		--: returns(elements.Element)
-		return { discriminator = "drawing", key = "letters", w = 0, h = drawing_options.height_px, draw = draw, args = { drawing_options.get_theme().document.ink } }
+		return { discriminator = "drawing", key = "letters", width = 0, height = drawing_options.height_px, draw = draw, draw_arguments = { drawing_options.get_theme().document.ink } }
 	end
-	return setmetatable({ bar = bars.new(), has_fixed_size = true, make = make }, Letters)
+	return setmetatable({ scroll_bar_state = bars.new(), has_fixed_size = true, make = make }, Letters)
 end
 
-function Letters:element(key)
+function Letters:create_element(key)
 	--: is(key, String)
 	--: returns(elements.Element)
 	return elements.create_part(key, self.make)

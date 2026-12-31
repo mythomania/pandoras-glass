@@ -43,15 +43,15 @@ local MOST_BELOW = 0.5
 --:   actions = List(presentations.Offer),
 --: }
 
-local function line(list, w, h, args, status) list:fill(status.hovered and w / 2 - 1.5 or w / 2 - 0.5, 0, status.hovered and 3 or 1, h, args[1] or 0) end
---: is(line, elements.Draw)
+local function line(list, w, h, args, status) list:fill(status.is_hovered and w / 2 - 1.5 or w / 2 - 0.5, 0, status.is_hovered and 3 or 1, h, args[1] or 0) end
+--: is(line, elements.DrawFunction)
 
 local FULL = { measure_intrinsic_widths = function() return 0, 0 end, place_children = function(children, room)
 	for i = 1, children.count do
-		children.get_child(i):measure(room.w, room.h)
+		children.get_child(i):measure(room.width, room.height)
 		children.get_child(i):set_position(0, 0)
 	end
-	return room.w, room.h or 0
+	return room.width, room.height or 0
 end } --: is(FULL, elements.LayoutManager)
 -- The last child is at the lower edge: as high as it needs if is_tight is false, and MOST_BELOW of the height if it's true or if it needs more, which too_high() is then told.
 -- The others share the rest in a grid of cells that are as near to square as it goes.
@@ -59,8 +59,8 @@ local function split(is_tight, too_high)
 	--: is(is_tight, Boolean); is(too_high, Function({}, {}))
 	--: returns(elements.LayoutManager)
 	local own = { measure_intrinsic_widths = function() return 0, 0 end, place_children = function(children, room)
-		local w, h, count = room.w, room.h or 0, children.count - 1
-		local below, most = children.get_child(children.count), math.floor((room.h or 0) * MOST_BELOW)
+		local w, h, count = room.width, room.height or 0, children.count - 1
+		local below, most = children.get_child(children.count), math.floor((room.height or 0) * MOST_BELOW)
 		local low = most
 		if not is_tight then
 			local _, needed = below:measure(w, nil)
@@ -75,18 +75,18 @@ local function split(is_tight, too_high)
 		for i = 1, count do
 			local column = (i - 1) % columns
 			children.get_child(i):measure(cell_w, cell_h)
-			children.get_child(i):set_position((room.rtl and columns - 1 - column or column) * cell_w, math.floor((i - 1) / columns) * cell_h)
+			children.get_child(i):set_position((room.is_right_to_left and columns - 1 - column or column) * cell_w, math.floor((i - 1) / columns) * cell_h)
 		end
 		return w, h
 	end } --: is(own, elements.LayoutManager)
 	return own
 end
-local EMPTY = { discriminator = "group", arrange = FULL, children = {} } --: is(EMPTY, elements.Element)
+local EMPTY = { discriminator = "group", layout_manager = FULL, children = {} } --: is(EMPTY, elements.Element)
 
 return function(o)
 	--: is(o, presentations.SidePreviewContext)
 	local options, side, noted = o.main_window_options, o.preview_panel, changes.new()
-	local all_timers = options.ui_state:timers()
+	local all_timers = options.ui_state:get_timer_queue()
 	local dragged = nil --: is(dragged, Optional(Number))
 	-- currents: those that are shown, in the order of what is chosen. currents_at: their addresses, each followed by a line break.
 	local currents, currents_at = {}, "" --: is(currents, List(Current))
@@ -206,13 +206,13 @@ return function(o)
 		local ask = side.get_width_px() and side.several
 		local several = ask and ask() or nil
 		if not is_whole then several_shown = several end
-		if not several then return { title = "", style_sheet = options.get_theme().unknown, top = {}, main = { discriminator = "text", key = "says", text = says } } end
+		if not several then return { title = "", style_sheet = options.get_theme().unknown, header_elements = {}, main_element = { discriminator = "text", key = "says", text = says } } end
 		local look, now = several.look, facts
 		local children = {} --: is(children, List(things.PageElement))
 		local function whole()
 			--: returns(things.Page)
 			local all = { discriminator = "group", key = "several", style_rule = look.several, children = children } --: is(all, things.PageElement)
-			return { title = "", style_sheet = look, top = is_whole and { all } or {}, main = is_whole and { discriminator = "text", key = "nothing", text = "" } or all }
+			return { title = "", style_sheet = look, header_elements = is_whole and { all } or {}, main_element = is_whole and { discriminator = "text", key = "nothing", text = "" } or all }
 		end
 		if not is_whole and several.count > MOST then children[1] = several.tiles() end
 		local said = { { discriminator = "text", key = "count", style_rule = look.count, text = json.serialize_number(several.count) .. " items" } } --: is(said, List(things.PageElement))
@@ -235,13 +235,13 @@ return function(o)
 		local buttons = {} --: is(buttons, List(things.PageElement))
 		for i, one in ipairs(now.actions) do
 			local id = one.id
-			buttons[i] = { discriminator = "button", key = "do " .. id, style_rule = look.action, states = one.is_destructive and { "destructive" } or nil, text = one.label, press = function() o.run(id) end }
+			buttons[i] = { discriminator = "button", key = "do " .. id, style_rule = look.action, state_names = one.is_destructive and { "destructive" } or nil, text = one.label, press = function() o.run(id) end }
 		end
-		if #buttons > 0 then children[#children + 1] = { discriminator = "group", key = "actions", style_rule = look.actions, label = "Actions", children = buttons } end
+		if #buttons > 0 then children[#children + 1] = { discriminator = "group", key = "actions", style_rule = look.actions, accessible_name = "Actions", children = buttons } end
 		return whole()
 	end
 	-- Below several previews, where all of it has room. Another one than what scrolls, as that is never asked how high it would be.
-	local ground_whole = shown.new({ person = o.person, ui_state = keeping.new(nil), page = function() return page(true) end })
+	local ground_whole = shown.new({ user_preferences = o.person, ui_state = keeping.new(nil), get_page = function() return page(true) end })
 	local NEEDED = split(false, function()
 		all_timers:schedule_after(0, function()
 			if is_tight then return end
@@ -250,10 +250,10 @@ return function(o)
 		end)
 	end)
 	local TIGHT = split(true, function() end)
-	local ground = shown.new({ person = o.person, ui_state = keeping.new(nil), page = function() return page(false) end, pictures = function(name)
+	local ground = shown.new({ user_preferences = o.person, ui_state = keeping.new(nil), get_page = function() return page(false) end, find_picture = function(name)
 		local several = several_shown
 		return several and several.pictures(name)
-	end, documents = function(name)
+	end, get_document_view = function(name)
 		local several = several_shown
 		if not several then error("there is no document " .. name, 0) end
 		return several.documents(name)
@@ -270,18 +270,18 @@ return function(o)
 		if count ~= 1 then tell(count == 0 and "Select an item to preview it" or json.serialize_number(count) .. " items") end
 		if count > 1 or facts then gather_soon() end
 		local says_part = elements.create_part("says", ground)
-		if #currents == 0 then return { discriminator = "group", arrange = FULL, clip = { border = 0, corner_radius = 0 }, children = { says_part } } end
+		if #currents == 0 then return { discriminator = "group", layout_manager = FULL, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { says_part } } end
 		local children = {} --: is(children, List(elements.Element))
 		for i, each in ipairs(currents) do
 			local inside = each.one.element()
 			if #currents == 1 then
 				if each.why then tell(each.why) elseif count == 1 then tell("") end
-				return { discriminator = "group", arrange = FULL, clip = { border = 0, corner_radius = 0 }, children = { inside or says_part } }
+				return { discriminator = "group", layout_manager = FULL, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { inside or says_part } }
 			end
-			children[i] = { discriminator = "group", arrange = FULL, clip = { border = 0, corner_radius = 0 }, children = { inside or EMPTY } }
+			children[i] = { discriminator = "group", layout_manager = FULL, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { inside or EMPTY } }
 		end
 		children[#children + 1] = is_tight and says_part or elements.create_part("says_whole", ground_whole)
-		return { discriminator = "group", arrange = is_tight and TIGHT or NEEDED, children = children }
+		return { discriminator = "group", layout_manager = is_tight and TIGHT or NEEDED, children = children }
 	end
 	local function width_in(w)
 		--: is(w, Number)
@@ -289,18 +289,18 @@ return function(o)
 		return math.floor(math.max(math.min(LEAST, w / 2), math.min(dragged or side.get_width_px() or 0, w - EDGE - math.min(LEAST, w / 2))))
 	end
 	local arrange = { measure_intrinsic_widths = function() return 0, 0 end, place_children = function(children, room)
-		local w, h, wide = room.w, room.h or 0, 0
+		local w, h, wide = room.width, room.height or 0, 0
 		local content, edge, preview = children.get_child(1), children.count > 1 and children.get_child(2) or nil, children.count > 2 and children.get_child(3) or nil
 		if edge and preview then
 			wide = width_in(w)
 			preview:measure(wide, h)
-			preview:set_position(room.rtl and 0 or w - wide, 0)
+			preview:set_position(room.is_right_to_left and 0 or w - wide, 0)
 			edge:measure(EDGE, h)
-			edge:set_position(room.rtl and wide or w - wide - EDGE, 0)
+			edge:set_position(room.is_right_to_left and wide or w - wide - EDGE, 0)
 			wide = wide + EDGE
 		end
 		content:measure(w - wide, h)
-		content:set_position(room.rtl and wide or 0, 0)
+		content:set_position(room.is_right_to_left and wide or 0, 0)
 		return w, h
 	end } --: is(arrange, elements.LayoutManager)
 	-- Another one for another width, as only that has it arranged again.
@@ -311,18 +311,18 @@ return function(o)
 	local held_x = 0
 	-- Its own box moves along while it's dragged, so the pointer is where that is now, and as far from its left edge as it was pressed.
 	local function drag(d)
-		--: is(d, controls.Drag)
+		--: is(d, controls.DragEvent)
 		--: returns()
 		local window = o.window()
 		if not window then return end
-		if d.start then held_x = d.x end
+		if d.is_start then held_x = d.x end
 		local box = window.box(function(path) return path:match("[^/]*$") == "side_preview_edge" end)
 		if not box then return end
 		local w, x = (window.size()), box.x + d.x - held_x
-		local wide = math.floor(math.max(LEAST, math.min(w - EDGE - LEAST, o.person.rtl and x or w - x - EDGE)) + 0.5)
+		local wide = math.floor(math.max(LEAST, math.min(w - EDGE - LEAST, o.person.is_right_to_left and x or w - x - EDGE)) + 0.5)
 		if d.is_end then
 			dragged = nil
-			if not d.start then side.set_wide(wide) end
+			if not d.is_start then side.set_wide(wide) end
 		else dragged = wide end
 		noted:record_change("wide")
 	end
@@ -340,14 +340,14 @@ return function(o)
 			end
 			local children = { content } --: is(children, List(elements.Element))
 			if wide then
-				children[2] = { discriminator = "group", key = "side_preview_edge", arrange = FULL, is = { role = "separator", name = "Width of the preview", cursor = "col_resize", should_preserve_focus = true, drag = drag }, children = { { discriminator = "drawing", w = 0, h = 0, draw = line, args = { options.get_theme().colors.line } } } }
+				children[2] = { discriminator = "group", key = "side_preview_edge", layout_manager = FULL, control = { role = "separator", name = "Width of the preview", cursor_shape = "col_resize", should_preserve_focus = true, on_drag = drag }, children = { { discriminator = "drawing", width = 0, height = 0, draw = line, draw_arguments = { options.get_theme().colors.border_color } } } }
 				children[3] = elements.create_part("side_preview", pane)
 			elseif #currents > 0 or wanted_at ~= "" then
 				wanted, wanted_at = {}, ""
 				if waiting then all_timers:cancel_timer(waiting) end
 				waiting = all_timers:schedule_after(0, follow)
 			end
-			return { discriminator = "group", arrange = arrange_now(), children = children }
+			return { discriminator = "group", layout_manager = arrange_now(), children = children }
 		end
 	end
 	local out = nested.route(options, function()

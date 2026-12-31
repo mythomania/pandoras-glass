@@ -16,7 +16,7 @@ local path = require("path")
 local image_formats = require("pdog.image_formats")
 local image_reader = require("image.image_reader")
 local format_detection = require("media.format_detection")
-local video_source = require("video.video_source")
+local video_source = require("video.media_source")
 local tiff_structure = require("image.metadata.tiff")
 
 local M = {}
@@ -118,7 +118,7 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 			local first_bytes, read_error, byte_count = nil, nil, 0 --: is(first_bytes, Optional(String)); is(read_error, Optional(String)); is(byte_count, Number)
 			-- Go by the name if possible, because there can be very many files. SVG and other formats start like text files.
 			if category_id == "image" or category_id == "other" then first_bytes, read_error, byte_count = read_first_bytes(file_path) end
-			local format = first_bytes and format_detection.picture(first_bytes)
+			local format = first_bytes and format_detection.detect_image_format(first_bytes)
 			-- A selected file with a damaged start is still one that the user wants to convert.
 			if category_id ~= "image" and not format then
 				if is_given then callbacks.on_unconvertible_image(file_path, read_error or "Not a picture.") elseif not is_counted then other_file_count = other_file_count + 1 end

@@ -63,7 +63,7 @@ return function(o)
 			local look_now = seen()
 			local choice = look_now.font
 			if letters == "fixed" then choice = look_now.code_font end
-			return choice and { fonts = fonts_for(choice, letters), size = choice.size_scale or 1 } or nil
+			return choice and { fonts = fonts_for(choice, letters), size_factor = choice.size_scale or 1 } or nil
 		end)
 		new.prefers_reduced_motion, all_persons[new] = is_still_now, true
 		return new

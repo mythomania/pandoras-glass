@@ -22,7 +22,7 @@ local ffmpeg = require("c.ffmpeg")
 local heif_properties = require("image.heif_properties")
 local memories = require("bind.memory")
 local sandbox_child = require("sandboxed_process.child")
-local video_track = require("video.video_track")
+local video_track = require("video.track_decoder")
 
 -- The limit for a single allocation by FFmpeg, which is also the maximum of an int.
 local MAX_ALLOCATION_BYTES = 2 ^ 31 - 1
@@ -51,12 +51,12 @@ local function is_close_to_srgb_curve(f, transfer_characteristics)
 end
 
 return function(sys)
-	--: is(sys, video_track.System)
+	--: is(sys, video_track.DecoderPlatform)
 	--: returns(sandbox_child.PrepareRequestHandler)
 	local f, memory = sys.libraries.ffmpeg, sys.memory
 
 	return function()
-		local opener = video_track.new(sys)
+		local opener = video_track.create_track_opener(sys)
 		local check_result = opener.check
 		f.av_log_set_level(f.AV_LOG_QUIET)
 		f.av_max_alloc(MAX_ALLOCATION_BYTES)
@@ -150,7 +150,7 @@ return function(sys)
 			--: is(source, DecodedImageSource)
 			--: is(halving_count, Number)
 			--: returns(ImageTrackDecoder)
-			local film, track = opener.open(true), source.track_index
+			local film, track = opener.open_container_without_stream_info(), source.track_index
 			local context = open_codec_context(film, track, halving_count, is_strict, THREADS)
 			local past = {} --: is(past, List(PastFrame))
 			local decoder = { past_frames = past, track_index = track, format_context = film, codec_context = context, frame = nil, frame_number = -1, halving_count = halving_count, has_read_all = false,
@@ -191,18 +191,18 @@ return function(sys)
 					end
 					return true
 				end
-				if reason ~= -f.EAGAIN and reason ~= f.AVERROR_EOF then decoding_problem = opener.words("it can't be decoded", reason) end
+				if reason ~= -f.EAGAIN and reason ~= f.AVERROR_EOF then decoding_problem = opener.describe_error("it can't be decoded", reason) end
 				if decoder.has_read_all then return false end
 				local packet = allocate_packet()
 				local has_packet
 				has_packet, reason = f.av_read_frame(format_context, packet)
 				if not has_packet then
-					if reason ~= f.AVERROR_EOF then decoding_problem = opener.words("the rest of the file can't be read", reason) end
+					if reason ~= f.AVERROR_EOF then decoding_problem = opener.describe_error("the rest of the file can't be read", reason) end
 					decoder.has_read_all = true
 					f.avcodec_send_packet(codec_context, nil)
 				elseif f.AVPacket_stream_index(packet) == decoder.track_index then
 					ok, reason = f.avcodec_send_packet(codec_context, packet)
-					if not ok then decoding_problem = opener.words("it can't be decoded", reason) end
+					if not ok then decoding_problem = opener.describe_error("it can't be decoded", reason) end
 				else
 					-- The packet belongs to another track.
 				end
@@ -308,7 +308,7 @@ return function(sys)
 				end
 			end
 			-- In FFmpeg, the ID of a track or group is the ID of its item (mov_read_infe and mov_parse_tiles in libavformat/mov.c).
-			local find_item_properties = format:find("mov", 1, true) and heif_properties.create_property_finder(opener.read) or nil
+			local find_item_properties = format:find("mov", 1, true) and heif_properties.create_property_finder(opener.read_file_bytes) or nil
 			local function create_source(source_track_index, source_group_index)
 				--: is(source_track_index, Optional(Number))
 				--: is(source_group_index, Optional(Number))
@@ -367,14 +367,14 @@ return function(sys)
 		local function read_frame_durations(track_index)
 			--: is(track_index, Number)
 			--: returns(List(String))
-			local format_context, durations = opener.open(true), {}
+			local format_context, durations = opener.open_container_without_stream_info(), {}
 			--: is(durations, List(String))
 			local stream = f.AVFormatContext_streams(format_context, track_index)
 			local time_base_seconds = stream and f.AVStream_time_base_num(stream) / math.max(1, f.AVStream_time_base_den(stream)) or 0
 			local packet = allocate_packet()
 			while (f.av_read_frame(format_context, packet)) and #durations < MAX_FRAMES do
 				if f.AVPacket_stream_index(packet) == track_index then
-					local _, _, duration = opener.packet_times(packet)
+					local _, _, duration = opener.read_packet_timestamps(packet)
 					durations[#durations + 1] = ("%.6f"):format(duration * time_base_seconds)
 				end
 				f.av_packet_unref(packet)
@@ -577,17 +577,17 @@ return function(sys)
 					set_frame_colors(frame, tile_layout.colors_by_track[pending_tile.track_index] or image_properties and image_properties.heif_colors)
 					frames_by_track[pending_tile.track_index] = frame
 				else
-					decoding_problem = opener.words("a tile can't be decoded", reason)
+					decoding_problem = opener.describe_error("a tile can't be decoded", reason)
 					f.av_frame_free(frame)
 				end
 				f.avcodec_free_context(pending_tile.codec_context)
 				draw_decoded_tiles()
 			end
-			local format_context, packet = opener.open(true), allocate_packet()
+			local format_context, packet = opener.open_container_without_stream_info(), allocate_packet()
 			while next_tile_index <= #tile_layout.track_indices do
 				local has_packet, reason = f.av_read_frame(format_context, packet)
 				if not has_packet then
-					if reason ~= f.AVERROR_EOF then decoding_problem = opener.words("the rest of the file can't be read", reason) end
+					if reason ~= f.AVERROR_EOF then decoding_problem = opener.describe_error("the rest of the file can't be read", reason) end
 					break
 				end
 				local track_index = f.AVPacket_stream_index(packet)
@@ -603,7 +603,7 @@ return function(sys)
 						--: is(pending_tile, PendingTile)
 						pending_tiles[#pending_tiles + 1] = pending_tile
 					else
-						decoding_problem = opener.words("a tile can't be decoded", reason)
+						decoding_problem = opener.describe_error("a tile can't be decoded", reason)
 						is_track_decoded[track_index] = true
 						f.avcodec_free_context(codec_context)
 					end
@@ -685,9 +685,9 @@ return function(sys)
 			local has_reduced_ffmpeg = arguments[3] == 1
 			local format_context = nil
 			if has_reduced_ffmpeg then
-				local worked, opened = pcall(function() return opener.open(true) end)
+				local worked, opened = pcall(function() return opener.open_container_without_stream_info() end)
 				format_context = worked and opened or nil
-			else format_context = opener.open(true) end
+			else format_context = opener.open_container_without_stream_info() end
 			if not format_context then return { 0, 0, 1 } end
 			local source, alpha_source, format = choose_image(format_context)
 			local track_index, tile_layout = source.track_index, source.tile_layout

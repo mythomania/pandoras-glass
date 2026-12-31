@@ -18,7 +18,7 @@ return function(around, field)
 	--: is(around, way.ViewerContext); is(field, fields.Field)
 	local set = around.get_theme("text", around.resource).editor
 	local wanted, stays = set.cursor_position.value, set.cursor_position_always_visible.value
-	if wanted == false or wanted == nil and not field.code then return nil, false end
+	if wanted == false or wanted == nil and not field.code_options then return nil, false end
 	field:get_edit_revision()
 	local on, content, letters, from, to = field.edited_text, field.edited_text.content, 0, math.huge, 0 --: is(letters, Optional(Number))
 	for _, one in ipairs(on.selected) do
@@ -33,7 +33,7 @@ return function(around, field)
 	end
 	local count = #on.selected
 	if letters == 0 then
-		if not field:can_change() then return nil, false end
+		if not field:is_editable() then return nil, false end
 		if count > 1 then return count .. " carets", stays end
 		local line = line_of(on.caret)
 		local start = pieces.get_line_start(content, line)

@@ -26,7 +26,7 @@ return function(o)
 			local function seen() return around.get_theme("font", around.resource) end
 			local view = characters.create_font_view({ font = font, face = nothing, character_names = o.names(), timers = around.timers, person = around.person, get_colors = function()
 				local now = seen()
-				return { ink = now.document.ink, secondary_text_color = now.document.pale, line = now.panel.line, hover_background_color = now.document.raised, fill = now.panel.fill }
+				return { ink = now.document.ink, secondary_text_color = now.document.pale, line = now.panel.border_color, hover_background_color = now.document.raised, fill = now.panel.background_color }
 			end, get_slider_colors = function() return seen().panel end, copy = function(text) around.copy(selections.create_text_source(text)) end, show_message = around.show_message, set_axis = hears.set_axis })
 			told({ faces = font.face_count, names = font.read_face_names, face = function(index, hear)
 				font.select_face(index, function(face, trouble)

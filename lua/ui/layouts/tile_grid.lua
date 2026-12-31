@@ -1,62 +1,67 @@
--- As many equal columns of at least a given width as fit, row by row. All items in a row are as high as the highest.
--- For tables, ui.layout_functions's grid does the same with only the visible rows.
-local types = require("ui.layouts.layout_interface")
+-- A layout with as many columns of the same width as fit, row by row. All children in a row are as high as the highest one. For tables,
+-- ui.layout_functions.create_scrolling_grid_layout() does the same with only the visible rows.
+local layout_interface = require("ui.layouts.layout_interface")
+
+local M = {}
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
---: Tiles = { discriminator = "tiles", gap_rem = Optional(Number), min_column_width_rem = Number }
+--: TileGridStyle = { discriminator = "tiles", gap_rem = Optional(Number), min_column_width_rem = Number }
 
-return function(o)
-	--: is(o, Tiles)
-	local gap, least = o.gap_rem or 0, o.min_column_width_rem
-	local arrangement = {
-		widths = function(kids, limits)
-			--: is(kids, types.Kids)
-			--: is(limits, types.Limits)
-			-- The number of columns depends on the maximum available width, or else on the minimum; without either, it's one.
-			-- In pages, the 100% in the columns' widths can only be resolved in the first case, and only for the preferred width;
-			-- otherwise a column is as wide as its content. This matches Chromium; browsers differ here.
-			local n, one, all, wide = 1, limits.most and least or 0, 0, {}
-			--: is(wide, Map(Number, Number))
-			if limits.most then n = max(1, floor((limits.most + gap) / (least + gap) + 1e-6))
-			elseif limits.least then n = max(1, ceil((limits.least + gap) / (least + gap) - 1e-6)) end
-			for i = 1, kids.count do
-				local a, b = kids.widths(i)
-				local column = (i - 1) % n + 1
-				one, wide[column] = max(one, a, b), max(wide[column] or 0, kids.least(i) or a)
+function M.create_layout(style)
+	--: is(style, TileGridStyle)
+	--: returns(layout_interface.Layout)
+	local gap, min_column_width_rem = style.gap_rem or 0, style.min_column_width_rem
+	local layout = {
+		compute_intrinsic_widths = function(children, limits)
+			--: is(children, layout_interface.LayoutChildren)
+			--: is(limits, layout_interface.ContainerWidthLimits)
+			-- The number of columns depends on the maximum available width, or otherwise on the minimum. Without either, there is one
+			-- column. In pages, the 100% in the widths of the columns can only be resolved in the first case, and only for the preferred
+			-- width. Otherwise, a column is as wide as its content. This is the behavior of Chromium. Other browsers differ.
+			local column_count, max_child_width, total_min_width, min_widths = 1, limits.max_width and min_column_width_rem or 0, 0, {}
+			--: is(min_widths, Map(Number, Number))
+			if limits.max_width then column_count = max(1, floor((limits.max_width + gap) / (min_column_width_rem + gap) + 1e-6))
+			elseif limits.min_width then column_count = max(1, ceil((limits.min_width + gap) / (min_column_width_rem + gap) - 1e-6)) end
+			for i = 1, children.count do
+				local min_width, preferred_width = children.get_intrinsic_widths(i)
+				local column = (i - 1) % column_count + 1
+				max_child_width, min_widths[column] = max(max_child_width, min_width, preferred_width), max(min_widths[column] or 0, children.get_min_and_empty_width(i) or min_width)
 			end
-			for column = 1, n do all = all + (wide[column] or 0) end
-			return all + (n - 1) * gap, n * one + (n - 1) * gap
+			for column = 1, column_count do total_min_width = total_min_width + (min_widths[column] or 0) end
+			return total_min_width + (column_count - 1) * gap, column_count * max_child_width + (column_count - 1) * gap
 		end,
-		place = function(room, kids)
-			--: is(room, types.Room)
-			--: is(kids, types.Kids)
-			local n = max(1, floor((room.w + gap) / (least + gap) + 1e-6))
-			local w, lines, count = (room.w - (n - 1) * gap) / n, {}, math.ceil(kids.count / n)
-			--: is(lines, Map(Number, Number))
-			for i = 1, kids.count do
-				local line = floor((i - 1) / n) + 1
-				lines[line] = max(lines[line] or 0, kids.height(i, w))
+		place_children = function(available_size, children)
+			--: is(available_size, layout_interface.AvailableSize)
+			--: is(children, layout_interface.LayoutChildren)
+			local column_count = max(1, floor((available_size.width + gap) / (min_column_width_rem + gap) + 1e-6))
+			local width, row_heights, row_count = (available_size.width - (column_count - 1) * gap) / column_count, {}, math.ceil(children.count / column_count)
+			--: is(row_heights, Map(Number, Number))
+			for i = 1, children.count do
+				local line = floor((i - 1) / column_count) + 1
+				row_heights[line] = max(row_heights[line] or 0, children.measure_height(i, width))
 			end
-			local high, y = max(0, count - 1) * gap, 0
-			for line = 1, count do high = high + (lines[line] or 0) end
-			local more = max(0, (room.h or 0) - high) / max(1, count)
-			for line = 1, count do
-				local h = (lines[line] or 0) + more
-				for column = 1, min(n, kids.count - (line - 1) * n) do
-					kids.put((line - 1) * n + column, (column - 1) * (w + gap), y, w, h)
+			local height, y = max(0, row_count - 1) * gap, 0
+			for line = 1, row_count do height = height + (row_heights[line] or 0) end
+			local extra_row_height = max(0, (available_size.height or 0) - height) / max(1, row_count)
+			for line = 1, row_count do
+				local row_height = (row_heights[line] or 0) + extra_row_height
+				for column = 1, min(column_count, children.count - (line - 1) * column_count) do
+					children.place_child((line - 1) * column_count + column, (column - 1) * (width + gap), y, width, row_height)
 				end
-				y = y + h + gap
+				y = y + row_height + gap
 			end
-			return high + more * count
+			return height + extra_row_height * row_count
 		end,
-		css = function()
-			local css = { "display: grid", ("grid-template-columns: repeat(auto-fill, minmax(min(%s, 100%%), 1fr))"):format(types.rem(least)) }
+		create_css_declarations = function()
+			local css = { "display: grid", ("grid-template-columns: repeat(auto-fill, minmax(min(%s, 100%%), 1fr))"):format(layout_interface.format_rem(min_column_width_rem)) }
 			--: is(css, List(String))
-			if gap > 0 then css[3] = "gap: " .. types.rem(gap) end
+			if gap > 0 then css[3] = "gap: " .. layout_interface.format_rem(gap) end
 			return css
 		end,
 	}
-	--: is(arrangement, types.Arrangement)
-	return arrangement
+	--: is(layout, layout_interface.Layout)
+	return layout
 end
+
+return M

@@ -9,21 +9,6 @@ lua/annotated_lua/javascript/refusals.lua: refusals.text_function refusals.patte
 lua/app_stores/itch.lua: return
 lua/app_stores/steam.lua: return
 lua/applications/on_linux.lua: return
-lua/audio_io/alsa_devices.lua: return
-lua/audio_io/alsa_lines.lua: return
-lua/audio_io/alsa_streams.lua: return
-lua/audio_io/app_recordings.lua: return
-lua/audio_io/jack_connections.lua: return
-lua/audio_io/mixed_output.lua: Playing.get_position_samples Playing.set_volume Playing.stop Output.set_master Output.find_wait_ms Output.close return Output.step
-lua/audio_io/pipewire.lua: return
-lua/audio_io/pipewire_connections.lua: return
-lua/audio_io/pipewire_graph.lua: return
-lua/audio_io/pipewire_native.lua: Connection.close Connection.on_ready
-lua/audio_io/pipewire_pod.lua: M.int M.id Reader.is_over Reader.skip Reader.int Reader.long Reader.dict
-lua/audio_io/pulse.lua: M.number M.flag M.format M.volume M.properties Reader.take Reader.number Reader.flag Reader.time Reader.format Reader.places Connection.ask Connection.send Connection.close Connection.on_ready
-lua/audio_io/pulse_audio.lua: return
-lua/audio_io/pulse_audio_kill_stream.lua: return
-lua/audio_io/pulse_sound_output.lua: Playing.get_position_samples Playing.set_volume Playing.stop Output.set_master Output.find_wait_ms Output.close Output.step
 lua/backdrop/backdrop_renderer.lua: M.new
 lua/bind/argument_checks.lua: checks.refuse checks.whole checks.float checks.choice checks.flags checks.boolean checks.some
 lua/bind/bind.lua: return
@@ -198,26 +183,6 @@ lua/linux/worker_process.lua: M.new M.inside
 lua/logs/syslog_files.lua: return
 lua/mail/imap.lua: mailbox
 lua/mail/smtp.lua: return
-lua/media/ffmpeg_cutter.lua: return
-lua/media/ffmpeg_finder.lua: return
-lua/media/ffmpeg_live.lua: return
-lua/media/ffmpeg_mixer.lua: return
-lua/media/ffmpeg_opener.lua: return
-lua/media/ffmpeg_painter.lua: return
-lua/media/ffmpeg_recorder.lua: return
-lua/media/ffmpeg_saver.lua: return
-lua/media/gm_painter.lua: return
-lua/media/library_opener.lua: return
-lua/media/library_player.lua: return
-lua/media/live_video.lua: return
-lua/media/lua_analyzer.lua: return
-lua/media/lua_mixer.lua: return
-lua/media/lua_player.lua: return
-lua/media/lua_renderer.lua: return
-lua/media/magick_finder.lua: return
-lua/media/magick_opener.lua: return
-lua/media/magick_painter.lua: return
-lua/media/vips_painter.lua: return
 lua/model_3d/card_drawer.lua: return
 lua/model_3d/model_reader.lua: return
 lua/model_3d/open_model.lua: return
@@ -373,8 +338,6 @@ lua/pdog_tests/pieces_test.lua: T.edits_give_what_they_give_on_a_string T.edits_
 lua/pdog_tests/png_test.lua: T.reference_images T.premultiply_rounding T.sixteen_bit_rounding T.chunks_split_and_ancillary_skipped T.refuses_bad_files
 lua/persistent_processes/client.lua: return
 lua/persistent_processes/server.lua: return
-lua/players/mpd.lua: return
-lua/players/mpris.lua: return
 lua/power/upower.lua: return
 lua/power/virtual.lua: return
 lua/printers/ipp.lua: return
@@ -431,58 +394,6 @@ lua/terminals/screen.lua: Screen.is_alternate Screen.is_drawing Screen.end_drawi
 lua/terminals/server.lua: return
 lua/terminals/terminal_element.lua: Part.ask Part.close
 lua/text/harfbuzz.lua: return
-lua/ui/adjacent_controls.lua: Beside.hide Beside.hide_until_pointer_moves Beside.call Beside.cancel_press Beside.close_all_popups Beside.run Beside.show_popups Beside.is_drawn Beside.close
-lua/ui/atspi.lua: Reader.sync Reader.close
-lua/ui/attached_popup.lua: Near.key Near.draw_if_changed Near.is_drawn Near.next_ms Near.close
-lua/ui/bar.lua: M.new Bar.shows
-lua/ui/choice.lua: Choice.out Choice.some Choice.the_active Choice.get_selected_keys
-lua/ui/compared.lua: comparison.swap_texts Compared.unfollow Compared.swap Compared.close
-lua/ui/desktop_shade.lua: return
-lua/ui/desktop_stillness.lua: return
-lua/ui/edit_review.lua: Review.follow Review.get_selected_entries Review.refresh Review.status Review.find_error_message Review.close
-lua/ui/element_tree.lua: UI.close UI.resize UI.take_errors UI.answer UI.update UI.missed
-lua/ui/field_help.lua: nothing Help.edits Help.close_popup Help.explain Help.fix Help.go_to_definition Help.list_uses Help.complete Help.touched Help.close
-lua/ui/grid.lua: Grid.measure
-lua/ui/help_popup.lua: Popup.close Popup.update_popup Popup.is_drawn
-lua/ui/input.lua: Input.hover Input.down Input.move Input.up Input.cancel Input.leave Input.wheel Input.let_go Input.by_pointer Input.field
-lua/ui/interaction_state.lua: M.new
-lua/ui/item_height_estimates.lua: M.new Heights.whole Heights.index_at
-lua/ui/item_queries.lua: M.new Asking.is_busy Asking.let_go
-lua/ui/key_navigation_steps.lua: return
-lua/ui/layout_functions.lua: M.middle
-lua/ui/layouts/column.lua: return
-lua/ui/layouts/grid_areas.lua: return
-lua/ui/layouts/tile_grid.lua: return
-lua/ui/layouts/wrapping_row.lua: return
-lua/ui/list.lua: ListBox.ask
-lua/ui/marking_menu.lua: Menu.is_open Menu.close Menu.next_ms Menu.wait
-lua/ui/meaning.lua: Meaning.focus Meaning.show
-lua/ui/menu.lua: Menu.opened Menu.hide
-lua/ui/menu_popup.lua: open Popped.show Popped.is_drawn Popped.next_ms Popped.close
-lua/ui/offset_drawing.lua: return
-lua/ui/persistent_state.lua: Kept.state Kept.get_item_queries Kept.timers Kept.focus
-lua/ui/radios.lua: M.new
-lua/ui/scroll_position.lua: Place.get_scroll_anchor Place.at_start
-lua/ui/search.lua: Search.close
-lua/ui/select.lua: Select.opened Select.hide
-lua/ui/test_window.lua: Trial.settle Trial.need
-lua/ui/text_field.lua: Field.detach Field.text Field.size Field.has_lines Field.can_change Field.go_to_change Field.touched Field.colored Field.recolored Field.get_edit_revision Field.ask
-lua/ui/timer.lua: M.new
-lua/ui/title_bar.lua: return
-lua/ui/type_ahead.lua: M.new
-lua/ui/window.lua: Windows.clear_clipboard Windows.tell_places Windows.close_all Windows.request_memory_release Windows.run
-lua/ui/window_border.lua: return
-lua/ui/window_fade.lua: M.new
-lua/ui/window_styles.lua: M.new
-lua/ui/zoomable_plane.lua: Plane.out Plane.get_scale Plane.zoom_again Plane.be_original Plane.ask Plane.yield Plane.keep Plane.cancel_area_selection Plane.cancel_drag Plane.is_selecting_area
-lua/video/player.lua: Player.play Player.pause Player.close return Player.takes_planes Player.on_display_changed Player.turn
-lua/video/samples.lua: Samples.want
-lua/video/sandboxed_video_decoder.lua: return
-lua/video/stretch.lua: return
-lua/video/subtitle_lines.lua: Lines.want
-lua/video/video.lua: Request.cancel Film.stop_idle_processes Film.close
-lua/video/video_frames.lua: Pictures.want
-lua/video/video_track.lua: M.new Track.restart
 lua/wayland/background_blur.lua: Blur.leave
 lua/wayland/buffers.lua: Pool.available Pool.add Pool.take Pool.draw_here Pool.draw_on_card Pool.begin_later Pool.has_later Pool.is_made Pool.leave_card Pool.draw Pool.close return
 lua/wayland/connection.lua: Connection.adopt Connection.forget Connection.destroy Connection.send Connection.dispatch Connection.await Connection.roundtrip Connection.bind Connection.global Connection.each_global Connection.registry_event Connection.display_event Connection.serve Connection.close return

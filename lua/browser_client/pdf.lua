@@ -29,7 +29,7 @@ function M.new(browser, framed, types)
 		if not framed then
 			return told({ page = function()
 				local sheet = around.get_theme("text", around.resource).document.sheet
-				return { title = name, style_sheet = sheet, top = {}, main = { discriminator = "group", key = "says", style_rule = sheet.says, children = {
+				return { title = name, style_sheet = sheet, header_elements = {}, main_element = { discriminator = "group", key = "says", style_rule = sheet.says, children = {
 					{ discriminator = "text", key = "no viewer", text = "This browser can't show PDF files." },
 					-- In a row, so that it isn't wider than its text.
 					{ discriminator = "group", key = "row", style_rule = sheet.buttons, children = { { discriminator = "button", key = "download", style_rule = sheet.choice, text = "Download", press = function() contents.download(browser, types, { around.resource }) end } } },
@@ -38,7 +38,7 @@ function M.new(browser, framed, types)
 		end
 		local own = framed(function() return contents.address(browser, around.viewed_part, "application/pdf") end)
 		local view = { page = function()
-			return { title = name, style_sheet = around.get_theme("text", around.resource).document.sheet, top = {}, main = { discriminator = "document", key = "pdf", document = "document", label = name } }
+			return { title = name, style_sheet = around.get_theme("text", around.resource).document.sheet, header_elements = {}, main_element = { discriminator = "document", key = "pdf", document_name = "document", accessible_name = name } }
 		end, documents = function() return own.shown end, size = function(w, h) return math.min(WIDE, w or WIDE), math.min(HIGH, h or HIGH) end, serialize_state = function() return nil end, actions = function() return {} end, check_for_changes = way.do_nothing,
 			reload = function(tell)
 				own.reload()

@@ -19,24 +19,24 @@ local sounds_observer = require("media.sounds_observer")
 local videos = require("media.videos")
 local videos_observer = require("media.videos_observer")
 
---: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "PictureSaver.save", "PictureToSave.exif", "PictureToSave.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read", "Writing.write")
---: PictureToSave = { image = pixel_buffer_observer.Image, format = saving.PictureFormat, quality = saving.Quality, about = videos_observer.About, exif = Optional(call_observer.ObservedContent), icc_profile = Optional(call_observer.ObservedContent) }
---: FilmToSave = { film = videos_observer.Film, to = saving.NewFile, format = saving.FilmFormat, quality = saving.FilmQuality, pictures_per_second = Optional(Number), samples_per_second = Optional(Number), channels = Optional(Number) }
---: PictureSaver_save = { does = "saving.PictureSaver.save", on = saving.PictureSaver, given = PictureToSave, result = Optional(results.Result(call_observer.ObservedWithDataLosses(call_observer.ObservedContent))) }
---: NewFile_begin_writing = { does = "saving.NewFile.begin_writing", on = saving.NewFile, given = file.ExpectedContentSize, result = Optional(results.Result(file.Writing)) }
---: FilmSaver_save = { does = "saving.FilmSaver.save", on = saving.FilmSaver, given = FilmToSave, result = Optional(results.Result(call_observer.ObservedWithDataLosses(file.File))) }
---: FilmCutter_cut = { does = "saving.FilmCutter.cut", on = saving.FilmCutter, given = saving.FileToCut, result = Optional(results.Result(call_observer.ObservedWithDataLosses(saving.Cut))) }
---: FilmCutter_join = { does = "saving.FilmCutter.join", on = saving.FilmCutter, given = saving.FilesToJoin, result = Optional(results.Result(call_observer.ObservedWithDataLosses(file.File))) }
---: Call = OneOf(PictureSaver_save, NewFile_begin_writing, FilmSaver_save, FilmCutter_cut, FilmCutter_join, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, images_observer.Call, sounds_observer.Call, videos_observer.GivenTexts_read)
+--: Place = OneOf("File.read", "File.read_part", "File.replace", "FontContent.content", "ImageSaver.save_image", "ImageToSave.exif", "ImageToSave.icc_profile", "MetadataTags", "RgbaImage.rgba_values", "SoundSamples.interleaved_samples", "SubtitleLine.text", "SvgImage.content", "TextContains.text", "TextEquals.text", "TextImage.text", "TextProperty.text", "UnreadText.read", "Writing.write")
+--: ImageToSave = { image = pixel_buffer_observer.RgbaImage, format = saving.ImageFormat, quality = saving.ImageQuality, metadata_tags = videos_observer.MetadataTags, exif = Optional(call_observer.ObservedContent), icc_profile = Optional(call_observer.ObservedContent) }
+--: VideoToSave = { video = videos_observer.VideoComposition, destination = saving.NewFileDestination, format = saving.VideoFormat, quality = saving.VideoQuality, frames_per_second = Optional(Number), samples_per_second = Optional(Number), channels = Optional(Number) }
+--: ImageSaver_save_image = { does = "saving.ImageSaver.save_image", on = saving.ImageSaver, given = ImageToSave, result = Optional(results.Result(call_observer.ObservedWithDataLosses(call_observer.ObservedContent))) }
+--: NewFileDestination_begin_writing = { does = "saving.NewFileDestination.begin_writing", on = saving.NewFileDestination, given = file.ExpectedContentSize, result = Optional(results.Result(file.Writing)) }
+--: VideoSaver_save_video = { does = "saving.VideoSaver.save_video", on = saving.VideoSaver, given = VideoToSave, result = Optional(results.Result(call_observer.ObservedWithDataLosses(file.File))) }
+--: VideoCutter_cut = { does = "saving.VideoCutter.cut", on = saving.VideoCutter, given = saving.VideoCut, result = Optional(results.Result(call_observer.ObservedWithDataLosses(saving.CutVideoFile))) }
+--: VideoCutter_join = { does = "saving.VideoCutter.join", on = saving.VideoCutter, given = saving.VideoFilesToJoin, result = Optional(results.Result(call_observer.ObservedWithDataLosses(file.File))) }
+--: Call = OneOf(ImageSaver_save_image, NewFileDestination_begin_writing, VideoSaver_save_video, VideoCutter_cut, VideoCutter_join, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, images_observer.Call, sounds_observer.Call, videos_observer.SubtitleSource_read_lines)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { PictureSaver = Optional(Function({ saving.PictureSaver }, {})), NewFile = Optional(Function({ saving.NewFile }, {})), FilmSaver = Optional(Function({ saving.FilmSaver }, {})), FilmCutter = Optional(Function({ saving.FilmCutter }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), PictureSource = Optional(Function({ images.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), GivenTexts = Optional(Function({ videos.GivenTexts }, {})) }
+--: Visitor = { ImageSaver = Optional(Function({ saving.ImageSaver }, {})), NewFileDestination = Optional(Function({ saving.NewFileDestination }, {})), VideoSaver = Optional(Function({ saving.VideoSaver }, {})), VideoCutter = Optional(Function({ saving.VideoCutter }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), MediaImageSource = Optional(Function({ images.MediaImageSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), SubtitleSource = Optional(Function({ videos.SubtitleSource }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- By wrapper, the original object, which unwrap() returns.
-local PictureSaver_originals = weak_map() --: is(PictureSaver_originals, Map(saving.PictureSaver, saving.PictureSaver))
-local NewFile_originals = weak_map() --: is(NewFile_originals, Map(saving.NewFile, saving.NewFile))
-local FilmSaver_originals = weak_map() --: is(FilmSaver_originals, Map(saving.FilmSaver, saving.FilmSaver))
-local FilmCutter_originals = weak_map() --: is(FilmCutter_originals, Map(saving.FilmCutter, saving.FilmCutter))
+local ImageSaver_originals = weak_map() --: is(ImageSaver_originals, Map(saving.ImageSaver, saving.ImageSaver))
+local NewFileDestination_originals = weak_map() --: is(NewFileDestination_originals, Map(saving.NewFileDestination, saving.NewFileDestination))
+local VideoSaver_originals = weak_map() --: is(VideoSaver_originals, Map(saving.VideoSaver, saving.VideoSaver))
+local VideoCutter_originals = weak_map() --: is(VideoCutter_originals, Map(saving.VideoCutter, saving.VideoCutter))
 
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
@@ -100,10 +100,10 @@ local function pixel_buffer_watcher(watcher)
 	--: returns(pixel_buffer_observer.Watcher)
 	return { keeps_content = watcher.keeps_content }
 end
-local function kind_pixel_buffer_Image(watcher)
+local function kind_pixel_buffer_RgbaImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(pixel_buffer.Image, pixel_buffer_observer.Image))
-	return pixel_buffer_observer.kinds.Image(pixel_buffer_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(pixel_buffer.RgbaImage, pixel_buffer_observer.RgbaImage))
+	return pixel_buffer_observer.kinds.RgbaImage(pixel_buffer_watcher(watcher))
 end
 
 local function animated_values_watcher(watcher)
@@ -126,7 +126,7 @@ end
 local function images_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(images_observer.Visitor)
-	return { PictureSource = visitor.PictureSource }
+	return { MediaImageSource = visitor.MediaImageSource }
 end
 
 local function sounds_watcher(watcher)
@@ -148,480 +148,480 @@ end
 local function videos_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(videos_observer.Visitor)
-	return { PictureSource = visitor.PictureSource, SoundSource = visitor.SoundSource, GivenTexts = visitor.GivenTexts }
+	return { MediaImageSource = visitor.MediaImageSource, SoundSource = visitor.SoundSource, SubtitleSource = visitor.SubtitleSource }
 end
-local function kind_videos_About(watcher)
+local function kind_videos_MetadataTags(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(videos.About, videos_observer.About))
-	return videos_observer.kinds.About(videos_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(videos.MetadataTags, videos_observer.MetadataTags))
+	return videos_observer.kinds.MetadataTags(videos_watcher(watcher))
 end
-local function walk_videos_Film(value, visitor)
-	--: is(value, videos_observer.Film)
+local function walk_videos_VideoComposition(value, visitor)
+	--: is(value, videos_observer.VideoComposition)
 	--: is(visitor, Visitor)
 	--: returns()
-	videos_observer.walks.Film(value, videos_visitor(visitor))
+	videos_observer.walks.VideoComposition(value, videos_visitor(visitor))
 end
-local function kind_videos_Film(watcher)
+local function kind_videos_VideoComposition(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(videos.Film, videos_observer.Film))
-	return videos_observer.kinds.Film(videos_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(videos.VideoComposition, videos_observer.VideoComposition))
+	return videos_observer.kinds.VideoComposition(videos_watcher(watcher))
 end
 
-function kinds.PictureFormat(_)
+function kinds.ImageFormat(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(saving.PictureFormat, saving.PictureFormat))
+	--: returns(call_observer.ValueWrapper(saving.ImageFormat, saving.ImageFormat))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.PictureFormat(value)
-	--: is(value, saving.PictureFormat)
+function texts.ImageFormat(value)
+	--: is(value, saving.ImageFormat)
 	--: returns(String)
-	return call_observer.format_record("PictureFormat", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("ending", call_observer.quote_text(value.ending)) .. call_observer.format_field("bits", call_observer.text_from_number(value.bits)) .. call_observer.format_field("has_opacity", call_observer.text_from_boolean(value.has_opacity)) .. call_observer.format_field("can_be_exact", call_observer.text_from_boolean(value.can_be_exact)) .. call_observer.format_field("can_be_smaller", call_observer.text_from_boolean(value.can_be_smaller)))
+	return call_observer.format_record("ImageFormat", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("file_extension", call_observer.quote_text(value.file_extension)) .. call_observer.format_field("bits_per_channel", call_observer.text_from_number(value.bits_per_channel)) .. call_observer.format_field("has_opacity", call_observer.text_from_boolean(value.has_opacity)) .. call_observer.format_field("supports_lossless", call_observer.text_from_boolean(value.supports_lossless)) .. call_observer.format_field("supports_lossy", call_observer.text_from_boolean(value.supports_lossy)))
 end
 
-function kinds.Exact(_)
+function kinds.LosslessQuality(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(saving.Exact, saving.Exact))
+	--: returns(call_observer.ValueWrapper(saving.LosslessQuality, saving.LosslessQuality))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Exact(_)
-	--: is(_, saving.Exact)
+function texts.LosslessQuality(_)
+	--: is(_, saving.LosslessQuality)
 	--: returns(String)
-	return "Exact"
+	return "LosslessQuality"
 end
 
-function kinds.AtMost(_)
+function kinds.MaxSizeQuality(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(saving.AtMost, saving.AtMost))
+	--: returns(call_observer.ValueWrapper(saving.MaxSizeQuality, saving.MaxSizeQuality))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.AtMost(value)
-	--: is(value, saving.AtMost)
+function texts.MaxSizeQuality(value)
+	--: is(value, saving.MaxSizeQuality)
 	--: returns(String)
-	return call_observer.format_record("AtMost", call_observer.format_field("bytes", call_observer.text_from_number(value.bytes)))
+	return call_observer.format_record("MaxSizeQuality", call_observer.format_field("max_bytes", call_observer.text_from_number(value.max_bytes)))
 end
 
-function kinds.Alike(_)
+function kinds.MinSimilarityQuality(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(saving.Alike, saving.Alike))
+	--: returns(call_observer.ValueWrapper(saving.MinSimilarityQuality, saving.MinSimilarityQuality))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Alike(value)
-	--: is(value, saving.Alike)
+function texts.MinSimilarityQuality(value)
+	--: is(value, saving.MinSimilarityQuality)
 	--: returns(String)
-	return call_observer.format_record("Alike", call_observer.format_field("similarity", call_observer.text_from_number(value.similarity)))
+	return call_observer.format_record("MinSimilarityQuality", call_observer.format_field("min_similarity", call_observer.text_from_number(value.min_similarity)))
 end
 
-function kinds.Quality(_)
+function kinds.ImageQuality(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(saving.Quality, saving.Quality))
+	--: returns(call_observer.ValueWrapper(saving.ImageQuality, saving.ImageQuality))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Quality(value)
-	--: is(value, saving.Quality)
+function texts.ImageQuality(value)
+	--: is(value, saving.ImageQuality)
 	--: returns(String)
-		if value.discriminator == "exact" then return texts.Exact(value)
-		elseif value.discriminator == "at most" then return texts.AtMost(value)
-		else return texts.Alike(value) end
+		if value.discriminator == "lossless" then return texts.LosslessQuality(value)
+		elseif value.discriminator == "max size" then return texts.MaxSizeQuality(value)
+		else return texts.MinSimilarityQuality(value) end
 end
 
-function kinds.PictureToSave(watcher)
+function kinds.ImageToSave(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(saving.PictureToSave, PictureToSave))
+	--: returns(call_observer.ValueWrapper(saving.ImageToSave, ImageToSave))
 	local function create_observed_value(value)
-		--: is(value, saving.PictureToSave)
-		--: returns(PictureToSave)
-		local own = { image = kind_pixel_buffer_Image(watcher).create_observed_value(value.image), format = value.format, quality = value.quality, about = kind_videos_About(watcher).create_observed_value(value.about), exif = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "PictureToSave.exif"))).create_observed_value(value.exif), icc_profile = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "PictureToSave.icc_profile"))).create_observed_value(value.icc_profile) } --: is(own, PictureToSave)
+		--: is(value, saving.ImageToSave)
+		--: returns(ImageToSave)
+		local own = { image = kind_pixel_buffer_RgbaImage(watcher).create_observed_value(value.image), format = value.format, quality = value.quality, metadata_tags = kind_videos_MetadataTags(watcher).create_observed_value(value.metadata_tags), exif = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "ImageToSave.exif"))).create_observed_value(value.exif), icc_profile = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "ImageToSave.icc_profile"))).create_observed_value(value.icc_profile) } --: is(own, ImageToSave)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.PictureToSave(value)
-	--: is(value, PictureToSave)
+function texts.ImageToSave(value)
+	--: is(value, ImageToSave)
 	--: returns(String)
-	return call_observer.format_record("PictureToSave", call_observer.format_field("image", pixel_buffer_observer.texts.Image(value.image)) .. call_observer.format_field("format", texts.PictureFormat(value.format)) .. call_observer.format_field("quality", texts.Quality(value.quality)) .. call_observer.format_field("about", videos_observer.texts.About(value.about)) .. call_observer.format_field("exif", call_observer.create_optional_formatter(call_observer.text_from_content)(value.exif)) .. call_observer.format_field("icc_profile", call_observer.create_optional_formatter(call_observer.text_from_content)(value.icc_profile)))
+	return call_observer.format_record("ImageToSave", call_observer.format_field("image", pixel_buffer_observer.texts.RgbaImage(value.image)) .. call_observer.format_field("format", texts.ImageFormat(value.format)) .. call_observer.format_field("quality", texts.ImageQuality(value.quality)) .. call_observer.format_field("metadata_tags", videos_observer.texts.MetadataTags(value.metadata_tags)) .. call_observer.format_field("exif", call_observer.create_optional_formatter(call_observer.text_from_content)(value.exif)) .. call_observer.format_field("icc_profile", call_observer.create_optional_formatter(call_observer.text_from_content)(value.icc_profile)))
 end
 
-function kinds.PictureSaver(watcher)
+function kinds.ImageSaver(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(saving.PictureSaver, saving.PictureSaver))
+	--: returns(call_observer.ValueWrapper(saving.ImageSaver, saving.ImageSaver))
 	local function unwrap(value)
-		--: is(value, saving.PictureSaver)
-		--: returns(saving.PictureSaver)
-		return PictureSaver_originals[value] or value
+		--: is(value, saving.ImageSaver)
+		--: returns(saving.ImageSaver)
+		return ImageSaver_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, saving.PictureSaver)
-		--: returns(saving.PictureSaver)
-		local own_save = value.save
-		local kept = {} --: is(kept, List(saving.PictureSaver))
+		--: is(value, saving.ImageSaver)
+		--: returns(saving.ImageSaver)
+		local own_save_image = value.save_image
+		local kept = {} --: is(kept, List(saving.ImageSaver))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
 			formats = value.formats,
-			save = function(given, told)
-			local given_noted = kinds.PictureToSave(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_save(kinds.PictureToSave(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(call_observer.create_content_wrapper(keeps(watcher, "PictureSaver.save"))), watcher.began, function(result)
-				local call = { does = "saving.PictureSaver.save", on = on(), given = given_noted, result = result } --: is(call, PictureSaver_save)
+			save_image = function(given, told)
+			local given_noted = kinds.ImageToSave(watcher).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_save_image(kinds.ImageToSave(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(call_observer.create_content_wrapper(keeps(watcher, "ImageSaver.save_image"))), watcher.began, function(result)
+				local call = { does = "saving.ImageSaver.save_image", on = on(), given = given_noted, result = result } --: is(call, ImageSaver_save_image)
 				return call
 			end)(told)
 		end,
-		} --: is(wrapped, saving.PictureSaver)
+		} --: is(wrapped, saving.ImageSaver)
 		kept[1] = wrapped
-		PictureSaver_originals[wrapped] = value
+		ImageSaver_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.PictureSaver(value)
-	--: is(value, saving.PictureSaver)
+function texts.ImageSaver(value)
+	--: is(value, saving.ImageSaver)
 	--: returns(String)
-	return call_observer.format_record("PictureSaver", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("formats", call_observer.create_list_formatter(texts.PictureFormat)(value.formats)))
+	return call_observer.format_record("ImageSaver", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("formats", call_observer.create_list_formatter(texts.ImageFormat)(value.formats)))
 end
-function walks.PictureSaver(value, visitor)
-	--: is(value, saving.PictureSaver)
+function walks.ImageSaver(value, visitor)
+	--: is(value, saving.ImageSaver)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.PictureSaver
+	local take = visitor.ImageSaver
 	if take then take(value) end
 end
 
-function kinds.NewFile(watcher)
+function kinds.NewFileDestination(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(saving.NewFile, saving.NewFile))
+	--: returns(call_observer.ValueWrapper(saving.NewFileDestination, saving.NewFileDestination))
 	local function unwrap(value)
-		--: is(value, saving.NewFile)
-		--: returns(saving.NewFile)
-		return NewFile_originals[value] or value
+		--: is(value, saving.NewFileDestination)
+		--: returns(saving.NewFileDestination)
+		return NewFileDestination_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, saving.NewFile)
-		--: returns(saving.NewFile)
+		--: is(value, saving.NewFileDestination)
+		--: returns(saving.NewFileDestination)
 		local own_begin_writing = value.begin_writing
-		local kept = {} --: is(kept, List(saving.NewFile))
+		local kept = {} --: is(kept, List(saving.NewFileDestination))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			begin_writing = function(given, told)
 			local given_noted = kind_file_ExpectedContentSize(watcher).create_observed_value(given)
 			return call_observer.wrap_async_function(function(own_told) return own_begin_writing(kind_file_ExpectedContentSize(watcher).unwrap(given), own_told) end, kind_file_Writing(watcher), watcher.began, function(result)
-				local call = { does = "saving.NewFile.begin_writing", on = on(), given = given_noted, result = result } --: is(call, NewFile_begin_writing)
+				local call = { does = "saving.NewFileDestination.begin_writing", on = on(), given = given_noted, result = result } --: is(call, NewFileDestination_begin_writing)
 				return call
 			end)(told)
 		end,
-		} --: is(wrapped, saving.NewFile)
+		} --: is(wrapped, saving.NewFileDestination)
 		kept[1] = wrapped
-		NewFile_originals[wrapped] = value
+		NewFileDestination_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.NewFile(_)
-	--: is(_, saving.NewFile)
+function texts.NewFileDestination(_)
+	--: is(_, saving.NewFileDestination)
 	--: returns(String)
-	return "NewFile"
+	return "NewFileDestination"
 end
-function walks.NewFile(value, visitor)
-	--: is(value, saving.NewFile)
+function walks.NewFileDestination(value, visitor)
+	--: is(value, saving.NewFileDestination)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.NewFile
+	local take = visitor.NewFileDestination
 	if take then take(value) end
 end
 
-function kinds.FilmFormat(_)
+function kinds.VideoFormat(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(saving.FilmFormat, saving.FilmFormat))
+	--: returns(call_observer.ValueWrapper(saving.VideoFormat, saving.VideoFormat))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.FilmFormat(value)
-	--: is(value, saving.FilmFormat)
+function texts.VideoFormat(value)
+	--: is(value, saving.VideoFormat)
 	--: returns(String)
-	return call_observer.format_record("FilmFormat", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("ending", call_observer.quote_text(value.ending)) .. call_observer.format_field("has_picture", call_observer.text_from_boolean(value.has_picture)) .. call_observer.format_field("has_opacity", call_observer.text_from_boolean(value.has_opacity)) .. call_observer.format_field("most_sounds", call_observer.text_from_number(value.most_sounds)) .. call_observer.format_field("has_subtitles", call_observer.text_from_boolean(value.has_subtitles)) .. call_observer.format_field("has_chapters", call_observer.text_from_boolean(value.has_chapters)) .. call_observer.format_field("has_cover", call_observer.text_from_boolean(value.has_cover)) .. call_observer.format_field("can_be_exact", call_observer.text_from_boolean(value.can_be_exact)) .. call_observer.format_field("can_be_smaller", call_observer.text_from_boolean(value.can_be_smaller)) .. call_observer.format_field("picture_bits", call_observer.text_from_number(value.picture_bits)) .. call_observer.format_field("sample_bits", call_observer.text_from_number(value.sample_bits)))
+	return call_observer.format_record("VideoFormat", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("file_extension", call_observer.quote_text(value.file_extension)) .. call_observer.format_field("has_images", call_observer.text_from_boolean(value.has_images)) .. call_observer.format_field("has_opacity", call_observer.text_from_boolean(value.has_opacity)) .. call_observer.format_field("max_sound_tracks", call_observer.text_from_number(value.max_sound_tracks)) .. call_observer.format_field("has_subtitles", call_observer.text_from_boolean(value.has_subtitles)) .. call_observer.format_field("has_chapters", call_observer.text_from_boolean(value.has_chapters)) .. call_observer.format_field("has_cover", call_observer.text_from_boolean(value.has_cover)) .. call_observer.format_field("supports_lossless", call_observer.text_from_boolean(value.supports_lossless)) .. call_observer.format_field("supports_lossy", call_observer.text_from_boolean(value.supports_lossy)) .. call_observer.format_field("bits_per_channel", call_observer.text_from_number(value.bits_per_channel)) .. call_observer.format_field("bits_per_sample", call_observer.text_from_number(value.bits_per_sample)))
 end
 
-function kinds.BitsPerSecond(_)
+function kinds.BitrateQuality(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(saving.BitsPerSecond, saving.BitsPerSecond))
+	--: returns(call_observer.ValueWrapper(saving.BitrateQuality, saving.BitrateQuality))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.BitsPerSecond(value)
-	--: is(value, saving.BitsPerSecond)
+function texts.BitrateQuality(value)
+	--: is(value, saving.BitrateQuality)
 	--: returns(String)
-	return call_observer.format_record("BitsPerSecond", call_observer.format_field("pictures", call_observer.text_from_number(value.pictures)) .. call_observer.format_field("each_sound", call_observer.text_from_number(value.each_sound)))
+	return call_observer.format_record("BitrateQuality", call_observer.format_field("image_bits_per_second", call_observer.text_from_number(value.image_bits_per_second)) .. call_observer.format_field("sound_bits_per_second", call_observer.text_from_number(value.sound_bits_per_second)))
 end
 
-function kinds.FilmQuality(_)
+function kinds.VideoQuality(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(saving.FilmQuality, saving.FilmQuality))
+	--: returns(call_observer.ValueWrapper(saving.VideoQuality, saving.VideoQuality))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.FilmQuality(value)
-	--: is(value, saving.FilmQuality)
+function texts.VideoQuality(value)
+	--: is(value, saving.VideoQuality)
 	--: returns(String)
-		if value.discriminator == "exact" then return texts.Exact(value)
-		elseif value.discriminator == "at most" then return texts.AtMost(value)
-		elseif value.discriminator == "bits per second" then return texts.BitsPerSecond(value)
-		else return texts.Alike(value) end
+		if value.discriminator == "lossless" then return texts.LosslessQuality(value)
+		elseif value.discriminator == "max size" then return texts.MaxSizeQuality(value)
+		elseif value.discriminator == "bitrate" then return texts.BitrateQuality(value)
+		else return texts.MinSimilarityQuality(value) end
 end
 
-function kinds.FilmToSave(watcher)
+function kinds.VideoToSave(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(saving.FilmToSave, FilmToSave))
+	--: returns(call_observer.ValueWrapper(saving.VideoToSave, VideoToSave))
 	local function create_observed_value(value)
-		--: is(value, saving.FilmToSave)
-		--: returns(FilmToSave)
-		local own = { film = kind_videos_Film(watcher).create_observed_value(value.film), to = value.to, format = value.format, quality = value.quality, pictures_per_second = value.pictures_per_second, samples_per_second = value.samples_per_second, channels = value.channels } --: is(own, FilmToSave)
+		--: is(value, saving.VideoToSave)
+		--: returns(VideoToSave)
+		local own = { video = kind_videos_VideoComposition(watcher).create_observed_value(value.video), destination = value.destination, format = value.format, quality = value.quality, frames_per_second = value.frames_per_second, samples_per_second = value.samples_per_second, channels = value.channels } --: is(own, VideoToSave)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, saving.FilmToSave)
-		--: returns(saving.FilmToSave)
-		return { film = kind_videos_Film(watcher).unwrap(value.film), to = kinds.NewFile(watcher).unwrap(value.to), format = value.format, quality = value.quality, pictures_per_second = value.pictures_per_second, samples_per_second = value.samples_per_second, channels = value.channels }
+		--: is(value, saving.VideoToSave)
+		--: returns(saving.VideoToSave)
+		return { video = kind_videos_VideoComposition(watcher).unwrap(value.video), destination = kinds.NewFileDestination(watcher).unwrap(value.destination), format = value.format, quality = value.quality, frames_per_second = value.frames_per_second, samples_per_second = value.samples_per_second, channels = value.channels }
 	end
 	local function wrap(value)
-		--: is(value, saving.FilmToSave)
-		--: returns(saving.FilmToSave)
+		--: is(value, saving.VideoToSave)
+		--: returns(saving.VideoToSave)
 		return {
-			film = kind_videos_Film(watcher).wrap(value.film),
-			to = kinds.NewFile(watcher).wrap(value.to),
+			video = kind_videos_VideoComposition(watcher).wrap(value.video),
+			destination = kinds.NewFileDestination(watcher).wrap(value.destination),
 			format = value.format,
 			quality = value.quality,
-			pictures_per_second = value.pictures_per_second,
+			frames_per_second = value.frames_per_second,
 			samples_per_second = value.samples_per_second,
 			channels = value.channels,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.FilmToSave(value)
-	--: is(value, FilmToSave)
+function texts.VideoToSave(value)
+	--: is(value, VideoToSave)
 	--: returns(String)
-	return call_observer.format_record("FilmToSave", call_observer.format_field("film", videos_observer.texts.Film(value.film)) .. call_observer.format_field("to", texts.NewFile(value.to)) .. call_observer.format_field("format", texts.FilmFormat(value.format)) .. call_observer.format_field("quality", texts.FilmQuality(value.quality)) .. call_observer.format_field("pictures_per_second", call_observer.create_optional_formatter(call_observer.text_from_number)(value.pictures_per_second)) .. call_observer.format_field("samples_per_second", call_observer.create_optional_formatter(call_observer.text_from_number)(value.samples_per_second)) .. call_observer.format_field("channels", call_observer.create_optional_formatter(call_observer.text_from_number)(value.channels)))
+	return call_observer.format_record("VideoToSave", call_observer.format_field("video", videos_observer.texts.VideoComposition(value.video)) .. call_observer.format_field("destination", texts.NewFileDestination(value.destination)) .. call_observer.format_field("format", texts.VideoFormat(value.format)) .. call_observer.format_field("quality", texts.VideoQuality(value.quality)) .. call_observer.format_field("frames_per_second", call_observer.create_optional_formatter(call_observer.text_from_number)(value.frames_per_second)) .. call_observer.format_field("samples_per_second", call_observer.create_optional_formatter(call_observer.text_from_number)(value.samples_per_second)) .. call_observer.format_field("channels", call_observer.create_optional_formatter(call_observer.text_from_number)(value.channels)))
 end
-function walks.FilmToSave(value, visitor)
-	--: is(value, FilmToSave)
+function walks.VideoToSave(value, visitor)
+	--: is(value, VideoToSave)
 	--: is(visitor, Visitor)
 	--: returns()
-	walk_videos_Film(value.film, visitor)
-	walks.NewFile(value.to, visitor)
+	walk_videos_VideoComposition(value.video, visitor)
+	walks.NewFileDestination(value.destination, visitor)
 end
 
-function kinds.FilmSaver(watcher)
+function kinds.VideoSaver(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(saving.FilmSaver, saving.FilmSaver))
+	--: returns(call_observer.ValueWrapper(saving.VideoSaver, saving.VideoSaver))
 	local function unwrap(value)
-		--: is(value, saving.FilmSaver)
-		--: returns(saving.FilmSaver)
-		return FilmSaver_originals[value] or value
+		--: is(value, saving.VideoSaver)
+		--: returns(saving.VideoSaver)
+		return VideoSaver_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, saving.FilmSaver)
-		--: returns(saving.FilmSaver)
-		local own_save = value.save
-		local kept = {} --: is(kept, List(saving.FilmSaver))
+		--: is(value, saving.VideoSaver)
+		--: returns(saving.VideoSaver)
+		local own_save_video = value.save_video
+		local kept = {} --: is(kept, List(saving.VideoSaver))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
 			formats = value.formats,
-			save = function(given, told)
-			local given_noted = kinds.FilmToSave(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_save(kinds.FilmToSave(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kind_file_File(watcher)), watcher.began, function(result)
-				local call = { does = "saving.FilmSaver.save", on = on(), given = given_noted, result = result } --: is(call, FilmSaver_save)
+			save_video = function(given, told)
+			local given_noted = kinds.VideoToSave(watcher).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_save_video(kinds.VideoToSave(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kind_file_File(watcher)), watcher.began, function(result)
+				local call = { does = "saving.VideoSaver.save_video", on = on(), given = given_noted, result = result } --: is(call, VideoSaver_save_video)
 				return call
 			end)(told)
 		end,
-		} --: is(wrapped, saving.FilmSaver)
+		} --: is(wrapped, saving.VideoSaver)
 		kept[1] = wrapped
-		FilmSaver_originals[wrapped] = value
+		VideoSaver_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.FilmSaver(value)
-	--: is(value, saving.FilmSaver)
+function texts.VideoSaver(value)
+	--: is(value, saving.VideoSaver)
 	--: returns(String)
-	return call_observer.format_record("FilmSaver", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("formats", call_observer.create_list_formatter(texts.FilmFormat)(value.formats)))
+	return call_observer.format_record("VideoSaver", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("formats", call_observer.create_list_formatter(texts.VideoFormat)(value.formats)))
 end
-function walks.FilmSaver(value, visitor)
-	--: is(value, saving.FilmSaver)
+function walks.VideoSaver(value, visitor)
+	--: is(value, saving.VideoSaver)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.FilmSaver
+	local take = visitor.VideoSaver
 	if take then take(value) end
 end
 
-function kinds.FileToCut(watcher)
+function kinds.VideoCut(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(saving.FileToCut, saving.FileToCut))
+	--: returns(call_observer.ValueWrapper(saving.VideoCut, saving.VideoCut))
 	local function unwrap(value)
-		--: is(value, saving.FileToCut)
-		--: returns(saving.FileToCut)
-		return { file = kind_file_File(watcher).unwrap(value.file), to = kinds.NewFile(watcher).unwrap(value.to), from_seconds = value.from_seconds, to_seconds = value.to_seconds }
+		--: is(value, saving.VideoCut)
+		--: returns(saving.VideoCut)
+		return { file = kind_file_File(watcher).unwrap(value.file), destination = kinds.NewFileDestination(watcher).unwrap(value.destination), start_seconds = value.start_seconds, end_seconds = value.end_seconds }
 	end
 	local function wrap(value)
-		--: is(value, saving.FileToCut)
-		--: returns(saving.FileToCut)
+		--: is(value, saving.VideoCut)
+		--: returns(saving.VideoCut)
 		return {
 			file = kind_file_File(watcher).wrap(value.file),
-			to = kinds.NewFile(watcher).wrap(value.to),
-			from_seconds = value.from_seconds,
-			to_seconds = value.to_seconds,
+			destination = kinds.NewFileDestination(watcher).wrap(value.destination),
+			start_seconds = value.start_seconds,
+			end_seconds = value.end_seconds,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.FileToCut(value)
-	--: is(value, saving.FileToCut)
+function texts.VideoCut(value)
+	--: is(value, saving.VideoCut)
 	--: returns(String)
-	return call_observer.format_record("FileToCut", call_observer.format_field("file", file_observer.texts.File(value.file)) .. call_observer.format_field("to", texts.NewFile(value.to)) .. call_observer.format_field("from_seconds", call_observer.text_from_number(value.from_seconds)) .. call_observer.format_field("to_seconds", call_observer.text_from_number(value.to_seconds)))
+	return call_observer.format_record("VideoCut", call_observer.format_field("file", file_observer.texts.File(value.file)) .. call_observer.format_field("destination", texts.NewFileDestination(value.destination)) .. call_observer.format_field("start_seconds", call_observer.text_from_number(value.start_seconds)) .. call_observer.format_field("end_seconds", call_observer.text_from_number(value.end_seconds)))
 end
-function walks.FileToCut(value, visitor)
-	--: is(value, saving.FileToCut)
+function walks.VideoCut(value, visitor)
+	--: is(value, saving.VideoCut)
 	--: is(visitor, Visitor)
 	--: returns()
 	walk_file_File(value.file, visitor)
-	walks.NewFile(value.to, visitor)
+	walks.NewFileDestination(value.destination, visitor)
 end
 
-function kinds.Cut(watcher)
+function kinds.CutVideoFile(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(saving.Cut, saving.Cut))
+	--: returns(call_observer.ValueWrapper(saving.CutVideoFile, saving.CutVideoFile))
 	local function unwrap(value)
-		--: is(value, saving.Cut)
-		--: returns(saving.Cut)
-		return { file = kind_file_File(watcher).unwrap(value.file), from_seconds = value.from_seconds, to_seconds = value.to_seconds }
+		--: is(value, saving.CutVideoFile)
+		--: returns(saving.CutVideoFile)
+		return { file = kind_file_File(watcher).unwrap(value.file), start_seconds = value.start_seconds, end_seconds = value.end_seconds }
 	end
 	local function wrap(value)
-		--: is(value, saving.Cut)
-		--: returns(saving.Cut)
+		--: is(value, saving.CutVideoFile)
+		--: returns(saving.CutVideoFile)
 		return {
 			file = kind_file_File(watcher).wrap(value.file),
-			from_seconds = value.from_seconds,
-			to_seconds = value.to_seconds,
+			start_seconds = value.start_seconds,
+			end_seconds = value.end_seconds,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.Cut(value)
-	--: is(value, saving.Cut)
+function texts.CutVideoFile(value)
+	--: is(value, saving.CutVideoFile)
 	--: returns(String)
-	return call_observer.format_record("Cut", call_observer.format_field("file", file_observer.texts.File(value.file)) .. call_observer.format_field("from_seconds", call_observer.text_from_number(value.from_seconds)) .. call_observer.format_field("to_seconds", call_observer.text_from_number(value.to_seconds)))
+	return call_observer.format_record("CutVideoFile", call_observer.format_field("file", file_observer.texts.File(value.file)) .. call_observer.format_field("start_seconds", call_observer.text_from_number(value.start_seconds)) .. call_observer.format_field("end_seconds", call_observer.text_from_number(value.end_seconds)))
 end
-function walks.Cut(value, visitor)
-	--: is(value, saving.Cut)
+function walks.CutVideoFile(value, visitor)
+	--: is(value, saving.CutVideoFile)
 	--: is(visitor, Visitor)
 	--: returns()
 	walk_file_File(value.file, visitor)
 end
 
-function kinds.FilesToJoin(watcher)
+function kinds.VideoFilesToJoin(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(saving.FilesToJoin, saving.FilesToJoin))
+	--: returns(call_observer.ValueWrapper(saving.VideoFilesToJoin, saving.VideoFilesToJoin))
 	local function unwrap(value)
-		--: is(value, saving.FilesToJoin)
-		--: returns(saving.FilesToJoin)
-		return { files = call_observer.create_list_wrapper(kind_file_File(watcher)).unwrap(value.files), to = kinds.NewFile(watcher).unwrap(value.to) }
+		--: is(value, saving.VideoFilesToJoin)
+		--: returns(saving.VideoFilesToJoin)
+		return { files = call_observer.create_list_wrapper(kind_file_File(watcher)).unwrap(value.files), destination = kinds.NewFileDestination(watcher).unwrap(value.destination) }
 	end
 	local function wrap(value)
-		--: is(value, saving.FilesToJoin)
-		--: returns(saving.FilesToJoin)
+		--: is(value, saving.VideoFilesToJoin)
+		--: returns(saving.VideoFilesToJoin)
 		return {
 			files = call_observer.create_list_wrapper(kind_file_File(watcher)).wrap(value.files),
-			to = kinds.NewFile(watcher).wrap(value.to),
+			destination = kinds.NewFileDestination(watcher).wrap(value.destination),
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.FilesToJoin(value)
-	--: is(value, saving.FilesToJoin)
+function texts.VideoFilesToJoin(value)
+	--: is(value, saving.VideoFilesToJoin)
 	--: returns(String)
-	return call_observer.format_record("FilesToJoin", call_observer.format_field("files", call_observer.create_list_formatter(file_observer.texts.File)(value.files)) .. call_observer.format_field("to", texts.NewFile(value.to)))
+	return call_observer.format_record("VideoFilesToJoin", call_observer.format_field("files", call_observer.create_list_formatter(file_observer.texts.File)(value.files)) .. call_observer.format_field("destination", texts.NewFileDestination(value.destination)))
 end
-function walks.FilesToJoin(value, visitor)
-	--: is(value, saving.FilesToJoin)
+function walks.VideoFilesToJoin(value, visitor)
+	--: is(value, saving.VideoFilesToJoin)
 	--: is(visitor, Visitor)
 	--: returns()
 	call_observer.walk_list(walk_file_File)(value.files, visitor)
-	walks.NewFile(value.to, visitor)
+	walks.NewFileDestination(value.destination, visitor)
 end
 
-function kinds.FilmCutter(watcher)
+function kinds.VideoCutter(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(saving.FilmCutter, saving.FilmCutter))
+	--: returns(call_observer.ValueWrapper(saving.VideoCutter, saving.VideoCutter))
 	local function unwrap(value)
-		--: is(value, saving.FilmCutter)
-		--: returns(saving.FilmCutter)
-		return FilmCutter_originals[value] or value
+		--: is(value, saving.VideoCutter)
+		--: returns(saving.VideoCutter)
+		return VideoCutter_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, saving.FilmCutter)
-		--: returns(saving.FilmCutter)
+		--: is(value, saving.VideoCutter)
+		--: returns(saving.VideoCutter)
 		local own_cut = value.cut
 		local own_join = value.join
-		local kept = {} --: is(kept, List(saving.FilmCutter))
+		local kept = {} --: is(kept, List(saving.VideoCutter))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
-			formats = value.formats,
+			format_names = value.format_names,
 			cut = function(given, told)
-			local given_noted = kinds.FileToCut(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_cut(kinds.FileToCut(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.Cut(watcher)), watcher.began, function(result)
-				local call = { does = "saving.FilmCutter.cut", on = on(), given = given_noted, result = result } --: is(call, FilmCutter_cut)
+			local given_noted = kinds.VideoCut(watcher).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_cut(kinds.VideoCut(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.CutVideoFile(watcher)), watcher.began, function(result)
+				local call = { does = "saving.VideoCutter.cut", on = on(), given = given_noted, result = result } --: is(call, VideoCutter_cut)
 				return call
 			end)(told)
 		end,
 			join = function(given, told)
-			local given_noted = kinds.FilesToJoin(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_join(kinds.FilesToJoin(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kind_file_File(watcher)), watcher.began, function(result)
-				local call = { does = "saving.FilmCutter.join", on = on(), given = given_noted, result = result } --: is(call, FilmCutter_join)
+			local given_noted = kinds.VideoFilesToJoin(watcher).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_join(kinds.VideoFilesToJoin(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kind_file_File(watcher)), watcher.began, function(result)
+				local call = { does = "saving.VideoCutter.join", on = on(), given = given_noted, result = result } --: is(call, VideoCutter_join)
 				return call
 			end)(told)
 		end,
-		} --: is(wrapped, saving.FilmCutter)
+		} --: is(wrapped, saving.VideoCutter)
 		kept[1] = wrapped
-		FilmCutter_originals[wrapped] = value
+		VideoCutter_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.FilmCutter(value)
-	--: is(value, saving.FilmCutter)
+function texts.VideoCutter(value)
+	--: is(value, saving.VideoCutter)
 	--: returns(String)
-	return call_observer.format_record("FilmCutter", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("formats", call_observer.create_list_formatter(call_observer.quote_text)(value.formats)))
+	return call_observer.format_record("VideoCutter", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("format_names", call_observer.create_list_formatter(call_observer.quote_text)(value.format_names)))
 end
-function walks.FilmCutter(value, visitor)
-	--: is(value, saving.FilmCutter)
+function walks.VideoCutter(value, visitor)
+	--: is(value, saving.VideoCutter)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.FilmCutter
+	local take = visitor.VideoCutter
 	if take then take(value) end
 end
 
-function M.PictureSaver(value, watcher)
-	--: is(value, saving.PictureSaver)
+function M.ImageSaver(value, watcher)
+	--: is(value, saving.ImageSaver)
 	--: is(watcher, Watcher)
-	--: returns(saving.PictureSaver)
-	return kinds.PictureSaver(watcher).wrap(value)
+	--: returns(saving.ImageSaver)
+	return kinds.ImageSaver(watcher).wrap(value)
 end
 
-function M.NewFile(value, watcher)
-	--: is(value, saving.NewFile)
+function M.NewFileDestination(value, watcher)
+	--: is(value, saving.NewFileDestination)
 	--: is(watcher, Watcher)
-	--: returns(saving.NewFile)
-	return kinds.NewFile(watcher).wrap(value)
+	--: returns(saving.NewFileDestination)
+	return kinds.NewFileDestination(watcher).wrap(value)
 end
 
-function M.FilmSaver(value, watcher)
-	--: is(value, saving.FilmSaver)
+function M.VideoSaver(value, watcher)
+	--: is(value, saving.VideoSaver)
 	--: is(watcher, Watcher)
-	--: returns(saving.FilmSaver)
-	return kinds.FilmSaver(watcher).wrap(value)
+	--: returns(saving.VideoSaver)
+	return kinds.VideoSaver(watcher).wrap(value)
 end
 
-function M.FilmCutter(value, watcher)
-	--: is(value, saving.FilmCutter)
+function M.VideoCutter(value, watcher)
+	--: is(value, saving.VideoCutter)
 	--: is(watcher, Watcher)
-	--: returns(saving.FilmCutter)
-	return kinds.FilmCutter(watcher).wrap(value)
+	--: returns(saving.VideoCutter)
+	return kinds.VideoCutter(watcher).wrap(value)
 end
 
 function M.visit(call, visitor)
@@ -658,28 +658,28 @@ function M.visit(call, visitor)
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.remove_property" then
 		file_observer.visit(call, file_visitor(visitor))
-	elseif call.does == "images.PictureSource.read" then
+	elseif call.does == "images.MediaImageSource.read_image" then
 		images_observer.visit(call, images_visitor(visitor))
-	elseif call.does == "sounds.SoundSource.read" then
+	elseif call.does == "sounds.SoundSource.read_samples" then
 		sounds_observer.visit(call, sounds_visitor(visitor))
-	elseif call.does == "videos.GivenTexts.read" then
+	elseif call.does == "videos.SubtitleSource.read_lines" then
 		videos_observer.visit(call, videos_visitor(visitor))
-	elseif call.does == "saving.PictureSaver.save" then
-		walks.PictureSaver(call.on, visitor)
-	elseif call.does == "saving.NewFile.begin_writing" then
-		walks.NewFile(call.on, visitor)
+	elseif call.does == "saving.ImageSaver.save_image" then
+		walks.ImageSaver(call.on, visitor)
+	elseif call.does == "saving.NewFileDestination.begin_writing" then
+		walks.NewFileDestination(call.on, visitor)
 		call_observer.walk_result(walk_file_Writing)(call.result, visitor)
-	elseif call.does == "saving.FilmSaver.save" then
-		walks.FilmSaver(call.on, visitor)
-		walks.FilmToSave(call.given, visitor)
+	elseif call.does == "saving.VideoSaver.save_video" then
+		walks.VideoSaver(call.on, visitor)
+		walks.VideoToSave(call.given, visitor)
 		call_observer.walk_result(call_observer.walk_with_data_losses(walk_file_File))(call.result, visitor)
-	elseif call.does == "saving.FilmCutter.cut" then
-		walks.FilmCutter(call.on, visitor)
-		walks.FileToCut(call.given, visitor)
-		call_observer.walk_result(call_observer.walk_with_data_losses(walks.Cut))(call.result, visitor)
+	elseif call.does == "saving.VideoCutter.cut" then
+		walks.VideoCutter(call.on, visitor)
+		walks.VideoCut(call.given, visitor)
+		call_observer.walk_result(call_observer.walk_with_data_losses(walks.CutVideoFile))(call.result, visitor)
 	else
-		walks.FilmCutter(call.on, visitor)
-		walks.FilesToJoin(call.given, visitor)
+		walks.VideoCutter(call.on, visitor)
+		walks.VideoFilesToJoin(call.given, visitor)
 		call_observer.walk_result(call_observer.walk_with_data_losses(walk_file_File))(call.result, visitor)
 	end
 end
@@ -717,22 +717,22 @@ function M.to_text(call)
 		return file_observer.to_text(call)
 	elseif call.does == "file.File.remove_property" then
 		return file_observer.to_text(call)
-	elseif call.does == "images.PictureSource.read" then
+	elseif call.does == "images.MediaImageSource.read_image" then
 		return images_observer.to_text(call)
-	elseif call.does == "sounds.SoundSource.read" then
+	elseif call.does == "sounds.SoundSource.read_samples" then
 		return sounds_observer.to_text(call)
-	elseif call.does == "videos.GivenTexts.read" then
+	elseif call.does == "videos.SubtitleSource.read_lines" then
 		return videos_observer.to_text(call)
-	elseif call.does == "saving.PictureSaver.save" then
-		return texts.PictureSaver(call.on) .. ": save(" .. texts.PictureToSave(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(call_observer.text_from_content))(call.result)
-	elseif call.does == "saving.NewFile.begin_writing" then
-		return texts.NewFile(call.on) .. ": begin_writing(" .. file_observer.texts.ExpectedContentSize(call.given) .. ")" .. call_observer.create_result_formatter(file_observer.texts.Writing)(call.result)
-	elseif call.does == "saving.FilmSaver.save" then
-		return texts.FilmSaver(call.on) .. ": save(" .. texts.FilmToSave(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(file_observer.texts.File))(call.result)
-	elseif call.does == "saving.FilmCutter.cut" then
-		return texts.FilmCutter(call.on) .. ": cut(" .. texts.FileToCut(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.Cut))(call.result)
+	elseif call.does == "saving.ImageSaver.save_image" then
+		return texts.ImageSaver(call.on) .. ": save_image(" .. texts.ImageToSave(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(call_observer.text_from_content))(call.result)
+	elseif call.does == "saving.NewFileDestination.begin_writing" then
+		return texts.NewFileDestination(call.on) .. ": begin_writing(" .. file_observer.texts.ExpectedContentSize(call.given) .. ")" .. call_observer.create_result_formatter(file_observer.texts.Writing)(call.result)
+	elseif call.does == "saving.VideoSaver.save_video" then
+		return texts.VideoSaver(call.on) .. ": save_video(" .. texts.VideoToSave(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(file_observer.texts.File))(call.result)
+	elseif call.does == "saving.VideoCutter.cut" then
+		return texts.VideoCutter(call.on) .. ": cut(" .. texts.VideoCut(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.CutVideoFile))(call.result)
 	else
-		return texts.FilmCutter(call.on) .. ": join(" .. texts.FilesToJoin(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(file_observer.texts.File))(call.result)
+		return texts.VideoCutter(call.on) .. ": join(" .. texts.VideoFilesToJoin(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(file_observer.texts.File))(call.result)
 	end
 end
 

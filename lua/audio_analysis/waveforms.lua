@@ -1,19 +1,18 @@
--- The waveform of a whole audio file, for who is far from the file: a page draws it as the timeline. pdog.serving_waveforms has them.
+-- The waveforms of whole audio files, for clients that can't read the files themselves, such as pages.
 --
---   Waveforms:
---     read(file, told): told once all of the file is measured. levels: for each of COLUMNS stretches of equal length the least and then the largest sample, from -127 to 127,
---       all channels mixed. seconds: how long what they cover is
+-- Remote windows and pages can use Waveforms (waveforms_codec.lua, which lua/web/codecs_from_annotations/write_codecs.lua generates).
 local files = require("files.file")
 local results = require("results")
 
---: local File = files.File
---: local Running = results.Operation
+-- sample_ranges: the smallest and the largest sample of each of COLUMN_COUNT parts of equal length, so 2 * COLUMN_COUNT numbers from -127 to 127. All channels are mixed.
+-- duration_seconds: how much of the file the columns cover.
 --: Waveform = {
---:   levels = List(Number),
---:   seconds = Number,
+--:   sample_ranges = List(Number),
+--:   duration_seconds = Number,
 --: }
+-- read_waveform(file, callback): takes as long as decoding the whole file.
 --: Waveforms = {
---:   read = results.ImmutableResult(Function({ File, results.ResultCallback(Waveform) }, { Running })),
+--:   read_waveform = results.ImmutableResult(Function({ files.File, results.ResultCallback(Waveform) }, { results.Operation })),
 --: }
 
-return { COLUMNS = 128 }
+return { COLUMN_COUNT = 128 }

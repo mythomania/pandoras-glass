@@ -30,7 +30,7 @@ Comparison.__index = Comparison
 -- Can be set on the result:
 --   coloring: What is known of the colors of the base (writing.live_highlighting), or nil. close() closes it.
 --   on_closed(): Is called by close().
---   swap_texts(): Continues with the base as the edited text. nil if that isn't possible. ui.compared sets it.
+--   swap_texts(): Continues with the base as the edited text. nil if that isn't possible. ui.field_comparison sets it.
 -- revision changes with every change of the comparison.
 local function create_from_regions(edited_text, base, options, on_display_changed, compared_content, regions)
 	--: is(edited_text, edits.Text); is(base, pieces.PieceTree); is(options, difference.DifferenceOptions); is(on_display_changed, Function({}, {})); is(compared_content, pieces.PieceTree); is(regions, List(difference.Region))

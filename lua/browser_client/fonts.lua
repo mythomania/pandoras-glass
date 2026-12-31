@@ -1,6 +1,6 @@
 -- The fonts of the settings, as far as a browser can use them (docs/fonts.md): by name, if they're installed on the device that shows the page.
 --
---   fonts.put(style, font, code_font): for all that is in the element that has this style. The rules of ui.styles read the variables
+--   fonts.put(style, font, code_font): for all that is in the element that has this style. The rules of ui.style_sheet_css read the variables
 local browsers = require("web.browser")
 local choices = require("text.font_choice")
 local json = require("web.json")

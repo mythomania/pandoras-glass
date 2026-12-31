@@ -13,7 +13,7 @@ local over_windows = require("lens.desktop_lens")
 
 local KINDS = { magnifier, fisheye, glass, gravity }
 
---: Options = { sys = abilities.Computer, windows = ui_windows.Windows, person = elements.Person, settings = own_settings.Settings, log = Function({ String }, {}) }
+--: Options = { sys = abilities.Computer, windows = ui_windows.Windows, person = elements.UserPreferences, settings = own_settings.Settings, log = Function({ String }, {}) }
 
 return function(o)
 	--: is(o, Options)
@@ -21,7 +21,7 @@ return function(o)
 	for i, kind in ipairs(KINDS) do
 		people[kind.id] = { label = kind.label, words = kind.keywords, is_here = true }
 		local lens = over_windows({ windows = o.windows, get_desktop_window_service = sys.get_desktop_window_service, person = person, now_ms = sys.now_ms, schedule = sys.schedule, log = o.log, get_lens_options = function()
-			local own, set = { fonts = person.style(16).fonts, amount_range = nil }, settings.now().magnifier --: is(own, lenses.LensOptions)
+			local own, set = { fonts = person.get_text_style(16).fonts, amount_range = nil }, settings.now().magnifier --: is(own, lenses.LensOptions)
 			if kind == magnifier then own.amount_range = { default_amount = set.initial_magnification.value, min_amount = kind.amount_range.min_amount, max_amount = set.max_magnification.value, step_factor = set.magnification_step.value } end
 			return own
 		end }, kind)

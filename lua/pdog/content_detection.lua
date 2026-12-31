@@ -26,13 +26,13 @@ local M = {}
 --:   check = Function({ String }, { Boolean }),
 --: }
 
-local MOST_BYTES = recognizing.MOST_BYTES
+local MOST_BYTES = recognizing.MAX_BYTES
 M.MOST_BYTES = MOST_BYTES
 M.CONTAINS = "contains"
 
 M.FORMATS = {
-	{ id = "picture", check = function(begins) return recognizing.picture(begins) ~= nil end },
-	{ id = "film", check = function(begins) return recognizing.film(begins) ~= nil end },
+	{ id = "picture", check = function(begins) return recognizing.detect_image_format(begins) ~= nil end },
+	{ id = "film", check = function(begins) return recognizing.detect_video_format(begins) ~= nil end },
 	{ id = "png", check = cards.is_png },
 	{ id = "character_card", check = cards.begins_json },
 	{ id = "sillytavern_chat", check = function(begins) return chats.matches_first_bytes(begins, MOST_BYTES) end },

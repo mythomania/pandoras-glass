@@ -119,8 +119,8 @@ M.STOPPED = "It was stopped."
 -- offers_name: it added one new item, and nobody has chosen its name yet.
 --: Change = { offers_name = Optional(Boolean), text = String, stop = Optional(Function({}, {})), brought = Optional(Function({ Boolean }, { List(Brought) })), kept = Optional(Function({}, { Json })), back = Function({ Function({ Optional(String) }, {}) }, {}), forth = Function({ Function({ Optional(String) }, {}) }, {}) }
 -- is_shaped: it has transparent parts, and so its own shape. way: the Way that made it, once known.
--- table: the first rows, for ui.grid_shown. drawn(options): draws it itself; text has the same without its look. size: of usual text, high: of all of it, logical pixels. seen(): how its Way looks.
---: Drawing = { person = elements.Person, size = Number, height_px = Number, get_theme = Function({}, { seens.Theme }) }
+-- table: the first rows, for ui.grid_view. drawn(options): draws it itself; text has the same without its look. size: of usual text, high: of all of it, logical pixels. seen(): how its Way looks.
+--: Drawing = { person = elements.UserPreferences, size = Number, height_px = Number, get_theme = Function({}, { seens.Theme }) }
 -- count: of a folder, how many items it has that aren't hidden.
 --: Thumbnail = { count = Optional(Number), table = Optional(tables.Table), create_renderer = Optional(Function({ Drawing }, { shown.DocumentView })), picture = Optional(pixel_images.PixelImage), text = Optional(String), is_shaped = Optional(Boolean), way = Optional(String) }
 --: ThumbnailRequest = { at = String, name = String, reach = reaching.ResourceClient, types = described.TypeDescriptions, viewed_part = thing.Resource }
@@ -225,11 +225,11 @@ M.STOPPED = "It was stopped."
 --:   is_missing = Optional(Function({ thing.Resource }, { Boolean })),
 --:   empty_text = Optional(String),
 --:   follow_link = Optional(Function({ String }, {})),
---:   color_dialog = Optional(color_choosers.Dialog), pick_color = Optional(color_choosers.ScreenColorPicker), tried_background = Function({}, { Optional(Number) }),
+--:   color_dialog = Optional(color_choosers.ColorDialog), pick_color = Optional(color_choosers.ScreenColorPicker), tried_background = Function({}, { Optional(Number) }),
 --:   ask_text = Optional(Function({ String, String, Optional(controls.Box), Function({ String }, {}) }, {})),
 --:   kept_view = Optional(Function({ String }, { Optional(Json) })), keep_view = Optional(Function({ String, Json }, {})),
 --:   confirm = Optional(Function({ confirms.Asked }, {})),
---:   choose_among = Optional(Function({ String, List(palettes.Item) }, {})),
+--:   choose_among = Optional(Function({ String, List(palettes.PaletteItem) }, {})),
 --:   change_files = Optional(ChangeFiles),
 --:   version = Optional(Function({}, { Optional(String) })),
 --:   is_still = Optional(Function({ String, Function({ Boolean }, {}) }, {})),
@@ -241,7 +241,7 @@ M.STOPPED = "It was stopped."
 --:   is_derived = Optional(Boolean),
 --:   format = Optional(String),
 --:   render = Optional(Function({ List(String), String }, { Optional(Rendered) })),
---:   timers = timers.Timers,
+--:   timers = timers.TimerQueue,
 --:   files = Optional(Files),
 --:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {})),
 --:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
@@ -255,7 +255,7 @@ M.STOPPED = "It was stopped."
 --:   written = Optional(arranging.PropertyFormatter),
 --:   opens = Function({ controls.PressEvent }, { Boolean }),
 --:   link_to = Optional(Function({ thing.Resource }, { String })),
---:   frame = Optional(planes.Frame),
+--:   frame = Optional(planes.ResizableWindow),
 --:   has_side_preview = Optional(Boolean),
 --:   nest = Optional(Function({ thing.Resource, Function({ Boolean, String }, {}) }, { Optional(Nest) })),
 --:   starts_still = Optional(Boolean),
@@ -268,8 +268,8 @@ M.STOPPED = "It was stopped."
 --:   saved_state = Optional(Json),
 --:   resource_client = reaching.ResourceClient,
 --:   types = described.TypeDescriptions,
---:   person = elements.Person,
---:   kept = keeping.Kept,
+--:   person = elements.UserPreferences,
+--:   kept = keeping.UiState,
 --:   now_ms = Function({}, { Number }),
 --:   log = Function({ String }, {}),
 --:   show_message = Function({ String }, {}),
@@ -304,7 +304,7 @@ M.STOPPED = "It was stopped."
 --: Indexing = { can_add = Function({}, { Boolean }), add = Function({}, {}), searched = Function({}, {}), info = Function({}, { Optional(IndexInfo) }), open = Function({}, {}), recheck = Function({ Function({}, {}) }, {}) }
 --: Files = { indexing = Optional(Indexing), path = String, texts = texts_at.Texts, open = Function({ String, fields.QuotedTextRange, Optional(Function({ fields.Field }, {})) }, {}) }
 -- Something that a folder's window shows in place of its items (pdog.finding_in_files). set_text(text): searches for this. ask(): it gets the keyboard. again(): the files or texts have changed
---: Searching = { set_text = Function({ String }, {}), page = Function({ looks.Sheet }, { things.Page }), out = Function({}, { Json }), actions = Function({}, { List(invoking.Action) }), ask = Function({}, {}), again = Function({}, {}), close = Function({}, {}) }
+--: Searching = { set_text = Function({ String }, {}), page = Function({ looks.StyleSheet }, { things.Page }), out = Function({}, { Json }), actions = Function({}, { List(invoking.Action) }), ask = Function({}, {}), again = Function({}, {}), close = Function({}, {}) }
 --: Tool = { yields_escape = Optional(Boolean), press = Optional(Function({ String }, { Boolean })), is_active_after_undo = Optional(Boolean), id = String, usage_hint = String, activate = Function({}, {}), finish = Function({}, {}), cancel_current_operation = Function({}, { Boolean }) }
 -- A selection of very many things (pdog.large_selection): a List(Thing) with a few of them stands for it. of(list): nil: the list is all there is.
 -- status(i): as in pdog.folder_snapshot, "": unknown. is_folder(i)
@@ -324,7 +324,7 @@ M.STOPPED = "It was stopped."
 --: Several = {
 --:   count = Number,
 --:   tiles = Function({}, { things.PageElement }),
---:   look = looks.Sheet,
+--:   look = looks.StyleSheet,
 --:   pictures = Function({ String }, { Optional(pixel_images.PixelImage) }),
 --:   documents = Function({ String }, { shown.DocumentView }),
 --:   summed = Function({}, { arranging.Summed }),

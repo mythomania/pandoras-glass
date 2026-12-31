@@ -94,15 +94,15 @@ function T.open_and_closed_texts()
 	local written = writtens.new({ journal = journal, saved = nil, now_unix_seconds = now, now_ms = now, wake = function() end, changed = function() end, trouble = error })
 	local open = {}
 	local texts = texts_at.new({ folder = own.folder, windows = function() return open end, written = written, at_of = function(path) return path end, now_ms = now })
-	local field = fields.new({ text = "one", multiline = true, now_ms = now }, nil)
-	open["/b"] = { field = function() return field end, is_unsaved = function() return field:text() ~= "one" end, save = function() own.all["/b"] = field:text() end }
+	local field = fields.new({ text = "one", is_multiline = true, now_ms = now }, nil)
+	open["/b"] = { field = function() return field end, is_unsaved = function() return field:get_text() ~= "one" end, save = function() own.all["/b"] = field:get_text() end }
 	local set = { title = "", texts = { { address = "/a", content = "one\ntwo\n" }, { address = "/b", content = "one" } }, entries = { part(1, 4, 7, "2"), part(2, 0, 3, "1") } }
 	local back, why
 	local function told(...) back, why = ... end
 	texts.apply(set, { true, true }, told)
-	eq(why, nil) eq(field:text(), "1") eq(pieces.get_text(written.texts("/a").text.content), "one\n2\n") eq(own.all["/a"], "one\r\ntwo\r\n") eq(texts.unsaved("/"), 2) eq(texts.changed("/")["/a"], "one\n2\n")
+	eq(why, nil) eq(field:get_text(), "1") eq(pieces.get_text(written.texts("/a").text.content), "one\n2\n") eq(own.all["/a"], "one\r\ntwo\r\n") eq(texts.unsaved("/"), 2) eq(texts.changed("/")["/a"], "one\n2\n")
 	-- Taken back and done again, also when the window was closed meanwhile.
-	back(told) eq(why, nil) eq(field:text(), "one") eq(texts.unsaved("/"), 0) eq(#written.texts("/a").text.undo_stack, 2)
+	back(told) eq(why, nil) eq(field:get_text(), "one") eq(texts.unsaved("/"), 0) eq(#written.texts("/a").text.undo_stack, 2)
 	open["/b"] = nil
 	back(told) eq(why, nil) eq(pieces.get_text(written.texts("/b").text.content), "1") eq(texts.unsaved("/"), 2)
 	-- Somebody else has changed one.

@@ -32,7 +32,7 @@ local windows = require("window.window")
 --:     eq = Function({ Optional(ComparedValue), Optional(ComparedValue), Optional(String) }, {}), traceback = Function({ String }, { String }),
 --:     memory = memories.Memory, libc = libc.Library, zlib = inflate.inflate, png = png.PngDecoder, glyphs = Function({ Optional(Number) }, { glyphs.GlyphImages }),
 --:     style = Function({ Optional(Number) }, { layouts.TextStyle }),
---:     weighing = Function({ Number }, { layouts.LayoutFonts }), through_text = Function({ keeping.UiStateSnapshot }, { keeping.UiStateSnapshot }),
+--:     weighing = Function({ Number }, { layouts.LayoutFonts }), through_text = Function({ keeping.SavedUiState }, { keeping.SavedUiState }),
 --:     connections = Function({ Function({ String }, {}) }, { sockets.M, descriptors.M, Function({}, { sockets.Socket, sockets.Socket }) }),
 --:     socket_pair = Function({}, { sockets.Socket, sockets.Socket }), compositor = { new = Function({ Globals }, { Compositor }) }, is_close_on_exec = Function({ Number }, { Boolean }),
 --:     architecture = String, platform = String, clock = Function({}, { Number }), now_ms = Function({}, { Number }), files = linux_files.M,

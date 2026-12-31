@@ -48,7 +48,7 @@ local M = {}
 --:     change = Function({ way.ViewerContext, String, List(Edit), Function({ Optional(String), List(Edit), Optional(String) }, {}) }, {}), new_id = Function({}, { String }), palette = List(color_choosers.NamedColor), create_thumbnail = Optional(Function({ String, String, Number, Function({ Optional(way.Thumbnail) }, {}) }, {})), read_pasted_items = Optional(clipboards.ReadPastedItems) }
 --: Options = { text = way.Viewer, opener = Opener, find_default_view = Function({ String }, { Optional(String) }), find_parent_folder_address = Function({ String }, { Optional(String) }) }
 -- The plane: x, y: the point of the board at its left upper corner. w, h: its size. inner: where on it everything is.
---: Frame = { x = Number, y = Number, w = Number, h = Number, inner = planes.Area }
+--: Frame = { x = Number, y = Number, w = Number, h = Number, inner = planes.PlaneArea }
 
 local DRAGS = { "select area", "pan view" } --: is(DRAGS, List(String))
 -- What is larger can't be undone after a restart, as it's written down at each step.
@@ -110,7 +110,7 @@ local function frame_of(board)
 	local left, top = floor(box.x) - EDGE, floor(box.y) - EDGE
 	local w, h = ceil(box.x + box.w) + EDGE - left, ceil(box.y + box.h) + EDGE - top
 	local space = max(SPACE, w, h)
-	return { x = left - space, y = top - space, w = w + 2 * space, h = h + 2 * space, inner = { x = space, y = space, w = w, h = h } }
+	return { x = left - space, y = top - space, w = w + 2 * space, h = h + 2 * space, inner = { x = space, y = space, width = w, height = h } }
 end
 
 local function is_dark(document)
@@ -158,7 +158,7 @@ function M.new(o)
 		end
 		-- What undoes each step.
 		local undoes = weak.create() --: is(undoes, weak.WeakTable(List(Edit), List(Edit)))
-		local plane, painter = around.kept:plane("board"), drawn.new(function(size) return around.person.style(size) end, around.now_ms)
+		local plane, painter = around.kept:get_plane_view("board"), drawn.new(function(size) return around.person.get_text_style(size) end, around.now_ms)
 		local pictures, there = o.opener.pictures(changed), board_files.new(around, o.find_parent_folder_address, changed)
 		-- worn, on: what `look` was made for: the look of the window, and the background of the board.
 		local look, worn, on = nil, nil, nil --: is(look, Optional(drawn.BoardRenderOptions)); is(worn, Optional(seens.Document)); is(on, Optional(String))
@@ -188,7 +188,7 @@ function M.new(o)
 			if last then
 				-- What is seen stays where it is.
 				local scale = plane:get_scale()
-				if wanted.x ~= last.x or wanted.y ~= last.y then plane:move((last.x - wanted.x) * scale, (last.y - wanted.y) * scale) end
+				if wanted.x ~= last.x or wanted.y ~= last.y then plane:scroll_by((last.x - wanted.x) * scale, (last.y - wanted.y) * scale) end
 			end
 			frame = wanted
 			changed()
@@ -279,7 +279,7 @@ function M.new(o)
 			local is_unsaved = own and own.unsaved
 			if is_unsaved and is_unsaved() then return around.show_message("Save or discard the changes in the text first.") end
 			-- It isn't fitted into the window again while somebody works on it.
-			if plane.fits then plane:zoom_by(1) end
+			if plane.fit_mode then plane:zoom_by(1) end
 			local back = apply(edits)
 			if back then around.did(change_of(says, edits, back)) end
 			around.on_state_changed()
@@ -294,7 +294,7 @@ function M.new(o)
 			-- Into a file that is live on the board; one that isn't opens in a window of its own.
 			if is_path then
 				-- The press that led here asked for the focus, which the board has already.
-				plane:yield()
+				plane:cancel_focus_request()
 				if there.enter(item.id) then return end
 			end
 			if is_path then there.open(address) elseif follow then follow(address) end
@@ -322,7 +322,7 @@ function M.new(o)
 		end, apply_edits = edit, on_displayed_board_changed = changed, find_drag_binding_id = function(input) return around.drag_of(input, DRAGS) end, open_item = open_address, enabled_tool_ids = TOOLS[format], is_selection_tool_default = true,
 			measure_text = function(words, size) return painter.measure(words, size) end, initial_color = INK, initial_line_width = LINE, text_size_per_line_width = LETTERS, has_freehand_strokes = true, palette = o.opener.palette, show_message = around.show_message, color_dialog = around.color_dialog, pick_color = around.pick_color, saved_state = before.drawing, ask_for_text = function(label, words, area, got)
 				local ask, scale = around.ask_text, plane:get_scale()
-				if ask then ask(label, words, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = max(120, area.w * scale), h = max(24, area.h * scale) } or nil, got) end
+				if ask then ask(label, words, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, width = max(120, area.width * scale), height = max(24, area.height * scale) } or nil, got) end
 			end })
 		local hands, tools = all.selection_tool, {} --: is(tools, List(way.Tool))
 		-- The part of the board that was drawn last.
@@ -334,7 +334,7 @@ function M.new(o)
 			-- A key that a file on the board has no use for isn't the tool's either: it would delete, move or unselect the file's item. Escape leaves the file, as it does while no tool is in use (cancel).
 			tools[#tools + 1] = { id = one.id, is_active_after_undo = one.is_active_after_undo, yields_escape = one.yields_escape, usage_hint = one.usage_hint, activate = one.activate, finish = one.finish, cancel_current_operation = function()
 				if not there.is_entered() then return one.cancel_current_operation() end
-				plane:ask()
+				plane:request_focus()
 				return true
 			end, press = press and function(name) return not there.is_entered() and press(name) end or nil }
 		end
@@ -365,12 +365,12 @@ function M.new(o)
 			is_going_on = false
 			changed()
 		end
-		local over = { version = 0, parted = true, draw = function(list, w, _, _, status)
+		local over = { version = 0, needs_visible_box = true, draw = function(list, w, _, _, status)
 			local now, moved = all.get_displayed_board()
 			local shown_at, seen = frame, status.visible_box
 			if not now or not shown_at or not seen then return end
 			local scale = w / shown_at.w
-			local part = { x = shown_at.x + seen.x / scale, y = shown_at.y + seen.y / scale, w = seen.w / scale, h = seen.h / scale } --: is(part, painting.Box)
+			local part = { x = shown_at.x + seen.x / scale, y = shown_at.y + seen.y / scale, w = seen.width / scale, h = seen.height / scale } --: is(part, painting.Box)
 			seen_last = part
 			local is_whole = painter.draw(list, now, shown_at.x, shown_at.y, scale, part, look_now(), moved)
 			local document = around.get_theme("board", around.resource).document
@@ -471,19 +471,19 @@ function M.new(o)
 				if there.look() then version = version + 1 end
 				look_now()
 				over.version = version
-				if now then plane:frames(now.inner) end
-				return { title = around.resource.name, style_sheet = document.sheet, top = {}, main = { discriminator = "plane", key = "board", label = around.resource.name, w = now and now.w or 1, h = now and now.h or 1, plane = plane, overlay = over, placed_elements = held } }
+				if now then plane:set_fitted_area(now.inner) end
+				return { title = around.resource.name, style_sheet = document.sheet, header_elements = {}, main_element = { discriminator = "plane", key = "board", accessible_name = around.resource.name, content_width = now and now.w or 1, content_height = now and now.h or 1, plane_view = plane, overlay = over, placed_elements = held } }
 			end, size = function(w, h)
 				local own, now = other(), frame
 				if own then return own.size(w, h) end
-				local inner = now and now.inner or { x = 0, y = 0, w = WIDE, h = HIGH } --: is(inner, planes.Area)
-				return max(LEAST_WIDE, min(w or WIDE, WIDE, inner.w)), max(LEAST_HIGH, min(h or HIGH, HIGH, inner.h))
+				local inner = now and now.inner or { x = 0, y = 0, width = WIDE, height = HIGH } --: is(inner, planes.PlaneArea)
+				return max(LEAST_WIDE, min(w or WIDE, WIDE, inner.width)), max(LEAST_HIGH, min(h or HIGH, HIGH, inner.height))
 			end, zoom = function(by)
 				local own = other()
 				local zoom = own and own.zoom
 				if own then
 					if zoom then zoom(by) end
-				elseif by then plane:zoom_by(by) else plane:be_original() end
+				elseif by then plane:zoom_by(by) else plane:reset_zoom() end
 			end, text = function()
 				local own = other()
 				local of = own and own.text
@@ -591,7 +591,7 @@ function M.new(o)
 				if is_text then return false end
 				-- Out of a file on the board: the keys and the wheel are the board's again.
 				if there.is_entered() then
-					plane:ask()
+					plane:request_focus()
 					return true
 				end
 				return hands.key("escape")
@@ -606,7 +606,7 @@ function M.new(o)
 					if name ~= "" then
 						local place = one.rectangle
 						out[#out + 1] = { key = "group " .. one.id, label = name, note = "Group", go = function()
-							plane:bring({ x = place.x - shown_at.x, y = place.y - shown_at.y, w = place.width, h = place.height })
+							plane:scroll_into_view({ x = place.x - shown_at.x, y = place.y - shown_at.y, width = place.width, height = place.height })
 						end }
 					end
 				end
@@ -662,7 +662,7 @@ function M.new(o)
 					local shown = field and field()
 					if not is_there then return around.show_message("This file can't be shown as text.") end
 					switch(true)
-					if shown then shown:ask() end
+					if shown then shown:request_focus() end
 					noted:record_change("as")
 					around.on_state_changed()
 				end)
@@ -670,10 +670,10 @@ function M.new(o)
 			local own = text
 			local field = own and own.text
 			local shown = field and field()
-			read(shown and shown:text() or nil, function(why)
+			read(shown and shown:get_text() or nil, function(why)
 				if why then return around.show_message("Can't show this text as a board: " .. why .. ".") end
 				switch(false)
-				plane:ask()
+				plane:request_focus()
 				noted:record_change("as")
 				around.on_state_changed()
 			end)
@@ -687,7 +687,7 @@ function M.new(o)
 		end
 		read(nil, function(why)
 			if not why then
-				plane:ask()
+				plane:request_focus()
 				return told(made())
 			end
 			is_closed = true

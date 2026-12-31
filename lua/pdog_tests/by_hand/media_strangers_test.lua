@@ -6,15 +6,15 @@ local eq = support.eq
 
 local function shop(world, name, variable, own)
 	own = own or world.directory()
-	return workshops.new({ tools = world.tools, program = assert(world.shut_in_commands().open(world.need(name, variable))), place = world.shut_in_commands().create_path_capability(own.path, "write"), folder = world.folder(own.path), environment = {} })
+	return workshops.create_tool_sandbox({ event_loop = world.tools, program = assert(world.shut_in_commands().open(world.need(name, variable))), path_capability = world.shut_in_commands().create_path_capability(own.path, "write"), folder = world.folder(own.path), environment = {} })
 end
 
 local T = {}
 
 function T.one_that_stands_still(world)
 	local own = shop(world, "cat", "CAT")
-	own.most_seconds = 0.3
-	local result = world.ask(function(told) return workshops.work(own, {}, function(bench) bench.run({ program = "cat", arguments = { "-", "/dev/zero" }, path_capabilities = {} }, nil, function() end) end, told) end)
+	own.max_duration_seconds = 0.3
+	local result = world.ask(function(told) return workshops.run_in_temporary_folder(own, {}, function(bench) bench.run_tool({ program = "cat", arguments = { "-", "/dev/zero" }, path_capabilities = {} }, nil, function() end) end, told) end)
 	eq(result.discriminator, "failed")
 	assert(result.error_message:find("took longer than", 1, true), result.error_message)
 end

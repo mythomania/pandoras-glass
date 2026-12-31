@@ -58,9 +58,9 @@ local HAS_PRECOMPOSED_LETTERS = { Zyyy = true, Zinh = true, Latn = true, Grek = 
 --
 -- r, g, b, a: 0 to 255, not premultiplied. is_text_color: The color is that of the text, with a as an additional alpha factor.
 --: Color = { r = Number, g = Number, b = Number, a = Number, is_text_color = Boolean }
---: ColorStop = { offset = Number, color = Color }
+--: PaintColorStop = { offset = Number, color = Color }
 -- extend_mode: "pad", "repeat" or "reflect", as in the COLR table.
---: ColorLine = { color_stops = List(ColorStop), extend_mode = String }
+--: ColorLine = { color_stops = List(PaintColorStop), extend_mode = String }
 -- x' = a x + c y + e, y' = b x + d y + f. Applies to all operations up to its pop_transform.
 --: AffineTransform = { a = Number, b = Number, c = Number, d = Number, e = Number, f = Number }
 --: PushTransform = { discriminator = "push_transform", transform = AffineTransform }
@@ -68,7 +68,7 @@ local HAS_PRECOMPOSED_LETTERS = { Zyyy = true, Zinh = true, Latn = true, Grek = 
 --: PushClipGlyph = { discriminator = "push_clip_glyph", glyph_id = Number }
 --: PushClipBox = { discriminator = "push_clip_box", x0 = Number, y0 = Number, x1 = Number, y1 = Number }
 --: PopClip = { discriminator = "pop_clip" }
---: SolidColor = { discriminator = "color", color = Color }
+--: PaintSolid = { discriminator = "color", color = Color }
 -- format: "png ", "BGRA" or "svg ".
 --: GlyphImage = { discriminator = "image", data = String, width = Number, height = Number, format = String, extents = Optional(GlyphExtents) }
 --: PaintLinearGradient = { discriminator = "linear", color_line = ColorLine, x0 = Number, y0 = Number, x1 = Number, y1 = Number, x2 = Number, y2 = Number }
@@ -78,7 +78,7 @@ local HAS_PRECOMPOSED_LETTERS = { Zyyy = true, Zinh = true, Latn = true, Grek = 
 -- composite_mode: How the group is composited onto what is below: one of COMPOSITE_MODE_NAMES.
 --: PushGroup = { discriminator = "push_group" }
 --: PopGroup = { discriminator = "pop_group", composite_mode = String }
---: PaintOperation = OneOf(PushTransform, PopTransform, PushClipGlyph, PushClipBox, PopClip, SolidColor, GlyphImage, PaintLinearGradient, PaintRadialGradient, PaintSweepGradient, PushGroup, PopGroup)
+--: PaintOperation = OneOf(PushTransform, PopTransform, PushClipGlyph, PushClipBox, PopClip, PaintSolid, GlyphImage, PaintLinearGradient, PaintRadialGradient, PaintSweepGradient, PushGroup, PopGroup)
 
 --: Variations = Map(String, Number)
 
@@ -630,7 +630,7 @@ return function(hb, memory)
 		--: is(color_line, Optional(c.hb_color_line_t))
 		--: returns(ColorLine)
 		local color_stops = {}
-		--: is(color_stops, List(ColorStop))
+		--: is(color_stops, List(PaintColorStop))
 		if not color_line then return { color_stops = color_stops, extend_mode = "pad" } end
 		local stop_buffer = new.hb_color_stop_t(STOPS_PER_READ)
 		local first_stop, read_count = 0, STOPS_PER_READ

@@ -23,12 +23,12 @@ function M.list_most_used_actions(slots, is_left_out, most)
 end
 
 function M.groups(ids, groups, choice_of)
-	--: is(ids, List(String)); is(groups, List(Group)); is(choice_of, Function({ String }, { choosers.Choice }))
-	--: returns(List(choosers.Group))
-	local there, lists = {}, {} --: is(there, Set(String)); is(lists, List(List(choosers.Choice)))
+	--: is(ids, List(String)); is(groups, List(Group)); is(choice_of, Function({ String }, { choosers.ChooserChoice }))
+	--: returns(List(choosers.ChoiceGroup))
+	local there, lists = {}, {} --: is(there, Set(String)); is(lists, List(List(choosers.ChooserChoice)))
 	for _, id in ipairs(ids) do there[id] = true end
 	for i, group in ipairs(groups) do
-		local all = {} --: is(all, List(choosers.Choice))
+		local all = {} --: is(all, List(choosers.ChooserChoice))
 		for id in group.ids:gmatch("%S+") do
 			if there[id] then
 				local one = choice_of(id)
@@ -39,7 +39,7 @@ function M.groups(ids, groups, choice_of)
 	end
 	local first = lists[1] or {}
 	for _, id in ipairs(ids) do if there[id] then first[#first + 1] = choice_of(id) end end
-	local shown = {} --: is(shown, List(choosers.Group))
+	local shown = {} --: is(shown, List(choosers.ChoiceGroup))
 	for i, group in ipairs(groups) do
 		local all = lists[i] or {}
 		if #all > 0 then shown[#shown + 1] = { label = group.label, discriminator = "do", choices = all } end

@@ -25,13 +25,13 @@ local seens = require("pdog.theme")
 local shown = require("ui.window_renderer")
 local solids = require("image.opaque_region")
 local steps = require("image.mipmap_tiles")
-local sources = require("video.video_source")
+local sources = require("video.media_source")
 local views = require("pdog.viewers.image")
 local way = require("pdog.viewer")
 
 --: Shared = { changes = changes.Changes, users = Number, own = Optional(filled.BackgroundImage), why = Optional(String), stop = Function({}, {}) }
 --: Options = { unreadable = Function({ String }, {}), memory = memories.Memory, home = String, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), read = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }), png = png_encoders.PngEncoder, reading = readings.MetadataReader, cropping = crop_files.ImageCropper, pixels = Function({ List(boards.Item), turned.ImageRectangle, Number }, { memories.UInt32s }) }
---: extends(turned.BlockGridAxis, planes.Step)
+--: extends(turned.BlockGridAxis, planes.GridLines)
 --: extends(larges.LargeImageView, shown.LargeImage)
 --: extends(pictures.OpenImage, filled.BackgroundImageSource)
 --: extends(croppeds.CroppedImageSource, larges.ImageSource)
@@ -118,7 +118,7 @@ return function(o)
 				end)
 			end)
 		end
-		local jpeg, is_png, is_jpeg, grid = o.cropping.parse_croppable_jpeg(bytes), is_still_png(bytes), o.cropping.is_jpeg(bytes), nil --: is(grid, Optional(planes.Grid))
+		local jpeg, is_png, is_jpeg, grid = o.cropping.parse_croppable_jpeg(bytes), is_still_png(bytes), o.cropping.is_jpeg(bytes), nil --: is(grid, Optional(planes.PlaneGrid))
 		if jpeg then
 			local x, y = o.cropping.get_lossless_crop_grid(picture, jpeg)
 			grid = { x = x, y = y }
@@ -136,7 +136,7 @@ return function(o)
 				end)
 			end
 			if by <= 1 then return run(picture, part, function() end) end
-			o.open({ bytes = bytes, enlarged = by }, function(new, why)
+			o.open({ bytes = bytes, vector_image_scale = by }, function(new, why)
 				if not new then return give(nil, why) end
 				local its = steps.enlarge_rectangle(part, new.enlargement_factor, new.width, new.height)
 				run(new, { x = its.x, y = its.y, width = its.width, height = its.height }, function() new:close() end)

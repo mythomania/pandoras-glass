@@ -3,7 +3,7 @@
 local image_reader = require("image.image_reader")
 local pixel_images = require("draw.pixel_image")
 local results = require("results")
-local video_source = require("video.video_source")
+local video_source = require("video.media_source")
 
 local M = {}
 

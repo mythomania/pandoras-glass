@@ -113,7 +113,7 @@ function M.new(o)
 					if not found then break end
 					local row = found.row
 					local at, name = o.at_of(row.key), row.name
-					local item = { key = at, label = name, secondary_text = note_of(row), run = function() o.open(at, name) end } --: is(item, palettes.Item)
+					local item = { key = at, label = name, secondary_text = note_of(row), run = function() o.open(at, name) end } --: is(item, palettes.PaletteItem)
 					out[i] = { item = item, fit = found.fit, opens = at }
 				end
 				add(out)
