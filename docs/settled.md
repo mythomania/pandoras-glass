@@ -11,6 +11,9 @@ when: git has the earlier versions. What is wanted or decided but not built is i
 
 - "i want an everything app". What is wrong with computers: "lack of automation. lack of direct manipulation. lack of history. lack
   of uniform logging. etc etc". And: "apps ARE the issue", "everything is all over the place".
+- "everything app as in the os without apps". "the issue is the boundaries", and "'no boundaries' means 'infinite composition' means 'the api is the fundamental'".
+  "Everything" is never reached: "it'll never be there...".
+- Who it's for: "we are a user facing tool first and foremost".
 - What it does to all the software out there, in one word: "unifies." It covers what KDE covers: "at least as broad as kde". What it is up
   against: "we *need* to compete with something that picked a direction and spent years refining it, and come out immeasurably better".
 - "not everything is a file"; "what people do on a computer is... *doing*". What doing should be like: "i'd have an thing i want to do. and i could
@@ -199,6 +202,9 @@ when: git has the earlier versions. What is wanted or decided but not built is i
 - "we should support this for all versions of hyprland, + the new wayland version right". What current Debian stable and Ubuntu LTS have is the minimum that
   has to work, not a cutoff. Workarounds stay when a newer protocol replaces them.
 - "the shell script shouldn't assume anything is installed".
+- X11 has to work as well: having none is "very worrying". So does Arcan, natively: running there through its Wayland bridge is "such a copout".
+- A web browser is a system like the others, made of web APIs ("it's DIP", "web apis").
+- "it makes no sense for Computer to be monolithic" (`lua/computer/platform_interface.lua`).
 
 ## Code
 
