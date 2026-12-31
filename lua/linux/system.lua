@@ -34,13 +34,13 @@ local streams = require("net.streams")
 local c_tls = require("c.tls")
 local cursor_theme = require("wayland.cursor_theme")
 local databases = require("linux.databases")
-local dbus = require("input.dbus")
+local dbus = require("dbus.polled_connection")
 local dbus_connection = require("dbus.connection")
 local dbus_notes = require("dbus.notes")
 local folders = require("folders.disk_folder")
 local watching = require("linux.watcher")
 local dbus_service = require("dbus.service")
-local dbus_value = require("input.dbus_value")
+local dbus_value = require("dbus.variant_values")
 local descriptors = require("linux.descriptors")
 local files = require("linux.files")
 local media_of = require("linux.media")
@@ -51,7 +51,7 @@ local glyphs = require("text.glyphs")
 local http = require("net.http")
 local ibus_address = require("input.ibus_address")
 local inflate = require("inflate")
-local input_method = require("input.input_method")
+local input_method = require("input.dbus_input_method")
 local keyboard = require("input.keyboard")
 local languages = require("writing.languages")
 local libc = require("c.libc")
@@ -82,7 +82,7 @@ local endings = require("linux.termination_signals")
 local trash = require("linux.trash")
 local zones = require("times.time_zones")
 local desktop_shade = require("ui.desktop_color_scheme")
-local portal_keys = require("keys.portal_keys")
+local portal_keys = require("keys.portal_global_shortcuts")
 local result_types = require("results")
 local desktop_stillness = require("ui.desktop_reduced_motion")
 local folder = require("folders.folder")
@@ -191,7 +191,7 @@ return function(opts)
 		uid = process.uid(), now_ms = process.now_ms, memory = memory })
 	local function connect_bus(address)
 		--: is(address, Optional(String))
-		--: returns(Optional(dbus.Conn))
+		--: returns(Optional(dbus.PolledConnection))
 		return address and (bus.connect(address, BUS_MS))
 	end
 	local function session_bus() return connect_bus(env("DBUS_SESSION_BUS_ADDRESS")) end
@@ -214,11 +214,11 @@ return function(opts)
 		local session = not address and session_bus()
 		if session then
 			local answered = false
-			session:call("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress", "", {}, function(reply)
-				--: is(reply, dbus.Reply)
-				answered, address = true, reply.ok and dbus_value.as_text(reply.body[1]) or nil
+			session:call_method("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress", "", {}, function(reply)
+				--: is(reply, dbus.IncomingReply)
+				answered, address = true, reply.is_success and dbus_value.as_text(reply.body[1]) or nil
 			end)
-			session:pump_until(function() return answered end, BUS_MS)
+			session:dispatch_until(function() return answered end, BUS_MS)
 			session:close()
 		end
 		return connect_bus(address)
@@ -295,11 +295,11 @@ return function(opts)
 		local bus, is_there, is_answered = session_bus(), false, false
 		if not bus then return false end
 		local asked = { dbus_value.text(tagged.BUS_NAME) } --: is(asked, List(dbus_value.Value))
-		bus:call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "s", asked, function(reply)
-			--: is(reply, dbus.Reply)
-			is_answered, is_there = true, reply.ok and dbus_value.as_flag(reply.body[1]) == true
+		bus:call_method("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "s", asked, function(reply)
+			--: is(reply, dbus.IncomingReply)
+			is_answered, is_there = true, reply.is_success and dbus_value.as_flag(reply.body[1]) == true
 		end)
-		bus:pump_until(function() return is_answered end, BUS_MS)
+		bus:dispatch_until(function() return is_answered end, BUS_MS)
 		bus:close()
 		return is_there
 	end
@@ -373,15 +373,16 @@ return function(opts)
 		--: is(o, windows.WindowOptions)
 		--: is(where, Optional(places.WindowRole))
 		conn:await()
-		local compose = compose_files({ locale = locale, read_file = read_file,
+		local compose_options = { locale = locale, read_file = read_file,
 			getenv = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
-			decompress = function(data, max_size) return (unpacker.decompress(data, max_size)) end, copy = opts.root .. "/data/x11-locale" })
+			decompress = function(data, max_size) return (unpacker.decompress(data, max_size)) end, bundled_folder = opts.root .. "/data/x11-locale" }
+		--: is(compose_options, compose_files.ComposeFileOptions)
 		return window.open({
 			app_id = opts.app_id, hyprland = desktops.hyprland(again), desktop = desktops.other(), attaches = attaches, reads_tags = pins_by_tags, conn = conn, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
 			glyphs = images_of_glyphs, card = card_of_all(),
 			read_keymap = function(text)
-				return keyboard.from_text(text, function()
-					local t, why = compose.load()
+				return keyboard.keyboard_from_keymap_text(text, function()
+					local t, why = compose_files.load_compose_table(compose_options)
 					if not t then log("no Compose sequences: " .. tostring(why)) end
 					return t
 				end)
@@ -389,10 +390,10 @@ return function(opts)
 			cursor_image = cursor_theme.new(
 				variables("XCURSOR_THEME XCURSOR_SIZE XCURSOR_PATH HOME XDG_DATA_HOME XDG_DATA_DIRS"), read_file),
 			input_method = function(callbacks)
-				return input_method.new({
-					program = opts.app_id, now_ms = process.now_ms,
-					session_bus = session_bus,
-					ibus = function()
+				return input_method.create_client({
+					program_name = opts.app_id, now_ms = process.now_ms,
+					connect_session_bus = session_bus,
+					connect_ibus = function()
 						local vars = variables("IBUS_ADDRESS IBUS_ADDRESS_FILE WAYLAND_DISPLAY XDG_CONFIG_HOME HOME")
 						return connect_bus(ibus_address(vars, file.read_file, process.alive))
 					end,

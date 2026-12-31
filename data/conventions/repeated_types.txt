@@ -456,17 +456,13 @@ lua/browser_client/data_transfer.lua: Listed Came
 lua/browser_client/unsaved_changes.lua: Kept Options Unsaved
 lua/browser_client/upload.lua: State Running Options
 lua/browser_client/viewers.lua: Options
-lua/input/compose.lua: Source Options Token Node Table Range
-lua/input/compose_files.lua: Options
-lua/input/dbus.lua: Options Reply Match Listener Call Message MethodReply
+lua/input/compose.lua: Token Node Range
 lua/input/dbus_value.lua: Text Items Variant Value
-lua/input/input_method.lua: System Segment Preedit Update Rect Field Key Waiting Told Attribute
-lua/input/keyboard.lua: Event
-lua/input/xkb.lua: Modifier Entry Type Group Key Level Call Pair Named Mapped Types
+lua/input/dbus_input_method.lua: Waiting Told Attribute
+lua/input/xkb_keymap.lua: Modifier Entry Type Group Key Level Call Pair Named Mapped Types
 lua/kernel/sysfs_documentation.lua: Fact Pattern
 lua/kernel/netlink.lua: Attribute Attributes Operation Message Family
 lua/kernel/yaml.lua: Node
-lua/keys/global_shortcuts.lua: Pressed Heard Keys
 lua/language_models/anthropic.lua: Options
 lua/language_models/events.lua: Options Heard
 lua/language_models/model.lua: Text Picture Speaker Message Question Piece Model Models Answer
@@ -739,7 +735,7 @@ lua/software/nix.lua: Options
 lua/software/nixos_configuration.lua: Options Names Token Frame Binding
 lua/software/pacman.lua: Options
 lua/software/software_rows.lua: Row Changes Listing
-lua/software/software_source.lua: Package Update Source Disk
+lua/software/software_source.lua: Package Source Disk
 lua/audio_io/pulse_sound_output.lua: Options
 lua/audio_io/alsa_devices.lua: Options
 lua/audio_io/port_connections.lua: Port
@@ -785,7 +781,6 @@ lua/terminals/terminal_automation.lua: Found Cell
 lua/terminals/protocol.lua: Sent Got
 lua/text/difference.lua: Region Range
 lua/text/edit.lua: Selection Edit Options
-lua/text/editor.lua: Preedit
 lua/text/folding.lua: Fold
 lua/text/fontconfig.lua: Value Rule Options TextValue NumberValue FileAccess
 lua/text/fonts.lua: Face Options Fonts FileAccess
@@ -807,7 +802,7 @@ lua/object_store/lua_table_text.lua: Value
 lua/object_store/sqlite_database.lua: Value Column
 lua/object_store/text_sorted_keys.lua: Search
 lua/object_store/store.lua: Author Plain Word Scope Given Meant Content Named Look Said Entry Left Back Doing Then Store Options Waiting Shared There
-lua/ui/atspi.lua: Values Property MethodReply
+lua/ui/atspi.lua: Values Property
 lua/ui/input_bindings.lua: Binding Command
 lua/ui/control.lua: Box Key
 lua/ui/elements.lua: Element GroupElement LayoutChildren TextElement

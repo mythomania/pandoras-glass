@@ -13,32 +13,32 @@
 --     uid: this process's user id, as which it authenticates
 --     now_ms()
 --     memory: bind.memory
--- Values are those of input.dbus_value.
+-- Values are those of dbus.variant_values.
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local sockets = require("linux.sockets")
-local value = require("input.dbus_value")
+local value = require("dbus.variant_values")
 
 local floor = math.floor
 
 --: local Socket = sockets.Socket
---: Options = { connect = Function({ String, Boolean }, { Optional(Socket), Optional(String) }), watch = Function({ libc.Descriptor, Optional(Function({}, {})) }, {}), uid = Number, now_ms = Function({}, { Number }), memory = memories.Memory }
+--: PolledConnectionOptions = { connect = Function({ String, Boolean }, { Optional(Socket), Optional(String) }), watch = Function({ libc.Descriptor, Optional(Function({}, {})) }, {}), uid = Number, now_ms = Function({}, { Number }), memory = memories.Memory }
 
 -- error: the name of what went wrong, when not ok.
---: Reply = { ok = Boolean, body = List(value.Value), error = Optional(String) }
+--: IncomingReply = { is_success = Boolean, body = List(value.Value), error_name = Optional(String) }
 -- sender: a unique name, as signals carry their sender's. args: string
 -- arguments, from the first.
---: Match = { sender = Optional(String), path = Optional(String), interface = Optional(String), member = Optional(String), args = Optional(List(String)) }
---: Listener = Function({ List(value.Value) }, {})
---: Subscription = { match = Match, fn = Listener }
+--: SignalMatchRule = { sender = Optional(String), path = Optional(String), interface = Optional(String), member = Optional(String), string_arguments = Optional(List(String)) }
+--: SignalListener = Function({ List(value.Value) }, {})
+--: SignalSubscription = { match_rule = SignalMatchRule, on_signal = SignalListener }
 -- What somebody else calls, and what is answered; error: the name of what
 -- went wrong, which body then explains.
---: Call = { path = String, interface = Optional(String), member = String, body = List(value.Value), sender = Optional(String) }
---: MethodReply = { signature = String, body = List(value.Value), error = Optional(String) }
---: Server = Function({ Call }, { MethodReply })
+--: IncomingCall = { path = String, interface = Optional(String), member = String, body = List(value.Value), sender = Optional(String) }
+--: OutgoingReply = { signature = String, body = List(value.Value), error_name = Optional(String) }
+--: MethodCallHandler = Function({ IncomingCall }, { OutgoingReply })
 
-local Conn = {}
-Conn.__index = Conn
+local PolledConnection = {}
+PolledConnection.__index = PolledConnection
 
 local METHOD_CALL, METHOD_RETURN, ERROR, SIGNAL = 1, 2, 3, 4
 local NO_REPLY_EXPECTED = 1
@@ -293,11 +293,11 @@ end
 
 -- body: what comes with it. id: its own serial, serial: that of the call
 -- which it answers. silent: no answer is wanted. The rest of its header, each where it has it.
---: Message = { kind = Number, body = List(value.Value), path = Optional(String), interface = Optional(String), member = Optional(String), error = Optional(String), id = Number, silent = Boolean, serial = Optional(Number), sender = Optional(String) }
+--: ParsedMessage = { kind = Number, body = List(value.Value), path = Optional(String), interface = Optional(String), member = Optional(String), error_name = Optional(String), id = Number, silent = Boolean, serial = Optional(Number), sender = Optional(String) }
 
 local function read_message(memory, message)
 	--: is(memory, memories.Memory); is(message, String)
-	--: returns(Message)
+	--: returns(ParsedMessage)
 	local r = reader(memory, message, 1)
 	local kind = r:integer(1)
 	local silent = r:integer(1) % 2 == NO_REPLY_EXPECTED
@@ -315,7 +315,7 @@ local function read_message(memory, message)
 	local sig = value.as_text(fields[SIGNATURE])
 	return { kind = kind, id = id, silent = silent, body = r:values(sig or ""), path = value.as_text(fields[PATH]),
 		interface = value.as_text(fields[INTERFACE]), member = value.as_text(fields[MEMBER]),
-		error = value.as_text(fields[ERROR_NAME]), serial = value.as_number(fields[REPLY_SERIAL]),
+		error_name = value.as_text(fields[ERROR_NAME]), serial = value.as_number(fields[REPLY_SERIAL]),
 		sender = value.as_text(fields[SENDER]) }
 end
 
@@ -324,7 +324,7 @@ end
 -- SASL EXTERNAL with this process's user id, then the Hello call that gives
 -- the connection its name.
 local function authenticate(opts, socket, timeout_ms)
-	--: is(opts, Options)
+	--: is(opts, PolledConnectionOptions)
 	--: is(socket, Socket)
 	local hex = {}
 	for digit in tostring(opts.uid):gmatch("%d") do hex[#hex + 1] = "3" .. digit end
@@ -340,17 +340,17 @@ local function authenticate(opts, socket, timeout_ms)
 	if not line:find("^OK ") then return nil, "authentication refused: " .. line:gsub("%s+$", "") end
 	socket:send("BEGIN\r\n")
 	local waiting, subscriptions = {}, {}
-	--: is(waiting, Map(Number, Function({ Reply }, {})))
-	--: is(subscriptions, List(Subscription))
+	--: is(waiting, Map(Number, Function({ IncomingReply }, {})))
+	--: is(subscriptions, List(SignalSubscription))
 	local conn = setmetatable({ opts = opts, socket = socket, input = "", serial = 0, waiting = waiting,
-		subscriptions = subscriptions, name = "", server = nil, dead = nil }, Conn)
+		subscriptions = subscriptions, unique_name = "", handle_method_call = nil, disconnect_reason = nil }, PolledConnection)
 	local hello = { answered = false, named = false }
-	conn:call(BUS, BUS_PATH, BUS, "Hello", "", {}, function(reply)
-		local name = reply.ok and value.as_text(reply.body[1]) or nil
-		conn.name = name or ""
+	conn:call_method(BUS, BUS_PATH, BUS, "Hello", "", {}, function(reply)
+		local name = reply.is_success and value.as_text(reply.body[1]) or nil
+		conn.unique_name = name or ""
 		hello.answered, hello.named = true, name ~= nil
 	end)
-	conn:pump_until(function() return hello.answered end, timeout_ms)
+	conn:dispatch_until(function() return hello.answered end, timeout_ms)
 	if not hello.named then return nil, "the bus did not answer Hello" end
 	return conn
 end
@@ -359,7 +359,7 @@ local UNESCAPED = {}
 for b = 0, 255 do UNESCAPED[("%02x"):format(b)] = string.char(b) end
 
 local function connect(opts, address, timeout_ms)
-	--: is(opts, Options)
+	--: is(opts, PolledConnectionOptions)
 	--: is(address, String)
 	local errors = {}
 	for entry in address:gmatch("[^;]+") do
@@ -388,7 +388,7 @@ end
 
 -- fields: of the header, by their codes.
 local function send(self, kind, flags, fields, sig, args)
-	--: is(self, Conn)
+	--: is(self, PolledConnection)
 	--: is(fields, Map(Number, String))
 	--: is(sig, String)
 	--: is(args, List(value.Value))
@@ -423,15 +423,15 @@ local function send(self, kind, flags, fields, sig, args)
 	head:value("a(yv)", value.items(list))
 	head:align(8)
 	local ok, err = self.socket:send(head:string() .. body:string())
-	if not ok then self.dead = err end
+	if not ok then self.disconnect_reason = err end
 end
 
 -- Calls a method; on_reply({ ok, body, error }) runs when the answer
 -- arrives. Without on_reply no answer is asked for.
-function Conn:call(dest, path, iface, member, sig, args, on_reply)
+function PolledConnection:call_method(dest, path, iface, member, sig, args, on_reply)
 	--: is(sig, String)
 	--: is(args, List(value.Value))
-	--: is(on_reply, Optional(Function({ Reply }, {})))
+	--: is(on_reply, Optional(Function({ IncomingReply }, {})))
 	--: returns()
 	self.waiting[self.serial + 1] = on_reply
 	send(self, METHOD_CALL, on_reply and 0 or NO_REPLY_EXPECTED,
@@ -439,7 +439,7 @@ function Conn:call(dest, path, iface, member, sig, args, on_reply)
 end
 
 -- Tells everybody who listens for it.
-function Conn:signal(path, iface, member, sig, args)
+function PolledConnection:emit_signal(path, iface, member, sig, args)
 	--: is(sig, String)
 	--: is(args, List(value.Value))
 	--: returns()
@@ -448,20 +448,20 @@ end
 
 -- server(call) answers what others call from now on. If it fails, they are
 -- told so.
-function Conn:serve(server)
-	--: is(server, Server)
+function PolledConnection:set_method_call_handler(server)
+	--: is(server, MethodCallHandler)
 	--: returns()
-	self.server = server
+	self.handle_method_call = server
 end
 
 local function answer(self, message)
-	--: is(self, Conn)
-	--: is(message, Message)
+	--: is(self, PolledConnection)
+	--: is(message, ParsedMessage)
 	--: returns()
-	local server, sender = self.server, message.sender
+	local server, sender = self.handle_method_call, message.sender
 	local call = { path = message.path or "", interface = message.interface, member = message.member or "", body = message.body,
 		sender = sender }
-	--: is(call, Call)
+	--: is(call, IncomingCall)
 	local said, why = nil, "nothing is served here"
 	if server then
 		local worked, answer_or_why = pcall(function() return server(call) end)
@@ -474,15 +474,15 @@ local function answer(self, message)
 		fields[ERROR_NAME] = BUS .. (server and ".Error.Failed" or ".Error.UnknownObject")
 		send(self, ERROR, NO_REPLY_EXPECTED, fields, "s", { value.text(why) })
 	else
-		fields[ERROR_NAME] = said.error
-		send(self, said.error and ERROR or METHOD_RETURN, NO_REPLY_EXPECTED, fields, said.signature, said.body)
+		fields[ERROR_NAME] = said.error_name
+		send(self, said.error_name and ERROR or METHOD_RETURN, NO_REPLY_EXPECTED, fields, said.signature, said.body)
 	end
 end
 
 -- Has the bus route the signals that match here (method "AddMatch") or not
 -- any more ("RemoveMatch").
-function Conn:route(method, match)
-	--: is(match, Match)
+function PolledConnection:update_match_rule(method, match)
+	--: is(match, SignalMatchRule)
 	--: returns()
 	local rule = { "type='signal'" }
 	local function add(key, wanted)
@@ -494,25 +494,25 @@ function Conn:route(method, match)
 	add("path", match.path)
 	add("interface", match.interface)
 	add("member", match.member)
-	for k, v in ipairs(match.args or {}) do add("arg" .. (k - 1), v) end
-	self:call(BUS, BUS_PATH, BUS, method, "s", { value.text(table.concat(rule, ",")) })
+	for k, v in ipairs(match.string_arguments or {}) do add("arg" .. (k - 1), v) end
+	self:call_method(BUS, BUS_PATH, BUS, method, "s", { value.text(table.concat(rule, ",")) })
 end
 
 -- fn(body) for every signal that matches: match is { sender, path,
 -- interface, member, args }, each optional. Returns a function that ends it.
-function Conn:subscribe(match, fn)
-	--: is(match, Match)
-	--: is(fn, Listener)
+function PolledConnection:subscribe_to_signal(match, fn)
+	--: is(match, SignalMatchRule)
+	--: is(fn, SignalListener)
 	--: returns(Function({}, {}))
-	local sub = { match = match, fn = fn }
-	--: is(sub, Subscription)
-	self:route("AddMatch", match)
+	local sub = { match_rule = match, on_signal = fn }
+	--: is(sub, SignalSubscription)
+	self:update_match_rule("AddMatch", match)
 	self.subscriptions[#self.subscriptions + 1] = sub
 	return function()
 		for i, s in ipairs(self.subscriptions) do
 			if s == sub then
 				table.remove(self.subscriptions, i)
-				self:route("RemoveMatch", match)
+				self:update_match_rule("RemoveMatch", match)
 				return
 			end
 		end
@@ -520,8 +520,8 @@ function Conn:subscribe(match, fn)
 end
 
 local function matches(match, message)
-	--: is(match, Match)
-	--: is(message, Message)
+	--: is(match, SignalMatchRule)
+	--: is(message, ParsedMessage)
 	--: returns(Boolean)
 	local function agrees(wanted, got)
 		--: is(wanted, Optional(String))
@@ -529,14 +529,14 @@ local function matches(match, message)
 		--: returns(Boolean)
 		return wanted == nil or wanted == got
 	end
-	for k, v in ipairs(match.args or {}) do
+	for k, v in ipairs(match.string_arguments or {}) do
 		if value.as_text(message.body[k]) ~= v then return false end
 	end
 	return agrees(match.sender, message.sender) and agrees(match.path, message.path)
 		and agrees(match.interface, message.interface) and agrees(match.member, message.member)
 end
 
-function Conn:dispatch(bytes)
+function PolledConnection:dispatch_message(bytes)
 	--: is(bytes, String)
 	--: returns()
 	local worked, message = pcall(function() return read_message(self.opts.memory, bytes) end)
@@ -547,31 +547,31 @@ function Conn:dispatch(bytes)
 	if serial and (kind == METHOD_RETURN or kind == ERROR) then
 		local fn = self.waiting[serial]
 		self.waiting[serial] = nil
-		local reply = { ok = kind == METHOD_RETURN, body = message.body, error = message.error }
-		--: is(reply, Reply)
+		local reply = { is_success = kind == METHOD_RETURN, body = message.body, error_name = message.error_name }
+		--: is(reply, IncomingReply)
 		if fn then fn(reply) end
 	elseif kind == METHOD_CALL then
 		answer(self, message)
 	elseif kind == SIGNAL then
 		for _, sub in ipairs({ unpack(self.subscriptions) }) do
-			if matches(sub.match, message) then sub.fn(message.body) end
+			if matches(sub.match_rule, message) then sub.on_signal(message.body) end
 		end
 	end
 end
 
 -- Reads what arrives within timeout_ms and dispatches complete messages.
-function Conn:pump(timeout_ms)
-	if self.dead then return false end
+function PolledConnection:read_and_dispatch(timeout_ms)
+	if self.disconnect_reason then return false end
 	local got, why = self.socket:recv(65536, timeout_ms)
 	if not got then
-		self.dead = why
+		self.disconnect_reason = why
 		return false
 	end
 	self.input = self.input .. got.data
 	while #self.input >= 16 do
 		local r = reader(self.opts.memory, self.input, 0)
 		if r:integer(1) ~= LITTLE_ENDIAN then
-			self.dead = "big-endian D-Bus messages are not supported"
+			self.disconnect_reason = "big-endian D-Bus messages are not supported"
 			return false
 		end
 		r.pos = 4
@@ -582,37 +582,37 @@ function Conn:pump(timeout_ms)
 		if #self.input < total then break end
 		local message = self.input:sub(1, total)
 		self.input = self.input:sub(total + 1)
-		self:dispatch(message)
+		self:dispatch_message(message)
 	end
 	return got.data ~= ""
 end
 
-function Conn:pump_until(done, timeout_ms)
+function PolledConnection:dispatch_until(done, timeout_ms)
 	--: is(done, Function({}, { Boolean }))
 	--: returns()
 	local start = self.opts.now_ms()
-	while not done() and not self.dead do
+	while not done() and not self.disconnect_reason do
 		local left = timeout_ms - (self.opts.now_ms() - start)
 		if left <= 0 then break end
-		self:pump(math.max(1, floor(math.min(left, 50))))
+		self:read_and_dispatch(math.max(1, floor(math.min(left, 50))))
 	end
 end
 
 -- Calls handler() whenever something arrives while a socket of the program
 -- waits; nil stops it.
-function Conn:watch(handler)
+function PolledConnection:set_readable_callback(handler)
 	--: is(handler, Optional(Function({}, {})))
 	--: returns()
 	local fd = self.socket.fd
 	if fd then self.opts.watch(fd, handler) end
 end
 
-function Conn:close()
+function PolledConnection:close()
 	self.socket:close()
-	self.dead = self.dead or "closed"
+	self.disconnect_reason = self.disconnect_reason or "closed"
 end
 
 return function(opts)
-	--: is(opts, Options)
+	--: is(opts, PolledConnectionOptions)
 	return { connect = function(address, timeout_ms) return connect(opts, address, timeout_ms) end }
 end

@@ -129,7 +129,7 @@ local M = {}
 --: local Thing = thing.Resource
 --: local Own = thing_windows.ResourceWindow
 --: Shipped = {
---:   anywhere = Map(String, global_keys.Preferred),
+--:   anywhere = Map(String, global_keys.ShortcutTrigger),
 --:   sources = Map(String, shipped.Source),
 --:   most_buttons = Number,
 --:   changes = List(String),
@@ -147,7 +147,7 @@ local M = {}
 -- has(path): whether that folder is one. set(path, is_one) -> nil, or why it couldn't be kept has_texts(path): whether the texts of its files are found, too, as it has an index
 --: Notebooks = { has = Function({ String }, { Boolean }), set = Function({ String, Boolean }, { Optional(String) }), has_texts = Function({ String }, { Boolean }) }
 -- hint(what, action, preferred): how the person sets a key where the desktop gives none. what: what it does, for people; action: the id of the one that it starts, nil for search
---: Anywhere = { keys = Optional(Function({}, { global_keys.Keys })), hint = Function({ String, Optional(String), Optional(global_keys.Preferred) }, { String }) }
+--: Anywhere = { keys = Optional(Function({}, { global_keys.GlobalShortcuts })), hint = Function({ String, Optional(String), Optional(global_keys.ShortcutTrigger) }, { String }) }
 -- first: the same as run, and it tells when what must be over before other windows open is over.
 -- by: the same as run, with what lets its window come to the front (window.window's ask_to_show)
 -- asked: for one that only another program can start, as it takes arguments and whoever asked gets its result (docs/asking.md): what was given, by the names of its needs,
@@ -1434,7 +1434,7 @@ function M.new(o)
 	local act = function(id, args, token, asker, done) done() end --: is(act, Function({ String, String, Optional(String), asking.Asker, Function({}, {}) }, {}))
 	-- Nobody waits for what a key starts: what went wrong is said here.
 	local nobody = { input = function() return nil end, who = function() return nil end, known = function() end, gone = function() end, finish = function(_, why) if why ~= "" then notice(why, nil) end end } --: is(nobody, asking.Asker)
-	local FIND = { name = "find", description = "Search files and actions", preferred = { key = "space", shift = false, ctrl = false, alt = false, super = true } } --: is(FIND, global_keys.ShortcutRequest)
+	local FIND = { shortcut_id = "find", description = "Search files and actions", preferred_trigger = { key = "space", shift = false, ctrl = false, alt = false, super = true } } --: is(FIND, global_keys.ShortcutRequest)
 	local function follow_key(is_new)
 		--: is(is_new, Optional(String))
 		--: returns()
@@ -1447,25 +1447,25 @@ function M.new(o)
 		if has_key then wishes[1] = FIND end
 		for _, id in ipairs(shortcuts) do
 			local person = o.shipped.people[id]
-			if person then wishes[#wishes + 1] = { name = id, description = person.label, preferred = o.shipped.anywhere[id] } else o.log("desktop.global_shortcuts: there is no action " .. id) end
+			if person then wishes[#wishes + 1] = { shortcut_id = id, description = person.label, preferred_trigger = o.shipped.anywhere[id] } else o.log("desktop.global_shortcuts: there is no action " .. id) end
 		end
 		local function hint()
 			for _, wish in ipairs(wishes) do
-				if wish.name == is_new then notice(anywhere.hint(wish.description, wish.name ~= FIND.name and wish.name or nil, wish.preferred), nil) end
+				if wish.shortcut_id == is_new then notice(anywhere.hint(wish.description, wish.shortcut_id ~= FIND.shortcut_id and wish.shortcut_id or nil, wish.preferred_trigger), nil) end
 			end
 			is_new = nil
 		end
 		local keys = anywhere.keys
 		if not keys then return hint() end
 		if #wishes == 0 then return end
-		key_running = keys().follow(wishes, { on_started = function() end, on_interrupted = function(why)
+		key_running = keys().bind_shortcuts(wishes, { on_started = function() end, on_interrupted = function(why)
 			--: is(why, String)
 			o.log("No key from anywhere: " .. why)
 			hint()
 		end, on_event = function(heard)
-			local name = heard.shortcut_request.name
+			local name = heard.shortcut_request.shortcut_id
 			if heard.discriminator == "pressed" then
-				if name ~= FIND.name then act(name, "", nil, nobody, nothing) elseif find_anywhere then find_anywhere() end
+				if name ~= FIND.shortcut_id then act(name, "", nil, nobody, nothing) elseif find_anywhere then find_anywhere() end
 			-- Only the key that somebody turned on just now is told.
 			elseif name ~= is_new then return
 			elseif heard.trigger_description then
@@ -1490,7 +1490,7 @@ function M.new(o)
 	local function set_key(is_on)
 		--: is(is_on, Boolean)
 		--: returns()
-		wants_key = is_on and FIND.name or nil
+		wants_key = is_on and FIND.shortcut_id or nil
 		change(o.settings.now().desktop.global_search_shortcut.create_change(is_on))
 		wants_key = nil
 	end

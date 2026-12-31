@@ -20,6 +20,7 @@
 -- (resolve_to_canonical_mods), so masks from any libxkbcommon version work.
 local bit = require("bit")
 local keysyms = require("input.keysyms")
+local utf8 = require("unicode.utf8")
 
 local band, bor, bnot, lshift = bit.band, bit.bor, bit.bnot, bit.lshift
 
@@ -95,7 +96,7 @@ local function string_literal(s)
 			elseif n == "u" then
 				local _, close = s:find("^{%x+}", i + 2)
 				local cp = close and tonumber(s:sub(i + 3, close - 1), 16)
-				if cp and cp > 0 and cp <= 0x10ffff then out[#out + 1] = keysyms.utf8(cp) end
+				if cp and cp > 0 and cp <= 0x10ffff then out[#out + 1] = utf8.encode_code_point(cp) end
 				i = close and close + 1 or i + 2
 			else
 				-- Up to four octal digits, the value below 256 (scanner_oct).
@@ -341,7 +342,7 @@ function P:keysym()
 		local name = text:lower()
 		if name == "any" or name == "nosymbol" then return 0 end
 		if name == "none" or name == "voidsymbol" then return 0xffffff end
-		return keysyms.from_name(text) or 0
+		return keysyms.keysym_from_name(text) or 0
 	end
 	local characters = {}
 	for c in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do characters[#characters + 1] = c end
@@ -355,7 +356,7 @@ function P:keysym()
 			value = n == 1 and b or band(b, lshift(1, 7 - n) - 1)
 		end
 	end
-	return keysyms.from_utf32(value) or 0
+	return keysyms.keysym_from_code_point(value) or 0
 end
 
 -- Adds a keysym, a string or an action to level. Returns whether it was an
@@ -934,12 +935,12 @@ local function automatic_type(levels)
 	-- First keysym of a level, or NoSymbol.
 	local function sym(level) return levels[level] and levels[level][1] or 0 end
 	if #levels <= 1 then return "ONE_LEVEL" end
-	local alpha = keysyms.is_lower(sym(1)) and keysyms.is_upper_or_title(sym(2))
+	local alpha = keysyms.is_lowercase(sym(1)) and keysyms.is_uppercase_or_titlecase(sym(2))
 	local keypad = keysyms.is_keypad(sym(1)) or keysyms.is_keypad(sym(2))
 	if #levels == 2 then return alpha and "ALPHABETIC" or keypad and "KEYPAD" or "TWO_LEVEL" end
 	if #levels > 4 then return nil end
 	if alpha then
-		return keysyms.is_lower(sym(3)) and keysyms.is_upper_or_title(sym(4)) and "FOUR_LEVEL_ALPHABETIC"
+		return keysyms.is_lowercase(sym(3)) and keysyms.is_uppercase_or_titlecase(sym(4)) and "FOUR_LEVEL_ALPHABETIC"
 			or "FOUR_LEVEL_SEMIALPHABETIC"
 	end
 	return keypad and "FOUR_LEVEL_KEYPAD" or "FOUR_LEVEL"
@@ -1037,11 +1038,11 @@ local function map_modifiers(km, codes, decls)
 					code = km:key_for_symbol(item.sym)
 				end
 				if code then
-					local key = km.keys[code] or { code = code, groups = {}, range = "wrap", redirect = 0, repeats = false,
+					local key = km.keys_by_keycode[code] or { code = code, groups = {}, range = "wrap", redirect = 0, repeats = false,
 						explicit_repeat = false, modmap = 0, vmodmap = 0, explicit_vmodmap = false }
 					--: is(key, Key)
 					key.modmap = bor(key.modmap, lshift(1, index))
-					km.keys[code] = key
+					km.keys_by_keycode[code] = key
 				end
 			end
 		end
@@ -1145,23 +1146,23 @@ local function derive(km, interprets, types)
 		end
 	end
 	for _, ty in ipairs(types) do
-		ty.mask = km:resolve(ty.mods)
+		ty.mask = km:resolve_virtual_modifiers(ty.mods)
 		local active = {}
 		for _, en in ipairs(ty.entries) do
 			if not km:unbound(en.mods) then
-				en.mask, en.preserve = km:resolve(en.mods), km:resolve(en.preserve)
+				en.mask, en.preserve = km:resolve_virtual_modifiers(en.mods), km:resolve_virtual_modifiers(en.preserve)
 				active[#active + 1] = en
 			end
 		end
 		ty.entries = active
 	end
-	for _, key in ipairs(km.sorted) do km.num_groups = math.max(km.num_groups, #key.groups) end
+	for _, key in ipairs(km.sorted) do km.layout_count = math.max(km.layout_count, #key.groups) end
 end
 
 -- The real (and canonical) modifiers of a mask: its real modifiers, the
 -- mappings of its virtual ones, and its bits beyond the declared
 -- modifiers (mod_mask_get_effective / ComputeEffectiveMask).
-function Keymap:resolve(mods)
+function Keymap:resolve_virtual_modifiers(mods)
 	local mask = bor(band(mods, REAL_ALL), self:mapped(mods))
 	if #self.mods < 32 then mask = bor(mask, band(mods, bnot(lshift(1, #self.mods) - 1))) end
 	return mask
@@ -1190,18 +1191,18 @@ function Keymap:canonicalize(mods)
 	return bor(band(mods, self.canonical), self:mapped(band(mods, bnot(self.canonical))))
 end
 
-function Keymap:effective(depressed, latched, locked)
+function Keymap:compute_effective_modifiers(depressed, latched, locked)
 	return bor(self:canonicalize(depressed or 0), self:canonicalize(latched or 0), self:canonicalize(locked or 0))
 end
 
 -- The effective group of a state's group in this keymap.
-function Keymap:wrap_group(group)
-	local n = self.num_groups
+function Keymap:compute_effective_layout(group)
+	local n = self.layout_count
 	if n == 0 then return 0 end
 	return group % n
 end
 
-function Keymap:vmod_mask(name)
+function Keymap:find_virtual_modifier_mapping(name)
 	for _, mod in ipairs(self.mods) do
 		if not mod.real and mod.name == name then return mod.mapping end
 	end
@@ -1225,8 +1226,8 @@ end
 -- The keysyms a key gives with the effective modifiers mods and the
 -- effective group (xkb_state_key_get_syms, with Lock's capitalization):
 -- a list (nil when none), the 0-based level and the 1-based group used.
-function Keymap:lookup(code, mods, group)
-	local key = self.keys[code]
+function Keymap:find_keysyms(code, mods, group)
+	local key = self.keys_by_keycode[code]
 	if not key or #key.groups == 0 then return nil end
 	local gi = key_group(key, group)
 	local g = key.groups[gi]
@@ -1245,7 +1246,7 @@ function Keymap:lookup(code, mods, group)
 	local consumed = band(ty.mask, bnot(preserve))
 	if band(mods, LOCK) ~= 0 and band(consumed, LOCK) == 0 then
 		local upper = {}
-		for i, s in ipairs(syms) do upper[i] = keysyms.to_upper(s) end
+		for i, s in ipairs(syms) do upper[i] = keysyms.convert_to_uppercase(s) end
 		syms = upper
 	end
 	return syms, level, gi
@@ -1253,7 +1254,7 @@ end
 
 -- Text format ------------------------------------------------------------
 
-function M.parse(text)
+function M.parse_keymap(text)
 	local tokens, unreadable = lex(text)
 	if not tokens then return nil, unreadable end
 	refused = nil
@@ -1264,7 +1265,7 @@ function M.parse(text)
 		local types = compile_types(mods, sections.xkb_types or {})
 		local interprets = compile_compat(mods, sections.xkb_compatibility or {})
 		local keys, sorted = compile_symbols(mods, codes, types, sections.xkb_symbols or {})
-		local km = setmetatable({ mods = mods, keys = keys, sorted = sorted, canonical = REAL_ALL, num_groups = 0 }, Keymap)
+		local km = setmetatable({ mods = mods, keys_by_keycode = keys, sorted = sorted, canonical = REAL_ALL, layout_count = 0 }, Keymap)
 		map_modifiers(km, codes, sections.xkb_symbols or {})
 		derive(km, interprets, types.list)
 		return km

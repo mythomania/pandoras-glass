@@ -5,7 +5,7 @@
 --   offered(types) -> list of { format, mime, to(bytes) -> bytes or nil }: the best first, without those that have no meaning here
 --   given(numbers) -> MIME type -> { format, from(bytes) -> bytes or nil }
 local bit = require("bit")
-local keysyms = require("input.keysyms")
+local utf8 = require("unicode.utf8")
 local memories = require("bind.memory")
 local texts_of = require("windows.buffer_strings")
 local win = require("c.win")
@@ -70,7 +70,7 @@ local function from_utf16(s)
 				code, at = 0x10000 + (code - 0xD800) * 1024 + low - 0xDC00, at + 2
 			else code = 0xFFFD end
 		end
-		out[#out + 1] = keysyms.utf8(code)
+		out[#out + 1] = utf8.encode_code_point(code)
 	end
 	return table.concat(out), at + 2
 end

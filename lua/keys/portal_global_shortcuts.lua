@@ -21,12 +21,12 @@ local NAMES = { tab = "Tab", enter = "Return", space = "space", escape = "Escape
 	page_up = "Page_Up", page_down = "Page_Down", home = "Home", ["end"] = "End", menu = "Menu", print = "Print" }
 --: is(NAMES, Map(String, String))
 
---: local Heard = keys.Heard
+--: local Heard = keys.GlobalShortcutEvent
 --: local Wish = keys.ShortcutRequest
 --: local Variants = Map(String, values.Variant)
 
 local function trigger(preferred)
-	--: is(preferred, keys.Preferred)
+	--: is(preferred, keys.ShortcutTrigger)
 	--: returns(String)
 	local key = NAMES[preferred.key] or preferred.key:match("^f%d+$") and preferred.key:upper() or preferred.key
 	return (preferred.ctrl and "CTRL+" or "") .. (preferred.alt and "ALT+" or "") .. (preferred.shift and "SHIFT+" or "") .. (preferred.super and "LOGO+" or "") .. key
@@ -88,7 +88,7 @@ return function(tools, service, app_id)
 		local function by_name(name)
 			--: is(name, String)
 			--: returns(Optional(Wish))
-			for _, wish in ipairs(wishes) do if wish.name == name then return wish end end
+			for _, wish in ipairs(wishes) do if wish.shortcut_id == name then return wish end end
 			return nil
 		end
 		local function assigned(list)
@@ -96,7 +96,7 @@ return function(tools, service, app_id)
 			--: returns()
 			for _, wish in ipairs(wishes) do
 				local how = nil --: is(how, Optional(String))
-				for _, one in ipairs(list) do if one.item1 == wish.name then how = values.as_text(values.find_value(one.item2, "trigger_description")) end end
+				for _, one in ipairs(list) do if one.item1 == wish.shortcut_id then how = values.as_text(values.find_value(one.item2, "trigger_description")) end end
 				if how == "" then how = nil end
 				steady.on_event({ discriminator = "assigned", shortcut_request = wish, trigger_description = how })
 			end
@@ -113,12 +113,12 @@ return function(tools, service, app_id)
 			local wanted = {} --: is(wanted, List(shortcuts_made.Struct_saDsvE))
 			for i, wish in ipairs(wishes) do
 				local about = { description = text(wish.description) } --: is(about, Variants)
-				if wish.preferred then about.preferred_trigger = text(trigger(wish.preferred)) end
-				wanted[i] = { item1 = wish.name, item2 = about }
+				if wish.preferred_trigger then about.preferred_trigger = text(trigger(wish.preferred_trigger)) end
+				wanted[i] = { item1 = wish.shortcut_id, item2 = about }
 			end
 			stops[#stops + 1] = shortcuts_made.hear.Activated(object, function(got)
 				local wish = got and got.session_handle == path and by_name(got.shortcut_id)
-				if wish then steady.on_event({ discriminator = "pressed", shortcut_request = wish, time = nil }) end
+				if wish then steady.on_event({ discriminator = "pressed", shortcut_request = wish }) end
 			end)
 			stops[#stops + 1] = shortcuts_made.hear.ShortcutsChanged(object, function(got)
 				if got and got.session_handle == path then assigned(got.shortcuts) end
@@ -194,6 +194,6 @@ return function(tools, service, app_id)
 		end }
 	end
 
-	local own = { follow = follow } --: is(own, keys.Keys)
+	local own = { bind_shortcuts = follow } --: is(own, keys.GlobalShortcuts)
 	return own
 end

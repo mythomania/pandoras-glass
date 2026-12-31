@@ -693,7 +693,7 @@ workspace, it tells the program the place where the window will be, or quitting 
 
 ### Keys from anywhere
 
-`lua/keys/global_shortcuts.lua` is the interface: which keys a program wants and what they do, and each press. `lua/keys/portal_keys.lua` is the impl for the portal GlobalShortcuts. GNOME asks once, with our wish filled in, and the person can take another key,
+`lua/keys/global_shortcuts.lua` is the interface: which keys a program wants and what they do, and each press. `lua/keys/portal_global_shortcuts.lua` is the impl for the portal GlobalShortcuts. GNOME asks once, with our wish filled in, and the person can take another key,
 then or later in the settings. It wants a file `pdog.desktop` among the applications, else it refuses. Tried: asked, agreed, pressed, and pressed again after a new start, without a question.
 
 | | |

@@ -100,6 +100,12 @@ function M.as_items(v)
 	--: returns(Optional(List(Value)))
 	return v and v.discriminator == "items" and v.items or nil
 end
+-- Returns the value in a variant.
+function M.as_variant_value(v)
+	--: is(v, Optional(Value))
+	--: returns(Optional(Value))
+	return v and v.discriminator == "variant" and v.value or nil
+end
 
 function M.find_value(variants, key)
 	--: is(variants, Map(String, Variant))

@@ -203,7 +203,7 @@ function T.a_wheel_with_ctrl_and_shift()
 	end
 	local person = persons.new(support.style(16).fonts, 1, false)
 	local system = { now_ms = function() return comp.now end, open_window = function()
-		return comp:open({ width = 300, height = 800, read_keymap = function(text) return keyboards.from_text(text, function() return nil end) end }), nil
+		return comp:open({ width = 300, height = 800, read_keymap = function(text) return keyboards.keyboard_from_keymap_text(text, function() return nil end) end }), nil
 	end }
 	--: is(system, shows.WindowSystem)
 	local all = shows.new(system)

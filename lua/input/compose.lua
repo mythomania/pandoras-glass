@@ -23,13 +23,14 @@
 -- libxkbcommon does for installed locales. A locale with a legacy codeset
 -- uses its UTF-8 variant (see resolve_locale).
 local keysyms = require("input.keysyms")
+local utf8 = require("unicode.utf8")
 
---: Source = { root = String, read = Function({ String }, { Optional(String) }) }
---: Options = { locale = String, source = Optional(Source), home = Optional(String), read = Function({ String }, { Optional(String) }) }
+--: LocaleDataSource = { root = String, read = Function({ String }, { Optional(String) }) }
+--: ComposeParseOptions = { locale = String, source = Optional(LocaleDataSource), home = Optional(String), read = Function({ String }, { Optional(String) }) }
 --: Token = { kind = String, value = String }
 -- What a keysym leads to: more of the sequence (next), or the result.
 --: Node = { next = Optional(Map(Number, Node)), text = Optional(String), sym = Optional(Number) }
---: Table = { root = Map(Number, Node) }
+--: ComposeTable = { root = Map(Number, Node) }
 
 local M = {}
 
@@ -39,7 +40,7 @@ local FALLBACK_LOCALE = "en_US.UTF-8"
 -- In a file of "LEFT: RIGHT" lines, the value matching name on one side
 -- (resolve_name).
 local function resolve_name(source, file, name, right_to_left)
-	--: is(source, Optional(Source))
+	--: is(source, Optional(LocaleDataSource))
 	local text = source and source.read(file)
 	if not text then return nil end
 	for line in text:gmatch("[^\n]+") do
@@ -72,7 +73,7 @@ end
 
 -- The locale's Compose file path (get_locale_compose_file_path).
 local function locale_file(source, locale)
-	--: is(source, Source)
+	--: is(source, LocaleDataSource)
 	--: returns(Optional(String))
 	if locale == "C" then locale = FALLBACK_LOCALE end
 	local rel = resolve_name(source, "compose.dir", locale, true)
@@ -82,7 +83,7 @@ local function locale_file(source, locale)
 	return source.root .. "/" .. rel
 end
 
-function M.locale_file(source, locale)
+function M.find_locale_compose_file(source, locale)
 	return locale_file(source, resolve_locale(source, locale))
 end
 
@@ -205,7 +206,7 @@ end
 -- The path of an include line (after "include"), with %-expansions, or nil.
 local function include_path(line, ctx)
 	--: is(line, String)
-	--: is(ctx, Options)
+	--: is(ctx, ComposeParseOptions)
 	--: returns(Optional(String))
 	local q = line:match("^%s*include%s*\"()")
 	if not q then return nil end
@@ -284,7 +285,7 @@ local function line_productions(root, list)
 				end
 			end
 			if not t or t.kind ~= "keysym" then return false end
-			local ks = keysyms.from_name(t.value)
+			local ks = keysyms.keysym_from_name(t.value)
 			if not ks or ks == 0 then return false end
 			if #lhs >= MAX_LHS then return true end
 			lhs[#lhs + 1] = ks
@@ -302,7 +303,7 @@ local function line_productions(root, list)
 				if text or #t.value > MAX_STRING then return true end
 				text = t.value
 			elseif t.kind == "ident" then
-				local ks = keysyms.from_name(t.value)
+				local ks = keysyms.keysym_from_name(t.value)
 				if not ks or ks == 0 then return false end
 				add(root, lhs, text, ks)
 				break -- a new production may follow on the line
@@ -317,7 +318,7 @@ end
 -- Adds text's sequences to root; returns why not when it can't be used.
 local function parse_into(root, text, ctx, depth)
 	--: is(text, String)
-	--: is(ctx, Options)
+	--: is(ctx, ComposeParseOptions)
 	--: returns(Optional(String))
 	if text:sub(1, 3) == "\239\187\191" then text = text:sub(4) end
 	local errors = 0
@@ -342,15 +343,15 @@ local function parse_into(root, text, ctx, depth)
 	return nil
 end
 
-local State = {}
-State.__index = State
+local ComposeState = {}
+ComposeState.__index = ComposeState
 
-function M.parse(text, opts)
-	--: is(opts, Options)
+function M.parse_compose_file(text, opts)
+	--: is(opts, ComposeParseOptions)
 	--: is(text, String)
-	--: returns(Optional(Table), Optional(String))
+	--: returns(Optional(ComposeTable), Optional(String))
 	local ctx = { home = opts.home, source = opts.source, read = opts.read, locale = resolve_locale(opts.source, opts.locale) }
-	--: is(ctx, Options)
+	--: is(ctx, ComposeParseOptions)
 	local root = {}
 	local err = parse_into(root, text, ctx, 0)
 	if err then return nil, err end
@@ -398,11 +399,11 @@ local data = nil -- input.compose_data, expanded
 local function dead_keys()
 	if dead then return dead end
 	local by_keysym = {}
-	for name, ks in pairs(keysyms.names) do
+	for name, ks in pairs(keysyms.keysyms_by_name) do
 		if name:sub(1, 5) == "dead_" then by_keysym[ks] = by_keysym[ks] or DEAD[name:sub(6)] or NO_MARK end
 	end
 	for name, v in pairs(DEAD) do
-		local ks = keysyms.names["dead_" .. name]
+		local ks = keysyms.keysyms_by_name["dead_" .. name]
 		if ks then by_keysym[ks] = v end
 	end
 	dead = by_keysym
@@ -517,10 +518,9 @@ local function nfc(cps)
 		end
 	end
 	local parts = {}
-	for i, cp in ipairs(out) do parts[i] = keysyms.utf8(cp) end
+	for i, cp in ipairs(out) do parts[i] = utf8.encode_code_point(cp) end
 	return table.concat(parts)
 end
-M.nfc = nfc
 
 local function control(cp)
 	return cp < 0x20 or (cp >= 0x7f and cp <= 0x9f)
@@ -542,7 +542,7 @@ local function compose_dead(seq)
 		end
 	end
 	if not last then return "composing" end
-	local ch = keysyms.to_utf32(last) or 0
+	local ch = keysyms.code_point_from_keysym(last) or 0
 	local d = load_data()
 	if ch ~= 0 and in_ranges(d.letters, ch) then
 		local cps = { ch }
@@ -557,26 +557,26 @@ local function compose_dead(seq)
 	for _, key in ipairs(keys) do
 		local mark, spacing = key[1], key[2]
 		if spacing then
-			parts[#parts + 1] = keysyms.utf8(spacing)
+			parts[#parts + 1] = utf8.encode_code_point(spacing)
 		elseif mark then
-			parts[#parts + 1] = keysyms.utf8(0xa0) .. keysyms.utf8(mark)
+			parts[#parts + 1] = utf8.encode_code_point(0xa0) .. utf8.encode_code_point(mark)
 		end
 	end
-	if ch ~= 0 and ch ~= 0x20 and not control(ch) then parts[#parts + 1] = keysyms.utf8(ch) end
+	if ch ~= 0 and ch ~= 0x20 and not control(ch) then parts[#parts + 1] = utf8.encode_code_point(ch) end
 	return "composed", table.concat(parts)
 end
 
 -- States -------------------------------------------------------------------
 
-function M.state(table_)
-	--: is(table_, Optional(Table))
-	--: returns(State)
-	return setmetatable({ root = table_ and table_.root or {}, seq = {} }, State)
+function M.create_state(table_)
+	--: is(table_, Optional(ComposeTable))
+	--: returns(ComposeState)
+	return setmetatable({ root = table_ and table_.root or {}, seq = {} }, ComposeState)
 end
 
 -- Sequences follow the table's (libxkbcommon's xkb_compose_state_feed);
 -- one the table doesn't hold is tried by the dead-key rules.
-function State:feed(ks)
+function ComposeState:feed(ks)
 	if keysyms.is_modifier(ks) then return "ignored" end
 	local seq = {}
 	for i, v in ipairs(self.seq) do seq[i] = v end
@@ -591,7 +591,7 @@ function State:feed(ks)
 		return "composing"
 	elseif node then
 		self.seq = {}
-		return "composed", node.text or (node.sym and keysyms.to_utf8(node.sym)), node.sym
+		return "composed", node.text or (node.sym and keysyms.text_from_keysym(node.sym)), node.sym
 	end
 	local status, text = compose_dead(seq)
 	if status == "composing" then
@@ -603,7 +603,7 @@ function State:feed(ks)
 	return #seq > 1 and "canceled" or "nothing"
 end
 
-function State:reset()
+function ComposeState:reset()
 	self.seq = {}
 end
 

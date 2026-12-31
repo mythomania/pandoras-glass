@@ -320,8 +320,8 @@ end
 function T.an_input_method_of_its_own()
 	local states = {}
 	local comp, win = shown(nil, { input_method = function()
-		return { focus = function() end, close = function() end, deadline = function() end, tick = function() end,
-			set_state = function(_, state) states[#states + 1] = state or false end }
+		return { set_window_focused = function() end, close = function() end, get_answer_deadline_ms = function() end, expire_unanswered_keys = function() end,
+			set_text_input_state = function(_, state) states[#states + 1] = state or false end }
 	end })
 	local popup = win:open_popup(below({ grab = true }))
 	win:poll(-1)
@@ -329,10 +329,10 @@ function T.an_input_method_of_its_own()
 	comp:place(comp.popups[1], 10, 25, 60, 200)
 	win:poll(0)
 	win:set_text_input({ text = "a", cursor = 1, anchor = 1, rect = { x = 3, y = 40, w = 1, h = 12 }, popup = popup })
-	eq(states[#states].rect.y, 65)
+	eq(states[#states].caret_rect.y, 65)
 	comp:event(comp:id("wl_keyboard"), 1, u32(5) .. u32(comp.popups[1].surface) .. u32(0))
 	win:poll(0)
-	eq(states[#states].rect.x, 3) eq(states[#states].rect.y, 40)
+	eq(states[#states].caret_rect.x, 3) eq(states[#states].caret_rect.y, 40)
 end
 
 -- The window is 100 x 80. Returns what the compositor is asked for: the adjustments, and the offset from the window's corner.
