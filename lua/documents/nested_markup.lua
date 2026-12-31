@@ -2,6 +2,7 @@
 -- goes beyond another is ended and begun again. escape(part of the text). how(mark, under) -> what is before and after it, or nil if nothing is; and instead: what is written
 -- instead of the text under it, or nil. under: that text
 local documents = require("documents.document")
+local nested_marks = require("documents.nested_marks")
 
 --: local Mark = documents.Mark
 --: Written = { opening = String, closing = String, instead = Optional(String) }
@@ -21,60 +22,28 @@ function M.nested(text, marks, escape, how)
 		if a.to_byte ~= b.to_byte then return a.to_byte > b.to_byte end
 		return (order[a] or 0) < (order[b] or 0)
 	end)
-	local out, open, written, at = {}, {}, {}, 0
-	--: is(out, List(String)); is(open, List(Mark)); is(written, Map(Mark, Written))
-	-- Ends what ends before or at this byte.
-	local function close(to)
-		--: is(to, Number)
-		--: returns()
-		while true do
-			local next_at = nil
-			--: is(next_at, Optional(Number))
-			for _, one in ipairs(open) do if one.to_byte <= to and (not next_at or one.to_byte < next_at) then next_at = one.to_byte end end
-			if not next_at then return end
-			if next_at > at then out[#out + 1] = escape(text:sub(at + 1, next_at)) end
-			at = math.max(at, next_at)
-			local again = {}
-			--: is(again, List(Mark))
-			local first = #open + 1
-			for i, one in ipairs(open) do if one.to_byte <= next_at then first = i break end end
-			for _ = first, #open do
-				local one = table.remove(open)
-				if one then
-					local own = written[one]
-					if own then out[#out + 1] = own.closing end
-					if one.to_byte > next_at then table.insert(again, 1, one) end
-				end
-			end
-			for _, one in ipairs(again) do
-				local own = written[one]
-				if own then out[#out + 1] = own.opening end
-				open[#open + 1] = one
-			end
-		end
-	end
+	-- Without marks that nothing is written for, and those that begin in a text that is written another way.
+	local written_marks, written_by_mark, replaced_until = {}, {}, 0
+	--: is(written_marks, List(Mark)); is(written_by_mark, Map(Mark, Written))
 	for _, mark in ipairs(sorted) do
-		-- What is in something that is written another way is in that already.
-		if mark.from_byte >= at then
-			close(mark.from_byte)
-			local own = how(mark, text:sub(mark.from_byte + 1, mark.to_byte))
-			if own then
-				if mark.from_byte > at then out[#out + 1] = escape(text:sub(at + 1, mark.from_byte)) end
-				at = mark.from_byte
-				if own.instead or mark.from_byte == mark.to_byte then
-					out[#out + 1] = own.opening .. (own.instead or "") .. own.closing
-					at = mark.to_byte
-				else
-					written[mark] = own
-					out[#out + 1] = own.opening
-					open[#open + 1] = mark
-				end
+		if mark.from_byte >= replaced_until then
+			local written = how(mark, text:sub(mark.from_byte + 1, mark.to_byte))
+			if written then
+				written_marks[#written_marks + 1], written_by_mark[mark] = mark, written
+				if written.instead then replaced_until = mark.to_byte end
 			end
 		end
 	end
-	close(#text)
-	if at < #text then out[#out + 1] = escape(text:sub(at + 1)) end
-	return table.concat(out)
+	local pieces = nested_marks.nest_marks(text, written_marks, function(mark)
+		--: is(mark, Mark)
+		local written = written_by_mark[mark]
+		return written ~= nil and written.instead ~= nil
+	end)
+	return table.concat(nested_marks.convert_pieces(pieces, function(piece) return { escape(piece.piece_text) } end, function(piece, convert_inner_pieces)
+		local written = written_by_mark[piece.piece_mark]
+		if not written then return convert_inner_pieces() end
+		return { written.opening .. (written.instead or table.concat((convert_inner_pieces()))) .. written.closing }
+	end))
 end
 
 return M

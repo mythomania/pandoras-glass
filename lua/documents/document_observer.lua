@@ -4,10 +4,8 @@ local results = require("results")
 local call_observer = require("call_observer")
 
 --: Place = OneOf("Cited.key", "Cited.prefix", "Cited.suffix", "Code.text", "Comment.author_name", "Comment.text", "Deletion.by", "Document.author_names", "Document.content", "Document.read_picture", "Document.title", "Embedded.address", "Formula.source", "Group.group_role", "Heading.text", "Insertion.by", "Link.address", "Link.title", "New.title", "NewText.text", "Original.content", "Paragraph.text", "Picture.address", "Picture.title", "Substituted.placeholder", "Tag.name", "Unknown.description", "UnknownMark.description", "Writer.write")
---: Link = { discriminator = "link", from_byte = Number, to_byte = Number, address = call_observer.ObservedContent, title = Optional(call_observer.ObservedContent) }
 --: Picture = { discriminator = "picture", from_byte = Number, to_byte = Number, address = call_observer.ObservedContent, title = Optional(call_observer.ObservedContent) }
 --: Formula = { discriminator = "formula", from_byte = Number, to_byte = Number, notation = document.Notation, source = call_observer.ObservedContent, is_display = Boolean }
---: Note = { discriminator = "note", from_byte = Number, to_byte = Number, blocks = List(Block) }
 --: Cited = { key = call_observer.ObservedContent, prefix = call_observer.ObservedContent, suffix = call_observer.ObservedContent }
 --: Citation = { discriminator = "citation", from_byte = Number, to_byte = Number, cited = List(Cited) }
 --: Insertion = { discriminator = "insertion", from_byte = Number, to_byte = Number, by = Optional(call_observer.ObservedContent), at_unix_seconds = Optional(Number) }
@@ -17,6 +15,9 @@ local call_observer = require("call_observer")
 --: Embedded = { discriminator = "embedded", from_byte = Number, to_byte = Number, address = call_observer.ObservedContent }
 --: Substituted = { discriminator = "substituted", from_byte = Number, to_byte = Number, placeholder = call_observer.ObservedContent }
 --: UnknownMark = { discriminator = "unknown", from_byte = Number, to_byte = Number, description = call_observer.ObservedContent }
+--: Unknown = { discriminator = "unknown", description = call_observer.ObservedContent }
+--: Link = { discriminator = "link", from_byte = Number, to_byte = Number, address = call_observer.ObservedContent, title = Optional(call_observer.ObservedContent) }
+--: Note = { discriminator = "note", from_byte = Number, to_byte = Number, blocks = List(Block) }
 --: Mark = OneOf(document.Look, document.InlineCode, Link, Picture, Formula, Note, Citation, Insertion, Deletion, Comment, Tag, Embedded, Substituted, UnknownMark)
 --: Paragraph = { discriminator = "paragraph", text = call_observer.ObservedContent, marks = List(Mark) }
 --: Heading = { discriminator = "heading", text = call_observer.ObservedContent, marks = List(Mark), level = Number, name = Optional(String) }
@@ -28,7 +29,6 @@ local call_observer = require("call_observer")
 --: Group = { discriminator = "group", group_role = call_observer.ObservedContent, blocks = List(Block) }
 --: Cell = { blocks = List(Block), is_heading = Boolean, align = Optional(String), columns = Number, rows = Number }
 --: TableBlock = { discriminator = "table", rows = List(List(Cell)) }
---: Unknown = { discriminator = "unknown", description = call_observer.ObservedContent }
 --: Block = OneOf(Paragraph, Heading, Code, ListBlock, Quote, Group, TableBlock, document.Line, Unknown)
 --: Passage = { block = TextBlock, from_byte = Number, to_byte = Number }
 --: Lead = { link = Link, block = TextBlock }
@@ -124,23 +124,6 @@ function texts.InlineCode(value)
 	return call_observer.format_record("InlineCode", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)))
 end
 
-function kinds.Link(watcher)
-	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Link, Link))
-	local function create_observed_value(value)
-		--: is(value, document.Link)
-		--: returns(Link)
-		local own = { discriminator = "link", from_byte = value.from_byte, to_byte = value.to_byte, address = call_observer.create_content_wrapper(keeps(watcher, "Link.address")).create_observed_value(value.address), title = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Link.title"))).create_observed_value(value.title) } --: is(own, Link)
-		return own
-	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
-end
-function texts.Link(value)
-	--: is(value, Link)
-	--: returns(String)
-	return call_observer.format_record("Link", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("address", call_observer.text_from_content(value.address)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.text_from_content)(value.title)))
-end
-
 function kinds.Picture(watcher)
 	--: is(watcher, Watcher)
 	--: returns(call_observer.ValueWrapper(document.Picture, Picture))
@@ -173,23 +156,6 @@ function texts.Formula(value)
 	--: is(value, Formula)
 	--: returns(String)
 	return call_observer.format_record("Formula", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("notation", texts.Notation(value.notation)) .. call_observer.format_field("source", call_observer.text_from_content(value.source)) .. call_observer.format_field("is_display", call_observer.text_from_boolean(value.is_display)))
-end
-
-function kinds.Note(watcher)
-	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Note, Note))
-	local function create_observed_value(value)
-		--: is(value, document.Note)
-		--: returns(Note)
-		local own = { discriminator = "note", from_byte = value.from_byte, to_byte = value.to_byte, blocks = call_observer.create_list_wrapper(kinds.Block(watcher)).create_observed_value(value.blocks) } --: is(own, Note)
-		return own
-	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
-end
-function texts.Note(value)
-	--: is(value, Note)
-	--: returns(String)
-	return call_observer.format_record("Note", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("blocks", call_observer.create_list_formatter(texts.Block)(value.blocks)))
 end
 
 function kinds.Cited(watcher)
@@ -343,6 +309,68 @@ function texts.UnknownMark(value)
 	--: is(value, UnknownMark)
 	--: returns(String)
 	return call_observer.format_record("UnknownMark", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("description", call_observer.text_from_content(value.description)))
+end
+
+function kinds.Line(_)
+	--: is(_, Watcher)
+	--: returns(call_observer.ValueWrapper(document.Line, document.Line))
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
+end
+function texts.Line(_)
+	--: is(_, document.Line)
+	--: returns(String)
+	return "Line"
+end
+
+function kinds.Unknown(watcher)
+	--: is(watcher, Watcher)
+	--: returns(call_observer.ValueWrapper(document.Unknown, Unknown))
+	local function create_observed_value(value)
+		--: is(value, document.Unknown)
+		--: returns(Unknown)
+		local own = { discriminator = "unknown", description = call_observer.create_content_wrapper(keeps(watcher, "Unknown.description")).create_observed_value(value.description) } --: is(own, Unknown)
+		return own
+	end
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
+end
+function texts.Unknown(value)
+	--: is(value, Unknown)
+	--: returns(String)
+	return call_observer.format_record("Unknown", call_observer.format_field("description", call_observer.text_from_content(value.description)))
+end
+
+function kinds.Link(watcher)
+	--: is(watcher, Watcher)
+	--: returns(call_observer.ValueWrapper(document.Link, Link))
+	local function create_observed_value(value)
+		--: is(value, document.Link)
+		--: returns(Link)
+		local own = { discriminator = "link", from_byte = value.from_byte, to_byte = value.to_byte, address = call_observer.create_content_wrapper(keeps(watcher, "Link.address")).create_observed_value(value.address), title = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Link.title"))).create_observed_value(value.title) } --: is(own, Link)
+		return own
+	end
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
+end
+function texts.Link(value)
+	--: is(value, Link)
+	--: returns(String)
+	return call_observer.format_record("Link", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("address", call_observer.text_from_content(value.address)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.text_from_content)(value.title)))
+end
+
+function kinds.Note(watcher)
+	--: is(watcher, Watcher)
+	--: returns(call_observer.ValueWrapper(document.Note, Note))
+	local function create_observed_value(value)
+		--: is(value, document.Note)
+		--: returns(Note)
+		local own = { discriminator = "note", from_byte = value.from_byte, to_byte = value.to_byte, blocks = call_observer.create_list_wrapper(kinds.Block(watcher)).create_observed_value(value.blocks) } --: is(own, Note)
+		return own
+	end
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
+end
+function texts.Note(value)
+	--: is(value, Note)
+	--: returns(String)
+	return call_observer.format_record("Note", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("blocks", call_observer.create_list_formatter(texts.Block)(value.blocks)))
 end
 
 function kinds.Mark(watcher)
@@ -558,34 +586,6 @@ function texts.TableBlock(value)
 	--: is(value, TableBlock)
 	--: returns(String)
 	return call_observer.format_record("TableBlock", call_observer.format_field("rows", call_observer.create_list_formatter(call_observer.create_list_formatter(texts.Cell))(value.rows)))
-end
-
-function kinds.Line(_)
-	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Line, document.Line))
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
-end
-function texts.Line(_)
-	--: is(_, document.Line)
-	--: returns(String)
-	return "Line"
-end
-
-function kinds.Unknown(watcher)
-	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.Unknown, Unknown))
-	local function create_observed_value(value)
-		--: is(value, document.Unknown)
-		--: returns(Unknown)
-		local own = { discriminator = "unknown", description = call_observer.create_content_wrapper(keeps(watcher, "Unknown.description")).create_observed_value(value.description) } --: is(own, Unknown)
-		return own
-	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
-end
-function texts.Unknown(value)
-	--: is(value, Unknown)
-	--: returns(String)
-	return call_observer.format_record("Unknown", call_observer.format_field("description", call_observer.text_from_content(value.description)))
 end
 
 function kinds.Block(watcher)

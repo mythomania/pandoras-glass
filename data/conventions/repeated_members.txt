@@ -658,10 +658,10 @@ lua/documents/document_converter.lua Converter: sources targets convert
 lua/documents/document.lua Format: name
 lua/documents/document.lua Look: discriminator from_byte to_byte text_style
 lua/documents/document.lua InlineCode: discriminator from_byte to_byte
-lua/documents/document.lua Link: discriminator from_byte to_byte address title
+lua/documents/document.lua AddressedLink: discriminator from_byte to_byte address title
 lua/documents/document.lua Picture: discriminator from_byte to_byte address title
 lua/documents/document.lua Formula: discriminator from_byte to_byte notation source is_display
-lua/documents/document.lua Note: discriminator from_byte to_byte blocks
+lua/documents/document.lua AddressedNote: discriminator from_byte to_byte blocks
 lua/documents/document.lua Cited: key prefix suffix
 lua/documents/document.lua Citation: discriminator from_byte to_byte
 lua/documents/document.lua Insertion: discriminator from_byte to_byte by at_unix_seconds
@@ -671,15 +671,15 @@ lua/documents/document.lua Tag: discriminator from_byte to_byte name
 lua/documents/document.lua Embedded: discriminator from_byte to_byte address
 lua/documents/document.lua Substituted: discriminator from_byte to_byte
 lua/documents/document.lua UnknownMark: discriminator from_byte to_byte description
-lua/documents/document.lua Paragraph: discriminator text marks
-lua/documents/document.lua Heading: discriminator text marks level name
-lua/documents/document.lua Code: discriminator text marks language
-lua/documents/document.lua Item: blocks is_checked
-lua/documents/document.lua ListBlock: discriminator items is_numbered
-lua/documents/document.lua Quote: discriminator blocks
-lua/documents/document.lua Group: discriminator blocks
-lua/documents/document.lua Cell: blocks is_heading align columns rows
-lua/documents/document.lua TableBlock: discriminator rows
+lua/documents/document.lua AddressedParagraph: discriminator text marks
+lua/documents/document.lua AddressedHeading: discriminator text marks level name
+lua/documents/document.lua AddressedCode: discriminator text marks language
+lua/documents/document.lua AddressedItem: blocks is_checked
+lua/documents/document.lua AddressedListBlock: discriminator items is_numbered
+lua/documents/document.lua AddressedQuote: discriminator blocks
+lua/documents/document.lua AddressedGroup: discriminator blocks
+lua/documents/document.lua AddressedCell: blocks is_heading align columns rows
+lua/documents/document.lua AddressedTableBlock: discriminator rows
 lua/documents/document.lua Line: discriminator
 lua/documents/document.lua Unknown: discriminator description
 lua/documents/document.lua Passage: block from_byte to_byte
@@ -706,7 +706,6 @@ lua/documents/docx.lua Open: list id level at
 lua/documents/docx.lua Paragraph: block list level is_quote
 lua/documents/docx.lua Range: part from to how properties
 lua/documents/html.lua Flow: own is_code
-lua/documents/html.lua -: name blocks
 lua/documents/text_merge.lua Conflict: was theirs
 lua/documents/libreoffice.lua Options: tools program work reader
 lua/documents/lua_syntax.lua Parsed: type from to name nodes
@@ -726,6 +725,8 @@ lua/documents/markdown.lua Marker: sign number width is_empty
 lua/documents/markdown.lua Bit: text kind from to is_exact sign size
 lua/documents/markdown.lua Marked: make first last from inner_from inner_to to
 lua/documents/markdown.lua -: mark of number
+lua/documents/nested_marks.lua UnmarkedPiece: discriminator
+lua/documents/nested_marks.lua MarkPiece: discriminator
 lua/documents/nested_markup.lua Written: opening closing instead
 lua/documents/odt.lua Style: name above is_named looks list level
 lua/documents/odt.lua Level: is_numbered first
@@ -3051,7 +3052,6 @@ lua/pages/formulas/tex.lua Kind: column open close style
 lua/pages/from_document.lua Options: colored instead
 lua/pages/from_document.lua ImageReplacementLink: label target_url
 lua/pages/from_document.lua DocumentStyle: is_part text background_color raised line accent text_px families word number comment name added removed
-lua/pages/from_document.lua Open: mark element
 lua/pages/html_tree.lua Format: element name key
 lua/pages/webdriver_page.lua Options: tools connection read
 lua/pages/inline_formatting.lua Size: w h baseline

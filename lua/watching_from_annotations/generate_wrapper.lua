@@ -56,12 +56,13 @@ local function unmarked(node)
 	return node
 end
 
--- Returns an annotation that declares a type with a parameter from another module, such as marks.Shelf(Thing), written out as X: the
+-- Returns an annotation that declares a type with a parameter, such as marks.Shelf(Thing) from another module or Shelf(Thing) from this one, written out as X: the
 -- definition of Shelf(T) in other_source, with Thing instead of T. If that uses another type with a parameter, such as Mark(T), this file
 -- has to have a name for Mark(Thing), too.
 -- names: As in `declared`. others: Receives the modules that the definition uses.
 local function written_out(parse, source, value, names, other_source, others)
-	local module, wanted, its = value.callee.object.name, value.callee.key.value, source:sub(value.args[1].from, value.args[1].to)
+	local module, wanted, its = nil, value.callee.name, source:sub(value.args[1].from, value.args[1].to)
+	if value.callee.type == "Index" then module, wanted = value.callee.object.name, value.callee.key.value end
 	local text, parameter, aliases = nil, nil, {}
 	for _, statement in ipairs(assert(parse(other_source)).body) do
 		if statement.type == "Local" then
@@ -76,10 +77,10 @@ local function written_out(parse, source, value, names, other_source, others)
 			end
 		end
 	end
-	assert(text, module .. "." .. wanted .. " isn't there")
+	assert(text, (module and module .. "." or "") .. wanted .. " isn't there")
 	text = text:gsub("%f[%w_.]" .. parameter .. "%f[^%w_]", function() return its end)
 	for full, name in pairs(names) do
-		local there = full:match("^" .. module .. "%.(.*)$")
+		local there = module and full:match("^" .. module .. "%.(.*)$") or not module and full:match("^%w+%(.*$")
 		if there then text = text:gsub("%f[%w_.]" .. there:gsub("%p", "%%%0"), name) end
 	end
 	-- Names of results that the other module has as its own.
@@ -99,6 +100,19 @@ local function declared(parse, name, read, seen)
 	-- By type with a parameter from another module, its name in this file: names["marks.Mark(Thing)"] = "Mark"
 	local names = {}
 	for own, text in source:gmatch("%-%-: (%w+) = (%w+%.%w+%b())\n") do names[text] = own end
+	-- The same with one of this file: names["Mark(Thing)"] = "ThingMark"
+	local has_parameter = {}
+	for _, annotation in ipairs(chunk.body) do
+		for _, one in ipairs(annotation.type == "Annotation" and annotation.statements or {}) do
+			if one.type == "FunctionDecl" and one.target.type == "Name" then has_parameter[one.target.name] = true end
+		end
+	end
+	for _, annotation in ipairs(chunk.body) do
+		for _, one in ipairs(annotation.type == "Annotation" and annotation.statements or {}) do
+			local value = one.type == "Assign" and one.targets[1].type == "Name" and one.values[1]
+			if value and value.type == "Call" and value.callee.type == "Name" and has_parameter[value.callee.name] then names[source:sub(value.from, value.to)] = one.targets[1].name end
+		end
+	end
 	for _, annotation in ipairs(chunk.body) do
 		if annotation.type == "Local" then
 			for i, value in ipairs(annotation.values) do
@@ -115,8 +129,8 @@ local function declared(parse, name, read, seen)
 				if value.type == "Call" and value.callee.type == "Index" and value.callee.object.name == "results" and value.callee.key.value == "ContentWriter" then
 					value = assert(parse("--: W = " .. CONTENT_WRITER:gsub("%(T%)", function() return "(" .. source:sub(value.args[1].from, value.args[1].to) .. ")" end) .. "\n")).body[1].statements[1].values[1]
 				end
-				if value.type == "Call" and value.callee.type == "Index" and names[source:sub(value.from, value.to)] then
-					value = assert(parse(written_out(parse, source, value, names, read(required[value.callee.object.name]), required))).body[1].statements[1].values[1]
+				if value.type == "Call" and names[source:sub(value.from, value.to)] then
+					value = assert(parse(written_out(parse, source, value, names, value.callee.type == "Index" and read(required[value.callee.object.name]) or source, required))).body[1].statements[1].values[1]
 				end
 				types[one.targets[1].name] = unmarked(value)
 				order[#order + 1] = one.targets[1].name

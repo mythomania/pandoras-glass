@@ -48,6 +48,10 @@ says what is there or nothing. The first that does wins, and since it's a list, 
 registry, and no function gets the parser: what it needs of it, such as reading what is inside, it's handed.
 The same with writing: `own` in these Parts says how marks are written that only this kind of Markdown has, such as links between notes (docs/notes.md).
 
+**What a text becomes is made of functions, too.** `documents.block_conversion` has a type with one function for each kind of block, and one for each kind of mark. What they give can be anything: `pages.from_document` makes the elements of a page, `documents.html` texts. Whoever puts them together hands them what they need, such as where a link leads or which number a note has, so none of them can be used without it, and the checker refuses converters that lack a kind.
+`documents.nested_marks` makes a tree of a text and its marks, `documents.numbered_notes` numbers notes for a list at the end, and `documents.resolved_links` replaces what links lead to. The type of the result says so: `AddressedBlock(PageAddress)` isn't a `Block`, whose links are still as somebody wrote them.
+`ui.markup` and `ui.markdown_elements` don't use any of this yet.
+
 **Our Markdown** agrees with 596 of the 652 examples of CommonMark 0.31. What it reads in another way than the others: code with tabs right after the sign of a list
 or a quote, rare names of signs in HTML, titles of links over several lines, HTML that is interrupted by empty lines.
 
