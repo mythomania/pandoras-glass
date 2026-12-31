@@ -1,17 +1,17 @@
 -- The SoundLines of a JACK server, by the plugin that ALSA has for it: its thread, which JACK calls and which may never wait, runs no Lua.
 --
---   server(name, user_id, plugins, may_be_open) -> what audio_io.alsa_library needs to reach it. name: the server's, mostly "default". plugins: the directory with libasound_module_pcm_jack.so. may_be_open: as there
+--   server(name, user_id, plugins, may_be_open) -> what audio_io.alsa_process needs to reach it. name: the server's, mostly "default". plugins: the directory with libasound_module_pcm_jack.so. may_be_open: as there
 --   lines({ alsa, name, ports, is_recording, tools, memory }) -> a SoundLines. alsa: a audio_io.alsa_library.Alsa with that server. name: under which others see it, of letters and digits.
 --     ports: "system:playback_1" and so on, to which its channels are connected, in their order; those that nobody has aren't "not now" for ever, but nothing tells them from a server that isn't there
 --
 -- The rate and the least delay are the server's. The plugin's delay is that until JACK takes the samples. What JACK and the card add is asked of the ports, by a client of ours that has none. A missed deadline is
 -- told without a number.
 -- JACK keeps its things in /dev/shm for all programs of a user, so its library may write everywhere there. What says which are there is guarded by a semaphore of System V.
-local alsa_library = require("audio_io.alsa_library")
-local alsa_streams = require("audio_io.alsa_streams")
+local alsa_library = require("audio_io.alsa_process")
+local alsa_streams = require("audio_io.alsa_pcm_streams")
 local memories = require("bind.memory")
 local results = require("results")
-local sound_lines = require("audio_io.sound_line")
+local sound_lines = require("audio_io.pcm_stream")
 
 --: Options = { alsa = alsa_library.Alsa, name = String, ports = List(String), is_recording = Boolean, tools = results.EventLoop, memory = memories.Memory }
 

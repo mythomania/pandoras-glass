@@ -1,5 +1,5 @@
 -- Plays sounds: several at once, each with a rate of its own. A program is handed one and needn't know whether a sound server is behind it (audio_io.pulse_sound_output) or something that only takes one stream
--- (audio_io.mixed_output over a audio_io.sound_line).
+-- (audio_io.mixed_sound_output over a audio_io.pcm_stream).
 --
 --   SoundOutput:
 --     play(sound, options) -> Playing: begins at once. options, optional: volume, from 0 to 1. from: the sample where it begins

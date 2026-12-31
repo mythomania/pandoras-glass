@@ -11,7 +11,7 @@
 -- from what a person started.
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local pulse = require("audio_io.pulse")
+local pulse = require("audio_io.pulse_protocol")
 local results = require("results")
 local sockets = require("linux.sockets")
 local sound_graph = require("audio_io.sound_graph")
@@ -74,7 +74,7 @@ function M.levels(opts)
 		local left = #listening.taps
 		for _, tap in ipairs(listening.taps) do
 			local flag, number = pulse.flag, pulse.number
-			-- protocol-native.c, command_create_record_stream, for the version that audio_io.pulse asks for.
+			-- protocol-native.c, command_create_record_stream, for the version that audio_io.pulse_protocol asks for.
 			local arguments = pulse.format(RATE, 1) .. pulse.encode_channel_map({ 0 }) .. number(tap.of == "device" and tap.serial or ANY) .. pulse.text(tap.of == "monitor" and tap.node_name .. ".monitor" or nil)
 				.. number(ANY) .. flag(false) .. number(4)
 				.. flag(false) .. flag(false) .. flag(false) .. flag(false) .. flag(false) .. flag(true) .. flag(false)

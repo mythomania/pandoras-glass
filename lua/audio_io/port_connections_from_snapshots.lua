@@ -6,7 +6,7 @@
 --   follow(follower): as in connections.Connections
 --   End: key: the same only for the same port, also after the server was started again. number: how the server calls it for now
 --   Link: the numbers of its ends
-local connections = require("audio_io.connections")
+local connections = require("audio_io.port_connections")
 local results = require("results")
 
 --: local Port = connections.Port

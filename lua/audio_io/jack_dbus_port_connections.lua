@@ -3,8 +3,8 @@
 --
 -- JACK counts ports from 1 again after a restart, so a number alone could mean another port.
 local bus_outcomes = require("services.bus_outcomes")
-local connecting = require("audio_io.connection_implementation")
-local connections = require("audio_io.connections")
+local connecting = require("audio_io.port_connections_from_snapshots")
+local connections = require("audio_io.port_connections")
 local control = require("dbus.made.org_jackaudio_JackControl")
 local patchbay = require("dbus.made.org_jackaudio_JackPatchbay")
 local results = require("results")

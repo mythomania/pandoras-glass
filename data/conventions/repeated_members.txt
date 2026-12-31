@@ -3636,8 +3636,8 @@ lua/software/software_source.lua Source: id name list install remove update
 lua/software/software_source.lua Disk: read_file read_beginning list find_file_type size real origin
 lua/audio_analysis/bars.lua Shown: levels peaks
 lua/audio_io/pulse_sound_output.lua Options: connect key watch schedule now_ms memory log name id
-lua/audio_io/pulse.lua -: key text
-lua/audio_io/pulse.lua Options: socket watch memory key name id named
+lua/audio_io/pulse_protocol.lua -: key text
+lua/audio_io/pulse_protocol.lua Options: socket watch memory key name id named
 lua/audio_analysis/spectrogram.lua Strip: columns levels clipped is_complete
 lua/audio_analysis/spectrogram.lua Reader: measure
 lua/audio_analysis/spectrogram.lua Row: first last share
@@ -3647,56 +3647,56 @@ lua/audio_analysis/waveforms.lua Waveform: levels seconds
 lua/audio_analysis/waveforms.lua Waveforms: read
 lua/audio_io/alsa_devices.lua Options: alsa files tools recordings
 lua/audio_io/alsa_devices.lua User: process place name
-lua/audio_io/alsa_library.lua Entry: name
-lua/audio_io/alsa_library.lua Files: stat list read_file
-lua/audio_io/alsa_library.lua Server: socket read write plugins environment semaphores may_be_open
-lua/audio_io/alsa_library.lua Options: start path files tools home
-lua/audio_io/alsa_library.lua Alsa: ask forget close
-lua/audio_io/alsa_lines.lua Options: alsa card device is_recording tools memory recordings
-lua/audio_io/alsa_streams.lua Stream: name ports
-lua/audio_io/alsa_streams.lua Options: alsa name is_recording tools memory recordings
-lua/audio_io/alsa_streams.lua Hearing: follower is_begun
-lua/audio_io/alsa_streams.lua State: hearing is_over why sent room at_ms knows_delay
-lua/audio_io/connection_implementation.lua End: key number owner_name name kind direction
-lua/audio_io/connection_implementation.lua Link: from to
-lua/audio_io/connection_implementation.lua Graph: ports links
+lua/audio_io/alsa_process.lua Entry: name
+lua/audio_io/alsa_process.lua Files: stat list read_file
+lua/audio_io/alsa_process.lua Server: socket read write plugins environment semaphores may_be_open
+lua/audio_io/alsa_process.lua Options: start path files tools home
+lua/audio_io/alsa_process.lua Alsa: ask forget close
+lua/audio_io/alsa_card_streams.lua Options: alsa card device is_recording tools memory recordings
+lua/audio_io/alsa_pcm_streams.lua Stream: name ports
+lua/audio_io/alsa_pcm_streams.lua Options: alsa name is_recording tools memory recordings
+lua/audio_io/alsa_pcm_streams.lua Hearing: follower is_begun
+lua/audio_io/alsa_pcm_streams.lua State: hearing is_over why sent room at_ms knows_delay
+lua/audio_io/port_connections_from_snapshots.lua End: key number owner_name name kind direction
+lua/audio_io/port_connections_from_snapshots.lua Link: from to
+lua/audio_io/port_connections_from_snapshots.lua Graph: ports links
 lua/audio_io/connection_keeper.lua Identity: is_source endpoint_type stream_description program_file icon_name
 lua/audio_io/connection_keeper.lua SavedConnection: source destination
 lua/audio_io/connection_keeper.lua MatchedConnection: source destination
 lua/audio_io/connection_keeper.lua Looked: remembered
 lua/audio_io/connection_keeper.lua Remembering: kept is_new
 lua/audio_io/connection_keeper.lua ConnectionStore: graph follow remember forget
-lua/audio_io/connections.lua Port: owner_name name kind direction connect disconnect
-lua/audio_io/connections.lua Connections: follow
-lua/audio_io/jack_lines.lua Options: alsa name ports is_recording tools memory
-lua/audio_io/mixed_output.lua Piece: frame at ends
-lua/audio_io/mixed_output.lua Timing: frame at_ms before_ms
-lua/audio_io/mixed_output.lua Left: samples count
-lua/audio_io/mixed_output.lua Options: lines event_loop memory log channels delay_ms
+lua/audio_io/port_connections.lua Port: owner_name name kind direction connect disconnect
+lua/audio_io/port_connections.lua Connections: follow
+lua/audio_io/jack_alsa_plugin_streams.lua Options: alsa name ports is_recording tools memory
+lua/audio_io/mixed_sound_output.lua Piece: frame at ends
+lua/audio_io/mixed_sound_output.lua Timing: frame at_ms before_ms
+lua/audio_io/mixed_sound_output.lua Left: samples count
+lua/audio_io/mixed_sound_output.lua Options: lines event_loop memory log channels delay_ms
 lua/audio_io/app_recordings.lua Own: process place end_it
 lua/audio_io/app_recordings.lua Recordings: find
-lua/audio_io/pipewire.lua Options: dump metadata
-lua/audio_io/pipewire.lua Node: number serial class properties params
-lua/audio_io/pipewire.lua Route: index name is_plugged_in direction
-lua/audio_io/pipewire.lua Link: from to
-lua/audio_io/pipewire.lua State: nodes usual devices links
-lua/audio_io/pipewire_connections.lua Options: dump link
-lua/audio_io/pipewire_graph.lua Options: connect watch memory close event_loop name listen
-lua/audio_io/pipewire_graph.lua Node: id serial properties state
-lua/audio_io/pipewire_graph.lua Port: node gives channel order
-lua/audio_io/pipewire_graph.lua Link: from_port to_port
-lua/audio_io/pipewire_graph.lua Client: name process_number
-lua/audio_io/pipewire_graph.lua Seen: nodes ports links
-lua/audio_io/pipewire_graph.lua -: from to
-lua/audio_io/pipewire_lines.lua ServerOptions: directory name plugins settings home may_be_open
-lua/audio_io/pipewire_lines.lua Options: alsa name node is_recording tools memory
-lua/audio_io/pipewire_native.lua Options: socket watch memory close properties lost
-lua/audio_io/pulse_audio.lua Words: list one
-lua/audio_io/pulse_audio_kill_stream.lua Options: connect key memory watch tools name id
-lua/audio_io/pulse_levels.lua Tap: key serial of
-lua/audio_io/pulse_levels.lua Options: connect key watch memory name id
-lua/audio_io/pulse_levels.lua Listening: follower taps channels is_stopped
-lua/audio_io/pulse_levels.lua Known: key of
+lua/audio_io/wireplumber_sound_devices.lua Options: dump metadata
+lua/audio_io/wireplumber_sound_devices.lua Node: number serial class properties params
+lua/audio_io/wireplumber_sound_devices.lua Route: index name is_plugged_in direction
+lua/audio_io/wireplumber_sound_devices.lua Link: from to
+lua/audio_io/wireplumber_sound_devices.lua State: nodes usual devices links
+lua/audio_io/pipewire_tools_port_connections.lua Options: dump link
+lua/audio_io/pipewire_sound_graph.lua Options: connect watch memory close event_loop name listen
+lua/audio_io/pipewire_sound_graph.lua Node: id serial properties state
+lua/audio_io/pipewire_sound_graph.lua Port: node gives channel order
+lua/audio_io/pipewire_sound_graph.lua Link: from_port to_port
+lua/audio_io/pipewire_sound_graph.lua Client: name process_number
+lua/audio_io/pipewire_sound_graph.lua Seen: nodes ports links
+lua/audio_io/pipewire_sound_graph.lua -: from to
+lua/audio_io/pipewire_alsa_plugin_streams.lua ServerOptions: directory name plugins settings home may_be_open
+lua/audio_io/pipewire_alsa_plugin_streams.lua Options: alsa name node is_recording tools memory
+lua/audio_io/pipewire_protocol.lua Options: socket watch memory close properties lost
+lua/audio_io/pactl_sound_devices.lua Words: list one
+lua/audio_io/pulse_kill_source_output.lua Options: connect key memory watch tools name id
+lua/audio_io/pulse_peak_meters.lua Tap: key serial of
+lua/audio_io/pulse_peak_meters.lua Options: connect key watch memory name id
+lua/audio_io/pulse_peak_meters.lua Listening: follower taps channels is_stopped
+lua/audio_io/pulse_peak_meters.lua Known: key of
 lua/audio_io/remembered_connections.lua Options: graph event_loop read write
 lua/audio_io/sound_devices.lua Level: volume is_muted
 lua/audio_io/sound_devices.lua Plug: name is_plugged_in is_used choose
@@ -3714,12 +3714,12 @@ lua/audio_io/sound_graph.lua Pair: source_key destination_key
 lua/audio_io/sound_graph.lua Keys: keys
 lua/audio_io/sound_graph.lua Levels: follow
 lua/audio_io/sound_graph.lua SoundGraph: follow connect disconnect levels
-lua/audio_io/sound_line.lua SoundLineOptions: channels delay_ms
-lua/audio_io/sound_line.lua Room: discriminator samples
-lua/audio_io/sound_line.lua Missed: discriminator
-lua/audio_io/sound_line.lua Recorded: discriminator samples count
-lua/audio_io/sound_line.lua Line: samples_per_second channels follow write knows_delay close
-lua/audio_io/sound_line.lua SoundLines: name open
+lua/audio_io/pcm_stream.lua SoundLineOptions: channels delay_ms
+lua/audio_io/pcm_stream.lua Room: discriminator samples
+lua/audio_io/pcm_stream.lua Missed: discriminator
+lua/audio_io/pcm_stream.lua Recorded: discriminator samples count
+lua/audio_io/pcm_stream.lua Line: samples_per_second channels follow write knows_delay close
+lua/audio_io/pcm_stream.lua SoundLines: name open
 lua/audio_io/sound_output.lua Sound: rate channels count read
 lua/audio_io/sound_output.lua PlaybackOptions: volume
 lua/audio_io/sound_output.lua Playing: set_volume stop has_playback_ended problem

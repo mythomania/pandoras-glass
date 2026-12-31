@@ -4,8 +4,8 @@
 --     device: its number on this card, mostly 0. recordings: a audio_io.app_recordings.Recordings, which knows of these lines while they record, or nil
 --
 -- The card keeps its rate, the first that it has of those in library_process/alsa.lua; the format and the channels are converted for it.
-local alsa_library = require("audio_io.alsa_library")
-local alsa_streams = require("audio_io.alsa_streams")
+local alsa_library = require("audio_io.alsa_process")
+local alsa_streams = require("audio_io.alsa_pcm_streams")
 local memories = require("bind.memory")
 local own_recordings = require("audio_io.app_recordings")
 local results = require("results")

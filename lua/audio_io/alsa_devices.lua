@@ -9,7 +9,7 @@
 -- make_usual: nil. Which card is usual is only in a file, .asoundrc, that each program reads once when it opens one
 -- What plays has a name, but no volume of its own, and can't be moved. A program in a container can have none
 -- What records is each process that has a card, so of a sound server only the server. Another program's can't be ended, only the program could, which would be more than was asked for
-local alsa_library = require("audio_io.alsa_library")
+local alsa_library = require("audio_io.alsa_process")
 local own_recordings = require("audio_io.app_recordings")
 local results = require("results")
 local sound_devices = require("audio_io.sound_devices")

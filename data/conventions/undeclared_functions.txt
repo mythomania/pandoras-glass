@@ -10,19 +10,19 @@ lua/app_stores/itch.lua: return
 lua/app_stores/steam.lua: return
 lua/applications/on_linux.lua: return
 lua/audio_io/alsa_devices.lua: return
-lua/audio_io/alsa_lines.lua: return
-lua/audio_io/alsa_streams.lua: return
+lua/audio_io/alsa_card_streams.lua: return
+lua/audio_io/alsa_pcm_streams.lua: return
 lua/audio_io/app_recordings.lua: return
-lua/audio_io/jack_connections.lua: return
-lua/audio_io/mixed_output.lua: Playing.get_position_samples Playing.set_volume Playing.stop Output.set_master Output.find_wait_ms Output.close return Output.step
-lua/audio_io/pipewire.lua: return
-lua/audio_io/pipewire_connections.lua: return
-lua/audio_io/pipewire_graph.lua: return
-lua/audio_io/pipewire_native.lua: Connection.close Connection.on_ready
-lua/audio_io/pipewire_pod.lua: M.int M.id Reader.is_over Reader.skip Reader.int Reader.long Reader.dict
-lua/audio_io/pulse.lua: M.number M.flag M.format M.volume M.properties Reader.take Reader.number Reader.flag Reader.time Reader.format Reader.places Connection.ask Connection.send Connection.close Connection.on_ready
-lua/audio_io/pulse_audio.lua: return
-lua/audio_io/pulse_audio_kill_stream.lua: return
+lua/audio_io/jack_dbus_port_connections.lua: return
+lua/audio_io/mixed_sound_output.lua: Playing.get_position_samples Playing.set_volume Playing.stop Output.set_master Output.find_wait_ms Output.close return Output.step
+lua/audio_io/wireplumber_sound_devices.lua: return
+lua/audio_io/pipewire_tools_port_connections.lua: return
+lua/audio_io/pipewire_sound_graph.lua: return
+lua/audio_io/pipewire_protocol.lua: Connection.close Connection.on_ready
+lua/audio_io/spa_pod.lua: M.int M.id Reader.is_over Reader.skip Reader.int Reader.long Reader.dict
+lua/audio_io/pulse_protocol.lua: M.number M.flag M.format M.volume M.properties Reader.take Reader.number Reader.flag Reader.time Reader.format Reader.places Connection.ask Connection.send Connection.close Connection.on_ready
+lua/audio_io/pactl_sound_devices.lua: return
+lua/audio_io/pulse_kill_source_output.lua: return
 lua/audio_io/pulse_sound_output.lua: Playing.get_position_samples Playing.set_volume Playing.stop Output.set_master Output.find_wait_ms Output.close Output.step
 lua/backdrop/backdrop_renderer.lua: M.new
 lua/bind/argument_checks.lua: checks.refuse checks.whole checks.float checks.choice checks.flags checks.boolean checks.some

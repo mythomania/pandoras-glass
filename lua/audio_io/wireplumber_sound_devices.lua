@@ -3,7 +3,7 @@
 --
 -- wpctl makes both sides equally loud when it sets a volume, so that is done with pw-cli: for a device by its route, which keeps it, and otherwise by the node.
 -- PipeWire gives a number to something else once what had it is gone, so before each change it is looked at whether it's still the same.
-local following = require("audio_io.change_monitor")
+local following = require("audio_io.sound_server_commands")
 local json = require("web.json")
 local metadata_made = require("commands.made.pw_metadata")
 local pw_cli = require("commands.made.pw_cli")

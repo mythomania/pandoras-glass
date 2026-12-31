@@ -6,7 +6,7 @@
 --     socket: connected to the server's socket file, of linux.sockets; watch: linux.sockets'; memory: bind.memory; close(descriptor)
 --     properties: what the server and other programs see of this one ("application.name" and so on)
 --     lost(why): nothing comes any more; not called for one that was closed on this side
---   conn:send(id, opcode, parts): a method of the object that has this id here. parts: values of audio_io.pipewire_pod
+--   conn:send(id, opcode, parts): a method of the object that has this id here. parts: values of audio_io.spa_pod
 --   conn:claim(hear, fail) -> the id here for a new object, to be put into the message that makes it. hear(opcode, reader): its events.
 --     fail(why): the server refused something about it; nil: such an error is dropped. The id is free again when the server says so
 --   conn:sync(done): done() once the server has handled everything sent before
@@ -14,7 +14,7 @@
 --
 -- The ids here start with the core (0) and the client (1) and have to be given out without gaps, as the server keeps them in a list.
 local memories = require("bind.memory")
-local pod = require("audio_io.pipewire_pod")
+local pod = require("audio_io.spa_pod")
 local sockets = require("linux.sockets")
 local libc = require("c.libc")
 

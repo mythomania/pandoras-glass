@@ -1,5 +1,5 @@
 -- What gives sound, what takes it, and what is connected to what, without ports: one line between two things, whatever channels each has.
--- audio_io.connections has the ports; this is for showing and changing who hears whom.
+-- audio_io.port_connections has the ports; this is for showing and changing who hears whom.
 --
 --   SoundGraph:
 --     look(told): everything as it is now

@@ -1,10 +1,10 @@
 -- pulse_audio_devices(runner, end_recording) -> the audio_io.sound_devices.SoundDevices of a server that speaks PulseAudio's protocol, as PipeWire's does too. runner: runs pactl (repositories.command_queue);
 -- its environment says which server: "PULSE_SERVER=unix:/...", or "XDG_RUNTIME_DIR=..."
 --
--- end_recording: audio_io.pulse_audio_kill_stream's, for the same server, or nil if nobody's recording is to be ended
+-- end_recording: audio_io.pulse_kill_source_output's, for the same server, or nil if nobody's recording is to be ended
 --
 -- Its volumes are as people hear them already. A volume that is changed keeps how loud the channels are compared with each other.
-local following = require("audio_io.change_monitor")
+local following = require("audio_io.sound_server_commands")
 local json = require("web.json")
 local pactl = require("commands.made.pactl")
 local results = require("results")

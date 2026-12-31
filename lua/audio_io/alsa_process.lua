@@ -1,4 +1,4 @@
--- ALSA's library in a process of its own (library_process/alsa.lua), for audio_io/alsa_streams.lua and audio_io/alsa_devices.lua. Each of them gets one of its own, so that looking at a card can't hold up what plays.
+-- ALSA's library in a process of its own (library_process/alsa.lua), for audio_io/alsa_pcm_streams.lua and audio_io/alsa_devices.lua. Each of them gets one of its own, so that looking at a card can't hold up what plays.
 --
 --   open(options) -> an Alsa. options:
 --     start: what library_process.libraries gives. path: of libasound.so.2. files: linux.files. tools

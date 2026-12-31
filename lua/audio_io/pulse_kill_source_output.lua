@@ -4,7 +4,7 @@
 --     audio_io.pulse_sound_output. "unclear" if the server went away before it answered. That program is told, and can record again.
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local pulse = require("audio_io.pulse")
+local pulse = require("audio_io.pulse_protocol")
 local results = require("results")
 local sockets = require("linux.sockets")
 

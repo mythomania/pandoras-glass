@@ -814,31 +814,31 @@ lua/software/software_rows.lua: Row Changes Listing
 lua/software/software_source.lua: Package Update Source Disk
 lua/audio_analysis/bars.lua: Shown
 lua/audio_io/pulse_sound_output.lua: Options
-lua/audio_io/pulse.lua: Answered Told Options
+lua/audio_io/pulse_protocol.lua: Answered Told Options
 lua/audio_analysis/spectrogram.lua: Reader Row
 lua/audio_analysis/spectrograms.lua: Spectrograms
 lua/audio_io/alsa_devices.lua: Options
-lua/audio_io/alsa_library.lua: Entry Files Server Options
-lua/audio_io/alsa_lines.lua: Options
-lua/audio_io/alsa_streams.lua: Stream Options Hearing State
-lua/audio_io/connection_implementation.lua: End Link Graph
+lua/audio_io/alsa_process.lua: Entry Files Server Options
+lua/audio_io/alsa_card_streams.lua: Options
+lua/audio_io/alsa_pcm_streams.lua: Stream Options Hearing State
+lua/audio_io/port_connections_from_snapshots.lua: End Link Graph
 lua/audio_io/connection_keeper.lua: Changed
-lua/audio_io/connections.lua: Kind Port SomethingChanged
-lua/audio_io/jack_lines.lua: Options
-lua/audio_io/mixed_output.lua: Piece Left Options
+lua/audio_io/port_connections.lua: Kind Port SomethingChanged
+lua/audio_io/jack_alsa_plugin_streams.lua: Options
+lua/audio_io/mixed_sound_output.lua: Piece Left Options
 lua/audio_io/app_recordings.lua: Own
-lua/audio_io/pipewire.lua: Options Node Route Link State
-lua/audio_io/pipewire_connections.lua: Options
-lua/audio_io/pipewire_graph.lua: Kind Options Node Port Link Client Seen
-lua/audio_io/pipewire_lines.lua: Options
-lua/audio_io/pipewire_native.lua: Hear Options
-lua/audio_io/pulse_audio.lua: Words
-lua/audio_io/pulse_audio_kill_stream.lua: Options
-lua/audio_io/pulse_levels.lua: Options Listening Known
+lua/audio_io/wireplumber_sound_devices.lua: Options Node Route Link State
+lua/audio_io/pipewire_tools_port_connections.lua: Options
+lua/audio_io/pipewire_sound_graph.lua: Kind Options Node Port Link Client Seen
+lua/audio_io/pipewire_alsa_plugin_streams.lua: Options
+lua/audio_io/pipewire_protocol.lua: Hear Options
+lua/audio_io/pactl_sound_devices.lua: Words
+lua/audio_io/pulse_kill_source_output.lua: Options
+lua/audio_io/pulse_peak_meters.lua: Options Listening Known
 lua/audio_io/remembered_connections.lua: Options
 lua/audio_io/sound_devices.lua: Level Levels Playing Recording SomethingChanged
 lua/audio_io/sound_graph.lua: Kind Thing Line Graph Level Heard SomethingChanged Pair Keys Levels
-lua/audio_io/sound_line.lua: Room Missed Recorded Line
+lua/audio_io/pcm_stream.lua: Room Missed Recorded Line
 lua/audio_io/sound_output.lua: Sound Playing
 lua/app_stores/itch.lua: Options
 lua/app_stores/schema_org_products.lua: Options

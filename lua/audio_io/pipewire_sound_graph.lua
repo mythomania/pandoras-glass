@@ -1,19 +1,19 @@
--- The audio_io.sound_graph.SoundGraph of a PipeWire server, in its own protocol (audio_io.pipewire_native). It connects when it's first asked and keeps what the server tells
+-- The audio_io.sound_graph.SoundGraph of a PipeWire server, in its own protocol (audio_io.pipewire_protocol). It connects when it's first asked and keeps what the server tells
 -- from then on, so a look reads nothing; a server that went away is tried again every AGAIN_MS while somebody follows, and with the next look.
 --
 --   graph(opts) -> SoundGraph. opts:
 --     connect() -> a socket to the server's socket file (linux.sockets), or nil and why
---     watch, memory, close: as audio_io.pipewire_native has them. tools: results.Tools. name: this program's, for the server's lists
---     listen(taps, follower): audio_io.pulse_levels' listen, or nil: then follow_levels is nil
+--     watch, memory, close: as audio_io.pipewire_protocol has them. tools: results.Tools. name: this program's, for the server's lists
+--     listen(taps, follower): audio_io.pulse_peak_meters' listen, or nil: then follow_levels is nil
 --
 -- A line here is all links between the ports of two nodes. What a session manager (WirePlumber, pipewire-media-session) linked is "system"; it looks at its own links
 -- only, so a line that is made here stays when it links anew, and one of its own that is removed here can come back when it next decides.
 -- Links made here stay when this program ends ("object.linger"), as a person asked for them and not this program for itself.
 local memories = require("bind.memory")
-local native = require("audio_io.pipewire_native")
+local native = require("audio_io.pipewire_protocol")
 local libc = require("c.libc")
-local pod = require("audio_io.pipewire_pod")
-local pulse_levels = require("audio_io.pulse_levels")
+local pod = require("audio_io.spa_pod")
+local pulse_levels = require("audio_io.pulse_peak_meters")
 local results = require("results")
 local sockets = require("linux.sockets")
 local sound_graph = require("audio_io.sound_graph")
@@ -69,7 +69,7 @@ local NODE_INFO, NODE_PROPERTIES_CHANGED = 0, 8
 local MANAGERS = { WirePlumber = true, ["pipewire-media-session"] = true }
 --: is(MANAGERS, Set(String))
 local GIVES, TAKES, MONITOR = "gives", "takes", "monitor"
--- The property that audio_io.pulse_levels puts on its listeners.
+-- The property that audio_io.pulse_peak_meters puts on its listeners.
 local MADE_HERE = pulse_levels.MARK
 
 -- Which side of its node a port is; nil: none that is shown. A monitor is what loudspeakers play. The ports of a made-up microphone (a null sink with the class of a

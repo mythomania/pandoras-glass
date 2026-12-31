@@ -4,7 +4,7 @@
 --
 --   output(opts) -> output; opts:
 --     connect() -> a socket to the server (linux.sockets), or nil and why
---     key() -> what the server lets this user's programs in with, or nil (audio_io.pulse)
+--     key() -> what the server lets this user's programs in with, or nil (audio_io.pulse_protocol)
 --     watch, wake: linux.sockets'
 --     now_ms(), memory (bind.memory), log(message)
 --     name, id: the program's, by which the user finds it in the server's list
@@ -43,7 +43,7 @@
 -- (module-stream-restore.c), so ours is in the samples.
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local pulse = require("audio_io.pulse")
+local pulse = require("audio_io.pulse_protocol")
 local sockets = require("linux.sockets")
 local sound_outputs = require("audio_io.sound_output")
 

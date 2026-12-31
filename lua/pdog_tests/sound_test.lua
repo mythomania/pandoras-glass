@@ -1,4 +1,4 @@
--- audio_io.pulse_sound_output against a server of its own, which speaks as much of the protocol as audio_io.pulse needs and checks what it
+-- audio_io.pulse_sound_output against a server of its own, which speaks as much of the protocol as audio_io.pulse_protocol needs and checks what it
 -- gets, on a clock that only the tests move; and against PulseAudio and PipeWire, where these are, in a sandbox that has
 -- no devices: tests/sound/servers. Nothing here reaches the user's server or makes a sound.
 local output = require("audio_io.pulse_sound_output")

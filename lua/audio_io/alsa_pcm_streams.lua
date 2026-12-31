@@ -1,4 +1,4 @@
--- SoundLines by ALSA's library, for whatever it can open: what audio_io/alsa_lines.lua, jack_lines.lua and pipewire_lines.lua have in common. For a server, its plugin does what has a deadline, in C.
+-- SoundLines by ALSA's library, for whatever it can open: what audio_io/alsa_card_streams.lua, jack_alsa_plugin_streams.lua and pipewire_alsa_plugin_streams.lua have in common. For a server, its plugin does what has a deadline, in C.
 --
 --   alsa_streams(options) -> a SoundLines. options:
 --     alsa: a audio_io.alsa_library.Alsa, whose process has nothing else to do. name: for people. is_recording, tools, memory
@@ -8,11 +8,11 @@
 --     recordings: a audio_io.app_recordings.Recordings that hears of the lines while they record, or nil
 --
 -- After a missed deadline, playing goes on where the device is by then.
-local alsa_library = require("audio_io.alsa_library")
+local alsa_library = require("audio_io.alsa_process")
 local memories = require("bind.memory")
 local own_recordings = require("audio_io.app_recordings")
 local results = require("results")
-local sound_lines = require("audio_io.sound_line")
+local sound_lines = require("audio_io.pcm_stream")
 local values = require("library_process.protocol")
 
 local max, min = math.max, math.min

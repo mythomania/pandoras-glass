@@ -583,8 +583,8 @@ return function(opts)
 		find_power_supply = capacity.power,
 		find_free_disk_bytes = capacity.room,
 		get_max_watched_folders = capacity.most_followed,
-		sound_graph = require("audio_io.pipewire_graph")({ connect = connect_pipewire, watch = socket.watch, memory = memory, close = function(fd) opts.c.close(fd) end, event_loop = { now_ms = process.now_ms, schedule = socket.schedule },
-			name = opts.mixer_name or opts.app_id, listen = require("audio_io.pulse_levels").levels({ connect = connect_sound, key = sound_key, watch = socket.watch, memory = memory, name = opts.mixer_name or opts.app_id, id = opts.app_id }) }),
+		sound_graph = require("audio_io.pipewire_sound_graph")({ connect = connect_pipewire, watch = socket.watch, memory = memory, close = function(fd) opts.c.close(fd) end, event_loop = { now_ms = process.now_ms, schedule = socket.schedule },
+			name = opts.mixer_name or opts.app_id, listen = require("audio_io.pulse_peak_meters").levels({ connect = connect_sound, key = sound_key, watch = socket.watch, memory = memory, name = opts.mixer_name or opts.app_id, id = opts.app_id }) }),
 		open_disks = require("linux.drives")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, bus = function() return open_bus("system") end }),
 		create_process_listing = require("linux.running_rows")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, root = opts.root }),
 		start_image_converter = function(quality)

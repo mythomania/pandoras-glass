@@ -8,7 +8,7 @@
 -- tried again once a second.
 local memories = require("bind.memory")
 local results = require("results")
-local sound_lines = require("audio_io.sound_line")
+local sound_lines = require("audio_io.pcm_stream")
 local sound_outputs = require("audio_io.sound_output")
 
 local floor, min, max = math.floor, math.min, math.max

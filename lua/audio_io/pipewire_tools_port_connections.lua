@@ -2,9 +2,9 @@
 --
 -- WirePlumber connects what plays by itself, and does so again when a device comes or goes: what is changed here can be changed back by it. PipeWire has an older kind of MIDI ports and one for
 -- MIDI 2 ("UMP"); both are "midi" here, as it converts between them.
-local connecting = require("audio_io.connection_implementation")
-local connections = require("audio_io.connections")
-local following = require("audio_io.change_monitor")
+local connecting = require("audio_io.port_connections_from_snapshots")
+local connections = require("audio_io.port_connections")
+local following = require("audio_io.sound_server_commands")
 local json = require("web.json")
 local pw_dump = require("commands.made.pw_dump")
 local pw_link = require("commands.made.pw_link")

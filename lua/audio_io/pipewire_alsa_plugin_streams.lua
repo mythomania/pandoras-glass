@@ -1,16 +1,16 @@
 -- The SoundLines of a PipeWire server, by the plugin that it has for ALSA: PipeWire's thread runs no Lua.
 --
---   server({ directory, name, plugins, settings, home, may_be_open }) -> what audio_io.alsa_library needs to reach it. directory: XDG_RUNTIME_DIR. name: under which others see what plays, of letters, digits and spaces.
+--   server({ directory, name, plugins, settings, home, may_be_open }) -> what audio_io.alsa_process needs to reach it. directory: XDG_RUNTIME_DIR. name: under which others see what plays, of letters, digits and spaces.
 --     plugins: the directory with libasound_module_pcm_pipewire.so. settings: PIPEWIRE_CONFIG_DIR, or nil for the usual ones.
 --     home: the person's, with settings of theirs, or nil. may_be_open: as there
 --   lines({ alsa, name, node, is_recording, tools, memory }) -> a SoundLines. alsa: a audio_io.alsa_library.Alsa with that server. node: the node.name of a device; nil: the usual one
 --
 -- PipeWire converts rates, so the first of library_process/alsa.lua's is taken. The delay that was asked for is a wish, and it says how much it became.
-local alsa_library = require("audio_io.alsa_library")
-local alsa_streams = require("audio_io.alsa_streams")
+local alsa_library = require("audio_io.alsa_process")
+local alsa_streams = require("audio_io.alsa_pcm_streams")
 local memories = require("bind.memory")
 local results = require("results")
-local sound_lines = require("audio_io.sound_line")
+local sound_lines = require("audio_io.pcm_stream")
 
 --: ServerOptions = { directory = String, name = String, plugins = String, settings = Optional(String), home = Optional(String), may_be_open = Boolean }
 --: Options = { alsa = alsa_library.Alsa, name = String, node = Optional(String), is_recording = Boolean, tools = results.EventLoop, memory = memories.Memory }

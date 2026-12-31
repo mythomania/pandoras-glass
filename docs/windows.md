@@ -48,7 +48,7 @@ What has no such wall refuses: nothing runs with all rights because the wall was
   so, as in a folder on `C:\` that an administrator made, nothing is opened.
 - Windows starts no container without a profile (ERROR_FILE_NOT_FOUND), but only the start needs it: it's deleted right after, so nothing is left if somebody kills this program.
 
-**Sound** (`lua/windows/sound_lines.lua`, `data/c/win/source/sound.c`): one stream by WASAPI in shared mode, to the speaker that Windows has as its default, also when that becomes another one. `audio_io/mixed_output.lua` mixes into it. The thread that has deadlines is C and takes from a ring of 50 ms.
+**Sound** (`lua/windows/sound_lines.lua`, `data/c/win/source/sound.c`): one stream by WASAPI in shared mode, to the speaker that Windows has as its default, also when that becomes another one. `audio_io/mixed_sound_output.lua` mixes into it. The thread that has deadlines is C and takes from a ring of 50 ms.
 
 **Windows** (`data/c/win/source/windows.c`, `lua/windows/{desk,pane,popup,window}.lua`) have a thread of their own in the library, as Windows runs loops of its own while one is moved or something is dragged. What
 happens is put in a queue that Lua reads in `poll`; the thread wakes the one port. It waits for Lua in only one case, below.

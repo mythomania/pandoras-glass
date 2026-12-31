@@ -7,7 +7,7 @@ Unless a source is given, times and sizes were measured on a Ryzen 9 9900X with 
 ## Overview
 
 - **FFmpeg runs in a separate, sandboxed process** that can only calculate. The program opens the file and passes it on. A file that crashes FFmpeg or never finishes is an error value and doesn't end the program. Nothing of FFmpeg is loaded into the program itself.
-- **Sound needs no C library** on PulseAudio and PipeWire: `lua/audio_io/pulse.lua` implements PulseAudio's protocol, which PipeWire also supports.
+- **Sound needs no C library** on PulseAudio and PipeWire: `lua/audio_io/pulse_protocol.lua` implements PulseAudio's protocol, which PipeWire also supports.
 - **Sound is the clock, and the pictures follow it,** as in mpv. So a pause by the garbage collector can drop a picture but doesn't interrupt the sound.
 - **Films are decoded on the CPU.** Decoding on the GPU isn't built.
 - **FFmpeg is built without GPL parts,** in two sizes: a small build for pictures and songs that comes with the program, and a full one for films.
@@ -293,7 +293,7 @@ Firefox and Chromium also decode in sandboxed processes ([Firefox](https://firef
 
 ## Sound output
 
-`sys.sound` is a `lua/audio_io/sound_output.lua`. The implementation for PulseAudio's protocol is `lua/audio_io/pulse_sound_output.lua`. `lua/audio_io/mixed_output.lua` makes one from any device or API that takes a single stream. computer.md lists all of them.
+`sys.sound` is a `lua/audio_io/sound_output.lua`. The implementation for PulseAudio's protocol is `lua/audio_io/pulse_sound_output.lua`. `lua/audio_io/mixed_sound_output.lua` makes one from any device or API that takes a single stream. computer.md lists all of them.
 
 ```lua
 local playing = sys.sound:play(sound, { volume = 0.5, from = 0 })   -- { rate, channels, count, read = function(from, count) }

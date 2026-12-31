@@ -177,8 +177,8 @@ local windows = require("window.window")
 -- Sound:
 -- sound_output_device: The user's sound server, which is only connected when something is played: PULSE_SERVER, or the default socket of
 --   PulseAudio and PipeWire (audio_io.pulse_sound_output).
--- sound_graph: The user's PipeWire server (audio_io.pipewire_graph), which is only connected on first use. The levels come through its
---   PulseAudio protocol (audio_io.pulse_levels).
+-- sound_graph: The user's PipeWire server (audio_io.pipewire_sound_graph), which is only connected on first use. The levels come through its
+--   PulseAudio protocol (audio_io.pulse_peak_meters).
 --
 -- Network and D-Bus:
 -- connect_dbus(bus): Returns a new connection. Whether the bus can be reached is only known later, from its state and the errors of the
