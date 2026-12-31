@@ -896,7 +896,7 @@ function PlaneView:get_control(plane_content)
 			if tool then return pass_pointer_input_to_tool(self, tool, pointer_input) end
 			if pointer_input.discriminator ~= "move" or pointer_input.button then return false end
 			local gripped_edges = area_selection and area_selection.on_area_changed and find_edge_grip(self, area_selection, point_from_view_position(self, pointer_input.x, pointer_input.y), GRIP_DISTANCE_PX) or nil
-			local edge = gripped_edges and (gripped_edges.top and "top" or gripped_edges.bottom and "bottom" or "") .. ((gripped_edges.top or gripped_edges.bottom) and (gripped_edges.left or gripped_edges.right) and "_" or "") .. (gripped_edges.left and "left" or gripped_edges.right and "right" or "") .. "_resize" or nil
+			local edge = gripped_edges and (gripped_edges.top and "n" or gripped_edges.bottom and "s" or "") .. (gripped_edges.left and "w" or gripped_edges.right and "e" or "") .. "_resize" or nil
 			if edge ~= self.edge then
 				self.edge = edge
 				self.changes:record_change("asks")

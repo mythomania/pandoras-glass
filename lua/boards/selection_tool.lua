@@ -673,7 +673,7 @@ function M.new(o)
 			local only = items[1]
 			local radians = only and not items[2] and only.rectangle.turned_radians or 0
 			local eighth = floor((atan2(handle.down, handle.across) + radians) / (pi / 4) + 0.5) % 8
-			return eighth == 0 and "right_resize" or eighth == 1 and "bottom_right_resize" or eighth == 2 and "bottom_resize" or eighth == 3 and "bottom_left_resize" or eighth == 4 and "left_resize" or eighth == 5 and "top_left_resize" or eighth == 6 and "top_resize" or "top_right_resize"
+			return eighth == 0 and "e_resize" or eighth == 1 and "se_resize" or eighth == 2 and "s_resize" or eighth == 3 and "sw_resize" or eighth == 4 and "w_resize" or eighth == 5 and "nw_resize" or eighth == 6 and "n_resize" or "ne_resize"
 		end
 		return o.can_change() and (top_at(board, p.x, p.y, NEAR * at.units_per_pixel) or is_in_frame(frame_of(items, at.units_per_pixel), p.x, p.y)) and "move" or nil
 	end } --: is(hand, planes.PlaneTool)
