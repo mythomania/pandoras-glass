@@ -75,7 +75,7 @@ end
 local function list_layers(element, list_limit)
 	--: is(element, Element); is(list_limit, LayerListLimit)
 	--: returns(List(Entry))
-	local out = {} --: is(out, List(Entry))
+	local layer_entries = {} --: is(layer_entries, List(Entry))
 	for _, container_name in ipairs({ "layers", "masks" }) do
 		local container = xml.child(element, container_name, nil)
 		for _, layer in ipairs(container and xml.children(container, nil, nil) or {}) do
@@ -93,14 +93,14 @@ local function list_layers(element, list_limit)
 			local child_entries = list_layers(layer, list_limit)
 			if name == "" then name = "(unnamed)" end
 			if #child_entries == 0 then
-				out[#out + 1] = metadata_entries.create_text_entry(name, description)
+				layer_entries[#layer_entries + 1] = metadata_entries.create_text_entry(name, description)
 			else
 				table.insert(child_entries, 1, metadata_entries.create_text_entry(LAYER_TYPE_LABELS[layer_type] or layer_type, description:match(" · (.*)$") or ""))
-				out[#out + 1] = metadata_entries.create_group_entry(name, child_entries)
+				layer_entries[#layer_entries + 1] = metadata_entries.create_group_entry(name, child_entries)
 			end
 		end
 	end
-	return out
+	return layer_entries
 end
 
 -- Returns the texts of the child elements by element name, without empty ones.

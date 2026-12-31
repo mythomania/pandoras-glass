@@ -7,7 +7,7 @@ local byte_functions = require("image.metadata.bytes")
 local image_orientation = require("image.orientation")
 local metadata_blocks = require("image.metadata.metadata_blocks")
 local memories = require("bind.memory")
-local pictures = require("image.image_reader")
+local image_reader = require("image.image_reader")
 
 local band, ceil, floor, max, min, rshift = bit.band, math.ceil, math.floor, math.max, math.min, bit.rshift
 
@@ -24,27 +24,27 @@ local FORMATS_BY_SIGNATURE = {
 local SIGNATURE_BYTES = 15
 local HEADER_BITS = (SIGNATURE_BYTES + 4) * 8
 
-local function get_stored_size(picture)
-	--: is(picture, pictures.OpenImage)
+local function get_stored_size(image)
+	--: is(image, image_reader.OpenImage)
 	--: returns(Number, Number)
-	local has_swapped_axes = (picture.exif_orientation or 1) > 4
-	return has_swapped_axes and picture.height or picture.width, has_swapped_axes and picture.width or picture.height
+	local has_swapped_axes = (image.exif_orientation or 1) > 4
+	return has_swapped_axes and image.height or image.width, has_swapped_axes and image.width or image.height
 end
 
 -- Returns the part of the displayed image that contains these columns of the stored image.
-local function rectangle_from_stored_columns(picture, column_count)
-	--: is(picture, pictures.OpenImage); is(column_count, Number)
+local function rectangle_from_stored_columns(image, column_count)
+	--: is(image, image_reader.OpenImage); is(column_count, Number)
 	--: returns(image_orientation.ImageRectangle)
-	local w, h = get_stored_size(picture)
-	local first_offset, column_step, row_step = image_orientation.get_pixel_steps(picture.exif_orientation or 1, w, h)
-	local last_offset, width = first_offset + (column_count - 1) * column_step + (h - 1) * row_step, picture.width
+	local w, h = get_stored_size(image)
+	local first_offset, column_step, row_step = image_orientation.get_pixel_steps(image.exif_orientation or 1, w, h)
+	local last_offset, width = first_offset + (column_count - 1) * column_step + (h - 1) * row_step, image.width
 	local x, y, to_x, to_y = first_offset % width, floor(first_offset / width), last_offset % width, floor(last_offset / width)
 	return { x = min(x, to_x), y = min(y, to_y), width = math.abs(to_x - x) + 1, height = math.abs(to_y - y) + 1 }
 end
 
 -- Reads byte_count bytes from start_bit on. The image has the first column_count columns of the stored image.
 local function read_hidden_bytes(image, orientation, column_count, height, is_in_alpha, start_bit, byte_count)
-	--: is(image, pictures.Image); is(orientation, Number); is(column_count, Number); is(height, Number); is(is_in_alpha, Boolean); is(start_bit, Number); is(byte_count, Number)
+	--: is(image, image_reader.Image); is(orientation, Number); is(column_count, Number); is(height, Number); is(is_in_alpha, Boolean); is(start_bit, Number); is(byte_count, Number)
 	--: returns(String)
 	local px, parts = image.px, {} --: is(parts, List(String))
 	local first_offset, column_step, row_step = image_orientation.get_pixel_steps(orientation, column_count, height)
@@ -60,24 +60,24 @@ local function read_hidden_bytes(image, orientation, column_count, height, is_in
 	return table.concat(parts)
 end
 
--- read_pixel_metadata(picture, inflate, callback): Calls callback(pixel_metadata, error_message). pixel_metadata is nil if there is none.
+-- read_pixel_metadata(source_image, inflate, callback): Calls callback(pixel_metadata, error_message). pixel_metadata is nil if there is none.
 -- error_message: Why metadata that exists can't be read.
-function M.read_pixel_metadata(picture, inflate, callback)
-	--: is(picture, pictures.OpenImage); is(inflate, byte_functions.Inflate); is(callback, Function({ Optional(PixelMetadata), Optional(String) }, {}))
+function M.read_pixel_metadata(source_image, inflate, callback)
+	--: is(source_image, image_reader.OpenImage); is(inflate, byte_functions.Inflate); is(callback, Function({ Optional(PixelMetadata), Optional(String) }, {}))
 	--: returns()
-	local w, h = get_stored_size(picture)
-	local orientation = picture.exif_orientation or 1
+	local w, h = get_stored_size(source_image)
+	local orientation = source_image.exif_orientation or 1
 	local function count_columns(bit_count, is_in_alpha)
 		--: is(bit_count, Number); is(is_in_alpha, Boolean)
 		--: returns(Number)
 		return ceil((is_in_alpha and bit_count or ceil(bit_count / 3)) / h)
 	end
 	local function read_columns(column_count, continuation)
-		--: is(column_count, Number); is(continuation, Function({ pictures.Image }, {}))
+		--: is(column_count, Number); is(continuation, Function({ image_reader.Image }, {}))
 		--: returns()
-		local part = rectangle_from_stored_columns(picture, column_count)
-		local read_options = { crop_rectangle = part, output_size = { width = part.width, height = part.height }, should_keep_stored_colors = true } --: is(read_options, pictures.ImageReadOptions)
-		picture:read(read_options, function(image, error_message)
+		local part = rectangle_from_stored_columns(source_image, column_count)
+		local read_options = { crop_rectangle = part, output_size = { width = part.width, height = part.height }, should_keep_stored_colors = true } --: is(read_options, image_reader.ImageReadOptions)
+		source_image:read(read_options, function(image, error_message)
 			if image then continuation(image) else callback(nil, error_message or "the image can't be decoded") end
 		end)
 	end
@@ -86,7 +86,7 @@ function M.read_pixel_metadata(picture, inflate, callback)
 	read_columns(header_columns, function(image)
 		local stealth_format, is_in_alpha = nil, true --: is(stealth_format, Optional(StealthFormat))
 		for _, is_alpha_tried in ipairs({ true, false }) do
-			if not stealth_format and (not is_alpha_tried or picture.has_alpha) and count_columns(HEADER_BITS, is_alpha_tried) <= header_columns and (is_alpha_tried and w * h or w * h * 3) >= HEADER_BITS then
+			if not stealth_format and (not is_alpha_tried or source_image.has_alpha) and count_columns(HEADER_BITS, is_alpha_tried) <= header_columns and (is_alpha_tried and w * h or w * h * 3) >= HEADER_BITS then
 				local candidate = FORMATS_BY_SIGNATURE[read_hidden_bytes(image, orientation, header_columns, h, is_alpha_tried, 0, SIGNATURE_BYTES)]
 				if candidate and candidate.uses_alpha == is_alpha_tried then stealth_format, is_in_alpha = candidate, is_alpha_tried end
 			end

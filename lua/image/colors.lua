@@ -13,8 +13,7 @@ local CACHED_COLOR_COUNT = 2 ^ 15
 
 local LIGHT_STEPS = 4095
 -- Converts XYZ with the white point D50, which profiles use, to linear sRGB. This is the inverse of the sRGB colorants adapted to D50 by
--- Bradford's
--- method, which are in every sRGB profile (0.43607 0.38515 0.14307, 0.22249 0.71687 0.06061, 0.01392 0.09708 0.71410).
+-- Bradford's method, which are in every sRGB profile (0.43607 0.38515 0.14307, 0.22249 0.71687 0.06061, 0.01392 0.09708 0.71410).
 local LINEAR_SRGB_FROM_XYZ = { 3.13406, -1.61729, -0.49070, -0.97877, 1.91628, 0.03345, 0.07195, -0.22897, 1.40526 }
 
 --: ToneCurve = Function({ Number }, { Number })

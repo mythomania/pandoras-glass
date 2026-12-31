@@ -1,41 +1,47 @@
--- What a locked process does with the file of pictures that it gets: sandboxed_process.process starts it, and image.image_reader asks.
--- Nothing here can be relied on by the side that asks, since a broken file may have taken this over.
+-- Decodes images with FFmpeg. Runs in a sandboxed process, which image.image_reader starts. The image reader must check everything that
+-- comes from here, because a broken file can have taken over this process.
 --
--- Everything here is as it's stored: not turned, with the colors of the file, and transparent pixels with their own colors. The other side
--- does the rest, because Lua is slow in here (docs/media.md, "Pictures").
+-- All pixels are as stored: not rotated, and with the colors of the file, not premultiplied. The image reader does the rest, because Lua
+-- is slow in the sandbox (docs/media.md, "Pictures").
 --
---   "about" wide, high, is_small -> size, size of the profile, lacks. Written: what is in it (image.image_reader reads it), each text followed by a zero byte,
---     and an ICC profile. wide, high: how large the picture is wanted at most, or 0. Then it may be decoded smaller.
---     is_small: 1 if this process has the small FFmpeg. If the full one may do better, lacks isn't 0, and nothing is written: 1: this can't
---     read such a file, 2: it can't decode what is in it
---   "piece" number, x, y, w, h, to_w, to_h, how. This part of the picture (the first is 0) will be asked for in this size.
---     x, y, w and h are for the whole size, whatever it was decoded in. how: 1 if no colors are to be converted, 2
---     more if each pixel is to be the mean of those that it covers, and not made from its neighbors, too, and 4 more for 16 bits per color
---   "rows" from, count, is_alpha -> bytes. Written: these rows of the piece, 4 bytes for a pixel: blue, green, red, alpha; or
---     with is_alpha 1 byte, of the picture that has the alpha for this one. With 16 bits per color: red, green, blue, alpha, little-endian
+-- Requests are texts with numbers. Results are written to the shared memory:
+--
+--   "read_info" MAX_WIDTH, MAX_HEIGHT, HAS_MINIMAL_LIBRARY -> INFO_BYTES, PROFILE_BYTES, MISSING_LIBRARY_CODE
+--     Opens the image. Writes texts, each followed by a zero byte, which image.image_reader parses, and then the ICC profile.
+--     MAX_WIDTH, MAX_HEIGHT: The size that is needed, or 0 if it isn't known. The image may be decoded at a smaller size then.
+--     HAS_MINIMAL_LIBRARY: 1 if this process has the minimal FFmpeg.
+--     MISSING_LIBRARY_CODE: 1 if the minimal FFmpeg doesn't support the format, or 2 if it doesn't support the codec. Nothing is written then.
+--   "select_part" FRAME_NUMBER, X, Y, WIDTH, HEIGHT, OUTPUT_WIDTH, OUTPUT_HEIGHT, FLAGS
+--     Selects what "read_rows" returns. The rectangle is in pixels of the full size, even if the image was decoded at a smaller size.
+--     FLAGS: The sum of 1 to keep the stored colors, 2 to average the pixels that each new one covers, and 4 for 16 bits per channel.
+--   "read_rows" FIRST_ROW, ROW_COUNT, IS_ALPHA -> BYTE_COUNT
+--     Writes blue, green, red and alpha of each pixel, or with 16 bits per channel red, green, blue and alpha, little-endian.
+--     IS_ALPHA: 1 to only write the alpha, from the separate alpha image.
 local ffmpeg = require("c.ffmpeg")
 local heif_properties = require("image.heif_properties")
 local memories = require("bind.memory")
 local sandbox_child = require("sandboxed_process.child")
 local video_track = require("video.video_track")
 
--- FFmpeg gets no more than this at once (bytes): one color of the largest picture, or all of them. It's what an int can say.
+-- The limit for a single allocation by FFmpeg, which is also the maximum of an int.
 local MAX_ALLOCATION_BYTES = 2 ^ 31 - 1
--- The most pixels of a picture. FFmpeg itself has less for most formats: see docs/media.md.
+-- FFmpeg has lower limits for most formats: see docs/media.md.
 local MAX_PIXELS = 2 ^ 29
 local THREADS = 4
--- Rows beside those that are wanted, as the colors of a pixel can be made from those of its neighbors.
+-- How many rows around the requested ones are converted as well, because the color of a pixel can depend on its neighbors.
 local NEIGHBOR_ROWS = 16
--- The most pictures in a file, the most bytes of a profile, and the most tiles of a picture, which are 256 by 256 in HEIF.
+-- MAX_TILES: With tiles of 256 x 256 pixels, this is enough for an image with MAX_PIXELS.
 local MAX_FRAMES, MAX_PROFILE_BYTES, MAX_TILES = 2 ^ 20, 2 ^ 24, 2 ^ 16
--- So many tiles are decoded at the same time, each by as many threads as FFmpeg needs to do that while others begin.
+-- MAX_TILE_DECODERS: How many tiles are decoded at the same time. THREADS_PER_TILE: FFmpeg needs 2 to decode a tile while the next one
+-- starts.
 local MAX_TILE_DECODERS, THREADS_PER_TILE = 4, 2
--- So much of the last pictures of an animation is kept (bytes). The next ones are asked for ahead, and then another part of the current one can be needed, but decoding only goes forward.
+-- How much of the previous frames of an animation is kept. Frames are requested in advance, so another part of an earlier frame can still
+-- be needed, but decoding only goes forward.
 local MAX_PAST_FRAME_BYTES = 2 ^ 25
--- The formats that can have several pictures, one after the other.
+-- By the names of the demuxers in FFmpeg.
 local ANIMATED_FORMATS = { gif = true, apng = true, webp_anim = true }
 
--- Curves that differ so little from that of sRGB, and are meant for the same screens, that browsers don't change them either.
+-- Returns whether the curve is so similar to the one of sRGB that browsers don't convert it either.
 local function is_close_to_srgb_curve(f, transfer_characteristics)
 	--: is(f, ffmpeg.Library)
 	--: returns(Boolean)
@@ -54,17 +60,19 @@ return function(sys)
 		f.av_log_set_level(f.AV_LOG_QUIET)
 		f.av_max_alloc(MAX_ALLOCATION_BYTES)
 
-		-- One track of the file, whose pictures are decoded one after the other. next_number: of the one that comes out next.
-		-- lowres: how often it's halved while it's decoded.
-		-- past: the pictures before this one that are still there, the oldest first.
-		-- Of a picture made of tiles, only the frame is there. profile, matrix: what FFmpeg says of the whole of it.
+		-- Decodes the frames of one track in order.
+		--   frame, frame_number: The current frame and its number from 0, or -1 before the first one. halving_count: How often the size is
+		--   halved while decoding.
+		--   past_frames: The earlier frames that are still in memory, the oldest first.
+		--   profile, matrix: The ICC profile and the display matrix of an image made of tiles. Such an image has no contexts, only a frame.
 		--: PastFrame = { frame_number = Number, frame = ffmpeg.AVFrame, byte_count = Number }
 		--: ImageTrackDecoder = { past_frames = List(PastFrame), track_index = Number, format_context = Optional(ffmpeg.AVFormatContext), codec_context = Optional(ffmpeg.AVCodecContext), frame = Optional(ffmpeg.AVFrame), frame_number = Number, halving_count = Number, has_read_all = Boolean, properties = Optional(heif_properties.HeifImageProperties), profile = Optional(memories.Bytes), matrix = Optional(memories.Bytes) }
-		-- streams: which track each tile is, in the order in which they are put on each other. x, y: where, in the picture that is
-		-- shown. An offset can be below 0. w, h: its size. background: red, green, blue and alpha, from 0 to 255. colors: what the file says of those of each, by its track.
-		-- problem: what can't be shown of it
+		-- track_indices: The track of each tile, in the order in which they are drawn. tile_x, tile_y: Where each tile goes in the
+		-- displayed image. Can be negative.
+		-- background_rgba: From 0 to 255. colors_by_track: What the file says about the colors of the tiles.
+		-- display_warning: What can't be shown, or nil.
 		--: TileLayout = { track_indices = List(Number), tile_x = List(Number), tile_y = List(Number), width = Number, height = Number, background_rgba = List(Number), colors_by_track = Map(Number, heif_properties.HeifColors), display_warning = Optional(String), profile = Optional(memories.Bytes), matrix = Optional(memories.Bytes) }
-		-- properties: what a file with single pictures says of this one, or nil
+		-- properties: The HEIF properties of the image, or nil for other formats.
 		--: DecodedImageSource = { track_index = Number, tile_layout = Optional(TileLayout), properties = Optional(heif_properties.HeifImageProperties) }
 
 		local function allocate_packet()
@@ -81,7 +89,7 @@ return function(sys)
 			return frame
 		end
 
-		-- is_strict: that something seems to be broken is an error then, and otherwise as much is shown as there is.
+		-- is_strict: Fail if something seems to be damaged. Otherwise FFmpeg decodes as much as possible.
 		local function open_codec_context(format_context, track_index, halving_count, is_strict, thread_count)
 			--: is(format_context, ffmpeg.AVFormatContext)
 			--: is(track_index, Number)
@@ -109,20 +117,20 @@ return function(sys)
 			return context
 		end
 
-		-- FFmpeg goes by the colors in the bytes. But "colr" is what counts in such a file.
+		-- FFmpeg uses the color information in the encoded data. But in HEIF, the property "colr" takes precedence.
 		local function set_frame_colors(frame, colors)
 			--: is(frame, ffmpeg.AVFrame)
 			--: is(colors, Optional(heif_properties.HeifColors))
 			--: returns()
 			if not colors then return end
 			f.AVFrame_set_color_range(frame, colors.is_full_range and f.AVCOL_RANGE_JPEG or f.AVCOL_RANGE_MPEG)
-			-- Numbers that nobody knows are refused, and 2 is no answer. Then what the bytes say stays.
+			-- 2 means unspecified, and FFmpeg refuses unknown numbers. In both cases, keep what the encoded data says.
 			if colors.primaries ~= 2 then pcall(function() f.AVFrame_set_color_primaries(frame, colors.primaries) end) end
 			if colors.transfer_characteristics ~= 2 then pcall(function() f.AVFrame_set_color_trc(frame, colors.transfer_characteristics) end) end
 			if colors.matrix ~= 2 then pcall(function() f.AVFrame_set_colorspace(frame, colors.matrix) end) end
 		end
 
-		-- What of it is shown.
+		-- Crops the frame to the part that is displayed.
 		local function crop_frame(frame, image_properties)
 			--: is(frame, ffmpeg.AVFrame)
 			--: is(image_properties, heif_properties.HeifImageProperties)
@@ -162,7 +170,7 @@ return function(sys)
 
 		local decoding_problem = nil
 		--: is(decoding_problem, Optional(String))
-		-- Decodes the next one. Returns false if there is none.
+		-- Decodes the next frame. Returns false if there is none.
 		local function decode_next_frame(decoder)
 			--: is(decoder, ImageTrackDecoder)
 			--: returns(Boolean)
@@ -195,15 +203,16 @@ return function(sys)
 					ok, reason = f.avcodec_send_packet(codec_context, packet)
 					if not ok then decoding_problem = opener.words("it can't be decoded", reason) end
 				else
-					-- Of another track.
+					-- The packet belongs to another track.
 				end
 				f.av_packet_free(packet)
 			end
 		end
 
-		-- What is in the file --------------------------------------------------
+		-- Opening --------------------------------------------------------------
 
-		-- source, alpha: where the picture is, and its alpha if that's another one. w, h: its whole size.
+		-- alpha: The separate image that contains the alpha, or nil. width, height: The full size, even if the image is decoded at a
+		-- smaller size.
 		--: OpenedImageFile = { source = DecodedImageSource, alpha = Optional(DecodedImageSource), width = Number, height = Number, format = String }
 		local opened_file, image_decoder, alpha_decoder = nil, nil, nil
 		--: is(opened_file, Optional(OpenedImageFile))
@@ -220,7 +229,7 @@ return function(sys)
 			return f.AVCodecParameters_width(codec_parameters) * f.AVCodecParameters_height(codec_parameters)
 		end
 
-		-- How a picture is put together from tiles, if the group says that.
+		-- Reads how the image is composed of tiles.
 		local function read_tile_layout(group, find_item_properties)
 			--: is(group, ffmpeg.AVStreamGroup)
 			--: is(find_item_properties, Optional(Function({ Number }, { Optional(heif_properties.HeifImageProperties) })))
@@ -240,8 +249,8 @@ return function(sys)
 				local item_properties = stream and find_item_properties and not tile_layout.colors_by_track[track_index] and find_item_properties(f.AVStream_id(stream))
 				if item_properties then tile_layout.colors_by_track[track_index] = item_properties.heif_colors end
 				local x, y = f.AVStreamGroup_params_tile_grid_offsets_horizontal(group, i) or 0, f.AVStreamGroup_params_tile_grid_offsets_vertical(group, i) or 0
-				-- FFmpeg 9.1 reads those of 16 bits without their sign (read_image_iovl in libavformat/mov.c). As positive ones,
-				-- they are outside of any picture that isn't larger.
+				-- FFmpeg 9.1 reads signed 16-bit offsets as unsigned (read_image_iovl in libavformat/mov.c). As positive numbers, they are
+				-- outside of any image that isn't larger than 2^15.
 				if x >= 2 ^ 15 and x < 2 ^ 16 and tile_layout.width <= 2 ^ 15 then x = x - 2 ^ 16 end
 				if y >= 2 ^ 15 and y < 2 ^ 16 and tile_layout.height <= 2 ^ 15 then y = y - 2 ^ 16 end
 				tile_layout.tile_x[i + 1], tile_layout.tile_y[i + 1] = x - left, y - top
@@ -261,13 +270,13 @@ return function(sys)
 			local format, track_count = f.AVFormatContext_iformat_name(format_context) or "", f.AVFormatContext_nb_streams(format_context)
 			local track_index = f.av_find_best_stream(format_context, f.AVMEDIA_TYPE_VIDEO, -1, -1, 0)
 			if not track_index then error("it contains no picture", 0) end
-			-- An icon has the same picture in several sizes.
+			-- An icon contains the same image in several sizes. Use the largest.
 			if format == "ico" then
 				for i = 0, track_count - 1 do
 					if get_track_pixel_count(format_context, i) > get_track_pixel_count(format_context, track_index) then track_index = i end
 				end
 			end
-			-- What a group begins with, or has second: a track, or tiles.
+			-- Returns the track index of this entry of the group, or nil and the index of the inner group.
 			local function find_group_entry(group, entry_index)
 				--: is(group, ffmpeg.AVStreamGroup)
 				--: is(entry_index, Number)
@@ -280,7 +289,8 @@ return function(sys)
 				local inner = f.AVStreamGroup_entries_stream_group(group, entry_index)
 				return nil, inner and f.AVStreamGroup_index(inner)
 			end
-			-- The picture that the file is about can be a group. If no group says so, it's the one with the track that was found, if any.
+			-- The primary image can be a group of tiles. If no group is marked as the default, use the one that contains the found track,
+			-- if any.
 			local tile_group_index, group_count, found_stream = nil, f.AVFormatContext_nb_stream_groups(format_context), f.AVFormatContext_streams(format_context, track_index)
 			--: is(tile_group_index, Optional(Number))
 			local is_default_track = found_stream and f.AVStream_disposition(found_stream) % (2 * f.AV_DISPOSITION_DEFAULT) >= f.AV_DISPOSITION_DEFAULT
@@ -296,7 +306,7 @@ return function(sys)
 					end
 				end
 			end
-			-- FFmpeg gives a track or group the number of its item (mov_read_infe and mov_parse_tiles in libavformat/mov.c).
+			-- In FFmpeg, the ID of a track or group is the ID of its item (mov_read_infe and mov_parse_tiles in libavformat/mov.c).
 			local find_item_properties = format:find("mov", 1, true) and heif_properties.create_property_finder(opener.read) or nil
 			local function create_source(source_track_index, source_group_index)
 				--: is(source_track_index, Optional(Number))
@@ -331,14 +341,15 @@ return function(sys)
 				end
 			end
 			local image_properties, alpha_properties = source.properties, alpha_source and alpha_source.properties
-			-- The alpha is for what is stored, also if only the picture itself says that it's cut.
+			-- The alpha image has the size of the stored image. So crop it in the same way, even if only the image itself has this
+			-- property.
 			if image_properties and alpha_properties and alpha_properties.left + alpha_properties.top + alpha_properties.right + alpha_properties.bottom == 0 then
 				alpha_properties.left, alpha_properties.top, alpha_properties.right, alpha_properties.bottom = image_properties.left, image_properties.top, image_properties.right, image_properties.bottom
 			end
 			return source, alpha_source, format
 		end
 
-		-- How large the picture is, from the head of the file and without decoding it, for formats that can be decoded smaller.
+		-- Reads the size from the header, without decoding the image. For formats that can be decoded at a smaller size.
 		local function read_coded_size(track_index)
 			--: is(track_index, Number)
 			--: returns(Number, Number)
@@ -351,7 +362,7 @@ return function(sys)
 			return w, h
 		end
 
-		-- How long each picture is seen (seconds), as text.
+		-- Returns the duration of each frame in seconds, as texts.
 		local function read_frame_durations(track_index)
 			--: is(track_index, Number)
 			--: returns(List(String))
@@ -372,7 +383,7 @@ return function(sys)
 			return durations
 		end
 
-		-- What is beside the picture in memory, or nil.
+		-- Returns the side data of a frame, or nil.
 		local function find_side_data(frame, data_type)
 			--: is(frame, ffmpeg.AVFrame)
 			--: is(data_type, Number)
@@ -383,7 +394,7 @@ return function(sys)
 			return nil
 		end
 
-		-- What the file says of the picture: each tile can have a profile, but how it's turned is only said of all together.
+		-- Each tile can have a profile of its own, but the orientation is only defined for the whole image.
 		local function find_profile(decoder, frame)
 			--: is(decoder, ImageTrackDecoder)
 			--: is(frame, ffmpeg.AVFrame)
@@ -391,7 +402,7 @@ return function(sys)
 			return decoder.profile or find_side_data(frame, f.AV_FRAME_DATA_ICC_PROFILE)
 		end
 
-		-- How it has to be turned, as EXIF counts it: from 1 to 8. The matrix says where the axes go (libavutil/display.h).
+		-- Returns the EXIF orientation. The display matrix is described in libavutil/display.h.
 		local function get_exif_orientation(decoder, frame)
 			--: is(decoder, ImageTrackDecoder)
 			--: is(frame, ffmpeg.AVFrame)
@@ -424,7 +435,7 @@ return function(sys)
 		if not scaler then error("there isn't enough memory", 0) end
 		f.SwsContext_set_threads(scaler, THREADS)
 
-		-- Another frame that shows a part of this one.
+		-- Creates a frame that refers to a part of this one, without copying pixels.
 		local function clone_cropped_frame(frame, x, y, w, h)
 			--: is(frame, ffmpeg.AVFrame)
 			--: is(x, Number)
@@ -445,7 +456,7 @@ return function(sys)
 
 		-- Tiles ----------------------------------------------------------------
 
-		-- What decoders of tiles give and an empty picture can be made of. Others become 16 bits for each color.
+		-- Tiles in these pixel formats are copied into the image directly. Other formats are converted to 16 bits per channel.
 		local COMBINABLE_PIXEL_FORMATS = {}
 		--: is(COMBINABLE_PIXEL_FORMATS, Map(Number, Boolean))
 		for _, format in ipairs({ f.AV_PIX_FMT_YUV420P, f.AV_PIX_FMT_YUVJ420P, f.AV_PIX_FMT_YUV422P, f.AV_PIX_FMT_YUV444P, f.AV_PIX_FMT_YUV420P10LE,
@@ -454,7 +465,7 @@ return function(sys)
 			COMBINABLE_PIXEL_FORMATS[format] = true
 		end
 
-		-- An empty frame with the colors that another one says it has.
+		-- Creates an empty frame with the color information of another one.
 		local function create_similar_frame(frame, w, h, format)
 			--: is(frame, ffmpeg.AVFrame)
 			--: is(w, Number)
@@ -467,7 +478,7 @@ return function(sys)
 			f.AVFrame_set_width(target, w)
 			f.AVFrame_set_height(target, h)
 			f.AVFrame_set_format(target, format)
-			-- See `convert`. For tiles nothing is lost by it, as their colors are only copied.
+			-- convert_frame explains why. Nothing is lost, because the colors of tiles are only copied.
 			local primaries = f.AVFrame_color_primaries(target)
 			if primaries > f.AVCOL_PRI_SMPTE432 then f.AVFrame_set_color_primaries(target, f.AVCOL_PRI_UNSPECIFIED) end
 			return target
@@ -518,13 +529,13 @@ return function(sys)
 			if converted_frame then f.av_frame_free(converted_frame) end
 		end
 
-		-- The whole picture. `why` is set if a tile is broken or missing: then the background is there.
+		-- Decodes the whole image. If a tile is damaged or missing, sets decoding_problem, and the background is visible in its place.
 		local function decode_tiles(source, tile_layout, is_strict)
 			--: is(source, DecodedImageSource)
 			--: is(tile_layout, TileLayout)
 			--: is(is_strict, Boolean)
 			--: returns(ImageTrackDecoder)
-			-- For each track that has a tile: where it's needed last. Then what was decoded, and whether that was tried.
+			-- last_tile_by_track: The last tile that uses the track. After it, the frame is freed.
 			local last_tile_by_track, frames_by_track = {}, {}
 			--: is(last_tile_by_track, Map(Number, Number))
 			--: is(frames_by_track, Map(Number, ffmpeg.AVFrame))
@@ -538,7 +549,7 @@ return function(sys)
 			--: is(pending_tiles, List(PendingTile))
 			--: is(has_track_begun, Map(Number, Boolean))
 			local image_properties = source.properties
-			-- They lie on each other in their order, whatever order the file has.
+			-- Tiles can overlap, so they are drawn in the order of the layout and not of the file.
 			local function draw_decoded_tiles()
 				while next_tile_index <= #tile_layout.track_indices do
 					local track_index = tile_layout.track_indices[next_tile_index] or -1
@@ -615,7 +626,7 @@ return function(sys)
 			return decoder
 		end
 
-		-- The first picture, if it's there.
+		-- Returns the decoder, and whether it has a frame.
 		local function decode_first_frame(source, halving_count, is_strict)
 			--: is(source, DecodedImageSource)
 			--: is(halving_count, Number)
@@ -630,20 +641,21 @@ return function(sys)
 			return decoder, decode_next_frame(decoder)
 		end
 
-		-- How often it can be halved while it's decoded and stays at least as large as it's wanted.
+		-- Returns how often the size can be halved while decoding, so that the image is still at least as large as requested.
 		local function count_halvings(w, h, requested_width, requested_height)
 			--: is(w, Number)
 			--: is(h, Number)
 			--: is(requested_width, Number)
 			--: is(requested_height, Number)
 			--: returns(Number)
-			-- Whether it's turned isn't known yet.
+			-- The orientation isn't known yet, so both are considered.
 			local scale, halving_count = math.max(math.min(requested_width / w, requested_height / h), math.min(requested_width / h, requested_height / w)), 0
 			while scale > 0 and halving_count < 3 and scale <= 0.5 ^ (halving_count + 1) do halving_count = halving_count + 1 end
 			return halving_count
 		end
 
-		-- The colors that it has besides an ICC profile, if they aren't treated as sRGB: the numbers of its primaries and its curve (ITU-T H.273), for the cICP of PNG. "": sRGB, or not known.
+		-- Returns the primaries and the transfer characteristics as in ITU-T H.273, for the chunk cICP of PNG. Returns "" if the colors are
+		-- sRGB or unknown.
 		local function get_cicp_color_codes(frame)
 			--: is(frame, ffmpeg.AVFrame)
 			--: returns(String)
@@ -653,7 +665,7 @@ return function(sys)
 			return ("%d %d"):format(has_srgb_primaries and f.AVCOL_PRI_BT709 or primaries, is_close_to_srgb_curve(f, transfer_characteristics) and f.AVCOL_TRC_IEC61966_2_1 or transfer_characteristics)
 		end
 
-		-- Bits per color, and whether it only has gray. Numbers with a point count as 32.
+		-- Returns the bits per channel, and whether the image is grayscale. Floating-point numbers count as 32 bits.
 		local function get_bits_per_channel(pixel_format)
 			--: is(pixel_format, Optional(ffmpeg.AVPixFmtDescriptor))
 			--: returns(Number, Boolean)
@@ -691,14 +703,14 @@ return function(sys)
 				w, h = read_coded_size(track_index)
 				if w > 0 and h > 0 then halving_count = count_halvings(w, h, requested_width > 0 and requested_width or 1, requested_height > 0 and requested_height or 1) end
 			end
-			-- Not for TIFF, whose good files it takes for broken if they say something that FFmpeg doesn't know.
+			-- Don't be strict for TIFF, because FFmpeg then rejects valid files with tags that it doesn't know.
 			local decoder, has_frame = decode_first_frame(source, halving_count, codec_id ~= f.AV_CODEC_ID_TIFF)
 			if not has_frame or decoding_problem then
 				close_decoder(decoder)
 				decoding_problem = nil
 				decoder, has_frame = decode_first_frame(source, halving_count, false)
 				if not has_frame then error(decoding_problem or "it contains no picture", 0) end
-				-- FFmpeg only promises that it "may misdetect some more or less valid parts as errors" (err_recognition in avcodec.h).
+				-- "May", because FFmpeg "may misdetect some more or less valid parts as errors" (err_recognition in avcodec.h).
 				decoding_problem = "a part of it may be damaged"
 			end
 			local frame = decoder.frame
@@ -722,7 +734,7 @@ return function(sys)
 			return { #text, profile and profile:size() or 0 }
 		end
 
-		-- Pieces ---------------------------------------------------------------
+		-- Reading --------------------------------------------------------------
 
 		local function keep_past_frame(decoder)
 			--: is(decoder, ImageTrackDecoder)
@@ -748,7 +760,7 @@ return function(sys)
 			end
 		end
 
-		-- Its frame is the picture with that number, unless one of `past` is.
+		-- Returns the decoder, whose current frame is the requested one, unless the second result is it.
 		local function decode_frame(decoder, source, frame_number, halving_count)
 			--: is(decoder, Optional(ImageTrackDecoder))
 			--: is(source, DecodedImageSource)
@@ -787,7 +799,8 @@ return function(sys)
 			--: returns(Boolean)
 			return format == f.AV_PIX_FMT_RGBA64LE or format == f.AV_PIX_FMT_GRAY16LE
 		end
-		-- What FFmpeg makes of the colors by itself: those of files that name them by number, to sRGB. Others it leaves alone.
+		-- Converts the pixels, and scales them if w and h differ. Colors that the file defines by numbers (CICP) are converted to sRGB.
+		-- Other colors aren't changed.
 		local function convert_frame(frame, w, h, format, should_keep_stored_colors, should_average_pixels)
 			--: is(should_keep_stored_colors, Boolean)
 			--: is(should_average_pixels, Boolean)
@@ -800,16 +813,16 @@ return function(sys)
 			f.SwsContext_set_flags(scaler, should_average_pixels and f.SWS_AREA or has_16_bit_channels(format) and f.SWS_BICUBIC + f.SWS_ACCURATE_RND + f.SWS_FULL_CHR_H_INT or f.SWS_BICUBIC)
 			f.AVFrame_set_flags(frame, 0)
 			local primaries, transfer_characteristics = f.AVFrame_color_primaries(frame), f.AVFrame_color_trc(frame)
-			-- Whoever stores numbers with a point means light, as Radiance's HDR does, and FFmpeg says so only for EXR.
+			-- Floating-point formats such as Radiance HDR store linear light, but FFmpeg only reports this for EXR.
 			local pixel_format = f.av_pix_fmt_desc_get(f.AVFrame_format(frame))
 			if transfer_characteristics == f.AVCOL_TRC_UNSPECIFIED and pixel_format and f.AVPixFmtDescriptor_flags(pixel_format) % (2 * f.AV_PIX_FMT_FLAG_FLOAT) >= f.AV_PIX_FMT_FLAG_FLOAT then
 				transfer_characteristics = f.AVCOL_TRC_LINEAR
 				f.AVFrame_set_color_trc(frame, transfer_characteristics)
 			end
-			-- Values above 1 can't be stored in whole numbers, so these are always converted.
+			-- Linear light can be brighter than 1, which integers can't represent, so it's always converted.
 			if transfer_characteristics == f.AVCOL_TRC_LINEAR and pixel_format and f.AVPixFmtDescriptor_flags(pixel_format) % (2 * f.AV_PIX_FMT_FLAG_FLOAT) >= f.AV_PIX_FMT_FLAG_FLOAT then should_keep_stored_colors = false end
 			local should_copy_colors = is_close_to_srgb_curve(f, transfer_characteristics) and (primaries == f.AVCOL_PRI_UNSPECIFIED or primaries == f.AVCOL_PRI_BT709)
-				-- Nobody has given these a meaning yet, and FFmpeg 9.1 ends the process at them.
+				-- These numbers aren't assigned yet, and FFmpeg 9.1 ends the process if it gets them.
 				or primaries > f.AVCOL_PRI_SMPTE432 and primaries < f.AVCOL_PRI_JEDEC_P22
 				or find_side_data(frame, f.AV_FRAME_DATA_ICC_PROFILE) ~= nil or format == f.AV_PIX_FMT_GRAY8 or format == f.AV_PIX_FMT_GRAY16LE or should_keep_stored_colors
 			local function try_conversion(should_copy)
@@ -848,7 +861,7 @@ return function(sys)
 			--: is(arguments, List(Number))
 			local image_part = { frame_number = arguments[1] or 0, x = arguments[2] or 0, y = arguments[3] or 0, width = arguments[4] or 0, height = arguments[5] or 0,
 				output_width = arguments[6] or 0, output_height = arguments[7] or 0,
-				-- FFmpeg doesn't look for a profile outside of the frame.
+				-- The profile of an image made of tiles isn't in the frame, so FFmpeg doesn't know that there is one.
 				should_keep_stored_colors = (arguments[8] or 0) % 2 == 1 or image_decoder ~= nil and image_decoder.profile ~= nil,
 				should_average_pixels = math.floor((arguments[8] or 0) / 2) % 2 == 1, should_read_16_bit_channels = (arguments[8] or 0) >= 4 }
 			--: is(image_part, ImagePart)
@@ -866,7 +879,7 @@ return function(sys)
 			--: is(format, Number)
 			--: is(scale, Number)
 			--: returns(ffmpeg.AVFrame)
-			-- A frame that was decoded smaller.
+			-- The frame can have been decoded at a smaller size.
 			local x, y = math.floor(image_part.x / scale), math.floor(image_part.y / scale)
 			local right, bottom = math.min(f.AVFrame_width(frame), math.ceil((image_part.x + image_part.width) / scale)), math.min(f.AVFrame_height(frame), math.ceil((image_part.y + image_part.height) / scale))
 			if x == 0 and y == 0 and image_part.width == image_file.width and image_part.height == image_file.height then return convert_frame(frame, image_part.output_width, image_part.output_height, format, image_part.should_keep_stored_colors, image_part.should_average_pixels) end
@@ -876,7 +889,7 @@ return function(sys)
 			return target
 		end
 
-		-- Rows of a piece that keeps its size, so that a large one is never there twice.
+		-- Converts only some rows, for a part that isn't scaled, so that a large image is never in memory twice.
 		local function convert_rows(image_file, image_part, frame, format, first_row, row_count)
 			--: is(image_file, OpenedImageFile)
 			--: is(image_part, ImagePart)
@@ -886,7 +899,7 @@ return function(sys)
 			--: is(row_count, Number)
 			--: returns(ffmpeg.AVFrame)
 			local x, y = math.max(0, image_part.x - NEIGHBOR_ROWS), math.max(0, image_part.y + first_row - NEIGHBOR_ROWS)
-			-- Colors are often there for two pixels together.
+			-- Two pixels often share their color.
 			x, y = x - x % 2, y - y % 2
 			local right, bottom = math.min(image_file.width, image_part.x + image_part.width + NEIGHBOR_ROWS), math.min(image_file.height, image_part.y + first_row + row_count + NEIGHBOR_ROWS)
 			local cropped_frame = clone_cropped_frame(frame, x, y, right - x, bottom - y)
@@ -916,7 +929,7 @@ return function(sys)
 			local frame, format = assert(past_frame and past_frame.frame or decoder.frame), image_part.should_read_16_bit_channels and (is_alpha and f.AV_PIX_FMT_GRAY16LE or f.AV_PIX_FMT_RGBA64LE) or is_alpha and f.AV_PIX_FMT_GRAY8 or f.AV_PIX_FMT_BGRA
 			local w, h, scale = f.AVFrame_width(frame), f.AVFrame_height(frame), 2 ^ decoder.halving_count
 			if math.ceil(image_file.width / scale) ~= w or math.ceil(image_file.height / scale) ~= h then error("the pictures of it have different sizes", 0) end
-			-- A pixel that is only a bit can't be where a part begins.
+			-- With less than one byte per pixel, a part can't start at any pixel, so convert the whole frame first.
 			local pixel_format = f.av_pix_fmt_desc_get(f.AVFrame_format(frame))
 			if pixel_format and f.AVPixFmtDescriptor_flags(pixel_format) % (2 * f.AV_PIX_FMT_FLAG_BITSTREAM) >= f.AV_PIX_FMT_FLAG_BITSTREAM then
 				local target = convert_frame(frame, w, h, f.AV_PIX_FMT_BGRA, image_part.should_keep_stored_colors, false)

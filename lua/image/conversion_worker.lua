@@ -2,7 +2,7 @@
 local conversion_process = require("image.conversion_process")
 local worker_process = require("worker_process")
 local in_process_converter = require("image.in_process_converter")
-local pictures = require("image.image_reader")
+local image_reader = require("image.image_reader")
 local video_source = require("video.video_source")
 local image_encoder = require("image.image_encoder")
 
@@ -12,7 +12,7 @@ local M = {}
 -- known_fonts_file: The file that caches what is known about the system's fonts, or nil.
 -- font_variables: The environment variables of the app that fontconfig reads.
 --: ConversionWorkerSettings = { libraries_folder = Optional(String), known_fonts_file = Optional(String), system_locale = String, font_variables = Map(String, String) }
---: ConversionWorkerImages = { open_worker_image = Function({ video_source.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), worker_image_encoder = image_encoder.ImageEncoder }
+--: ConversionWorkerImages = { open_worker_image = Function({ video_source.MediaSource, image_reader.ImageOpenedCallback }, { image_reader.Request }), worker_image_encoder = image_encoder.ImageEncoder }
 
 -- create_worker_arguments(jpeg_quality, worker_settings): Returns the arguments that follow those of worker_process.lua.
 -- jpeg_quality: The quality (1 to 100) of a JPEG that isn't made from a JPEG, or nil.

@@ -103,8 +103,7 @@ local function read_jpeg(file_size, read_part, callback)
 end
 
 -- How many bytes at the start of the chunks with pixels contain the size (RFC 9649, 2.5 to 2.7): all of VP8X; for VP8 the frame tag, the
--- start code and both sizes
--- (RFC 6386, 9.1); of VP8L the signature and 4 bytes with both sizes.
+-- start code and both sizes (RFC 6386, 9.1); for VP8L the signature and 4 bytes with both sizes.
 local WEBP_DIMENSION_BYTES = { VP8X = 10, ["VP8 "] = 10, VP8L = 5 } --: is(WEBP_DIMENSION_BYTES, Map(String, Number))
 
 local function read_webp(file_size, read_part, callback)
@@ -145,9 +144,9 @@ local function read_webp(file_size, read_part, callback)
 	return read_chunk(12)
 end
 
--- read_metadata_segments(file, callback): Returns a shorter file in the same format, which a MetadataContainer (image.metadata.containers) can read, but
--- an image decoder can't. It contains the size of the image if a PNG, JPEG or WebP file has it before the pixels. Previews and data after the image can be
--- missing. The value is nil if the format isn't supported, the metadata is too large, or the start of the file is damaged.
+-- read_metadata_segments(file, callback): Returns a shorter file in the same format, which a MetadataContainer (image.metadata.containers)
+-- can read, but an image decoder can't. It contains the size of the image if a PNG, JPEG or WebP file has it before the pixels. Previews and
+-- data after the image can be missing. The value is nil if the format isn't supported, the metadata is too large, or the start of the file is damaged.
 function M.read_metadata_segments(file, callback)
 	--: is(file, files.File); is(callback, results.ResultCallback(Optional(results.Content(String))))
 	--: returns(results.Operation)

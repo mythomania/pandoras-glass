@@ -11,7 +11,7 @@ local metadata_segments = require("image.metadata.metadata_segments")
 local interpreting = require("image.metadata.interpreting")
 local file_categories = require("files.file_categories")
 local memories = require("bind.memory")
-local pictures = require("image.image_reader")
+local image_reader = require("image.image_reader")
 local property = require("search.property")
 local results = require("results")
 local video_source = require("video.video_source")
@@ -24,7 +24,7 @@ local M = {}
 --: ImageMetadata = { container = Optional(containers.MetadataContainer), found_metadata = metadata_blocks.FoundMetadata, pixel_metadata = Optional(stealth_pnginfo.PixelMetadata), sections = List(entries.MetadataEntry), content_labels = List(String) }
 -- open: nil if images can't be decoded. Then metadata in the pixels isn't found.
 -- flattened_image_reader: nil to not read what files of drawing programs say about themselves.
---: ImageMetadataReaderOptions = { memory = memories.Memory, open = Optional(Function({ video_source.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request })), create_png_chunk = Function({ String, String }, { String }), flattened_image_reader = Optional(flattened_reading.FlattenedImageReader) }
+--: ImageMetadataReaderOptions = { memory = memories.Memory, open = Optional(Function({ video_source.MediaSource, image_reader.ImageOpenedCallback }, { image_reader.Request })), create_png_chunk = Function({ String, String }, { String }), flattened_image_reader = Optional(flattened_reading.FlattenedImageReader) }
 -- property_reader: Provides the properties by which images can be found. Never decodes an image, so metadata hidden in the pixels isn't
 -- included. Only reads the parts of the file that contain metadata.
 -- read_metadata(bytes, callback): Only decodes the image if it can have metadata in its pixels.
@@ -33,11 +33,11 @@ local M = {}
 -- Change this whenever property_reader returns different properties for the same file.
 local VERSION = "image metadata 4"
 
-function M.create_metadata_reader(o)
-	--: is(o, ImageMetadataReaderOptions)
+function M.create_metadata_reader(options)
+	--: is(options, ImageMetadataReaderOptions)
 	--: returns(MetadataReader)
-	local inflate = byte_functions.create_inflate_function(o.memory)
-	local known_containers = containers.create_containers(inflate, o.create_png_chunk)
+	local inflate = byte_functions.create_inflate_function(options.memory)
+	local known_containers = containers.create_containers(inflate, options.create_png_chunk)
 	local function read_container_metadata(s)
 		--: is(s, String)
 		--: returns(Optional(containers.MetadataContainer), metadata_blocks.FoundMetadata)
@@ -69,7 +69,7 @@ function M.create_metadata_reader(o)
 	local function read_metadata(s, callback)
 		--: is(s, String); is(callback, Function({ ImageMetadata }, {}))
 		--: returns()
-		local flattened_reader = o.flattened_image_reader
+		local flattened_reader = options.flattened_image_reader
 		if flattened_reader and flattened_reader.can_extract_from(s:sub(1, 4096)) then
 			flattened_reader.read_facts_from_bytes(s, function(flattened_file, error_message)
 				local found_metadata, sections = interpret_flattened_file(flattened_file, error_message, #s)
@@ -85,7 +85,7 @@ function M.create_metadata_reader(o)
 			callback({ container = container, found_metadata = found_metadata, pixel_metadata = pixel_metadata, sections = interpretation.sections, content_labels = interpretation.content_labels })
 		end
 		-- More bits are rounded when the image is decoded, and no known program writes metadata there.
-		local open = o.open
+		local open = options.open
 		if not open or not found_metadata.is_lossless or (found_metadata.bits_per_channel or 8) > 8 then return finish(nil) end
 		open({ bytes = s }, function(picture, error_message)
 			if not picture then
@@ -105,7 +105,7 @@ function M.create_metadata_reader(o)
 			callback(results.success(nil))
 			return { cancel = function() end }
 		end
-		local flattened_reader = o.flattened_image_reader
+		local flattened_reader = options.flattened_image_reader
 		local function read_flattened_properties(reader)
 			--: is(reader, flattened_reading.FlattenedImageReader)
 			--: returns(results.Operation)

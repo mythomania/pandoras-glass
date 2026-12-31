@@ -6,14 +6,14 @@ local files = require("files.file")
 local flattened = require("image.flattened")
 local krita = require("image.flattened.krita")
 local file_system = require("files.file_system")
-local pictures = require("image.image_reader")
+local image_reader = require("image.image_reader")
 local results = require("results")
 local zip_format = require("files.formats.zip")
 
 local M = {}
 
---: local Size = pictures.ImageSize
---: local Taken = pictures.ExtractedImageInfo
+--: local Size = image_reader.ImageSize
+--: local Taken = image_reader.ExtractedImageInfo
 --: FlattenedImageFacts = { format = flattened.FlattenedImageFormat, facts = krita.LayeredImageFacts }
 -- extract_image(file, requested_size, callback): Calls callback(bytes, error_message, extracted_info) with the content of the image file.
 -- If requested_size is nil, extracts the full image. Otherwise the small preview is enough if its width or height is at least 3/4 of the
@@ -26,7 +26,7 @@ local M = {}
 --:   read_facts = Function({ files.File, Function({ Optional(FlattenedImageFacts), Optional(String) }, {}) }, { results.Operation }),
 --:   read_facts_from_bytes = Function({ String, Function({ Optional(FlattenedImageFacts), Optional(String) }, {}) }, { results.Operation }),
 --: }
---: extends(FlattenedImageReader, pictures.EmbeddedImageExtractor)
+--: extends(FlattenedImageReader, image_reader.EmbeddedImageExtractor)
 
 -- Limits for the decompressed size of the preview, of all entries in facts_paths together, and of the entry `mimetype`.
 local MAX_PREVIEW_BYTES, MAX_FACTS_BYTES, MAX_MIMETYPE_ENTRY_BYTES = 2 ^ 24, 2 ^ 25, 256

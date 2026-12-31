@@ -1,18 +1,6 @@
--- Makes a file from a crop of an image (docs/metadata.md, "Pixels"): of a JPEG another JPEG, of which only the blocks that need it are re-encoded, and otherwise a PNG with the pixels as they are in the file, with their
--- bit depth and color profile.
---
---   crop_file.new({ memory, reading, now_ms, wake, quality, write }) -> Cropping. write: a image.image_encoder, for the other formats; nil: there are none. reading: image.metadata.image_metadata's. quality() -> 1 to 100 for a JPEG that is re-encoded as a whole, or nil: as the file has it
---   look(bytes) -> a Jpeg, or nil if this isn't one, or not one whose blocks can be copied
---   is_jpeg(bytes)
---   grid(picture, jpeg) -> x, y: where an area can begin and end so that blocks are copied and nothing outside of it is: each a Step (image.orientation). The edges of the picture are always possible
---   crop(wanted, told): told(new), or told(nil, why). It never blocks for long
---     Wanted: picture: that of `bytes`, which stays open until then. crop_rectangle: as it's seen. output_format: "png"; "jpeg": transparent areas become white; or "webp", "avif" or "gif", if formats() has it: WebP and GIF keep all frames of an animation. nil: a JPEG stays one, and anything else becomes a PNG. quality: for a JPEG or one of these that isn't as the file or as the usual one; nil: blocks are copied where they can be. is_bare: without any metadata, and without any pixel that can't be seen. over: drawn over it, or nil
---     Over: over(area) -> the pixels to put over this area of the picture, one for each of its own: premultiplied 0xAARRGGBB in sRGB
---       Quality: step: "closest", "smaller" or "smallest", or "exact" for WebP. most_bytes: the largest that the file may be; told(nil, why) if none of it is that small. number: the format's own
---         quality as the format's usual encoders have it: 1 to 100 for JPEG, 0 to 100 for WebP and AVIF
---     part_dimensions: how wide and high the part gets (image.resizing), or nil: as it is. Then no block of a JPEG is copied; `over` is resized with it. told(nil, why) if it can't be so
---   formats() -> the other formats that can be written now
---     new: bytes; format: "png", "jpeg" or another output_format. data_loss_message: what the new file doesn't have, for the user, or nil
+-- Creates a file from a part of an image. A JPEG stays a JPEG, of which only the blocks that need it are encoded again. Any other image
+-- becomes a PNG with the bit depth and the color profile of the original, unless another format is requested. docs/metadata.md, "Pixels",
+-- explains the design.
 local colors = require("image.colors")
 local cropping = require("image.metadata.cropping")
 local image_orientation = require("image.orientation")
@@ -35,48 +23,74 @@ local M = {}
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
--- The pixels that are read at once, and for how long this calculates until the program can do something else (ms).
+-- MAX_BAND_PIXELS: How many pixels are read at once. MAX_SLICE_MS: How long encoding runs before other code can run.
 local MAX_BAND_PIXELS, MAX_SLICE_MS = 2 ^ 21, 4
--- The tag of TIFF that says which colors it has, and its value for CMYK (6.0, section 16).
+-- TIFF 6.0, section 16.
 local PHOTOMETRIC_TAG, CMYK_PHOTOMETRIC = 262, 5
--- The bytes of a color profile in one segment of a JPEG: 65533 without the 14 that say what it is.
+-- A JPEG segment has at most 65533 bytes of data. The identifier of an ICC profile takes 14 of them.
 local MAX_ICC_SEGMENT_BYTES = 65519
--- What the steps of quality are for this encoder: the number that scales the usual tables (1 to 100).
+-- The number from 1 to 100 that scales the standard quantization tables.
 local JPEG_QUALITY_BY_PRESET = { closest = 97, smaller = 75, smallest = 50 } --: is(JPEG_QUALITY_BY_PRESET, Map(String, Number))
--- The same for the encoders of image.image_encoder, whose numbers go from 0 to 100, and 101 is exact. usual: without a step. is_moving: it can be an animation.
+-- Qualities of image.image_encoder are from 0 to 100, and 101 is lossless. default_quality: If no quality is requested.
 --: AdditionalFormat = { format_label = String, quality_by_preset = Map(String, Number), default_quality = Number, can_be_animated = Boolean, supports_alpha = Boolean, can_store_metadata = Boolean }
 local ADDITIONAL_FORMATS = {
 	webp = { format_label = "WebP", quality_by_preset = { closest = 95, smaller = 60, smallest = 40, exact = 101 }, default_quality = 80, can_be_animated = true, supports_alpha = true, can_store_metadata = true },
 	avif = { format_label = "AVIF", quality_by_preset = { closest = 85, smaller = 45, smallest = 30 }, default_quality = 60, can_be_animated = false, supports_alpha = true, can_store_metadata = true },
 	gif = { format_label = "GIF", quality_by_preset = {}, default_quality = 100, can_be_animated = true, supports_alpha = true, can_store_metadata = false },
 } --: is(ADDITIONAL_FORMATS, Map(String, AdditionalFormat))
--- How hard the encoders try, from 0 to 10: each one's own middle.
+-- From 0, the fastest, to 10, the smallest file.
 local ENCODING_EFFORT = 5
 
+-- get_jpeg_quality(): Returns the quality from 1 to 100 for a JPEG that is encoded again as a whole, or nil to use the quality of the
+-- original.
+-- image_encoder: Encodes the additional formats. nil if there are none.
 --: ImageCropperOptions = { memory = memories.Memory, metadata_reader = image_metadata.MetadataReader, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Number }, {}), get_jpeg_quality = Function({}, { Optional(Number) }), image_encoder = Optional(image_encoder.ImageEncoder) }
+-- quality_preset: "closest", "smaller", "smallest" or, only for WebP, "exact".
+-- max_file_bytes: If the file would be larger than this, use the highest quality with which it isn't. Fails if there is none. If set, the
+-- other fields don't choose the quality.
+-- format_quality: The number that encoders of the format usually take: 1 to 100 for JPEG, 0 to 100 for WebP and AVIF. Used instead of
+-- quality_preset if both are set. PNG ignores all of them. GIF only supports max_file_bytes.
 --: CropQuality = { quality_preset = Optional(String), max_file_bytes = Optional(Number), format_quality = Optional(Number) }
+-- source_image: The opened image of source_bytes. It has to stay open until the callback is called.
+-- crop_rectangle: In pixels of the image as displayed.
+-- part_dimensions: The size of the result, or nil to keep the size of the part. If the size changes, no blocks of a JPEG are copied, and
+-- the overlay is resized together with the image.
+-- output_format: "png", "jpeg" or one that list_additional_formats() returns. nil: A JPEG stays a JPEG, and any other image becomes a PNG.
+-- In a JPEG, transparent areas become white. WebP and GIF keep all frames of an animation, and other formats only the first one.
+-- quality: nil: Copy the blocks of a JPEG where possible, and use the default quality for other formats.
+-- should_remove_hidden_data: Leave out all metadata, and all pixels that aren't visible.
+-- render_overlay: Drawn over the image, or nil.
 --: CropRequest = { part_dimensions = Optional(resizing.WantedDimensions), source_image = image_reader.OpenImage, source_bytes = String, crop_rectangle = image_orientation.ImageRectangle, output_format = Optional(String), quality = Optional(CropQuality), should_remove_hidden_data = Boolean, render_overlay = Optional(image_reader.RenderOverlay) }
--- parsed_jpeg: nil if the file isn't a JPEG whose blocks can be copied, and if the part is resized.
--- resized_part: what is encoded, if it has other dimensions than in the picture. The request's crop_rectangle is all of it then.
+-- parsed_jpeg: nil if the file isn't a JPEG whose blocks can be copied, or if the part is resized.
+-- resized_part: Encoded instead of the source image if the size changes. The crop_rectangle of the request then covers all of it. Otherwise
+-- nil.
 --: CropJob = { crop_request = CropRequest, encoded_format = String, parsed_jpeg = Optional(jpeg_crop.ParsedJpeg), resized_part = Optional(resized_image.ResizedPart) }
+-- format: "png", "jpeg" or one of the additional formats. data_loss_message: What the new file lacks, for the user, or nil.
 --: CroppedImageFile = { bytes = String, format = String, data_loss_message = Optional(String) }
 --: CroppedImageCallback = Function({ Optional(CroppedImageFile), Optional(String) }, {})
+-- parse_croppable_jpeg(bytes): Returns nil if this isn't a JPEG whose blocks can be copied.
+-- get_lossless_crop_grid(source_image, parsed_jpeg): Returns where an area can start and end horizontally and vertically so that blocks are
+-- copied, and nothing outside of the area gets into the file. The edges of the image are always possible as well.
+-- list_additional_formats(): Returns which of "webp", "avif" and "gif" can be written now.
+-- crop_image(request, callback): Calls callback(file) or callback(nil, error_message). Doesn't block.
 --: ImageCropper = { parse_croppable_jpeg = Function({ String }, { Optional(jpeg_crop.ParsedJpeg) }), get_lossless_crop_grid = Function({ image_reader.OpenImage, jpeg_crop.ParsedJpeg }, { image_orientation.BlockGridAxis, image_orientation.BlockGridAxis }), is_jpeg = Function({ String }, { Boolean }), list_additional_formats = Function({}, { List(String) }), crop_image = Function({ CropRequest, CroppedImageCallback }, {}) }
 
--- How large the parts are that something has where one color is put over another. Neither color is premultiplied.
+-- blend_alpha(under_alpha, alpha): Returns the resulting alpha, and the weight of the upper color in the result. For colors that aren't
+-- premultiplied.
 local function blend_alpha(under_alpha, alpha)
 	--: is(under_alpha, Number); is(alpha, Number)
 	--: returns(Number, Number)
 	local blended_alpha = alpha + under_alpha * (1 - alpha)
 	return blended_alpha, blended_alpha > 0 and alpha / blended_alpha or 0
 end
--- Puts what is drawn over a color of the picture: its red, green, blue and alpha, each from 0 to `most`.
+-- blend_pixel(overlay_argb, r, g, b, image_alpha, max_channel_value): Returns the red, green, blue and alpha of the image with the overlay
+-- on top.
 --: BlendPixel = Function({ Number, Number, Number, Number, Number, Number }, { Number, Number, Number, Number })
 local function create_pixel_blender(color_conversion)
 	--: is(color_conversion, Optional(colors.ColorConversion))
 	--: returns(BlendPixel)
 	local converted_colors = {} --: is(converted_colors, Map(Number, List(Number)))
-	-- A color of the drawing, in those of the picture.
+	-- Converts a color of the overlay from sRGB to the color space of the image.
 	local function get_converted_color(r, g, b)
 		--: is(r, Number); is(g, Number); is(b, Number)
 		--: returns(List(Number))
@@ -88,7 +102,7 @@ local function create_pixel_blender(color_conversion)
 		end
 		return converted
 	end
-	-- now: premultiplied, and not transparent.
+	-- overlay_argb: Premultiplied, and not fully transparent. The other channels are from 0 to max_channel_value.
 	return function(overlay_argb, r, g, b, image_alpha, max_channel_value)
 		local alpha = floor(overlay_argb / 2 ^ 24)
 		local blended_alpha, overlay_weight = blend_alpha(image_alpha / max_channel_value, alpha / 255)
@@ -103,7 +117,7 @@ local function is_jpeg(bytes)
 	return bytes:sub(1, 3) == "\255\216\255"
 end
 
--- Whoever wanted the file can have closed the picture between two parts of it.
+-- The caller may close the image between two reads.
 local function read_part(job, read_options, callback)
 	--: is(job, CropJob); is(read_options, image_reader.ImageReadOptions); is(callback, image_reader.ImageReadCallback)
 	--: returns()
@@ -117,7 +131,7 @@ function M.create_image_cropper(options)
 	--: is(options, ImageCropperOptions)
 	--: returns(ImageCropper)
 	local jpeg_cropper, jpeg_reencoder, writer, create_row_encoder = jpeg_crop.create_jpeg_cropper(options.memory), jpeg_reencoding.create_jpeg_reencoder(options.memory), jpeg_writer.create_jpeg_writer(options.memory), create_png_row_encoder(options.memory)
-	-- Runs f a few ms at a time.
+	-- run_in_slices(run_task, callback): Runs run_task(pause) in slices, each of which ends at a call of pause().
 	local function run_in_slices(run_task, callback)
 		--: is(run_task, Function({ Function({}, {}) }, {})); is(callback, Function({ Optional(String) }, {}))
 		--: returns()
@@ -138,7 +152,7 @@ function M.create_image_cropper(options)
 		--: returns(image_orientation.BlockGridAxis, image_orientation.BlockGridAxis)
 		return image_orientation.get_displayed_block_grid(source_image.exif_orientation, parsed_jpeg.width, parsed_jpeg.height, parsed_jpeg.mcu_width, parsed_jpeg.mcu_height)
 	end
-	-- Calls each(image, pause) for the part, some rows at a time.
+	-- Reads the part in bands of rows, and calls handle_band(image, pause) for each.
 	local function read_bands(job, rectangle, has_16_bit_channels, handle_band, callback)
 		--: is(job, CropJob); is(rectangle, image_orientation.ImageRectangle); is(has_16_bit_channels, Boolean); is(handle_band, Function({ image_reader.Image, Function({}, {}) }, {})); is(callback, Function({ Optional(String) }, {}))
 		--: returns()
@@ -173,7 +187,7 @@ function M.create_image_cropper(options)
 		if not has_tag then photometric = nil end
 		return photometric == CMYK_PHOTOMETRIC
 	end
-	-- What says how the values of the pixels are meant.
+	-- Returns the PNG chunks that define the colors, messages about what is lost, and whether the PNG can be grayscale.
 	local function get_png_color_chunks(job)
 		--: is(job, CropJob)
 		--: returns(List(png_file.Chunk), List(String), Boolean)
@@ -187,11 +201,11 @@ function M.create_image_cropper(options)
 		local color_space = icc_profile_bytes and icc_profile.get_color_space(icc_profile_bytes) or ""
 		if icc_profile_bytes and (color_space == "RGB" or color_space == "GRAY") then chunks[1] = icc_profile.create_png_profile_chunk(icc_profile_bytes)
 		elseif cicp_color_codes then
-			-- 11.3.2.6: also that it isn't YCbCr, and uses the full range.
+			-- PNG 11.3.2.6. The last two bytes say that the colors are RGB, and use the full range.
 			local primaries, transfer_characteristics = cicp_color_codes:match("^(%d+) (%d+)$")
 			chunks[1] = { chunk_type = "cICP", data = string.char((tonumber(primaries) or 1) % 256, (tonumber(transfer_characteristics) or 13) % 256, 0, 1) }
 		end
-		-- A profile for gray is only valid for a picture that has nothing else, and one for colors only for those.
+		-- A grayscale profile is only valid for a grayscale PNG, and an RGB profile only for one with colors.
 		return chunks, data_loss_messages, color_space == "GRAY" or source_image.is_grayscale and color_space ~= "RGB"
 	end
 
@@ -212,7 +226,7 @@ function M.create_image_cropper(options)
 		local icc_profile_bytes = source_image.icc_profile_bytes
 		local color_conversion = render_overlay and icc_profile_bytes and colors.create_color_conversion(icc_profile_bytes, options.memory) or nil
 		if render_overlay then
-			-- What is drawn can have any color, and a profile for gray is only valid for a picture that has none.
+			-- The overlay can have colors, and a grayscale profile isn't valid for an image with colors.
 			if is_gray then
 				local remaining_chunks = {} --: is(remaining_chunks, List(png_file.Chunk))
 				for _, chunk in ipairs(chunks) do if chunk.chunk_type == "pHYs" then remaining_chunks[#remaining_chunks + 1] = chunk end end
@@ -276,7 +290,7 @@ function M.create_image_cropper(options)
 			end)
 		end
 		if not source_image.has_alpha then return encode_rows(false) end
-		-- Many files can have transparent pixels, but don't.
+		-- Many files support transparent pixels, but don't contain any.
 		local is_opaque = true
 		read_bands(job, rectangle, has_16_bit_channels, function(image, pause)
 			local rgba16_pixels, px, max_channel_value = image.rgba16_pixels, image.px, has_16_bit_channels and 65535 or 255
@@ -292,7 +306,7 @@ function M.create_image_cropper(options)
 		end)
 	end
 
-	-- number: all of it is encoded with this quality; nil: as the file is, and blocks are copied where they can be.
+	-- jpeg_quality: Encode everything with this quality. nil: Copy blocks where possible, and use the quality of the original for the rest.
 	local function create_jpeg(job, source_metadata, callback, jpeg_quality)
 		--: is(job, CropJob); is(source_metadata, Optional(image_metadata.ImageMetadata)); is(callback, CroppedImageCallback); is(jpeg_quality, Optional(Number))
 		--: returns()
@@ -305,9 +319,9 @@ function M.create_image_cropper(options)
 		local stored_rectangle, component_count = image_orientation.stored_from_displayed_rectangle(exif_orientation, stored_width, stored_height, crop_request.crop_rectangle), jpeg_header and #jpeg_header.components or source_image.is_grayscale and 1 or 3
 		local icc_profile_bytes, data_loss_messages, metadata_segments = source_image.icc_profile_bytes, {}, "" --: is(data_loss_messages, List(String))
 		local color_space = icc_profile_bytes and icc_profile.get_color_space(icc_profile_bytes) or ""
-		-- What is drawn can have any color, and only one or three components can.
+		-- The overlay can have colors, so a grayscale image becomes a JPEG with colors.
 		local must_add_colors = render_overlay ~= nil and component_count == 1
-		-- Only a file that isn't a JPEG can have transparent pixels.
+		-- A JPEG has no transparent pixels.
 		local has_alpha, has_transparent_pixel = source_image.has_alpha and not jpeg_header, false
 		if render_overlay then data_loss_messages[1] = get_overlay_color_warning(source_image) end
 		if not jpeg_header then
@@ -322,7 +336,8 @@ function M.create_image_cropper(options)
 		elseif exif_orientation ~= 1 then metadata_segments = cropping.jpeg_segments_from_parts({ cropping.create_orientation_part(exif_orientation) }) end
 		local blend_pixel = create_pixel_blender(render_overlay and icc_profile_bytes and color_space ~= "GRAY" and colors.create_color_conversion(icc_profile_bytes, options.memory) or nil)
 
-		-- Encodes the blocks for which is_wanted(x, y, drawn) says so, by rows: x, y: which blocks, counted from the beginning of the area. drawn: whether something is drawn there. each(x, y): they are in `out` from to() on now
+		-- Encodes the MCUs for which should_encode_mcu returns true, row by row. MCUs are counted from the top left of the area. Calls
+		-- handle_mcu after each one.
 		local function encode_mcus(jpeg_form, should_encode_mcu, get_destination, get_destination_offset, handle_mcu, encoded_callback)
 			--: is(jpeg_form, jpeg_reencoding.JpegForm); is(should_encode_mcu, Function({ Number, Number, Boolean }, { Boolean })); is(get_destination, Function({}, { memories.Int16s })); is(get_destination_offset, Function({}, { Number })); is(handle_mcu, Function({ Number, Number }, {})); is(encoded_callback, Function({ Optional(String) }, {}))
 			--: returns()
@@ -369,7 +384,7 @@ function M.create_image_cropper(options)
 							if has_alpha then
 								local alpha = rgba16_pixels and rgba16_pixels:get(offset * 4 + 3) or floor(argb / 2 ^ 24)
 								if alpha < max_channel_value then
-									-- Over white, with the values as they are stored, as other programs do.
+									-- Blend with white in the stored colors, as other programs do.
 									local opacity = alpha / max_channel_value
 									r, g, b, has_transparent_pixel = max_channel_value + (r - max_channel_value) * opacity, max_channel_value + (g - max_channel_value) * opacity, max_channel_value + (b - max_channel_value) * opacity, true
 								end
@@ -424,7 +439,7 @@ function M.create_image_cropper(options)
 				local density_segment, color_segments = "", ""
 				if jpeg_header then density_segment, color_segments = writer.copy_density_and_color_segments(jpeg_header, { includes_adobe_segment = jpeg_form.can_keep_adobe_segment, includes_icc_profile = should_keep_profile })
 				elseif icc_profile_bytes and should_keep_profile then
-					-- ICC.1:2010, B.4: in pieces that fit a segment, each with its number and how many there are.
+					-- ICC.1:2010, B.4: Split into segments, each with its number and the total count.
 					local segment_count = ceil(#icc_profile_bytes / MAX_ICC_SEGMENT_BYTES)
 					if segment_count > 255 then data_loss_messages[#data_loss_messages + 1] = "The color profile is removed: it's too large for JPEG." else
 						for i = 1, segment_count do
@@ -446,7 +461,7 @@ function M.create_image_cropper(options)
 		local should_clear_hidden_pixels = hidden_pixel_count > 0 and crop_request.should_remove_hidden_data
 		if (render_overlay or should_clear_hidden_pixels) and (must_add_colors or component_count ~= 1 and component_count ~= 3) then return reencode_completely() end
 
-		-- The rest of the blocks is copied.
+		-- Copies all MCUs that aren't encoded again.
 		local function copy_with_replaced_mcus(jpeg_form, should_encode_mcu)
 			--: is(jpeg_form, Optional(jpeg_reencoding.JpegForm)); is(should_encode_mcu, Function({ Number, Number, Boolean }, { Boolean }))
 			--: returns()
@@ -460,7 +475,7 @@ function M.create_image_cropper(options)
 				run_in_slices(function(pause)
 					bytes = jpeg_cropper.crop_jpeg(parsed_jpeg, stored_rectangle, metadata_segments, pause, { mcu_indices = mcu_indices, mcu_values = mcu_values, values_per_mcu = values_per_mcu })
 				end, function(copy_error)
-					-- FFmpeg shows what it can of a damaged file.
+					-- The blocks of a damaged file can't be copied, but FFmpeg decodes as much of it as possible.
 					if copy_error then return reencode_completely() end
 					if hidden_pixel_count > 0 and not crop_request.should_remove_hidden_data then data_loss_messages[#data_loss_messages + 1] = ("Up to %d px outside the crop remain in the file."):format(hidden_pixel_count) end
 					report_jpeg(bytes)
@@ -478,11 +493,11 @@ function M.create_image_cropper(options)
 		end
 		if not render_overlay and not should_clear_hidden_pixels then return copy_with_replaced_mcus(nil, function() return false end) end
 		local last_mcu_column, last_mcu_row = ceil(stored_rectangle.width / parsed_jpeg.mcu_width) - 1, ceil(stored_rectangle.height / parsed_jpeg.mcu_height) - 1
-		-- Blocks that also have hidden pixels are made of what is seen of them.
+		-- Encode blocks that also contain pixels outside of the area from the visible pixels only.
 		copy_with_replaced_mcus(jpeg_reencoder.create_jpeg_form(parsed_jpeg, { is_gray = source_image.is_grayscale, has_added_colors = false, quality = nil }), function(x, y, has_overlay) return has_overlay or should_clear_hidden_pixels and (x == last_mcu_column or y == last_mcu_row) end)
 	end
 
-	-- In another format, with the encoders of o.write. number: its quality; nil: the usual one.
+	-- encoder_quality: nil: The default quality of the format.
 	local function create_additional_format(job, source_metadata, callback, encoder_quality)
 		--: is(job, CropJob); is(source_metadata, Optional(image_metadata.ImageMetadata)); is(callback, CroppedImageCallback); is(encoder_quality, Optional(Number))
 		--: returns()
@@ -501,7 +516,7 @@ function M.create_image_cropper(options)
 			data_loss_messages[#data_loss_messages + 1] = "Colors can look different: " .. additional_format.format_label .. " can't store the color profile."
 			icc_profile_bytes = nil
 		elseif icc_profile_bytes and icc_profile.get_color_space(icc_profile_bytes) == "GRAY" then
-			-- The pixels are written with three colors.
+			-- The pixels are written as RGB.
 			data_loss_messages[#data_loss_messages + 1] = "The grayscale color profile is removed."
 			icc_profile_bytes = nil
 		end
@@ -574,8 +589,9 @@ function M.create_image_cropper(options)
 		encode_frame(0)
 	end
 
-	-- The closest one that isn't larger than this: as it would be anyway if that fits, and otherwise by halving the range of qualities, which takes 7 more.
-	-- encode(number, told): makes it with this quality, from low to high; nil: as it would be anyway.
+	-- Finds the highest quality with which the file isn't larger than max_file_bytes. Tries the default first, and then does a binary
+	-- search, which takes 7 more attempts.
+	--   encode_with_quality(quality, callback): Higher numbers are better. nil: The default.
 	local function fit_file_size(encode_with_quality, min_quality, max_quality, format_label, max_file_bytes, callback)
 		--: is(encode_with_quality, Function({ Optional(Number), CroppedImageCallback }, {})); is(min_quality, Number); is(max_quality, Number); is(format_label, String); is(max_file_bytes, Number); is(callback, CroppedImageCallback)
 		--: returns()
@@ -602,7 +618,8 @@ function M.create_image_cropper(options)
 		end)
 	end
 
-	-- The same with another picture, if it's to have other dimensions; or nil and why it can't have them.
+	-- Returns the job with the resized image if its size changes, and the callback to use. Returns nil, the callback and an error message
+	-- if this isn't possible.
 	local function create_resized_job(job, callback)
 		--: is(job, CropJob); is(callback, CroppedImageCallback)
 		--: returns(Optional(CropJob), CroppedImageCallback, Optional(String))
@@ -614,14 +631,11 @@ function M.create_image_cropper(options)
 		if not resizing.changes_dimensions(resize_plan, rectangle.width, rectangle.height) then return job, callback, nil end
 		local resizing_dependencies = { pixel_memory = options.memory, run_in_slices = run_in_slices } --: is(resizing_dependencies, resized_image.ResizingDependencies)
 		local render_resized_overlay = nil --: is(render_resized_overlay, Optional(image_reader.RenderOverlay))
-		if render_overlay then
-			local resized_overlay = resized_image.resize_overlay(resizing_dependencies, render_overlay, rectangle, resize_plan)
-			render_resized_overlay = function(area) return resized_overlay(area) end
-		end
+		if render_overlay then render_resized_overlay = resized_image.resize_overlay(resizing_dependencies, render_overlay, rectangle, resize_plan) end
 		local resized_request = { part_dimensions = nil, source_image = source_image, source_bytes = crop_request.source_bytes, crop_rectangle = { x = 0, y = 0, width = resize_plan.result_width, height = resize_plan.result_height }, output_format = job.encoded_format,
 			quality = crop_request.quality, should_remove_hidden_data = crop_request.should_remove_hidden_data, render_overlay = render_resized_overlay } --: is(resized_request, CropRequest)
 		local resized_job = { crop_request = resized_request, encoded_format = job.encoded_format, parsed_jpeg = nil, resized_part = resized_image.create_resized_image(resizing_dependencies, source_image, rectangle, resize_plan) } --: is(resized_job, CropJob)
-		-- The JPEG that it becomes doesn't know what the original was.
+		-- Add the message here, because encoding only gets the resized pixels.
 		if job.encoded_format ~= "jpeg" or not is_cmyk(job) then return resized_job, callback, nil end
 		return resized_job, function(cropped_file, crop_error)
 			if cropped_file then cropped_file.data_loss_message = "CMYK colors are converted to RGB." .. (cropped_file.data_loss_message and "\n" .. cropped_file.data_loss_message or "") end

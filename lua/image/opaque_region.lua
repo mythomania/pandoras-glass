@@ -3,7 +3,7 @@
 local memories = require("bind.memory")
 local find_opaque_rectangles = require("draw.opaque_region")
 local large_image = require("image.large_image")
-local pictures = require("image.image_reader")
+local image_reader = require("image.image_reader")
 local popups = require("window.popup")
 
 local M = {}
@@ -24,19 +24,19 @@ local MAX_RECTANGLES = 1000
 local OpaqueRegion = {}
 OpaqueRegion.__index = OpaqueRegion
 
--- create_opaque_region(picture, callback): Reads all frames, then calls callback(). callback() isn't called after cancel().
-function M.create_opaque_region(picture, callback)
-	--: is(picture, large_image.ImageSource); is(callback, Function({}, {}))
+-- create_opaque_region(image_source, callback): Reads all frames, then calls callback(). callback() isn't called after cancel().
+function M.create_opaque_region(image_source, callback)
+	--: is(image_source, large_image.ImageSource); is(callback, Function({}, {}))
 	--: returns(OpaqueRegion)
 	-- opaque_cells: The indexes of the cells, counted row by row, that are opaque in any frame.
-	local self = setmetatable({ column_count = 0, row_count = 0, width = picture.width, height = picture.height, opaque_cells = {}, is_loaded = false, has_opaque_cells = false, request = nil, is_canceled = false }, OpaqueRegion)
+	local self = setmetatable({ column_count = 0, row_count = 0, width = image_source.width, height = image_source.height, opaque_cells = {}, is_loaded = false, has_opaque_cells = false, request = nil, is_canceled = false }, OpaqueRegion)
 	--: is(self.opaque_cells, Set(Number))
 	--: is(self.request, Optional(large_image.CancelableRequest))
-	local step = max(1, max(picture.width, picture.height) / MAX_READ_SIDE_PX)
-	local size = { width = max(1, floor(picture.width / step + 0.5)), height = max(1, floor(picture.height / step + 0.5)) } --: is(size, pictures.ImageSize)
+	local step = max(1, max(image_source.width, image_source.height) / MAX_READ_SIDE_PX)
+	local size = { width = max(1, floor(image_source.width / step + 0.5)), height = max(1, floor(image_source.height / step + 0.5)) } --: is(size, image_reader.ImageSize)
 	self.column_count, self.row_count = ceil(size.width / CELL_SIDE_PX), ceil(size.height / CELL_SIDE_PX)
 	local function add_opaque_cells(image)
-		--: is(image, pictures.Image)
+		--: is(image, image_reader.Image)
 		--: returns()
 		local px, opaque_cells, column_count = image.px, self.opaque_cells, self.column_count
 		for y = 0, min(image.h, size.height) - 1 do
@@ -52,13 +52,13 @@ function M.create_opaque_region(picture, callback)
 	local function read_frame(frame_number)
 		--: is(frame_number, Number)
 		--: returns()
-		local read_options = { output_size = size, frame_number = frame_number, should_average_pixels = true } --: is(read_options, pictures.ImageReadOptions)
-		self.request = picture:read(read_options, function(image)
+		local read_options = { output_size = size, frame_number = frame_number, should_average_pixels = true } --: is(read_options, image_reader.ImageReadOptions)
+		self.request = image_source:read(read_options, function(image)
 			self.request = nil
 			if self.is_canceled then return end
 			if image then
 				add_opaque_cells(image)
-				if frame_number + 1 < picture.frame_count then return read_frame(frame_number + 1) end
+				if frame_number + 1 < image_source.frame_count then return read_frame(frame_number + 1) end
 			end
 			self.is_loaded = image ~= nil
 			callback()

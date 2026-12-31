@@ -3344,7 +3344,7 @@ lua/image/tiled_image.lua TiledImageView: release
 lua/image/mipmap_tiles.lua MipmapTile: column row frame_number
 lua/image/mipmap_tiles.lua Box: x y w h
 lua/image/mipmap_tiles.lua TilePlacement: x y w h
-lua/image/mipmap_tiles.lua -: tile far
+lua/image/mipmap_tiles.lua -: tile
 lua/image/thumbnails.lua ThumbnailCacheOptions: files memory event_loop now_unix_seconds get_storage_properties root name log permanent_drives
 lua/image/thumbnails.lua OwnThumbnail: byte_count
 lua/image/tiles.lua TiledImageInfo: width height frame_count has_alpha media_type finest_mipmap_level shows_preview display_warning

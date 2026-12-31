@@ -44,20 +44,20 @@ local function uint32_bytes_from_number(n)
 	return string.char(n % 256, math.floor(n / 256) % 256, math.floor(n / 65536) % 256, math.floor(n / 2 ^ 24) % 256)
 end
 
-function M.create_image_encoder(o)
-	--: is(o, ImageEncoderOptions)
+function M.create_image_encoder(options)
+	--: is(options, ImageEncoderOptions)
 	--: returns(ImageEncoder)
 	local function begin_encoding(encoding_request)
 		--: is(encoding_request, ImageEncodingRequest)
 		--: returns(Optional(ImageEncoding), Optional(String))
-		local library_argument, unavailability_reason = o.find_library()
+		local library_argument, unavailability_reason = options.find_library()
 		if not library_argument then return nil, unavailability_reason end
 		if not FORMATS[encoding_request.format] then return nil, "this format can't be written" end
 		local w, h = encoding_request.width, encoding_request.height
 		if w < 1 or h < 1 or w > MAX_SIDE_PX or h > MAX_SIDE_PX or w % 1 > 0 or h % 1 > 0 then return nil, "an image of this size can't be written" end
 		local icc, exif, xmp = encoding_request.icc_profile or "", encoding_request.exif_bytes or "", encoding_request.xmp_packet or ""
 		-- The input of the process: These three, then for each frame its duration (ms, 32 bits, little-endian) and its pixels.
-		local file, error_message = o.files.in_memory("picture to write", icc .. exif .. xmp)
+		local file, error_message = options.files.in_memory("picture to write", icc .. exif .. xmp)
 		if not file then return nil, error_message end
 		local frame_count, is_over, process = 0, false, nil --: is(process, Optional(sandboxed_process.SandboxedProcess))
 		local function discard()
@@ -72,7 +72,7 @@ function M.create_image_encoder(o)
 			--: returns(Optional(Boolean), Optional(String))
 			if is_over or process then return nil, "it's over" end
 			if pixels:size() ~= w * h * 4 or frame_count >= MAX_FRAMES then return nil, "an image of another size, or too many" end
-			local ok, write_error = file:write(o.memory.view(uint32_bytes_from_number(math.max(0, math.min(2 ^ 31 - 1, math.floor(duration_ms + 0.5))))))
+			local ok, write_error = file:write(options.memory.view(uint32_bytes_from_number(math.max(0, math.min(2 ^ 31 - 1, math.floor(duration_ms + 0.5))))))
 			local offset = 0
 			while ok and offset < pixels:size() do
 				local byte_count = math.min(WRITE_BLOCK_BYTES, pixels:size() - offset)
@@ -103,20 +103,20 @@ function M.create_image_encoder(o)
 				return operation
 			end
 			-- The encoded file is rarely larger than the pixels, but lossless files can be if the image is noise.
-			local process_options = { module_folder_path = o.root .. "/lua/", module_name = "image/sandboxed_image_encoder", libraries = { library_argument }, input_file = file, readable_file_paths = {},
+			local process_options = { module_folder_path = options.root .. "/lua/", module_name = "image/sandboxed_image_encoder", libraries = { library_argument }, input_file = file, readable_file_paths = {},
 				limits = { max_memory_bytes = MAX_MEMORY_BYTES, max_shared_memory_bytes = math.min(2 ^ 31, w * h * 4 * frame_count * 2 + 2 ^ 20) }, max_start_cpu_ms = MAX_START_CPU_MS } --: is(process_options, sandboxed_process.SandboxedProcessOptions)
-			local new, trouble = o.start_process(process_options)
-			if not new then
-				fail(trouble)
+			local new_process, start_error = options.start_process(process_options)
+			if not new_process then
+				fail(start_error)
 				return operation
 			end
-			process = new
-			new:send_request({ w, h, encoding_request.quality, encoding_request.effort, encoding_request.loop_count, frame_count, #icc, #exif }, encoding_request.format .. " " .. #xmp, MAX_CPU_MS, function(answer, later)
+			process = new_process
+			new_process:send_request({ w, h, encoding_request.quality, encoding_request.effort, encoding_request.loop_count, frame_count, #icc, #exif }, encoding_request.format .. " " .. #xmp, MAX_CPU_MS, function(answer, later)
 				if is_over then return end
 				local size = answer and answer.numbers[1] or 0
 				if not answer or size < 1 or size > 2 ^ 31 then return fail(later or "the image can't be written") end
-				local into = o.memory.Bytes(size)
-				if not new:read_from_shared_memory(0, into) then return fail("the image can't be written") end
+				local into = options.memory.Bytes(size)
+				if not new_process:read_from_shared_memory(0, into) then return fail("the image can't be written") end
 				local bytes = into:text(0, size)
 				discard()
 				callback(bytes)
@@ -126,11 +126,11 @@ function M.create_image_encoder(o)
 		local job = { add_frame = add_frame, finish = finish, discard = discard } --: is(job, ImageEncoding)
 		return job
 	end
-	local out = { can_write_format = function(format) return FORMATS[format] == true and o.find_library() ~= nil end, find_unavailability_reason = function()
-		local _, error_message = o.find_library()
+	local image_encoder = { can_write_format = function(format) return FORMATS[format] == true and options.find_library() ~= nil end, find_unavailability_reason = function()
+		local _, error_message = options.find_library()
 		return error_message
-	end, begin_encoding = begin_encoding } --: is(out, ImageEncoder)
-	return out
+	end, begin_encoding = begin_encoding } --: is(image_encoder, ImageEncoder)
+	return image_encoder
 end
 
 return M

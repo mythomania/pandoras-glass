@@ -61,12 +61,8 @@ function M.parse_tiff(s, is_tiff_file)
 			local child_name = CHILD_DIRECTORY_NAMES[tag.tag_number]
 			if child_name and (tag.field_type == 4 or tag.field_type == 13) then
 				for i = 0, math.min(tag.value_count, MAX_DIRECTORIES) - 1 do
-					local why = nil --: is(why, Optional(String))
 					local worked, error_message = pcall(function() read_directory(read_unsigned_integer(s, tag.value_position + i * 4, 4, is_little_endian) + 1, child_name, tag) end)
-					if not worked then
-						why = error_message
-						tiff.structure_errors[#tiff.structure_errors + 1] = child_name .. ": " .. error_message
-					end
+					if not worked then tiff.structure_errors[#tiff.structure_errors + 1] = child_name .. ": " .. error_message end
 				end
 			end
 		end

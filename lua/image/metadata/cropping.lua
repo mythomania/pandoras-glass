@@ -22,7 +22,7 @@ local M = {}
 -- ImageMagick also writes EXIF values as separate texts.
 local STALE_TEXT_NAMES = { "^exif:Orientation$", "^exif:Pixel[XY]Dimension$", "^exif:Image[WL]%a+$", "^exif:SubjectArea$", "^date:", "^png:", "^tiff:Orientation$" }
 local PICTURE_TEXT_NAMES = { "^exif:Thumbnail", "^exif:MakerNote$", "^Thumb::" }
--- Smaller unknown parts are dropped without a message, because they're too small for a recognizable picture.
+-- Smaller unknown parts are dropped without a message, because they're too small for a recognizable image.
 local MAX_UNREPORTED_BYTES = 1000
 -- The limit for the content of a JPEG segment after its identifier (T.81, B.1.1.4).
 local MAX_SEGMENT_DATA_BYTES = 65535 - 2 - 40
@@ -56,7 +56,7 @@ local function create_text_chunk(name, text)
 	return { chunk_type = "tEXt", data = png_keyword_from_name(name) .. "\0" .. text }
 end
 
--- Removes pictures in Base64, which are inputs of some ComfyUI nodes. JSON stays valid.
+-- Removes images in Base64, which are inputs of some ComfyUI nodes. JSON stays valid.
 local function remove_encoded_pictures(name, text)
 	--: is(name, String); is(text, String)
 	--: returns(String)
@@ -74,7 +74,7 @@ function M.create_orientation_part(orientation)
 end
 
 -- filter_for_cropped_image(metadata, w, h, orientation): Returns the parts to copy, and a message for the user about what was left out
--- because it may contain a picture or is damaged, or nil.
+-- because it may contain an image or is damaged, or nil.
 --   w, h: The size of the cropped image as it's stored.
 --   orientation: The EXIF orientation of the cropped image if it's a JPEG. nil for other formats, whose pixels are stored upright.
 function M.filter_for_cropped_image(metadata, w, h, orientation)

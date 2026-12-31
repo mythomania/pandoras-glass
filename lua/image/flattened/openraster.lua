@@ -13,7 +13,7 @@ local M = {}
 local function list_layers(stack, list_limit)
 	--: is(stack, Element); is(list_limit, krita.LayerListLimit)
 	--: returns(List(Entry))
-	local out = {} --: is(out, List(Entry))
+	local layer_entries = {} --: is(layer_entries, List(Entry))
 	for _, element in ipairs(xml.children(stack, nil, nil)) do
 		if element.name ~= "layer" and element.name ~= "stack" then continue end
 		if list_limit.remaining_layer_count <= 0 then
@@ -26,14 +26,14 @@ local function list_layers(stack, list_limit)
 		local properties = krita.describe_layer("", attributes.visibility ~= "hidden", tonumber(attributes.opacity or "") or 1, attributes["composite-op"] or "svg:src-over"):sub(#" · " + 1)
 		if name == "" then name = "(unnamed)" end
 		if element.name == "layer" then
-			out[#out + 1] = metadata_entries.create_text_entry(name, layer_type .. " · " .. properties)
+			layer_entries[#layer_entries + 1] = metadata_entries.create_text_entry(name, layer_type .. " · " .. properties)
 		else
 			local child_entries = list_layers(element, list_limit)
 			table.insert(child_entries, 1, metadata_entries.create_text_entry(layer_type, properties))
-			out[#out + 1] = metadata_entries.create_group_entry(name, child_entries)
+			layer_entries[#layer_entries + 1] = metadata_entries.create_group_entry(name, child_entries)
 		end
 	end
-	return out
+	return layer_entries
 end
 
 -- read_facts(texts_by_path): Returns the facts. texts_by_path: The contents of the entries that exist.

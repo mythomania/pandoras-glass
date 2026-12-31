@@ -17,8 +17,7 @@ local max, min = math.max, math.min
 -- For the tiles of all images together.
 local MAX_CACHED_TILE_BYTES = 2 ^ 28
 -- Browsers show animation frames with a duration of up to 10 ms for 100 ms, and many files rely on that. See image/FrameTimeout.h in
--- Firefox and
--- platform/graphics/deferred_image_decoder.cc in Chromium.
+-- Firefox and platform/graphics/deferred_image_decoder.cc in Chromium.
 local MIN_FRAME_DURATION_MS, REPLACED_FRAME_DURATION_MS = 10, 100
 -- How far ahead (ms) the next frames are fetched, and how many bytes of them at most. At least one frame is fetched.
 local PREFETCH_MS, MAX_PREFETCHED_BYTES = 300, 2 ^ 25
@@ -227,7 +226,7 @@ function LargeImageView:release()
 			table.remove(shared_tiles.viewing_images, i)
 			if #shared_tiles.viewing_images == 0 then
 				shared_tiles.shared_tiled_image.release()
-				-- It has the picture, so nothing else would ever let go of both.
+				-- The value refers to its own key, so the garbage collector would never free the two.
 				shared_tiles_by_source[self.whole] = nil
 			end
 		end

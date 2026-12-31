@@ -76,16 +76,16 @@ function M.list_visible_tiles(width, height, mipmap_level, visible_box, frame_nu
 	--: is(frame_number, Number)
 	--: returns(List(MipmapTile))
 	local source_side, tiles_with_distance = TILE_SIDE * 2 ^ mipmap_level, {}
-	--: is(tiles_with_distance, List({ tile = MipmapTile, far = Number }))
+	--: is(tiles_with_distance, List({ tile = MipmapTile, squared_distance = Number }))
 	local left, top, right, bottom = max(0, visible_box.x), max(0, visible_box.y), min(width, visible_box.x + visible_box.w), min(height, visible_box.y + visible_box.h)
 	if right <= left or bottom <= top then return {} end
 	local middle_column, middle_row = (left + right) / 2 / source_side - 0.5, (top + bottom) / 2 / source_side - 0.5
 	for row = floor(top / source_side), ceil(bottom / source_side) - 1 do
 		for column = floor(left / source_side), ceil(right / source_side) - 1 do
-			tiles_with_distance[#tiles_with_distance + 1] = { tile = { mipmap_level = mipmap_level, column = column, row = row, frame_number = frame_number }, far = (column - middle_column) ^ 2 + (row - middle_row) ^ 2 + (row * 4096 + column) * 1e-9 }
+			tiles_with_distance[#tiles_with_distance + 1] = { tile = { mipmap_level = mipmap_level, column = column, row = row, frame_number = frame_number }, squared_distance = (column - middle_column) ^ 2 + (row - middle_row) ^ 2 + (row * 4096 + column) * 1e-9 }
 		end
 	end
-	table.sort(tiles_with_distance, function(a, b) return a.far < b.far end)
+	table.sort(tiles_with_distance, function(a, b) return a.squared_distance < b.squared_distance end)
 	local tiles = {}
 	--: is(tiles, List(MipmapTile))
 	for i, tile_with_distance in ipairs(tiles_with_distance) do tiles[i] = tile_with_distance.tile end

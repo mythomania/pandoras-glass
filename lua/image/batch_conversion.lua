@@ -47,13 +47,13 @@ local M = {}
 --: ConversionJob = { image = ImageToConvert, attempt_count = Number }
 --: BusyConverter = { converter = ImageConverter, current_job = Optional(ConversionJob), reserved_pixels = Number, partial_file_name = String }
 
-function M.create_batch_converter(o)
-	--: is(o, BatchConverterOptions)
+function M.create_batch_converter(options)
+	--: is(options, BatchConverterOptions)
 	--: returns(BatchConverter)
 	local function find_images(selection, callbacks)
 		--: is(selection, ImageSelection); is(callbacks, ImageSearchCallbacks)
 		--: returns(Function({}, {}))
-		local converter, error_message = o.create_converter()
+		local converter, error_message = options.create_converter()
 		if not converter then
 			callbacks.on_search_ended(error_message or "")
 			return function() end
@@ -81,8 +81,8 @@ function M.create_batch_converter(o)
 		--: returns(Function({}, {}))
 		local next_image_index, jobs_to_retry, converters, held_pixels, part_count = 1, {}, {}, 0, 0 --: is(jobs_to_retry, List(ConversionJob)); is(converters, List(BusyConverter))
 		local folder_errors, is_stopped, is_finished = {}, false, false --: is(folder_errors, Map(String, String))
-		local max_converters, max_pixels = o.get_capacity()
-		local random_suffix = hash.hex_from_bytes(o.random_bytes(8))
+		local max_converters, max_pixels = options.get_capacity()
+		local random_suffix = hash.hex_from_bytes(options.random_bytes(8))
 		local start_next_jobs
 		local function fail(image, error_message)
 			--: is(image, ImageToConvert); is(error_message, String)
@@ -133,7 +133,7 @@ function M.create_batch_converter(o)
 		end
 		local function start_converter()
 			--: returns(Optional(BusyConverter), Optional(String))
-			local converter, error_message = o.create_converter()
+			local converter, error_message = options.create_converter()
 			if not converter then return nil, error_message end
 			local busy_converter = { converter = converter, current_job = nil, reserved_pixels = 0, partial_file_name = "" } --: is(busy_converter, BusyConverter)
 			converter.on_converter_exit = function(exit_error_message)
@@ -142,7 +142,7 @@ function M.create_batch_converter(o)
 				converter.close()
 				if job then
 					-- The converter may have been writing. No other program has a file with this name.
-					o.file_system.remove(job.image.copy_folder .. "/" .. busy_converter.partial_file_name)
+					options.file_system.remove(job.image.copy_folder .. "/" .. busy_converter.partial_file_name)
 					job.attempt_count = job.attempt_count + 1
 					if not is_stopped then
 						-- Try once more, because the converter may have been killed from outside, for example to free memory.
@@ -177,7 +177,7 @@ function M.create_batch_converter(o)
 					start_job(idle_converter, job)
 				elseif count > 0 then
 					-- The converters that are running continue.
-					o.log("cannot start another converter: " .. (start_error or ""))
+					options.log("cannot start another converter: " .. (start_error or ""))
 					break
 				else
 					if jobs_to_retry[1] then table.remove(jobs_to_retry, 1) else next_image_index = next_image_index + 1 end

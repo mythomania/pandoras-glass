@@ -1,44 +1,8 @@
--- Pictures from files: JPEG, PNG, WebP, AVIF, GIF, TIFF, BMP and what else FFmpeg reads. It does so in locked processes
--- (sandboxed_process.process, image.sandboxed_image_decoder), and if one of those dies or takes too long, that's an error here. docs/media.md has the reasons.
+-- Reads images from files: JPEG, PNG, WebP, AVIF, GIF, TIFF, BMP and whatever else FFmpeg supports. Decodes them in sandboxed processes
+-- (image.sandboxed_image_decoder). If one of these dies or takes too long, reading fails. docs/media.md explains the design.
 --
---   pictures(opts) -> { open, read }; opts: { files, memory, socket, root, start, now_ms, libraries }: as video.video has them. The small FFmpeg reads
---     all pictures. The full one is only for the first picture of a film, which can be had here, too. drawings: what draws files without pixels, or nil: a Drawings, whose module of a locked process
---     answers the same questions as image.sandboxed_image_decoder. containers: what takes the image out of a file that holds one in another format, or nil: a image.flattened_reading
---   open(from, done): from: { path } or { bytes }. done(picture, why) gets the Picture, or nil and why. Whoever has one closes it: it
---     has an open file, and it can have a process that keeps the picture decoded
---     open(from, done, known): with what is known of it from an earlier time, a Known, done has it at once, and it's only decoded when something is read. If it turns out to be another one,
---     reading fails. format, lengths, profile and problem are there after the first time that something was read
---   read(from, options, done): opens it, reads it once and closes it. For many pictures at once, such as a list. options: as Picture:read's
---
--- Nothing here waits. `done` is called while the program waits for something else; and what asks gives back a request,
--- whose cancel() makes that nobody hears of it any more. At most four processes work at a time, and the others wait their turn, in the
--- order in which they were asked for.
---
---   Picture:
---     width, height: as it's meant to be seen, which can be turned from how it's stored
---     format: as FFmpeg calls it, such as "mjpeg", "png" and "av1"
---     count: how many pictures it has, one after the other; lengths: how long each is seen (seconds), or nil if there's only one
---     finest: 0, or below that if it has no pixels: it can be read 2^-finest times as large as it is, and is as sharp then. image.mipmap_tiles
---     enlarged: how many times as large as its file says width and height are, 1 unless `from` had `enlarged` and it has no pixels. `finest` is 0 then
---     has_alpha: whether it can have transparent pixels
---     profile: the ICC profile, a String, or nil
---     bits: per color, as it's stored, 32 for numbers with a point; is_gray: it has no other colors
---     numbers: its colors by the numbers of ITU-T H.273, "primaries curve", if they aren't sRGB and no profile says what they are; or nil
---     problem: that a part of it may be broken, of the first one if there are several, or why its colors aren't exact, or what of the file isn't shown; or nil
---     shows_preview: it's only a small preview of the image, as its file holds no other; `problem` says so
---     is_packed: it's the image inside a file of another format (opts.containers), so the file itself isn't one that the reader of `format` takes
---     read(options, done): done(image, why). options, all optional:
---       number: which of its pictures, from 0
---       part: { x, y, width, height }: only this part of it
---       size: { width, height } of the image; or fit: { width, height }: as large as it fits in there, but not larger than the part is, if it has pixels
---       is_mean: true: where it gets smaller, each pixel is the mean of those that it covers, and nothing beside the part is needed for it
---       is_stored: true for the colors as they are in the file, whatever they mean, and not multiplied by the alpha: for a program that
---         changes the picture. An image like that isn't one to draw
---       is_deep: true: as is_stored, but with 16 bits per color, in `deep` of the image: red, green, blue and alpha of each pixel. Its `px` is empty. The size can't be a different one
---     close(): what was asked for and isn't there yet never comes
---   Image: { px, w, h }, as draw.list's image takes them; and { number, length, lengths }; and { width, height }: the picture's; and of: a Known, for the next time that it's opened
---
--- An image has the colors of sRGB with 8 bits. More bits in the file are rounded, unless `is_deep` is asked for.
+-- Nothing here blocks. Callbacks are called from the event loop, never before the function that starts the work has returned.
+-- At most four images are decoded at the same time. The others wait in the order in which they were requested.
 local colors = require("image.colors")
 local files = require("files.file_system")
 local display_conversion = require("image.display_conversion")
@@ -54,41 +18,71 @@ local floor, max, min = math.floor, math.max, math.min
 
 local M = {}
 
--- For how long a process may calculate until it's ready, and for one question (ms, all threads together).
+-- CPU time of all threads together.
 local MAX_START_CPU_MS, MAX_REQUEST_CPU_MS = 20000, 120000
--- What a process may have: addresses, and shared memory. The largest pictures need 4 bytes for each pixel in one piece, and some for the file.
+-- The largest images need 4 bytes for each pixel in one allocation. The file needs some memory as well.
 local DECODER_LIMITS = { max_memory_bytes = 2 ^ 32, max_shared_memory_bytes = 2 ^ 27 }
 --: is(DECODER_LIMITS, sandboxed_process.SandboxLimits)
--- How many processes work at a time. Beyond that, one that has nothing to do is ended for another one. Only those of animations stay, up to MOST_MOVING in all, since a new one would
--- have to decode everything from the first picture again.
+-- Beyond MAX_ACTIVE_PROCESSES, an idle process is stopped before another one starts. Processes of animations are kept, up to MAX_PROCESSES
+-- in total, because a new one would have to decode everything from the first frame again.
 local MAX_ACTIVE_PROCESSES, MAX_PROCESSES = 4, 12
--- The most pixels that a process gives at once, and that an image has.
+-- MAX_BAND_PIXELS: How many pixels are requested from a process at once.
 local MAX_BAND_PIXELS, MAX_IMAGE_PIXELS = 2 ^ 22, 2 ^ 28
--- For how long this side calculates until the program can do something else (ms), and after how many pixels it looks.
+-- MAX_SLICE_MS: How long converting pixels runs before other code can run. PIXELS_PER_TIME_CHECK: After how many pixels it looks at the
+-- clock.
 local MAX_SLICE_MS, PIXELS_PER_TIME_CHECK = 4, 65536
 local MAX_INFO_BYTES = 2 ^ 25
--- Of a drawing. With it, a tile of image.mipmap_tiles is made of whole pixels.
+-- With this limit, a tile of image.mipmap_tiles always covers whole pixels.
 local MIN_VECTOR_MIPMAP_LEVEL = -9
 
+-- start_process(options): Starts a sandboxed process. Returns nil and the error message if this fails.
+-- libraries: The minimal library reads all images. The full one is only needed for the first frame of a film. nil: Use the
+-- library named "ffmpeg".
+-- vector_image_renderer: Draws files without pixels, such as SVG. nil if these aren't supported.
+-- embedded_image_extractor: Extracts the image from files of other formats that contain one, such as Krita files. nil if these aren't
+-- supported.
 --: ImageReaderOptions = { files = files.Files, memory = memories.Memory, root = String, event_loop = event_loop.WaitableEventLoop, start_process = Function({ sandboxed_process.SandboxedProcessOptions }, { Optional(sandboxed_process.SandboxedProcess), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(video_libraries.Libraries), vector_image_renderer = Optional(VectorImageRenderer), embedded_image_extractor = Optional(EmbeddedImageExtractor) }
--- begins: whether a file that begins with these bytes holds an image. take(file, fit, done): done(bytes, why, taken): the file of that image. fit: of a Picture that is read once: a small one is enough for this
+-- display_warning: What of the file isn't shown, or nil. width, height: The size of the image in the file, if the extracted one is only a
+-- smaller version.
 --: ExtractedImageInfo = { display_warning = Optional(String), width = Optional(Number), height = Optional(Number) }
+-- can_extract_from(first_bytes): Returns whether a file that starts with these bytes contains an image.
+-- extract_image(file, max_output_size, callback): Calls callback(image_bytes, nil, info) or callback(nil, error_message).
+--   max_output_size: The size that is needed, if the image is only read once. A smaller version of the image is then enough. Otherwise nil.
 --: EmbeddedImageExtractor = { can_extract_from = Function({ String }, { Boolean }), extract_image = Function({ files.File, Optional(ImageSize), Function({ Optional(String), Optional(String), Optional(ExtractedImageInfo) }, {}) }, {}) }
--- begins: whether a file that begins with these bytes is one. prepare: its process has said what it lacks: puts it together with the file, for another process. read: for pictures in it, or nil if it is itself
--- in another one, as that could go on without end
+-- read_embedded_image(bytes, max_output_size, callback): Reads an image that is inside a vector image. Calls callback(nil) if this fails.
 --: ReadEmbeddedImage = Function({ String, ImageSize, Function({ Optional(Image) }, {}) }, {})
+-- module_name: The module that runs in the sandboxed process. It handles the same requests as image.sandboxed_image_decoder.
+-- matches_first_bytes(first_bytes): Returns whether a file that starts with these bytes is a vector image.
+-- prepare_file(file_bytes, needed_files, read_embedded_image, callback): Calls callback(bytes) with the file for a new process, which also
+-- contains what the first one said that it needs: outlines for texts, and the pixels of images.
+--   read_embedded_image: nil if the vector image is itself inside another one, because this could go on forever.
 --: VectorImageRenderer = { module_name = String, process_limits = sandboxed_process.SandboxLimits, max_request_cpu_ms = Number, matches_first_bytes = Function({ String }, { Boolean }), prepare_file = Function({ String, String, Optional(ReadEmbeddedImage), Function({ String }, {}) }, {}) }
 --: ImageSize = { width = Number, height = Number }
 --: local Limits = sandboxed_process.SandboxLimits
--- render_overlay(area): Returns the pixels to draw over this area of an image, in pixels as displayed. Premultiplied 0xAARRGGBB in sRGB, one for each pixel
--- of the image.
+-- render_overlay(area): Returns the pixels to draw over this area of an image, in pixels as displayed. Premultiplied 0xAARRGGBB in sRGB,
+-- one for each pixel of the image.
 --: RenderOverlay = Function({ image_orientation.ImageRectangle }, { memories.UInt32s })
+-- frame_number: From 0. nil: The first frame.
+-- crop_rectangle: The part to read, in pixels of the image as displayed. nil: The whole image.
+-- output_size: The exact size of the result. max_output_size: The result keeps its proportions and fits into this size. It's never larger
+-- than the part, unless the image has no pixels. Ignored if output_size is set. If neither is set, the result has the size of the part.
+-- should_keep_stored_colors: Return the colors as they are in the file, not converted to sRGB and not premultiplied. This is for changing
+-- an image. Such pixels can't be drawn.
+-- should_average_pixels: If the image is reduced, each pixel is the mean of the pixels that it covers, so nothing outside of the part
+-- affects the result.
+-- should_read_16_bit_channels: Return `rgba16_pixels` instead of `px`, also in the stored colors. The size can't be changed then.
 --: ImageReadOptions = { frame_number = Optional(Number), crop_rectangle = Optional(image_orientation.ImageRectangle), output_size = Optional(ImageSize), max_output_size = Optional(ImageSize), should_keep_stored_colors = Optional(Boolean), should_average_pixels = Optional(Boolean), should_read_16_bit_channels = Optional(Boolean) }
+-- What is known about an image from an earlier read. finest_mipmap_level: As in OpenImage. nil means 0.
 --: ImageInfo = { width = Number, height = Number, frame_count = Number, has_alpha = Boolean, finest_mipmap_level = Optional(Number) }
+-- px: Premultiplied 0xAARRGGBB in sRGB. Channels with more bits are rounded to 8. Empty if 16 bits per channel were requested.
+-- rgba16_pixels: Red, green, blue and alpha of each pixel, or nil if they weren't requested.
+-- frame_durations_seconds: For how long each frame is shown, or nil if there is only one.
+-- full_width, full_height: The size of the whole image in the file.
+-- image_info: To open the same image again faster. nil if the pixels come from a smaller version of the image.
 --: Image = { rgba16_pixels = Optional(memories.UInt16s), px = memories.UInt32s, w = Number, h = Number, frame_number = Number, frame_duration_seconds = Optional(Number), frame_durations_seconds = Optional(List(Number)), full_width = Number, full_height = Number, image_info = Optional(ImageInfo) }
 --: extends(Image, raster.Image)
 
--- Of whoever asked for something. ends: what cancelling does besides, or nil.
+-- cancel(): The callback isn't called anymore. on_cancel: What else has to be done, or nil.
 local Request = {}
 Request.__index = Request
 
@@ -108,10 +102,10 @@ local OpenImage = {}
 OpenImage.__index = OpenImage
 
 --: ImageReadCallback = Function({ Optional(Image), Optional(String) }, {})
--- run: does it, with a process that knows the picture, and calls the function when it's done, whatever came of it. failed: gets why
--- it couldn't begin.
+-- run_job(process, finish_job): Gets a process that has opened the image. Has to call finish_job(), also if it fails.
+-- on_start_failed(error_message): Called instead of run_job if no process can open the image.
 --: ImageReadJob = { request = Request, max_output_size = Optional(ImageSize), run_job = Function({ sandboxed_process.SandboxedProcess, Function({}, {}) }, {}), on_start_failed = Function({ Optional(String) }, {}) }
--- All pictures of a program. waiting: those that have jobs, in the order of these. working: how many processes there are.
+-- waiting_images: Images with jobs, in the order of the jobs.
 --: ImageReaderPool = { options = ImageReaderOptions, waiting_images = List(OpenImage), images_with_process = List(OpenImage) }
 
 local start_waiting_jobs
@@ -136,7 +130,8 @@ local function stop_process(self)
 	if process then process:close() end
 end
 
--- What "about" of image.sandboxed_image_decoder wrote.
+-- Parses the texts that the request "read_info" of image.sandboxed_image_decoder returns. Checks all of them, because a broken file can
+-- have taken over the process.
 local function parse_image_info(self, info_text, icc_profile_bytes)
 	--: is(self, OpenImage)
 	--: is(info_text, String)
@@ -173,7 +168,10 @@ local function parse_image_info(self, info_text, icc_profile_bytes)
 	end
 end
 
--- Has the process say what is in the file, then goes on. done(why, lacks, wants): lacks: as "about" of image.sandboxed_image_decoder says it; wants: what `prepare` of Drawings gets, or nil.
+-- request_image_info(self, process, max_output_size, callback): Reads what the file contains. Calls callback(error_message,
+-- missing_library_code, needed_files).
+--   missing_library_code: 0, or what the minimal FFmpeg can't do, as image.sandboxed_image_decoder defines it.
+--   needed_files: What VectorImageRenderer.prepare_file needs to know, or nil if nothing is missing.
 local function request_image_info(self, process, max_output_size, callback)
 	--: is(self, OpenImage)
 	--: is(process, sandboxed_process.SandboxedProcess)
@@ -230,12 +228,12 @@ local function start_job(self)
 		--: is(error_message, Optional(String))
 		--: returns()
 		if has_ended then return end
-		-- The next one gets a new one.
+		-- The next job starts a new process.
 		stop_process(self)
 		if not job.request.is_canceled then job.on_start_failed(error_message) end
 		finish_job()
 	end
-	-- What nobody else wants needn't come to its end.
+	-- Nobody else needs the image, so stop decoding immediately.
 	if self.is_once then
 		job.request.on_cancel = function()
 			--: returns()
@@ -266,7 +264,7 @@ local function start_job(self)
 		return libraries.find_full_library()
 	end
 	local start_with_library
-	-- With what the process of a drawing lacks. Meanwhile it has none, so that the pictures in it can be read.
+	-- Stops the process before it reads the images inside the vector image, because they need processes as well.
 	local function prepare_vector_image(needed_files)
 		--: is(needed_files, String)
 		--: returns()
@@ -305,7 +303,7 @@ local function start_job(self)
 					stop_process(self)
 					return start_with_library(full_library)
 				end
-				-- What can be read but not decoded is a film.
+				-- A file that the minimal library can open but not decode is a film.
 				if missing_library_code == 2 then info_error = library_error end
 			end
 			if info_error then return fail_job(info_error) end
@@ -324,7 +322,7 @@ local function start_job(self)
 		start_with_library(library)
 	end
 	if not embedded_image_extractor or self.is_extracted or not embedded_image_extractor.can_extract_from(first_text) then return start_decoder() end
-	-- From here on the file is the image that was in it.
+	-- From here on, `job_file` is the extracted image.
 	embedded_image_extractor.extract_image(job_file, self.is_once and job.max_output_size or nil, function(bytes, error_message, extracted_info)
 		--: is(extracted_info, Optional(ExtractedImageInfo))
 		if has_ended then return end
@@ -364,7 +362,7 @@ function start_waiting_jobs(pool)
 			for _, other_image in ipairs(pool.images_with_process) do if other_image.is_busy then busy_count = busy_count + 1 end end
 			if busy_count >= MAX_ACTIVE_PROCESSES then return end
 			if not waiting_image.process and #pool.images_with_process >= MAX_ACTIVE_PROCESSES then
-				-- The one that has done nothing for longest.
+				-- Stop the process that has been idle for longest.
 				local idle_image, idle_animation = nil, nil --: is(idle_image, Optional(OpenImage)); is(idle_animation, Optional(OpenImage))
 				for _, other_image in ipairs(pool.images_with_process) do
 					if not other_image.is_busy then
@@ -392,7 +390,7 @@ local function add_job(self, job)
 	local pool = self.pool
 	self.jobs[#self.jobs + 1] = job
 	if #self.jobs == 1 then pool.waiting_images[#pool.waiting_images + 1] = self end
-	-- Never before whoever asks has the request.
+	-- Start later, so that the caller has the request before the callback is called.
 	pool.options.event_loop.schedule(function() start_waiting_jobs(pool) end, 0)
 end
 
@@ -408,7 +406,8 @@ local function check_integer(value, minimum, maximum, value_label)
 	return value
 end
 
--- Which part of the picture is wanted and how large, as it's seen. Raises an error if that isn't in it.
+-- get_requested_rectangle(self, options): Returns the part to read as displayed, and the width and height of the result. Raises an error if
+-- the frame or the part doesn't exist.
 local function get_requested_rectangle(self, options)
 	--: is(self, OpenImage)
 	--: is(options, ImageReadOptions)
@@ -432,7 +431,8 @@ local function get_requested_rectangle(self, options)
 	return crop_rectangle, output_width, output_height
 end
 
--- As get_rows and finish, for 16 bits per color: puts the rows into deep, turned. first: where the first pixel goes. done(nil), or done(why).
+-- read_16_bit_rows(...): Writes the rows to rgba16_pixels, rotated as displayed. The first pixel goes to first_offset. Calls callback(nil)
+-- or callback(error_message).
 local function read_16_bit_rows(self, process, first_row, row_count, width, rgba16_pixels, first_offset, column_step, row_step, callback)
 	--: is(self, OpenImage); is(process, sandboxed_process.SandboxedProcess); is(first_row, Number); is(row_count, Number); is(width, Number); is(rgba16_pixels, memories.UInt16s); is(first_offset, Number); is(column_step, Number); is(row_step, Number); is(callback, Function({ Optional(String) }, {}))
 	--: returns()
@@ -460,7 +460,8 @@ local function read_16_bit_rows(self, process, first_row, row_count, width, rgba
 	end)
 end
 
--- Asks for some rows of the piece. done(pixels, alpha, why).
+-- read_rows(...): Reads rows of the selected part. Calls callback(argb_rows, alpha_rows), or callback(nil, nil, error_message). alpha_rows:
+-- nil if the pixels include the alpha.
 local function read_rows(self, process, first_row, row_count, width, callback)
 	--: is(self, OpenImage)
 	--: is(process, sandboxed_process.SandboxedProcess)
@@ -498,14 +499,15 @@ function read_pixels(self, process, options, request, callback)
 	local exif_orientation, color_conversion, has_16_bit_channels = self.exif_orientation, not options.should_keep_stored_colors and self.color_conversion or nil, options.should_read_16_bit_channels == true
 	if has_16_bit_channels and (output_width ~= crop_rectangle.width or output_height ~= crop_rectangle.height) then error("an image with 16 bits per color can't have a different size", 0) end
 	local rgba16_pixels = has_16_bit_channels and memory.UInt16s(output_width * output_height * 4) or nil
-	-- From here on as it's stored: turned the other way.
+	-- Everything named `stored_…` is in the orientation in which the image is stored.
 	local stored_output_width, stored_output_height, stored_part_width, stored_part_height = output_width, output_height, crop_rectangle.width, crop_rectangle.height
 	if exif_orientation > 4 then stored_output_width, stored_output_height, stored_part_width, stored_part_height = output_height, output_width, stored_part_height, stored_part_width end
 	local stored_rectangle = image_orientation.stored_from_displayed_rectangle(exif_orientation, self.stored_width, self.stored_height, crop_rectangle)
 	local first_offset, column_step, row_step = image_orientation.get_pixel_steps(exif_orientation, stored_output_width, stored_output_height)
 
-	-- The mean of pixels that are transparent isn't what FFmpeg makes of them. But most pictures that could have some don't, above all GIFs. So FFmpeg makes it first, which is much
-	-- faster, and only if a pixel comes out as partly transparent, it's made again here, from then on at once.
+	-- FFmpeg doesn't compute the correct mean of partly transparent pixels. But most images that can have such pixels don't, above all
+	-- GIFs. So let FFmpeg do it first, which is much faster. If the result has partly transparent pixels, reduce the image here, and
+	-- remember this for the next read.
 	local is_downscaled = not self.is_drawn and self.has_alpha and stored_output_width <= stored_part_width and stored_output_height <= stored_part_height and (stored_output_width < stored_part_width or stored_output_height < stored_part_height)
 	local should_downscale_here = is_downscaled and (self.has_partly_transparent_pixels or self.has_separate_alpha or not options.should_average_pixels)
 	local should_check_transparency = is_downscaled and not should_downscale_here
@@ -514,7 +516,7 @@ function read_pixels(self, process, options, request, callback)
 	local downscaler = should_downscale_here and display_conversion.create_image_reducer(memory, stored_part_width, stored_part_height, stored_output_width, stored_output_height) or nil
 	local band_height = max(1, floor(MAX_BAND_PIXELS / requested_width))
 
-	-- alpha_row: The alpha if it's stored separately, or nil. offset: Where the first pixel goes.
+	-- alpha_row: The alpha if it's stored separately, or nil. offset: Where the first pixel goes in px.
 	local function write_row(argb_row, alpha_row, count, offset)
 		--: is(argb_row, memories.UInt32s); is(alpha_row, Optional(memories.Bytes)); is(count, Number); is(offset, Number)
 		--: returns()
@@ -526,7 +528,7 @@ function read_pixels(self, process, options, request, callback)
 		callback({ rgba16_pixels = rgba16_pixels, px = px, w = output_width, h = output_height, frame_number = frame_number, frame_duration_seconds = frame_durations_seconds and frame_durations_seconds[frame_number + 1] or nil, frame_durations_seconds = frame_durations_seconds, full_width = full_size and full_size.width or self.width, full_height = full_size and full_size.height or self.height,
 			image_info = not full_size and { width = self.width, height = self.height, frame_count = self.frame_count, has_alpha = self.has_alpha, finest_mipmap_level = self.finest_mipmap_level } or nil })
 	end
-	-- Goes through count rows, a few at a time.
+	-- Calls process_row(row) for each row, in slices.
 	local function process_rows(row_count, process_row, width, rows_callback)
 		--: is(row_count, Number)
 		--: is(process_row, Function({ Number }, {}))
@@ -591,7 +593,7 @@ local function add_read_job(self, options, callback)
 	--: returns(Request)
 	local request = create_request()
 	local crop_rectangle, output_size = options.crop_rectangle, options.output_size
-	-- Only for a whole picture is it known now how small it may be decoded.
+	-- An image can only be decoded at a smaller size if all of it is read.
 	local max_output_size = not crop_rectangle and (output_size or options.max_output_size) or nil
 	add_job(self, { request = request, max_output_size = max_output_size or { width = 2 ^ 30, height = 2 ^ 30 }, on_start_failed = function(error_message) callback(nil, error_message) end, run_job = function(process, finish_job)
 		--: is(process, sandboxed_process.SandboxedProcess)
@@ -635,6 +637,7 @@ end
 
 -- Opening -------------------------------------------------------------------
 
+-- The one who gets an image has to close it. It keeps the file open, and possibly a process with the decoded image.
 --: ImageOpenedCallback = Function({ Optional(OpenImage), Optional(String) }, {})
 
 local function create_open_image(pool, media_source, is_once, is_embedded)
@@ -643,10 +646,26 @@ local function create_open_image(pool, media_source, is_once, is_embedded)
 	--: is(is_once, Boolean)
 	--: is(is_embedded, Boolean)
 	--: returns(OpenImage)
-	-- running: whose job it does now, if is_busy.
-	-- from: what it's opened from, when it's its turn; file: once it is. is_once: closed after its first job. stored_w, stored_h, way: how
-	-- large it's stored, and how it's turned (image.display_conversion). alpha_apart: its alpha is another picture. change: of its colors
-	-- (image.colors). is_drawn: it's one of opts.drawings, whose file is_prepared once it has what its process lacks. note: what opts.containers said isn't shown of its file. outer: the size of the image in its file, if this is a smaller one of it: then the size and what else is known of this one aren't the image's. is_inside: it's in another one. is_mixed: it has pixels that are partly transparent when it's made smaller.
+	-- The fields for other files:
+	--   width, height: As displayed, so for some orientations swapped compared to stored_width and stored_height.
+	--   format: The name of the codec in FFmpeg, such as "mjpeg", "png" or "av1".
+	--   frame_durations_seconds: nil if there is only one frame.
+	--   finest_mipmap_level: 0, or negative for an image without pixels, which can be read up to 2 ^ -finest_mipmap_level times as large
+	--   and stays sharp.
+	--   enlargement_factor: 1, unless `media_source.enlarged` was set for an image without pixels. width and height are then multiplied by
+	--   it, and finest_mipmap_level is 0.
+	--   bits_per_channel: As stored. 32 for floating-point numbers.
+	--   cicp_color_codes: "PRIMARIES TRANSFER" as in ITU-T H.273, if the colors aren't sRGB and there is no ICC profile. Otherwise nil.
+	--   display_warning: For the user: that a part may be damaged, that the colors may be inaccurate, or what isn't shown. Otherwise nil.
+	--   shows_preview: The file only contains a small preview of the image. display_warning says so.
+	--   is_extracted: The image was inside a file of another format, so the file itself doesn't have the format `format`.
+	-- The other fields:
+	--   running: The request of the current job, if is_busy. is_once: Close the image after its first job.
+	--   has_separate_alpha: The alpha is stored as an image of its own.
+	--   is_drawn: vector_image_renderer draws it. is_prepared: The file contains everything that the renderer needs.
+	--   is_embedded: The image is inside a vector image. note: The display_warning of the extractor.
+	--   full_size: The size of the image in the file, if the extracted one is only a smaller version. Otherwise nil.
+	--   has_partly_transparent_pixels: Known after such pixels were found in the reduced image.
 	local jobs = {}
 	--: is(jobs, List(ImageReadJob))
 	local self = setmetatable({ pool = pool, from = media_source, library = nil, is_small = false, file = nil, is_once = is_once, process = nil, jobs = jobs, is_busy = false, running = nil, is_closed = false,
@@ -658,12 +677,12 @@ local function create_open_image(pool, media_source, is_once, is_embedded)
 	return self
 end
 
--- open_image(media_source, callback, expected_image_info): Calls callback(image) or callback(nil, error_message). The caller closes the image, which keeps the
--- file open, and possibly a process with the decoded image. expected_image_info: What an earlier read reported, or nil. If set, the image is opened immediately,
--- and only decoded when it's read. The fields format, frame_durations_seconds, icc_profile_bytes and display_warning are only set after the first read. If the
--- file turns out to be another image, reading fails.
--- read_image(media_source, options, callback): Opens an image, reads it once and closes it. Faster if many images are read at a small size, such as for a list,
--- because they can be decoded smaller.
+-- open_image(media_source, callback, expected_image_info): Calls callback(image) or callback(nil, error_message).
+--   expected_image_info: What an earlier read returned, or nil. If set, the image is opened immediately, and only decoded when it's read.
+--   The fields format, frame_durations_seconds, icc_profile_bytes and display_warning are then only set after the first read. If the file
+--   turns out to be another image, reading fails.
+-- read_image(media_source, options, callback): Opens an image, reads it once and closes it. Use this for many images at a small size, such
+-- as in a list, because an image can be decoded at a smaller size then.
 --: ImageReader = { open_image = Function({ open_media_source.MediaSource, ImageOpenedCallback, Optional(ImageInfo) }, { Request }), read_image = Function({ open_media_source.MediaSource, ImageReadOptions, ImageReadCallback }, { Request }) }
 
 function M.create_image_reader(reader_options)

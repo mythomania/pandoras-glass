@@ -7,10 +7,10 @@ local changes = require("object_store.change_tracking")
 local hash = require("web.hash")
 local indexed_source = require("search.indexed_source")
 local create_inflate = require("inflate")
-local previews = require("image.preview_cache")
+local preview_cache = require("image.preview_cache")
 local memories = require("bind.memory")
 local file_system = require("files.file_system")
-local pictures = require("image.image_reader")
+local image_reader = require("image.image_reader")
 local png_file = require("draw.png_file")
 local raster = require("draw.raster")
 local results = require("results")
@@ -43,7 +43,6 @@ local MAX_SLICE_MS = 4
 local MAX_TEXT_BYTES, MAX_HEADER_BYTES = 16384, 65536
 -- When the limit is exceeded, thumbnails are deleted down to this part of it, so that not every new one causes another deletion.
 local TARGET_FILL_RATIO = 0.9
--- In seconds.
 local SECONDS_PER_DAY = 86400
 -- Keywords of programs start with "X-" (section 5.2 of the standard). The value is the width, the height, the frame count, and 1 if the
 -- image has an alpha channel, otherwise 0.
@@ -67,11 +66,11 @@ local function file_uri_from_path(path)
 	end)
 end
 
-function M.create_thumbnail_cache(o)
-	--: is(o, ThumbnailCacheOptions)
-	--: returns(previews.PreviewCache)
-	local files, root, inflate, write_png = o.files, o.root, create_inflate(o.memory), png_file(o.memory)
-	local failed_folder = "fail/" .. o.name .. "-" .. FAILED_THUMBNAILS_VERSION
+function M.create_thumbnail_cache(options)
+	--: is(options, ThumbnailCacheOptions)
+	--: returns(preview_cache.PreviewCache)
+	local files, root, inflate, write_png = options.files, options.root, create_inflate(options.memory), png_file(options.memory)
+	local failed_folder = "fail/" .. options.name .. "-" .. FAILED_THUMBNAILS_VERSION
 
 	-- Returns the texts before the pixels of a PNG file by keyword (PNG, 11.3.3). Qt compresses long ones.
 	local function read_png_texts(bytes)
@@ -118,7 +117,7 @@ function M.create_thumbnail_cache(o)
 		if loaded_thumbnails then return loaded_thumbnails end
 		local thumbnails, lines = {}, {}
 		--: is(thumbnails, Map(String, OwnThumbnail)); is(lines, List(String))
-		for name, byte_count_text, seen_text, disk_id in (files.read_file(o.private_folder_path .. "/made") or ""):gmatch("(%S+) (%d+) (%d+) (%S+)\n") do
+		for name, byte_count_text, seen_text, disk_id in (files.read_file(options.private_folder_path .. "/made") or ""):gmatch("(%S+) (%d+) (%d+) (%S+)\n") do
 			local byte_count, last_seen = tonumber(byte_count_text), tonumber(seen_text)
 			if name and byte_count and last_seen and disk_id then thumbnails[name] = byte_count > 0 and { byte_count = byte_count, last_seen_unix_seconds = last_seen, permanent_disk_id = disk_id } or nil end
 		end
@@ -128,17 +127,17 @@ function M.create_thumbnail_cache(o)
 		end
 		own_thumbnails = thumbnails
 		-- Rewrite the list without outdated lines. Later changes are appended to the same file.
-		local new_list_path = o.private_folder_path .. "/made.new"
+		local new_list_path = options.private_folder_path .. "/made.new"
 		if files.status(new_list_path) then files.remove(new_list_path) end
-		local ok, error_message = files.make_private(o.private_folder_path)
+		local ok, error_message = files.make_private(options.private_folder_path)
 		local file = nil --: is(file, Optional(file_system.File))
 		if ok then file, error_message = files.create(new_list_path) end
 		if file then
-			ok, error_message = file:write(o.memory.view(table.concat(lines)))
-			if ok then ok, error_message = files.rename(new_list_path, o.private_folder_path .. "/made") end
+			ok, error_message = file:write(options.memory.view(table.concat(lines)))
+			if ok then ok, error_message = files.rename(new_list_path, options.private_folder_path .. "/made") end
 			if ok then list_file = file else file:close() end
 		end
-		if not list_file then o.log("can't save the list of our thumbnails: " .. tostring(error_message)) end
+		if not list_file then options.log("can't save the list of our thumbnails: " .. tostring(error_message)) end
 		return thumbnails
 	end
 	local function record_thumbnail(name, own_thumbnail)
@@ -148,7 +147,7 @@ function M.create_thumbnail_cache(o)
 		local thumbnails = get_own_thumbnails()
 		local old_thumbnail = thumbnails[name]
 		thumbnails[name], total_byte_count = own_thumbnail, total_byte_count - (old_thumbnail and old_thumbnail.byte_count or 0) + (own_thumbnail and own_thumbnail.byte_count or 0)
-		if list_file then list_file:write(o.memory.view(create_list_line(name, own_thumbnail or { byte_count = 0, last_seen_unix_seconds = 0, permanent_disk_id = "-" }))) end
+		if list_file then list_file:write(options.memory.view(create_list_line(name, own_thumbnail or { byte_count = 0, last_seen_unix_seconds = 0, permanent_disk_id = "-" }))) end
 	end
 	-- Returns whether the file is still ours. Another program may have replaced it.
 	local function is_own_file(name)
@@ -157,7 +156,7 @@ function M.create_thumbnail_cache(o)
 		local file = files.open(root .. "/" .. name)
 		local header = file and file:read(MAX_HEADER_BYTES)
 		if file then file:close() end
-		return header ~= nil and read_png_texts(header).Software == o.name
+		return header ~= nil and read_png_texts(header).Software == options.name
 	end
 	local function remove_thumbnail(name)
 		--: is(name, String)
@@ -168,7 +167,7 @@ function M.create_thumbnail_cache(o)
 	local function remove_least_recently_seen(new_name)
 		--: is(new_name, String)
 		--: returns()
-		local max_byte_count = o.get_max_byte_count()
+		local max_byte_count = options.get_max_byte_count()
 		if total_byte_count <= max_byte_count then return end
 		local names, thumbnails = {}, get_own_thumbnails() --: is(names, List(String))
 		for name in pairs(thumbnails) do names[#names + 1] = name end
@@ -190,10 +189,10 @@ function M.create_thumbnail_cache(o)
 		--: returns(Optional(String))
 		local directory = root
 		while directory ~= "" and not files.find_file_type(directory) do directory = directory:match("^(.*)/") or "" end
-		local storage_properties = o.get_storage_properties(path, directory == "" and "/" or directory, o.permanent_drives)
+		local storage_properties = options.get_storage_properties(path, directory == "" and "/" or directory, options.permanent_drives)
 		if storage_properties.is_encrypted ~= false or storage_properties.is_removable ~= false or storage_properties.needs_password ~= false then return nil end
 		local disk_id = storage_properties.disk_id
-		local drives = o.permanent_drives
+		local drives = options.permanent_drives
 		return disk_id and drives and drives.is_permanent(disk_id) and disk_id or "-"
 	end
 
@@ -204,7 +203,7 @@ function M.create_thumbnail_cache(o)
 		local current_reader = change_reader or changes.reader(function() remove_thumbnails_of_impermanent_disks() end)
 		change_reader = current_reader
 		changes.track_reads(current_reader, function()
-			local drives = o.permanent_drives
+			local drives = options.permanent_drives
 			for _, permanent_drive in ipairs(drives and drives.list() or {}) do is_disk_permanent[permanent_drive.disk] = true end
 			return true
 		end)
@@ -231,27 +230,27 @@ function M.create_thumbnail_cache(o)
 		local ok, error_message = files.make_private(root)
 		if ok and folder == failed_folder then ok, error_message = files.make_private(root .. "/fail") end
 		if ok then ok, error_message = files.make_private(root .. "/" .. folder) end
-		local temporary_path, file = ("%s/%s/%s-%d-%s"):format(root, folder, o.name, temporary_file_count, name), nil
+		local temporary_path, file = ("%s/%s/%s-%d-%s"):format(root, folder, options.name, temporary_file_count, name), nil
 		--: is(file, Optional(file_system.File))
 		if ok then
 			if files.status(temporary_path) then files.remove(temporary_path) end
 			file, error_message = files.create(temporary_path)
 		end
 		if file then
-			ok, error_message = file:write(o.memory.view(bytes))
+			ok, error_message = file:write(options.memory.view(bytes))
 			file:close()
 			if ok then ok, error_message = files.rename(temporary_path, root .. "/" .. folder .. "/" .. name) end
 			if not ok then files.remove(temporary_path) end
 		end
-		if not file or not ok then return o.log("can't save a thumbnail: " .. tostring(error_message)) end
-		record_thumbnail(folder .. "/" .. name, { byte_count = #bytes, last_seen_unix_seconds = o.now_unix_seconds(), permanent_disk_id = disk_id })
+		if not file or not ok then return options.log("can't save a thumbnail: " .. tostring(error_message)) end
+		record_thumbnail(folder .. "/" .. name, { byte_count = #bytes, last_seen_unix_seconds = options.now_unix_seconds(), permanent_disk_id = disk_id })
 		remove_least_recently_seen(folder .. "/" .. name)
 	end
 
 	local function find_preview(path, requested_side_px, callback)
 		--: is(path, String)
 		--: is(requested_side_px, Number)
-		--: is(callback, Function({ previews.CachedPreview }, {}))
+		--: is(callback, Function({ preview_cache.CachedPreview }, {}))
 		--: returns()
 		local thumbnail_size = THUMBNAIL_SIZES[#THUMBNAIL_SIZES]
 		for i = #THUMBNAIL_SIZES, 1, -1 do
@@ -264,7 +263,7 @@ function M.create_thumbnail_cache(o)
 		if not status or path:sub(1, #root + 1) == root .. "/" or path:sub(1, 1) ~= "/" then return callback({ bytes = nil, image_info = nil, has_failed = false, requested_side_px = thumbnail_side_px, store_preview = nil }) end
 		local file_uri, changed_at, file_size = file_uri_from_path(path), ("%d"):format(status.mtime), ("%d"):format(status.size)
 		local name = hash.hex_from_bytes(hash.md5(file_uri)) .. ".png"
-		local image_info = nil --: is(image_info, Optional(pictures.ImageInfo))
+		local image_info = nil --: is(image_info, Optional(image_reader.ImageInfo))
 		local function read_matching_thumbnail(folder_name)
 			--: is(folder_name, String)
 			--: returns(Optional(String))
@@ -272,9 +271,9 @@ function M.create_thumbnail_cache(o)
 			if not bytes then return nil end
 			local texts = read_png_texts(bytes)
 			if texts["Thumb::URI"] ~= file_uri or texts["Thumb::MTime"] ~= changed_at or (texts["Thumb::Size"] or file_size) ~= file_size then return nil end
-			if texts.Software == o.name then
+			if texts.Software == options.name then
 				local own_thumbnail = get_own_thumbnails()[folder_name .. "/" .. name]
-				if not own_thumbnail or o.now_unix_seconds() - own_thumbnail.last_seen_unix_seconds >= SECONDS_PER_DAY then record_thumbnail(folder_name .. "/" .. name, { byte_count = #bytes, last_seen_unix_seconds = o.now_unix_seconds(), permanent_disk_id = own_thumbnail and own_thumbnail.permanent_disk_id or get_storage_permission(path) or "-" }) end
+				if not own_thumbnail or options.now_unix_seconds() - own_thumbnail.last_seen_unix_seconds >= SECONDS_PER_DAY then record_thumbnail(folder_name .. "/" .. name, { byte_count = #bytes, last_seen_unix_seconds = options.now_unix_seconds(), permanent_disk_id = own_thumbnail and own_thumbnail.permanent_disk_id or get_storage_permission(path) or "-" }) end
 			end
 			local width_text, height_text, frame_count_text, alpha_text = (texts[IMAGE_INFO_KEYWORD] or ""):match("^(%d+) (%d+) (%d+) ([01])$")
 			local width, height, frame_count = tonumber(width_text), tonumber(height_text), tonumber(frame_count_text)
@@ -286,13 +285,13 @@ function M.create_thumbnail_cache(o)
 		for _, candidate in ipairs(THUMBNAIL_SIZES) do if candidate.side >= requested_side_px * MIN_SIZE_RATIO then bytes = bytes or read_matching_thumbnail(candidate.name) end end
 		if not bytes and read_matching_thumbnail(failed_folder) then return callback({ bytes = nil, image_info = nil, has_failed = true, requested_side_px = thumbnail_side_px, store_preview = nil }) end
 		if not get_storage_permission(path) then return callback({ bytes = bytes, image_info = image_info, has_failed = false, requested_side_px = thumbnail_side_px, store_preview = nil }) end
-		local png_texts = { "Software\0" .. o.name, "Thumb::URI\0" .. file_uri, "Thumb::MTime\0" .. changed_at, "Thumb::Size\0" .. file_size } --: is(png_texts, List(String))
+		local png_texts = { "Software\0" .. options.name, "Thumb::URI\0" .. file_uri, "Thumb::MTime\0" .. changed_at, "Thumb::Size\0" .. file_size } --: is(png_texts, List(String))
 		local function store_preview(image, source_image_info, stored_callback)
 			--: is(image, Optional(raster.Image))
-			--: is(source_image_info, Optional(pictures.ImageInfo))
+			--: is(source_image_info, Optional(image_reader.ImageInfo))
 			--: is(stored_callback, Function({ Optional(String) }, {}))
 			if not image then
-				local pixels = o.memory.UInt32s(1)
+				local pixels = options.memory.UInt32s(1)
 				pixels:set(0, 0)
 				local empty_image = { px = pixels, w = 1, h = 1 } --: is(empty_image, raster.Image)
 				save_thumbnail(failed_folder, name, write_png(empty_image, nil, png_texts), path)
@@ -302,16 +301,16 @@ function M.create_thumbnail_cache(o)
 			local png_bytes = ""
 			local run_next_step = create_step_function(function(pause) png_bytes = write_png(image, pause, png_texts) end)
 			local function write_slice()
-				local slice_end_ms = o.event_loop.now_ms() + MAX_SLICE_MS
+				local slice_end_ms = options.event_loop.now_ms() + MAX_SLICE_MS
 				while not run_next_step() do
-					if o.event_loop.now_ms() >= slice_end_ms then return o.event_loop.schedule(write_slice, 0) end
+					if options.event_loop.now_ms() >= slice_end_ms then return options.event_loop.schedule(write_slice, 0) end
 				end
 				save_thumbnail(folder, name, png_bytes, path)
 				stored_callback(png_bytes)
 			end
 			write_slice()
 		end
-		--: is(store_preview, previews.StorePreview)
+		--: is(store_preview, preview_cache.StorePreview)
 		-- Pass store_preview even if there are bytes, because these may be damaged.
 		callback({ bytes = bytes, image_info = image_info, has_failed = false, requested_side_px = thumbnail_side_px, store_preview = store_preview })
 	end
@@ -323,9 +322,9 @@ function M.create_thumbnail_cache(o)
 		local folders = { failed_folder } --: is(folders, List(String))
 		for _, thumbnail_size in ipairs(THUMBNAIL_SIZES) do folders[#folders + 1] = thumbnail_size.name end
 		for _, folder in ipairs(folders) do
-			local own = folder .. "/" .. name
-			if files.status(root .. "/" .. own) then files.remove(root .. "/" .. own) end
-			if get_own_thumbnails()[own] then record_thumbnail(own, nil) end
+			local thumbnail_path = folder .. "/" .. name
+			if files.status(root .. "/" .. thumbnail_path) then files.remove(root .. "/" .. thumbnail_path) end
+			if get_own_thumbnails()[thumbnail_path] then record_thumbnail(thumbnail_path, nil) end
 		end
 	end
 	remove_thumbnails_of_impermanent_disks()

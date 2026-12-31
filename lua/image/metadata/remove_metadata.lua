@@ -1,16 +1,10 @@
--- Images without their metadata (docs/metadata.md says what is removed and what stays).
---
---   removing({ reading (metadata.reading's), open (linux.system's open_picture), png (draw.png_file's write), cropping (image.image_cropper's) }) -> without(bytes, part, over, told)
---   over: what is drawn over the image, as in image.image_cropper, or nil
---   told(new, is_png, said): new: the content of a file without metadata. part: only this part of the image, as it's seen; nil: all of it. is_png: it's a PNG now, whatever it was before. said: what was removed, for people
---   told(nil, false, why): it isn't possible, or there is nothing to remove
---     The new file is read again before that. If there is any metadata in it, or it isn't an image of the same size, that's an error
+-- Removes the metadata of images. docs/metadata.md says what is removed and what stays.
 local image_orientation = require("image.orientation")
-local bytes_ = require("image.metadata.bytes")
-local crop_file = require("image.image_cropper")
+local byte_functions = require("image.metadata.bytes")
+local image_cropper = require("image.image_cropper")
 local icc = require("image.metadata.icc")
 local in_png = require("image.metadata.in_png")
-local pictures = require("image.image_reader")
+local image_reader = require("image.image_reader")
 local png_file = require("draw.png_file")
 local raster = require("draw.raster")
 local image_metadata = require("image.metadata.image_metadata")
@@ -21,20 +15,20 @@ local tag_labels = require("image.metadata.tag_labels")
 
 local M = {}
 
--- bytes: The content of the new file. is_png: The new file is a PNG file, whatever the original was. removal_message: What was removed, for the user.
+-- is_png: The new file is a PNG, whatever the format of the original was. removal_message: What was removed, for the user.
 --: ImageWithoutMetadata = { bytes = String, is_png = Boolean, removal_message = String }
 -- Called with nil and an error message for the user if the metadata can't be removed, or there is none.
 --: MetadataRemovedCallback = Function({ Optional(ImageWithoutMetadata), Optional(String) }, {})
--- remove_metadata(bytes, crop_rectangle, render_overlay, callback): Reads the new file again before it calls the callback. Fails if there is any metadata
--- left in it, or if the image has another size.
+-- remove_metadata(bytes, crop_rectangle, render_overlay, callback): Reads the new file again before it calls the callback. Fails if there
+-- is any metadata left in it, or if the image has another size.
 --   crop_rectangle: Keep only this part of the image as displayed, or nil.
 --   render_overlay: Drawn over the image, or nil.
---: RemoveMetadata = Function({ String, Optional(image_orientation.ImageRectangle), Optional(pictures.RenderOverlay), MetadataRemovedCallback }, {})
---: RemoveMetadataOptions = { metadata_reader = image_metadata.MetadataReader, open = Function({ video_source.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), write_png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.PngFileOptions) }, { String }), image_cropper = crop_file.ImageCropper }
+--: RemoveMetadata = Function({ String, Optional(image_orientation.ImageRectangle), Optional(image_reader.RenderOverlay), MetadataRemovedCallback }, {})
+--: RemoveMetadataOptions = { metadata_reader = image_metadata.MetadataReader, open = Function({ video_source.MediaSource, image_reader.ImageOpenedCallback }, { image_reader.Request }), write_png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.PngFileOptions) }, { String }), image_cropper = image_cropper.ImageCropper }
 
--- What people care about most comes first.
+-- Listed first, because they matter most to people.
 local FIRST_CONTENTS = { "location", "camera", "prompt", "character card", "image generation settings", "metadata hidden in the pixels", "date taken", "author" } --: is(FIRST_CONTENTS, List(String))
--- These say nothing to most people, and what is in them mostly has a name of its own already.
+-- Summarized as "other metadata", because most people don't know them, and most of their content has a label of its own.
 local UNNAMED_CONTENTS = { ["other EXIF data"] = true, ["date changed"] = true, XMP = true, IPTC = true, ["other data"] = true } --: is(UNNAMED_CONTENTS, Set(String))
 local NO_METADATA_ERROR, FAILURE_PREFIX = "This image has no metadata.", "Can't remove the metadata: "
 
@@ -53,7 +47,7 @@ local function removal_message_from_metadata(metadata)
 	return tag_labels.join_in_lines("Removed: ", listed_contents)
 end
 
--- How the image is turned, where a file says this in EXIF.
+-- Returns the orientation from EXIF, or 1.
 local function get_orientation(metadata)
 	--: is(metadata, image_metadata.ImageMetadata)
 	--: returns(Number)
@@ -74,24 +68,24 @@ end
 function M.create_metadata_remover(options)
 	--: is(options, RemoveMetadataOptions)
 	--: returns(RemoveMetadata)
-	-- The pixels again, without what is hidden in them.
+	-- Creates a PNG without the data that is hidden in the pixels. Calls callback(png_bytes) or callback(nil, error_message).
 	local function clear_pixels(bytes, metadata, pixel_metadata, crop_rectangle, callback)
 		--: is(bytes, String); is(metadata, image_metadata.ImageMetadata); is(pixel_metadata, stealth_pnginfo.PixelMetadata); is(crop_rectangle, Optional(image_orientation.ImageRectangle)); is(callback, Function({ Optional(String), Optional(String) }, {}))
 		--: returns()
 		if metadata.found_metadata.is_animated then return callback(nil, FAILURE_PREFIX .. "it's also in the pixels of an animated image.") end
 		options.open({ bytes = bytes }, function(picture, error_message)
 			if not picture then return callback(nil, FAILURE_PREFIX .. (error_message or "")) end
-			local read_options = { crop_rectangle = crop_rectangle, should_keep_stored_colors = true } --: is(read_options, pictures.ImageReadOptions)
+			local read_options = { crop_rectangle = crop_rectangle, should_keep_stored_colors = true } --: is(read_options, image_reader.ImageReadOptions)
 			picture:read(read_options, function(image, read_error)
 				local orientation = picture.exif_orientation or 1
 				picture:close()
 				if not image then return callback(nil, FAILURE_PREFIX .. (read_error or "")) end
-				-- Where a part of the image begins in what is hidden isn't looked for, so all of it is cleared.
+				-- Clear all pixels of a part, because it isn't determined which of the hidden data is in it.
 				if crop_rectangle then stealth_pnginfo.clear_pixel_metadata(image.px, image.w, image.h, 1, { text = "", is_in_alpha = pixel_metadata.is_in_alpha, bit_count = image.w * image.h * 3 })
 				else stealth_pnginfo.clear_pixel_metadata(image.px, image.w, image.h, orientation, pixel_metadata) end
 				local chunks = {} --: is(chunks, List(png_file.Chunk))
 				if metadata.found_metadata.format_name == "PNG" then
-					-- The new file has red, green and blue, for which a profile of gray doesn't count.
+					-- The new file is RGB, for which a grayscale profile isn't valid.
 					local color_type = bytes:byte(26) or 0
 					for _, chunk in ipairs(in_png.list_color_and_density_chunks(bytes)) do if chunk.chunk_type ~= "iCCP" or color_type ~= 0 and color_type ~= 4 then chunks[#chunks + 1] = chunk end end
 				else
@@ -104,12 +98,12 @@ function M.create_metadata_remover(options)
 		end)
 	end
 	local function remove_metadata(bytes, crop_rectangle, render_overlay, callback)
-		--: is(bytes, String); is(crop_rectangle, Optional(image_orientation.ImageRectangle)); is(render_overlay, Optional(pictures.RenderOverlay)); is(callback, MetadataRemovedCallback)
+		--: is(bytes, String); is(crop_rectangle, Optional(image_orientation.ImageRectangle)); is(render_overlay, Optional(image_reader.RenderOverlay)); is(callback, MetadataRemovedCallback)
 		options.metadata_reader.read_metadata(bytes, function(metadata)
 			local container, pixel_metadata = metadata.container, metadata.pixel_metadata
 			if not container then return callback(nil, FAILURE_PREFIX .. "this file format isn't supported.") end
 			if #metadata.content_labels == 0 and #metadata.found_metadata.problems == 0 then return callback(nil, NO_METADATA_ERROR) end
-			-- w, h: how large it is to be; nil: as before.
+			-- Reads the new file again. w, h: The expected size as displayed.
 			local function verify(new_bytes, is_png, w, h)
 				--: is(new_bytes, String); is(is_png, Boolean); is(w, Number); is(h, Number)
 				--: returns()

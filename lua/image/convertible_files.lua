@@ -5,7 +5,7 @@
 local byte_functions = require("image.metadata.bytes")
 local containers = require("image.metadata.containers")
 local batch_conversion = require("image.batch_conversion")
-local crop_file = require("image.image_cropper")
+local image_cropping = require("image.image_cropper")
 local files = require("files.file")
 local metadata_blocks = require("image.metadata.metadata_blocks")
 local file_categories = require("files.file_categories")
@@ -14,7 +14,7 @@ local file_system = require("files.file_system")
 local archive_writer = require("files.archive_writer")
 local path = require("path")
 local image_formats = require("pdog.image_formats")
-local pictures = require("image.image_reader")
+local image_reader = require("image.image_reader")
 local format_detection = require("media.format_detection")
 local video_source = require("video.video_source")
 local tiff_structure = require("image.metadata.tiff")
@@ -27,7 +27,7 @@ local MAX_SLICE_MS, READ_START_BYTES = 10, 2 ^ 16
 -- The same as for other new files (files.disk_worker_tasks): readable by everyone, writable by the user.
 local NEW_FILE_PERMISSIONS = 420
 
---: FileConverterDependencies = { image_files = file_system.Files, memory = memories.Memory, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), open_image = Function({ video_source.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }) }
+--: FileConverterDependencies = { image_files = file_system.Files, memory = memories.Memory, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), open_image = Function({ video_source.MediaSource, image_reader.ImageOpenedCallback }, { image_reader.Request }) }
 --: extends(FileConverterDependencies, archive_writer.ArchiveWriterDependencies)
 -- taken_names: The names in this folder, including those of the planned copies. write_error: Why nothing can be written there, or nil.
 --: CopyFolder = { taken_names = Set(String), write_error = Optional(String) }
@@ -35,7 +35,7 @@ local NEW_FILE_PERMISSIONS = 420
 --: FolderToSearch = { folder_path = String, is_subfolder = Boolean }
 
 function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
-	--: is(dependencies, FileConverterDependencies); is(image_cropper, crop_file.ImageCropper); is(create_png_chunk, Function({ String, String }, { String }))
+	--: is(dependencies, FileConverterDependencies); is(image_cropper, image_cropping.ImageCropper); is(create_png_chunk, Function({ String, String }, { String }))
 	--: returns(batch_conversion.ImageConverter)
 	local disk = dependencies.image_files
 	local all_containers = containers.create_containers(byte_functions.create_inflate_function(dependencies.memory), create_png_chunk)
@@ -203,7 +203,7 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 		dependencies.schedule(search_slice, 0)
 	end
 
-	--: CurrentConversion = { is_canceled = Boolean, opening_request = Optional(pictures.Request), opened_picture = Optional(pictures.OpenImage) }
+	--: CurrentConversion = { is_canceled = Boolean, opening_request = Optional(image_reader.Request), opened_picture = Optional(image_reader.OpenImage) }
 	local current_conversion = nil --: is(current_conversion, Optional(CurrentConversion))
 
 	-- Writes the complete file or nothing.
@@ -272,7 +272,7 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 			if not picture then return fail(describe_failure("Can't be read", open_error), false) end
 			conversion.opened_picture = picture
 			local crop_request = { source_image = picture, source_bytes = bytes, crop_rectangle = { x = 0, y = 0, width = picture.width, height = picture.height }, output_format = format_options.format,
-				quality = { quality_preset = format_options.quality_preset, max_file_bytes = format_options.most_bytes, format_quality = format_options.number }, should_remove_hidden_data = false, render_overlay = nil, part_dimensions = format_options.wanted_dimensions } --: is(crop_request, crop_file.CropRequest)
+				quality = { quality_preset = format_options.quality_preset, max_file_bytes = format_options.most_bytes, format_quality = format_options.number }, should_remove_hidden_data = false, render_overlay = nil, part_dimensions = format_options.wanted_dimensions } --: is(crop_request, image_cropping.CropRequest)
 			image_cropper.crop_image(crop_request, function(new_file, crop_error)
 				if conversion.is_canceled then return end
 				if not new_file then return fail(describe_failure("Can't be converted", crop_error), false) end

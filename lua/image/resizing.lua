@@ -33,11 +33,11 @@ local function clamp(value, minimum, maximum)
 end
 local function round_to_pixels(value) return max(1, floor(value + 0.5)) end
 
-local function find_side_limits(wanted, side)
-	--: is(wanted, WantedDimensions); is(side, String)
+local function find_side_limits(wanted_dimensions, side)
+	--: is(wanted_dimensions, WantedDimensions); is(side, String)
 	--: returns(Optional(SideLimits))
-	if side == "width" then return wanted.width_limits elseif side == "height" then return wanted.height_limits elseif side == "longer_side" then return wanted.longer_side_limits end
-	return wanted.shorter_side_limits
+	if side == "width" then return wanted_dimensions.width_limits elseif side == "height" then return wanted_dimensions.height_limits elseif side == "longer_side" then return wanted_dimensions.longer_side_limits end
+	return wanted_dimensions.shorter_side_limits
 end
 
 -- create_resize_plan(wanted_dimensions, width, height): Returns the ResizePlan for an image of this size, or nil and an error message for
