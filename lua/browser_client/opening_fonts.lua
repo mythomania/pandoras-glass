@@ -18,7 +18,7 @@ local searching = require("ui.search")
 local selections = require("window.data_exchange")
 local thing = require("pdog.resource")
 
---: Specimen = { create_element = Method({ String, Boolean }, { elements.Element }), scroll_bar_state = bars.ScrollBarState, searchable_content = Optional(searching.SearchableContent), has_fixed_size = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), get_error_message = Method({}, { Optional(String) }), show = Method({ faces.Face, List(font_views.Section) }, {}), close = Method({}, {}) }
+--: Specimen = { create_element = Method({ String, Boolean }, { elements.Element }), scroll_bar_state = bars.ScrollBarState, searchable_content = Optional(searching.SearchableContent), has_fixed_size = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), get_error_message = Method({}, { Optional(String) }), show = Method({ faces.FaceDescription, List(font_views.Section) }, {}), close = Method({}, {}) }
 --: extends(Specimen, font_way.FontPreview)
 --: ToShow = { address = String, names = Function({ List(Number), Function({ List(String) }, {}) }, {}), copy = Function({ String }, {}), set_axis = Function({ String, Number }, {}) }
 --: NewSpecimen = Function({ ToShow }, { Specimen })
@@ -47,7 +47,7 @@ return function(o)
 				told({ faces = first.faces, names = function(hear) hear(first.names) end, face = function(index, hear)
 					if index ~= 1 then return hear(nil, ONLY_FIRST) end
 					local text = first.face
-					local worked, face_or_why = pcall(function() return faces.read(type(text) == "string" and text or "") end)
+					local worked, face_or_why = pcall(function() return faces.parse_face_description(type(text) == "string" and text or "") end)
 					if not worked then return hear(nil, face_or_why) end
 					shown:show(face_or_why, first.sections)
 					hear(face_or_why, nil)

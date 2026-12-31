@@ -50,7 +50,7 @@ local abs = math.abs
 --:   columns = List(grids.VisibleColumn), rows = List(grids.VisibleRow),
 --:   content_x = Number, content_y = Number,
 --: }
---: extends(text_layouts.Layout, display_lists.RecordableTextLayout)
+--: extends(text_layouts.TextLayout, display_lists.RecordableTextLayout)
 -- digit_width_px: the unit of column widths. baseline_offset_px: the distance from the middle of a line down to its baseline.
 -- fake_bold_offset_px: if the font has no bold style, text is drawn a second time with this offset.
 --: GridMeasures = {
@@ -60,7 +60,7 @@ local abs = math.abs
 -- The position of the field that edits a cell.
 --: CellEditorBox = { x = Number, y = Number, width = Number, height = Number, preferred_width = Number, max_width = Number }
 -- Text layouts by style and text.
---: TextLayoutCache = { layouts_by_key = Map(String, text_layouts.Layout), layout_count = Number }
+--: TextLayoutCache = { layouts_by_key = Map(String, text_layouts.TextLayout), layout_count = Number }
 
 local DEFAULT_TEXT_SIZE_PX, MIN_THUMB_SIZE_PX = 14, 28
 -- The distance from the edge of a column header within which it can be dragged, and how often the grid scrolls while the user drags beyond
@@ -117,7 +117,7 @@ end
 -- Text ------------------------------------------------------------------------------------------------------------------------------
 
 local function get_first_baseline(layout)
-	--: is(layout, text_layouts.Layout)
+	--: is(layout, text_layouts.TextLayout)
 	--: returns(Number)
 	local line = layout.lines[1]
 	return line and line.baseline or 0
@@ -127,7 +127,7 @@ local function compute_measures(user_preferences, text_size_px, is_thumbnail)
 	--: is(user_preferences, elements.UserPreferences); is(text_size_px, Number); is(is_thumbnail, Boolean)
 	--: returns(GridMeasures)
 	local style, bold = user_preferences.get_text_style(text_size_px), user_preferences.get_text_style(text_size_px, user_preferences.has_font_weights and 600 or nil)
-	local zeros = text_layouts.new(("0"):rep(100), style)
+	local zeros = text_layouts.create_layout(("0"):rep(100), style)
 	local line = ceil(zeros.height * (is_thumbnail and 1.15 or 1.35))
 	return { text_style = style, bold_text_style = bold, fake_bold_offset_px = user_preferences.has_font_weights and 0 or text_size_px / 22, digit_width_px = zeros.width / 100, baseline_offset_px = get_first_baseline(zeros) - zeros.height / 2, row_height_px = line, header_height_px = line + 2, horizontal_padding_px = floor(text_size_px * 0.4 + 0.5), vertical_padding_px = (line - zeros.height) / 2 }
 end
@@ -135,25 +135,25 @@ end
 -- Returns the layout of a text on one line, shortened with an ellipsis if it's wider than max_width. nil: no maximum.
 local function get_line_layout(cache, grid_measures, text, is_bold, max_width)
 	--: is(cache, TextLayoutCache); is(grid_measures, GridMeasures); is(text, String); is(is_bold, Boolean); is(max_width, Optional(Number))
-	--: returns(text_layouts.Layout)
+	--: returns(text_layouts.TextLayout)
 	local style = is_bold and grid_measures.bold_text_style or grid_measures.text_style
 	local full_text_key = (is_bold and "b" or "r") .. text
 	local layout = cache.layouts_by_key[full_text_key]
 	if not layout then
 		if cache.layout_count > MAX_CACHED_LAYOUT_COUNT then cache.layouts_by_key, cache.layout_count = {}, 0 end
-		layout = text_layouts.new(text, style)
+		layout = text_layouts.create_layout(text, style)
 		cache.layouts_by_key[full_text_key], cache.layout_count = layout, cache.layout_count + 1
 	end
 	if not max_width or layout.width <= max_width then return layout end
 	local shortened_text_key = full_text_key .. "\0" .. floor(max_width)
 	local shortened_layout = cache.layouts_by_key[shortened_text_key]
 	if not shortened_layout then
-		local position = layout:hit_test(max(0, max_width - grid_measures.digit_width_px), 0)
-		shortened_layout = text_layouts.new(text:sub(1, position):gsub("%s+$", "") .. "…", style)
-		-- hit_test returns the nearest edge of a letter, which can be the one after it.
+		local position = layout:find_caret_position(max(0, max_width - grid_measures.digit_width_px), 0)
+		shortened_layout = text_layouts.create_layout(text:sub(1, position):gsub("%s+$", "") .. "…", style)
+		-- find_caret_position returns the nearest edge of a letter, which can be the one after it.
 		while shortened_layout.width > max_width and position > 0 do
-			position = layout:move_logical(position, -1)
-			shortened_layout = text_layouts.new(text:sub(1, position) .. "…", style)
+			position = layout:find_next_grapheme_offset(position, -1)
+			shortened_layout = text_layouts.create_layout(text:sub(1, position) .. "…", style)
 		end
 		cache.layouts_by_key[shortened_text_key], cache.layout_count = shortened_layout, cache.layout_count + 1
 	end
@@ -163,14 +163,14 @@ end
 -- Returns the layout of a text that wraps at this width.
 local function get_wrapped_layout(cache, grid_measures, text, is_bold, alignment, width)
 	--: is(cache, TextLayoutCache); is(grid_measures, GridMeasures); is(text, String); is(is_bold, Boolean); is(alignment, String); is(width, Number)
-	--: returns(text_layouts.Layout)
+	--: returns(text_layouts.TextLayout)
 	width = max(1, floor(width))
 	local name = ("w%s %s %d "):format(is_bold and "b" or "r", alignment, width) .. text
 	local layout = cache.layouts_by_key[name]
 	if not layout then
 		if cache.layout_count > MAX_CACHED_LAYOUT_COUNT then cache.layouts_by_key, cache.layout_count = {}, 0 end
 		local text_style = is_bold and grid_measures.bold_text_style or grid_measures.text_style
-		layout = text_layouts.new(text, { fonts = text_style.fonts, size = text_style.size, align = alignment == "middle" and "center" or alignment == "end" and "right" or nil })
+		layout = text_layouts.create_layout(text, { fonts = text_style.fonts, size = text_style.size, alignment = alignment == "middle" and "center" or alignment == "end" and "right" or nil })
 		layout:set_width(width, width)
 		cache.layouts_by_key[name], cache.layout_count = layout, cache.layout_count + 1
 	end
@@ -219,7 +219,7 @@ local function compute_alignment(value, cell_style, column)
 end
 
 local function draw_text(list, layout, x, y, color, is_slanted, fake_bold_offset_px, halo)
-	--: is(list, display_lists.DisplayList); is(layout, text_layouts.Layout); is(x, Number); is(y, Number); is(color, Number); is(is_slanted, Boolean)
+	--: is(list, display_lists.DisplayList); is(layout, text_layouts.TextLayout); is(x, Number); is(y, Number); is(color, Number); is(is_slanted, Boolean)
 	--: is(fake_bold_offset_px, Number); is(halo, Optional(display_lists.Halo))
 	--: returns()
 	-- Draw the original last. Otherwise, the halo of the copy would cover it.
@@ -239,7 +239,7 @@ end
 local function get_fitted_number_layout(cache, grid_measures, value, cell_style, text, is_bold, max_width)
 	--: is(cache, TextLayoutCache); is(grid_measures, GridMeasures); is(value, Optional(tables.Value)); is(cell_style, Optional(tables.CellStyle)); is(text, String)
 	--: is(is_bold, Boolean); is(max_width, Number)
-	--: returns(text_layouts.Layout)
+	--: returns(text_layouts.TextLayout)
 	local line_layout, result_value = get_line_layout(cache, grid_measures, text, is_bold, nil), get_result_value(value)
 	if line_layout.width <= max_width then return line_layout end
 	if cell_style and not cell_style.text and type(result_value) == "number" and abs(result_value) < 1e9 then
@@ -542,7 +542,7 @@ local function draw_cells(self, display_list, region, is_focused)
 					local width, height = cell_width, cell_height
 					if is_cut then
 						-- Show the whole text on top of the neighboring cells.
-						local layout = text_layouts.new(#full_text > 4000 and full_text:sub(1, 4000):gsub("[\192-\255][\128-\191]*$", "") .. "…" or full_text, measures.text_style)
+						local layout = text_layouts.create_layout(#full_text > 4000 and full_text:sub(1, 4000):gsub("[\192-\255][\128-\191]*$", "") .. "…" or full_text, measures.text_style)
 						layout:set_width(max(cell_width, min(region.width * 0.7, 60 * measures.digit_width_px)) - 2 * measures.horizontal_padding_px)
 						width, height = max(cell_width, layout.width + 2 * measures.horizontal_padding_px), max(cell_height, min(layout.height + measures.row_height_px * 0.35, region.height))
 						local outline_left, outline_top = max(0, min(mirror_x(x, width), region.width - width)), max(0, min(top, region.height - height))

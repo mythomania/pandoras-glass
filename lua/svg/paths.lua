@@ -12,7 +12,7 @@ local M = {}
 
 --: Path = List(Number)
 --: Line = { points = List(Number), is_corner = List(Boolean), is_closed = Boolean }
---: local Affine = harfbuzz.Affine
+--: local Affine = harfbuzz.AffineTransform
 
 local MOVE, LINE, CURVE, CLOSE = 1, 2, 3, 4
 M.MOVE, M.LINE, M.CURVE, M.CLOSE = MOVE, LINE, CURVE, CLOSE

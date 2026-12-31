@@ -1,5 +1,6 @@
--- The style in which each program has one text only: it keeps nothing that the author has but comments. So two texts of one program that it doesn't make the same differ in a way that no style is asked about, which is what
--- lua/annotated_lua/places.lua looks for.
+-- A style that keeps nothing of how the author wrote a program but the comments, so that each program has only one text. If it makes
+-- different texts of the same program, they differ in a way that no style can choose. lua/annotated_lua/places.lua looks for such
+-- differences.
 local s = require("formatting.style")
 
 local at, gap = s.position_pattern, s.gap

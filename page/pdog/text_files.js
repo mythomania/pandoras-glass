@@ -2,15 +2,15 @@
 // called `bytes` are strings as in page/web/bytes.js, in which a lone surrogate represents a byte that isn't valid UTF-8.
 import { bytes_from_text, text_from_bytes } from "../web/bytes.js";
 import * as encodings_ from "../unicode/encodings.js";
-import { binary_of } from "../unicode/encoding_guess.js";
+import { binary_string_from_bytes } from "../unicode/encoding_detection.js";
 
 /** @typedef {{ mark: string, ends: string }} Form */
 /** @typedef {import("../unicode/encodings.js").EncodingInfo} Written */
 /** @typedef {{ letter: string, line: number }} Wrong */
 
 export const encodings = encodings_.encoding_list;
-export const label = encodings_.label;
-export const unwritten = encodings_.new;
+export const label = encodings_.get_encoding_label;
+export const unwritten = encodings_.create_encoding_info;
 
 /** The byte order marks of other encodings than UTF-8. */
 const MARKS = [["utf-16le", 0xff, 0xfe], ["utf-16be", 0xfe, 0xff]];
@@ -32,31 +32,31 @@ export function recognized(bytes, language, most) {
 	if (is_text(most === undefined ? bytes : whole_letters(bytes, most))) return ["utf-8", false];
 	const all = bytes_from_text(bytes), is_whole = most === undefined || all.length < most, even = is_whole ? all : all.subarray(0, all.length - all.length % 2);
 	const marked = MARKS.find(([, a, b]) => all[0] === a && all[1] === b)?.[0];
-	if (typeof marked === "string") return [is_text(encodings_.decoded(even, marked)[0]) ? marked : undefined, false];
+	if (typeof marked === "string") return [is_text(encodings_.decode_reversibly(even, marked)[0]) ? marked : undefined, false];
 	const has_zeros = all.includes(0);
 	if (bytes.startsWith(MARK) || !has_zeros && all.some((b) => b < 9 || b > 13 && b < 32 && b !== 27)) return [undefined, false];
-	const id = encodings_.guessed(is_whole ? all : has_zeros ? even : whole_of(all), language);
+	const id = encodings_.guess_encoding(is_whole ? all : has_zeros ? even : whole_of(all), language);
 	if (has_zeros && !id.startsWith("utf-16")) return [undefined, false];
 	return [id, id !== "utf-8"];
 }
 /** @param {string} bytes @param {string} id @returns {[string, Written]} */
 export function decoded(bytes, id) {
-	if (id !== "utf-8") return encodings_.decoded(bytes_from_text(bytes), id);
-	return bytes.isWellFormed() ? [bytes, unwritten(id)] : encodings_.decoded_utf8(bytes);
+	if (id !== "utf-8") return encodings_.decode_reversibly(bytes_from_text(bytes), id);
+	return bytes.isWellFormed() ? [bytes, unwritten(id)] : encodings_.decode_utf8_reversibly(bytes);
 }
 /** @param {string} content @param {Written} written @returns {[string | undefined, string | undefined, number | undefined]} */
 export function encoded(content, written) {
-	if (written.id === "utf-8" && written.broken === 0) return [content, undefined, undefined];
+	if (written.encoding_id === "utf-8" && written.invalid_code_unit_count === 0) return [content, undefined, undefined];
 	/** @type {string} */
 	let bytes;
-	if (written.id === "utf-8") bytes = text_from_bytes(bytes_from_text(encodings_.encoded_utf8(content)));
+	if (written.encoding_id === "utf-8") bytes = text_from_bytes(bytes_from_text(encodings_.encode_utf8(content)));
 	else {
-		const [all, letter] = encodings_.encoded(content, written);
+		const [all, letter] = encodings_.encode_text(content, written);
 		if (!all) return [undefined, letter, content.slice(0, content.indexOf(letter ?? "")).split("\n").length];
 		bytes = text_from_bytes(new Uint8Array(all));
 	}
 	// Invalid bytes and text that was typed next to them can form a valid character together. Then the text can't be written.
-	return [decoded(bytes, written.id)[0] === content ? bytes : undefined, undefined, undefined];
+	return [decoded(bytes, written.encoding_id)[0] === content ? bytes : undefined, undefined, undefined];
 }
 /**
  * Returns a short part for comparing encodings. It starts before the first byte that isn't ASCII, so not inside a character.
@@ -68,7 +68,7 @@ export function sample(text) {
 	const at = Math.max(0, bytes.findIndex((b) => b >= 128));
 	let from = at;
 	while (from > 0 && at - from < BEFORE && bytes[from - 1] !== 13 && bytes[from - 1] !== 10) from--;
-	const some = bytes.subarray(from, from + SAMPLE + 1), end = binary_of(some).search(/[\r\n]/);
+	const some = bytes.subarray(from, from + SAMPLE + 1), end = binary_string_from_bytes(some).search(/[\r\n]/);
 	if (end >= 0) return shown(some.subarray(0, end));
 	return shown(some.length > SAMPLE ? whole_of(some) : some);
 }

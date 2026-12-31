@@ -379,7 +379,7 @@ function M.new(o)
 			if not found or not found.text or o.find_default_view(format) == "text" then return told(found) end
 			look(begins, function()
 				-- Such as a page with a long head.
-				if o.drawing.reads or texts.size(begins) < way.BEGINS then return told(found) end
+				if o.drawing.reads or texts.utf8_byte_count(begins) < way.BEGINS then return told(found) end
 				look_at_all(function() told(found) end)
 			end)
 		end, of)

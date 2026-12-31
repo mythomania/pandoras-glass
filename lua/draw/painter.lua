@@ -10,7 +10,7 @@ local memories = require("bind.memory")
 local movable_groups = require("draw.movable_group")
 local shape_coverages = require("draw.shape_coverage")
 
---: local Affine = harfbuzz.Affine
+--: local Affine = harfbuzz.AffineTransform
 --: local Coverage = shape_coverages.Coverage
 -- For aligning boxes to whole pixels: the origin in logical pixels, and the number of device pixels per logical pixel.
 --: PixelAlignment = { origin_x = Number, origin_y = Number, scale = Number }
@@ -54,7 +54,7 @@ local shape_coverages = require("draw.shape_coverage")
 --:   fill = Method({ Number, Number, Number, Number, Number }, {}),
 --:   round_rect = Method({ Number, Number, Number, Number, Number, Optional(Number), Number, Optional(Number) }, {}),
 --:   stroke = Method({ List(Number), Number, Number }, {}),
---:   mask = Method({ glyph_rasterizers.Image, Number, Number, Number }, {}),
+--:   mask = Method({ glyph_rasterizers.GlyphBitmap, Number, Number, Number }, {}),
 --:   image = Method({ memories.UInt32s, Number, Number, Number, Number, Optional(Boolean) }, {}),
 --:   fill_coverage_with_color = Method({ Coverage, Number }, {}),
 --:   fill_coverage_with_paint = Method({ Coverage, paints.Paint, Affine }, {}),

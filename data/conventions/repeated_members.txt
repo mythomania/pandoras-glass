@@ -165,7 +165,7 @@ lua/bind/bind.lua Opened: file digest kept
 lua/bind/bind.lua Outside: read platform provided
 lua/bind/lifetimes.lua Ending: symbol call
 lua/bind/lifetimes.lua Kind: name is_number registry
-lua/bind/lifetimes.lua Cell: pointer kind key ending count blocked keeps users owners stale is_new is_shown is_loose is_writable is_held is_shared made waits places
+lua/bind/lifetimes.lua Cell: pointer kind key ending count blocked keeps users owners stale is_new is_shown is_loose is_writable is_held is_shared made waits places is_unknown
 lua/bind/lifetimes.lua Kept: before now
 lua/bind/lifetimes.lua Held: kept next
 lua/bind/lifetimes.lua Waiting: called name count
@@ -193,7 +193,7 @@ lua/bind/core.lua File: digest bytes close load
 lua/bind/core.lua Functions: begin finish enter leave put_text fetch
 lua/bind/core.lua Loaded_: calls functions new
 lua/bind/core.lua Raw: tools handles uncompiled core number_of guard unguard anchor copy start clear field place put plain words view share callback address digest open empty layout result_of channel_test all memories
-lua/bind/core.lua Outside: uncompiled compile
+lua/bind/core.lua Outside: uncompiled
 lua/bind/core.lua Core: state digest count open load view memory share result_of tools channel_test all
 lua/bind/core.lua Taken: from size is_written
 lua/bind/core.lua Lent: memory index link before cell
@@ -219,7 +219,7 @@ lua/bind/expressions.lua Cursor: items at wide platform trouble
 lua/bind/expressions.lua Param: name type count from to
 lua/bind/expressions.lua Field: name type bits offset at
 lua/bind/expressions.lua Record: tag is_complete fields size align pack at constants trouble
-lua/bind/expressions.lua Types: read size align constant
+lua/bind/expressions.lua Types: read size align
 lua/bind/fields.lua Index: count length
 lua/bind/fields.lua Level: key path
 lua/bind/fields.lua Only: level path claim
@@ -465,7 +465,7 @@ lua/commands/output_reader.lua AdditionalOutput: command form words from
 lua/commands/output_reader.lua MachineReadableOutput: format_name
 lua/commands/command_description_builder.lua Token: text font
 lua/commands/command_description_builder.lua Synopsis: form options
-lua/commands/roff.lua InputFrame: lines arguments
+lua/commands/roff.lua InputFrame: lines arguments line_index
 lua/commands/roff.lua StyledText: texts fonts
 lua/commands/process_runner.lua RunOptions: environment
 lua/commands/process_runner.lua ResourceLimits: max_memory_bytes max_duration_seconds
@@ -739,7 +739,7 @@ lua/documents/pandoc.lua Known: reads writes looks has_contents has_numbered_hea
 lua/documents/pandoc.lua Beside: folder path before
 lua/documents/pandoc_tree.lua Read: blocks title author_names
 lua/documents/pandoc_tree.lua Text: text marks
-lua/documents/pandoc_tree.lua Attributes: id classes values
+lua/documents/pandoc_tree.lua Attributes: id values
 lua/documents/pdf.lua Options: tools program place
 lua/documents/searchable_text.lua Sheet: format open
 lua/documents/searchable_text.lua Options: tools reader sheets most_bytes
@@ -801,7 +801,7 @@ lua/draw/filter.lua FilterImageArea: x y width height
 lua/draw/filter.lua FilterPass: samples source_pixels_per_pixel
 lua/draw/filter.lua FilterPlan: passes color
 lua/draw/glyph_hit_test.lua DrawnCharacter: face fonts language
-lua/draw/display_list.lua RecordableTextLayout: size lines ink
+lua/draw/display_list.lua RecordableTextLayout: size lines
 lua/draw/display_list.lua WithFontSize: size
 lua/draw/display_list.lua LogicalRect: x y width height
 lua/draw/display_list.lua TextColorOverride: color
@@ -824,7 +824,7 @@ lua/draw/gpu_painter.lua AtlasPlacement: page x y width height
 lua/draw/gpu_painter.lua StandaloneImage: pixels last_used_order
 lua/draw/gpu_painter.lua ConvertedVideoFrame: image
 lua/draw/gpu_painter.lua ScenePiece: id
-lua/draw/gpu_painter.lua RecordedScene: pieces content_identity placement x0 y0 x1 y1 is_moving epoch last_used_order
+lua/draw/gpu_painter.lua RecordedScene: pieces content_identity placement x0 y0 x1 y1 is_moving last_used_order
 lua/draw/gpu_painter.lua PendingScene: content_identity placement x0 y0 x1 y1 top last_used_order
 lua/draw/gpu_painter.lua ShaderRecord: kind offset
 lua/draw/paint.lua LinearGradient: discriminator x0 y0 x1 y1 color_stops is_repeating
@@ -886,7 +886,7 @@ lua/pdog/list_sorting.lua Part: id name label wide of with measured summed whole
 lua/pdog/list_sorting.lua Choice: id label days from to has one many
 lua/pdog/list_sorting.lua Group: id label name discriminator choices of
 lua/pdog/list_sorting.lua Kind: id label parts groups sort layout has_folders
-lua/pdog/list_sorting.lua TypedPiece: from to colon conditions word
+lua/pdog/list_sorting.lua TypedPiece: from to conditions word
 lua/pdog/list_sorting.lua Suggestion: label note from_byte to_byte text
 lua/pdog/list_sorting.lua Reading: left all stop
 lua/pdog/list_sorting.lua Read: known want stop
@@ -1045,13 +1045,13 @@ lua/pdog/indexed_folders.lua Entry: path is_paused
 lua/pdog/indexed_folders.lua Settings: is_automatic private folders
 lua/pdog/indexed_folders.lua Open: entry index name counts bytes is_due
 lua/pdog/indexed_folders.lua Offer: why
-lua/pdog/indexed_folders.lua Info: path said is_paused is_done bytes private replaced
+lua/pdog/indexed_folders.lua Info: path said is_paused is_done bytes private
 lua/pdog/indexed_folders.lua Options: tools settings folder_at is_folder open_index place_of prepare directory list_files power room read_text read_properties log
 lua/pdog/indexed_folders.lua IndexedFolders: place offer can_add add remove deleted pause list info is_automatic problem close changes
 lua/pdog/indexed_window.lua Options: folders shown bytes open_settings seen bindings windows person log
 lua/pdog/installing_fonts.lua Found: own other
 lua/pdog/installing_fonts.lua Installing: folder path_of can find free ready shown
-lua/pdog/installing_fonts.lua Options: files home folder files_of path_of
+lua/pdog/installing_fonts.lua Options: files home folder path_of
 lua/pdog/journal.lua Disk: read replace begin remove part freed list
 lua/pdog/journal.lua New: discriminator edit
 lua/pdog/journal.lua More: discriminator edit
@@ -1511,7 +1511,6 @@ lua/pdog/viewer.lua Tool: press id activate finish
 lua/pdog/viewer.lua Many: folder_at status is_folder count at name thing
 lua/pdog/viewer.lua Manys: of whole
 lua/pdog/viewer.lua Things: steps has held at choose came renamed over hover
-lua/pdog/viewer.lua SidePreview: several
 lua/pdog/viewer.lua Several: count tiles look pictures documents summed read
 lua/pdog/viewer.lua OwnStep: of text
 lua/pdog/viewer.lua History: can step text steps
@@ -1521,7 +1520,7 @@ lua/pdog/viewer.lua View: is_shared mode go_to_text find_in_files about toolbars
 lua/pdog/viewer.lua AskedFor: control action fits title
 lua/pdog/viewer.lua Viewer: keeps_small id open create_thumbnail
 lua/pdog/viewers/alternative_views.lua Kind: id value label
-lua/pdog/viewers/alternative_views.lua AlternativeView: action open offers shares blocked cant kind
+lua/pdog/viewers/alternative_views.lua AlternativeView: action open offers blocked cant kind
 lua/pdog/viewers/alternative_views.lua -: w h wide high other kind setting
 lua/pdog/viewers/text_alternative.lua Options: text back
 lua/pdog/viewers/archive.lua Options: folder
@@ -1756,49 +1755,49 @@ lua/files/trashed.lua Changes: changed_rows gone
 lua/files/trashed.lua Listing: list find_row_by_key subscribe_to_changes
 lua/files/decompressed_random_access.lua Tools: memory
 lua/files/decompressed_random_access.lua Stream: read close
-lua/video/container_metadata.lua ContainerMetadata: width_px height_px frames_per_second duration_seconds
-lua/video/container_metadata.lua MetadataLine: label text
-lua/video/container_metadata.lua MatroskaTrack: number codec width height
-lua/video/container_metadata.lua MatroskaHeader: duration_ticks tracks
-lua/video/container_metadata.lua Mp3Frame: byte_count sample_count samples_per_second layer
-lua/video/video_reader.lua VideoReaderOptions: files memory root event_loop start_process now_ms libraries
-lua/video/video_reader.lua FrameSize: width height
-lua/video/video_reader.lua VideoTrackInfo: width height frames_per_second codec_name frame_count
-lua/video/video_reader.lua SoundTrackInfo: samples_per_second channels codec_name duration_seconds
-lua/video/video_reader.lua SubtitleTrackInfo: codec_name is_text
-lua/video/video_reader.lua SubtitleImage: left_fraction top_fraction width_fraction height_fraction
-lua/video/video_reader.lua DecodedSubtitleLine: start_seconds duration_seconds text numpad_alignment ass_event images text_runs
-lua/video/video_reader.lua VideoFrame: timestamp_seconds duration_seconds timestamp_ticks has_alpha planes
-lua/video/video_reader.lua DecoderRequest: request_name arguments max_cpu_ms callback request
-lua/video/video_reader.lua TrackProcess: stream_index process is_busy
-lua/video/video_reader.lua WaveformPeaks: samples_per_second is_complete pair_count
-lua/video/video_reader.lua UnpaintedImage: first_byte
-lua/video/video_reader.lua FrameReadOptions: can_return_planes output_size
-lua/video/ffmpeg_libraries.lua FfmpegLibraryOptions: files root architecture folder
-lua/video/ffmpeg_libraries.lua LibraryDownloader: fetch address content_type content
-lua/video/ffmpeg_libraries.lua FfmpegDownloadOptions: event_loop folder architecture address
-lua/video/ffmpeg_libraries.lua FfmpegBuild: sha256 byte_count
-lua/video/subtitle_decoder.lua DecodedSubtitleImage: left_fraction top_fraction width_fraction height_fraction width height palette
-lua/video/subtitle_decoder.lua SubtitleEvent: timestamp_ticks duration_ticks ass_event images
-lua/video/subtitle_decoder.lua StoredFrameSize: width height
-lua/video/subtitle_renderer.lua SubtitleRenderOptions: x y width height get_text_style
-lua/video/subtitle_renderer.lua SubtitleBlock: line
-lua/video/peak_finder.lua PeakFinder: samples_per_second
-lua/video/frame_decoder.lua DecodedFrame: frame timestamp_ticks
-lua/video/frame_decoder.lua FrameSearch: mode timestamp_ticks width height can_return_planes seek_count
-lua/video/frame_decoder.lua FoundFrame: timestamp_ticks duration_ticks discriminator
-lua/video/video_player.lua VideoPlayerOptions: memory sound_output schedule now_ms
-lua/video/video_player.lua PlayerOptions: volume speed start_seconds
-lua/video/video_player.lua SampleChunk: first_sample sample_count interleaved_samples
-lua/video/sound_decoder.lua SampleBlock: frame first_sample sample_count
-lua/video/sound_decoder.lua SampleSearch: first_sample sample_count seek_count
-lua/video/media_source.lua MediaSource: path bytes
-lua/video/ass_events.lua AssTextStyle: bold italic underline strike color
 lua/video/ass_events.lua AssStyle: text_style numpad_alignment
+lua/video/ass_events.lua AssTextStyle: bold italic underline strike color
 lua/video/ass_events.lua ParsedAssEvent: text numpad_alignment ass_event text_runs
 lua/video/ass_events.lua SubtitleTextRun: text bold italic underline strike color
+lua/video/container_metadata.lua ContainerMetadata: width_px height_px frames_per_second duration_seconds
+lua/video/container_metadata.lua MatroskaHeader: duration_ticks tracks
+lua/video/container_metadata.lua MatroskaTrack: number codec width height
+lua/video/container_metadata.lua MetadataLine: label text
+lua/video/container_metadata.lua Mp3Frame: byte_count sample_count samples_per_second layer
+lua/video/ffmpeg_libraries.lua FfmpegBuild: sha256 byte_count
+lua/video/ffmpeg_libraries.lua FfmpegDownloadOptions: event_loop folder architecture address
+lua/video/ffmpeg_libraries.lua FfmpegLibraryOptions: files root architecture folder
+lua/video/ffmpeg_libraries.lua LibraryDownloader: fetch address content_type content
+lua/video/frame_decoder.lua DecodedFrame: frame timestamp_ticks
+lua/video/frame_decoder.lua FoundFrame: timestamp_ticks duration_ticks discriminator
+lua/video/frame_decoder.lua FrameSearch: mode timestamp_ticks width height can_return_planes seek_count
+lua/video/media_source.lua MediaSource: path bytes
+lua/video/peak_finder.lua PeakFinder: samples_per_second
+lua/video/sound_decoder.lua SampleBlock: frame first_sample sample_count
+lua/video/sound_decoder.lua SampleSearch: first_sample sample_count seek_count
+lua/video/subtitle_decoder.lua DecodedSubtitleImage: left_fraction top_fraction width_fraction height_fraction width height palette
+lua/video/subtitle_decoder.lua StoredFrameSize: width height
+lua/video/subtitle_decoder.lua SubtitleEvent: timestamp_ticks duration_ticks ass_event images
+lua/video/subtitle_renderer.lua SubtitleBlock: line
+lua/video/subtitle_renderer.lua SubtitleRenderOptions: x y width height get_text_style
+lua/video/video_player.lua PlayerOptions: volume speed start_seconds
+lua/video/video_player.lua SampleChunk: first_sample sample_count interleaved_samples
+lua/video/video_player.lua VideoPlayerOptions: memory sound_output schedule now_ms
+lua/video/video_reader.lua DecodedSubtitleLine: start_seconds duration_seconds text numpad_alignment ass_event images text_runs
+lua/video/video_reader.lua DecoderRequest: request_name arguments max_cpu_ms callback request
+lua/video/video_reader.lua FrameReadOptions: can_return_planes output_size
+lua/video/video_reader.lua FrameSize: width height
+lua/video/video_reader.lua SoundTrackInfo: samples_per_second channels codec_name duration_seconds
+lua/video/video_reader.lua SubtitleImage: left_fraction top_fraction width_fraction height_fraction
+lua/video/video_reader.lua SubtitleTrackInfo: codec_name is_text
+lua/video/video_reader.lua TrackProcess: stream_index process is_busy
+lua/video/video_reader.lua UnpaintedImage: first_byte
+lua/video/video_reader.lua VideoFrame: timestamp_seconds duration_seconds timestamp_ticks has_alpha planes
+lua/video/video_reader.lua VideoReaderOptions: files memory root event_loop start_process now_ms libraries
+lua/video/video_reader.lua VideoTrackInfo: width height frames_per_second codec_name frame_count
+lua/video/video_reader.lua WaveformPeaks: samples_per_second is_complete pair_count
 lua/search/property_index.lua PropertyIndexOptions: now_ms
-lua/search/property_index.lua IndexRow: amount
+lua/search/property_index.lua IndexRow: amount name_id
 lua/search/change_detection.lua PreviousState: token
 lua/search/change_detection.lua StampedKey: key stamp
 lua/search/change_detection.lua ChangedItem: key stamp item
@@ -1903,62 +1902,52 @@ lua/folders/ssh_prompts.lua SshPrompt: title description is_hidden
 lua/folders/entity_tags.lua EntityTagParts: file_type
 lua/folders/webdav_folder.lua WebdavFolderOptions: event_loop connection path
 lua/folders/webdav_folder.lua WebdavItem: path is_folder size_bytes changed_at_unix_seconds content_tag
-lua/font/characters.lua Section: name count
-lua/font/font_face.lua Axis: tag name min default max is_hidden
-lua/font/font_face.lua Style: name axes
-lua/font/font_face.lua Feature: tag name
-lua/font/font_face.lua Face: family style version description glyphs characters units ascender descender ranges axes styles features sample letters
-lua/font/opentype_features.lua Shown: tag label is_usual
-lua/font/font_thumbnail.lua PositionedGlyph: glyph x y
+lua/font/characters.lua BlockSection: character_count
+lua/font/font_face.lua VariationAxis: is_hidden
+lua/font/font_face.lua FaceDescription: version description character_count ascender descender family_name style_name units_per_em
+lua/font/font_thumbnail.lua PlacedGlyphOutline: glyph x y
 lua/font/font_thumbnail.lua Bounds: x0 y0 x1 y1
-lua/font/font_metadata.lua Options: reader path_from_address names
+lua/font/font_metadata.lua FontMetadataOptions: reader path_from_address
 lua/font/properties.lua Tools: memory
-lua/font/properties.lua Place: at size packed
-lua/font/font_reader.lua Laid: height glyphs
-lua/font/font_reader.lua Character: code glyph
-lua/font/font_reader.lua Colored: image left top
-lua/font/font_reader.lua Font: faces names face set lay characters glyph color close
-lua/font/font_reader.lua FontReader: open
-lua/font/font_reader.lua Options: start files memory root schedule now_ms
+lua/font/properties.lua TablePosition: at size packed
+lua/font/font_reader.lua LaidOutText: height_px
+lua/font/font_reader.lua ColorGlyphImage: image left_px top_px
+lua/font/font_reader.lua FontReaderOptions: files memory schedule now_ms
 lua/font/samples.lua Sample: languages text letters
-lua/font/tables.lua Feature: tag name
-lua/font/tables.lua Axis: tag name is_hidden
-lua/font/tables.lua Style: name values
+lua/font/tables.lua FeatureRecord: tag name
+lua/font/tables.lua AxisRecord: tag name is_hidden
+lua/font/tables.lua InstanceRecord: name values
 lua/font/tables.lua Variations: axes styles
-lua/font/view.lua Colors: ink secondary_text_color line fill
-lua/font/view.lua Options: font face names timers person colors copy show_message controls set_axis
-lua/font/view.lua Size: size laid stamp w epoch tries draw
-lua/font/view.lua Chunk: first stamp epoch tries glyphs
-lua/font/view.lua Drawn: list ink x0 x1
-lua/font/view.lua Row: discriminator size section first count
+lua/font/view.lua FontViewColors: ink secondary_text_color line fill
+lua/font/view.lua FontViewOptions: font face character_names timers person copy show_message set_axis get_colors
+lua/font/view.lua TextSize: text_size_px revision requested_epoch glyph_request_count draw
+lua/font/view.lua CharacterChunk: revision requested_epoch glyph_request_count
+lua/font/view.lua DrawnGlyph: ink min_x max_x
+lua/font/view.lua FontViewRow: discriminator text_size_px section
 lua/font/view.lua -: glyph size color picture
 lua/font/woff2.lua Outlines: count
 lua/font/woff2.lua Entry: tag version size
 lua/font/sandboxed_font_reader.lua System: harfbuzz
-lua/font/sandboxed_font_reader.lua Own: index tables face list ranges count given
-lua/formatting/formatter.lua Tools: reader compile
-lua/formatting/formatter.lua Formatter: edits
-lua/formatting/layout.lua Looks: unit separator mark tab_width
-lua/formatting/layout.lua Compiled: code
-lua/formatting/layout.lua Atom: condition number
+lua/font/sandboxed_font_reader.lua SelectedFace: index tables face list ranges count
+lua/formatting/layout.lua BasicCondition: condition
+lua/formatting/layout.lua CompiledCase: code
 lua/formatting/grammar_position_list.lua -: children
-lua/formatting/flat_syntax_tree.lua Grammar: tokens fields keywords
-lua/formatting/flat_syntax_tree.lua Program: source kinds ends
-lua/formatting/flat_syntax_tree.lua Mistake: message from to
-lua/formatting/flat_syntax_tree.lua Reader: grammar read
-lua/formatting/style.lua Names: list set
-lua/formatting/style.lua Where: inside after before
-lua/formatting/style.lua Place: inside after before
-lua/formatting/style.lua Condition: discriminator number names where of
-lua/formatting/style.lua Style: discriminator choice where answer number condition of
-lua/formatting/style.lua Said: discriminator answer number tie is_general condition of
-lua/formatting/style.lua Ties: numbers count
-lua/formatting/style.lua Case: answer number tie is_general conditions
-lua/formatting/style.lua Neighbors: next last
-lua/formatting/style.lua Fault: about message
-lua/formatting/style.lua Known: place next last
-lua/formatting/style.lua Join: parent field child
-lua/formatting/style.lua Questions: places joins names blocks
+lua/formatting/flat_syntax_tree.lua Grammar: keywords token_names
+lua/formatting/flat_syntax_tree.lua FlatSyntaxTree: source
+lua/formatting/flat_syntax_tree.lua SyntaxError: message
+lua/formatting/flat_syntax_tree.lua SyntaxTreeReader: grammar read
+lua/formatting/style.lua PositionPattern: inside after before
+lua/formatting/style.lua GrammarPosition: inside after before
+lua/formatting/style.lua Condition: discriminator number names where
+lua/formatting/style.lua Style: discriminator choice where answer number condition
+lua/formatting/style.lua PositionAnswers: discriminator answer number tie is_general condition alternatives
+lua/formatting/style.lua TieNumbers: count
+lua/formatting/style.lua AnswerCase: answer number tie is_general conditions
+lua/formatting/style.lua NeighborKinds: next last
+lua/formatting/style.lua StyleFault: message
+lua/formatting/style.lua GapPosition: position next last
+lua/formatting/style.lua ChildPosition: parent field child
+lua/formatting/style.lua StyleQuestions: places
 lua/games/built_in_games.lua BuiltInGame: metadata start
 lua/games/built_in_games.lua BuiltInGamesOptions: event_loop library_name
 lua/games/desktop_entry_games.lua DesktopEntryGamesOptions: event_loop launcher find_program
@@ -2094,7 +2083,6 @@ lua/browser_client/javascript_modules.lua Docked: owner inside close
 lua/browser_client/javascript_modules.lua Named: id above
 lua/browser_client/javascript_modules.lua Shared: tabs_above log bindings
 lua/browser_client/javascript_modules.lua Shown: colors own activate active is_single name
-lua/browser_client/javascript_modules.lua Region: from_before from_after
 lua/browser_client/javascript_modules.lua Difference: before after regions
 lua/browser_client/javascript_modules.lua Bridge: picture_of native difference is_read_only is_text
 lua/browser_client/javascript_modules.lua DocumentOptions: documents color pictures picture_at file_of
@@ -2197,7 +2185,7 @@ lua/input/xkb.lua Level: syms acts
 lua/input/xkb.lua Levels: field list
 lua/input/xkb.lua Call: name args
 lua/input/xkb.lua Pair: a b
-lua/input/xkb.lua Expr: number truth word refers call sum difference negative levels
+lua/input/xkb.lua Expr: number word refers call sum difference negative levels
 lua/input/xkb.lua Var: field index value
 lua/input/xkb.lua ModifierDecl: name value
 lua/input/xkb.lua InterpretDecl: sym match body
@@ -2405,30 +2393,30 @@ lua/media/temporary_copies.lua TemporaryCopiesOptions: event_loop path_capabilit
 lua/media/temporary_copies.lua TemporaryCopy: path_capability name path remove
 lua/media/ffmpeg_cutter.lua Packet: at ends
 lua/media/ffmpeg_cutter.lua EncodedFile: start_seconds stream_index
-lua/media/ffmpeg_live_media.lua FfmpegLiveOptions: event_loop memory ffmpeg_program path_capability environment
 lua/media/ffmpeg_live_media.lua FfmpegInput: arguments
-lua/media/ffmpeg_live_media.lua RequestedImageFormat: width_px height_px frames_per_second
 lua/media/ffmpeg_live_media.lua FfmpegLiveFormats: image_format sound_format
+lua/media/ffmpeg_live_media.lua FfmpegLiveOptions: event_loop memory ffmpeg_program path_capability environment
+lua/media/ffmpeg_live_media.lua RequestedImageFormat: width_px height_px frames_per_second
 lua/media/ffmpeg_mixer.lua FfmpegMixingCommand: inputs samples_per_second channels sample_count
 lua/media/ffmpeg_opener.lua FfmpegOpenerOptions: event_loop memory ffmpeg_program path_capability folder environment
 lua/media/ffmpeg_renderer.lua FfmpegRenderingCommand: inputs
-lua/media/ffmpeg_saver.lua FfmpegSaverOptions: memory renderer mixer image_analyzer
 lua/media/ffmpeg_saver.lua ComparedFrame: frame_number file_name
 lua/media/ffmpeg_saver.lua FfmpegEncoder: format pixel_format
-lua/media/rendered_live_media.lua RenderedLiveMediaOptions: event_loop memory renderer mixer
+lua/media/ffmpeg_saver.lua FfmpegSaverOptions: memory renderer mixer image_analyzer
+lua/media/media_analysis.lua SilentRange: start_seconds duration_seconds
 lua/media/rendered_live_media.lua RenderedLiveFormats: frames_per_second samples_per_second channels
+lua/media/rendered_live_media.lua RenderedLiveMediaOptions: event_loop memory renderer mixer
+lua/media/videos.lua RetimedSubtitles: discriminator input start_seconds
+lua/media/videos.lua SoundTrack: sound language title
 lua/media/videos.lua SubtitleLine: start_seconds duration_seconds text
 lua/media/videos.lua SubtitleLineList: discriminator lines
-lua/media/videos.lua SubtitleTimeRange: start_seconds end_seconds
-lua/media/videos.lua SubtitleSource: discriminator
-lua/media/videos.lua RetimedSubtitles: discriminator input start_seconds
-lua/media/videos.lua SubtitleSequencePart: input duration_seconds
 lua/media/videos.lua SubtitleSequence: discriminator parts
-lua/media/videos.lua SoundTrack: sound language title
+lua/media/videos.lua SubtitleSequencePart: input duration_seconds
+lua/media/videos.lua SubtitleSource: discriminator
+lua/media/videos.lua SubtitleTimeRange: start_seconds end_seconds
 lua/media/videos.lua SubtitleTrack: language title
 lua/media/videos.lua VideoChapter: start_seconds title
 lua/media/videos.lua VideoComposition: duration_seconds image frames_per_second sound_tracks subtitle_tracks chapters metadata_tags
-lua/media/media_analysis.lua SilentRange: start_seconds duration_seconds
 lua/media/media_analysis.lua SilenceSearch: source
 lua/media/media_analysis.lua SoundAnalyzer: name
 lua/media/media_analysis.lua BorderSearch: image border_color tolerance
@@ -2787,7 +2775,7 @@ lua/net/service_types.lua Either: discriminator types
 lua/net/service_types.lua All: discriminator types
 lua/net/service_types.lua Named: discriminator name
 lua/net/service_types.lua Anything: discriminator why
-lua/net/service_types.lua Xml: name space item
+lua/net/service_types.lua Xml: name space item is_flat
 lua/net/service_types.lua Field: name data_type is_required description xml
 lua/net/fetch_url.lua UrlFetcherDependencies: now_unix_seconds
 lua/net/fetch_url.lua Options: dependencies headers
@@ -2856,7 +2844,7 @@ lua/notes/logseq.lua Outlined: block from_source text_to to_source indent lines
 lua/notes/logseq.lua ValueThere: value from_byte to_byte
 lua/notes/logseq.lua -: name text values hour minute
 lua/notes/logseq.lua Graph: tools clock name folder unfinished
-lua/notes/markdown.lua Form: is_embedded target part text tail
+lua/notes/markdown.lua Form: is_embedded target part text
 lua/notes/markdown.lua Box: block is_done from_source to_source text before
 lua/notes/notebook_migration.lua LossOfNote: title
 lua/notes/notebook_migration.lua Plan: losses move
@@ -2973,10 +2961,9 @@ lua/pages/watched_file.lua Options: tools folder name read most_bytes
 lua/pages/fonts.lua Metrics: ascent descent gap x_height zero space
 lua/pages/fonts.lua Font: id list primary is_slanted metrics
 lua/pages/fonts.lua Fonts: of
-lua/pages/fonts.lua All: list system_face
 lua/pages/fonts.lua Options: system last
 lua/pages/formulas/font.lua Part: gid from to advance
-lua/pages/formulas/font.lua Parts: list italics overlap
+lua/pages/formulas/font.lua Parts: list italics
 lua/pages/formulas/formula_layout.lua Options: fonts size is_display
 lua/pages/formulas/formula_layout.lua Placed: element x y w ascent descent
 lua/pages/formulas/formula_layout.lua Laid: w ascent descent draw text places
@@ -3028,8 +3015,8 @@ lua/pages/inline_formatting.lua InlineBox: id style element outer is_start is_en
 lua/pages/inline_formatting.lua Span: style box atom element font size meets is_mark is_opaque language
 lua/pages/inline_formatting.lua Shaped: glyphs unsafe width
 lua/pages/inline_formatting.lua Item: first last span face level script glyphs
-lua/pages/inline_formatting.lua Para: cps text spans items item_at adv unsafe levels opens closes start is_ended
-lua/pages/inline_formatting.lua TextBit: x y w style element font size drawn rtl para first last from to
+lua/pages/inline_formatting.lua Para: text spans items item_at unsafe levels opens closes start is_ended
+lua/pages/inline_formatting.lua TextBit: x y w style element font size drawn rtl first last from to
 lua/pages/inline_formatting.lua AtomBit: x y w h atom element from
 lua/pages/inline_formatting.lua BoxBit: x y w h style element has_left has_right depth
 lua/pages/inline_formatting.lua Line: top h baseline x w texts atoms boxes from to is_rtl
@@ -3086,11 +3073,11 @@ lua/pages/properties.lua Corner: across down
 lua/pages/properties.lua Shadow: x y blur spread color is_inside
 lua/pages/properties.lua Decoration: line style color size offset
 lua/pages/properties.lua Piece: discriminator text
-lua/pages/properties.lua Style: display is_rtl width height least_w most_w least_h most_h color background families weight is_italic align indent transform tab raised is_collapsed spacing_x spacing_y is_visible opacity shadows pieces canvas float clear is_moved line_color
+lua/pages/properties.lua Style: display is_rtl width height least_w most_w least_h most_h color background families weight is_italic align indent transform raised is_collapsed spacing_x spacing_y is_visible opacity shadows pieces canvas float clear is_moved line_color
 lua/pages/properties.lua Making: style parent w h is_dark zero text_px density is_old
 lua/pages/properties.lua Said: name set
 lua/pages/properties.lua Property: read copy
-lua/pages/properties.lua Cast: sums color is_inside
+lua/pages/properties.lua Cast: color is_inside
 lua/pages/properties.lua Short: names read has_more
 lua/pages/page_content.lua SeenLink: text address relation
 lua/pages/page_content.lua Pair: name value is_hidden
@@ -3604,56 +3591,56 @@ lua/software/software_source.lua ChangeRequirements: declaration restart
 lua/software/software_source.lua Update: key version
 lua/software/software_source.lua Source: id name list install remove update
 lua/software/software_source.lua Disk: read_file read_beginning list find_file_type size real origin
-lua/audio_io/pulse_sound_output.lua Options: connect read_cookie watch schedule now_ms memory log app_name app_id
 lua/audio_analysis/spectrogram.lua SpectrogramStrip: column_count levels is_complete
-lua/audio_analysis/spectrogram_images.lua SpectrogramInfo: width_px height_px duration_seconds samples_per_second
 lua/audio_analysis/spectrogram_images.lua SpectrogramImages: read_info read_image
+lua/audio_analysis/spectrogram_images.lua SpectrogramInfo: width_px height_px duration_seconds samples_per_second
 lua/audio_analysis/waveforms.lua Waveform: duration_seconds
-lua/audio_io/alsa_devices.lua Options: files recordings process event_loop
 lua/audio_io/alsa_devices.lua DeviceUser: process_id device_name program_name
+lua/audio_io/alsa_devices.lua Options: files recordings process event_loop
+lua/audio_io/connection_store.lua ConnectionStore: graph subscribe_to_changes
 lua/audio_io/connection_store.lua EndpointIdentity: is_source endpoint_type executable_name icon_name
+lua/audio_io/connection_store.lua RememberedConnection: connection is_new
 lua/audio_io/connection_store.lua SavedConnection: source destination
 lua/audio_io/connection_store.lua StoredConnections: connections
-lua/audio_io/connection_store.lua RememberedConnection: connection is_new
-lua/audio_io/connection_store.lua ConnectionStore: graph subscribe_to_changes
+lua/audio_io/mixed_sound_output.lua DelayMeasurement: stream_position
+lua/audio_io/mixed_sound_output.lua Options: event_loop memory log channels max_delay_ms
+lua/audio_io/mixed_sound_output.lua PendingSamples: samples sample_count
+lua/audio_io/mixed_sound_output.lua SoundSegment: stream_position
+lua/audio_io/pipewire_sound_graph.lua Client: name process_id
+lua/audio_io/pipewire_sound_graph.lua GraphObjects: nodes links ports
+lua/audio_io/pipewire_sound_graph.lua Link: output_node_id output_port_id input_node_id input_port_id
+lua/audio_io/pipewire_sound_graph.lua Node: id serial properties state
+lua/audio_io/pipewire_sound_graph.lua Options: connect watch memory event_loop app_name close_descriptor
+lua/audio_io/pipewire_sound_graph.lua Port: order is_monitor
+lua/audio_io/pipewire_sound_graph.lua PortPair: output_port_id input_port_id
 lua/audio_io/port_connections.lua Port: owner_name name direction connect disconnect port_type
 lua/audio_io/port_connections.lua PortConnections: subscribe_to_changes
-lua/audio_io/mixed_sound_output.lua Options: event_loop memory log channels max_delay_ms
-lua/audio_io/mixed_sound_output.lua SoundSegment: stream_position
-lua/audio_io/mixed_sound_output.lua PendingSamples: samples sample_count
-lua/audio_io/mixed_sound_output.lua DelayMeasurement: stream_position
+lua/audio_io/pulse_kill_source_output.lua Options: connect memory watch read_cookie event_loop app_id app_name
+lua/audio_io/pulse_peak_meters.lua MeterStream: endpoint_key
+lua/audio_io/pulse_peak_meters.lua MeterSubscription: targets channels is_ended listener
+lua/audio_io/pulse_peak_meters.lua MeterTarget: endpoint_key serial node_name
+lua/audio_io/pulse_peak_meters.lua Options: connect watch memory app_name read_cookie app_id
+lua/audio_io/pulse_sound_output.lua Options: connect watch schedule now_ms memory log read_cookie app_name app_id
+lua/audio_io/reconnecting_connection_store.lua Options: graph event_loop
+lua/audio_io/sound_devices.lua DevicePort: name is_active activate is_available
+lua/audio_io/sound_devices.lua ProgramCaptureStream: program_name stream_description device_name stop is_monitor
+lua/audio_io/sound_devices.lua ProgramPlaybackStream: program_name stream_description volume_control move_to
+lua/audio_io/sound_devices.lua SoundDevice: name volume_control ports
+lua/audio_io/sound_devices.lua SoundDevices: subscribe_to_changes
+lua/audio_io/sound_devices.lua VolumeControl: set_volume
+lua/audio_io/sound_devices.lua VolumeState: volume is_muted
+lua/audio_io/sound_graph.lua Connection: source_key destination_key is_active
+lua/audio_io/sound_graph.lua ConnectionKeys: source_key destination_key
+lua/audio_io/sound_graph.lua Graph: connections
+lua/audio_io/sound_graph.lua LevelsMeasured: levels
+lua/audio_io/sound_graph.lua PeakLevel: endpoint_key
+lua/audio_io/sound_graph.lua SoundEndpoint: key is_source endpoint_type name stream_description icon_name process_id app_id executable_name is_active
+lua/audio_io/sound_graph.lua SoundGraph: connect disconnect subscribe_to_changes
+lua/audio_io/sound_output.lua Sound: channels samples_per_second sample_count read_samples
+lua/audio_io/wireplumber_sound_devices.lua ActiveLink: output_node_id input_node_id
 lua/audio_io/wireplumber_sound_devices.lua Node: serial properties id parameters
 lua/audio_io/wireplumber_sound_devices.lua Options: pw_dump
-lua/audio_io/wireplumber_sound_devices.lua ActiveLink: output_node_id input_node_id
 lua/audio_io/wireplumber_sound_devices.lua PipewireServerState: nodes
-lua/audio_io/pipewire_sound_graph.lua Options: connect watch memory event_loop app_name close_descriptor
-lua/audio_io/pipewire_sound_graph.lua Node: id serial properties state
-lua/audio_io/pipewire_sound_graph.lua Port: order is_monitor
-lua/audio_io/pipewire_sound_graph.lua Client: name process_id
-lua/audio_io/pipewire_sound_graph.lua Link: output_node_id output_port_id input_node_id input_port_id
-lua/audio_io/pipewire_sound_graph.lua GraphObjects: nodes links ports
-lua/audio_io/pipewire_sound_graph.lua PortPair: output_port_id input_port_id
-lua/audio_io/pulse_kill_source_output.lua Options: connect memory watch read_cookie event_loop app_id app_name
-lua/audio_io/pulse_peak_meters.lua Options: connect watch memory app_name read_cookie app_id
-lua/audio_io/pulse_peak_meters.lua MeterTarget: endpoint_key serial node_name
-lua/audio_io/pulse_peak_meters.lua MeterSubscription: targets channels is_ended listener
-lua/audio_io/pulse_peak_meters.lua MeterStream: endpoint_key
-lua/audio_io/reconnecting_connection_store.lua Options: graph event_loop
-lua/audio_io/sound_devices.lua VolumeState: volume is_muted
-lua/audio_io/sound_devices.lua DevicePort: name is_active activate is_available
-lua/audio_io/sound_devices.lua VolumeControl: set_volume
-lua/audio_io/sound_devices.lua SoundDevice: name volume_control ports
-lua/audio_io/sound_devices.lua ProgramPlaybackStream: program_name stream_description volume_control move_to
-lua/audio_io/sound_devices.lua ProgramCaptureStream: program_name stream_description device_name stop is_monitor
-lua/audio_io/sound_devices.lua SoundDevices: subscribe_to_changes
-lua/audio_io/sound_graph.lua Connection: source_key destination_key is_active
-lua/audio_io/sound_graph.lua Graph: connections
-lua/audio_io/sound_graph.lua PeakLevel: endpoint_key
-lua/audio_io/sound_graph.lua LevelsMeasured: levels
-lua/audio_io/sound_graph.lua ConnectionKeys: source_key destination_key
-lua/audio_io/sound_graph.lua SoundGraph: subscribe_to_changes connect disconnect
-lua/audio_io/sound_graph.lua SoundEndpoint: key is_source endpoint_type name stream_description icon_name process_id app_id executable_name is_active
-lua/audio_io/sound_output.lua Sound: samples_per_second channels sample_count read_samples
 lua/audio_io/sound_output.lua PlaybackOptions: volume
 lua/audio_io/sound_output.lua Playback: set_volume stop has_ended error_message
 lua/audio_io/sound_output.lua SoundOutput: error_message play close
@@ -3668,7 +3655,7 @@ lua/svg/drawings.lua Options: fonts schedule now_ms
 lua/svg/filters.lua Options: is_box
 lua/svg/filters.lua Result: layer x0 y0 x1 y1
 lua/svg/pixel_layers.lua Layer: x0 y0 x1 y1 w h px
-lua/svg/text_outlines.lua FontProvider: family_face preferred_face list
+lua/svg/text_outlines.lua FontProvider: list
 lua/svg/scene_painter.lua Seen: x0 y0 x1 y1 mask
 lua/svg/scene_painter.lua Level: w h px
 lua/svg/paths.lua Line: points is_closed
@@ -3902,187 +3889,166 @@ lua/terminals/terminal_automation.lua Cell: row column cells look
 lua/terminals/terminal_automation.lua HasText: stretches
 lua/terminals/protocol.lua Sent: rows pictures last
 lua/terminals/protocol.lua Got: rows pictures
-lua/text/comparison.lua Run: from to lines
-lua/text/comparison.lua Words: removed added
-lua/text/comparison.lua Edit: from to text
-lua/text/difference.lua Region: from_before from_after
+lua/text/comparison.lua UnchangedRun: start_byte end_byte hidden_line_count
+lua/text/comparison.lua ChangedWords: removed added
+lua/text/comparison.lua MissedChange: start_byte end_byte inserted_text
 lua/text/difference.lua Range: from_byte to_byte
-lua/text/difference.lua Span: a a_end b b_end depth
-lua/text/difference.lua Known: count ids
-lua/text/difference.lua Side: content at finish rest ids starts
-lua/text/difference.lua Link: a b before
-lua/text/edit.lua TextSource: bytes
-lua/text/edit.lua Going: from to text
+lua/text/difference.lua CompareSpan: a a_end b b_end depth
+lua/text/difference.lua NumberedTokens: count
+lua/text/difference.lua LineReader: content end_byte line_starts
+lua/text/difference.lua UniqueMatch: a b
+lua/text/edit.lua TextSource: byte_count
+lua/text/edit.lua EditedRange: start_byte end_byte inserted_text
 lua/text/edit.lua TextReplacement: removed
 lua/text/edit.lua Selection: anchor caret affinity
-lua/text/edit.lua State: content anchor caret affinity undo_stack redo_stack
-lua/text/edit.lua Showing: before replaced shares
-lua/text/edit.lua Joined: of text
-lua/text/edit.lua Joining: edit
+lua/text/edit.lua CachedText: content text
+lua/text/edit.lua EditGroup: edit
 lua/text/edit.lua Options: text content multiline password can_change now_ms saved_state
 lua/text/edit_set.lua EditedText: address content
 lua/text/edit_set.lua EditPart: text from_byte to_byte replacement
 lua/text/edit_set.lua EditEntry: label
 lua/text/edit_set.lua EditSet: title texts entries
-lua/text/edit_set.lua Placed: part order
-lua/text/edit_set.lua Done: undo
-lua/text/editor.lua ProblemProvider: marks
-lua/text/editor.lua Token: start_byte colon end_byte
-lua/text/editor.lua Shown: replace
-lua/text/editor.lua Clause: start finish style
-lua/text/editor.lua Preedit: text cursor segments
-lua/text/editor.lua Composed: text cursor_begin segments
-lua/text/editor.lua Update: preedit commit delete
-lua/text/editor.lua BaseChosen: from to first last unit stamp
-lua/text/editor.lua Pressed: unit first last others
-lua/text/editor.lua FoldMark: x y w h ascent at top
-lua/text/editor.lua Block: region sub y h
-lua/text/editor.lua RemovedLines: discriminator base number y h first_line_index
-lua/text/editor.lua FoldedLines: discriminator y h lines from
-lua/text/editor.lua Across: y h
-lua/text/editor.lua SameLine: number
-lua/text/editor.lua Changes: rows added
-lua/text/editor.lua ChangeMark: y h
-lua/text/editor.lua Blank: x y w h is_tab
-lua/text/editor.lua MarkBox: x y w h
-lua/text/editor.lua Marked: problem_severity
+lua/text/edit_set.lua AppliedEditSet: undo
+lua/text/edit_set.lua OrderedEditPart: part order
+lua/text/editor.lua BaseSelection: start_byte end_byte pressed_start_byte pressed_end_byte selection_unit
+lua/text/editor.lua ChangeMark: y height
+lua/text/editor.lua FoldMark: x y ascent width height line_start_byte
+lua/text/editor.lua FoldedLines: discriminator y height start_byte
+lua/text/editor.lua InputMethodPreedit: text cursor_begin segments
+lua/text/editor.lua InputMethodUpdate: preedit commit delete
+lua/text/editor.lua PointerSelection: selection_unit pressed_start_byte pressed_end_byte
+lua/text/editor.lua Preedit: text segments cursor_byte
+lua/text/editor.lua PreeditSegment: start_byte end_byte style
+lua/text/editor.lua ProblemMark: problem_severity
+lua/text/editor.lua RemovedBlock: region removed_text_layout y height
+lua/text/editor.lua RemovedLines: discriminator y first_line_index line_number height removed_text_layout last_line_index
+lua/text/editor.lua TextRectangle: x y width height
+lua/text/editor.lua TextToken: start_byte end_byte
+lua/text/editor.lua VerticalRange: y height
+lua/text/editor.lua WhitespaceMark: x y width height is_tab
 lua/text/editor.lua FoldedProblem: problem_severity
-lua/text/editor.lua Caret: x y h
-lua/text/editor.lua Rect: x y w h
-lua/text/editor.lua Input: text cursor anchor rect multiline purpose
-lua/text/folding.lua Fold: start_byte end_byte lines
-lua/text/folding.lua Reach: from to
-lua/text/folding.lua Open: indent from line
-lua/text/font_choice.lua Choice: family size weight features axes
-lua/text/font_file.lua File: bytes size close
-lua/text/font_names.lua NameRecord: id language text
-lua/text/font_names.lua Face: names
-lua/text/fontconfig.lua Element: name text
-lua/text/fontconfig.lua Item: expr test value unknown family choices edit pattern known
-lua/text/fontconfig.lua Open: element texts
-lua/text/fontconfig.lua Text: discriminator text
-lua/text/fontconfig.lua Num: discriminator number
-lua/text/fontconfig.lua Truth: discriminator truth
-lua/text/fontconfig.lua Langset: discriminator tags
+lua/text/editor.lua CaretRectangle: x y height
+lua/text/editor.lua DeviceRectangle: x y width height
+lua/text/editor.lua InputMethodContext: text cursor_byte multiline purpose
+lua/text/folding.lua Fold: start_byte end_byte hidden_line_count
+lua/text/folding.lua OpenBlock: line_index indentation_width
+lua/text/folding.lua SelectedRange: start_byte end_byte
+lua/text/font_choice.lua FontChoice: family weight axes
+lua/text/font_file.lua FontFile: bytes size close
+lua/text/font_names.lua NameRecord: language text name_id
+lua/text/fontconfig.lua BooleanValue: discriminator
+lua/text/fontconfig.lua LanguageSet: discriminator
+lua/text/fontconfig.lua NumberValue: discriminator number
+lua/text/fontconfig.lua OpenElement: element
+lua/text/fontconfig.lua ParsedItem: test value is_unknown edit is_known
+lua/text/fontconfig.lua TextValue: discriminator text
+lua/text/fontconfig.lua XMLElement: name text attributes
 lua/text/fontconfig.lua Matrix: discriminator xx xy yx yy
-lua/text/fontconfig.lua Binary: op left right
-lua/text/fontconfig.lua Unary: op operand
-lua/text/fontconfig.lua Property: object target
-lua/text/fontconfig.lua MatrixExpr: xx xy yx yy
-lua/text/fontconfig.lua Choice: condition rest
-lua/text/fontconfig.lua Expr: value property constant matrix choice binary list
-lua/text/fontconfig.lua Bound: value binding
-lua/text/fontconfig.lua Test: discriminator kind object op exprs
-lua/text/fontconfig.lua Edit: discriminator object mode binding exprs
-lua/text/fontconfig.lua Files: read_file list find_file_type realpath is_link
+lua/text/fontconfig.lua BinaryExpression: operator left right
+lua/text/fontconfig.lua BoundValue: value binding
+lua/text/fontconfig.lua ConditionalExpression: condition branches
+lua/text/fontconfig.lua Expression: value property matrix binary list
+lua/text/fontconfig.lua FileAccess: read_file list find_file_type realpath is_link
+lua/text/fontconfig.lua MatrixExpression: xx xy yx yy
+lua/text/fontconfig.lua PropertyReference: object target
+lua/text/fontconfig.lua RuleEdit: discriminator object mode binding expressions
+lua/text/fontconfig.lua RuleTest: discriminator target object operator expressions
+lua/text/fontconfig.lua UnaryExpression: operator operand
 lua/text/fontconfig.lua Options: getenv files cwd
-lua/text/fonts.lua Box: x0 y0 x1 y1
-lua/text/fonts.lua Face: id file index hb font units ascender descender line_gap color has ink langs wanted
-lua/text/fonts.lua Record: file index families style weight width italic fixed langs color axes has has_any
-lua/text/fonts.lua Database: faces
-lua/text/fonts.lua System: database preferred
-lua/text/fonts.lua Files: open
-lua/text/fonts.lua Opened: file faces made bytes
-lua/text/fonts.lua Options: hb files locale system home_folder_path
-lua/text/fonts.lua Language: lang script region tag
-lua/text/fonts.lua Declared: lang script region strength
-lua/text/fonts.lua Cluster: needs color script
-lua/text/fonts.lua Stretch: first_code_point_index last_code_point_index face
-lua/text/fonts.lua FontSelectionReason: n rules
-lua/text/fonts.lua Family: name is_fixed
-lua/text/fonts.lua Fonts: face family_face list system_face families files_of name family preferred_face
-lua/text/fonts.lua FontListOptions: is_italic primary system weight families
-lua/text/glyphs.lua Entry: image bytes
-lua/text/harfbuzz.lua Axis: tag min default max
-lua/text/harfbuzz.lua Colors: paint layers png
+lua/text/fonts.lua Cluster: script
+lua/text/fonts.lua DeclaredLanguage: language script region strength
+lua/text/fonts.lua Face: id file index ascender descender line_gap units_per_em has_color_glyphs strength_by_language
+lua/text/fonts.lua FaceRun: face
+lua/text/fonts.lua FileAccess: open
+lua/text/fonts.lua FontFamily: name is_monospaced
+lua/text/fonts.lua FontListOptions: is_italic primary weight
+lua/text/fonts.lua InkBox: x0 y0 x1 y1
+lua/text/fonts.lua OpenedFontFile: file
+lua/text/fonts.lua Options: harfbuzz files locale home_folder_path
+lua/text/fonts.lua SystemFace: file index family_names style_name weight width is_italic is_monospaced strength_by_language has_color_glyphs axes
+lua/text/fonts.lua SystemFaceDatabase: faces
+lua/text/fonts.lua TextLanguage: language script region tag
+lua/text/glyphs.lua CachedGlyph: image byte_count
+lua/text/harfbuzz.lua AxisInfo: tag default max
 lua/text/harfbuzz.lua LineExtents: ascender descender line_gap
-lua/text/harfbuzz.lua Extents: width height
-lua/text/harfbuzz.lua Color: r g b a fg
-lua/text/harfbuzz.lua Stop: offset color
-lua/text/harfbuzz.lua Stops: list extend
-lua/text/harfbuzz.lua Affine: a b c d e f
-lua/text/harfbuzz.lua PushTransform: discriminator by
+lua/text/harfbuzz.lua GlyphExtents: width height
+lua/text/harfbuzz.lua Color: r g b a
+lua/text/harfbuzz.lua ColorLine: color_stops extend_mode
+lua/text/harfbuzz.lua AffineTransform: a b c d e f
+lua/text/harfbuzz.lua PushTransform: discriminator transform
 lua/text/harfbuzz.lua PopTransform: discriminator
-lua/text/harfbuzz.lua PushClipGlyph: discriminator gid
+lua/text/harfbuzz.lua PushClipGlyph: discriminator glyph_id
 lua/text/harfbuzz.lua PushClipBox: discriminator x0 y0 x1 y1
 lua/text/harfbuzz.lua PopClip: discriminator
-lua/text/harfbuzz.lua Solid: discriminator color
-lua/text/harfbuzz.lua Picture: discriminator data w h format extents
-lua/text/harfbuzz.lua Linear: discriminator stops x0 y0 x1 y1 x2 y2
-lua/text/harfbuzz.lua Radial: discriminator stops x0 y0 x1 y1
-lua/text/harfbuzz.lua Sweep: discriminator stops x y start finish
+lua/text/harfbuzz.lua GlyphImage: discriminator data width height format extents
+lua/text/harfbuzz.lua PaintLinearGradient: discriminator color_line x0 y0 x1 y1 x2 y2
+lua/text/harfbuzz.lua PaintRadialGradient: discriminator color_line x0 y0 x1 y1
+lua/text/harfbuzz.lua PaintSweepGradient: discriminator color_line center_x center_y
 lua/text/harfbuzz.lua PushGroup: discriminator
-lua/text/harfbuzz.lua PopGroup: discriminator mode
-lua/text/harfbuzz.lua Split: glyph tables shared
-lua/text/harfbuzz.lua Synthetic: bold
-lua/text/language.lua Tag: language script region rest
-lua/text/layout.lua Fonts: primary reason
+lua/text/harfbuzz.lua PopGroup: discriminator
+lua/text/language.lua LanguageTag: language script region extensions
+lua/text/layout.lua LayoutFonts: primary
 lua/text/layout.lua Emphasis: start_byte end_byte
-lua/text/layout.lua Stops: step near space
-lua/text/layout.lua Style: fonts size direction language tab stops
-lua/text/layout.lua Begun: rtl indent
-lua/text/layout.lua Shift: x y
-lua/text/layout.lua Glyph: gid cp adv shift
-lua/text/layout.lua Shaped: glyphs unsafe width
-lua/text/layout.lua Item: first last face level rtl script shaped is_tab
-lua/text/layout.lua GlyphRun: face glyphs rtl x first_code_point_index last_code_point_index base
-lua/text/layout.lua Grapheme: index start finish left right rtl
-lua/text/layout.lua Graphemes: list leading
-lua/text/layout.lua DrawableLine: ascent ink cps first_code_point_index fonts language
-lua/text/layout.lua Line: last width descent height index start finish top baseline x
-lua/text/layout.lua ColoredRange: first_code_point_index last_code_point_index color
-lua/text/layout.lua Origin: para head tail
-lua/text/layout.lua Piece: last item shaped
-lua/text/layout.lua Segment: first last is_word
-lua/text/layout.lua Scripted: first last level script
-lua/text/layout.lua Cluster: cp last left right
-lua/text/layout.lua TextStyle: fonts size align direction language tab should_indent_wrapped_lines
-lua/text/layout.lua Rect: x y w h line
-lua/text/line_edits.lua Block: from to
-lua/text/line_edits.lua Marks: line block_comment_markers
-lua/text/line_edits.lua CodeLines: unit line blocks
-lua/text/line_edits.lua Line: from text
-lua/text/virtualized_layout.lua Anchor: at y
-lua/text/virtualized_layout.lua Row: start_byte to height name
+lua/text/layout.lua TabStops: interval
+lua/text/layout.lua ParagraphStyle: fonts size direction language tab_spaces should_indent_wrapped_lines
+lua/text/layout.lua ParagraphStart: is_right_to_left indentation_width
+lua/text/layout.lua GlyphOffset: x y
+lua/text/layout.lua PositionedGlyph: glyph_id advance
+lua/text/layout.lua ShapedText: glyphs width
+lua/text/layout.lua ShapingItem: first_code_point_index last_code_point_index face embedding_level is_right_to_left script_tag shaped_text is_tab
+lua/text/layout.lua GlyphRun: face glyphs is_right_to_left x
+lua/text/layout.lua Grapheme: index start_byte end_byte left right is_right_to_left
+lua/text/layout.lua DrawableLine: ascent fonts language first_code_point_index
+lua/text/layout.lua Line: last_code_point_index width descent height index start_byte end_byte top baseline x indentation_width paragraph
+lua/text/layout.lua ColoredRange: color
+lua/text/layout.lua EditedParagraph: paragraph
+lua/text/layout.lua ShapedPiece: last_code_point_index item shaped_text
+lua/text/layout.lua WordSegment: first_code_point_index last_code_point_index
+lua/text/layout.lua ScriptAndLevelRun: first_code_point_index last_code_point_index embedding_level script_tag
+lua/text/layout.lua GlyphCluster: first_code_point_offset last_code_point_offset left right
+lua/text/layout.lua TextStyle: fonts size direction language tab_spaces should_indent_wrapped_lines
+lua/text/layout.lua LineRectangle: x y width height line_index
+lua/text/line_edits.lua LineBlock: start_byte end_byte
+lua/text/line_edits.lua CommentMarkers: line_comment_marker block_comment_markers
+lua/text/line_edits.lua CodeLines: indentation_unit line_comment_marker block_words
+lua/text/line_edits.lua LineToComment: start_byte text
+lua/text/virtualized_layout.lua AnchorLine: start_byte y
+lua/text/virtualized_layout.lua BlockRow: start_byte end_byte height name
 lua/text/virtualized_layout.lua PlacedRow: row y
-lua/text/virtualized_layout.lua KnownRow: y shift
-lua/text/find_and_replace.lua Sought: text is_word
-lua/text/find_and_replace.lua Matching: overlap conditions find replaced
-lua/text/one_glyph.lua Index: at count data finish
-lua/text/one_glyph.lua Place: format image at size metrics
-lua/text/glyph_rasterizer.lua Image: w h left top alpha px fg
-lua/text/glyph_rasterizer.lua Segment: y x0 x1 top target
-lua/text/glyph_rasterizer.lua Stem: top bottom width
-lua/text/glyph_rasterizer.lua Zone: top
-lua/text/glyph_rasterizer.lua -: y target
-lua/text/color_glyphs.lua Line: count first last at extend
-lua/text/color_glyphs.lua ForeGround: r g b a
-lua/text/color_glyphs.lua Transform: by below
-lua/text/color_glyphs.lua Clip: cover below
-lua/text/color_glyphs.lua Group: px below
+lua/text/virtualized_layout.lua EstimatedRow: y
+lua/text/find_and_replace.lua SearchQuery: text
+lua/text/find_and_replace.lua TextMatcher: conditions find
+lua/text/one_glyph.lua CFFIndex: item_count end_offset
+lua/text/one_glyph.lua BitmapLocation: byte_count image_format
+lua/text/glyph_rasterizer.lua GlyphBitmap: width height left top alpha
+lua/text/glyph_rasterizer.lua HorizontalSegment: font_y min_x max_x is_top target_y is_flat
+lua/text/glyph_rasterizer.lua HorizontalStem: top bottom width
+lua/text/glyph_rasterizer.lua BlueZone: is_top
+lua/text/glyph_rasterizer.lua -: font_y target_y
+lua/text/color_glyphs.lua ResolvedColorLine: extend_mode
+lua/text/color_glyphs.lua TextColor: r g b a
+lua/text/color_glyphs.lua TransformStack: transform below
+lua/text/color_glyphs.lua ClipStack: below
+lua/text/color_glyphs.lua GroupStack: layer below
 lua/text/regular_expression.lua Span: start_byte end_byte
 lua/text/regular_expression.lua Match: groups
-lua/text/regular_expression.lua Range: from to
-lua/text/regular_expression.lua Set_: discriminator ranges is_not
-lua/text/regular_expression.lua At: discriminator what
-lua/text/regular_expression.lua Several: discriminator of least most is_lazy
-lua/text/regular_expression.lua Group: discriminator of number
-lua/text/regular_expression.lua Row: discriminator all
-lua/text/regular_expression.lua Either: discriminator all
-lua/text/regular_expression.lua Step: discriminator set what x y
-lua/text/regular_expression.lua Pattern: find needs groups
-lua/text/piece_tree.lua Base: text starts sums parts
-lua/text/piece_tree.lua PieceTree: bytes height piece base from left right
-lua/text/piece_tree.lua Measure: of known
+lua/text/regular_expression.lua CodePointInterval: first_code_point last_code_point
+lua/text/regular_expression.lua CharacterSet: discriminator ranges
+lua/text/regular_expression.lua Assertion: discriminator assertion_sign
+lua/text/regular_expression.lua Repetition: discriminator inner_node is_lazy
+lua/text/regular_expression.lua Group: discriminator inner_node
+lua/text/regular_expression.lua Sequence: discriminator
+lua/text/regular_expression.lua Alternation: discriminator alternatives
+lua/text/regular_expression.lua Instruction: discriminator assertion_sign
+lua/text/piece_tree.lua BackingString: text
+lua/text/piece_tree.lua PieceTree: byte_count height piece start_byte left right
 lua/text/source_edits.lua Edit: from_byte to_byte replacement
-lua/text/source_edits.lua Piece: from to new
-lua/text/system_fonts.lua Record: index families style weight width italic fixed langs cover color format axes
-lua/text/system_fonts.lua Scanned: name stamp faces
-lua/text/system_fonts.lua Directory: stamp files
-lua/text/system_fonts.lua Files: list find_file_type stat realpath open
-lua/text/system_fonts.lua Cache: read write
-lua/text/system_fonts.lua Options: hb memory files config cache
-lua/text/system_fonts.lua Fresh: directories changed
+lua/text/source_edits.lua ComposedPiece: start_byte end_byte inserted_text
+lua/text/system_fonts.lua ScannedFace: index family_names style_name weight width is_italic is_monospaced has_color_glyphs axes
+lua/text/system_fonts.lua ScannedFontFile: name modification_stamp
+lua/text/system_fonts.lua ScannedDirectory: modification_stamp
+lua/text/system_fonts.lua FileAccess: list find_file_type stat realpath open
+lua/text/system_fonts.lua Options: harfbuzz memory files config cache
 lua/object_store/change_tracking.lua Noted: by count key of
 lua/object_store/change_tracking.lua ChangeReader: reads
 lua/object_store/store_worker.lua Options: sys library path
@@ -4152,7 +4118,7 @@ lua/object_store/store.lua There: value when wanted
 lua/object_store/store.lua -: step done
 lua/times/days.lua Day: year month day
 lua/times/recurrence.lua RecurrenceWeekday: weekday nth
-lua/times/recurrence.lua RecurrenceRule: unit months weekdays hours minutes seconds
+lua/times/recurrence.lua RecurrenceRule: unit months weekdays hours minutes seconds interval
 lua/times/time_zones.lua TimeZone: name
 lua/times/time_zones.lua TransitionRule: month nth weekday
 lua/times/time_zones.lua Observance: offset_seconds
@@ -4188,7 +4154,7 @@ lua/ui/chooser.lua ChoiceGroup: label discriminator choices
 lua/ui/chooser.lua Chooser: get_color id label is_always_visible text_field get_value_text
 lua/ui/chooser.lua MaxPanelSize: width height
 lua/ui/chooser.lua ChooserOptions: user_preferences colors icon_name on_hint_changed scroll_bar_state
-lua/ui/code_colors.lua NamedColorGroup: color
+lua/ui/code_colors.lua NamedColorGroup: color token_names
 lua/ui/code_colors.lua DiffBackgroundColors: added removed
 lua/ui/code_colors.lua ChangeMarkColors: added changed removed
 lua/ui/color_chooser.lua NamedColor: label color
@@ -4223,29 +4189,29 @@ lua/ui/window_styles.lua ScrollingBoxOptions: key control scroll_bar_state scrol
 lua/ui/window_styles.lua BoxMetrics: border_width min_width max_width min_height max_height
 lua/ui/window_styles.lua BoxStructure: is_right_to_left has_background is_vertically_centered should_keep_content_height intrinsic_widths reserved_width em_px
 lua/ui/window_styles.lua -: base style
-lua/ui/window_styles.lua PictureBoxOptions: key control width height
 lua/ui/edit_review.lua EditReviewOptions: now_ms ui_state
 lua/ui/edit_review.lua ReviewRow: sibling_index sibling_count
-lua/ui/elements.lua UserPreferences: get_text_style is_right_to_left has_no_hover prefers_dark_colors prefers_reduced_motion em_px
 lua/ui/elements.lua AvailableSpace: width height is_right_to_left horizontal_scroll_position max_overscroll_after max_overscroll_before
+lua/ui/elements.lua ClipBorder: corner_radius_px
+lua/ui/elements.lua DrawingElement: discriminator key control draw draw_arguments width height needs_visible_box
+lua/ui/elements.lua DrawingStatus: is_focused is_focused_by_keyboard is_pressed is_hovered
+lua/ui/elements.lua GroupBackdrop: draw draw_arguments
+lua/ui/elements.lua GroupEffects: backdrop opacity scale blend_mode clip_shape
+lua/ui/elements.lua GroupElement: discriminator key control children overlay effects clip_border empty_width_px is_drawn_last is_hover_tracked is_merged_with_inner_control layout_manager min_width_px
 lua/ui/elements.lua LayoutChild: measure_intrinsic_widths measure get_min_and_empty_width
 lua/ui/elements.lua LayoutChildren: count
 lua/ui/elements.lua LayoutManager: measure_intrinsic_widths place_children
-lua/ui/elements.lua DrawingStatus: is_focused is_focused_by_keyboard is_pressed is_hovered
-lua/ui/elements.lua TextElement: discriminator display_options key control text style color editor text_halo highlight_colors should_fill_width
-lua/ui/elements.lua DrawingElement: discriminator key control draw draw_arguments width height needs_visible_box
-lua/ui/elements.lua GroupBackdrop: draw draw_arguments
-lua/ui/elements.lua GroupEffects: backdrop opacity scale blend_mode clip_shape
-lua/ui/elements.lua ClipBorder: corner_radius_px
-lua/ui/elements.lua GroupElement: discriminator key control children overlay effects clip_border empty_width_px is_drawn_last is_hover_tracked is_merged_with_inner_control layout_manager min_width_px
-lua/ui/elements.lua ViewElement: discriminator key control scroll_bar_state item_source anchored_style_sheet scroll_position scrolling_layout
 lua/ui/elements.lua NestedUiContext: is_quiet timer_queue item_query_queue interaction_state set_stroke_phase
 lua/ui/elements.lua PartElement: discriminator key control argument create_element
-lua/ui/window_fade.lua FadedArea: x y width height
-lua/ui/text_field.lua SavedFieldState: content anchor caret affinity undo_stack redo_stack
-lua/ui/text_field.lua TextFieldOptions: text content is_password now_ms
-lua/ui/text_field.lua CodeOptions: block_comment_markers
+lua/ui/elements.lua TextElement: discriminator display_options key control text style color editor text_halo highlight_colors should_fill_width
+lua/ui/elements.lua UserPreferences: get_text_style is_right_to_left has_no_hover prefers_dark_colors prefers_reduced_motion em_px
+lua/ui/elements.lua ViewElement: discriminator key control scroll_bar_state item_source anchored_style_sheet scroll_position scrolling_layout
+lua/ui/text_field.lua CodeOptions: block_comment_markers line_comment_marker block_words
+lua/ui/text_field.lua SavedFieldState: content anchor caret affinity
 lua/ui/text_field.lua StyledEditor: text_style editor
+lua/ui/text_field.lua TextFieldOptions: text content is_password now_ms
+lua/ui/window_fade.lua FadedArea: x y width height
+lua/ui/window_styles.lua PictureBoxOptions: key control width height
 lua/ui/text_field.lua QuotedTextRange: from_byte to_byte text
 lua/ui/text_field.lua LocatedTextRange: line_number
 lua/ui/field_help.lua FieldHelpOptions: event_loop document_name show_message edited_text
@@ -4344,7 +4310,6 @@ lua/ui/palette.lua ItemThumbnail: image text
 lua/ui/palette.lua PaletteItem: is_destructive is_first rank is_last key label secondary_text shortcut_text run
 lua/ui/palette.lua PaletteOptions: ui_state now_ms accessible_name search
 lua/ui/palette.lua Palette: list_items set_text select_all get_page find_image
-lua/ui/user_preferences.lua FontChoice: fonts
 lua/ui/zoomable_plane.lua ViewSize: width height
 lua/ui/zoomable_plane.lua SavedPlaneView: fit_mode scale
 lua/ui/zoomable_plane.lua Point: x y
@@ -4450,19 +4415,9 @@ lua/ui/window.lua NewWindowAwaitingFocus: deadline_ms
 lua/ui/window.lua WindowContent: options is_closed ui window read_clipboard draw_if_changed on_closed close set_title get_ms_until_next_event
 lua/ui/window.lua WindowContentHandle: replace switch_to_window move_and_resize discard_saved_position request_activation set_window_role set_title read_clipboard
 lua/ui/window.lua -: x y time
-lua/unicode/bidi.lua Para: level levels classes
-lua/unicode/bidi.lua Embedding: level
-lua/unicode/bidi.lua Run: first level before after at types
-lua/unicode/bidi.lua Open: close at depth outer
-lua/unicode/encoding_guess.lua Known: encodings kinds
-lua/unicode/encoding_guess.lua Double: id code is_usual
 lua/unicode/encoding_lists.lua Encoding: id label
-lua/unicode/encoding_lists.lua Language: encodings small large
-lua/unicode/encodings.lua EncodingInfo: id codes
-lua/unicode/encodings.lua Encoder: push
-lua/unicode/encodings.lua Pairs: of back several
-lua/unicode/names.lua Block: name
-lua/unicode/names.lua Names: blocks
+lua/unicode/character_names.lua CharacterNames: blocks
+lua/unicode/character_names.lua UnicodeBlock: first_code_point last_code_point
 lua/event_loop.lua WaitableEventLoop: schedule wait
 lua/call_observer.lua RetainedContent: discriminator text
 lua/call_observer.lua OmittedContent: discriminator size_bytes
@@ -4589,7 +4544,7 @@ lua/web/server.lua HttpContent: media_type body status
 lua/web/server.lua WebServerOptions: listen schedule memory now_ms now_unix_seconds random_bytes log
 lua/web/server.lua BaseUrl: origin
 lua/web/server.lua SiteOptions: port page_build_id page_state_store has_running_changes create_shared_objects
-lua/web/server.lua ContentTransfer: read_byte_range
+lua/web/server.lua ContentTransfer: read_byte_range end_offset
 lua/web/server.lua IncompleteRequest: request parts
 lua/web/event_stream.lua EventStreamOptions: now_ms log schedule_processing
 lua/web/event_stream.lua WebSocketConnection: send close
@@ -4702,7 +4657,7 @@ lua/writing/syntax_highlighter.lua Colorer: open
 lua/writing/assisted_text.lua Options: event_loop content
 lua/writing/assisted_text.lua Region: from to
 lua/writing/assisted_text.lua LocatedProblem: from_byte to_byte problem line
-lua/writing/assisted_text.lua Line: helper name text is_busy reading is_closed tries regions waiting listing asked
+lua/writing/assisted_text.lua Line: helper name text is_busy reading is_closed regions waiting listing asked
 lua/writing/assisted_text.lua Waiting: hear
 lua/writing/language_assistant.lua NewText: name content
 lua/writing/language_assistant.lua TextChange: name from_byte to_byte text
@@ -4817,73 +4772,88 @@ lua/image/metadata/remove_metadata.lua ImageWithoutMetadata: bytes is_png
 lua/image/image_reader.lua ImageReader: open_image read_image
 lua/image/jpeg_crop.lua JpegCropper: parse_croppable_jpeg
 lua/image/metadata/ai_generator_metadata.lua GeneratorMetadata: entries model_name
-lua/actions/cancelable_operations.lua OperationState: on_cancel
 lua/actions/bound_action.lua BoundAction: action_id
-lua/extensions/vscode_manifest.lua Contribution: point_count
-lua/image/resized_image.lua ResamplingJob: offset_x offset_y
-lua/browser_client/planes.lua Native: draw_over
-lua/tray/dbus_menu.lua MenuRow: row_number
-lua/ui/element_tree.lua LineNumberLayouts: layout_count
-lua/pdog/naming_rules.lua SymbolFacts: symbol_name
-lua/ui/style_sheets.lua DefaultFocusStyle: conditional_style
-lua/ui/window_styles.lua WindowStyler: find_picture em_px
-lua/writing/language_assistant.lua SeenPlace: line_number
-lua/ui/adjacent_controls.lua FrozenRow: row_key
-lua/ui/toolbar.lua CachedLiveSlider: create_drawing waveform get_value
-lua/ui/toolbar.lua CachedWaveformDrawing: draw wave
-lua/ui/toolbar.lua CachedLevelsDrawing: create_drawing get_values
-lua/ui/adjacent_controls.lua PopupPlacementRequest: control
-lua/ui/control.lua FocusChange: is_focused
-lua/ui/window_border.lua UndecoratedWindowState: can_blur
-lua/audio_io/alsa_card_streams.lua CardPlaybackDeviceOptions: process device event_loop memory
+lua/actions/cancelable_operations.lua OperationState: on_cancel
 lua/audio_io/alsa_card_streams.lua CardCaptureDeviceOptions: event_loop recordings process device memory
-lua/audio_io/alsa_pcm_streams.lua PlaybackDeviceOptions: process name event_loop memory
-lua/audio_io/alsa_pcm_streams.lua CaptureDeviceOptions: recordings
+lua/audio_io/alsa_card_streams.lua CardPlaybackDeviceOptions: process device event_loop memory
 lua/audio_io/alsa_pcm_streams.lua AlsaStream: id samples_per_second is_ended end_reason is_delay_complete on_interrupted process_id
+lua/audio_io/alsa_pcm_streams.lua CaptureDeviceOptions: recordings
+lua/audio_io/alsa_pcm_streams.lua PlaybackDeviceOptions: process name event_loop memory
 lua/audio_io/alsa_pcm_streams.lua StreamOpener: open close
 lua/audio_io/alsa_pcm_streams.lua StreamSubscription: listener is_canceled
+lua/audio_io/alsa_process.lua AlsaProcess: read change close
+lua/audio_io/alsa_process.lua AlsaProcessOptions: files event_loop home_directory
 lua/audio_io/alsa_process.lua FileReader: stat list read_file
 lua/audio_io/alsa_process.lua SoundServer: plugin_directory environment allows_unrestricted_sockets
-lua/audio_io/alsa_process.lua AlsaProcessOptions: files event_loop home_directory
-lua/audio_io/alsa_process.lua AlsaProcess: read change close
 lua/audio_io/app_recordings.lua AppRecording: process_id stop device_name
 lua/audio_io/app_recordings.lua AppRecordings: add find
-lua/audio_io/jack_alsa_plugin_streams.lua JackServerOptions: server_name user_id plugin_directory allows_unrestricted_sockets
 lua/audio_io/jack_alsa_plugin_streams.lua JackDeviceOptions: process client_name ports event_loop memory
+lua/audio_io/jack_alsa_plugin_streams.lua JackServerOptions: server_name user_id plugin_directory allows_unrestricted_sockets
 lua/audio_io/pactl_sound_devices.lua ObjectType: command_name
-lua/audio_io/pcm_stream.lua PcmStreamOptions: channels max_delay_ms
-lua/audio_io/pcm_stream.lua PcmStream: channels close samples_per_second is_delay_complete
-lua/audio_io/pcm_stream.lua Writable: discriminator
-lua/audio_io/pcm_stream.lua Underrun: discriminator lost_samples
-lua/audio_io/pcm_stream.lua PlaybackStream: subscribe write
-lua/audio_io/pcm_stream.lua CapturedSamples: discriminator samples sample_count
-lua/audio_io/pcm_stream.lua Overrun: discriminator lost_samples
-lua/audio_io/pcm_stream.lua PlaybackDevice: name open_stream
 lua/audio_io/pcm_stream.lua CaptureDevice: name open_stream
 lua/audio_io/pcm_stream.lua CaptureStream: subscribe
+lua/audio_io/pcm_stream.lua CapturedSamples: discriminator samples sample_count
+lua/audio_io/pcm_stream.lua Overrun: discriminator lost_samples
+lua/audio_io/pcm_stream.lua PcmStream: channels close samples_per_second is_delay_complete
+lua/audio_io/pcm_stream.lua PcmStreamOptions: channels max_delay_ms
+lua/audio_io/pcm_stream.lua PlaybackDevice: name open_stream
+lua/audio_io/pcm_stream.lua PlaybackStream: subscribe write
+lua/audio_io/pcm_stream.lua Underrun: discriminator lost_samples
+lua/audio_io/pcm_stream.lua Writable: discriminator
 lua/audio_io/pipewire_alsa_plugin_streams.lua PipeWireServerOptions: plugin_directory allows_unrestricted_sockets client_name home_directory
 lua/audio_io/pipewire_alsa_plugin_streams.lua PipewireDeviceOptions: process name node_name event_loop memory
 lua/audio_io/pipewire_protocol.lua PipewireConnectionOptions: socket watch memory close_descriptor on_disconnected
 lua/audio_io/pipewire_tools_port_connections.lua Options: pw_dump
-lua/audio_io/port_connections_from_snapshots.lua PortSnapshot: key id owner_name name direction port_type
 lua/audio_io/port_connections_from_snapshots.lua PortConnectionSnapshot: output_port_id input_port_id
-lua/audio_io/port_connections_from_snapshots.lua ServerSnapshot: ports connections
 lua/audio_io/port_connections_from_snapshots.lua PortConnectionsOptions: event_loop subscribe_to_changes
+lua/audio_io/port_connections_from_snapshots.lua PortSnapshot: key id owner_name name direction port_type
+lua/audio_io/port_connections_from_snapshots.lua ServerSnapshot: ports connections
 lua/audio_io/pulse_protocol.lua PropertyListEntry: key text
 lua/audio_io/pulse_protocol.lua PulseConnectionOptions: watch memory cookie app_name app_id socket on_disconnected
 lua/audio_io/sound_server_commands.lua ChangeMonitorOptions: runner
+lua/browser_client/planes.lua Native: draw_over
 lua/extensions/extensible.lua ExtensibleProgram: app_name
+lua/extensions/extensible.lua InstalledThere: extensions
+lua/extensions/vscode_manifest.lua Contribution: point_count
+lua/extensions/vscode_relatives.lua Relative: command_name
+lua/folders/folder_search.lua PendingChange: delay_ms
+lua/formatting/layout.lua LayoutOptions: indentation_unit tab_width
+lua/image/resized_image.lua ResamplingJob: offset_x offset_y
 lua/key_sounds/decoded_sounds.lua DecodedSound: sample_count interleaved_samples
 lua/key_sounds/decoded_sounds.lua DecodedSounds: find_sound
-lua/persistent_processes/message_client.lua TalkBasics: has_ended
-lua/extensions/vscode_relatives.lua Relative: command_name
-lua/players/mpd.lua ResponseField: key value
-lua/players/player.lua PlaybackState: title address duration_seconds position_seconds volume
-lua/players/player.lua MediaPlayer: name play pause stop set_volume seek_to
 lua/media/ffmpeg_analyzer.lua -: sound_analyzer scene_analyzer
 lua/media/formula_compositing.lua FormulaCompositingOptions: bounds mixing_space
 lua/media/image_savers.lua ToolImageEncoder: name formats encode decode
+lua/pages/inline_formatting.lua Late: is_top
+lua/pdog/naming_rules.lua SymbolFacts: symbol_name
 lua/pdog/viewers/sound_pack.lua SoundPackDependencies: sound_output
 lua/persistent_processes/json_rpc_client.lua SaidRequest: request_name
+lua/persistent_processes/message_client.lua TalkBasics: has_ended
+lua/players/mpd.lua ResponseField: key value
+lua/players/player.lua MediaPlayer: name play pause stop set_volume seek_to
+lua/players/player.lua PlaybackState: title address duration_seconds position_seconds volume
+lua/text/editor.lua VisibleContent: first_line_index last_line_index
+lua/text/fonts.lua FamilyPreference: family_name
+lua/text/layout.lua LineRange: first_code_point_offset last_code_point_offset
+lua/text/virtualized_layout.lua ScrollPosition: line_start_byte
+lua/tray/dbus_menu.lua MenuRow: row_number
+lua/ui/adjacent_controls.lua FrozenRow: row_key
+lua/ui/adjacent_controls.lua PopupPlacementRequest: control
+lua/ui/control.lua FocusChange: is_focused
+lua/ui/element_tree.lua LineNumberLayouts: layout_count
+lua/ui/style_sheets.lua DefaultFocusStyle: conditional_style
+lua/ui/toolbar.lua CachedLevelsDrawing: create_drawing get_values
+lua/ui/toolbar.lua CachedLiveSlider: create_drawing waveform get_value
+lua/ui/toolbar.lua CachedWaveformDrawing: draw wave
+lua/ui/window_border.lua UndecoratedWindowState: can_blur
+lua/ui/window_styles.lua WindowStyler: find_picture em_px
+lua/unicode/bidi.lua LevelRun: embedding_level
+lua/unicode/scripts.lua ScriptRun: script_tag
+lua/unicode/utf8.lua CodePointRange: first_code_point_index last_code_point_index
 lua/video/track_decoder.lua TrackOpener: check
-lua/folders/folder_search.lua PendingChange: delay_ms
+lua/writing/language_assistant.lua SeenPlace: line_number
+lua/writing/language_server.lua Lined: line_starts
+lua/text/harfbuzz.lua PaintColorStop: offset color
+lua/text/harfbuzz.lua PaintSolid: discriminator color
+lua/ui/user_preferences.lua ScaledFonts: fonts
+lua/unicode/bidi.lua UnresolvedLevelRun: first_index

@@ -62,7 +62,7 @@ local function put_caret(field, before, word)
 end
 local function messages(field)
 	local all = {}
-	for i, one in ipairs(field.help:marks(0, #field:get_text())) do all[i] = one.problem.message end
+	for i, one in ipairs(field.help:list_problems_in_range(0, #field:get_text())) do all[i] = one.problem.message end
 	return all
 end
 -- How many programs of this test run in bwrap.

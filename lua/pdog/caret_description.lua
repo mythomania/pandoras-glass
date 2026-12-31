@@ -24,20 +24,20 @@ return function(around, field)
 	for _, one in ipairs(on.selected) do
 		local a, b = math.min(one.anchor, one.caret), math.max(one.anchor, one.caret)
 		from, to = math.min(from, a), math.max(to, b)
-		if letters then letters = b - a <= MOST and letters + texts.size(pieces.get_text_range(content, a, b)) or nil end
+		if letters then letters = b - a <= MOST and letters + texts.utf8_byte_count(pieces.get_text_range(content, a, b)) or nil end
 	end
 	local function line_of(at)
 		--: is(at, Number)
 		--: returns(Number)
-		return (pieces.measure_before(content, at, pieces.lines)[1] or 0) + 1
+		return (pieces.get_measured_values_before(content, at, pieces.line_and_utf16_measure)[1] or 0) + 1
 	end
 	local count = #on.selected
 	if letters == 0 then
 		if not field:is_editable() then return nil, false end
 		if count > 1 then return count .. " carets", stays end
 		local line = line_of(on.caret)
-		local start = pieces.line_start(content, line)
-		return on.caret - start <= MOST and ("Line %d, column %d"):format(line, texts.size(pieces.get_text_range(content, start, on.caret)) + 1) or ("Line %d"):format(line), stays
+		local start = pieces.get_line_start(content, line)
+		return on.caret - start <= MOST and ("Line %d, column %d"):format(line, texts.utf8_byte_count(pieces.get_text_range(content, start, on.caret)) + 1) or ("Line %d"):format(line), stays
 	end
 	local out = {} --: is(out, List(String))
 	if count > 1 then out[1] = counted(count, "selection", "selections")

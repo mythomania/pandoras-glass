@@ -31,13 +31,13 @@ local T = {}
 
 function T.a_break_alone_on_a_line_is_as_high_as_an_empty_one()
 	local fonts = support.fonts()
-	local other = assert(fonts.face(support.BUNDLED))
-	other.has[10] = true -- as many fonts do; then the break is in one item with the text before it
-	local style = { fonts = fonts.list({ assert(fonts.face(support.test_font("var.ttf"))), other }), size = 16 }
+	local other = assert(fonts.load_face(support.BUNDLED))
+	other.has_glyph_by_code_point[10] = true -- as many fonts do; then the break is in one item with the text before it
+	local style = { fonts = fonts.create_font_list({ assert(fonts.load_face(support.test_font("var.ttf"))), other }), size = 16 }
 	-- At no width a cluster of two code points leaves its break behind.
-	local text = layout.new("か\227\130\153\n", style)
+	local text = layout.create_layout("か\227\130\153\n", style)
 	text:set_width(0)
-	local empty = layout.new("", style).lines[1]
+	local empty = layout.create_layout("", style).lines[1]
 	eq(#text.lines, 3)
 	assert(text.lines[1].ascent > empty.ascent, "the other font is higher")
 	for i = 2, 3 do eq(text.lines[i].ascent, empty.ascent) eq(text.lines[i].height, empty.height) end
@@ -117,7 +117,7 @@ end
 
 function T.replay_skips_text_outside_the_clip()
 	local style = support.style(16)
-	local text = layout.new(("word "):rep(40) .. ("\nanother line"):rep(500), style)
+	local text = layout.create_layout(("word "):rep(40) .. ("\nanother line"):rep(500), style)
 	local real, asked = support.glyphs(), 0
 	local glyphs = { get_glyph_image = function(...)
 		asked = asked + 1
@@ -148,7 +148,7 @@ end
 function T.bounds_hold_what_is_drawn()
 	local l = list.new()
 	eq(l:get_device_bounds(0, 0, 1), nil)
-	l:text(layout.new("fjÅ", support.style(30)), 20, 20, WHITE)
+	l:text(layout.create_layout("fjÅ", support.style(30)), 20, 20, WHITE)
 	l:stroke({ 70, 60, 90, 60 }, 6, WHITE)
 	for _, scale in ipairs({ 1, 1.25, 1.5, 2 }) do
 		local s = surface(240, 200)

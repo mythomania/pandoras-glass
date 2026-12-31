@@ -143,7 +143,7 @@ function M.parse_hex_digits(digits)
 	--: is(digits, String)
 	--: returns(Number)
 	local argb = 255
-	for digit in digits:gmatch("%x") do argb = argb * 16 + (VALUE_BY_HEX_DIGIT[text_operations.fold(digit)] or 0) end
+	for digit in digits:gmatch("%x") do argb = argb * 16 + (VALUE_BY_HEX_DIGIT[text_operations.lowercase_ascii(digit)] or 0) end
 	return argb
 end
 

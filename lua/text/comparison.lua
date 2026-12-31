@@ -1,22 +1,7 @@
--- A text that is being edited (text.edit), compared with another version of it. It follows the edits.
+-- Compares a text that is being edited (text.edit) with another version of it, the base, and keeps the result up to date with the edits.
 --
---   comparison.new(on, base, how, told) -> own. base: the other version (text.piece_tree). how: text.difference's. told(): something is shown otherwise now, without an edit
---   comparison.slowly(on, base, how, told, later, ready) -> stop(). The same, but it's calculated in slices, between which the text can change: ready(own) once it's done. later(f): runs f soon
---     Such a one never compares much at once: after an edit in a large region, own.is_rough is true, and all of the region counts as changed. Then somebody has to begin another one
---   own.coloring: what is known of the colors of the base (writing.live_highlighting), or nil; set by whoever has them, and closed with it
---   own.base; own.regions: what differs, as Regions of text.difference: `before` is the base, `after` the text. own.stamp: another number after each change of anything in here
---   own:first(at) -> the index of the first region that ends behind `at`, or that is an empty place there; one more than there are if none does
---   own:next(at, dir) -> the region behind (1) or before (-1) `at`, or nil
---   own:words(region) -> removed, added: ranges of bytes within its two sides, or nil if they have too little in common
---   own:base_text(region) -> what the base has there, without the line break at the end
---   own:revert(region): puts there what the base has, as one edit
---   own:set_how(how): compares anew
---   own:base_replaced(from, to, text): the bytes from `from` to before `to` of the base have just become this text (as text.edit's follow tells it)
---   own:in_base(at): the place in the base that corresponds to the one at the byte `at`
---   own.swap(): goes on with the base being edited instead, or nil if that can't be; set by whoever has both (ui.field_comparison)
---   own:folds() -> the unchanged Runs that needn't be shown: { from, to, lines }, whole lines. Some lines stay beside each change, and so does the line of each caret
---   own:unfold(from): shows the run that begins there, for good
---   own:close(). own.closed(): called then, if somebody has set it
+-- In the regions, `before` is the base and `after` is the edited text. on_display_changed() is called when something is shown differently
+-- without an edit.
 local colorings = require("writing.live_highlighting")
 local difference = require("text.difference")
 local edits = require("text.edit")
@@ -26,205 +11,230 @@ local M = {}
 
 local max, min = math.max, math.min
 
--- How many unchanged lines stay beside a change, and how many have to be left to fold.
-local CONTEXT, LEAST = 3, 4
--- How many lines are read or compared between two other things that the program does.
-local SLICE = 2000
--- How many bytes are compared again after an edit, for one that was begun with `slowly`.
-local MOST_AT_ONCE = 65536
+-- How many unchanged lines stay visible next to a change, and how many there have to be left to hide them.
+local CONTEXT_LINE_COUNT, MIN_HIDDEN_LINE_COUNT = 3, 4
+-- About how many lines are read or compared in one step of compare_in_steps.
+local LINES_PER_STEP = 2000
+-- How many bytes are compared again at most after an edit, for a comparison from compare_in_steps.
+local MAX_COMPARED_BYTES_PER_EDIT = 65536
 
---: Run = { from = Number, to = Number, lines = Number }
---: Words = { removed = Optional(List(difference.Range)), added = Optional(List(difference.Range)) }
+-- Whole lines that don't have to be shown.
+--: UnchangedRun = { start_byte = Number, end_byte = Number, hidden_line_count = Number }
+--: ChangedWords = { removed = Optional(List(difference.Range)), added = Optional(List(difference.Range)) }
 
 local Comparison = {}
 Comparison.__index = Comparison
 
-function M.new(on, base, how, told)
-	--: is(on, edits.Text); is(base, pieces.PieceTree); is(how, difference.DifferenceOptions); is(told, Function({}, {}))
+-- compared_content: The text that the regions are for.
+--
+-- Can be set on the result:
+--   coloring: What is known of the colors of the base (writing.live_highlighting), or nil. close() closes it.
+--   on_closed(): Is called by close().
+--   swap_texts(): Continues with the base as the edited text. nil if that isn't possible. ui.field_comparison sets it.
+-- revision changes with every change of the comparison.
+local function create_from_regions(edited_text, base, options, on_display_changed, compared_content, regions)
+	--: is(edited_text, edits.Text); is(base, pieces.PieceTree); is(options, difference.DifferenceOptions); is(on_display_changed, Function({}, {})); is(compared_content, pieces.PieceTree); is(regions, List(difference.Region))
 	--: returns(Comparison)
-	local work = difference.new(base, on.content, how)
-	while not work:run_next_step(1e9) do end
-	return M.create_from_regions(on, base, how, told, on.content, work.regions)
-end
-
--- after: what the text was when these regions were right.
-function M.create_from_regions(on, base, how, told, after, regions)
-	--: is(on, edits.Text); is(base, pieces.PieceTree); is(how, difference.DifferenceOptions); is(told, Function({}, {})); is(after, pieces.PieceTree); is(regions, List(difference.Region))
-	--: returns(Comparison)
-	local coloring, most = nil, nil --: is(coloring, Optional(colorings.Coloring)); is(most, Optional(Number))
-	local closed = nil --: is(closed, Optional(Function({}, {})))
+	local coloring, max_compared_bytes = nil, nil --: is(coloring, Optional(colorings.Coloring)); is(max_compared_bytes, Optional(Number))
+	local on_closed = nil --: is(on_closed, Optional(Function({}, {})))
 	local swap = nil --: is(swap, Optional(Function({}, {})))
-	local known, unfolded, unfollow = weak_map(), {}, nil
-	--: is(known, Map(difference.Region, Words)); is(unfolded, List(Number)); is(unfollow, Optional(Function({}, {})))
-	local self = setmetatable({ on_closed = closed, most = most, is_rough = false, on = on, coloring = coloring, swap = swap, base = base, compared_content = after, difference_options = how, told = told, regions = regions, known = known, unfolded = unfolded, stamp = 0, unfollow = unfollow }, Comparison)
-	self.unfollow = on:follow(function(from, to, text) self:replaced(from, to, text) end)
+	local words_by_region, shown_run_starts, unsubscribe = weak_map(), {}, nil
+	--: is(words_by_region, Map(difference.Region, ChangedWords)); is(shown_run_starts, List(Number)); is(unsubscribe, Optional(Function({}, {})))
+	local self = setmetatable({ on_closed = on_closed, max_compared_bytes = max_compared_bytes, is_rough = false, edited_text = edited_text, coloring = coloring, swap_texts = swap, base = base, compared_content = compared_content, difference_options = options, on_display_changed = on_display_changed, regions = regions, words_by_region = words_by_region, shown_run_starts = shown_run_starts, revision = 0, unsubscribe = unsubscribe }, Comparison)
+	self.unsubscribe = edited_text:subscribe_to_changes(function(from, to, text) self:update_after_edit(from, to, text) end)
 	return self
 end
 
---: Edit = { from = Number, to = Number, text = String }
-function M.slowly(on, base, how, told, later, ready)
-	--: is(on, edits.Text); is(base, pieces.PieceTree); is(how, difference.DifferenceOptions); is(told, Function({}, {})); is(later, Function({ Function({}, {}) }, {})); is(ready, Function({ Comparison }, {}))
+function M.new(edited_text, base, options, on_display_changed)
+	--: is(edited_text, edits.Text); is(base, pieces.PieceTree); is(options, difference.DifferenceOptions); is(on_display_changed, Function({}, {}))
+	--: returns(Comparison)
+	local search = difference.new(base, edited_text.content, options)
+	while not search:run_next_step(1e9) do end
+	return create_from_regions(edited_text, base, options, on_display_changed, edited_text.content, search.regions)
+end
+
+--: MissedChange = { start_byte = Number, end_byte = Number, inserted_text = String }
+-- Compares in steps, between which the text can change. Calls on_ready(comparison) at the end. run_later(f): Runs f soon. Returns a
+-- function that cancels it.
+--
+-- The result never compares much at once: after an edit in a large region, is_rough is true and the whole region counts as changed. The
+-- caller then has to start a new comparison.
+function M.compare_in_steps(edited_text, base, options, on_display_changed, run_later, on_ready)
+	--: is(edited_text, edits.Text); is(base, pieces.PieceTree); is(options, difference.DifferenceOptions); is(on_display_changed, Function({}, {})); is(run_later, Function({ Function({}, {}) }, {})); is(on_ready, Function({ Comparison }, {}))
 	--: returns(Function({}, {}))
-	local after, work, missed, is_over = on.content, difference.new(base, on.content, how), {}, false --: is(missed, List(Edit))
-	local unfollow = on:follow(function(from, to, text) missed[#missed + 1] = { from = from, to = to, text = text } end)
-	local function go_on()
+	local compared_content, search, missed_changes, is_over = edited_text.content, difference.new(base, edited_text.content, options), {}, false --: is(missed_changes, List(MissedChange))
+	local unsubscribe = edited_text:subscribe_to_changes(function(from, to, text) missed_changes[#missed_changes + 1] = { start_byte = from, end_byte = to, inserted_text = text } end)
+	local function run_step()
 		--: returns()
 		if is_over then return end
-		if not work:run_next_step(SLICE) then return later(go_on) end
+		if not search:run_next_step(LINES_PER_STEP) then return run_later(run_step) end
 		is_over = true
-		unfollow()
-		local own = M.create_from_regions(on, base, how, told, after, work.regions)
-		own.most = MOST_AT_ONCE
-		for _, one in ipairs(missed) do own:replaced(one.from, one.to, one.text) end
-		ready(own)
+		unsubscribe()
+		local comparison = create_from_regions(edited_text, base, options, on_display_changed, compared_content, search.regions)
+		comparison.max_compared_bytes = MAX_COMPARED_BYTES_PER_EDIT
+		for _, one in ipairs(missed_changes) do comparison:update_after_edit(one.start_byte, one.end_byte, one.inserted_text) end
+		on_ready(comparison)
 	end
-	later(go_on)
+	run_later(run_step)
 	return function()
-		if not is_over then unfollow() end
+		if not is_over then unsubscribe() end
 		is_over = true
 	end
 end
 
-function Comparison:replaced(from, to, text)
-	--: is(from, Number); is(to, Number); is(text, String)
+function Comparison:update_after_edit(start_byte, end_byte, inserted_text)
+	--: is(start_byte, Number); is(end_byte, Number); is(inserted_text, String)
 	--: returns()
-	local after = pieces.replaced(self.compared_content, from, to, text)
-	local is_whole = false
-	self.regions, is_whole = difference.replaced(self.regions, self.base, after, from, to, #text, self.difference_options, self.most)
-	self.is_rough = self.is_rough or is_whole
-	self.compared_content, self.stamp = after, self.stamp + 1
-	local by = #text - (to - from)
-	for i, at in ipairs(self.unfolded) do if at >= to then self.unfolded[i] = at + by elseif at > from then self.unfolded[i] = from end end
+	local compared_content = pieces.replace_text_range(self.compared_content, start_byte, end_byte, inserted_text)
+	local exceeds_limit = false
+	self.regions, exceeds_limit = difference.update_regions(self.regions, self.base, compared_content, start_byte, end_byte, #inserted_text, self.difference_options, self.max_compared_bytes)
+	self.is_rough = self.is_rough or exceeds_limit
+	self.compared_content, self.revision = compared_content, self.revision + 1
+	local offset_shift = #inserted_text - (end_byte - start_byte)
+	for i, at in ipairs(self.shown_run_starts) do if at >= end_byte then self.shown_run_starts[i] = at + offset_shift elseif at > start_byte then self.shown_run_starts[i] = start_byte end end
 end
 
-function Comparison:get_first_region_index(at)
-	--: is(at, Number)
+-- Returns the index of the first region that ends after the offset, or that is empty in the edited text and at or after it. Returns one
+-- more than the number of regions if there is none.
+function Comparison:get_first_region_index(offset)
+	--: is(offset, Number)
 	--: returns(Number)
 	local regions = self.regions
 	local low, high = 1, #regions + 1
 	while low < high do
-		local half = math.floor((low + high) / 2)
-		local one = regions[half]
-		if one and (one.after_end_byte > at or one.from_after >= at) then high = half else low = half + 1 end
+		local middle = math.floor((low + high) / 2)
+		local one = regions[middle]
+		if one and (one.after_end_byte > offset or one.after_start_byte >= offset) then high = middle else low = middle + 1 end
 	end
 	return low
 end
 
-function Comparison:next(at, dir)
-	--: is(at, Number); is(dir, Number)
+-- Returns the region after (direction 1) or before (-1) the offset, or nil.
+function Comparison:get_adjacent_region(offset, direction)
+	--: is(offset, Number); is(direction, Number)
 	--: returns(Optional(difference.Region))
 	local regions = self.regions
-	local index = self:get_first_region_index(at)
-	if dir < 0 then return regions[index - 1] end
+	local index = self:get_first_region_index(offset)
+	if direction < 0 then return regions[index - 1] end
 	local one = regions[index]
-	if one and one.from_after <= at then return regions[index + 1] end
+	if one and one.after_start_byte <= offset then return regions[index + 1] end
 	return one
 end
 
-function Comparison:base_text(region)
+-- Returns the text of the region in the base, without the line break at its end.
+function Comparison:get_base_text(region)
 	--: is(region, difference.Region)
 	--: returns(String)
-	return (pieces.get_text_range(self.base, region.from_before, region.before_end_byte):gsub("\r?\n$", ""))
+	return (pieces.get_text_range(self.base, region.before_start_byte, region.before_end_byte):gsub("\r?\n$", ""))
 end
 
-function Comparison:words(region)
+-- Returns the ranges that differ within the two sides of the region, or nil if they have too little in common.
+function Comparison:get_changed_words(region)
 	--: is(region, difference.Region)
 	--: returns(Optional(List(difference.Range)), Optional(List(difference.Range)))
-	local found = self.known[region]
-	if not found then
+	local words = self.words_by_region[region]
+	if not words then
 		local removed, added = nil, nil
 		--: is(removed, Optional(List(difference.Range))); is(added, Optional(List(difference.Range)))
-		if region.before_end_byte - region.from_before + region.after_end_byte - region.from_after <= difference.MOST_WORDS then
-			removed, added = difference.compare_words(pieces.get_text_range(self.base, region.from_before, region.before_end_byte), pieces.get_text_range(self.compared_content, region.from_after, region.after_end_byte))
+		if region.before_end_byte - region.before_start_byte + region.after_end_byte - region.after_start_byte <= difference.MAX_COMPARED_WORD_BYTES then
+			removed, added = difference.compare_words(pieces.get_text_range(self.base, region.before_start_byte, region.before_end_byte), pieces.get_text_range(self.compared_content, region.after_start_byte, region.after_end_byte))
 		end
-		found = { removed = removed, added = added } --: is(found, Words)
-		self.known[region] = found
+		words = { removed = removed, added = added } --: is(words, ChangedWords)
+		self.words_by_region[region] = words
 	end
-	return found.removed, found.added
+	return words.removed, words.added
 end
 
-function Comparison:revert(region)
+-- Replaces the region with the text of the base, as one edit.
+function Comparison:revert_region(region)
 	--: is(region, difference.Region)
 	--: returns()
-	if not self.on.can_change then return end
-	local text = pieces.get_text_range(self.base, region.from_before, region.before_end_byte)
-	self.on:replace(region.from_after, region.after_end_byte, text, "revert", region.from_after, region.from_after)
+	if not self.edited_text.can_change then return end
+	local base_text = pieces.get_text_range(self.base, region.before_start_byte, region.before_end_byte)
+	self.edited_text:replace(region.after_start_byte, region.after_end_byte, base_text, "revert", region.after_start_byte, region.after_start_byte)
 end
 
-function Comparison:base_replaced(from, to, text)
-	--: is(from, Number); is(to, Number); is(text, String)
+-- Call this after these bytes of the base were replaced.
+function Comparison:replace_base_range(start_byte, end_byte, inserted_text)
+	--: is(start_byte, Number); is(end_byte, Number); is(inserted_text, String)
 	--: returns()
-	self.base = pieces.replaced(self.base, from, to, text)
+	self.base = pieces.replace_text_range(self.base, start_byte, end_byte, inserted_text)
 	local coloring = self.coloring
-	if coloring then coloring:replaced(from, to, text) end
-	self:set_how(self.difference_options)
+	if coloring then coloring:replaced(start_byte, end_byte, inserted_text) end
+	self:set_difference_options(self.difference_options)
 end
 
-function Comparison:in_base(at)
-	--: is(at, Number)
+-- Returns the offset in the base that corresponds to this one in the edited text.
+function Comparison:map_to_base(offset)
+	--: is(offset, Number)
 	--: returns(Number)
-	local index = self:get_first_region_index(at)
+	local index = self:get_first_region_index(offset)
 	local one = self.regions[index]
-	if one and one.from_after <= at and at < one.after_end_byte then return min(one.before_end_byte, one.from_before + at - one.from_after) end
-	if one and one.after_end_byte <= at then index = index + 1 end
+	if one and one.after_start_byte <= offset and offset < one.after_end_byte then return min(one.before_end_byte, one.before_start_byte + offset - one.after_start_byte) end
+	if one and one.after_end_byte <= offset then index = index + 1 end
 	local last = self.regions[index - 1]
-	return min(self.base.bytes, at + (last and last.before_end_byte - last.after_end_byte or 0))
+	return min(self.base.byte_count, offset + (last and last.before_end_byte - last.after_end_byte or 0))
 end
 
-function Comparison:set_how(how)
-	--: is(how, difference.DifferenceOptions)
+-- Compares the whole texts again.
+function Comparison:set_difference_options(options)
+	--: is(options, difference.DifferenceOptions)
 	--: returns()
-	local work = difference.new(self.base, self.compared_content, how)
-	while not work:run_next_step(1e9) do end
-	self.difference_options, self.regions, self.stamp = how, work.regions, self.stamp + 1
-	self.told()
+	local search = difference.new(self.base, self.compared_content, options)
+	while not search:run_next_step(1e9) do end
+	self.difference_options, self.regions, self.revision = options, search.regions, self.revision + 1
+	self.on_display_changed()
 end
 
-function Comparison:folds()
-	--: returns(List(Run))
-	local out, content, at = {}, self.compared_content, 0
-	--: is(out, List(Run))
+-- Returns the runs of unchanged lines that can be hidden. CONTEXT_LINE_COUNT lines next to each change and runs with a selection stay
+-- visible.
+function Comparison:list_unchanged_runs()
+	--: returns(List(UnchangedRun))
+	local runs, content, previous_region_end = {}, self.compared_content, 0
+	--: is(runs, List(UnchangedRun))
 	local regions = self.regions
-	-- With nothing changed, there is nothing to find between the folds either.
-	if #regions == 0 then return out end
-	local function line_of(place)
-		--: is(place, Number)
+	-- Without any change, there is nothing to look for between the runs either.
+	if #regions == 0 then return runs end
+	local function get_line_number(offset)
+		--: is(offset, Number)
 		--: returns(Number)
-		return (pieces.measure_before(content, place, pieces.lines)[1] or 0) + 1
+		return (pieces.get_measured_values_before(content, offset, pieces.line_and_utf16_measure)[1] or 0) + 1
 	end
 	for i = 1, #regions + 1 do
 		local one = regions[i]
-		local first = line_of(at) + (i > 1 and CONTEXT or 0)
-		local last = one and line_of(one.from_after) - CONTEXT or line_of(content.bytes)
-		if last - first >= LEAST then
-			local from, to = pieces.line_start(content, first), pieces.line_start(content, last)
+		local first_line_number = get_line_number(previous_region_end) + (i > 1 and CONTEXT_LINE_COUNT or 0)
+		local end_line_number = one and get_line_number(one.after_start_byte) - CONTEXT_LINE_COUNT or get_line_number(content.byte_count)
+		if end_line_number - first_line_number >= MIN_HIDDEN_LINE_COUNT then
+			local start_byte, end_byte = pieces.get_line_start(content, first_line_number), pieces.get_line_start(content, end_line_number)
 			local is_shown = false
-			for _, place in ipairs(self.unfolded) do is_shown = is_shown or place >= from and place < to end
-			for _, selection in ipairs(self.on.selected) do
-				local a, b = min(selection.anchor, selection.caret), max(selection.anchor, selection.caret)
-				is_shown = is_shown or a < to and b >= from
+			for _, place in ipairs(self.shown_run_starts) do is_shown = is_shown or place >= start_byte and place < end_byte end
+			for _, selection in ipairs(self.edited_text.selected) do
+				local selection_start, selection_end = min(selection.anchor, selection.caret), max(selection.anchor, selection.caret)
+				is_shown = is_shown or selection_start < end_byte and selection_end >= start_byte
 			end
-			if not is_shown then out[#out + 1] = { from = from, to = to, lines = last - first } end
+			if not is_shown then runs[#runs + 1] = { start_byte = start_byte, end_byte = end_byte, hidden_line_count = end_line_number - first_line_number } end
 		end
-		if one then at = one.after_end_byte end
+		if one then previous_region_end = one.after_end_byte end
 	end
-	return out
+	return runs
 end
 
-function Comparison:unfold(from)
-	--: is(from, Number)
+-- Shows the run that begins there from now on.
+function Comparison:show_unchanged_run(run_start_byte)
+	--: is(run_start_byte, Number)
 	--: returns()
-	self.unfolded[#self.unfolded + 1], self.stamp = from, self.stamp + 1
-	self.told()
+	self.shown_run_starts[#self.shown_run_starts + 1], self.revision = run_start_byte, self.revision + 1
+	self.on_display_changed()
 end
 
 function Comparison:close()
-	local unfollow = self.unfollow
-	if unfollow then unfollow() end
-	local coloring, closed = self.coloring, self.on_closed
+	--: returns()
+	local unsubscribe = self.unsubscribe
+	if unsubscribe then unsubscribe() end
+	local coloring, on_closed = self.coloring, self.on_closed
 	if coloring then coloring:close() end
-	if closed then closed() end
-	self.unfollow, self.coloring, self.on_closed = nil, nil, nil
+	if on_closed then on_closed() end
+	self.unsubscribe, self.coloring, self.on_closed = nil, nil, nil
 end
 
 M.Comparison = Comparison

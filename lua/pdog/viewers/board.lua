@@ -72,7 +72,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 local function format_of(name)
 	--: is(name, String)
 	--: returns(Optional(String))
-	return FORMATS[texts.fold(name:match("%.([^.]+)$") or "")]
+	return FORMATS[texts.lowercase_ascii(name:match("%.([^.]+)$") or "")]
 end
 
 local kind = board_codec.Edit(carried.DATA_ONLY_ENDPOINT)

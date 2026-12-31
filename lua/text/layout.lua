@@ -1,1384 +1,1375 @@
--- Text layout: a string shaped in an ordered font list at one size and
--- broken into lines no wider than a given width, with what editing and
--- input methods need from it (hit testing, carets, selection rectangles,
--- caret movement, line metrics) and what painting needs (positioned
--- glyphs per line).
+-- Lays out text: shapes it with an ordered font list at one size, and breaks it into lines. Returns what painting needs (the positioned
+-- glyphs of each line), and what editing and input methods need (carets, selection rectangles, and the positions they move to).
 --
--- Units are logical pixels, y down from the top of the first line.
--- Positions in the text are byte offsets into the UTF-8 string, from 0.
--- Caret positions are grapheme cluster boundaries (UAX #29). Where a
--- position shows in two places (the end of a wrapped line and the start
--- of the next, or a boundary between left-to-right and right-to-left
--- text), an affinity says which: "down" (the default) puts the caret at
--- the leading edge of the grapheme that starts there, "up" at the trailing
--- edge of the grapheme that ends there.
+-- Coordinates are logical pixels, with y down from the top of the first line. Positions in the text are byte offsets into the UTF-8 string,
+-- from 0.
 --
--- The text is laid out in paragraphs, each ending after a mandatory line
--- break (UAX #14 classes BK, CR, LF, NL; CR LF counts as one) or a bidi
--- paragraph separator (UAX #9 class B). Each is a bidi paragraph (base
--- direction from style.direction or rules P2/P3), analyzed, shaped and
--- broken into lines on its own, and kept while edits elsewhere (replace)
--- change the text around it.
+-- A caret position is a boundary between grapheme clusters (UAX #29). Some are displayed at two places: the end of a wrapped line and the
+-- start of the next one, or a boundary between left-to-right and right-to-left text. There, the affinity decides: "down" (the default) puts
+-- the caret at the leading edge of the grapheme that starts at the position, "up" at the trailing edge of the one that ends there.
 --
--- Within a paragraph, text is shaped in items: maximal runs of one bidi
--- level, one script (unicode.script) and one face from the font
--- list. Lines break at UAX #14 opportunities. A line's piece of an item
--- reuses the item's glyphs when HarfBuzz reports the cut safe to break
--- (no UNSAFE_TO_BREAK on the cluster after it) and the piece keeps the
--- item's direction; otherwise the piece is shaped on its own, and line
--- breaking measures that shaping. Each line is reordered by rules L1-L2
--- into runs drawn left to right.
+-- A paragraph ends after a mandatory line break (UAX #14 classes BK, CR, LF, NL; CR LF is one break) or a paragraph separator (UAX #9 class
+-- B). Each is a bidi paragraph, whose base direction is that of the style or follows from rules P2 and P3. Each is analyzed, shaped and
+-- broken into lines independently, and is kept when text elsewhere is replaced.
+--
+-- Within a paragraph, the text is shaped in items, which are maximal runs with one bidi level, one script and one face. Lines break at the
+-- opportunities of UAX #14. The part of an item that is on a line uses the glyphs of the item if HarfBuzz says that it's safe to break
+-- there (no UNSAFE_TO_BREAK on the cluster after it) and the direction is the same. Otherwise, the part is shaped by itself, and its new
+-- width counts for line breaking. The runs of a line are reordered by the rules L1 and L2.
 local fonts = require("text.fonts")
 local bidi = require("unicode.bidi")
-local linebreak = require("unicode.linebreak")
-local script = require("unicode.script")
-local segment = require("unicode.segment")
+local line_breaking = require("unicode.line_breaking")
+local script_properties = require("unicode.scripts")
+local segmentation = require("unicode.segmentation")
 local utf8 = require("unicode.utf8")
 
 local M = {}
 
 local floor, huge, max, min = math.floor, math.huge, math.max, math.min
-local LB = linebreak.classes
-local ALLOWED = linebreak.ALLOWED
-local EPS = 1e-6
-local TAB, TAB_SPACES = 9, 8
+local LINE_BREAK_CLASS = line_breaking.line_break_class_numbers
+local BREAK_OPPORTUNITY = line_breaking.BREAK_OPPORTUNITY
+local ROUNDING_TOLERANCE = 1e-6
+local TAB_CODE_POINT, DEFAULT_TAB_SPACES = 9, 8
 
--- x0 > x1 when there is nothing in it.
---: local Box = fonts.Box
+-- x0 > x1 if the box is empty.
+--: local InkBox = fonts.InkBox
 --: local Face = fonts.Face
---: Fonts = { primary = Face, itemize = Method({ List(Number), Map(Number, String), List(Boolean), Optional(String) }, { List(fonts.Stretch) }), emphasized = Method({ String }, { Fonts }), reason = Method({ Number, Face, Optional(String) }, { fonts.FontSelectionReason }) }
--- Bytes from `from` to before `to` of a paragraph that are "bold", "italic" or "bold italic". In order, and none overlaps another.
+--: LayoutFonts = { primary = Face, itemize = Method({ List(Number), Map(Number, String), List(Boolean), Optional(String) }, { List(fonts.FaceRun) }), get_emphasized_list = Method({ String }, { LayoutFonts }), explain_face_choice = Method({ Number, Face, Optional(String) }, { fonts.FontSelectionReason }) }
+-- font_style: "bold", "italic" or "bold italic". In a list, the ranges are in order and don't overlap.
 --: Emphasis = { start_byte = Number, end_byte = Number, font_style = String }
--- stops: how far apart those of tabs are, and what is too near to one; once something was measured
---: Stops = { step = Number, near = Number, space = Number }
---: Style = { fonts = Fonts, size = Number, direction = Optional(String), language = Optional(String), tab = Optional(Number), hangs = Boolean, stops = Optional(Stops) }
--- Of the paragraph whose text goes on in another Para: its base direction, and the width of its indentation.
---: Begun = { rtl = Boolean, indent = Number }
+-- min_distance: A tab goes to the next stop if this one is nearer.
+--: TabStops = { interval = Number, min_distance = Number, space_width = Number }
+--: local BaseDirection = bidi.BaseDirection
+-- tab_stops: nil until it is needed.
+--: ParagraphStyle = { fonts = LayoutFonts, size = Number, direction = Optional(BaseDirection), language = Optional(String), tab_spaces = Optional(Number), should_indent_wrapped_lines = Boolean, tab_stops = Optional(TabStops) }
+-- The beginning of a paragraph that continues in another Paragraph.
+--: ParagraphStart = { is_right_to_left = Boolean, indentation_width = Number }
 
--- A glyph in logical pixels, y down. cp: the code point its cluster starts
--- at, from 0 at the first one shaped. shift: how far from the pen it is
--- drawn, when it isn't there; few are, and with four fields a glyph takes 160
--- bytes rather than 256.
---: Shift = { x = Number, y = Number }
---: Glyph = { gid = Number, cp = Number, adv = Number, shift = Optional(Shift) }
--- glyphs: in visual order. unsafe: the cp of clusters before which the text
--- can't be cut without shaping both sides again.
---: Shaped = { glyphs = List(Glyph), unsafe = List(Number), width = Number }
--- Code points first to last, of one bidi level, script and face. reused:
--- whether shaped is from before an edit. is_tab: one that is as wide as where it stands says.
---: Item = { first = Number, last = Number, face = Face, level = Number, rtl = Boolean, script = Optional(String), shaped = Shaped, reused = Boolean, is_tab = Boolean }
--- Glyphs of a line from x on. first, last: the code points they show; base:
--- the one their cp counts from. All three count from the line's first.
---: GlyphRun = { face = Face, glyphs = List(Glyph), rtl = Boolean, x = Number, first_code_point_index = Number, last_code_point_index = Number, base = Number }
--- start, finish: byte offsets from the line's start. index: in the line, from
--- left to right.
---: Grapheme = { index = Number, start = Number, finish = Number, left = Number, right = Number, rtl = Boolean }
--- leading, trailing: those that start or finish at a byte offset.
---: Graphemes = { list = List(Grapheme), leading = Map(Number, Grapheme), trailing = Map(Number, Grapheme) }
+-- A glyph in logical pixels, y down. cluster_offset: The first code point of its cluster, from 0 at the first one that was shaped.
+-- drawing_offset: How far from the pen position it is drawn. nil for most glyphs, because a table with four fields takes 160 bytes rather
+-- than 256.
+--: GlyphOffset = { x = Number, y = Number }
+--: PositionedGlyph = { glyph_id = Number, cluster_offset = Number, advance = Number, drawing_offset = Optional(GlyphOffset) }
+-- glyphs: In visual order. unsafe_to_break_offsets: The cluster offsets before which the text can't be split without shaping both sides
+-- again.
+--: ShapedText = { glyphs = List(PositionedGlyph), unsafe_to_break_offsets = List(Number), width = Number }
+-- is_reused: The text was shaped before an edit. is_tab: Its width depends on its position in the line.
+--: ShapingItem = { first_code_point_index = Number, last_code_point_index = Number, face = Face, embedding_level = Number, is_right_to_left = Boolean, script_tag = Optional(String), shaped_text = ShapedText, is_reused = Boolean, is_tab = Boolean }
+-- x: Relative to the line. The offsets are relative to the first code point of the line. cluster_base_offset: What the glyphs' cluster
+-- offsets are relative to.
+--: GlyphRun = { face = Face, glyphs = List(PositionedGlyph), is_right_to_left = Boolean, x = Number, first_code_point_offset = Number, last_code_point_offset = Number, cluster_base_offset = Number }
+-- The bytes are relative to the start of the line. index: In the line, from left to right.
+--: Grapheme = { index = Number, start_byte = Number, end_byte = Number, left = Number, right = Number, is_right_to_left = Boolean }
+-- grapheme_by_start, grapheme_by_end: By byte offsets.
+--: LineGraphemes = { graphemes = List(Grapheme), grapheme_by_start = Map(Number, Grapheme), grapheme_by_end = Map(Number, Grapheme) }
 
--- The index of the first of a list from which on is_after is true, or the one
--- after the last.
-local function first_where(list, is_after)
-	local before, step = 0, 1
+-- Returns the index of the first item for which is_match is true, or the one after the last item. It has to be true for all items after
+-- that one, too.
+local function find_first_index(list, is_match)
+	local previous_index, step = 0, 1
 	while step <= #list do step = step * 2 end
 	while step >= 1 do
-		local one = list[before + step]
-		if one and not is_after(one) then before = before + step end
+		local item = list[previous_index + step]
+		if item and not is_match(item) then previous_index = previous_index + step end
 		step = step / 2
 	end
-	return before + 1
+	return previous_index + 1
 end
 
--- The last of a list before is_after is true, or the first. There has to be
--- one.
-local function last_before(list, is_after)
-	local one = list[max(1, first_where(list, is_after) - 1)]
-	if not one then error("nothing to find in an empty list") end
-	return one
+-- Returns the last item before is_match becomes true, or the first item. The list can't be empty.
+local function get_last_before(list, is_match)
+	local item = list[max(1, find_first_index(list, is_match) - 1)]
+	if not item then error("nothing to find in an empty list") end
+	return item
 end
 
-local function hard(c) return c == LB.BK or c == LB.CR or c == LB.LF or c == LB.NL end
-local function space(c) return c == LB.SP or hard(c) end
+local function is_hard_break(break_class) return break_class == LINE_BREAK_CLASS.BK or break_class == LINE_BREAK_CLASS.CR or break_class == LINE_BREAK_CLASS.LF or break_class == LINE_BREAK_CLASS.NL end
+local function is_space_or_hard_break(break_class) return break_class == LINE_BREAK_CLASS.SP or is_hard_break(break_class) end
 
 -- Paragraphs ----------------------------------------------------------------
 
--- The index of the last byte of the first paragraph end at or after byte
--- i (1-based) of s, or nil: LF, VT, FF, CR, CR LF, FS, GS, RS, NEL, LS, PS.
-local function break_end(s, i)
-	--: is(s, String)
+-- Returns the position (from 1) of the last byte of the first paragraph end at or after a position, or nil. These are LF, VT, FF, CR, CR
+-- LF, FS, GS, RS, NEL, LS and PS.
+local function find_paragraph_end(text, position)
+	--: is(position, Optional(Number))
+	--: is(text, String)
 	--: returns(Optional(Number))
 	while true do
-		local j = s:find("[\n\r\v\f\28-\30\194\226]", i)
-		if not j then return nil end
-		local c, after = s:sub(j, j), s:sub(j + 1, j + 2)
-		if c == "\r" then
-			return after:sub(1, 1) == "\n" and j + 1 or j
-		elseif c == "\194" then
-			if after:sub(1, 1) == "\133" then return j + 1 end
-		elseif c == "\226" then
-			if after == "\128\168" or after == "\128\169" then return j + 2 end
+		local break_position = text:find("[\n\r\v\f\28-\30\194\226]", position)
+		if not break_position then return nil end
+		local character, next_characters = text:sub(break_position, break_position), text:sub(break_position + 1, break_position + 2)
+		if character == "\r" then
+			return next_characters:sub(1, 1) == "\n" and break_position + 1 or break_position
+		elseif character == "\194" then
+			if next_characters:sub(1, 1) == "\133" then return break_position + 1 end
+		elseif character == "\226" then
+			if next_characters == "\128\168" or next_characters == "\128\169" then return break_position + 2 end
 		else
-			return j
+			return break_position
 		end
-		i = j + 1
+		position = break_position + 1
 	end
 end
 
--- The paragraph texts of s, each with its break; the text after the last
--- break is a paragraph of its own (possibly empty) when last is true.
-local function split(s, last)
-	--: is(s, String)
+-- Returns the text of each paragraph with its break. has_last_paragraph: The text after the last break is a paragraph too, even if it is
+-- empty.
+local function split_into_paragraphs(text, has_last_paragraph)
+	--: is(text, String)
 	--: returns(List(String))
-	local out, i = {}, 1
-	local j = break_end(s, 1)
-	while j do
-		out[#out + 1] = s:sub(i, j)
-		i = j + 1
-		j = break_end(s, i)
+	local paragraph_texts, start_position = {}, 1
+	local end_position = find_paragraph_end(text, 1)
+	while end_position do
+		paragraph_texts[#paragraph_texts + 1] = text:sub(start_position, end_position)
+		start_position = end_position + 1
+		end_position = find_paragraph_end(text, start_position)
 	end
-	if last then out[#out + 1] = s:sub(i) end
-	return out
+	if has_last_paragraph then paragraph_texts[#paragraph_texts + 1] = text:sub(start_position) end
+	return paragraph_texts
 end
 
--- Vertical metrics of a face at size pixels per em: ascent, descent
--- (positive) and line gap.
-local function metrics(face, size)
+-- Returns the ascent, the descent (positive) and the line gap in pixels. size: Pixels per em.
+local function get_face_metrics(face, size)
 	--: is(face, Face)
 	--: returns(Number, Number, Number)
-	local s = size / face.units
-	return face.ascender * s, -face.descender * s, face.line_gap * s
+	local pixels_per_unit = size / face.units_per_em
+	return face.ascender * pixels_per_unit, -face.descender * pixels_per_unit, face.line_gap * pixels_per_unit
 end
 
--- A paragraph: its text; per code point its value (cps), byte offset (offs),
--- line break class (cls), whether a line may break (brk) or a grapheme ends
--- (gb) after it, the item it is in (item_at), the advance of the cluster it
--- starts, if it does (adv), and whether cutting the text before it is unsafe
--- (unsafe); the lines for the width laid_width.
-local Para = {}
-Para.__index = Para
+-- By code point index: code_points; byte_offsets; break_classes; line_breaks and grapheme_ends (whether a line may break or a grapheme ends
+-- after it); item_by_index; cluster_advances (for the first of each cluster); is_unsafe_to_break (whether the text can't be split before it
+-- without shaping again).
+-- lines: For the width laid_out_width.
+local Paragraph = {}
+Paragraph.__index = Paragraph
 
--- What drawing it takes of a line, which can also be one that something else has laid out. ascent: how far its baseline is below its top.
--- cps, first: the code points of a text that has it, and which of them is its first. fonts, language: what the fonts were chosen from.
---: DrawableLine = { glyph_runs = List(GlyphRun), ascent = Number, ink = Optional(Box), cps = List(Number), first_code_point_index = Number, fonts = Fonts, language = Optional(String) }
---: Line = { par = Para, cps = List(Number), fonts = Fonts, language = Optional(String), first_code_point_index = Number, last = Number, rstart = Number, rfinish = Number, rend = Number, width = Number, ascent = Number, descent = Number, height = Number, glyph_runs = List(GlyphRun), graphemes = Optional(Graphemes), ink = Optional(Box), hang = Number, index = Number, start = Number, finish = Number, content_end = Number, rtop = Number, top = Number, baseline = Number, x = Number }
+-- What is needed to draw a line. Other modules can create one too. ascent: From the top to the baseline. first_code_point_index: In
+-- code_points. fonts, language: What the faces were chosen with.
+--: DrawableLine = { glyph_runs = List(GlyphRun), ascent = Number, ink_box = Optional(InkBox), code_points = List(Number), first_code_point_index = Number, fonts = LayoutFonts, language = Optional(String) }
+--: Line = { paragraph = Paragraph, code_points = List(Number), fonts = LayoutFonts, language = Optional(String), first_code_point_index = Number, last_code_point_index = Number, start_in_paragraph = Number, end_in_paragraph = Number, content_end_in_paragraph = Number, width = Number, ascent = Number, descent = Number, height = Number, glyph_runs = List(GlyphRun), line_graphemes = Optional(LineGraphemes), ink_box = Optional(InkBox), indentation_width = Number, index = Number, start_byte = Number, end_byte = Number, content_end_byte = Number, top_in_paragraph = Number, top = Number, baseline = Number, x = Number }
 --: extends(Line, DrawableLine)
--- The code points from `from` to `to`, that one too, counted from 0 at the first of a line, in another color.
---: ColoredRange = { first_code_point_index = Number, last_code_point_index = Number, color = Number }
--- The paragraph another was edited from, and how many bytes at the start and
--- the end they share.
---: Origin = { para = Para, head = Number, tail = Number }
--- A piece shaped on its own.
---: Piece = { last = Number, item = Item, shaped = Shaped }
---: Segment = { first = Number, last = Number, is_word = Boolean }
+-- Both offsets are inclusive, and relative to the first code point of the line.
+--: LineRange = { first_code_point_offset = Number, last_code_point_offset = Number }
+-- A range that is drawn in this color.
+--: ColoredRange = { first_code_point_offset = Number, last_code_point_offset = Number, color = Number }
+--: extends(ColoredRange, LineRange); extends(GlyphRun, LineRange)
+-- The paragraph that another one was edited from, and how many bytes at the start and at the end are the same.
+--: EditedParagraph = { paragraph = Paragraph, equal_start_bytes = Number, equal_end_bytes = Number }
+-- A part of an item that was shaped by itself.
+--: ShapedPiece = { last_code_point_index = Number, item = ShapingItem, shaped_text = ShapedText }
+--: WordSegment = { first_code_point_index = Number, last_code_point_index = Number, is_word = Boolean }
 
--- The byte offset of code point k, or the text's end after the last one.
-function Para:offset(k) return self.offs[k] or #self.text end
+-- After the last code point, returns the length of the text.
+function Paragraph:get_byte_offset(code_point_index)
+	--: is(code_point_index, Number)
+	--: returns(Number)
+	return self.byte_offsets[code_point_index] or #self.text
+end
 
--- Shapes code points a..b with face in one direction.
-function Para:shape(a, b, face, rtl, scr)
+-- last_index: Inclusive.
+function Paragraph:shape_code_points(first_index, last_index, face, is_right_to_left, script_tag)
 	--: is(face, Face)
-	--: is(rtl, Boolean)
-	--: is(scr, Optional(String))
-	--: is(a, Number); is(b, Number)
-	--: returns(Shaped)
+	--: is(is_right_to_left, Boolean)
+	--: is(script_tag, Optional(String))
+	--: is(first_index, Number); is(last_index, Number)
+	--: returns(ShapedText)
 	local style = self.style
-	local from = self:offset(a)
-	local s = style.size / face.units
-	local glyphs, unsafe, width = {}, {}, 0
-	--: is(glyphs, List(Glyph))
-	--: is(unsafe, List(Number))
-	-- Clusters run up through a..b left to right and down right to left.
-	local q = rtl and b or a
-	face.font:shape(self.text, from, self:offset(b + 1) - from, rtl, scr, style.language,
-		function(gid, cluster, advance, dx, dy, is_unsafe)
-			if rtl then
-				while q > a and self:offset(q) > cluster do q = q - 1 end
+	local start_byte = self:get_byte_offset(first_index)
+	local pixels_per_unit = style.size / face.units_per_em
+	local glyphs, unsafe_to_break_offsets, width = {}, {}, 0
+	--: is(glyphs, List(PositionedGlyph))
+	--: is(unsafe_to_break_offsets, List(Number))
+	-- The clusters are in ascending order from left to right, and in descending order from right to left.
+	local cluster_index = is_right_to_left and last_index or first_index
+	face.harfbuzz_font:shape(self.text, start_byte, self:get_byte_offset(last_index + 1) - start_byte, is_right_to_left, script_tag, style.language,
+		function(glyph_id, cluster, advance, x_offset, y_offset, is_unsafe)
+			if is_right_to_left then
+				while cluster_index > first_index and self:get_byte_offset(cluster_index) > cluster do cluster_index = cluster_index - 1 end
 			else
-				while q < b and self:offset(q + 1) <= cluster do q = q + 1 end
+				while cluster_index < last_index and self:get_byte_offset(cluster_index + 1) <= cluster do cluster_index = cluster_index + 1 end
 			end
-			local adv = advance * s
-			glyphs[#glyphs + 1] = { gid = gid, cp = q - a, adv = adv,
-				shift = (dx ~= 0 or dy ~= 0) and { x = dx * s, y = -dy * s } or nil }
-			if is_unsafe then unsafe[#unsafe + 1] = q - a end
-			width = width + adv
+			local scaled_advance = advance * pixels_per_unit
+			glyphs[#glyphs + 1] = { glyph_id = glyph_id, cluster_offset = cluster_index - first_index, advance = scaled_advance,
+				drawing_offset = (x_offset ~= 0 or y_offset ~= 0) and { x = x_offset * pixels_per_unit, y = -y_offset * pixels_per_unit } or nil }
+			if is_unsafe then unsafe_to_break_offsets[#unsafe_to_break_offsets + 1] = cluster_index - first_index end
+			width = width + scaled_advance
 		end)
-	return { glyphs = glyphs, unsafe = unsafe, width = width }
+	return { glyphs = glyphs, unsafe_to_break_offsets = unsafe_to_break_offsets, width = width }
 end
 
 
--- HarfBuzz looks at up to 5 code points on each side of what it shapes;
--- bytes that many code points span at most.
-local CONTEXT = 20
+-- HarfBuzz takes up to 5 code points on each side into account. They have at most this many bytes.
+local SHAPING_CONTEXT_BYTES = 20
 
--- Lengths of the longest common prefix and suffix of strings a and b (not
--- overlapping in the shorter).
-local function common(a, b)
+-- Returns the lengths of the longest common prefix and suffix, which don't overlap in the shorter string.
+local function get_common_lengths(a, b)
 	--: is(a, String)
 	--: is(b, String)
 	--: returns(Number, Number)
-	local n = min(#a, #b)
-	local lo, hi = 0, n
-	while lo < hi do
-		local mid = floor((lo + hi + 1) / 2)
-		if a:sub(1, mid) == b:sub(1, mid) then lo = mid else hi = mid - 1 end
+	local max_length = min(#a, #b)
+	local low, high = 0, max_length
+	while low < high do
+		local middle = floor((low + high + 1) / 2)
+		if a:sub(1, middle) == b:sub(1, middle) then low = middle else high = middle - 1 end
 	end
-	local head = lo
-	lo, hi = 0, n - head
-	while lo < hi do
-		local mid = floor((lo + hi + 1) / 2)
-		if a:sub(-mid) == b:sub(-mid) then lo = mid else hi = mid - 1 end
+	local prefix_length = low
+	low, high = 0, max_length - prefix_length
+	while low < high do
+		local middle = floor((low + high + 1) / 2)
+		if a:sub(-middle) == b:sub(-middle) then low = middle else high = middle - 1 end
 	end
-	return head, lo
+	return prefix_length, low
 end
 
--- Where bytes [bs, be) of this paragraph, with the shaping context around
--- them, are the same text in the paragraph it was edited from: the offset to
--- add to get there, or nil.
-function Para:unchanged(origin, bs, be)
-	--: is(origin, Origin)
+-- Returns what to add to a byte offset to get the one in the origin's paragraph, or nil if the range or the context that it was shaped in
+-- changed.
+function Paragraph:get_offset_in_origin(origin, start_byte, end_byte)
+	--: is(start_byte, Number); is(end_byte, Number)
+	--: is(origin, EditedParagraph)
 	--: returns(Optional(Number))
-	if be + CONTEXT <= origin.head then return 0 end
-	if bs - CONTEXT >= #self.text - origin.tail then return #origin.para.text - #self.text end
+	if end_byte + SHAPING_CONTEXT_BYTES <= origin.equal_start_bytes then return 0 end
+	if start_byte - SHAPING_CONTEXT_BYTES >= #self.text - origin.equal_end_bytes then return #origin.paragraph.text - #self.text end
 	return nil
 end
 
--- The code point index of byte offset rel (one after the last at the end).
-function Para:cp_index(rel)
-	return first_where(self.offs, function(offset) return offset > rel end) - 1
+-- At the end of the text, returns the index after the last code point.
+function Paragraph:get_code_point_index(byte_offset)
+	--: is(byte_offset, Number)
+	--: returns(Number)
+	return find_first_index(self.byte_offsets, function(offset) return offset > byte_offset end) - 1
 end
 
--- What the item of the paragraph this was edited from that has the same text,
--- context and properties was shaped to, or nil.
-function Para:reused_glyphs(first, last, face, level, scr)
-	local origin = self.origin
+-- Returns the result of shaping the same text in edited_from, if its context, face, level and script are the same.
+function Paragraph:find_reusable_text(first_index, last_index, face, embedding_level, script_tag)
+	--: is(first_index, Number); is(last_index, Number); is(face, Face); is(embedding_level, Number); is(script_tag, Optional(String))
+	--: returns(Optional(ShapedText))
+	local origin = self.edited_from
 	if not origin then return nil end
-	local bs, from = self:offset(first), origin.para
-	local d = self:unchanged(origin, bs, self:offset(last + 1))
-	if not d then return nil end
-	local old = from.item_at[from:cp_index(bs + d)]
-	if old and from:offset(old.first) == bs + d and old.last - old.first == last - first
-		and old.face == face and old.level == level and old.script == scr then
-		return old.shaped
+	local start_byte, origin_paragraph = self:get_byte_offset(first_index), origin.paragraph
+	local origin_offset = self:get_offset_in_origin(origin, start_byte, self:get_byte_offset(last_index + 1))
+	if not origin_offset then return nil end
+	local old_item = origin_paragraph.item_by_index[origin_paragraph:get_code_point_index(start_byte + origin_offset)]
+	if old_item and origin_paragraph:get_byte_offset(old_item.first_code_point_index) == start_byte + origin_offset and old_item.last_code_point_index - old_item.first_code_point_index == last_index - first_index
+		and old_item.face == face and old_item.embedding_level == embedding_level and old_item.script_tag == script_tag then
+		return old_item.shaped_text
 	end
 	return nil
 end
 
-function Para:add_item(first, last, face, level, scr)
+function Paragraph:add_item(first_index, last_index, face, embedding_level, script_tag)
+	--: is(first_index, Number); is(last_index, Number)
 	--: is(face, Face)
-	--: is(level, Number)
-	--: is(scr, Optional(String))
+	--: is(embedding_level, Number)
+	--: is(script_tag, Optional(String))
 	--: returns()
-	local rtl = level % 2 == 1
-	if self.cps[first] == TAB then
-		local shaped = { glyphs = {}, unsafe = {}, width = 0 }
-		--: is(shaped, Shaped)
-		local item = { first = first, last = last, face = face, level = level, rtl = rtl, script = scr, shaped = shaped, reused = true, is_tab = true }
-		--: is(item, Item)
-		self.item_at[first] = item
+	local is_right_to_left = embedding_level % 2 == 1
+	if self.code_points[first_index] == TAB_CODE_POINT then
+		local shaped_text = { glyphs = {}, unsafe_to_break_offsets = {}, width = 0 }
+		--: is(shaped_text, ShapedText)
+		local item = { first_code_point_index = first_index, last_code_point_index = last_index, face = face, embedding_level = embedding_level, is_right_to_left = is_right_to_left, script_tag = script_tag, shaped_text = shaped_text, is_reused = true, is_tab = true }
+		--: is(item, ShapingItem)
+		self.item_by_index[first_index] = item
 		return
 	end
-	local reused = self:reused_glyphs(first, last, face, level, scr)
-	local shaped = reused or self:shape(first, last, face, rtl, scr)
-	local item = { first = first, last = last, face = face, level = level, rtl = rtl, script = scr, shaped = shaped,
-		reused = reused ~= nil, is_tab = false }
-	--: is(item, Item)
-	for q = first, last do self.item_at[q] = item end
-	for _, g in ipairs(shaped.glyphs) do
-		local cp = first + g.cp
-		self.adv[cp] = (self.adv[cp] or 0) + g.adv
+	local reused_text = self:find_reusable_text(first_index, last_index, face, embedding_level, script_tag)
+	local shaped_text = reused_text or self:shape_code_points(first_index, last_index, face, is_right_to_left, script_tag)
+	local item = { first_code_point_index = first_index, last_code_point_index = last_index, face = face, embedding_level = embedding_level, is_right_to_left = is_right_to_left, script_tag = script_tag, shaped_text = shaped_text,
+		is_reused = reused_text ~= nil, is_tab = false }
+	--: is(item, ShapingItem)
+	for index = first_index, last_index do self.item_by_index[index] = item end
+	for _, glyph in ipairs(shaped_text.glyphs) do
+		local cluster_index = first_index + glyph.cluster_offset
+		self.cluster_advances[cluster_index] = (self.cluster_advances[cluster_index] or 0) + glyph.advance
 	end
-	for _, cp in ipairs(shaped.unsafe) do self.unsafe[first + cp] = true end
+	for _, unsafe_offset in ipairs(shaped_text.unsafe_to_break_offsets) do self.is_unsafe_to_break[first_index + unsafe_offset] = true end
 end
 
--- The same, with an item for each tab in between.
-function Para:add_items(first, last, face, level, scr)
+-- Adds one item for the text, or several if it contains tabs, each of which is an item.
+function Paragraph:add_items(first_index, last_index, face, embedding_level, script_tag)
+	--: is(first_index, Number); is(last_index, Number)
 	--: is(face, Face)
-	--: is(level, Number)
-	--: is(scr, Optional(String))
+	--: is(embedding_level, Number)
+	--: is(script_tag, Optional(String))
 	--: returns()
-	local cps, from = self.cps, first
-	for k = first, self.has_tabs and last or first - 1 do
-		if cps[k] == TAB then
-			if from < k then self:add_item(from, k - 1, face, level, scr) end
-			self:add_item(k, k, self.style.fonts.primary, level, scr)
-			from = k + 1
+	local code_points, item_start = self.code_points, first_index
+	for index = first_index, self.has_tabs and last_index or first_index - 1 do
+		if code_points[index] == TAB_CODE_POINT then
+			if item_start < index then self:add_item(item_start, index - 1, face, embedding_level, script_tag) end
+			self:add_item(index, index, self.style.fonts.primary, embedding_level, script_tag)
+			item_start = index + 1
 		end
 	end
-	if from <= last then self:add_item(from, last, face, level, scr) end
+	if item_start <= last_index then self:add_item(item_start, last_index, face, embedding_level, script_tag) end
 end
 
--- How far from the beginning of its line the text after a tab begins, if the tab begins at x: at the next stop, as in browsers (CSS Text 3,
--- 4.2) not at one that is nearer than half a digit. How far apart they are is measured in the font.
-local function tab_stops(style)
-	--: is(style, Style)
-	--: returns(Stops)
-	local stops = style.stops
-	if not stops then
+-- A tab goes to the next tab stop. As in browsers (CSS Text 3, 4.2), it skips one that is nearer than half a digit.
+local function get_tab_stops(style)
+	--: is(style, ParagraphStyle)
+	--: returns(TabStops)
+	local resolved_tab_stops = style.tab_stops
+	if not resolved_tab_stops then
 		local face = style.fonts.primary
-		local function width(text)
+		local function measure_width(text)
 			--: is(text, String)
 			--: returns(Number)
-			local sum = 0
-			face.font:shape(text, 0, #text, false, nil, style.language, function(_, _, advance) sum = sum + advance end)
-			return sum * style.size / face.units
+			local total_advance = 0
+			face.harfbuzz_font:shape(text, 0, #text, false, nil, style.language, function(_, _, advance) total_advance = total_advance + advance end)
+			return total_advance * style.size / face.units_per_em
 		end
-		stops = { step = max(width(" ") * (style.tab or TAB_SPACES), 1), near = width("0") / 2, space = width(" ") }
-		--: is(stops, Stops)
-		style.stops = stops
+		resolved_tab_stops = { interval = max(measure_width(" ") * (style.tab_spaces or DEFAULT_TAB_SPACES), 1), min_distance = measure_width("0") / 2, space_width = measure_width(" ") }
+		--: is(resolved_tab_stops, TabStops)
+		style.tab_stops = resolved_tab_stops
 	end
-	return stops
+	return resolved_tab_stops
 end
 
-local function after_tab(style, x)
-	--: is(style, Style)
+local function get_x_after_tab(style, x)
+	--: is(style, ParagraphStyle)
 	--: is(x, Number)
 	--: returns(Number)
-	local stops = tab_stops(style)
-	local stop = (floor(x / stops.step + EPS) + 1) * stops.step
-	return stop - x < stops.near and stop + stops.step or stop
+	local resolved_tab_stops = get_tab_stops(style)
+	local tab_stop = (floor(x / resolved_tab_stops.interval + ROUNDING_TOLERANCE) + 1) * resolved_tab_stops.interval
+	return tab_stop - x < resolved_tab_stops.min_distance and tab_stop + resolved_tab_stops.interval or tab_stop
 end
 
-function Para:after_tab(x) return after_tab(self.style, x) end
+function Paragraph:get_x_after_tab(x)
+	--: is(x, Number)
+	--: returns(Number)
+	return get_x_after_tab(self.style, x)
+end
 
--- The width of the spaces and tabs that text begins with.
-local function indent_of(text, style)
+-- Returns the width of the spaces and tabs at the start of the text.
+local function measure_indentation(text, style)
 	--: is(text, String)
-	--: is(style, Style)
+	--: is(style, ParagraphStyle)
 	--: returns(Number)
 	local x = 0
 	for i = 1, #text do
 		local byte = text:byte(i)
-		if byte == TAB then x = after_tab(style, x) elseif byte == 32 then x = x + tab_stops(style).space else break end
+		if byte == TAB_CODE_POINT then x = get_x_after_tab(style, x) elseif byte == 32 then x = x + get_tab_stops(style).space_width else break end
 	end
 	return x
 end
-M.indent_of = indent_of
+M.measure_indentation = measure_indentation
 
--- faces, with those of the emphasized fonts where there is emphasis.
-function Para:emphasized(faces, scripts)
-	--: is(faces, List(fonts.Stretch))
-	--: is(scripts, Map(Number, String))
-	--: returns(List(fonts.Stretch))
-	local style, chosen, by_kind = self.style, {}, {}
-	--: is(chosen, Map(Number, Face))
-	--: is(by_kind, Map(String, Map(Number, Face)))
-	local function spread(all)
-		--: is(all, List(fonts.Stretch))
+-- Replaces the faces of emphasized text with bold and italic ones.
+function Paragraph:apply_emphasis(face_runs, script_by_index)
+	--: is(face_runs, List(fonts.FaceRun))
+	--: is(script_by_index, Map(Number, String))
+	--: returns(List(fonts.FaceRun))
+	local style, face_by_index, faces_by_font_style = self.style, {}, {}
+	--: is(face_by_index, Map(Number, Face))
+	--: is(faces_by_font_style, Map(String, Map(Number, Face)))
+	local function get_face_by_index(runs)
+		--: is(runs, List(fonts.FaceRun))
 		--: returns(Map(Number, Face))
-		local out = {}
-		--: is(out, Map(Number, Face))
-		for _, one in ipairs(all) do for k = one.first_code_point_index, one.last_code_point_index do out[k] = one.face end end
-		return out
+		local face_by_code_point_index = {}
+		--: is(face_by_code_point_index, Map(Number, Face))
+		for _, run in ipairs(runs) do for index = run.first_code_point_index, run.last_code_point_index do face_by_code_point_index[index] = run.face end end
+		return face_by_code_point_index
 	end
-	chosen = spread(faces)
-	for _, one in ipairs(self.emphasis) do
-		local own = by_kind[one.font_style] or spread(style.fonts:emphasized(one.font_style):itemize(self.cps, scripts, self.gb, style.language))
-		by_kind[one.font_style] = own
-		for k = self:cp_index(one.start_byte), min(self.n, self:cp_index(one.end_byte - 1)) do chosen[k] = own[k] or chosen[k] end
+	face_by_index = get_face_by_index(face_runs)
+	for _, emphasis in ipairs(self.emphasis) do
+		local emphasized_faces = faces_by_font_style[emphasis.font_style] or get_face_by_index(style.fonts:get_emphasized_list(emphasis.font_style):itemize(self.code_points, script_by_index, self.grapheme_ends, style.language))
+		faces_by_font_style[emphasis.font_style] = emphasized_faces
+		for index = self:get_code_point_index(emphasis.start_byte), min(self.code_point_count, self:get_code_point_index(emphasis.end_byte - 1)) do face_by_index[index] = emphasized_faces[index] or face_by_index[index] end
 	end
-	local out = {}
-	--: is(out, List(fonts.Stretch))
-	for k = 1, self.n do
-		local last, face = out[#out], chosen[k]
-		if last and last.face == face then last.last_code_point_index = k elseif face then out[#out + 1] = { first_code_point_index = k, last_code_point_index = k, face = face } end
+	local emphasized_runs = {}
+	--: is(emphasized_runs, List(fonts.FaceRun))
+	for index = 1, self.code_point_count do
+		local last_run, face = emphasized_runs[#emphasized_runs], face_by_index[index]
+		if last_run and last_run.face == face then last_run.last_code_point_index = index elseif face then emphasized_runs[#emphasized_runs + 1] = { first_code_point_index = index, last_code_point_index = index, face = face } end
 	end
-	return out
+	return emphasized_runs
 end
 
--- A paragraph of text, analyzed and shaped. from: the paragraph that it was
--- edited from, whose shaping and lines it takes over where the text and its
--- context didn't change. begun: if it is the rest of a paragraph.
-local function new_para(text, style, from, begun, emphasis)
+-- Analyzes and shapes a paragraph. edited_paragraph: Its shaped text and lines are reused where text and context are the same.
+-- paragraph_start: If the text is the rest of a longer paragraph.
+local function create_paragraph(text, style, edited_paragraph, paragraph_start, emphasis)
 	--: is(emphasis, Optional(List(Emphasis)))
 	--: is(text, String)
-	--: is(style, Style)
-	--: is(from, Optional(Para))
-	--: is(begun, Optional(Begun))
-	--: returns(Para)
-	local cps, offs = utf8.decode(text)
-	local cls, gb = {}, segment.grapheme_breaks(cps)
-	for k, cp in ipairs(cps) do cls[k] = linebreak.class(cp) end
-	local levels = bidi.paragraph(cps, begun and (begun.rtl and "rtl" or "ltr") or style.direction)
+	--: is(style, ParagraphStyle)
+	--: is(edited_paragraph, Optional(Paragraph))
+	--: is(paragraph_start, Optional(ParagraphStart))
+	--: returns(Paragraph)
+	local code_points, byte_offsets = utf8.decode_lossy(text)
+	local break_classes, grapheme_ends = {}, segmentation.find_grapheme_cluster_boundaries(code_points)
+	for index, code_point in ipairs(code_points) do break_classes[index] = line_breaking.get_line_break_class(code_point) end
+	local bidi_levels = bidi.resolve_paragraph(code_points, paragraph_start and (paragraph_start.is_right_to_left and "rtl" or "ltr") or style.direction)
 	local origin = nil
-	if from then
-		local head, tail = common(from.text, text)
-		origin = { para = from, head = head, tail = tail }
-		--: is(origin, Origin)
+	if edited_paragraph then
+		local equal_start_bytes, equal_end_bytes = get_common_lengths(edited_paragraph.text, text)
+		origin = { paragraph = edited_paragraph, equal_start_bytes = equal_start_bytes, equal_end_bytes = equal_end_bytes }
+		--: is(origin, EditedParagraph)
 	end
-	local item_at, adv, unsafe, pieces, emphasized = {}, {}, {}, {}, emphasis or {}
-	--: is(emphasized, List(Emphasis))
-	--: is(item_at, List(Item))
-	--: is(adv, Map(Number, Number))
-	--: is(unsafe, Map(Number, Boolean))
-	--: is(pieces, Map(Number, Piece))
-	local self = setmetatable({
-		text = text, style = style, cps = cps, offs = offs, n = #cps, cls = cls, brk = linebreak.breaks(cps), gb = gb,
-		wb = nil, segs = nil, bidi = levels, rtl = levels.level % 2 == 1, item_at = item_at, adv = adv, unsafe = unsafe,
-		pieces = pieces, origin = origin, lines = nil, laid_width = nil, line_at = nil, height = 0, intrinsic = nil,
-		minimum = nil, index = 0, start = 0, top = 0, above = 0, skipped = 0, emphasis = emphasized, is_continued = begun ~= nil,
-		indent = style.hangs and (begun and begun.indent or not begun and indent_of(text, style)) or 0, has_tabs = text:find("\t", 1, true) ~= nil,
-	}, Para)
-	-- Scripts are resolved within each run of one level, so a Common
-	-- character takes the script of text in its own direction.
-	local resolved, scripts = {}, {}
-	--: Scripted = { first = Number, last = Number, level = Number, script = Optional(String) }
-	--: is(scripts, List(Scripted))
-	--: is(resolved, Map(Number, String))
-	for _, run in ipairs(bidi.get_level_runs(levels, #cps)) do
-		for _, r in ipairs(script.split_into_runs(cps, run.first, run.last)) do
-			scripts[#scripts + 1] = { first = r.first, last = r.last, level = run.level, script = r.script }
-			for k = r.first, r.last do resolved[k] = r.script end
+	local item_by_index, cluster_advances, is_unsafe_to_break, piece_by_key, emphasis_ranges = {}, {}, {}, {}, emphasis or {}
+	--: is(emphasis_ranges, List(Emphasis))
+	--: is(item_by_index, List(ShapingItem))
+	--: is(cluster_advances, Map(Number, Number))
+	--: is(is_unsafe_to_break, Map(Number, Boolean))
+	--: is(piece_by_key, Map(Number, ShapedPiece))
+	local paragraph = setmetatable({
+		text = text, style = style, code_points = code_points, byte_offsets = byte_offsets, code_point_count = #code_points, break_classes = break_classes, line_breaks = line_breaking.find_line_breaks(code_points), grapheme_ends = grapheme_ends,
+		word_segments = nil, bidi_levels = bidi_levels, is_right_to_left = bidi_levels.paragraph_level % 2 == 1, item_by_index = item_by_index, cluster_advances = cluster_advances, is_unsafe_to_break = is_unsafe_to_break,
+		piece_by_key = piece_by_key, edited_from = origin, lines = nil, laid_out_width = nil, line_by_start_byte = nil, height = 0, cached_max_content_width = nil,
+		cached_min_content_width = nil, index = 0, start_byte = 0, top = 0, rows_above_height = 0, hidden_byte_count = 0, emphasis = emphasis_ranges, is_continued = paragraph_start ~= nil,
+		indentation_width = style.should_indent_wrapped_lines and (paragraph_start and paragraph_start.indentation_width or not paragraph_start and measure_indentation(text, style)) or 0, has_tabs = text:find("\t", 1, true) ~= nil,
+	}, Paragraph)
+	-- Scripts are resolved within a run of one level, so a character of the script Common gets the script of text in its own direction.
+	local script_by_index, script_runs = {}, {}
+	--: ScriptAndLevelRun = { first_code_point_index = Number, last_code_point_index = Number, embedding_level = Number, script_tag = Optional(String) }
+	--: is(script_runs, List(ScriptAndLevelRun))
+	--: is(script_by_index, Map(Number, String))
+	for _, level_run in ipairs(bidi.list_level_runs(bidi_levels, #code_points)) do
+		for _, script_run in ipairs(script_properties.split_into_script_runs(code_points, level_run.first_code_point_index, level_run.last_code_point_index)) do
+			script_runs[#script_runs + 1] = { first_code_point_index = script_run.first_code_point_index, last_code_point_index = script_run.last_code_point_index, embedding_level = level_run.embedding_level, script_tag = script_run.script_tag }
+			for index = script_run.first_code_point_index, script_run.last_code_point_index do script_by_index[index] = script_run.script_tag end
 		end
 	end
-	local faces = style.fonts:itemize(cps, resolved, gb, style.language)
-	if #self.emphasis > 0 then faces = self:emphasized(faces, resolved) end
-	local i = 1
-	for _, r in ipairs(scripts) do
-		local run = faces[i]
-		while run and run.first_code_point_index <= r.last do
-			self:add_items(max(r.first, run.first_code_point_index), min(r.last, run.last_code_point_index), run.face, r.level, r.script)
-			if run.last_code_point_index > r.last then break end
-			i = i + 1
-			run = faces[i]
+	local face_runs = style.fonts:itemize(code_points, script_by_index, grapheme_ends, style.language)
+	if #paragraph.emphasis > 0 then face_runs = paragraph:apply_emphasis(face_runs, script_by_index) end
+	local face_run_index = 1
+	for _, script_run in ipairs(script_runs) do
+		local face_run = face_runs[face_run_index]
+		while face_run and face_run.first_code_point_index <= script_run.last_code_point_index do
+			paragraph:add_items(max(script_run.first_code_point_index, face_run.first_code_point_index), min(script_run.last_code_point_index, face_run.last_code_point_index), face_run.face, script_run.embedding_level, script_run.script_tag)
+			if face_run.last_code_point_index > script_run.last_code_point_index then break end
+			face_run_index = face_run_index + 1
+			face_run = face_runs[face_run_index]
 		end
 	end
-	return self
+	return paragraph
 end
 
--- Whether the piece a..b of an item can use the item's glyphs: its cuts are
--- safe to break and it keeps the item's direction.
-function Para:reuses(item, a, b, rtl)
-	--: is(item, Item)
+-- Returns whether the part can use the glyphs of its item: it is safe to break on both sides, and the direction is the same.
+function Paragraph:can_reuse_glyphs(item, first_index, last_index, is_right_to_left)
+	--: is(first_index, Number); is(last_index, Number); is(is_right_to_left, Boolean)
+	--: is(item, ShapingItem)
 	--: returns(Boolean)
-	return rtl == item.rtl and (a == item.first or not self.unsafe[a]) and (b == item.last or not self.unsafe[b + 1])
+	return is_right_to_left == item.is_right_to_left and (first_index == item.first_code_point_index or not self.is_unsafe_to_break[first_index]) and (last_index == item.last_code_point_index or not self.is_unsafe_to_break[last_index + 1])
 end
 
--- The piece a..b of an item shaped on its own.
-function Para:shape_piece(item, a, b, rtl)
-	--: is(item, Item)
-	--: returns(Shaped)
-	local key = a * 2 + (rtl and 1 or 0)
-	local piece = self.pieces[key]
-	if piece and piece.last == b and piece.item == item then return piece.shaped end
-	piece = { last = b, item = item, shaped = self:shape(a, b, item.face, rtl, item.script) }
-	--: is(piece, Piece)
-	self.pieces[key] = piece
-	return piece.shaped
+-- Shapes a part of an item by itself. The result is kept.
+function Paragraph:shape_piece(item, first_index, last_index, is_right_to_left)
+	--: is(first_index, Number); is(last_index, Number); is(is_right_to_left, Boolean)
+	--: is(item, ShapingItem)
+	--: returns(ShapedText)
+	local piece_key = first_index * 2 + (is_right_to_left and 1 or 0)
+	local piece = self.piece_by_key[piece_key]
+	if piece and piece.last_code_point_index == last_index and piece.item == item then return piece.shaped_text end
+	piece = { last_code_point_index = last_index, item = item, shaped_text = self:shape_code_points(first_index, last_index, item.face, is_right_to_left, item.script_tag) }
+	--: is(piece, ShapedPiece)
+	self.piece_by_key[piece_key] = piece
+	return piece.shaped_text
 end
 
--- The glyphs of the piece a..b of an item in direction rtl, and the code
--- point that their cp counts from.
-function Para:piece(item, a, b, rtl)
-	--: is(item, Item)
-	--: returns(List(Glyph), Number)
-	if not self:reuses(item, a, b, rtl) then return self:shape_piece(item, a, b, rtl).glyphs, a end
-	local all = item.shaped.glyphs
-	if a == item.first and b == item.last then return all, a end
-	local first, last = a - item.first, b - item.first
+-- Returns the glyphs, and the index of the code point that their cluster offsets are relative to.
+function Paragraph:get_piece_glyphs(item, first_index, last_index, is_right_to_left)
+	--: is(first_index, Number); is(last_index, Number); is(is_right_to_left, Boolean)
+	--: is(item, ShapingItem)
+	--: returns(List(PositionedGlyph), Number)
+	if not self:can_reuse_glyphs(item, first_index, last_index, is_right_to_left) then return self:shape_piece(item, first_index, last_index, is_right_to_left).glyphs, first_index end
+	local item_glyphs = item.shaped_text.glyphs
+	if first_index == item.first_code_point_index and last_index == item.last_code_point_index then return item_glyphs, first_index end
+	local first_offset, last_offset = first_index - item.first_code_point_index, last_index - item.first_code_point_index
 	local glyphs = {}
-	--: is(glyphs, List(Glyph))
-	local i = first_where(all, function(g)
-		if rtl then return g.cp <= last end
-		return g.cp >= first
+	--: is(glyphs, List(PositionedGlyph))
+	local glyph_index = find_first_index(item_glyphs, function(glyph)
+		if is_right_to_left then return glyph.cluster_offset <= last_offset end
+		return glyph.cluster_offset >= first_offset
 	end)
-	local g = all[i]
-	while g and g.cp >= first and g.cp <= last do
-		glyphs[#glyphs + 1] = g
-		i = i + 1
-		g = all[i]
+	local glyph = item_glyphs[glyph_index]
+	while glyph and glyph.cluster_offset >= first_offset and glyph.cluster_offset <= last_offset do
+		glyphs[#glyphs + 1] = glyph
+		glyph_index = glyph_index + 1
+		glyph = item_glyphs[glyph_index]
 	end
-	return glyphs, item.first
+	return glyphs, item.first_code_point_index
 end
 
-function Para:piece_width(item, a, b)
-	--: is(item, Item)
+function Paragraph:get_piece_width(item, first_index, last_index)
+	--: is(first_index, Number); is(last_index, Number)
+	--: is(item, ShapingItem)
 	--: returns(Number)
-	if not self:reuses(item, a, b, item.rtl) then return self:shape_piece(item, a, b, item.rtl).width end
-	local w, adv = 0, self.adv
-	for q = a, b do w = w + (adv[q] or 0) end
-	return w
+	if not self:can_reuse_glyphs(item, first_index, last_index, item.is_right_to_left) then return self:shape_piece(item, first_index, last_index, item.is_right_to_left).width end
+	local width, cluster_advances = 0, self.cluster_advances
+	for index = first_index, last_index do width = width + (cluster_advances[index] or 0) end
+	return width
 end
 
--- Width of code points s..e as a line: without the spaces and breaks at
--- its end, which hang past the width.
-function Para:line_width(s, e)
-	local cls = self.cls
-	while e >= s and space(cls[e]) do e = e - 1 end
-	local w = 0
-	local item = self.item_at[s]
-	while item and s <= e do
-		w = item.is_tab and self:after_tab(w) or w + self:piece_width(item, s, min(e, item.last))
-		s = item.last + 1
-		item = self.item_at[s]
+-- Spaces and the break at the end of the line don't count.
+function Paragraph:get_line_width(first_index, last_index)
+	--: is(first_index, Number); is(last_index, Number)
+	--: returns(Number)
+	local break_classes = self.break_classes
+	while last_index >= first_index and is_space_or_hard_break(break_classes[last_index]) do last_index = last_index - 1 end
+	local width = 0
+	local item = self.item_by_index[first_index]
+	while item and first_index <= last_index do
+		width = item.is_tab and self:get_x_after_tab(width) or width + self:get_piece_width(item, first_index, min(last_index, item.last_code_point_index))
+		first_index = item.last_code_point_index + 1
+		item = self.item_by_index[first_index]
 	end
-	return w
+	return width
 end
 
--- The last code point of a line from s on that breaks at i, where nothing
--- before allows it: between graphemes, and after one at least.
-function Para:break_word(s, i)
-	local gb, e = self.gb, i - 1
-	while e >= s and not gb[e] do e = e - 1 end
-	if e >= s then return e end
-	e = i
-	while e < self.n and not gb[e] do e = e + 1 end
-	return e
+-- Returns the last code point of a line that has to end within a word. The line contains one grapheme at least.
+function Paragraph:find_break_in_word(first_index, overflow_index)
+	--: is(first_index, Number); is(overflow_index, Number)
+	--: returns(Number)
+	local grapheme_ends, last_index = self.grapheme_ends, overflow_index - 1
+	while last_index >= first_index and not grapheme_ends[last_index] do last_index = last_index - 1 end
+	if last_index >= first_index then return last_index end
+	last_index = overflow_index
+	while last_index < self.code_point_count and not grapheme_ends[last_index] do last_index = last_index + 1 end
+	return last_index
 end
 
--- The last code point of the line from s on that is no wider than limit. It
--- breaks at the last opportunity that fits; spaces at its end hang; a cluster
--- wider than the limit gets a line of its own, and a word wider than it
--- breaks between graphemes.
-function Para:line_end(s, limit)
-	local n, adv, brk, cls, cps = self.n, self.adv, self.brk, self.cls, self.cps
-	local w, e = 0, n
-	-- The last opportunity, or 0.
-	local allowed = 0
-	for i = s, n do
-		if hard(cls[i]) then break end
-		if cps[i] == TAB then w = self:after_tab(w) else w = w + (adv[i] or 0) end
-		if i > s and w > limit + EPS and not space(cls[i]) then
-			e = allowed > 0 and allowed or self:break_word(s, i)
+-- Returns the last code point of the line. It ends at the last opportunity where it fits, and spaces at its end may exceed the width. A
+-- word that is wider than the line is split between graphemes, and a cluster that is wider has its own line.
+function Paragraph:find_line_end(first_index, max_width)
+	--: is(first_index, Number); is(max_width, Number)
+	--: returns(Number)
+	local code_point_count, cluster_advances, line_breaks, break_classes, code_points = self.code_point_count, self.cluster_advances, self.line_breaks, self.break_classes, self.code_points
+	local width, last_index = 0, code_point_count
+	-- The last opportunity to break, or 0.
+	local break_index = 0
+	for index = first_index, code_point_count do
+		if is_hard_break(break_classes[index]) then break end
+		if code_points[index] == TAB_CODE_POINT then width = self:get_x_after_tab(width) else width = width + (cluster_advances[index] or 0) end
+		if index > first_index and width > max_width + ROUNDING_TOLERANCE and not is_space_or_hard_break(break_classes[index]) then
+			last_index = break_index > 0 and break_index or self:find_break_in_word(first_index, index)
 			break
 		end
-		if brk[i] == ALLOWED then allowed = i end
+		if line_breaks[index] == BREAK_OPPORTUNITY then break_index = index end
 	end
-	-- Pieces shaped on their own may be wider than the estimate.
-	while limit < huge and self:line_width(s, e) > limit + EPS do
-		local q = e - 1
-		while q >= s and brk[q] ~= ALLOWED do q = q - 1 end
-		if q < s then
-			-- Without what follows, a letter can be wider: "V" before "A" stands closer.
-			local last = e
-			while space(cls[last]) do last = last - 1 end
-			q = self:break_word(s, last)
-			if q >= last then break end
+	-- A part that is shaped by itself can be wider than estimated.
+	while max_width < huge and self:get_line_width(first_index, last_index) > max_width + ROUNDING_TOLERANCE do
+		local previous_break = last_index - 1
+		while previous_break >= first_index and line_breaks[previous_break] ~= BREAK_OPPORTUNITY do previous_break = previous_break - 1 end
+		if previous_break < first_index then
+			-- A letter can be wider if nothing follows it: "V" is closer to an "A" after it.
+			local last_visible_index = last_index
+			while is_space_or_hard_break(break_classes[last_visible_index]) do last_visible_index = last_visible_index - 1 end
+			previous_break = self:find_break_in_word(first_index, last_visible_index)
+			if previous_break >= last_visible_index then break end
 		end
-		e = q
+		last_index = previous_break
 	end
-	return e
+	return last_index
 end
 
--- A line of code points s..e: runs in visual order; metrics; and byte offsets
--- in the paragraph: rstart, rfinish (after the line, including its break) and
--- rend (where its content ends, before a break). Where it is in the text is
--- set by Layout:assemble.
-function Para:make_line(s, e)
-	--: is(s, Number); is(e, Number)
+-- The runs are in visual order. The offsets in the paragraph end after the line break, and content_end_in_paragraph before it. The position
+-- in the text is set by TextLayout:assemble.
+function Paragraph:create_line(first_index, last_index)
+	--: is(first_index, Number); is(last_index, Number)
 	--: returns(Line)
-	local style, cls = self.style, self.cls
+	local style, break_classes = self.style, self.break_classes
 	local size = style.size
-	local drawn = e
-	while drawn >= s and hard(cls[drawn]) do drawn = drawn - 1 end
-	local ascent, descent, gap = 0, 0, 0
-	local item, from = self.item_at[s], s
-	if drawn < s then ascent, descent, gap = metrics(style.fonts.primary, size) end
-	while item and from <= drawn do
-		local a, d, g = metrics(item.face, size)
-		ascent, descent, gap = max(ascent, a), max(descent, d), max(gap, g)
-		from = item.last + 1
-		item = self.item_at[from]
+	local last_drawn_index = last_index
+	while last_drawn_index >= first_index and is_hard_break(break_classes[last_drawn_index]) do last_drawn_index = last_drawn_index - 1 end
+	local ascent, descent, line_gap = 0, 0, 0
+	local item, index = self.item_by_index[first_index], first_index
+	if last_drawn_index < first_index then ascent, descent, line_gap = get_face_metrics(style.fonts.primary, size) end
+	while item and index <= last_drawn_index do
+		local face_ascent, face_descent, face_line_gap = get_face_metrics(item.face, size)
+		ascent, descent, line_gap = max(ascent, face_ascent), max(descent, face_descent), max(line_gap, face_line_gap)
+		index = item.last_code_point_index + 1
+		item = self.item_by_index[index]
 	end
-	-- How wide each tab is here, which depends on what is before it in the order of the text.
-	local tabs, before = {}, 0
-	--: is(tabs, Map(Item, Number))
-	item, from = self.item_at[s], s
-	while self.has_tabs and item and from <= drawn do
-		local after = item.is_tab and self:after_tab(before) or before + self:piece_width(item, from, min(drawn, item.last))
-		if item.is_tab then tabs[item] = after - before end
-		before, from = after, item.last + 1
-		item = self.item_at[from]
+	-- The width of a tab depends on the text before it, in logical order.
+	local tab_width_by_item, x_before = {}, 0
+	--: is(tab_width_by_item, Map(ShapingItem, Number))
+	item, index = self.item_by_index[first_index], first_index
+	while self.has_tabs and item and index <= last_drawn_index do
+		local x_after = item.is_tab and self:get_x_after_tab(x_before) or x_before + self:get_piece_width(item, index, min(last_drawn_index, item.last_code_point_index))
+		if item.is_tab then tab_width_by_item[item] = x_after - x_before end
+		x_before, index = x_after, item.last_code_point_index + 1
+		item = self.item_by_index[index]
 	end
-	local runs, pen = {}, 0
-	--: is(runs, List(GlyphRun))
-	for _, level in ipairs(drawn >= s and bidi.get_visual_runs(self.bidi, s, drawn) or {}) do
-		local rtl = level.level % 2 == 1
+	local glyph_runs, pen_x = {}, 0
+	--: is(glyph_runs, List(GlyphRun))
+	for _, visual_run in ipairs(last_drawn_index >= first_index and bidi.list_visual_runs_of_line(self.bidi_levels, first_index, last_drawn_index) or {}) do
+		local is_right_to_left = visual_run.embedding_level % 2 == 1
 		local pieces = {}
-		local q = level.first
-		item = self.item_at[q]
-		while item and q <= level.last do
-			local last = min(level.last, item.last)
-			table.insert(pieces, rtl and 1 or #pieces + 1, { item = item, first = q, last = last })
-			q = last + 1
-			item = self.item_at[q]
+		local piece_first_index = visual_run.first_code_point_index
+		item = self.item_by_index[piece_first_index]
+		while item and piece_first_index <= visual_run.last_code_point_index do
+			local piece_last_index = min(visual_run.last_code_point_index, item.last_code_point_index)
+			table.insert(pieces, is_right_to_left and 1 or #pieces + 1, { item = item, first_index = piece_first_index, last_index = piece_last_index })
+			piece_first_index = piece_last_index + 1
+			item = self.item_by_index[piece_first_index]
 		end
-		for _, p in ipairs(pieces) do
-			local tab, glyphs, base = tabs[p.item], nil, p.first
-			--: is(glyphs, Optional(List(Glyph)))
-			if tab then glyphs = { { gid = p.item.face.font:glyph(32) or 0, cp = 0, adv = tab, shift = nil } }
-			else glyphs, base = self:piece(p.item, p.first, p.last, rtl) end
-			runs[#runs + 1] = { face = p.item.face, glyphs = glyphs, rtl = rtl, x = pen, first_code_point_index = p.first - s,
-				last_code_point_index = p.last - s, base = base - s }
-			for _, g in ipairs(glyphs) do pen = pen + g.adv end
+		for _, piece in ipairs(pieces) do
+			local tab_width, glyphs, base_index = tab_width_by_item[piece.item], nil, piece.first_index
+			--: is(glyphs, Optional(List(PositionedGlyph)))
+			if tab_width then glyphs = { { glyph_id = piece.item.face.harfbuzz_font:find_glyph(32) or 0, cluster_offset = 0, advance = tab_width, drawing_offset = nil } }
+			else glyphs, base_index = self:get_piece_glyphs(piece.item, piece.first_index, piece.last_index, is_right_to_left) end
+			glyph_runs[#glyph_runs + 1] = { face = piece.item.face, glyphs = glyphs, is_right_to_left = is_right_to_left, x = pen_x, first_code_point_offset = piece.first_index - first_index,
+				last_code_point_offset = piece.last_index - first_index, cluster_base_offset = base_index - first_index }
+			for _, glyph in ipairs(glyphs) do pen_x = pen_x + glyph.advance end
 		end
 	end
-	return { par = self, cps = self.cps, fonts = style.fonts, language = style.language, first_code_point_index = s, last = e, rstart = self:offset(s), rfinish = self:offset(e + 1),
-		rend = self:offset(drawn + 1), width = self:line_width(s, e), ascent = ascent, descent = descent,
-		height = ascent + descent + gap, glyph_runs = runs, graphemes = nil, ink = nil, hang = 0, index = 0, start = 0, finish = 0,
-		content_end = 0, rtop = 0, top = 0, baseline = 0, x = 0 }
+	return { paragraph = self, code_points = self.code_points, fonts = style.fonts, language = style.language, first_code_point_index = first_index, last_code_point_index = last_index, start_in_paragraph = self:get_byte_offset(first_index), end_in_paragraph = self:get_byte_offset(last_index + 1),
+		content_end_in_paragraph = self:get_byte_offset(last_drawn_index + 1), width = self:get_line_width(first_index, last_index), ascent = ascent, descent = descent,
+		height = ascent + descent + line_gap, glyph_runs = glyph_runs, line_graphemes = nil, ink_box = nil, indentation_width = 0, index = 0, start_byte = 0, end_byte = 0,
+		content_end_byte = 0, top_in_paragraph = 0, top = 0, baseline = 0, x = 0 }
 end
 
--- The clusters of a run: code points first to last from left to right.
-local function clusters(run)
+-- Returns the clusters of a run from left to right.
+local function list_clusters(run)
 	--: is(run, GlyphRun)
-	--: returns(List(Cluster))
-	local out, current, pen = {}, nil, run.x
-	--: Cluster = { cp = Number, last = Number, left = Number, right = Number }
-	--: is(out, List(Cluster))
-	for _, g in ipairs(run.glyphs) do
-		local cp = run.base + g.cp
-		if not current or current.cp ~= cp then
-			-- Up to the next cluster in logical order: after it visually when
-			-- left to right, before it when right to left.
-			local last = current and run.rtl and current.cp - 1 or run.last_code_point_index
-			if current and not run.rtl then current.last = cp - 1 end
-			local place = #out + 1
-			out[place] = { cp = cp, last = last, left = pen, right = pen }
-			current = out[place]
+	--: returns(List(GlyphCluster))
+	local glyph_clusters, cluster, pen_x = {}, nil, run.x
+	--: GlyphCluster = { first_code_point_offset = Number, last_code_point_offset = Number, left = Number, right = Number }
+	--: is(glyph_clusters, List(GlyphCluster))
+	for _, glyph in ipairs(run.glyphs) do
+		local code_point_offset = run.cluster_base_offset + glyph.cluster_offset
+		if not cluster or cluster.first_code_point_offset ~= code_point_offset then
+			-- A cluster ends before the next one in logical order, which is to the right in left-to-right text, and to the left otherwise.
+			local last_offset = cluster and run.is_right_to_left and cluster.first_code_point_offset - 1 or run.last_code_point_offset
+			if cluster and not run.is_right_to_left then cluster.last_code_point_offset = code_point_offset - 1 end
+			local cluster_index = #glyph_clusters + 1
+			glyph_clusters[cluster_index] = { first_code_point_offset = code_point_offset, last_code_point_offset = last_offset, left = pen_x, right = pen_x }
+			cluster = glyph_clusters[cluster_index]
 		end
-		pen = pen + g.adv
-		current.right = pen
+		pen_x = pen_x + glyph.advance
+		cluster.right = pen_x
 	end
-	return out
+	return glyph_clusters
 end
 
--- The graphemes of a line, made when first asked for: most lines are only
--- drawn.
-local function graphemes_of(line)
+-- They are computed when they are first needed, because most lines are only drawn.
+local function get_line_graphemes(line)
 	--: is(line, Line)
-	--: returns(Graphemes)
-	local known = line.graphemes
-	if known then return known end
-	local par, s = line.par, line.first_code_point_index
-	local list, leading, trailing = {}, {}, {}
-	--: is(list, List(Grapheme))
-	--: is(leading, Map(Number, Grapheme))
-	--: is(trailing, Map(Number, Grapheme))
+	--: returns(LineGraphemes)
+	local cached_graphemes = line.line_graphemes
+	if cached_graphemes then return cached_graphemes end
+	local paragraph, first_index = line.paragraph, line.first_code_point_index
+	local grapheme_list, grapheme_by_start, grapheme_by_end = {}, {}, {}
+	--: is(grapheme_list, List(Grapheme))
+	--: is(grapheme_by_start, Map(Number, Grapheme))
+	--: is(grapheme_by_end, Map(Number, Grapheme))
 	for _, run in ipairs(line.glyph_runs) do
-		for _, c in ipairs(clusters(run)) do
-			-- Graphemes share the cluster's width (ligatures).
-			local parts, first = {}, c.cp
-			for q = c.cp, c.last do
-				if q == c.last or par.gb[s + q] then
-					table.insert(parts, run.rtl and 1 or #parts + 1, { first = first, last = q })
-					first = q + 1
+		for _, cluster in ipairs(list_clusters(run)) do
+			-- The graphemes of a ligature divide its width equally.
+			local grapheme_ranges, first_offset = {}, cluster.first_code_point_offset
+			for offset = cluster.first_code_point_offset, cluster.last_code_point_offset do
+				if offset == cluster.last_code_point_offset or paragraph.grapheme_ends[first_index + offset] then
+					table.insert(grapheme_ranges, run.is_right_to_left and 1 or #grapheme_ranges + 1, { first_offset = first_offset, last_offset = offset })
+					first_offset = offset + 1
 				end
 			end
-			local w = (c.right - c.left) / #parts
-			for t, part in ipairs(parts) do
-				local left, right = c.left + (t - 1) * w, c.left + t * w
-				if run.rtl then left, right = c.right - (#parts - t + 1) * w, c.right - (#parts - t) * w end
-				local g = { index = #list + 1, start = par:offset(s + part.first) - line.rstart,
-					finish = par:offset(s + part.last + 1) - line.rstart, left = left, right = right, rtl = run.rtl }
-				--: is(g, Grapheme)
-				list[#list + 1], leading[g.start], trailing[g.finish] = g, g, g
+			local grapheme_width = (cluster.right - cluster.left) / #grapheme_ranges
+			for part_index, grapheme_range in ipairs(grapheme_ranges) do
+				local left, right = cluster.left + (part_index - 1) * grapheme_width, cluster.left + part_index * grapheme_width
+				if run.is_right_to_left then left, right = cluster.right - (#grapheme_ranges - part_index + 1) * grapheme_width, cluster.right - (#grapheme_ranges - part_index) * grapheme_width end
+				local grapheme = { index = #grapheme_list + 1, start_byte = paragraph:get_byte_offset(first_index + grapheme_range.first_offset) - line.start_in_paragraph,
+					end_byte = paragraph:get_byte_offset(first_index + grapheme_range.last_offset + 1) - line.start_in_paragraph, left = left, right = right, is_right_to_left = run.is_right_to_left }
+				--: is(grapheme, Grapheme)
+				grapheme_list[#grapheme_list + 1], grapheme_by_start[grapheme.start_byte], grapheme_by_end[grapheme.end_byte] = grapheme, grapheme, grapheme
 			end
 		end
 	end
-	local graphemes = { list = list, leading = leading, trailing = trailing }
-	--: is(graphemes, Graphemes)
-	line.graphemes = graphemes
-	return graphemes
+	local line_graphemes = { graphemes = grapheme_list, grapheme_by_start = grapheme_by_start, grapheme_by_end = grapheme_by_end }
+	--: is(line_graphemes, LineGraphemes)
+	line.line_graphemes = line_graphemes
+	return line_graphemes
 end
 
--- The line of the paragraph this was edited from that shows the same as
--- code points s..e of this one, moved here; or nil.
-function Para:reused_line(s, e, width)
-	local origin = self.origin
-	local old_lines = origin and origin.para.line_at
-	if not origin or not old_lines or origin.para.laid_width ~= width or origin.para.rtl ~= self.rtl or origin.para.indent ~= self.indent then return nil end
-	local bs, be = self:offset(s), self:offset(e + 1)
-	local d = self:unchanged(origin, bs, be)
-	if not d then return nil end
-	local item = self.item_at[s]
-	while item and item.first <= e do
-		if not item.reused then return nil end
-		item = self.item_at[item.last + 1]
+-- Returns the line of edited_from with the same content, moved to this paragraph, or nil.
+function Paragraph:take_reusable_line(first_index, last_index, width)
+	--: is(first_index, Number); is(last_index, Number); is(width, Number)
+	--: returns(Optional(Line))
+	local edited_from = self.edited_from
+	local old_lines = edited_from and edited_from.paragraph.line_by_start_byte
+	if not edited_from or not old_lines or edited_from.paragraph.laid_out_width ~= width or edited_from.paragraph.is_right_to_left ~= self.is_right_to_left or edited_from.paragraph.indentation_width ~= self.indentation_width then return nil end
+	local start_byte, end_byte = self:get_byte_offset(first_index), self:get_byte_offset(last_index + 1)
+	local origin_offset = self:get_offset_in_origin(edited_from, start_byte, end_byte)
+	if not origin_offset then return nil end
+	local item = self.item_by_index[first_index]
+	while item and item.first_code_point_index <= last_index do
+		if not item.is_reused then return nil end
+		item = self.item_by_index[item.last_code_point_index + 1]
 	end
-	local line = old_lines[bs + d]
-	if not line or line.rfinish ~= be + d or line.last - line.first_code_point_index ~= e - s then return nil end
-	old_lines[bs + d] = nil
-	line.par, line.cps, line.fonts, line.language, line.first_code_point_index, line.last = self, self.cps, self.style.fonts, self.style.language, s, e
-	line.rstart, line.rfinish, line.rend = bs, be, line.rend - d
+	local line = old_lines[start_byte + origin_offset]
+	if not line or line.end_in_paragraph ~= end_byte + origin_offset or line.last_code_point_index - line.first_code_point_index ~= last_index - first_index then return nil end
+	old_lines[start_byte + origin_offset] = nil
+	line.paragraph, line.code_points, line.fonts, line.language, line.first_code_point_index, line.last_code_point_index = self, self.code_points, self.style.fonts, self.style.language, first_index, last_index
+	line.start_in_paragraph, line.end_in_paragraph, line.content_end_in_paragraph = start_byte, end_byte, line.content_end_in_paragraph - origin_offset
 	return line
 end
 
--- How far the line from s on is from the edge: a wrapped one is indented like its paragraph, by half the width at most.
-function Para:hang(s, width)
-	--: is(s, Number)
+-- A wrapped line is indented like its paragraph, but by half of the width at most.
+function Paragraph:get_line_indentation(first_index, width)
+	--: is(first_index, Number)
 	--: is(width, Number)
 	--: returns(Number)
-	if s == 1 and not self.is_continued then return 0 end
-	return min(self.indent, width / 2)
+	if first_index == 1 and not self.is_continued then return 0 end
+	return min(self.indentation_width, width / 2)
 end
 
--- Whether the text breaks into these lines at a width, too. Most texts are short, and were laid out without a width before
--- they got one.
-function Para:breaks_alike(lines, width)
+-- Returns whether the text breaks into the same lines at this width. Most texts are short, and are laid out without a width before they get
+-- one.
+function Paragraph:has_same_breaks(lines, width)
 	--: is(lines, List(Line))
 	--: is(width, Number)
 	--: returns(Boolean)
 	for _, line in ipairs(lines) do
-		if self:line_end(line.first_code_point_index, width - self:hang(line.first_code_point_index, width)) ~= line.last then return false end
+		if self:find_line_end(line.first_code_point_index, width - self:get_line_indentation(line.first_code_point_index, width)) ~= line.last_code_point_index then return false end
 	end
-	-- An unlimited line hangs nowhere.
-	for _, line in ipairs(lines) do line.hang = self:hang(line.first_code_point_index, width) end
+	-- Without a width, lines aren't indented.
+	for _, line in ipairs(lines) do line.indentation_width = self:get_line_indentation(line.first_code_point_index, width) end
 	return true
 end
 
--- Lines for width (kept until the text breaks elsewhere).
-function Para:layout(width)
+-- Returns the lines for this width. They are kept until the text breaks elsewhere.
+function Paragraph:lay_out(width)
 	--: is(width, Number)
 	--: returns(List(Line))
-	local known = self.lines
-	if known and (self.laid_width == width or self:breaks_alike(known, width)) then
-		self.laid_width = width
-		return known
+	local cached_lines = self.lines
+	if cached_lines and (self.laid_out_width == width or self:has_same_breaks(cached_lines, width)) then
+		self.laid_out_width = width
+		return cached_lines
 	end
-	local lines, line_at, top, s = {}, {}, 0, 1
+	local lines, line_by_start_byte, top, first_index = {}, {}, 0, 1
 	--: is(lines, List(Line))
-	--: is(line_at, Map(Number, Line))
+	--: is(line_by_start_byte, Map(Number, Line))
 	repeat
-		local hang = self:hang(s, width)
-		local e = self:line_end(s, width - hang)
-		local line = self:reused_line(s, e, width) or self:make_line(s, e)
-		line.rtop, line.hang = top, hang
+		local indentation_width = self:get_line_indentation(first_index, width)
+		local last_index = self:find_line_end(first_index, width - indentation_width)
+		local line = self:take_reusable_line(first_index, last_index, width) or self:create_line(first_index, last_index)
+		line.top_in_paragraph, line.indentation_width = top, indentation_width
 		top = top + line.height
-		lines[#lines + 1], line_at[line.rstart] = line, line
-		s = e + 1
-	until s > self.n
-	self.lines, self.laid_width, self.height, self.line_at = lines, width, top, line_at
-	self.origin = nil
+		lines[#lines + 1], line_by_start_byte[line.start_in_paragraph] = line, line
+		first_index = last_index + 1
+	until first_index > self.code_point_count
+	self.lines, self.laid_out_width, self.height, self.line_by_start_byte = lines, width, top, line_by_start_byte
+	self.edited_from = nil
 	return lines
 end
 
--- Width of the paragraph on one line, without hanging spaces.
-function Para:intrinsic_width()
-	local w = self.intrinsic or self:line_width(1, self.n)
-	self.intrinsic = w
-	return w
+-- Without the spaces at the end.
+function Paragraph:get_max_content_width()
+	--: returns(Number)
+	local width = self.cached_max_content_width or self:get_line_width(1, self.code_point_count)
+	self.cached_max_content_width = width
+	return width
 end
 
--- Width of the widest piece between break opportunities.
-function Para:min_width()
-	local best = self.minimum
-	if not best then
-		best = 0
-		local w = 0
-		for i = 1, self.n do
-			if not space(self.cls[i]) then
-				if self.cps[i] == TAB then w = self:after_tab(w) else w = w + (self.adv[i] or 0) end
-				best = max(best, w)
+-- Returns the width of the widest part between two break opportunities.
+function Paragraph:get_min_content_width()
+	--: returns(Number)
+	local widest = self.cached_min_content_width
+	if not widest then
+		widest = 0
+		local width = 0
+		for index = 1, self.code_point_count do
+			if not is_space_or_hard_break(self.break_classes[index]) then
+				if self.code_points[index] == TAB_CODE_POINT then width = self:get_x_after_tab(width) else width = width + (self.cluster_advances[index] or 0) end
+				widest = max(widest, width)
 			end
-			if self.brk[i] ~= linebreak.NONE then w = 0 end
+			if self.line_breaks[index] ~= line_breaking.PROHIBITED_BREAK then width = 0 end
 		end
-		self.minimum = best
+		self.cached_min_content_width = widest
 	end
-	return best
+	return widest
 end
 
--- Word segments (UAX #29), computed when first asked for. is_word: whether it
--- holds a code point segment.wordlike says is one.
-function Para:segments()
-	if self.segs then return self.segs end
-	local wb = segment.word_breaks(self.cps)
-	local out, first, is_word = {}, 1, false
-	--: is(out, List(Segment))
-	for k, cp in ipairs(self.cps) do
-		is_word = is_word or segment.wordlike(cp)
-		if wb[k] then
-			out[#out + 1] = { first = first, last = k, is_word = is_word }
-			first, is_word = k + 1, false
+-- UAX #29. is_word: Whether a code point in it is a letter or number (segmentation.is_letter_or_number).
+function Paragraph:list_word_segments()
+	--: returns(List(WordSegment))
+	if self.word_segments then return self.word_segments end
+	local word_ends = segmentation.find_word_boundaries(self.code_points)
+	local word_segments, first_index, is_word = {}, 1, false
+	--: is(word_segments, List(WordSegment))
+	for index, code_point in ipairs(self.code_points) do
+		is_word = is_word or segmentation.is_letter_or_number(code_point)
+		if word_ends[index] then
+			word_segments[#word_segments + 1] = { first_code_point_index = first_index, last_code_point_index = index, is_word = is_word }
+			first_index, is_word = index + 1, false
 		end
 	end
-	self.segs = out
-	return out
+	self.word_segments = word_segments
+	return word_segments
 end
 
-local Layout = {}
-Layout.__index = Layout
+local TextLayout = {}
+TextLayout.__index = TextLayout
 
-local ALIGNS = { left = true, right = true, center = true, start = true, ["end"] = true }
+local IS_ALIGNMENT = { left = true, right = true, center = true, start = true, ["end"] = true }
 
 -- Layout ----------------------------------------------------------------------
 
--- A layout of text. style: { fonts (text.fonts list), size
--- (pixels per em), align (where lines are in the box that set_width says:
--- "left", "right" or "center"; or "start" or "end" of their own paragraph,
--- start being the left of a left-to-right one and the right of a
--- right-to-left one, and what nil means), tab (how many spaces a tab goes at
--- most: 8 if nothing is said), hangs (wrapped lines are indented like the
--- line they belong to, where lines begin at the edge they are aligned at), direction ("ltr",
--- "rtl", or nil to take each paragraph's from its text), language (BCP 47
--- tag for shaping, or nil) }. It is laid out without a width limit until
--- set_width.
+-- Lays out a text, without a maximum width until set_width is called.
 --
--- So for lines that begin at the edge where everything around the text
--- begins, whatever the text is written in: "right" where that goes from
--- right to left, else "left". The order within a line is the same with all
--- of them. As in CSS (Text 3, 6.1), a line wider than the box begins at the
--- start of its paragraph with each.
+-- style:
+--   size: Pixels per em.
+--   alignment: Where lines are in the box of set_width: "left", "right", "center", "start" (the default) or "end". The start is the left of
+--     a left-to-right paragraph and the right of a right-to-left one. As in CSS (Text 3, 6.1), a line that is wider than the box always
+--     begins at the start.
+--   tab_spaces: How many spaces apart the tab stops are. The default is 8.
+--   should_indent_wrapped_lines: Indents them like the first line of their paragraph, if that begins at the edge that the text is aligned
+--   to.
+--   direction: "ltr" or "rtl". By default, that of each paragraph follows from its text.
+--   language: A BCP 47 tag for shaping, or nil.
 --
--- emphasis: which bytes of the text are bold or italic, in order. replace takes it away from the paragraphs that it changes.
-function M.new(text, style, emphasis)
+-- emphasis: The bytes that are bold or italic, in order. replace_text_range removes it from the paragraphs that it changes.
+function M.create_layout(text, style, emphasis)
 	--: is(emphasis, Optional(List(Emphasis)))
 	--: is(text, String)
-	--: TextStyle = { fonts = Fonts, size = Number, align = Optional(String), direction = Optional(String), language = Optional(String), tab = Optional(Number), should_indent_wrapped_lines = Optional(Boolean) }
+	--: TextStyle = { fonts = LayoutFonts, size = Number, alignment = Optional(String), direction = Optional(BaseDirection), language = Optional(String), tab_spaces = Optional(Number), should_indent_wrapped_lines = Optional(Boolean) }
 	--: is(style, TextStyle)
-	--: returns(Layout)
-	local self = M.create_partial_layout(style)
-	local at, next_ = 0, 1
-	for i, t in ipairs(split(text, true)) do
-		local own = nil --: is(own, Optional(List(Emphasis)))
+	--: returns(TextLayout)
+	local text_layout = M.create_partial_layout(style)
+	local paragraph_start, next_emphasis_index = 0, 1
+	for paragraph_index, paragraph_text in ipairs(split_into_paragraphs(text, true)) do
+		local paragraph_emphasis = nil --: is(paragraph_emphasis, Optional(List(Emphasis)))
 		while emphasis do
-			local one = emphasis[next_]
-			if not one or one.start_byte >= at + #t then break end
-			local all = own or {} --: is(all, List(Emphasis))
-			own = all
-			all[#all + 1] = { start_byte = max(0, one.start_byte - at), end_byte = min(#t, one.end_byte - at), font_style = one.font_style }
-			-- One that goes on in the next paragraph is wanted there again.
-			if one.end_byte > at + #t then break end
-			next_ = next_ + 1
+			local emphasis_range = emphasis[next_emphasis_index]
+			if not emphasis_range or emphasis_range.start_byte >= paragraph_start + #paragraph_text then break end
+			local ranges = paragraph_emphasis or {} --: is(ranges, List(Emphasis))
+			paragraph_emphasis = ranges
+			ranges[#ranges + 1] = { start_byte = max(0, emphasis_range.start_byte - paragraph_start), end_byte = min(#paragraph_text, emphasis_range.end_byte - paragraph_start), font_style = emphasis_range.font_style }
+			-- If it continues in the next paragraph, it is needed there too.
+			if emphasis_range.end_byte > paragraph_start + #paragraph_text then break end
+			next_emphasis_index = next_emphasis_index + 1
 		end
-		self.pars[i] = new_para(t, self.style, nil, nil, own)
-		at = at + #t
+		text_layout.paragraphs[paragraph_index] = create_paragraph(paragraph_text, text_layout.style, nil, nil, paragraph_emphasis)
+		paragraph_start = paragraph_start + #paragraph_text
 	end
-	self.text = text
-	self:assemble()
-	return self
+	text_layout.text = text
+	text_layout:assemble()
+	return text_layout
 end
 
--- A layout of a part of a longer text, still empty. Whoever makes it (text.virtualized_layout) fills pars with M.paragraph, says at which byte of the text
--- and at which y the first one is (from_byte, from_y), and then calls assemble. All positions it takes and gives are those in the longer
--- text. It has no text itself, so replace can't be used.
+-- Creates an empty layout for a part of a longer text (text.virtualized_layout). The caller sets `paragraphs` with create_paragraph,
+-- and start_byte and start_y to the position of the first one, and then calls assemble. All positions are those in the longer text.
+-- replace_text_range can't be used, because this layout doesn't have the text.
 function M.create_partial_layout(style)
 	--: is(style, TextStyle)
-	--: returns(Layout)
-	local align = style.align or "start"
-	if not ALIGNS[align] then error("text can't be aligned at " .. align, 2) end
-	local own = { fonts = style.fonts, size = style.size, direction = style.direction, language = style.language, tab = style.tab,
-		hangs = style.should_indent_wrapped_lines == true and align ~= "center", stops = nil }
-	--: is(own, Style)
-	local pars, lines = {}, {}
-	--: is(pars, List(Para))
+	--: returns(TextLayout)
+	local alignment = style.alignment or "start"
+	if not IS_ALIGNMENT[alignment] then error("text can't be aligned at " .. alignment, 2) end
+	local paragraph_style = { fonts = style.fonts, size = style.size, direction = style.direction, language = style.language, tab_spaces = style.tab_spaces,
+		should_indent_wrapped_lines = style.should_indent_wrapped_lines == true and alignment ~= "center", tab_stops = nil }
+	--: is(paragraph_style, ParagraphStyle)
+	local paragraphs, lines = {}, {}
+	--: is(paragraphs, List(Paragraph))
 	--: is(lines, List(Line))
 	return setmetatable({
-		text = "", fonts = style.fonts, size = style.size, align = align, style = own, from_byte = 0, from_y = 0, finish = 0,
-		pars = pars, lines = lines, max_width = huge, box = nil, width = 0, height = 0, ink_box = nil, intrinsic = nil, minimum = nil,
-	}, Layout)
+		text = "", fonts = style.fonts, size = style.size, alignment = alignment, style = paragraph_style, start_byte = 0, start_y = 0, end_byte = 0,
+		paragraphs = paragraphs, lines = lines, max_width = huge, box_width = nil, width = 0, height = 0, cached_ink_box = nil, cached_max_content_width = nil, cached_min_content_width = nil,
+	}, TextLayout)
 end
 
-M.paragraph = new_para
-M.paragraph_end = break_end
+M.create_paragraph = create_paragraph
+M.find_paragraph_end = find_paragraph_end
 
--- Lays the text out in lines no wider than width (nil: breaking only
--- where the text must break). box: how wide the box is in which they are
--- aligned, if that is another width; without either, it's the widest line.
--- Whoever makes the box as narrow as the lines came out calls this again
--- with layout.width as the box, which breaks nothing anew.
-function Layout:set_width(width, box)
-	--: is(width, Optional(Number))
-	--: is(box, Optional(Number))
-	--: returns(Layout)
-	local wanted = width or huge
-	if wanted ~= self.max_width then
-		self.max_width, self.box = wanted, box
+-- Breaks lines at this width, or only where they have to break if it is nil. box_width: The width that lines are aligned in, if it is
+-- another one. Without both, this is the width of the widest line. To make a box as narrow as the lines, call this again with its width
+-- as box_width; lines aren't broken again then.
+function TextLayout:set_width(max_width, box_width)
+	--: is(max_width, Optional(Number))
+	--: is(box_width, Optional(Number))
+	--: returns(TextLayout)
+	local new_max_width = max_width or huge
+	if new_max_width ~= self.max_width then
+		self.max_width, self.box_width = new_max_width, box_width
 		self:assemble()
-	elseif box ~= self.box then
-		self.box, self.ink_box = box, nil
+	elseif box_width ~= self.box_width then
+		self.box_width, self.cached_ink_box = box_width, nil
 		self:align_lines()
 	end
 	return self
 end
 
--- Lays the paragraphs out and places them one after another: their index in
--- self.pars, byte offsets (start) and tops, and the flat list of lines with
--- offsets in the text (start, finish, content_end), tops (top, baseline) and
--- their index in self.lines.
-function Layout:assemble()
+-- Lays out the paragraphs, and sets the positions of the paragraphs and lines in the text and in `paragraphs` and `lines`.
+function TextLayout:assemble()
+	--: returns()
 	local lines = {}
 	--: is(lines, List(Line))
-	local offset, top, widest = self.from_byte, self.from_y, 0
-	for i, p in ipairs(self.pars) do
-		offset, top = offset + p.skipped, top + p.above
-		p.index, p.start, p.top = i, offset, top
-		for _, line in ipairs(p:layout(self.max_width)) do
-			line.start, line.finish, line.content_end = offset + line.rstart, offset + line.rfinish, offset + line.rend
-			line.top = top + line.rtop
+	local start_byte, top, widest_line_width = self.start_byte, self.start_y, 0
+	for i, paragraph in ipairs(self.paragraphs) do
+		start_byte, top = start_byte + paragraph.hidden_byte_count, top + paragraph.rows_above_height
+		paragraph.index, paragraph.start_byte, paragraph.top = i, start_byte, top
+		for _, line in ipairs(paragraph:lay_out(self.max_width)) do
+			line.start_byte, line.end_byte, line.content_end_byte = start_byte + line.start_in_paragraph, start_byte + line.end_in_paragraph, start_byte + line.content_end_in_paragraph
+			line.top = top + line.top_in_paragraph
 			line.baseline = line.top + line.ascent
-			widest = max(widest, line.width)
+			widest_line_width = max(widest_line_width, line.width)
 			lines[#lines + 1] = line
 			line.index = #lines
 		end
-		offset, top = offset + #p.text, top + p.height
+		start_byte, top = start_byte + #paragraph.text, top + paragraph.height
 	end
-	self.lines, self.width, self.height, self.finish = lines, widest, top - self.from_y, offset
-	self.ink_box, self.intrinsic, self.minimum = nil, nil, nil
+	self.lines, self.width, self.height, self.end_byte = lines, widest_line_width, top - self.start_y, start_byte
+	self.cached_ink_box, self.cached_max_content_width, self.cached_min_content_width = nil, nil, nil
 	self:align_lines()
 end
 
-function Layout:align_lines()
-	local box, align = self.box or self.max_width < huge and self.max_width or self.width, self.align
+function TextLayout:align_lines()
+	--: returns()
+	local box_width, alignment = self.box_width or self.max_width < huge and self.max_width or self.width, self.alignment
 	for _, line in ipairs(self.lines) do
-		local rtl, room = line.par.rtl, box - line.width
-		if align == "center" and room > 0 then
-			line.x = room / 2
-		elseif align == "right" and room > 0 or align == "end" and not rtl and room > 0
-			or rtl and (align == "start" or room < 0) then
-			line.x = rtl and room - line.hang or room
+		local is_right_to_left, free_width = line.paragraph.is_right_to_left, box_width - line.width
+		if alignment == "center" and free_width > 0 then
+			line.x = free_width / 2
+		elseif alignment == "right" and free_width > 0 or alignment == "end" and not is_right_to_left and free_width > 0
+			or is_right_to_left and (alignment == "start" or free_width < 0) then
+			line.x = is_right_to_left and free_width - line.indentation_width or free_width
 		else
-			line.x = rtl and 0 or line.hang
+			line.x = is_right_to_left and 0 or line.indentation_width
 		end
 	end
 end
 
--- The paragraph holding byte offset pos (the last one for the end of the
--- text).
-function Layout:par_at(pos)
-	--: is(pos, Number)
-	--: returns(Para)
-	return last_before(self.pars, function(p)
-		--: is(p, Para)
-		return p.start > pos
+-- At the end of the text, returns the last paragraph.
+function TextLayout:get_paragraph_at(byte_offset)
+	--: is(byte_offset, Number)
+	--: returns(Paragraph)
+	return get_last_before(self.paragraphs, function(paragraph)
+		--: is(paragraph, Paragraph)
+		return paragraph.start_byte > byte_offset
 	end)
 end
 
--- Replaces bytes [a, b) of the text with s, analyzing and laying out
--- again only the paragraphs the change touches.
-function Layout:replace(a, b, s)
-	--: is(s, String)
-	--: returns(Layout)
-	local pars, old = self.pars, self.text
-	local head, tail = self:par_at(a), self:par_at(b)
-	-- A break inserted at a paragraph's start may join the one before (CR
-	-- then LF).
-	if a == head.start then head = pars[head.index - 1] or head end
-	local region = old:sub(head.start + 1, a) .. s .. old:sub(b + 1, tail.start + #tail.text)
-	local texts = split(region, tail.index == #pars)
-	if #texts == 0 then texts = { "" } end
-	local out, kept, after = {}, {}, {}
-	--: is(out, List(Para))
-	--: is(kept, Map(String, Para))
-	--: is(after, List(Para))
-	for i, p in ipairs(pars) do
-		if i < head.index then
-			out[#out + 1] = p
-		elseif i > tail.index then
-			after[#after + 1] = p
+-- Replaces the bytes from start_byte to before end_byte. Only lays out the paragraphs that change.
+function TextLayout:replace_text_range(start_byte, end_byte, inserted_text)
+	--: is(start_byte, Number); is(end_byte, Number)
+	--: is(inserted_text, String)
+	--: returns(TextLayout)
+	local paragraphs, old_text = self.paragraphs, self.text
+	local first_paragraph, last_paragraph = self:get_paragraph_at(start_byte), self:get_paragraph_at(end_byte)
+	-- A break that is inserted at the start of a paragraph can become part of the one before it (CR and then LF).
+	if start_byte == first_paragraph.start_byte then first_paragraph = paragraphs[first_paragraph.index - 1] or first_paragraph end
+	local changed_text = old_text:sub(first_paragraph.start_byte + 1, start_byte) .. inserted_text .. old_text:sub(end_byte + 1, last_paragraph.start_byte + #last_paragraph.text)
+	local paragraph_texts = split_into_paragraphs(changed_text, last_paragraph.index == #paragraphs)
+	if #paragraph_texts == 0 then paragraph_texts = { "" } end
+	local new_paragraphs, replaced_paragraph_by_text, paragraphs_after = {}, {}, {}
+	--: is(new_paragraphs, List(Paragraph))
+	--: is(replaced_paragraph_by_text, Map(String, Paragraph))
+	--: is(paragraphs_after, List(Paragraph))
+	for i, paragraph in ipairs(paragraphs) do
+		if i < first_paragraph.index then
+			new_paragraphs[#new_paragraphs + 1] = paragraph
+		elseif i > last_paragraph.index then
+			paragraphs_after[#paragraphs_after + 1] = paragraph
 		else
-			kept[p.text] = kept[p.text] or p
+			replaced_paragraph_by_text[paragraph.text] = replaced_paragraph_by_text[paragraph.text] or paragraph
 		end
 	end
-	-- What becomes of each text; those left out are new.
-	local same, taken = {}, {}
-	--: is(same, Map(Number, Para))
-	--: is(taken, Map(Para, Boolean))
-	for k, t in ipairs(texts) do
-		local p = kept[t]
-		if p then same[k], taken[p], kept[t] = p, true, nil end
+	-- For each new paragraph, the old one with the same text. nil if there is none.
+	local reused_paragraph_by_index, is_paragraph_reused = {}, {}
+	--: is(reused_paragraph_by_index, Map(Number, Paragraph))
+	--: is(is_paragraph_reused, Map(Paragraph, Boolean))
+	for text_index, paragraph_text in ipairs(paragraph_texts) do
+		local paragraph = replaced_paragraph_by_text[paragraph_text]
+		if paragraph then reused_paragraph_by_index[text_index], is_paragraph_reused[paragraph], replaced_paragraph_by_text[paragraph_text] = paragraph, true, nil end
 	end
-	for k, t in ipairs(texts) do
-		local p = same[k]
-		if not p then
-			-- It takes over what it can from the old paragraph at the same end
-			-- of the changed region, unless another did.
-			local from = k == #texts and tail or head
-			p = new_para(t, self.style, not taken[from] and from or nil, nil, nil)
-			taken[from] = true
+	for text_index, paragraph_text in ipairs(paragraph_texts) do
+		local paragraph = reused_paragraph_by_index[text_index]
+		if not paragraph then
+			-- Reuses what it can of the old paragraph at the same end of the changed range, unless another one does.
+			local similar_paragraph = text_index == #paragraph_texts and last_paragraph or first_paragraph
+			paragraph = create_paragraph(paragraph_text, self.style, not is_paragraph_reused[similar_paragraph] and similar_paragraph or nil, nil, nil)
+			is_paragraph_reused[similar_paragraph] = true
 		end
-		out[#out + 1] = p
+		new_paragraphs[#new_paragraphs + 1] = paragraph
 	end
-	for _, p in ipairs(after) do out[#out + 1] = p end
-	self.text, self.pars = old:sub(1, a) .. s .. old:sub(b + 1), out
+	for _, paragraph in ipairs(paragraphs_after) do new_paragraphs[#new_paragraphs + 1] = paragraph end
+	self.text, self.paragraphs = old_text:sub(1, start_byte) .. inserted_text .. old_text:sub(end_byte + 1), new_paragraphs
 	self:assemble()
 	return self
 end
 
--- Width of the widest line when breaking only where the text must break.
-function Layout:intrinsic_width()
-	local w = self.intrinsic
-	if not w then
-		w = 0
-		for _, p in ipairs(self.pars) do w = max(w, p:intrinsic_width()) end
-		self.intrinsic = w
+-- Returns the width of the widest line if lines only break where they have to.
+function TextLayout:get_max_content_width()
+	--: returns(Number)
+	local width = self.cached_max_content_width
+	if not width then
+		width = 0
+		for _, paragraph in ipairs(self.paragraphs) do width = max(width, paragraph:get_max_content_width()) end
+		self.cached_max_content_width = width
 	end
-	return w
+	return width
 end
 
--- Width of the widest piece between break opportunities: the narrowest
--- width the text can be laid out in without breaking inside a word.
-function Layout:min_width()
-	local w = self.minimum
-	if not w then
-		w = 0
-		for _, p in ipairs(self.pars) do w = max(w, p:min_width()) end
-		self.minimum = w
+-- Returns the smallest width at which no word has to be split.
+function TextLayout:get_min_content_width()
+	--: returns(Number)
+	local width = self.cached_min_content_width
+	if not width then
+		width = 0
+		for _, paragraph in ipairs(self.paragraphs) do width = max(width, paragraph:get_min_content_width()) end
+		self.cached_min_content_width = width
 	end
-	return w
+	return width
 end
 
--- "rtl" or "ltr": the direction of the paragraph a line is in.
-function Layout:line_direction(line)
+-- Returns the direction of the paragraph that contains the line: "rtl" or "ltr".
+function TextLayout:get_line_direction(line)
 	--: is(line, Line)
-	return line.par.rtl and "rtl" or "ltr"
+	--: returns(BaseDirection)
+	return line.paragraph.is_right_to_left and "rtl" or "ltr"
 end
 
--- The ascent, descent (positive) and line height of an empty line in fonts
--- (a text.fonts list) at size pixels per em.
-function M.metrics(fonts, size)
-	--: is(fonts, Fonts)
+-- Returns the ascent, the descent (positive) and the height of an empty line. size: Pixels per em.
+function M.get_line_metrics(fonts, size)
+	--: is(size, Number)
+	--: is(fonts, LayoutFonts)
 	--: returns(Number, Number, Number)
-	local asc, desc, gap = metrics(fonts.primary, size)
-	return asc, desc, asc + desc + gap
+	local ascent, descent, line_gap = get_face_metrics(fonts.primary, size)
+	return ascent, descent, ascent + descent + line_gap
 end
 
 -- Lines and positions ---------------------------------------------------------
 
--- The line at y (clamped to the lines).
-function Layout:line_at_y(y)
+-- Above the first line and below the last one, returns that line.
+function TextLayout:get_line_at_y(y)
 	--: is(y, Number)
 	--: returns(Line)
-	return last_before(self.lines, function(line)
+	return get_last_before(self.lines, function(line)
 		--: is(line, Line)
 		return line.top > y
 	end)
 end
 
--- The line showing caret position pos with affinity aff.
-function Layout:line_of(pos, aff)
-	--: is(pos, Number); is(aff, Optional(String))
+-- Returns the line that displays the caret at this position.
+function TextLayout:get_line_at(byte_offset, affinity)
+	--: is(byte_offset, Number); is(affinity, Optional(String))
 	--: returns(Line)
-	local line = last_before(self.lines, function(l)
-		--: is(l, Line)
-		return l.start > pos
+	local line = get_last_before(self.lines, function(other_line)
+		--: is(other_line, Line)
+		return other_line.start_byte > byte_offset
 	end)
 	local previous = self.lines[line.index - 1]
-	if aff == "up" and pos == line.start and previous and (previous.par == line.par or line.par.is_continued) then return previous end
+	if affinity == "up" and byte_offset == line.start_byte and previous and (previous.paragraph == line.paragraph or line.paragraph.is_continued) then return previous end
 	return line
 end
 
-local function leading_x(g)
-	--: is(g, Grapheme)
+local function get_leading_x(grapheme)
+	--: is(grapheme, Grapheme)
 	--: returns(Number)
-	return g.rtl and g.right or g.left
+	return grapheme.is_right_to_left and grapheme.right or grapheme.left
 end
-local function trailing_x(g)
-	--: is(g, Grapheme)
+local function get_trailing_x(grapheme)
+	--: is(grapheme, Grapheme)
 	--: returns(Number)
-	return g.rtl and g.left or g.right
-end
-
--- x of the caret at byte offset rel from the line's start (from line.x).
-local function caret_x(line, rel, aff)
-	--: is(line, Line)
-	--: returns(Number)
-	local graphemes = graphemes_of(line)
-	local lead, trail = graphemes.leading[rel], graphemes.trailing[rel]
-	if trail and (aff == "up" or not lead) then return trailing_x(trail) end
-	if lead then return leading_x(lead) end
-	return line.par.rtl and line.width or 0
+	return grapheme.is_right_to_left and grapheme.left or grapheme.right
 end
 
--- pos on line and the affinity that shows it there: the one asked for when
--- the line has the grapheme it refers to, else the other.
-local function position_on(line, pos, aff)
+-- Returns the x coordinate of the caret relative to the line.
+local function get_caret_x(line, offset_in_line, affinity)
 	--: is(line, Line)
-	--: is(pos, Number)
-	--: is(aff, String)
+	--: returns(Number)
+	local line_graphemes = get_line_graphemes(line)
+	local next_grapheme, previous_grapheme = line_graphemes.grapheme_by_start[offset_in_line], line_graphemes.grapheme_by_end[offset_in_line]
+	if previous_grapheme and (affinity == "up" or not next_grapheme) then return get_trailing_x(previous_grapheme) end
+	if next_grapheme then return get_leading_x(next_grapheme) end
+	return line.paragraph.is_right_to_left and line.width or 0
+end
+
+-- Returns the position, and the affinity with which the caret is on this line: the given one if the line contains the grapheme that it
+-- refers to, or else the other one.
+local function resolve_affinity(line, byte_offset, affinity)
+	--: is(line, Line)
+	--: is(byte_offset, Number)
+	--: is(affinity, String)
 	--: returns(Number, String)
-	local graphemes, rel = graphemes_of(line), pos - line.start
-	local lead, trail = graphemes.leading[rel], graphemes.trailing[rel]
-	if aff == "up" and not trail and lead then return pos, "down" end
-	if aff ~= "up" and not lead and trail and rel ~= 0 then return pos, "up" end
-	return pos, aff
+	local line_graphemes, offset_in_line = get_line_graphemes(line), byte_offset - line.start_byte
+	local next_grapheme, previous_grapheme = line_graphemes.grapheme_by_start[offset_in_line], line_graphemes.grapheme_by_end[offset_in_line]
+	if affinity == "up" and not previous_grapheme and next_grapheme then return byte_offset, "down" end
+	if affinity ~= "up" and not next_grapheme and previous_grapheme and offset_in_line ~= 0 then return byte_offset, "up" end
+	return byte_offset, affinity
 end
 
--- The caret at position pos: x, y, width (default 1), height (its line's).
-function Layout:caret_rect(pos, aff, width)
-	--: is(aff, Optional(String))
+-- Returns x, y, width (default 1) and height, which is that of the line.
+function TextLayout:get_caret_rectangle(byte_offset, affinity, width)
+	--: is(byte_offset, Number)
+	--: is(affinity, Optional(String))
 	--: is(width, Optional(Number))
 	--: returns(Number, Number, Number, Number)
-	local line = self:line_of(pos, aff)
-	return line.x + caret_x(line, pos - line.start, aff), line.top, width or 1, line.height
+	local line = self:get_line_at(byte_offset, affinity)
+	return line.x + get_caret_x(line, byte_offset - line.start_byte, affinity), line.top, width or 1, line.height
 end
 
--- The line n lines below the one showing pos (negative: above), or nil.
-function Layout:line_from(pos, aff, n)
-	--: is(pos, Number)
-	--: is(aff, String)
-	--: is(n, Number)
+-- line_offset: 1 for the next line, and negative for lines above. Returns nil if there is no such line.
+function TextLayout:get_line_relative_to(byte_offset, affinity, line_offset)
+	--: is(byte_offset, Number)
+	--: is(affinity, String)
+	--: is(line_offset, Number)
 	--: returns(Optional(Line))
-	return self.lines[self:line_of(pos, aff).index + n]
+	return self.lines[self:get_line_at(byte_offset, affinity).index + line_offset]
 end
 
--- The caret position nearest to (x, y), and its affinity.
-function Layout:hit_test(x, y)
+-- Returns the nearest caret position and its affinity.
+function TextLayout:find_caret_position(x, y)
 	--: is(x, Number); is(y, Number)
 	--: returns(Number, String)
-	return self:hit_line(self:line_at_y(y), x)
+	return self:find_caret_position_in_line(self:get_line_at_y(y), x)
 end
 
--- The one on a line nearest to x.
-function Layout:hit_line(line, x)
+-- Returns the nearest caret position on this line and its affinity.
+function TextLayout:find_caret_position_in_line(line, x)
 	--: is(line, Line)
 	--: is(x, Number)
 	--: returns(Number, String)
-	local list = graphemes_of(line).list
-	if #list == 0 then return line.start, "down" end
-	local lx = x - line.x
-	local g = last_before(list, function(one) return one.left > lx end)
-	if (lx >= (g.left + g.right) / 2) ~= g.rtl then return position_on(line, line.start + g.finish, "up") end
-	return position_on(line, line.start + g.start, "down")
+	local graphemes = get_line_graphemes(line).graphemes
+	if #graphemes == 0 then return line.start_byte, "down" end
+	local x_in_line = x - line.x
+	local grapheme = get_last_before(graphemes, function(other_grapheme) return other_grapheme.left > x_in_line end)
+	if (x_in_line >= (grapheme.left + grapheme.right) / 2) ~= grapheme.is_right_to_left then return resolve_affinity(line, line.start_byte + grapheme.end_byte, "up") end
+	return resolve_affinity(line, line.start_byte + grapheme.start_byte, "down")
 end
 
---: Rect = { x = Number, y = Number, w = Number, h = Number, line = Number }
+--: LineRectangle = { x = Number, y = Number, width = Number, height = Number, line_index = Number }
 
--- Adds the rectangle of a line from x on.
-local function add_rect(out, line, x, w)
-	--: is(out, List(Rect))
+-- x: Where the rectangle begins.
+local function add_rectangle(rectangles, line, x, width)
+	--: is(rectangles, List(LineRectangle))
 	--: is(line, Line)
 	--: returns()
-	out[#out + 1] = { x = x, y = line.top, w = w, h = line.height, line = line.index }
+	rectangles[#rectangles + 1] = { x = x, y = line.top, width = width, height = line.height, line_index = line.index }
 end
 
--- Rectangles { x, y, w, h, line } covering the text from position a to b,
--- one per stretch of adjacent graphemes on each line; a selected break
--- shows as a space's width after its line's content. With first and last,
--- only the rectangles on those lines (indices).
-function Layout:selection_rects(a, b, first, last)
-	--: is(first, Optional(Number))
-	--: is(last, Optional(Number))
-	--: returns(List(Rect))
-	if a > b then a, b = b, a end
-	local out = {}
-	--: is(out, List(Rect))
-	if a == b then return out end
-	local final = last or huge
-	local line = self.lines[max(first or 1, self:line_of(a, "down").index)]
-	while line and line.index <= final and line.start < b do
-		local list = graphemes_of(line).list
-		local from, to = a - line.start, b - line.start
+-- Returns the rectangles that cover the text between two positions, one for adjacent graphemes on a line. A selected line break is as wide
+-- as a space.
+-- first_line_index, last_line_index: Limit the result to these lines.
+function TextLayout:list_selection_rectangles(start_byte, end_byte, first_line_index, last_line_index)
+	--: is(start_byte, Number); is(end_byte, Number)
+	--: is(first_line_index, Optional(Number))
+	--: is(last_line_index, Optional(Number))
+	--: returns(List(LineRectangle))
+	if start_byte > end_byte then start_byte, end_byte = end_byte, start_byte end
+	local rectangles = {}
+	--: is(rectangles, List(LineRectangle))
+	if start_byte == end_byte then return rectangles end
+	local last_index = last_line_index or huge
+	local line = self.lines[max(first_line_index or 1, self:get_line_at(start_byte, "down").index)]
+	while line and line.index <= last_index and line.start_byte < end_byte do
+		local graphemes = get_line_graphemes(line).graphemes
+		local start_in_line, end_in_line = start_byte - line.start_byte, end_byte - line.start_byte
 		local left, right = huge, -huge
-		for _, g in ipairs(list) do
-			if g.start >= from and g.finish <= to then
-				if math.abs(g.left - right) >= EPS then
-					if left <= right then add_rect(out, line, line.x + left, right - left) end
-					left = g.left
+		for _, grapheme in ipairs(graphemes) do
+			if grapheme.start_byte >= start_in_line and grapheme.end_byte <= end_in_line then
+				if math.abs(grapheme.left - right) >= ROUNDING_TOLERANCE then
+					if left <= right then add_rectangle(rectangles, line, line.x + left, right - left) end
+					left = grapheme.left
 				end
-				right = g.right
+				right = grapheme.right
 			end
 		end
-		if left <= right then add_rect(out, line, line.x + left, right - left) end
-		if line.content_end < line.finish and a <= line.content_end and b > line.content_end then
-			local w, leftmost = self.size / 3, list[1]
-			add_rect(out, line, line.par.rtl and line.x + (leftmost and leftmost.left or 0) - w or line.x + line.width, w)
+		if left <= right then add_rectangle(rectangles, line, line.x + left, right - left) end
+		if line.content_end_byte < line.end_byte and start_byte <= line.content_end_byte and end_byte > line.content_end_byte then
+			local break_width, first_grapheme = self.size / 3, graphemes[1]
+			add_rectangle(rectangles, line, line.paragraph.is_right_to_left and line.x + (first_grapheme and first_grapheme.left or 0) - break_width or line.x + line.width, break_width)
 		end
 		line = self.lines[line.index + 1]
 	end
-	return out
+	return rectangles
 end
 
 -- Movement --------------------------------------------------------------------
 
--- The position one grapheme from pos in logical order (dir 1 or -1).
-function Layout:move_logical(pos, dir)
-	--: is(pos, Number)
+-- Returns the next caret position in logical order. direction: 1, or -1 for the previous one.
+function TextLayout:find_next_grapheme_offset(byte_offset, direction)
+	--: is(direction, Number)
+	--: is(byte_offset, Number)
 	--: returns(Number)
-	if dir > 0 and pos >= self.finish then return self.finish end
-	if dir < 0 and pos <= 0 then return 0 end
-	local p = self:par_at(dir < 0 and pos - 1 or pos)
-	local gb, k = p.gb, p:cp_index(pos - p.start)
-	if dir > 0 then
-		repeat k = k + 1 until k > p.n or gb[k - 1]
+	if direction > 0 and byte_offset >= self.end_byte then return self.end_byte end
+	if direction < 0 and byte_offset <= 0 then return 0 end
+	local paragraph = self:get_paragraph_at(direction < 0 and byte_offset - 1 or byte_offset)
+	local grapheme_ends, index = paragraph.grapheme_ends, paragraph:get_code_point_index(byte_offset - paragraph.start_byte)
+	if direction > 0 then
+		repeat index = index + 1 until index > paragraph.code_point_count or grapheme_ends[index - 1]
 	else
-		k = max(k - 1, 1)
-		while k > 1 and not gb[k - 1] do k = k - 1 end
+		index = max(index - 1, 1)
+		while index > 1 and not grapheme_ends[index - 1] do index = index - 1 end
 	end
-	return p.start + p:offset(k)
+	return paragraph.start_byte + paragraph:get_byte_offset(index)
 end
 
--- Line l's position at its logical end: where the caret goes for End.
-local function line_end(line)
+-- Returns the position and affinity at the logical end of the line.
+local function get_line_end(line)
 	--: is(line, Line)
-	return line.content_end, line.content_end == line.finish and "up" or "down"
+	return line.content_end_byte, line.content_end_byte == line.end_byte and "up" or "down"
 end
 
--- The caret one grapheme to the left (dir -1) or right (dir 1) of pos on
--- the screen, crossing to the line before or after at a line's end in the
--- direction of its paragraph. Returns position and affinity.
-function Layout:move_visual(pos, aff, dir)
-	--: is(pos, Number)
-	--: is(aff, String)
+-- Returns the position and affinity of the next caret position on the screen to the left (direction -1) or right (1). From the end of a
+-- line, it goes to the next or previous line, depending on the direction of the paragraph.
+function TextLayout:find_visually_adjacent_position(byte_offset, affinity, direction)
+	--: is(direction, Number)
+	--: is(byte_offset, Number)
+	--: is(affinity, String)
 	--: returns(Number, String)
-	local line = self:line_of(pos, aff)
-	local graphemes, rel = graphemes_of(line), pos - line.start
-	local lead, trail = graphemes.leading[rel], graphemes.trailing[rel]
+	local line = self:get_line_at(byte_offset, affinity)
+	local line_graphemes, offset_in_line = get_line_graphemes(line), byte_offset - line.start_byte
+	local next_grapheme, previous_grapheme = line_graphemes.grapheme_by_start[offset_in_line], line_graphemes.grapheme_by_end[offset_in_line]
 	-- How many graphemes are to the left of the caret.
-	local left = line.par.rtl and #graphemes.list or 0
-	if trail and (aff == "up" or not lead) then
-		left = trail.rtl and trail.index - 1 or trail.index
-	elseif lead then
-		left = lead.rtl and lead.index or lead.index - 1
+	local grapheme_count_to_left = line.paragraph.is_right_to_left and #line_graphemes.graphemes or 0
+	if previous_grapheme and (affinity == "up" or not next_grapheme) then
+		grapheme_count_to_left = previous_grapheme.is_right_to_left and previous_grapheme.index - 1 or previous_grapheme.index
+	elseif next_grapheme then
+		grapheme_count_to_left = next_grapheme.is_right_to_left and next_grapheme.index or next_grapheme.index - 1
 	end
-	local g = graphemes.list[dir > 0 and left + 1 or left]
-	if g then
-		if (dir > 0) ~= g.rtl then return position_on(line, line.start + g.finish, "up") end
-		return position_on(line, line.start + g.start, "down")
+	local grapheme = line_graphemes.graphemes[direction > 0 and grapheme_count_to_left + 1 or grapheme_count_to_left]
+	if grapheme then
+		if (direction > 0) ~= grapheme.is_right_to_left then return resolve_affinity(line, line.start_byte + grapheme.end_byte, "up") end
+		return resolve_affinity(line, line.start_byte + grapheme.start_byte, "down")
 	end
-	if (dir > 0) ~= line.par.rtl then
-		local after = self.lines[line.index + 1]
-		if after then return after.start, "down" end
+	if (direction > 0) ~= line.paragraph.is_right_to_left then
+		local next_line = self.lines[line.index + 1]
+		if next_line then return next_line.start_byte, "down" end
 	else
-		local before = self.lines[line.index - 1]
-		if before then return line_end(before) end
+		local previous_line = self.lines[line.index - 1]
+		if previous_line then return get_line_end(previous_line) end
 	end
-	return pos, aff
+	return byte_offset, affinity
 end
 
--- The start and end (position and affinity) of the line showing pos.
-function Layout:line_bounds(pos, aff)
-	local line = self:line_of(pos, aff)
-	local e, ea = line_end(line)
-	return line.start, "down", e, ea
+-- Returns the start and the end of the line that displays this position, each as a position and an affinity.
+function TextLayout:get_line_bounds(byte_offset, affinity)
+	--: is(byte_offset, Number); is(affinity, Optional(String))
+	--: returns(Number, String, Number, String)
+	local line = self:get_line_at(byte_offset, affinity)
+	local end_byte, end_affinity = get_line_end(line)
+	return line.start_byte, "down", end_byte, end_affinity
 end
 
-local function segment_start(p, seg)
-	--: is(p, Para)
-	--: is(seg, Segment)
+local function get_segment_start(paragraph, word_segment)
+	--: is(paragraph, Paragraph)
+	--: is(word_segment, WordSegment)
 	--: returns(Number)
-	return p.start + p:offset(seg.first)
+	return paragraph.start_byte + paragraph:get_byte_offset(word_segment.first_code_point_index)
 end
-local function segment_end(p, seg)
-	--: is(p, Para)
-	--: is(seg, Segment)
+local function get_segment_end(paragraph, word_segment)
+	--: is(paragraph, Paragraph)
+	--: is(word_segment, WordSegment)
 	--: returns(Number)
-	return p.start + p:offset(seg.last + 1)
+	return paragraph.start_byte + paragraph:get_byte_offset(word_segment.last_code_point_index + 1)
 end
 
--- The next word boundary from pos in logical order. dir 1 with stop
--- "end": the end of the next word ending after pos; dir 1 with "start":
--- the start of the next word starting after pos; dir -1: the start of the
--- word starting before pos. The text's end or start when there is none.
-function Layout:move_word(pos, dir, stop)
-	--: is(pos, Number); is(dir, Number); is(stop, String)
+-- Returns the next word boundary in logical order. If there is none, returns the end or the start of the text.
+--
+-- direction: 1, or -1 for the start of the word that starts before the position. word_edge: With direction 1, whether to go to the "end" of
+-- the word that ends after the position, or the "start" of the one that starts after it.
+function TextLayout:find_word_boundary(byte_offset, direction, word_edge)
+	--: is(byte_offset, Number); is(direction, Number); is(word_edge, String)
 	--: returns(Number)
-	return self:word_from(pos, dir, stop) or dir > 0 and self.finish or self.from_byte
+	return self:find_word_boundary_in_paragraphs(byte_offset, direction, word_edge) or direction > 0 and self.end_byte or self.start_byte
 end
 
--- The same, or nil when there is none.
-function Layout:word_from(pos, dir, stop)
-	--: is(pos, Number)
-	--: is(dir, Number); is(stop, String)
+-- Does the same as find_word_boundary, but returns nil if there is none.
+function TextLayout:find_word_boundary_in_paragraphs(byte_offset, direction, word_edge)
+	--: is(byte_offset, Number)
+	--: is(direction, Number); is(word_edge, String)
 	--: returns(Optional(Number))
-	local edge = dir > 0 and stop == "end" and segment_end or segment_start
-	local p = self:par_at(pos)
-	--: is(p, Optional(Para))
-	while p do
-		local before = nil
-		for _, seg in ipairs(p:segments()) do
-			if seg.is_word then
-				local at = edge(p, seg)
-				if dir > 0 and at > pos then return at end
-				if at < pos then before = at end
+	local get_segment_edge = direction > 0 and word_edge == "end" and get_segment_end or get_segment_start
+	local paragraph = self:get_paragraph_at(byte_offset)
+	--: is(paragraph, Optional(Paragraph))
+	while paragraph do
+		local previous_boundary = nil
+		for _, word_segment in ipairs(paragraph:list_word_segments()) do
+			if word_segment.is_word then
+				local boundary = get_segment_edge(paragraph, word_segment)
+				if direction > 0 and boundary > byte_offset then return boundary end
+				if boundary < byte_offset then previous_boundary = boundary end
 			end
 		end
-		if dir < 0 and before then return before end
-		p = self.pars[p.index + (dir > 0 and 1 or -1)]
+		if direction < 0 and previous_boundary then return previous_boundary end
+		paragraph = self.paragraphs[paragraph.index + (direction > 0 and 1 or -1)]
 	end
 	return nil
 end
 
--- The word segment (UAX #29) at pos: start and end positions. At the
--- boundary between two segments, the one after pos, unless pos ends its
--- paragraph's content.
-function Layout:word_at(pos)
-	--: is(pos, Number)
+-- Returns the start and end of the word segment (UAX #29) at a position. At a boundary, this is the segment after it, except at the end of
+-- a paragraph's content.
+function TextLayout:get_word_range(byte_offset)
+	--: is(byte_offset, Number)
 	--: returns(Number, Number)
-	local p = self:par_at(pos)
-	local k = p:cp_index(pos - p.start)
-	while k > p.n or hard(p.cls[k]) do k = k - 1 end
-	for _, seg in ipairs(p:segments()) do
-		if k >= seg.first and k <= seg.last then return segment_start(p, seg), segment_end(p, seg) end
+	local paragraph = self:get_paragraph_at(byte_offset)
+	local index = paragraph:get_code_point_index(byte_offset - paragraph.start_byte)
+	while index > paragraph.code_point_count or is_hard_break(paragraph.break_classes[index]) do index = index - 1 end
+	for _, word_segment in ipairs(paragraph:list_word_segments()) do
+		if index >= word_segment.first_code_point_index and index <= word_segment.last_code_point_index then return get_segment_start(paragraph, word_segment), get_segment_end(paragraph, word_segment) end
 	end
-	return pos, pos
+	return byte_offset, byte_offset
 end
 
--- The paragraph holding pos: its start and the end of its content (before
--- its break).
-function Layout:paragraph_at(pos)
-	--: is(pos, Number)
+-- Returns the start of the paragraph that contains the position, and its end without the line break.
+function TextLayout:get_paragraph_content_range(byte_offset)
+	--: is(byte_offset, Number)
 	--: returns(Number, Number)
-	local p = self:par_at(pos)
-	local last = p.n
-	while hard(p.cls[last]) do last = last - 1 end
-	return p.start, p.start + p:offset(last + 1)
+	local paragraph = self:get_paragraph_at(byte_offset)
+	local last_index = paragraph.code_point_count
+	while is_hard_break(paragraph.break_classes[last_index]) do last_index = last_index - 1 end
+	return paragraph.start_byte, paragraph.start_byte + paragraph:get_byte_offset(last_index + 1)
 end
 
 -- Ink ---------------------------------------------------------------------------
 
--- The box around nothing: what others are joined with changes nothing.
-local function no_box()
-	--: returns(Box)
+-- Returns a box that doesn't change another box when they are joined.
+local function create_empty_box()
+	--: returns(InkBox)
 	return { x0 = huge, y0 = huge, x1 = -huge, y1 = -huge }
 end
 
--- The ink box of a face's glyph in font units, y up.
-function M.glyph_ink(face, gid)
+-- In font units, y up.
+function M.get_glyph_ink_box(face, glyph_id)
 	--: is(face, Face)
-	--: is(gid, Number)
-	--: returns(Box)
-	local box = face.ink[gid]
+	--: is(glyph_id, Number)
+	--: returns(InkBox)
+	local box = face.ink_box_by_glyph[glyph_id]
 	if box then return box end
-	local e = face.font:glyph_extents(gid)
-	box = no_box()
-	if e and e.width ~= 0 and e.height ~= 0 then
-		box.x0, box.y0 = e.x_bearing, e.y_bearing + e.height
-		box.x1, box.y1 = e.x_bearing + e.width, e.y_bearing
+	local extents = face.harfbuzz_font:get_glyph_extents(glyph_id)
+	box = create_empty_box()
+	if extents and extents.width ~= 0 and extents.height ~= 0 then
+		box.x0, box.y0 = extents.x_bearing, extents.y_bearing + extents.height
+		box.x1, box.y1 = extents.x_bearing + extents.width, extents.y_bearing
 	end
-	face.ink[gid] = box
+	face.ink_box_by_glyph[glyph_id] = box
 	return box
 end
 
--- The ink box of a line's glyphs from its origin (line.x, line.top): their
--- outline boxes grown by a pixel, which vertical hinting (half a pixel at
--- most) and antialiasing stay within.
-function M.line_ink(line, size)
+-- Returns the box around the glyphs of a line, relative to line.x and line.top. It is a pixel larger than the outlines on each side,
+-- because vertical hinting moves them by half a pixel at most, and antialiasing makes them larger.
+function M.get_line_ink_box(line, size)
 	--: is(line, DrawableLine)
 	--: is(size, Number)
-	--: returns(Box)
-	local known = line.ink
-	if known then return known end
-	local x0, y0, x1, y1 = huge, huge, -huge, -huge
-	for _, run in ipairs(line.glyph_runs) do
-		local s, pen = size / run.face.units, run.x
-		for _, g in ipairs(run.glyphs) do
-			local b, shift = M.glyph_ink(run.face, g.gid), g.shift
-			local x, y = pen, line.ascent
-			if shift then x, y = x + shift.x, y + shift.y end
-			x0, x1 = min(x0, x + b.x0 * s), max(x1, x + b.x1 * s)
-			y0, y1 = min(y0, y - b.y1 * s), max(y1, y - b.y0 * s)
-			pen = pen + g.adv
+	--: returns(InkBox)
+	local cached_box = line.ink_box
+	if cached_box then return cached_box end
+	local min_x, min_y, max_x, max_y = huge, huge, -huge, -huge
+	for _, glyph_run in ipairs(line.glyph_runs) do
+		local pixels_per_unit, pen_x = size / glyph_run.face.units_per_em, glyph_run.x
+		for _, glyph in ipairs(glyph_run.glyphs) do
+			local glyph_box, drawing_offset = M.get_glyph_ink_box(glyph_run.face, glyph.glyph_id), glyph.drawing_offset
+			local x, y = pen_x, line.ascent
+			if drawing_offset then x, y = x + drawing_offset.x, y + drawing_offset.y end
+			min_x, max_x = min(min_x, x + glyph_box.x0 * pixels_per_unit), max(max_x, x + glyph_box.x1 * pixels_per_unit)
+			min_y, max_y = min(min_y, y - glyph_box.y1 * pixels_per_unit), max(max_y, y - glyph_box.y0 * pixels_per_unit)
+			pen_x = pen_x + glyph.advance
 		end
 	end
-	local box = { x0 = floor(x0) - 1, y0 = floor(y0) - 1, x1 = floor(x1) + 2, y1 = floor(y1) + 2 }
-	--: is(box, Box)
-	line.ink = box
+	local box = { x0 = floor(min_x) - 1, y0 = floor(min_y) - 1, x1 = floor(max_x) + 2, y1 = floor(max_y) + 2 }
+	--: is(box, InkBox)
+	line.ink_box = box
 	return box
 end
 
--- The ink box of all the glyphs.
-function Layout:ink()
-	--: returns(Box)
-	local known = self.ink_box
-	if known then return known end
-	local box = no_box()
+-- Returns the box around all glyphs.
+function TextLayout:get_ink_box()
+	--: returns(InkBox)
+	local cached_box = self.cached_ink_box
+	if cached_box then return cached_box end
+	local ink_box = create_empty_box()
 	for _, line in ipairs(self.lines) do
-		local b = M.line_ink(line, self.size)
-		box.x0, box.x1 = min(box.x0, line.x + b.x0), max(box.x1, line.x + b.x1)
-		box.y0, box.y1 = min(box.y0, line.top + b.y0), max(box.y1, line.top + b.y1)
+		local line_box = M.get_line_ink_box(line, self.size)
+		ink_box.x0, ink_box.x1 = min(ink_box.x0, line.x + line_box.x0), max(ink_box.x1, line.x + line_box.x1)
+		ink_box.y0, ink_box.y1 = min(ink_box.y0, line.top + line_box.y0), max(ink_box.y1, line.top + line_box.y1)
 	end
-	self.ink_box = box
-	return box
+	self.cached_ink_box = ink_box
+	return ink_box
 end
 
 return M

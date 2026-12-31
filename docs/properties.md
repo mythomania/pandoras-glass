@@ -177,7 +177,7 @@ user in questions.md.
 |---|---|
 | `lua/pdog/query_tokens.lua` | the one reading of a typed text: where each word, name, colon and value is; the names that the search knows by itself |
 | `lua/pdog/condition_input.lua` | which pieces are tokens, and how the piece at the caret could go on |
-| `lua/ui/text_field.lua` (`mark_tokens`, `replace`), `lua/text/editor.lua` (`tokens`), `lua/ui/element_tree.lua` | a field's tokens, drawn as plates under its letters |
+| `lua/ui/text_field.lua` (`set_token_reader`, `replace_range`), `lua/text/editor.lua` (`token_provider`), `lua/ui/element_tree.lua` | a field's tokens, drawn as plates under its letters |
 | `lua/ui/palette.lua`, `lua/pdog/command_palette.lua` | the search window: tokens, and suggestions among its items |
 | `lua/ui/chooser.lua` (`fills`, `fill`), `lua/pdog/list_view.lua`, `lua/pdog/property_columns.lua` | a list's filter: the same tokens and suggestions |
 

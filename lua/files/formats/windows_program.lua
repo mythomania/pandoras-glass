@@ -71,9 +71,9 @@ return function(tools)
 					local unit = number(text, at + 2 * i, 2)
 					if unit >= 0xD800 and unit < 0xDC00 then first = unit
 					elseif unit >= 0xDC00 and unit < 0xE000 then
-						all[#all + 1] = utf8.char(first and 0x10000 + (first - 0xD800) * 1024 + unit - 0xDC00 or 0xFFFD)
+						all[#all + 1] = utf8.encode_code_point(first and 0x10000 + (first - 0xD800) * 1024 + unit - 0xDC00 or 0xFFFD)
 						first = nil
-					else all[#all + 1] = utf8.char(unit) end
+					else all[#all + 1] = utf8.encode_code_point(unit) end
 				end
 				return table.concat(all)
 			end

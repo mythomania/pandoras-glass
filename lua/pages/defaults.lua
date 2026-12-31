@@ -152,9 +152,9 @@ end
 local function first_direction(text)
 	--: is(text, String)
 	--: returns(Optional(Boolean))
-	for _, cp in ipairs(utf8.decode(text)) do
-		local class = bidi.class(cp)
-		if class == bidi.classes.L then return false elseif class == bidi.classes.R or class == bidi.classes.AL then return true end
+	for _, cp in ipairs(utf8.decode_lossy(text)) do
+		local class = bidi.get_bidi_class(cp)
+		if class == bidi.bidi_class_numbers.L then return false elseif class == bidi.bidi_class_numbers.R or class == bidi.bidi_class_numbers.AL then return true end
 	end
 	return nil
 end

@@ -175,7 +175,7 @@ local function lines_in(node, words, color, seen)
 	--: returns()
 	local layout = node.text_layout
 	for _, line in ipairs(layout and layout.lines or {}) do
-		local text = words:sub(line.start + 1, line.finish):gsub("^%s+", ""):gsub("%s+$", "")
+		local text = words:sub(line.start_byte + 1, line.end_byte):gsub("^%s+", ""):gsub("%s+$", "")
 		if text ~= "" and layout then
 			local over = line.width - layout.max_width
 			-- A mark of direction can stand alone here where there is no room for a single letter, but not in browsers.
@@ -213,10 +213,10 @@ end
 -- begin below the window aren't made, and something wider than the window can begin beside it.
 -- The same ones for a weight, as text in others is another text.
 local by_weight = {}
---: is(by_weight, Map(Number, layouts.Fonts))
+--: is(by_weight, Map(Number, layouts.LayoutFonts))
 local function weighing(weight)
 	--: is(weight, Number)
-	--: returns(layouts.Fonts)
+	--: returns(layouts.LayoutFonts)
 	local own = by_weight[weight] or support.weighing(weight)
 	by_weight[weight] = own
 	return own
@@ -492,7 +492,7 @@ local function keeps_too_wide(want, got, near)
 		if other and one.kind == "text" and other.kind == "text" and other.name ~= one.name then
 			local room, longer = one.room, #other.name > #one.name and other.name:sub(1, #one.name) == one.name
 			if not room or not longer or not other.name:gsub("’", ""):gsub(MARK, ""):find("^[%w,()]+$") then return false end
-			local alone = layouts.new(other.name, { fonts = fonts, size = other.numbers[4] or 0 }).width
+			local alone = layouts.create_layout(other.name, { fonts = fonts, size = other.numbers[4] or 0 }).width
 			if alone <= room or one.name ~= MARK and alone > room + CLOSER * (other.numbers[4] or 0) then return false end
 			-- Up to there, boxes around it are higher or lower by now, but nothing else is.
 			for n = 1, near and i - 1 or 0 do

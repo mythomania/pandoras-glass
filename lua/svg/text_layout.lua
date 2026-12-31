@@ -165,7 +165,7 @@ function M.layout_text(element, own, place)
 		end
 		for i, one in ipairs(chunk) do
 			local left = chunk_x + (one.x - chunk_x) * scale + (i - 1) * between + shift
-			local turn, by = math.rad(one.turn), nil --: is(by, Optional(harfbuzz.Affine))
+			local turn, by = math.rad(one.turn), nil --: is(by, Optional(harfbuzz.AffineTransform))
 			if lines then
 				-- The middle of a letter is on the path, and those that find no room aren't shown.
 				local far = left + along_from + one.advance * scale / 2
@@ -178,7 +178,7 @@ function M.layout_text(element, own, place)
 							local size = sqrt((bx - ax) ^ 2 + (by_ - ay) ^ 2)
 							if not by and size > 0 and far <= gone + size + 1e-9 then
 								local t, dx, dy = (far - gone) / size, (bx - ax) / size, (by_ - ay) / size
-								local base = { a = dx, b = dy, c = -dy, d = dx, e = ax + (bx - ax) * t, f = ay + (by_ - ay) * t } --: is(base, harfbuzz.Affine)
+								local base = { a = dx, b = dy, c = -dy, d = dx, e = ax + (bx - ax) * t, f = ay + (by_ - ay) * t } --: is(base, harfbuzz.AffineTransform)
 								by = affine.multiply(base, { a = one.size * scale, b = 0, c = 0, d = one.size, e = -one.advance * scale / 2, f = one.y })
 							end
 							gone = gone + size

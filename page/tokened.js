@@ -75,20 +75,20 @@ class TokenedField {
 		const node = this.#node, text = node.value;
 		put_behind(/** @type {HTMLTextAreaElement} */ (node), this.#over);
 		const all = tokens.list_tokens_in_range(0, new TextEncoder().encode(text).length);
-		const made = JSON.stringify([text, all.map((one) => [one.start_byte, one.colon, one.end_byte])]);
+		const made = JSON.stringify([text, all.map((one) => [one.start_byte, one.name_end_byte, one.end_byte])]);
 		if (made !== this.#made) {
 			this.#made = made;
 			const place = places_in(text), parts = [];
 			let at = 0;
 			for (const one of all) {
-				const from = place(one.start_byte), colon = place(one.colon), to = place(one.end_byte);
+				const from = place(one.start_byte), name_end = place(one.name_end_byte), to = place(one.end_byte);
 				// Skip a token that overlaps the previous one, because each character can only be there once.
-				if (from < at || colon < from || to < colon) continue;
+				if (from < at || name_end < from || to < name_end) continue;
 				const plate = document.createElement("span"), name = document.createElement("span");
 				plate.className = "token";
 				name.className = "token_name";
-				name.textContent = text.slice(from, colon);
-				plate.append(name, text.slice(colon, to));
+				name.textContent = text.slice(from, name_end);
+				plate.append(name, text.slice(name_end, to));
 				parts.push(text.slice(at, from), plate);
 				at = to;
 			}

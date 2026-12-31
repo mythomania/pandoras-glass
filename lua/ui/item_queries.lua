@@ -82,7 +82,7 @@ local function create_immediate_queries(source)
 			for i = 1, count do
 				local index = (start_index + i - 1) % count + 1
 				local key = source.find_key_at(index)
-				if key and text_operations.starts(text_operations.fold(source.get_name(key)), prefix) then return key, index end
+				if key and text_operations.starts_with(text_operations.lowercase_ascii(source.get_name(key)), prefix) then return key, index end
 			end
 			return nil, 0
 		end,

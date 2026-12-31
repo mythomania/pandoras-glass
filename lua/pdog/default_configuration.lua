@@ -456,8 +456,8 @@ M.people = {
 -- Sorting by a column and showing it, for the lists that aren't folders: worded from the column's label, where nothing above words it.
 for _, kind in ipairs(list_kinds.all_list_types) do
 	for _, part in ipairs(kind.parts) do
-		local first = texts.first_characters(part.label, 1)
-		local name = part.label:find("^%u%l") and texts.fold(first) .. (texts.strip_prefix(part.label, first) or "") or part.label
+		local first = texts.first_code_points(part.label, 1)
+		local name = part.label:find("^%u%l") and texts.lowercase_ascii(first) .. (texts.strip_prefix(part.label, first) or "") or part.label
 		M.people["sort_by_" .. part.id] = M.people["sort_by_" .. part.id] or { label = "Sort by " .. name, words = "order column", is_here = true }
 		M.people["show_" .. part.id] = M.people["show_" .. part.id] or { label = "Show or hide " .. name, words = "column", is_here = true }
 	end

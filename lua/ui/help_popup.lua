@@ -145,7 +145,7 @@ function HelpPopup:update_popup(focused_field, text_x, text_y, window_width, win
 		return
 	end
 	if not focused_field or not help or not current_content then return attached and self:close() end
-	local caret_x, caret_y, caret_height = text_field_renderer.get_editor(focused_field):find_caret_position(current_content.start_byte)
+	local caret_x, caret_y, caret_height = text_field_renderer.get_editor(focused_field):get_laid_out_caret(current_content.start_byte)
 	if not caret_x or not caret_y or not caret_height or text_x + caret_x < 0 or text_x + caret_x > window_width or text_y + caret_y + caret_height < 0 or text_y + caret_y > window_height then
 		-- The word was scrolled out of view or is folded.
 		if attached then self:close() end

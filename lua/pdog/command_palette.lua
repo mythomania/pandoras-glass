@@ -36,7 +36,7 @@ local M = {}
 -- title: of the window. help: what can be typed. nothing(words): said if there is nothing. ask: as of ui.palette
 --: SearchableList = { title = String, help = String, nothing = Function({ String }, { String }), ask = palettes.SearchFunction }
 --: Keys = { shown = Function({ String }, { Optional(String) }), listen = Function({ String }, { key_setting.Listening }) }
---: Conditions = { suggest = Function({ String, Number }, { List(arranging.Suggestion) }), tokens = Function({ String }, { List(editors.Token) }) }
+--: Conditions = { suggest = Function({ String, Number }, { List(arranging.Suggestion) }), tokens = Function({ String }, { List(editors.TextToken) }) }
 --: Options = { conditions = Optional(Conditions), keys = Optional(Keys), message = Optional(String), list = Optional(SearchableList), result_filter = String, initial_text = String, selects = Optional(Boolean), open_palette = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), quit = Optional(Function({}, {})), reopen = Optional(Function({}, { Optional(recently_closed.ReopenClosedAction) })), sources = List(sources.Source), chosen = Optional(sources.Chosen), schedule = Optional(Function({ Function({}, {}), Optional(Number) }, {})), complete = Optional(Function({ String, Function({ List(Known) }, {}) }, {})), open = Function({ String, String }, {}), picked = Function({ Optional(String) }, {}), find_thumbnail_by_address = Function({ String }, { Optional(palettes.ItemThumbnail) }),
 --:   get_theme = Function({}, { seens.Theme }), blank = pixel_images.PixelImage, now_ms = Function({}, { Number }), find_accepted_media_type = Function({ selections.DataOffer }, { Optional(String) }), on_drop_or_paste = Function({ selections.DataOffer, Function({}, {}) }, {}), on_closed = Function({ Optional(String) }, {}) }
 --: extends(Options, presentations.PaletteOpener)
@@ -47,8 +47,8 @@ local function begins(text, words)
 	--: is(text, String)
 	--: is(words, String)
 	--: returns(Boolean)
-	text = " " .. texts.fold(text)
-	for word in texts.fold(words):gmatch("%S+") do if not text:find(" " .. word, 1, true) then return false end end
+	text = " " .. texts.lowercase_ascii(text)
+	for word in texts.lowercase_ascii(words):gmatch("%S+") do if not text:find(" " .. word, 1, true) then return false end end
 	return true
 end
 M.matches_word_prefixes = begins
@@ -56,8 +56,8 @@ local function matches(text, words)
 	--: is(text, String)
 	--: is(words, String)
 	--: returns(Boolean)
-	text = texts.fold(text)
-	for word in texts.fold(words):gmatch("%S+") do if not text:find(word, 1, true) then return false end end
+	text = texts.lowercase_ascii(text)
+	for word in texts.lowercase_ascii(words):gmatch("%S+") do if not text:find(word, 1, true) then return false end end
 	return true
 end
 M.matches = matches
@@ -215,7 +215,7 @@ function M.open(o)
 		end
 		local asked, rest, is_named = sources.addressed(o.sources, words)
 		local folded, ready, stops = {}, {}, {} --: is(folded, List(String)); is(ready, List({ source = sources.Source, asked = sources.Asked, place = Number })); is(stops, List(results.Operation))
-		for word in texts.fold(rest):gmatch("%S+") do folded[#folded + 1] = word end
+		for word in texts.lowercase_ascii(rest):gmatch("%S+") do folded[#folded + 1] = word end
 		local place_of = {} --: is(place_of, Map(String, Number))
 		for place, source in ipairs(o.sources) do place_of[source.id] = place end
 		for _, source in ipairs(asked) do

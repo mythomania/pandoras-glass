@@ -71,7 +71,7 @@ local IN_USE = 32
 
 --: Which = OneOf("state", "cache", "data", "settings")
 --: Options = { collector = garbages.LuaCollector, getenv = Function({ String }, { Optional(String) }), index_keeping = Optional(String), c = win.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
---: extends(on_disk.File, font_file.File)
+--: extends(on_disk.File, font_file.FontFile)
 --: extends(inflate.Decoder, net_http.Decoder)
 
 -- A file of the IANA database with nothing but a rule, as time_zones.lua takes it (RFC 9636, section 3).
@@ -124,7 +124,7 @@ return function(opts)
 
 	local function open_font(p)
 		--: is(p, String)
-		--: returns(Optional(font_file.File), Optional(String))
+		--: returns(Optional(font_file.FontFile), Optional(String))
 		local font, err = disk.open(p)
 		if not font then return nil, err end
 		return font
@@ -143,21 +143,21 @@ return function(opts)
 		end
 		return (own:gsub("<fontconfig>", (places:gsub("%%", "%%%%")), 1)), nil
 	end
-	local config, config_error = fontconfig.load({ cwd = nil, default_path = path.dirname(settings), getenv = function() return nil end,
+	local config, config_error = fontconfig.load_configuration({ cwd = nil, default_directory = path.dirname(settings), getenv = function() return nil end,
 		files = { read_file = read_settings, find_file_type = disk.find_file_type, is_link = disk.is_link, list = disk.list, realpath = disk.realpath } })
 	local fonts_of_system = nil
 	if config then
 		local kept_in = opts.name and own_directory("cache")
 		local at = kept_in and path.join(kept_in, "fonts")
-		fonts_of_system = system_fonts({ hb = hb, memory = memory, config = config,
+		fonts_of_system = system_fonts({ harfbuzz = hb, memory = memory, config = config,
 			files = { list = disk.list, find_file_type = disk.find_file_type, stat = disk.stat, realpath = disk.realpath, open = function(p) return (open_font(p)) end },
-			cache = at and { read = function() return (disk.read_file(at)) end, write = function(text)
+			cache = at and { read_cache = function() return (disk.read_file(at)) end, write_cache = function(text)
 				local ok, err = disk.replace_file(at, text)
 				if not ok then log("cannot keep the font cache: " .. tostring(err)) end
 			end } })
 	else log("no system fonts: " .. tostring(config_error)) end
 	local locale = files.about(c.WIN_LANGUAGE) or "C"
-	local all_fonts = fonts({ hb = hb, files = { open = open_font }, locale = locale, system = fonts_of_system })
+	local all_fonts = fonts({ harfbuzz = hb, files = { open = open_font }, locale = locale, system_fonts = fonts_of_system })
 
 	local network, listen = networks({ c = c, memory = memory, turns = turns, now_ms = now_ms, now_unix_seconds = unix_time, certificates = function() return files.about(c.WIN_CERTIFICATES) end, random_bytes = random, decoder = unpacker.create_decoder, tls = opts.tls, log = log })
 	local socket = { schedule = turns.wake, wait = turns.wait } --: is(socket, event_loops.WaitableEventLoop)
@@ -174,7 +174,7 @@ return function(opts)
 		end
 	end
 	local start_locked = locked({ start_process = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random_bytes = random, notes = notes, now_ms = now_ms, log = log }), schedule = turns.wake, now_ms = now_ms, log = log })
-	local picture = pictures.create_image_reader({ files = disk, memory = memory, root = opts.root, event_loop = socket, start_process = start_locked, now_ms = now_ms, vector_image_renderer = drawings({ fonts = { family_face = all_fonts.family_face, preferred_face = all_fonts.preferred_face, list = function(faces, more) return all_fonts.list(faces, more) end }, schedule = turns.wake, now_ms = now_ms }), embedded_image_extractor = flattened_reading.create_flattened_image_reader({ now_ms = now_ms, schedule = turns.wake, now_unix_seconds = unix_time, memory = memory }) })
+	local picture = pictures.create_image_reader({ files = disk, memory = memory, root = opts.root, event_loop = socket, start_process = start_locked, now_ms = now_ms, vector_image_renderer = drawings({ fonts = { family_face = all_fonts.load_family_face, preferred_face = all_fonts.load_preferred_face, list = function(faces, more) return all_fonts.create_font_list(faces, more) end }, schedule = turns.wake, now_ms = now_ms }), embedded_image_extractor = flattened_reading.create_flattened_image_reader({ now_ms = now_ms, schedule = turns.wake, now_unix_seconds = unix_time, memory = memory }) })
 	local sqlite = opts.sqlite
 	local open_store = sqlite and keepers({ start = start, memory = memory, library = sqlite, schedule = turns.wake, files = disk, random_bytes = random, now_unix_seconds = unix_time, now_ms = now_ms, log = log })
 		or function() return nil, "this app was started without SQLite" end
@@ -263,7 +263,7 @@ return function(opts)
 			return tree_colors({ files = disk, memory = memory, root = opts.root, start = start_locked, schedule = turns.wake, now_ms = now_ms, languages = list, log = log, unpack_grammars = unpack_languages })
 		end,
 		pdf_support = require("pdf.open_pdf")({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms, platform = "windows-x86_64", folder = (own_path("data")) and (own_path("data") or "") .. "/libraries" }),
-		font_reader = require("font.font_reader").new({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms }),
+		font_reader = require("font.font_reader").create_font_reader({ start_sandboxed_process = start_locked, files = disk, memory = memory, program_folder_path = opts.root, schedule = turns.wake, now_ms = now_ms }),
 		open_image_source = picture.open_image,
 		read_image = picture.read_image,
 		play_video = players({ memory = memory, sound_output = output, schedule = turns.wake, now_ms = now_ms }),

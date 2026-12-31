@@ -17,7 +17,7 @@ local texts = require("svg.text_layout")
 
 local M = {}
 
---: local Affine = harfbuzz.Affine
+--: local Affine = harfbuzz.AffineTransform
 --: local Box = texts.Box
 --: local Clip = scenes.Clip
 --: local Gradient = scenes.Gradient

@@ -9,8 +9,8 @@ local paints = require("draw.paint")
 local rshift = bit.rshift
 local floor, ceil, min, max, sqrt, abs, huge = math.floor, math.ceil, math.min, math.max, math.sqrt, math.abs, math.huge
 
---: local Affine = harfbuzz.Affine
---: local Contour = harfbuzz.Contour
+--: local Affine = harfbuzz.AffineTransform
+--: local Contour = harfbuzz.GlyphContour
 --: local Painter = painters.Painter
 
 -- A box, or an outline with `path`. Shapes are immutable. Their coordinates are those of the display list.

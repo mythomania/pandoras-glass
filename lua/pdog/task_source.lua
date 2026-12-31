@@ -28,7 +28,7 @@ local function new(o)
 				return nil
 			end
 			local folded = {} --: is(folded, List(String))
-			for word in words:gmatch("%S+") do folded[#folded + 1] = texts.fold(word) end
+			for word in words:gmatch("%S+") do folded[#folded + 1] = texts.lowercase_ascii(word) end
 			local notes_read, count, reading, is_over, is_stopped, is_told, stops = 0, 0, 0, false, false, false, {}
 			--: is(stops, List(results.Operation))
 			local function maybe_end()

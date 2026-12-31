@@ -32,7 +32,7 @@ local MOST_TEXT = 4000
 --: Colors = { text_color = Number, opaque_background_color = Number, accent_color = Number, text_halo = Optional(display.Halo) }
 --: Options = { style = Function({ Number }, { layouts.TextStyle }), colors = Colors }
 --: Curve = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, from_x = Number, from_y = Number, to_x = Number, to_y = Number, bend = Number, color = Number, link = graphs.Link }
---: extends(Curve, boxes.BoundingBox); extends(layouts.Layout, display.RecordableTextLayout)
+--: extends(Curve, boxes.BoundingBox); extends(layouts.TextLayout, display.RecordableTextLayout)
 -- By detail: 1: boxes, 2: with ports, 3: with texts.
 --: Drawn = Map(Number, display.DisplayList)
 --: Heights = { inputs = List(Number), outputs = List(Number) }
@@ -77,16 +77,16 @@ end
 -- On one line, shortened with an ellipsis if it's wider than this.
 local function laid(text, style, most)
 	--: is(text, String); is(style, layouts.TextStyle); is(most, Number)
-	--: returns(Optional(layouts.Layout))
+	--: returns(Optional(layouts.TextLayout))
 	if most < 4 then return nil end
 	text = clean(text, false)
-	local layout = layouts.new(text, style)
+	local layout = layouts.create_layout(text, style)
 	if layout.width <= most then return layout end
-	local at = layout:hit_test(max(0, most - style.size), 0)
-	local short = layouts.new(text:sub(1, at) .. "…", style)
+	local at = layout:find_caret_position(max(0, most - style.size), 0)
+	local short = layouts.create_layout(text:sub(1, at) .. "…", style)
 	while short.width > most and at > 0 do
-		at = layout:move_logical(at, -1)
-		short = layouts.new(text:sub(1, at) .. "…", style)
+		at = layout:find_next_grapheme_offset(at, -1)
+		short = layouts.create_layout(text:sub(1, at) .. "…", style)
 	end
 	return short
 end
@@ -206,7 +206,7 @@ local function node_list(self, node, detail)
 		local style, room = self.o.style(SIZE), w - 32
 		if row.is_wrapped then
 			if room < 8 then continue end
-			local text = layouts.new(clean(value.text, true), style)
+			local text = layouts.create_layout(clean(value.text, true), style)
 			text:set_width(room, room)
 			for _, line in ipairs(text.lines) do
 				if line.top + LINE > row.h then break end

@@ -6,7 +6,7 @@ local text_layout = require("text.layout")
 local M = {}
 
 -- The user's choice for a kind of text. fonts: nil for the default. size_factor: scales the text.
---: FontChoice = { fonts = Optional(text_layout.Fonts), size_factor = Number }
+--: ScaledFonts = { fonts = Optional(text_layout.LayoutFonts), size_factor = Number }
 
 -- text_scale: the text scale of the user.
 -- get_fonts_with_weight(weight): returns the default fonts in a weight from 100 to 900 other than 400. Without this function, style sheets
@@ -14,17 +14,17 @@ local M = {}
 -- find_fonts_of_family(family): returns the fonts for "fixed" (monospace) or for a family name, or nil.
 -- get_font_choice(family): called each time, because the choice can change. family: "fixed", or nil for other text.
 function M.new(default_fonts, text_scale, is_right_to_left, get_fonts_with_weight, find_fonts_of_family, get_font_choice)
-	--: is(get_font_choice, Optional(Function({ Optional(String) }, { Optional(FontChoice) })))
-	--: is(default_fonts, text_layout.Fonts)
+	--: is(get_font_choice, Optional(Function({ Optional(String) }, { Optional(ScaledFonts) })))
+	--: is(default_fonts, text_layout.LayoutFonts)
 	--: is(text_scale, Number)
 	--: is(is_right_to_left, Boolean)
-	--: is(get_fonts_with_weight, Optional(Function({ Number }, { text_layout.Fonts })))
-	--: is(find_fonts_of_family, Optional(Function({ String }, { Optional(text_layout.Fonts) })))
+	--: is(get_fonts_with_weight, Optional(Function({ Number }, { text_layout.LayoutFonts })))
+	--: is(find_fonts_of_family, Optional(Function({ String }, { Optional(text_layout.LayoutFonts) })))
 	--: returns(elements.UserPreferences)
 	-- A text is laid out again if it gets a different style object, so return the same one for the same style.
-	local styles = {} --: is(styles, Map(text_layout.Fonts, Map(Number, text_layout.TextStyle)))
+	local styles = {} --: is(styles, Map(text_layout.LayoutFonts, Map(Number, text_layout.TextStyle)))
 	local function get_style(fonts, size)
-		--: is(fonts, text_layout.Fonts); is(size, Number)
+		--: is(fonts, text_layout.LayoutFonts); is(size, Number)
 		--: returns(text_layout.TextStyle)
 		local styles_by_size = styles[fonts] or {} --: is(styles_by_size, Map(Number, text_layout.TextStyle))
 		local style = styles_by_size[size] or { fonts = fonts, size = size * text_scale } --: is(style, text_layout.TextStyle)

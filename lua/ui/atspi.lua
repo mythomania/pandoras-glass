@@ -12,7 +12,7 @@ local editor = require("text.editor")
 local controls = require("ui.control")
 local text_fields = require("ui.text_field")
 local accessibility_trees = require("ui.accessibility_tree")
-local text_segmentation = require("unicode.segment")
+local text_segmentation = require("unicode.segmentation")
 local element_trees = require("ui.element_tree")
 local text_field_renderer = require("ui.text_field_renderer")
 local piece_tree = require("text.piece_tree")
@@ -177,7 +177,7 @@ end
 -- Text ----------------------------------------------------------------------------------------
 
 -- The displayed text of a field. AT-SPI counts in code points.
---: FieldText = { edited_text = text_edit.Text, text_editor = editor.Editor, field = text_fields.Field, content = piece_tree.PieceTree, code_point_count = Number }
+--: FieldText = { edited_text = text_edit.Text, text_editor = editor.TextEditor, field = text_fields.Field, content = piece_tree.PieceTree, code_point_count = Number }
 
 local function get_field_text(object)
 	--: is(object, ServedObject)
@@ -186,7 +186,7 @@ local function get_field_text(object)
 	if not field then return nil end
 	local text_editor = text_field_renderer.get_editor(field)
 	local content = text_editor.edited_text.content
-	return { edited_text = text_editor.edited_text, text_editor = text_editor, field = field, content = content, code_point_count = piece_tree.points_before(content, content.bytes) }
+	return { edited_text = text_editor.edited_text, text_editor = text_editor, field = field, content = content, code_point_count = piece_tree.count_code_points_before(content, content.byte_count) }
 end
 
 local PASSWORD_CHARACTER = "•"
@@ -196,13 +196,13 @@ local function code_point_from_byte(field_text, byte_offset)
 	--: is(field_text, FieldText)
 	--: is(byte_offset, Number)
 	--: returns(Number)
-	return piece_tree.points_before(field_text.content, byte_offset)
+	return piece_tree.count_code_points_before(field_text.content, byte_offset)
 end
 
 local function byte_from_code_point(field_text, code_point_index)
 	--: is(field_text, FieldText); is(code_point_index, Number)
 	--: returns(Number)
-	return piece_tree.point_start(field_text.content, code_point_index)
+	return piece_tree.get_code_point_start(field_text.content, code_point_index)
 end
 
 local function get_text_between(field_text, start_index, end_index)
@@ -229,11 +229,11 @@ local function find_word_range(field_text, code_point_index, min_index, max_inde
 	--: is(max_index, Number)
 	--: returns(Number, Number)
 	min_index, max_index = max(min_index, code_point_index - MAX_WORD_SEARCH_CODE_POINTS), min(max_index, code_point_index + MAX_WORD_SEARCH_CODE_POINTS)
-	local points = utf8.decode(piece_tree.get_text_range(field_text.content, byte_from_code_point(field_text, min_index), byte_from_code_point(field_text, max_index)))
-	local breaks = text_segmentation.word_breaks(points)
+	local points = utf8.decode_lossy(piece_tree.get_text_range(field_text.content, byte_from_code_point(field_text, min_index), byte_from_code_point(field_text, max_index)))
+	local breaks = text_segmentation.find_word_boundaries(points)
 	local word_start, next_word_start, is_at_word_break = min_index, max_index, true
 	for i, point in ipairs(points) do
-		if is_at_word_break and text_segmentation.wordlike(point) then
+		if is_at_word_break and text_segmentation.is_letter_or_number(point) then
 			if min_index + i - 1 > code_point_index then
 				next_word_start = min_index + i - 1
 				break
@@ -263,7 +263,7 @@ local function find_paragraph_range(field_text, byte_offset)
 		search_end = start
 	end
 	local line_break_offset = piece_tree.search(content, "\n", byte_offset)
-	return paragraph_start, line_break_offset and line_break_offset + 1 or content.bytes
+	return paragraph_start, line_break_offset and line_break_offset + 1 or content.byte_count
 end
 
 -- unit: "char", "word", "line" or "paragraph". Returns a range of code points.
@@ -277,9 +277,9 @@ local function find_text_unit_range(field_text, code_point_index, unit)
 	if unit == "char" then return code_point_index, min(count, code_point_index + 1) end
 	if field_text.edited_text.password then return 0, count end
 	if unit == "line" then
-		local text_layout, byte_offset = field_text.text_editor.tl, byte_from_code_point(field_text, code_point_index)
-		local line, next_line = text_layout:line_of(byte_offset, "down"), text_layout:line_from(byte_offset, "down", 1)
-		return code_point_from_byte(field_text, line.start), next_line and code_point_from_byte(field_text, next_line.start) or count
+		local text_layout, byte_offset = field_text.text_editor.displayed_text, byte_from_code_point(field_text, code_point_index)
+		local line, next_line = text_layout:get_line_at(byte_offset, "down"), text_layout:get_line_relative_to(byte_offset, "down", 1)
+		return code_point_from_byte(field_text, line.start_byte), next_line and code_point_from_byte(field_text, next_line.start_byte) or count
 	end
 	local start_byte, end_byte = find_paragraph_range(field_text, byte_from_code_point(field_text, code_point_index))
 	local start_index, end_index = code_point_from_byte(field_text, start_byte), code_point_from_byte(field_text, end_byte)
@@ -530,8 +530,8 @@ local function compute_text_range_box(served_object, field_text, start_index, en
 	--: returns(List(Number))
 	local node = served_object.window.element_tree.tree_state.nodes_by_path[served_object.id]
 	if not node or not served_object.accessible_object.box then return { 0, 0, 0, 0 } end
-	local x0, y0, _, h0 = field_text.text_editor.tl:caret_rect(byte_from_code_point(field_text, start_index), "down")
-	local x1, y1, _, h1 = field_text.text_editor.tl:caret_rect(byte_from_code_point(field_text, end_index), "up")
+	local x0, y0, _, h0 = field_text.text_editor.displayed_text:get_caret_rectangle(byte_from_code_point(field_text, start_index), "down")
+	local x1, y1, _, h1 = field_text.text_editor.displayed_text:get_caret_rectangle(byte_from_code_point(field_text, end_index), "up")
 	if y1 ~= y0 then x0, x1 = 0, node.width end
 	return { node.drawn_x - element_trees.get_hidden_start_width(node) + min(x0, x1), node.drawn_y + y0, math.abs(x1 - x0), y1 + h1 - y0 }
 end
@@ -558,7 +558,7 @@ local TEXT_METHODS = {
 	end,
 	GetCharacterAtOffset = function(_, field_text, args)
 		local code_point_index = get_number_argument(args, 1)
-		return create_number_reply("i", { field_text.edited_text.password and 0x2022 or code_point_index >= 0 and utf8.decode(get_text_between(field_text, code_point_index, code_point_index + 1))[1] or 0 })
+		return create_number_reply("i", { field_text.edited_text.password and 0x2022 or code_point_index >= 0 and utf8.decode_lossy(get_text_between(field_text, code_point_index, code_point_index + 1))[1] or 0 })
 	end,
 	SetCaretOffset = function(_, field_text, args) return create_boolean_reply(select_code_points(field_text, get_number_argument(args, 1), get_number_argument(args, 1))) end,
 	GetNSelections = function(_, field_text) return create_number_reply("i", { field_text.edited_text.anchor ~= field_text.edited_text.caret and 1 or 0 }) end,
@@ -581,7 +581,7 @@ local TEXT_METHODS = {
 	GetOffsetAtPoint = function(served_object, field_text, args)
 		local node = served_object.window.element_tree.tree_state.nodes_by_path[served_object.id]
 		if not node then return create_number_reply("i", { -1 }) end
-		return create_number_reply("i", { code_point_from_byte(field_text, (field_text.text_editor:position_at(get_number_argument(args, 1) - node.drawn_x + element_trees.get_hidden_start_width(node), get_number_argument(args, 2) - node.drawn_y))) })
+		return create_number_reply("i", { code_point_from_byte(field_text, (field_text.text_editor:get_position_at(get_number_argument(args, 1) - node.drawn_x + element_trees.get_hidden_start_width(node), get_number_argument(args, 2) - node.drawn_y))) })
 	end,
 	ScrollSubstringTo = function(served_object) return create_boolean_reply(served_object.window.accessibility_tree:scroll_into_view(served_object.id)) end,
 }
@@ -609,7 +609,7 @@ local EDITABLE_TEXT_METHODS = {
 	DeleteText = function(_, field_text, args)
 		if not field_text.edited_text.can_change then return create_boolean_reply(false) end
 		select_code_points(field_text, get_number_argument(args, 1), get_number_argument(args, 2))
-		if field_text.edited_text.anchor ~= field_text.edited_text.caret then field_text.text_editor:delete(-1, "char") end
+		if field_text.edited_text.anchor ~= field_text.edited_text.caret then field_text.text_editor:delete_text(-1, "char") end
 		return finish_edit(field_text)
 	end,
 }
@@ -1148,13 +1148,13 @@ local function report_text_changes(self, window, id)
 	window.reported_text = reported_text
 	if not previous_text or previous_text.id ~= id then return end
 	local change_start, old_change_end, new_change_end = piece_tree.get_changed_range(previous_text.content, reported_text.content)
-	local start = piece_tree.points_before(reported_text.content, change_start)
+	local start = piece_tree.count_code_points_before(reported_text.content, change_start)
 	local function report_change(detail, content, change_end)
 		--: is(detail, String); is(content, piece_tree.PieceTree); is(change_end, Number)
 		--: returns()
-		local count = piece_tree.points_before(content, change_end) - start
+		local count = piece_tree.count_code_points_before(content, change_end) - start
 		if count <= 0 then return end
-		local text_ = field_text.edited_text.password and PASSWORD_CHARACTER:rep(count) or piece_tree.get_text_range(content, change_start, min(change_end, piece_tree.point_start(content, start + MAX_REPORTED_CODE_POINTS)))
+		local text_ = field_text.edited_text.password and PASSWORD_CHARACTER:rep(count) or piece_tree.get_text_range(content, change_start, min(change_end, piece_tree.get_code_point_start(content, start + MAX_REPORTED_CODE_POINTS)))
 		send_event(self, window, id, "Object", "TextChanged", detail, start, count, dbus_value.variant("s", dbus_value.text(text_)))
 	end
 	report_change("delete", previous_text.content, old_change_end)

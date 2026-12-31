@@ -32,7 +32,7 @@ function M.new(o)
 		--: returns()
 		draft = new
 		local text = new and new.text or ""
-		if o.field:get_text() ~= text then o.field.edited_text:start_over(text) end
+		if o.field:get_text() ~= text then o.field.edited_text:reset_text(text) end
 	end
 	local function read_real(told)
 		--: is(told, results.ResultCallback(String))

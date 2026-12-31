@@ -405,7 +405,7 @@ local count = 0
 local function end_of(path)
 	--: is(path, String)
 	--: returns(String)
-	local last = texts.last_characters(path, PATH)
+	local last = texts.last_code_points(path, PATH)
 	return last == path and path or "…" .. last
 end
 
@@ -692,7 +692,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local field = beside_kept:get_text_field("typed", { text = begins, now_ms = program.now_ms, is_password = param.value_type == "password" or nil })
 		-- What comes after the last dot says what it is, and is rarely what somebody wants to change. "photos.tar.gz" is a "photos.tar" that was packed once more.
 		local stem = begins:match("^(.+)%.tar%.[^.]+$") or begins:match("^(.+)%.[^.]+$") or begins
-		field:select(0, texts.size(stem))
+		field:select(0, texts.utf8_byte_count(stem))
 		if not is_offering then field:request_focus() end
 		local label = param.label or person and (person.asks or person.label) or ""
 		local own_things, now_open, at = view and view.things, opened, nil --: is(at, Optional(pressing.Box))
@@ -721,7 +721,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			--: is(read, Function({}, { String }))
 			typing(read())
 		end or nil })
-		field:select(0, texts.size(text))
+		field:select(0, texts.utf8_byte_count(text))
 		field:request_focus()
 		local new = { at = at, is_wide = false, label = label, field = field, got = function(value) if type(value) == "string" then got(value) elseif typing then typing(nil) end end } --: is(new, Typed)
 		typed = new
@@ -744,7 +744,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		--: returns()
 		beside_kept:discard_state("typed")
 		local field = beside_kept:get_text_field("typed", { text = text, now_ms = program.now_ms })
-		field:select(0, texts.size(text))
+		field:select(0, texts.utf8_byte_count(text))
 		field:request_focus()
 		local new = { at = nil, is_wide = true, label = label, field = field, got = function() end } --: is(new, Typed)
 		typed = new
@@ -1033,7 +1033,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			local before = seen_now().background
 			ask_line(people.behind_picture and people.behind_picture.asks or "", before and before.file or "", function(text)
 				local file = text:match("^%s*(.-)%s*$") or ""
-				if not texts.starts(file, "/") and not texts.starts(file, "~/") then return say("Enter a path that starts with / or ~/") end
+				if not texts.starts_with(file, "/") and not texts.starts_with(file, "~/") then return say("Enter a path that starts with / or ~/") end
 				local step, why = changes.change(key, function(layer) return { layer.transparent_picture_background.create_change("picture"), layer.background_picture.path.create_change(file) } end)
 				did(step and look_change("“" .. plain_label("behind_picture") .. "”", step) or nil, why)
 			end)
@@ -1452,7 +1452,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				local format, name = given.format, given.name
 				local ending = type(format) == "string" and endings[format] or nil
 				if type(format) == "string" and type(name) == "string" and ending and name ~= "" then
-					if name:find("/", 1, true) then say("A name can't contain “/”.") else pack(what, beside_at, (texts.fold(name) .. "/"):find(texts.fold(ending) .. "/", 1, true) and name or name .. ending, format, own, did) end
+					if name:find("/", 1, true) then say("A name can't contain “/”.") else pack(what, beside_at, (texts.lowercase_ascii(name) .. "/"):find(texts.lowercase_ascii(ending) .. "/", 1, true) and name or name .. ending, format, own, did) end
 				end
 				context.finish()
 			end }
@@ -1950,11 +1950,11 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			local stem = whole:match("^(.+)%.[^.]+$") or whole
 			if text then
 				field:update_text(text .. (whole:match("^.+(%.[^.]+)$") or ""))
-				field:select(texts.size(text), texts.size(text))
+				field:select(texts.utf8_byte_count(text), texts.utf8_byte_count(text))
 			-- As in a field in which this is selected.
 			elseif press == "left" or press == "home" then field:select(0, 0)
-			elseif press == "right" then field:select(texts.size(stem), texts.size(stem))
-			elseif press == "end" then field:select(texts.size(whole), texts.size(whole)) end
+			elseif press == "right" then field:select(texts.utf8_byte_count(stem), texts.utf8_byte_count(stem))
+			elseif press == "end" then field:select(texts.utf8_byte_count(whole), texts.utf8_byte_count(whole)) end
 			field:request_focus()
 			noted:record_change("typed")
 			return true
@@ -2171,7 +2171,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				beside_kept:discard_state("place")
 				local new = beside_kept:get_text_field("place", { text = placing.name, now_ms = program.now_ms })
 				-- What comes after the last dot says what it is, and is rarely what somebody wants to change.
-				new:select(0, texts.size(placing.name:match("^(.+)%.[^.]+$") or placing.name))
+				new:select(0, texts.utf8_byte_count(placing.name:match("^(.+)%.[^.]+$") or placing.name))
 				new:request_focus()
 				field, place_field, place_of = new, new, placing
 			end

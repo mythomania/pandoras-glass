@@ -85,7 +85,7 @@ local function input_from_typed_character(key_event)
 	--: is(key_event, controls.Key)
 	--: returns(Optional(String))
 	local text = key_event.text
-	if not text or text == "" or text == key_event.key_name or text_operations.first_characters(text, 1) ~= text or text:find("^[%a%c ]$") then return nil end
+	if not text or text == "" or text == key_event.key_name or text_operations.first_code_points(text, 1) ~= text or text:find("^[%a%c ]$") then return nil end
 	return (key_event.is_ctrl_pressed and "ctrl+" or "") .. (key_event.is_alt_pressed and "alt+" or "") .. (key_event.is_super_pressed and "super+" or "") .. text
 end
 
@@ -118,7 +118,7 @@ local function get_text_key_use(key)
 	--: returns(Boolean, Boolean)
 	if key:find("ctrl+", 1, true) or key:find("alt+", 1, true) or key:find("super+", 1, true) then return false, false end
 	local unshifted_key = key:match("^shift%+(.+)$") or key
-	local is_typing_key = unshifted_key == "space" or text_operations.first_characters(unshifted_key, 1) == unshifted_key
+	local is_typing_key = unshifted_key == "space" or text_operations.first_code_points(unshifted_key, 1) == unshifted_key
 	return is_typing_key, is_typing_key or EDITING_KEYS[unshifted_key] == true
 end
 
@@ -267,9 +267,9 @@ function M.get_key_label(key)
 	local parts = {} --: is(parts, List(String))
 	-- The key itself can be "+".
 	local modifiers, main_key = key:match("^(.*%+)(.+)$")
-	for modifier in (modifiers or ""):gmatch("[^+]+") do parts[#parts + 1] = KEY_LABELS[modifier] or text_operations.capital(modifier) end
+	for modifier in (modifiers or ""):gmatch("[^+]+") do parts[#parts + 1] = KEY_LABELS[modifier] or text_operations.uppercase_ascii(modifier) end
 	main_key = main_key or key
-	parts[#parts + 1] = KEY_LABELS[main_key] or text_operations.capital(main_key)
+	parts[#parts + 1] = KEY_LABELS[main_key] or text_operations.uppercase_ascii(main_key)
 	return table.concat(parts, "+")
 end
 

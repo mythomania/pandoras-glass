@@ -294,7 +294,7 @@ return function(conn, shm, new, shared_memory, glyphs, card, dmabuf, translucent
 	--: is(conn, Connection)
 	--: is(on_release, Function({}, {}))
 	--: is(new, memory.Memory)
-	--: is(glyphs, images.M)
+	--: is(glyphs, images.GlyphImages)
 	--: is(translucent, Boolean)
 	--: is(shared_memory, Function({ Number }, { Optional(SharedMemory), Optional(String) }))
 	local pool = setmetatable({ conn = conn, shm = shm, new = new, shared_memory = shared_memory, glyphs = glyphs, card = card, dmabuf = dmabuf, translucent = translucent, on_release = on_release,

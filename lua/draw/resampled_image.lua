@@ -19,7 +19,7 @@ local PHASES = resampling.PHASES
 -- number of bits in INTEGER_WEIGHT_SUM.
 local ROUNDING_HALVES, WEIGHT_BITS, CHANNEL_PAIR_MASK, INTEGER_WEIGHT_SUM = 0x400040, 7, 0xff00ff, resampling.INTEGER_WEIGHT_SUM
 
---: local Affine = harfbuzz.Affine
+--: local Affine = harfbuzz.AffineTransform
 --: local Pixels = memories.UInt32s
 --: local Scaling = resampling.Scaling
 --: local Taps = resampling.Taps

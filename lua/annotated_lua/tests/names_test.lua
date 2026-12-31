@@ -88,7 +88,7 @@ for _, case in ipairs({
 	{ "--: local type\nlocal a = type --: a = type", "type>type a>22 type>11" },
 	{ "--: is(List)", "is>is List>List" },
 	{ "--: --: is(type)", "is>is type>type" },
-	{ "local is\n--: is()", "is>7" },
+	{ "local is\n--: is()", "is>is" },
 	{ "local function f(a) --: is(a)\nend", "is>is a>18" },
 	{ "do --: local a\n--: a = 1\nend local a --: a = 2", "a>14 a>36" },
 	{ "local a repeat --: local a\nuntil a\n--: a = 1", "a>7 a>7" },

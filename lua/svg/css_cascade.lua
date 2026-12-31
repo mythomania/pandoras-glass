@@ -17,7 +17,7 @@ local values = require("pages.css_values")
 
 local M = {}
 
---: local Affine = harfbuzz.Affine
+--: local Affine = harfbuzz.AffineTransform
 --: local Element = tree.Element
 --: Style = Map(String, String)
 --: Said = { name = String, value = String, is_important = Boolean }

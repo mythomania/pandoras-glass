@@ -99,7 +99,7 @@ local M = {}
 --: TextElement = {
 --:   discriminator = "text", display_options = Optional(TextFieldDisplayOptions), key = Optional(String), control = Optional(controls.ControlProperties),
 --:   text = String, highlighted_ranges = Optional(List(syntax_highlighter.HighlightedRange)), style = text_layouts.TextStyle, color = Number,
---:   editor = Optional(text_editors.Editor), editor_revision = Optional(Number), highlight_colors = Optional(Map(String, Number)), highlight_revision = Optional(Number),
+--:   editor = Optional(text_editors.TextEditor), editor_revision = Optional(Number), highlight_colors = Optional(Map(String, Number)), highlight_revision = Optional(Number),
 --:   line_number_color = Optional(Number), selection_color = Optional(Number), selection_outline_color = Optional(Number), caret_color = Optional(Number),
 --:   horizontal_scroll_bar = Optional(scroll_bars.ScrollBarState), should_fill_width = Optional(Boolean), is_single_line = Optional(Boolean), text_halo = Optional(display_lists.Halo),
 --: }

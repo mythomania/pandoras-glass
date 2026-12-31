@@ -19,8 +19,8 @@ function M.key_from_event(e)
 	--: returns(controls.Key)
 	-- AltGr is told as Ctrl and Alt together, but only types.
 	local types, text = e.getModifierState("AltGraph"), nil --: is(text, Optional(String))
-	if texts.size(e.key) == 1 then text = e.key end
-	return { item_delta = nil, compute_item_delta_from = nil, key_name = NAMES[e.key] or texts.fold(e.key), text = text, is_shift_pressed = e.shiftKey, is_ctrl_pressed = e.ctrlKey and not types, is_alt_pressed = e.altKey and not types, is_super_pressed = e.metaKey, is_repeat = e["repeat"], time_ms = e.timeStamp }
+	if texts.utf8_byte_count(e.key) == 1 then text = e.key end
+	return { item_delta = nil, compute_item_delta_from = nil, key_name = NAMES[e.key] or texts.lowercase_ascii(e.key), text = text, is_shift_pressed = e.shiftKey, is_ctrl_pressed = e.ctrlKey and not types, is_alt_pressed = e.altKey and not types, is_super_pressed = e.metaKey, is_repeat = e["repeat"], time_ms = e.timeStamp }
 end
 
 function M.is_typing(key, has_lines, can_change)

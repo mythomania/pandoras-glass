@@ -14,16 +14,16 @@ local SAMPLES = {
 } --: is(SAMPLES, List(Sample))
 
 return function()
-	local known, found = nil, {} --: is(known, Optional(layouts.Fonts)); is(found, List(pdfs.Font))
+	local known, found = nil, {} --: is(known, Optional(layouts.LayoutFonts)); is(found, List(pdfs.Font))
 	local function of(list)
-		--: is(list, layouts.Fonts)
+		--: is(list, layouts.LayoutFonts)
 		--: returns(List(pdfs.Font))
 		if known == list then return found end
 		local out = {} --: is(out, List(pdfs.Font))
 		for _, one in ipairs(SAMPLES) do
 			local stretch = list:itemize({ one.letter }, { one.written }, { true }, one.language)[1]
 			local face = stretch and stretch.face
-			if face and face.font:glyph(one.letter) then out[#out + 1] = { script = one.script, file = face.file, face = face.index } end
+			if face and face.harfbuzz_font:find_glyph(one.letter) then out[#out + 1] = { script = one.script, file = face.file, face = face.index } end
 		end
 		known, found = list, out
 		return out

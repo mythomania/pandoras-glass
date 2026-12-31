@@ -1,59 +1,68 @@
--- UTF-8 byte strings as code points. Malformed bytes decode as U+FFFD,
--- one per byte as HarfBuzz decodes them, so every byte belongs to exactly
--- one code point.
---
---   decode(s) -> cps, offsets: the code points, and the byte offset (from
---     0) each starts at; offsets[#cps + 1] = #s
---   char(cp) -> the UTF-8 bytes of cp
+-- Converts between UTF-8 and code points.
 local M = {}
+
+-- A range in a list of code points. Both indices are inclusive.
+--: CodePointRange = { first_code_point_index = Number, last_code_point_index = Number }
 
 local byte, char, floor = string.byte, string.char, math.floor
 
-function M.char(cp)
-	if cp < 0x80 then return char(cp) end
-	if cp < 0x800 then return char(0xC0 + floor(cp / 0x40), 0x80 + cp % 0x40) end
-	if cp < 0x10000 then
-		return char(0xE0 + floor(cp / 0x1000), 0x80 + floor(cp / 0x40) % 0x40, 0x80 + cp % 0x40)
+local REPLACEMENT_CHARACTER = 0xFFFD
+
+-- Returns the UTF-8 bytes of a code point.
+function M.encode_code_point(code_point)
+	--: is(code_point, Number)
+	--: returns(String)
+	if code_point < 0x80 then return char(code_point) end
+	if code_point < 0x800 then return char(0xC0 + floor(code_point / 0x40), 0x80 + code_point % 0x40) end
+	if code_point < 0x10000 then
+		return char(0xE0 + floor(code_point / 0x1000), 0x80 + floor(code_point / 0x40) % 0x40, 0x80 + code_point % 0x40)
 	end
-	return char(0xF0 + floor(cp / 0x40000), 0x80 + floor(cp / 0x1000) % 0x40, 0x80 + floor(cp / 0x40) % 0x40,
-		0x80 + cp % 0x40)
+	return char(0xF0 + floor(code_point / 0x40000), 0x80 + floor(code_point / 0x1000) % 0x40, 0x80 + floor(code_point / 0x40) % 0x40,
+		0x80 + code_point % 0x40)
 end
 
--- The code point that starts at byte i of s, which is b, and the byte after it.
-local function at(s, i, b)
-	if b < 0x80 then return b, i + 1 end
-	local need, cp, min
-	if b >= 0xF0 and b < 0xF5 then
-		need, cp, min = 3, b - 0xF0, 0x10000
-	elseif b >= 0xE0 then
-		need, cp, min = 2, b - 0xE0, 0x800
-	elseif b >= 0xC2 and b < 0xE0 then
-		need, cp, min = 1, b - 0xC0, 0x80
+-- Returns the code point whose first byte is at a position, and the position after it.
+local function decode_at(text, position, first_byte)
+	--: is(text, String); is(position, Number); is(first_byte, Number)
+	--: returns(Number, Number)
+	if first_byte < 0x80 then return first_byte, position + 1 end
+	local continuation_count, code_point, min_code_point
+	if first_byte >= 0xF0 and first_byte < 0xF5 then
+		continuation_count, code_point, min_code_point = 3, first_byte - 0xF0, 0x10000
+	elseif first_byte >= 0xE0 and first_byte < 0xF0 then
+		continuation_count, code_point, min_code_point = 2, first_byte - 0xE0, 0x800
+	elseif first_byte >= 0xC2 and first_byte < 0xE0 then
+		continuation_count, code_point, min_code_point = 1, first_byte - 0xC0, 0x80
 	else
-		return 0xFFFD, i + 1
+		return REPLACEMENT_CHARACTER, position + 1
 	end
-	if b >= 0xF5 then return 0xFFFD, i + 1 end
-	for k = 1, need do
-		local c = byte(s, i + k)
-		if not c or c < 0x80 or c >= 0xC0 then return 0xFFFD, i + 1 end
-		cp = cp * 64 + (c - 0x80)
+	for index = 1, continuation_count do
+		local continuation_byte = byte(text, position + index)
+		if not continuation_byte or continuation_byte < 0x80 or continuation_byte >= 0xC0 then return REPLACEMENT_CHARACTER, position + 1 end
+		code_point = code_point * 64 + (continuation_byte - 0x80)
 	end
-	if cp < min or cp > 0x10FFFF or (cp >= 0xD800 and cp < 0xE000) then return 0xFFFD, i + 1 end
-	return cp, i + need + 1
+	if code_point < min_code_point or code_point > 0x10FFFF or (code_point >= 0xD800 and code_point < 0xE000) then
+		return REPLACEMENT_CHARACTER, position + 1
+	end
+	return code_point, position + continuation_count + 1
 end
 
-function M.decode(s)
-	local cps, starts = {}, {}
-	local i, k = 1, 0
-	local b = byte(s, 1)
-	while b do
-		k = k + 1
-		starts[k] = i - 1
-		cps[k], i = at(s, i, b)
-		b = byte(s, i)
+-- Returns the code points of a text, and the 0-based byte offset of each. The list of offsets has one more item, the length of the text.
+-- Each invalid byte becomes one U+FFFD, as in HarfBuzz, so every byte is part of exactly one code point.
+function M.decode_lossy(text)
+	--: is(text, String)
+	--: returns(List(Number), List(Number))
+	local code_points, byte_offsets = {}, {}
+	local position, count = 1, 0
+	local first_byte = byte(text, 1)
+	while first_byte do
+		count = count + 1
+		byte_offsets[count] = position - 1
+		code_points[count], position = decode_at(text, position, first_byte)
+		first_byte = byte(text, position)
 	end
-	starts[k + 1] = #s
-	return cps, starts
+	byte_offsets[count + 1] = #text
+	return code_points, byte_offsets
 end
 
 return M

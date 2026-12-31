@@ -184,7 +184,7 @@ local function draw_symbol(display_list, symbol, width, height, color, halo_colo
 	--: returns()
 	if #symbol.points == 0 then return display_list:round_rect(width / 4, height / 4, width / 2, height / 2, min(width, height) / 4, color, 0, 0) end
 	local contour = {}
-	--: is(contour, harfbuzz.Contour)
+	--: is(contour, harfbuzz.GlyphContour)
 	local outline_points = {} --: is(outline_points, List(Number))
 	for i, point in ipairs(symbol.points) do
 		contour[i] = { point[1] * width, point[2] * height, 1 }
@@ -1106,7 +1106,7 @@ function M.new(options)
 		local searchable_sections, focused_path = list_searchable_sections(options.get_page()), options.ui_state:get_interaction_state().focused_path
 		local searchable_section = searchable_sections[1]
 		for _, section in ipairs(searchable_sections) do
-			for path, name in pairs(document_names_by_path) do if name == section.document_name and focused_path and text_operations.starts(focused_path, path .. "/") then searchable_section = section end end
+			for path, name in pairs(document_names_by_path) do if name == section.document_name and focused_path and text_operations.starts_with(focused_path, path .. "/") then searchable_section = section end end
 			if section.searchable_content == search_bar.searchable_content then searchable_section = section break end
 		end
 		if not searchable_section or mode ~= "find" and not searchable_section.searchable_content.editable_content then return false end

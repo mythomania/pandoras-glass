@@ -1,7 +1,7 @@
 -- The types that users can declare for the names of properties (search.editable_properties), and conversion between property values and
 -- text. A name without a declared type has texts.
 local days = require("times.days")
-local fold = require("unicode.folding")
+local search_folding = require("unicode.search_folding")
 local property = require("search.property")
 
 local M = {}
@@ -167,7 +167,7 @@ local function parse_value(property_type, name, input)
 		if not number or number ~= number then return nil, "“" .. input .. "” isn't a number" end
 		parsed_property = { discriminator = "number", name = name, number = number }
 	elseif property_type.discriminator == "yes or no" then
-		local folded_input = fold(input)
+		local folded_input = search_folding.fold_for_search(input)
 		if not TRUE_WORDS[folded_input] and not FALSE_WORDS[folded_input] then return nil, "“" .. input .. "” is neither yes nor no" end
 		parsed_property = { discriminator = "yes or no", name = name, is_true = TRUE_WORDS[folded_input] == true }
 	elseif property_type.discriminator == "date" then
@@ -175,7 +175,7 @@ local function parse_value(property_type, name, input)
 		if not unix_seconds then return nil, "“" .. input .. "” isn't a date such as 2026-12-27" end
 		parsed_property = { discriminator = "time", name = name, unix_seconds = unix_seconds }
 	elseif property_type.discriminator == "one of" then
-		for _, choice in ipairs(property_type.choices) do if fold(choice) == fold(input) then parsed_property = { discriminator = "text", name = name, text = choice } end end
+		for _, choice in ipairs(property_type.choices) do if search_folding.fold_for_search(choice) == search_folding.fold_for_search(input) then parsed_property = { discriminator = "text", name = name, text = choice } end end
 		if not parsed_property then return nil, "“" .. input .. "” is none of " .. table.concat(property_type.choices, ", ") end
 	else parsed_property = { discriminator = "text", name = name, text = input } end
 	return parsed_property, nil
@@ -263,7 +263,7 @@ function M.get_sort_key(properties)
 	local first_property, texts = properties[1], {} --: is(texts, List(String))
 	if not first_property then return nil end
 	if first_property.discriminator == "number" then return first_property.number elseif first_property.discriminator == "time" then return first_property.unix_seconds elseif first_property.discriminator == "yes or no" then return first_property.is_true and 1 or 0 end
-	for i, listed_property in ipairs(properties) do texts[i] = fold(M.stored_text_from_property(listed_property)) end
+	for i, listed_property in ipairs(properties) do texts[i] = search_folding.fold_for_search(M.stored_text_from_property(listed_property)) end
 	return table.concat(texts, ", ")
 end
 
@@ -355,7 +355,7 @@ function M.conditions_from_search_value(property_type, name, input)
 	elseif property_type.discriminator == "date" then
 		return M.time_conditions_from_comparison(name, input)
 	elseif property_type.discriminator == "yes or no" then
-		local folded_input = fold(input)
+		local folded_input = search_folding.fold_for_search(input)
 		if not TRUE_WORDS[folded_input] and not FALSE_WORDS[folded_input] then return nil end
 		conditions[1] = { discriminator = "is so", name = name, is_true = TRUE_WORDS[folded_input] == true }
 	elseif property_type.discriminator == "one of" then conditions[1] = { discriminator = "text is", name = name, text = input }

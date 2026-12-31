@@ -189,24 +189,24 @@ end
 -- Converts the uncommitted text of an input method from window.window to the format of the editor.
 local function preedit_from_event(input_event)
 	--: is(input_event, text_input.InputMethodEvent)
-	--: returns(text_editors.Update)
+	--: returns(text_editors.InputMethodUpdate)
 	local composed, deleted, clauses = input_event.preedit, input_event.delete, {}
-	--: is(clauses, List(text_editors.Clause))
+	--: is(clauses, List(text_editors.PreeditSegment))
 	for _, segment in ipairs(composed and composed.segments or {}) do
-		clauses[#clauses + 1] = { start = segment.start, finish = segment.finish, style = segment.style }
+		clauses[#clauses + 1] = { start_byte = segment.start, end_byte = segment.finish, style = segment.style }
 	end
 	local update = { commit = input_event.commit, delete = deleted and { before_length = deleted.before_length_bytes, after_length = deleted.after_length_bytes },
 		preedit = composed and { text = composed.text, cursor_begin = composed.cursor_begin, segments = clauses } }
-	--: is(update, text_editors.Update)
+	--: is(update, text_editors.InputMethodUpdate)
 	return update
 end
 
 -- Returns the state of a text field in the format in which window.window passes it to input methods.
 local function text_input_from_field(input)
-	--: is(input, text_editors.Input)
+	--: is(input, text_editors.InputMethodContext)
 	--: returns(windows.FocusedTextField)
-	local rect = input.rect
-	return { text = input.text, cursor = input.cursor, anchor = input.anchor, rect = { x = rect.x, y = rect.y, w = rect.w, h = rect.h },
+	local rect = input.caret_rectangle
+	return { text = input.text, cursor = input.cursor_byte, anchor = input.anchor_byte, rect = { x = rect.x, y = rect.y, w = rect.width, h = rect.height },
 		multiline = input.multiline, purpose = input.purpose }
 end
 
@@ -625,7 +625,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 		elseif event.discriminator == "ime" then
 			local field = input:get_focused_text_field()
 			if field then
-				text_field_renderer.get_editor(field):ime(preedit_from_event(event))
+				text_field_renderer.get_editor(field):handle_input_method_update(preedit_from_event(event))
 				field:record_change()
 			end
 		else
@@ -685,7 +685,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 			local other_field, field_x, field_y, field_popup = extension.get_focused_text_field()
 			if other_field then field, x, y, popup = other_field, field_x, field_y, field_popup end
 		end
-		local text_input_state = field and field.edited_text.can_change and text_input_from_field(text_field_renderer.get_editor(field):text_input(x * window.scale, y * window.scale, window.scale)) or nil
+		local text_input_state = field and field.edited_text.can_change and text_input_from_field(text_field_renderer.get_editor(field):get_text_input_state(x * window.scale, y * window.scale, window.scale)) or nil
 		if text_input_state then text_input_state.popup = popup end
 		-- A field that was just created has no position until it's drawn. Report it then.
 		if not text_input_state or math.abs(text_input_state.rect.x) < math.huge and math.abs(text_input_state.rect.y) < math.huge then window:set_text_input(text_input_state) end

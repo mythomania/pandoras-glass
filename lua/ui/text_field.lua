@@ -44,7 +44,7 @@ local EXACT_DIFFERENCE_OPTIONS = { ignores_space = false } --: is(EXACT_DIFFEREN
 -- default_indentation: one level of indentation for a text that isn't indented yet. nil: a tab.
 --: CodeOptions = {
 --:   line_comment_marker = Optional(String), block_comment_markers = Optional(List(String)), default_indentation = Optional(String),
---:   block_words = Optional(line_edits.Blocks),
+--:   block_words = Optional(line_edits.BlockWords),
 --: }
 
 -- Why the user stopped editing a field: "enter" (only in a single-line field), "escape", or "left" if the focus moved elsewhere.
@@ -52,7 +52,7 @@ local EXACT_DIFFERENCE_OPTIONS = { ignores_space = false } --: is(EXACT_DIFFEREN
 -- What the search bar (ui.search) does: "find" matches, "replace" them, or go to a "line".
 --: SearchMode = OneOf("find", "replace", "line")
 -- How ui.text_field_renderer displays a field.
---: StyledEditor = { text_style = text_layout.TextStyle, editor = editor.Editor }
+--: StyledEditor = { text_style = text_layout.TextStyle, editor = editor.TextEditor }
 -- text: the text that was in this range when the range was recorded.
 --: QuotedTextRange = { from_byte = Number, to_byte = Number, text = String }
 -- line_number: counted from 1.
@@ -81,7 +81,7 @@ function M.new(options, saved_state, linked_field)
 		saved_text_state = { content = saved_state.content, anchor = saved_state.anchor, caret = saved_state.caret, affinity = saved_state.affinity, undo_stack = saved_state.undo_stack, redo_stack = saved_state.redo_stack }
 	end
 	local other_field = linked_field
-	local edited_text = other_field and other_field.edited_text:twin() or text_edit.new({ text = options.text, content = options.content, password = options.is_password, multiline = options.is_multiline, can_change = options.is_editable, now_ms = options.now_ms, saved_state = saved_text_state })
+	local edited_text = other_field and other_field.edited_text:create_linked_text() or text_edit.new({ text = options.text, content = options.content, password = options.is_password, multiline = options.is_multiline, can_change = options.is_editable, now_ms = options.now_ms, saved_state = saved_text_state })
 	local linked_fields = other_field and other_field.linked_fields or {} --: is(linked_fields, List(Field))
 	local coloring = nil
 	--: is(coloring, Optional(live_highlighting.Coloring))
@@ -93,14 +93,14 @@ function M.new(options, saved_state, linked_field)
 	local folding = nil
 	--: is(folding, Optional(text_folding.Folding))
 	local try_begin_editing = nil --: is(try_begin_editing, Optional(Function({}, { Boolean })))
-	local styled_editor, open_search, initial_scroll_position = nil, nil, nil --: is(initial_scroll_position, Optional(virtualized_layout.Top)); is(styled_editor, Optional(StyledEditor)); is(open_search, Optional(Function({ SearchMode }, {})))
+	local styled_editor, open_search, initial_scroll_position = nil, nil, nil --: is(initial_scroll_position, Optional(virtualized_layout.ScrollPosition)); is(styled_editor, Optional(StyledEditor)); is(open_search, Optional(Function({ SearchMode }, {})))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
 	local help = nil
 	--: is(help, Optional(field_help.Help))
 	local read_outline = nil
 	--: is(read_outline, Optional(ReadOutlineFunction))
-	local token_provider = nil --: is(token_provider, Optional(editor.Tokens))
+	local token_provider = nil --: is(token_provider, Optional(editor.TokenProvider))
 	local field = setmetatable({ edited_text = edited_text, linked_fields = linked_fields, read_outline = read_outline, help = help, token_provider = token_provider, comparison = comparison, change_marks = change_marks, cancel_change_marking = cancel_change_marking, code_options = code, folding = folding, edit_revision = 0, live_highlighting = coloring, stop_following_edits = unfollow, highlight_revision = 0, changes = change_tracking.new(), on_text_changed = options.on_text_changed, last_recorded_content = edited_text.content,
 		is_focus_requested = false, is_caret_reveal_requested = false, styled_editor = styled_editor, open_search = open_search, try_begin_editing = try_begin_editing, initial_scroll_position = initial_scroll_position }, Field)
 	linked_fields = field.linked_fields
@@ -127,9 +127,9 @@ end
 
 -- Returns the first visible line, or nil if the field hasn't been displayed yet and none was set.
 function Field:find_scroll_position()
-	--: returns(Optional(virtualized_layout.Top))
+	--: returns(Optional(virtualized_layout.ScrollPosition))
 	local parts = self.styled_editor and self.styled_editor.editor.virtualized_layout
-	if parts then return parts:top() end
+	if parts then return parts:get_scroll_position() end
 	return self.initial_scroll_position
 end
 
@@ -139,7 +139,7 @@ function Field:get_text()
 end
 function Field:get_byte_count()
 	--: returns(Number)
-	return self.edited_text.content.bytes
+	return self.edited_text.content.byte_count
 end
 function Field:is_multiline()
 	--: returns(Boolean)
@@ -169,7 +169,7 @@ end
 function Field:reveal_caret()
 	--: returns()
 	local styled_editor = self.styled_editor
-	if styled_editor then styled_editor.editor.wants_sight = true else self.is_caret_reveal_requested = true end
+	if styled_editor then styled_editor.editor.should_scroll_to_caret = true else self.is_caret_reveal_requested = true end
 	self:record_change()
 end
 
@@ -187,7 +187,7 @@ local function compute_line_replacements(start_byte, old_text, new_text)
 	while not line_difference:run_next_step(COMPARED_LINES_PER_STEP) do end
 	if #line_difference.regions > MAX_REPLACEMENT_COUNT then return nil end
 	local replacements = {} --: is(replacements, List(text_edit.TextReplacement))
-	for i, region in ipairs(line_difference.regions) do replacements[i] = { pos = start_byte + region.from_before, removed = old_text:sub(region.from_before + 1, region.before_end_byte), inserted = new_text:sub(region.from_after + 1, region.after_end_byte) } end
+	for i, region in ipairs(line_difference.regions) do replacements[i] = { pos = start_byte + region.before_start_byte, removed = old_text:sub(region.before_start_byte + 1, region.before_end_byte), inserted = new_text:sub(region.after_start_byte + 1, region.after_end_byte) } end
 	return replacements
 end
 
@@ -233,7 +233,7 @@ function Field:update_content(version)
 		return byte_offset + length_change
 	end
 	local selection = { anchor = move_offset(edited_text.anchor), caret = move_offset(edited_text.caret) } --: is(selection, text_edit.Selection)
-	edited_text:change(replacements, "set", { selection })
+	edited_text:replace_ranges(replacements, "set", { selection })
 	self:record_change()
 end
 
@@ -279,12 +279,12 @@ function Field:set_editable(is_editable)
 		if help then help:close_popup() end
 		if styled_editor then styled_editor.editor:drop_preedit() end
 	end
-	edited_text:let_change(is_editable)
+	edited_text:set_can_change(is_editable)
 	if is_editable and help then help:prepare_for_editing() end
 	-- A read-only field doesn't show its caret, and scrolling doesn't move it. So it could be outside of the visible part.
 	local editor_layout = styled_editor and styled_editor.editor.virtualized_layout
-	if is_editable and editor_layout and #editor_layout.viewport_layout.pars > 0 then
-		local line_start = editor_layout:top().line_start_byte
+	if is_editable and editor_layout and #editor_layout.viewport_layout.paragraphs > 0 then
+		local line_start = editor_layout:get_scroll_position().line_start_byte
 		if edited_text.caret < line_start or not editor_layout:is_laid_out(edited_text.caret) then edited_text:select(line_start, line_start) end
 	end
 	-- record_change() would scroll to the caret.
@@ -318,7 +318,7 @@ function Field:mark_changes_since(base, schedule)
 	if stop then stop() end
 	self.cancel_change_marking = nil
 	if base then
-		self.cancel_change_marking = text_comparisons.slowly(self.edited_text, base, EXACT_DIFFERENCE_OPTIONS, function() end, schedule, function(new_marks)
+		self.cancel_change_marking = text_comparisons.compare_in_steps(self.edited_text, base, EXACT_DIFFERENCE_OPTIONS, function() end, schedule, function(new_marks)
 			local previous_marks = self.change_marks
 			if previous_marks then previous_marks:close() end
 			self.change_marks, self.cancel_change_marking = new_marks, nil
@@ -327,7 +327,7 @@ function Field:mark_changes_since(base, schedule)
 			local function compare_again()
 				if self.change_marks == new_marks and new_marks.is_rough and not self.cancel_change_marking then self:mark_changes_since(base, schedule) end
 			end
-			local unfollow = self.edited_text:follow(function() if new_marks.is_rough and not self.cancel_change_marking then schedule(compare_again) end end)
+			local unfollow = self.edited_text:subscribe_to_changes(function() if new_marks.is_rough and not self.cancel_change_marking then schedule(compare_again) end end)
 			new_marks.on_closed = unfollow
 			if new_marks.is_rough then schedule(compare_again) end
 		end)
@@ -347,9 +347,9 @@ end
 function M.find_text_up_to(version, max_bytes)
 	--: is(version, Version); is(max_bytes, Number)
 	--: returns(Optional(String))
-	return version.bytes <= max_bytes and piece_tree.get_text(version) or nil
+	return version.byte_count <= max_bytes and piece_tree.get_text(version) or nil
 end
-M.get_version_text, M.is_same, M.share_content = piece_tree.get_text, piece_tree.is_equal, piece_tree.sharing
+M.get_version_text, M.is_same, M.share_content = piece_tree.get_text, piece_tree.is_equal, piece_tree.share_pieces
 function Field:set_outline_reader(read_outline)
 	--: is(read_outline, ReadOutlineFunction)
 	--: returns()
@@ -371,7 +371,7 @@ end
 function Field:share_content_with(version)
 	--: is(version, Version)
 	--: returns()
-	local shared = piece_tree.sharing(self.edited_text.content, version)
+	local shared = piece_tree.share_pieces(self.edited_text.content, version)
 	self.edited_text:set_content(shared)
 	self.last_recorded_content = shared
 	for _, field in ipairs(self.linked_fields) do field.last_recorded_content = shared end
@@ -382,7 +382,7 @@ end
 function Field:retain_content(version)
 	--: is(version, Version)
 	--: returns()
-	self.edited_text:know(version)
+	self.edited_text:set_shared_content(version)
 end
 
 -- Moves the caret to the first difference of the comparison.
@@ -391,7 +391,7 @@ function Field:select_first_change()
 	local comparison = self.comparison
 	local first_region = comparison and comparison.regions[1]
 	if not first_region then return end
-	self.edited_text:select(first_region.from_after, first_region.from_after)
+	self.edited_text:select(first_region.after_start_byte, first_region.after_start_byte)
 	self:record_change()
 end
 
@@ -403,7 +403,7 @@ function Field:list_mark_locations(highlighted_ranges, max_bytes)
 	for i, highlighted_range in ipairs(highlighted_ranges) do
 		local text = piece_tree.get_text_range(content, highlighted_range.from_byte, math.min(highlighted_range.to_byte, highlighted_range.from_byte + max_bytes)):gsub("%s+$", "")
 		local quoted_text_range = { from_byte = highlighted_range.from_byte, to_byte = highlighted_range.from_byte + #text, text = text } --: is(quoted_text_range, QuotedTextRange)
-		located_text_ranges[i] = { text_range = quoted_text_range, line_number = (piece_tree.measure_before(content, highlighted_range.from_byte, piece_tree.lines)[1] or 0) + 1 }
+		located_text_ranges[i] = { text_range = quoted_text_range, line_number = (piece_tree.get_measured_values_before(content, highlighted_range.from_byte, piece_tree.line_and_utf16_measure)[1] or 0) + 1 }
 	end
 	return located_text_ranges
 end
@@ -456,7 +456,7 @@ function Field:replace_range(start_byte, end_byte, text)
 	local edited_text = self.edited_text
 	if not edited_text.can_change or start_byte < 0 or end_byte < start_byte or end_byte > edited_text:length() then return false end
 	local selection = { anchor = start_byte + #text, caret = start_byte + #text } --: is(selection, text_edit.Selection)
-	edited_text:change({ { pos = start_byte, removed = edited_text:get_text_range(start_byte, end_byte), inserted = text } }, "completion", { selection })
+	edited_text:replace_ranges({ { pos = start_byte, removed = edited_text:get_text_range(start_byte, end_byte), inserted = text } }, "completion", { selection })
 	self:record_change()
 	return true
 end
@@ -464,15 +464,15 @@ end
 -- Displays parts of the text as units, such as the conditions of a search query. The text itself doesn't change. read_tokens(text): returns
 -- the sorted units. It's called again for each changed text. nil: no units.
 function Field:set_token_reader(read_tokens)
-	--: is(read_tokens, Optional(Function({ String }, { List(editor.Token) })))
+	--: is(read_tokens, Optional(Function({ String }, { List(editor.TextToken) })))
 	--: returns()
-	local content, cached_tokens = nil, {} --: is(content, Optional(Version)); is(cached_tokens, List(editor.Token))
-	local token_provider = nil --: is(token_provider, Optional(editor.Tokens))
+	local content, cached_tokens = nil, {} --: is(content, Optional(Version)); is(cached_tokens, List(editor.TextToken))
+	local token_provider = nil --: is(token_provider, Optional(editor.TokenProvider))
 	if read_tokens then
 		token_provider = { list_tokens_in_range = function(start_byte, end_byte)
 			local current_content = self.edited_text.content
 			if current_content ~= content then content, cached_tokens = current_content, read_tokens(self.edited_text:text()) end
-			local tokens = {} --: is(tokens, List(editor.Token))
+			local tokens = {} --: is(tokens, List(editor.TextToken))
 			for _, token in ipairs(cached_tokens) do if token.start_byte <= end_byte and token.end_byte >= start_byte then tokens[#tokens + 1] = token end end
 			return tokens
 		end }
@@ -532,7 +532,7 @@ function Field:set_highlighting_session(highlighting_session)
 	if highlighting_session then
 		local new_highlighting = live_highlighting.new(highlighting_session, on_colors_changed)
 		self.live_highlighting = new_highlighting
-		self.stop_following_edits = self.edited_text:follow(function(start_byte, end_byte, text) new_highlighting:replaced(start_byte, end_byte, text) end)
+		self.stop_following_edits = self.edited_text:subscribe_to_changes(function(start_byte, end_byte, text) new_highlighting:replaced(start_byte, end_byte, text) end)
 	end
 	on_colors_changed()
 end

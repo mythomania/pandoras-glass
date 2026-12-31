@@ -29,7 +29,7 @@ local function put(path, known, text)
 	if not own then
 		return nil, why or "it isn't there"
 	end
-	return source_edits.put(disk, outside.sha256, own, known, text)
+	return source_edits.write_if_unchanged(disk, outside.sha256, own, known, text)
 end
 local function lines_of(text)
 	return select(2, text:gsub("\n", ""))

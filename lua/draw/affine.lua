@@ -3,7 +3,7 @@ local harfbuzz = require("text.harfbuzz")
 
 local abs, max, min = math.abs, math.max, math.min
 
---: local Affine = harfbuzz.Affine
+--: local Affine = harfbuzz.AffineTransform
 
 local M = {}
 

@@ -64,7 +64,7 @@ local KINDS = {
 local function shown(world, source, options)
 	options = options or {}
 	local all = support.fonts("C")
-	local bundled = assert(all.face(support.BUNDLED))
+	local bundled = assert(all.load_face(support.BUNDLED))
 	local own = fonts.new(all, { system = nil, generic = {}, last = bundled })
 	local followed, clock, kept = {}, { now_ms = 0 }, options.kept or keeping.new(nil)
 	local viewing = viewings.new({ fonts = own, math_families = {}, get_document_style = function() return LOOK end, is_dark = function() return options.is_dark or false end, load = options.load, picture = options.picture, colored = function() return nil end, follow = function(address) followed[#followed + 1] = address end })
@@ -72,7 +72,7 @@ local function shown(world, source, options)
 	local screen = function() return { w = 1920, h = 1080, density = 1 } end
 	local borrowed = options.engine and borrowing.new(viewing, { engine = options.engine, when = options.when, load = nil, runs_scripts = false, name = function() return "Bulbs" end, screen = screen, is_dark = function() return false end, text_px = 16, follow = function() end }) or nil
 	local part = parts.new(viewing, { borrowed = borrowed, name = function() return "Bulbs" end, ui_state = kept, scroll_position_key = "bulbs", ring = 0xFF1A5FB4, screen = screen })
-	local trial = trials.new({ user_preferences = persons.new(all.list({ bundled }), 1, false), glyphs = support.glyphs(), memory = support.memory, ui_state = kept, width = options.w or 500, height = options.h or 300, clock = clock,
+	local trial = trials.new({ user_preferences = persons.new(all.create_font_list({ bundled }), 1, false), glyphs = support.glyphs(), memory = support.memory, ui_state = kept, width = options.w or 500, height = options.h or 300, clock = clock,
 		create_root_element = function() return part:create_element("document", false) end })
 	return { borrowed = borrowed, viewing = viewing, part = part, trial = trial, followed = followed, kept = kept, world = world }
 end
@@ -312,7 +312,7 @@ function CHECKS.searched(world, source, eq)
 	local ours, long = shown(world, source, {}), shown(world, KINDS.document(world, support.read(support.root .. "/docs/ui.md"):rep(8)), {})
 	local by_name = { bulbs = ours.part, long = long.part }
 	local all = support.fonts("C")
-	local person, kept = persons.new(all.list({ assert(all.face(support.BUNDLED)) }), 1, false), keeping.new(nil)
+	local person, kept = persons.new(all.create_font_list({ assert(all.load_face(support.BUNDLED)) }), 1, false), keeping.new(nil)
 	local page = { title = "Notes", style_sheet = require("ui.style_sheets").create_style_sheet({}), header_elements = {}, main_element = { discriminator = "group", key = "all", children = {
 		{ discriminator = "document", key = "one", document_name = "bulbs", accessible_name = "Bulbs" }, { discriminator = "document", key = "two", document_name = "long", accessible_name = "The UI" } } } }
 	ours.part.options.ui_state, long.part.options.ui_state = kept, kept:get_scoped_state("long")
@@ -397,7 +397,7 @@ function CHECKS.in_a_page_of_ours(world, source, eq)
 		-- Where one is in it is kept, so each gets its own.
 		local own, page = shown(world, source, {}), page_of(is_main)
 		local all = support.fonts("C")
-		local person = persons.new(all.list({ assert(all.face(support.BUNDLED)) }), 1, false)
+		local person = persons.new(all.create_font_list({ assert(all.load_face(support.BUNDLED)) }), 1, false)
 		local kept = keeping.new(nil)
 		local root = require("ui.window_renderer").new({ user_preferences = person, ui_state = kept, get_page = function() return page end, get_document_view = function(name)
 			names[#names + 1] = name

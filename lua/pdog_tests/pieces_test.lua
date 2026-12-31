@@ -31,10 +31,10 @@ local function edited(text)
 		local to = math.min(#text, from + (random(4) == 0 and random(5000) or random(4)))
 		local new = random(5) == 0 and "" or assert(BITS[random(#BITS) + 1])
 		text = text:sub(1, from) .. new .. text:sub(to + 1)
-		all = pieces.replaced(all, from, to, new)
+		all = pieces.replace_text_range(all, from, to, new)
 		if i % 50 == 0 then
 			assert(pieces.get_text(all) == text, "after " .. i)
-			eq(pieces.length(all), #text)
+			eq(all.byte_count, #text)
 			assert(pieces.is_equal(all, pieces.from_text(text)), "equal, cut otherwise")
 			local at = random(#text + 1)
 			eq(pieces.get_text_range(all, at, at + 3000), text:sub(at + 1, at + 3000))
@@ -44,19 +44,19 @@ local function edited(text)
 				local one = text:sub(finish - 1, finish - 1)
 				if (one == "\n" or one == "\r") and finish - 1 > (starts[#starts] or 0) then starts[#starts + 1] = finish - 1 end
 			end
-			eq(pieces.measured(all, pieces.lines)[1], #starts - 1)
+			eq(pieces.get_measured_values(all, pieces.line_and_utf16_measure)[1], #starts - 1)
 			local line = random(#starts) + 1
 			local start = assert(starts[line])
-			eq(pieces.line_start(all, line), start)
-			eq(pieces.measure_before(all, start, pieces.lines)[1], line - 1)
+			eq(pieces.get_line_start(all, line), start)
+			eq(pieces.get_measured_values_before(all, start, pieces.line_and_utf16_measure)[1], line - 1)
 			states[#states + 1] = { text = text, all = all }
 		end
 	end
 	for _, one in ipairs(states) do assert(pieces.get_text(one.all) == one.text, "older states stay") end
 	assert(deep(all) < 2 * math.log(#text / 256 + 2) / math.log(2), "it stays balanced")
-	eq(pieces.is_equal(all, pieces.replaced(all, 10, 11, "\1")), false)
-	local other = pieces.replaced(pieces.from_text(text .. ("end "):rep(200000)), 300000, 300010, "other")
-	local shared = pieces.sharing(other, all)
+	eq(pieces.is_equal(all, pieces.replace_text_range(all, 10, 11, "\1")), false)
+	local other = pieces.replace_text_range(pieces.from_text(text .. ("end "):rep(200000)), 300000, 300010, "other")
+	local shared = pieces.share_pieces(other, all)
 	assert(pieces.get_text(shared) == pieces.get_text(other), "sharing changes nothing")
 end
 function T.edits_give_what_they_give_on_a_string() edited("") end
@@ -66,16 +66,16 @@ function T.edits_of_a_long_string() edited(("é one line\r\nand 👩 another\n")
 function T.parts_of_a_long_string()
 	local text = "[" .. ('{"id": 1, "of": ["é", [2, 3]]},\n'):rep(9000) .. "4]"
 	local long, short = pieces.from_text(text), pieces.from_text("")
-	for at = 0, #text - 1, 30000 do short = pieces.replaced(short, at, at, text:sub(at + 1, at + 30000)) end
+	for at = 0, #text - 1, 30000 do short = pieces.replace_text_range(short, at, at, text:sub(at + 1, at + 30000)) end
 	for i = 1, 6 do
 		local out = {}
 		local function go(one)
-			local left, right = pieces.halves(one)
+			local left, right = pieces.get_parts(one)
 			if left and right then
 				go(left)
 				return go(right)
 			end
-			local from, first, last = pieces.bytes_of(one)
+			local from, first, last = pieces.get_backing_string(one)
 			assert(last - first < 8192, "parts are small")
 			out[#out + 1] = from:sub(first, last)
 		end
@@ -92,25 +92,25 @@ function T.parts_of_a_long_string()
 		-- Where a line begins, behind what was put in before.
 		local at = i * 33 * 1200 + 1 + 2 * (i - 1)
 		text = text:sub(1, at) .. "5," .. text:sub(at + 1)
-		long, short = pieces.replaced(long, at, at, "5,"), pieces.replaced(short, at, at, "5,")
+		long, short = pieces.replace_text_range(long, at, at, "5,"), pieces.replace_text_range(short, at, at, "5,")
 	end
 end
 
 function T.code_points()
 	local utf8 = require("unicode.utf8")
 	local text = ("a é\n日本語 👩‍👧x"):rep(9000)
-	local _, starts = utf8.decode(text)
+	local _, starts = utf8.decode_lossy(text)
 	local from, to = assert(starts[5001]), assert(starts[5003])
-	local all = pieces.replaced(pieces.from_text(text), from, to, "")
-	all = pieces.replaced(all, from, from, text:sub(from + 1, to))
+	local all = pieces.replace_text_range(pieces.from_text(text), from, to, "")
+	all = pieces.replace_text_range(all, from, from, text:sub(from + 1, to))
 	assert(pieces.get_text(all) == text)
 	for i = 1, #starts + 20, 37 do
 		local at = assert(starts[math.min(i, #starts)])
-		assert(pieces.point_start(all, i - 1) == at)
-		assert(pieces.points_before(all, at) == math.min(i, #starts) - 1)
+		assert(pieces.get_code_point_start(all, i - 1) == at)
+		assert(pieces.count_code_points_before(all, at) == math.min(i, #starts) - 1)
 	end
 	-- Within one: that one.
-	assert(pieces.points_before(all, 3) == 2)
+	assert(pieces.count_code_points_before(all, 3) == 2)
 end
 
 return T

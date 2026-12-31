@@ -54,7 +54,7 @@ function M.offer(all, verb, path_of, shown, read, files_of)
 	end
 	local own = json.serialize_surrogateescape({ discriminator = "object", fields = { verb = verb, at = { discriminator = "list", items = at } } })
 	local first = all[1]
-	local picture, picture_path = first and #all == 1 and PICTURES[texts.fold(first.name:match("%.([^.]+)$") or "")] or nil, first and path_of(first.address)
+	local picture, picture_path = first and #all == 1 and PICTURES[texts.lowercase_ascii(first.name:match("%.([^.]+)$") or "")] or nil, first and path_of(first.address)
 	local types = { M.OWN } --: is(types, List(String))
 	if #addresses > 0 or #loose > 0 then types = { M.OWN, "text/uri-list", "x-special/gnome-copied-files" } end
 	if picture and picture_path then types[#types + 1] = picture end

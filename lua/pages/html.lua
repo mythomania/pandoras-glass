@@ -83,14 +83,14 @@ local function from_utf16(bytes, is_big)
 		local one, two = bytes:byte(i, i + 1)
 		local unit = is_big and (one or 0) * 256 + (two or 0) or (two or 0) * 256 + (one or 0)
 		if first and unit >= 0xDC00 and unit < 0xE000 then
-			out[#out + 1] = utf8.char(0x10000 + (first - 0xD800) * 1024 + unit - 0xDC00)
+			out[#out + 1] = utf8.encode_code_point(0x10000 + (first - 0xD800) * 1024 + unit - 0xDC00)
 			first = nil
 		else
 			if first then out[#out + 1] = REPLACEMENT end
 			first = nil
 			if unit >= 0xD800 and unit < 0xDC00 then first = unit
 			elseif unit >= 0xDC00 and unit < 0xE000 then out[#out + 1] = REPLACEMENT
-			else out[#out + 1] = utf8.char(unit) end
+			else out[#out + 1] = utf8.encode_code_point(unit) end
 		end
 	end
 	if first or #bytes % 2 == 1 then out[#out + 1] = REPLACEMENT end
@@ -177,7 +177,7 @@ function M.decoded(bytes, said)
 	local letters = charsets.bytes[charset or ""]
 	if letters then return from_single(bytes, letters) end
 	if charset == "gbk" then charset = "gb18030" end
-	if charset and TWO_BYTES[charset] then return (encodings.decoded(bytes, charset):gsub("\239[\158\159][\128-\191]", REPLACEMENT)) end
+	if charset and TWO_BYTES[charset] then return (encodings.decode_reversibly(bytes, charset):gsub("\239[\158\159][\128-\191]", REPLACEMENT)) end
 	return nil, "The character encoding " .. (charset or "") .. " isn't supported."
 end
 

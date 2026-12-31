@@ -93,11 +93,11 @@ function T.what_undo_needs_is_read_from_the_file()
 	field.edited_text:select(1, 2 + #LONG)
 	field.edited_text:paste("-")
 	field.edited_text:type_text("é")
-	local held = field.edited_text.undo_stack[1].replacements[1].removed_held
+	local held = field.edited_text.undo_stack[1].replacements[1].removed_source
 	local in_memory = held.read_text_range
 	written.settle()
 	assert(held.read_text_range ~= in_memory)
-	eq(held.bytes, #LONG + 1)
+	eq(held.byte_count, #LONG + 1)
 	eq(field:get_text(), "a-éyz")
 	field.edited_text:undo() field.edited_text:undo()
 	eq(field:get_text() == "ab" .. LONG .. "yz", true)
@@ -142,7 +142,7 @@ function T.what_undo_needs_is_read_from_the_file()
 	-- Without the file nothing can be undone past it, and nothing breaks.
 	field.edited_text.on_edit_history_changed = nil
 	local stuck = {}
-	field.edited_text.stuck = function(is_forth) stuck[#stuck + 1] = is_forth end
+	field.edited_text.on_history_step_failed = function(is_forth) stuck[#stuck + 1] = is_forth end
 	eq(field:undo_or_redo(false), true)
 	eq(files["written.1"], nil)
 	while field.edited_text.undo_stack[1] do

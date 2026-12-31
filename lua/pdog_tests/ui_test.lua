@@ -288,7 +288,7 @@ function T.selecting_with_the_mouse_is_shown()
 	t.input:release_button(60, 10) t:process_pending_changes()
 	assert(((field.edited_text:selected_text() or ""):find("^some")))
 	-- The middle button puts it where one presses.
-	typing.get_editor(field):move_end(false)
+	typing.get_editor(field):move_text_end(false)
 	t.input:press_button(290, 10, "middle", mouse) t:process_pending_changes()
 	eq(field.edited_text:text(), "some words" .. (t.copied.primary or "nothing"))
 end
@@ -301,7 +301,7 @@ function T.a_long_text_slides()
 		local field = kept:get_text_field("f", { text = ("long "):rep(30), now_ms = zero })
 		local t = start(function() return column({ field_element("f", field) }) end, kept, 200, 60, rtl)
 		t:press_key("tab")
-		local node, x = t:get_node("textbox", "f"), typing.get_editor(field):caret_rect()
+		local node, x = t:get_node("textbox", "f"), typing.get_editor(field):get_caret_rectangle()
 		assert(x and x - tree.get_hidden_start_width(node) <= 200 and x - tree.get_hidden_start_width(node) >= 0, "the caret is seen")
 		assert(tree.get_hidden_start_width(node) > 100)
 		t:press_at(node.drawn_x + 198, node.drawn_y + 8)
@@ -344,7 +344,7 @@ function T.a_text_of_code()
 	t:press_key("escape") eq(#field.edited_text.selected, 1)
 	t:press_key("z", "ctrl") eq(field:get_text(), "one(\n\ttwo)\n")
 	field.edited_text:select(3, 3) field:record_change() t:process_pending_changes()
-	eq(#typing.get_editor(field):visible(0, 100).pair, 2)
+	eq(#typing.get_editor(field):get_visible_content(0, 100).bracket_rectangles, 2)
 	for _, action in ipairs(typing.list_available_commands(field)) do
 		if action.id == "go_to_bracket" then action.run() eq(field.edited_text.caret, 9) end
 		if action.id == "move_lines_up" then
@@ -439,19 +439,19 @@ function T.folds_change_no_edit()
 	field:compare_with(pieces.from_text(before), nil, nil)
 	local comparison = field.comparison or error("compared")
 	local region = comparison.regions[1] or error("a change")
-	comparison.on:select(region.from_after, region.from_after)
-	local first, second = comparison:folds()[1] or error("a fold"), comparison:folds()[2] or error("another")
-	places = { { first.to }, { second.from - 1 }, { second.from - 5 }, { first.to, second.from - 1 }, { first.to + 3, first.to + 20, second.from - 3 } }
+	comparison.edited_text:select(region.after_start_byte, region.after_start_byte)
+	local first, second = comparison:list_unchanged_runs()[1] or error("a fold"), comparison:list_unchanged_runs()[2] or error("another")
+	places = { { first.end_byte }, { second.start_byte - 1 }, { second.start_byte - 5 }, { first.end_byte, second.start_byte - 1 }, { first.end_byte + 3, first.end_byte + 20, second.start_byte - 3 } }
 	local function run(command, at, is_wide, is_compared)
 		--: is(command, text_commands.Command); is(at, List(Number)); is(is_wide, Boolean); is(is_compared, Boolean)
-		--: returns(fields.Field, editors.Editor)
+		--: returns(fields.Field, editors.TextEditor)
 		local one = kept:get_text_field("g" .. edits_of, { text = text, is_multiline = true, now_ms = zero })
 		edits_of = edits_of + 1
 		one:set_code_options({ line_comment_marker = "--", block_comment_markers = nil, default_indentation = nil })
 		if is_compared then one:compare_with(pieces.from_text(before), nil, nil) end
 		local all = {} --: is(all, List(texts.Selection))
-		for i, caret in ipairs(at) do all[i] = { anchor = is_wide and caret - 3 or caret, caret = caret, affinity = "down", goal = nil } end
-		one.edited_text:select_several(all)
+		for i, caret in ipairs(at) do all[i] = { anchor = is_wide and caret - 3 or caret, caret = caret, affinity = "down", preferred_x = nil } end
+		one.edited_text:select_ranges(all)
 		local ed = typing.prepare_editor(one, body)
 		ed:set_width(400) ed:set_visible_range(0, 3000)
 		if is_compared then assert(ed.virtualized_layout and #ed.virtualized_layout.rows > 1, "something is folded") end
@@ -478,7 +478,7 @@ function T.folds_change_no_edit()
 				eq(folded.edited_text.caret, plain.edited_text.caret, what)
 				if folded.edited_text:text() ~= text then changed = changed + 1 end
 				local parts, regions = shown.virtualized_layout, folded.comparison and folded.comparison.regions or {}
-				for _, one in ipairs(regions) do assert(parts and not parts:is_hidden(one.from_after), "hidden: " .. what) end
+				for _, one in ipairs(regions) do assert(parts and not parts:is_hidden(one.after_start_byte), "hidden: " .. what) end
 			end
 		end
 	end
@@ -492,15 +492,15 @@ function T.code_folds_change_no_edit()
 	local text = "if a then\n\tb()\n\tif c then\n\t\td(1)\n\tend\nend\n\nfor i do\n\te()\nend\nf()\n"
 	local function run(command, at, is_wide, is_folded)
 		--: is(command, text_commands.Command); is(at, List(Number)); is(is_wide, Boolean); is(is_folded, Boolean)
-		--: returns(fields.Field, editors.Editor)
+		--: returns(fields.Field, editors.TextEditor)
 		count = count + 1
 		local one = kept:get_text_field("c" .. count, { text = text, is_multiline = true, now_ms = zero })
 		one:set_code_options({ line_comment_marker = "--", block_comment_markers = nil, default_indentation = nil })
 		local folding = one.folding or error("it's code")
 		if is_folded then folding:fold_all() end
 		local all = {} --: is(all, List(texts.Selection))
-		for i, caret in ipairs(at) do all[i] = { anchor = is_wide and caret - 3 or caret, caret = caret, affinity = "down", goal = nil } end
-		one.edited_text:select_several(all)
+		for i, caret in ipairs(at) do all[i] = { anchor = is_wide and caret - 3 or caret, caret = caret, affinity = "down", preferred_x = nil } end
+		one.edited_text:select_ranges(all)
 		local ed = typing.prepare_editor(one, body)
 		ed:set_width(400) ed:set_visible_range(0, 3000)
 		command.run(ed, one, nil)
@@ -566,7 +566,7 @@ function T.a_text_of_several_lines()
 	eq(bar.visible_end, 1, "the caret is at the end, and seen")
 	assert(node.display_list and #node.display_list.operations < 100, "drawn: " .. (node.display_list and #node.display_list.operations or 0))
 	t:press_key("page_up") t:press_key("page_up")
-	local _, y = typing.get_editor(field):caret_rect()
+	local _, y = typing.get_editor(field):get_caret_rectangle()
 	assert(y and node.drawn_y + y >= 0 and node.drawn_y + y < 400, "it is seen")
 	assert(bar.visible_end < 1)
 	t:scroll_wheel(100, 100, -1e6) eq(bar.visible_start, 0, "a wheel leaves the caret behind")
@@ -576,7 +576,7 @@ function T.a_text_of_several_lines()
 	-- Down to the last line, seen all the way.
 	for _ = 1, 40 do
 		t:press_key("down")
-		_, y = typing.get_editor(field):caret_rect()
+		_, y = typing.get_editor(field):get_caret_rectangle()
 		assert(y and node.drawn_y + y >= 0 and node.drawn_y + y <= 400 - 16)
 	end
 	-- With less text than room, a press below it still goes to it.

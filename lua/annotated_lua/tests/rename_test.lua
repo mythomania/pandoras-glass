@@ -35,7 +35,7 @@ local function rename(sources, list, rule_paths)
 		programs = function() return { files = {} } end,
 		library = function(name)
 			if name ~= "text.source_edits" then return outside.library(name) end
-			return { put = function(_, _, path, _, source)
+			return { write_if_unchanged = function(_, _, path, _, source)
 				changed[path] = source
 				return true
 			end }
@@ -62,6 +62,10 @@ end
 
 expect("a local with its annotation, but not a field or string of the same name", { ["lua/a.lua"] = 'local function f(told)\n\t--: is(told, Function({}, {}))\n\ttold()\n\treturn { told = "told" }\nend\nreturn f\n' }, "lua/a.lua:1 told callback", nil,
 	{ ["lua/a.lua"] = 'local function f(callback)\n\t--: is(callback, Function({}, {}))\n\tcallback()\n\treturn { told = "told" }\nend\nreturn f\n' })
+expect("a parameter that is called like the word of an annotation", { ["lua/a.lua"] = "local function f(is, returns)\n\t--: is(is, Boolean); is(returns, Number)\n\t--: returns(Number)\n\treturn is and returns or 0\nend\nreturn f\n" }, "lua/a.lua:1 is is_sorted\nlua/a.lua:1 returns count", nil,
+	{ ["lua/a.lua"] = "local function f(is_sorted, count)\n\t--: is(is_sorted, Boolean); is(count, Number)\n\t--: returns(Number)\n\treturn is_sorted and count or 0\nend\nreturn f\n" })
+expect("the word of an annotation in the scope of such a local", { ["lua/a.lua"] = "local is = {}\nlocal told = 1 --: is(told, Number)\nreturn { is, told }\n" }, "lua/a.lua:1 is is_seen", nil,
+	{ ["lua/a.lua"] = "local is_seen = {}\nlocal told = 1 --: is(told, Number)\nreturn { is_seen, told }\n" })
 expect("the second declaration of a name in a line", { ["lua/a.lua"] = "return { function(at) return at end, function(at) return at end }\n" }, "lua/a.lua:1 at#2 index", nil,
 	{ ["lua/a.lua"] = "return { function(at) return at end, function(index) return index end }\n" })
 

@@ -42,7 +42,7 @@ end
 local function without(text, start)
 	--: is(text, String); is(start, String)
 	--: returns(String)
-	return texts.starts(text, start) and text:sub(#start + 1) or text
+	return texts.starts_with(text, start) and text:sub(#start + 1) or text
 end
 
 local function is_value(one, id)
@@ -112,7 +112,7 @@ function M.new(grid, around)
 	local function starts_over()
 		typed = nil
 		if contains:get_text() == "" then return end
-		contains.edited_text:start_over("")
+		contains.edited_text:reset_text("")
 		contains:record_change()
 	end
 	-- The condition that the values ticked in a column are in: one value, or any of several.

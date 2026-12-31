@@ -29,7 +29,7 @@ function TypeAhead:add_typed_text(text, time_ms)
 	--: is(text, String)
 	--: is(time_ms, Number)
 	--: returns(String, Boolean)
-	local previous_prefix, folded_text = self:is_typing(time_ms) and self.typed_prefix or "", text_operations.fold(text)
+	local previous_prefix, folded_text = self:is_typing(time_ms) and self.typed_prefix or "", text_operations.lowercase_ascii(text)
 	local typed_prefix = previous_prefix .. folded_text
 	self.typed_prefix, self.last_typed_at_ms = typed_prefix, time_ms
 	if previous_prefix == "" then return typed_prefix, true end

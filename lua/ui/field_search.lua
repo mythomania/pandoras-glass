@@ -27,7 +27,7 @@ function M.new(text_field, timer_queue)
 	local is_option_enabled = { case = false, word = false, pattern = false } --: is(is_option_enabled, Map(String, Boolean))
 	local edited_text, search_text, search_start = text_field.edited_text, "", 0
 	local content, matches, has_more, is_done = nil, {}, false, true --: is(content, Optional(piece_tree.PieceTree)); is(matches, List(regular_expression.Match))
-	local active_matcher, search_error, timer, should_go_to_match = nil, nil, nil, false --: is(active_matcher, Optional(find_and_replace.Matching)); is(search_error, Optional(String)); is(timer, Optional(timer_queues.Timer))
+	local active_matcher, search_error, timer, should_go_to_match = nil, nil, nil, false --: is(active_matcher, Optional(find_and_replace.TextMatcher)); is(search_error, Optional(String)); is(timer, Optional(timer_queues.Timer))
 
 	-- Updates the marks and the search bar without scrolling to the caret.
 	local function record_change() text_field:record_highlight_change() end
@@ -80,7 +80,7 @@ function M.new(text_field, timer_queue)
 		matches, has_more, is_done, content = {}, false, true, edited_text.content
 		local used_matcher = active_matcher
 		if not used_matcher then return end
-		local run_next_step = nil --: is(run_next_step, Optional(find_and_replace.Step))
+		local run_next_step = nil --: is(run_next_step, Optional(find_and_replace.SearchStep))
 		is_done = false
 		local function continue_searching()
 			timer = nil
@@ -120,7 +120,7 @@ function M.new(text_field, timer_queue)
 		search_text = text
 		active_matcher, search_error = nil, nil
 		if text ~= "" then
-			local new_matcher, error_message = find_and_replace.new({ text = text, is_case = is_option_enabled.case == true, is_word = is_option_enabled.word == true, is_pattern = is_option_enabled.pattern == true })
+			local new_matcher, error_message = find_and_replace.create_matcher({ text = text, is_case_sensitive = is_option_enabled.case == true, is_whole_word = is_option_enabled.word == true, is_regular_expression = is_option_enabled.pattern == true })
 			active_matcher, search_error = new_matcher, not new_matcher and error_message or nil
 		end
 		start_searching()
@@ -200,8 +200,8 @@ function M.new(text_field, timer_queue)
 		local match, used_matcher = matches[current_index or 0], active_matcher
 		if not edited_text.can_change or not used_matcher then return end
 		if not match then return move_by_matches(1) end
-		local new_text = used_matcher.replaced(edited_text:text(), match, replacement)
-		edited_text:change({ { pos = match.start_byte, removed = edited_text:get_text_range(match.start_byte, match.end_byte), inserted = new_text } }, "replace", { { anchor = match.start_byte + #new_text, caret = match.start_byte + #new_text } })
+		local new_text = used_matcher.replace_match(edited_text:text(), match, replacement)
+		edited_text:replace_ranges({ { pos = match.start_byte, removed = edited_text:get_text_range(match.start_byte, match.end_byte), inserted = new_text } }, "replace", { { anchor = match.start_byte + #new_text, caret = match.start_byte + #new_text } })
 		text_field:record_change()
 		move_by_matches(1)
 	end
@@ -214,7 +214,7 @@ function M.new(text_field, timer_queue)
 		if not edited_text.can_change or not used_matcher or not is_done or not first_match or not last_match then return 0 end
 		local text, replacements, caret, caret_change = edited_text:text(), {}, edited_text.caret, 0 --: is(replacements, List(text_edit.TextReplacement))
 		for i, match in ipairs(matches) do
-			local new_text = used_matcher.replaced(text, match, replacement)
+			local new_text = used_matcher.replace_match(text, match, replacement)
 			replacements[i] = { pos = match.start_byte, removed = text:sub(match.start_byte + 1, match.end_byte), inserted = new_text }
 			if match.end_byte <= caret then caret_change = caret_change + #new_text - (match.end_byte - match.start_byte)
 			elseif match.start_byte < caret then caret_change = match.start_byte + #new_text - caret + caret_change end
@@ -229,14 +229,14 @@ function M.new(text_field, timer_queue)
 			end
 			replacements = { { pos = first_match.start_byte, removed = text:sub(first_match.start_byte + 1, last_match.end_byte), inserted = table.concat(text_parts) } }
 		end
-		edited_text:change(replacements, "replace", { { anchor = max(0, caret + caret_change), caret = max(0, caret + caret_change) } })
+		edited_text:replace_ranges(replacements, "replace", { { anchor = max(0, caret + caret_change), caret = max(0, caret + caret_change) } })
 		text_field:record_change()
 		return count
 	end
 
 	local function count_lines()
 		--: returns(Number)
-		return (piece_tree.measured(edited_text.content, piece_tree.lines)[1] or 0) + 1
+		return (piece_tree.get_measured_values(edited_text.content, piece_tree.line_and_utf16_measure)[1] or 0) + 1
 	end
 
 	-- text: line and column, both counted from 1, such as "12" or "12:5". The column is in characters.
@@ -248,7 +248,7 @@ function M.new(text_field, timer_queue)
 		if not number then return false end
 		local current_content = edited_text.content
 		number = max(1, min(number, count_lines()))
-		local byte_offset, line_end = piece_tree.line_start(current_content, number), piece_tree.line_start(current_content, number + 1)
+		local byte_offset, line_end = piece_tree.get_line_start(current_content, number), piece_tree.get_line_start(current_content, number + 1)
 		local line_text = piece_tree.get_text_range(current_content, byte_offset, min(line_end, byte_offset + 1000000)):gsub("[\r\n]+$", "")
 		local remaining_columns = (tonumber(column) or 1) - 1
 		for letter in line_text:gmatch("[^\128-\191][\128-\191]*") do
@@ -265,7 +265,7 @@ function M.new(text_field, timer_queue)
 		--: returns(Function({}, {}))
 		local anchor, caret = edited_text.anchor, edited_text.caret
 		return function()
-			if edited_text.content.bytes >= max(anchor, caret) and text_field:select(anchor, caret) then
+			if edited_text.content.byte_count >= max(anchor, caret) and text_field:select(anchor, caret) then
 				text_field:reveal_caret()
 			end
 		end

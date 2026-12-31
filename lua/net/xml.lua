@@ -42,7 +42,7 @@ local function plain(text)
 		--: is(name, String)
 		local digits = name:match("^#x(%x+)$")
 		local code = digits and tonumber(digits, 16) or tonumber(name:match("^#(%d+)$") or "")
-		if code then return code > 0 and code < 0x110000 and (code < 0xD800 or code > 0xDFFF) and utf8.char(code) or error("not a character: &" .. name .. ";", 0) end
+		if code then return code > 0 and code < 0x110000 and (code < 0xD800 or code > 0xDFFF) and utf8.encode_code_point(code) or error("not a character: &" .. name .. ";", 0) end
 		return ENTITIES[name] or error("an unknown entity: &" .. name:sub(1, 20) .. ";", 0)
 	end))
 end
@@ -68,7 +68,7 @@ local function read(text)
 		text = text:gsub("[\128-\255]", function(one)
 			--: is(one, String)
 			local code = one:byte() or 0
-			return utf8.char(WINDOWS[code] or code)
+			return utf8.encode_code_point(WINDOWS[code] or code)
 		end)
 	end
 	local top = M.element("", "")

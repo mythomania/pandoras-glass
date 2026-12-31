@@ -11,7 +11,7 @@ local resampling = require("draw.resampling")
 local band, bor, rshift, lshift = bit.band, bit.bor, bit.rshift, bit.lshift
 local floor, ceil, min, max, sqrt, atan2, abs, pi = math.floor, math.ceil, math.min, math.max, math.sqrt, math.atan2, math.abs, math.pi
 
---: local Affine = harfbuzz.Affine
+--: local Affine = harfbuzz.AffineTransform
 --: local Pixels = memories.UInt32s
 -- Pairs of a position from 0 to 1, never decreasing, and a color. Colors are interpolated premultiplied and in sRGB, as in CSS
 -- (Images 3, 3.4.2).

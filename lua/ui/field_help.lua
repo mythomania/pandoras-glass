@@ -92,7 +92,7 @@ function M.new(options)
 	-- cancel_request: cancels the request whose result opens the next popup. hover_change_count: changes whenever the pointer moves to
 	-- something else.
 	local self = setmetatable({ options = options, edited_text = edited_text, assisted_text = assistants, popup = popup, cancel_request = cancel_request, hovered_byte = hovered_byte, hover_change_count = 0, is_popup_hovered = false, has_unhandled_edit = false, stop_following_edits = do_nothing, changes = change_tracking.new() }, Help)
-	self.stop_following_edits = edited_text:follow(function(start_byte, end_byte, text)
+	self.stop_following_edits = edited_text:subscribe_to_changes(function(start_byte, end_byte, text)
 		assistants:replaced(start_byte, end_byte, text)
 		self.has_unhandled_edit = true
 		local open_popup = self.popup
@@ -149,7 +149,7 @@ local function rename_text_changes(self, text_changes, source_line)
 end
 
 -- Returns the problems to mark in a range, sorted. The list is empty if the user has turned marks off.
-function Help:marks(start_byte, end_byte)
+function Help:list_problems_in_range(start_byte, end_byte)
 	--: is(start_byte, Number); is(end_byte, Number)
 	--: returns(List(assisted_text.LocatedProblem))
 	if not self.options.get_help_settings().should_mark_problems then return {} end
@@ -247,7 +247,7 @@ function Help:get_word_range_at(byte_offset)
 	--: returns(Number, Number)
 	local content = self.edited_text.content
 	local search_start = max(0, byte_offset - MAX_WORD_BYTES)
-	local word_start, word_end = piece_tree.get_text_range(content, search_start, byte_offset):match("[%w_\128-\255]*$"), piece_tree.get_text_range(content, byte_offset, min(content.bytes, byte_offset + MAX_WORD_BYTES)):match("^[%w_\128-\255]*")
+	local word_start, word_end = piece_tree.get_text_range(content, search_start, byte_offset):match("[%w_\128-\255]*$"), piece_tree.get_text_range(content, byte_offset, min(content.byte_count, byte_offset + MAX_WORD_BYTES)):match("^[%w_\128-\255]*")
 	return byte_offset - #(word_start or ""), byte_offset + #(word_end or "")
 end
 
@@ -256,7 +256,7 @@ local function show_information(self, byte_offset, by_pointer, with_explanation)
 	--: is(self, Help); is(byte_offset, Number); is(by_pointer, Boolean); is(with_explanation, Boolean)
 	--: returns()
 	self:close_popup()
-	local located_problems = self:marks(byte_offset, byte_offset)
+	local located_problems = self:list_problems_in_range(byte_offset, byte_offset)
 	local first_problem, explanations, fix_items = located_problems[1], {}, {} --: is(explanations, List(PopupText)); is(fix_items, List(PopupItem))
 	local word_start, word_end = self:get_word_range_at(byte_offset)
 	local popup = { kind = "about", start_byte = first_problem and first_problem.from_byte or word_start, end_byte = first_problem and first_problem.to_byte or word_end, popup_texts = create_problem_texts(located_problems), popup_items = {}, active_item_index = 0, captures_item_keys = false, caret_byte = self.edited_text.caret, was_requested_by_command = not by_pointer, was_opened_by_pointer = by_pointer } --: is(popup, HelpPopupContent)
@@ -518,7 +518,7 @@ function Help:apply_item(item_index)
 		length_change = length_change + #text_change.text - (text_change.to_byte - text_change.from_byte)
 	end
 	local selection = { anchor = caret, caret = caret } --: is(selection, text_edit.Selection)
-	if #replacements > 0 then edited_text:change(replacements, popup.kind == "completion" and "completion" or "fix", { selection }) end
+	if #replacements > 0 then edited_text:replace_ranges(replacements, popup.kind == "completion" and "completion" or "fix", { selection }) end
 	self.options.on_help_changed()
 end
 
@@ -592,7 +592,7 @@ function Help:handle_pointer_hover(byte_offset, replacement_markdown)
 			local help_popup_content = { kind = "about", start_byte = byte_offset, end_byte = byte_offset, popup_texts = { { problem_kind = nil, text = replacement_markdown } }, popup_items = {}, active_item_index = 0, captures_item_keys = false, caret_byte = self.edited_text.caret, was_requested_by_command = false, was_opened_by_pointer = true } --: is(help_popup_content, HelpPopupContent)
 			return set_popup(self, help_popup_content)
 		end
-		if help_settings.should_explain_on_hover or #self:marks(byte_offset, byte_offset) > 0 then show_information(self, byte_offset, true, help_settings.should_explain_on_hover) end
+		if help_settings.should_explain_on_hover or #self:list_problems_in_range(byte_offset, byte_offset) > 0 then show_information(self, byte_offset, true, help_settings.should_explain_on_hover) end
 	end)
 end
 

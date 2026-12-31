@@ -21,7 +21,7 @@ local turns_of = require("windows.event_loop")
 local win = require("c.win")
 local windows = require("window.window")
 
---: System = { c = win.Library, memory = memories.Memory, turns = turns_of.M, desk = desks.Desk, passing = passings.M, glyphs = images.M, windows = Map(windows.Window, Function({}, {})), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: System = { c = win.Library, memory = memories.Memory, turns = turns_of.M, desk = desks.Desk, passing = passings.M, glyphs = images.GlyphImages, windows = Map(windows.Window, Function({}, {})), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 local Pane = {}
 Pane.__index = Pane

@@ -54,8 +54,8 @@ local function typed(text, input)
 	if not json.is_utf8(text) then return nil, "this isn't a text" end
 	local out = {}
 	--: is(out, List(String))
-	for _, code in ipairs(utf8.decode(text)) do
-		local key = { discriminator = "character", text = utf8.char(code) } --: is(key, terminal.Key)
+	for _, code in ipairs(utf8.decode_lossy(text)) do
+		local key = { discriminator = "character", text = utf8.encode_code_point(code) } --: is(key, terminal.Key)
 		if code == 10 then key = { discriminator = "named", name = "enter" }
 		elseif code == 9 then key = { discriminator = "named", name = "tab" }
 		elseif code < 32 or code >= 127 and code < 160 then return nil, ("no key types the character U+%04X"):format(code) end

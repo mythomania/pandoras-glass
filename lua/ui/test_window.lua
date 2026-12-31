@@ -18,7 +18,7 @@ local M = {}
 -- should_focus_first_element: behave like a window that opens. In browsers, no element gets the initial focus.
 -- process_external_input: returns whether something has arrived from outside. Called after each step until it returns false.
 --: TestWindowOptions = {
---:   user_preferences = elements.UserPreferences, glyphs = glyphs.M, memory = memory.Memory, ui_state = persistent_state.UiState,
+--:   user_preferences = elements.UserPreferences, glyphs = glyphs.GlyphImages, memory = memory.Memory, ui_state = persistent_state.UiState,
 --:   create_root_element = Function({ String }, { elements.Element }), width = Number, height = Number, scale = Optional(Number), clock = TestClock,
 --:   process_external_input = Optional(Function({}, { Boolean })), should_focus_first_element = Optional(Boolean),
 --: }

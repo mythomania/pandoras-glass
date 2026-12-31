@@ -19,7 +19,7 @@ function T.any_of_the_entries()
 	eq(some[1], "one two three five") eq(some[2], "five\n")
 	-- As one step in the text itself.
 	local on = edits.new({ text = set.texts[1].content, multiline = true, now_ms = function() return 0 end })
-	on:change(edit_set.compute_replacements_by_text(set, { true, true, true })[1], "set", { { anchor = 0, caret = 0 } })
+	on:replace_ranges(edit_set.compute_replacements_by_text(set, { true, true, true })[1], "set", { { anchor = 0, caret = 0 } })
 	eq(on:text(), both[1]) on:undo() eq(on:text(), "one two three")
 	set.validate_content = function(i, content) return i == 1 and not content:find("two") and "two is needed" or nil end
 	local none, why = edit_set.compute_resulting_contents(set, { true })

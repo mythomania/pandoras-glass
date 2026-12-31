@@ -34,9 +34,9 @@ local M = {}
 local cos, exp, floor, max, min, rad, sin = math.cos, math.exp, math.floor, math.max, math.min, math.rad, math.sin
 
 --: Amount = { default_amount = Number, min_amount = Number, max_amount = Number, step_factor = Optional(Number) }
---: LensOptions = { fonts = layouts.Fonts, amount_range = Optional(Amount) }
+--: LensOptions = { fonts = layouts.LayoutFonts, amount_range = Optional(Amount) }
 --: LensType = { id = String, label = String, keywords = String, clicks = String, amount_range = Amount, plain = Optional(Function({ Number }, { Number })), draw = Optional(Function({ display.DisplayList, Number, Number, Number, Number }, {})), map_to_content = Function({ Number, Number, Number, Number }, { Number, Number }) }
---: extends(layouts.Layout, display.RecordableTextLayout)
+--: extends(layouts.TextLayout, display.RecordableTextLayout)
 --: Button = { name = String, angle = Number }
 
 -- How wide the ring is that it's held by, the buttons on that, and how far the shadow goes.
@@ -69,7 +69,7 @@ function Lens:say(scale)
 	local percent = plain(self.amount) * (scale or 1) * 100
 	local text = percent < 10 and ("%.1f %%"):format(percent) or ("%.0f %%"):format(percent)
 	if text == self.said then return end
-	local laid = layouts.new(text, { fonts = self.fonts, size = LETTERS }) --: is(laid, Optional(layouts.Layout))
+	local laid = layouts.create_layout(text, { fonts = self.fonts, size = LETTERS }) --: is(laid, Optional(layouts.TextLayout))
 	self.said, self.laid, self.count = text, laid, self.count + 1
 end
 
@@ -77,7 +77,7 @@ end
 local function said_at(self)
 	--: is(self, Lens)
 	--: returns(Optional(Number), Number, Number)
-	local laid = self.laid --: is(laid, Optional(layouts.Layout))
+	local laid = self.laid --: is(laid, Optional(layouts.TextLayout))
 	if not laid then return nil, 0, 0 end
 	local by, wide = self.r + RIM / 2, laid.width + 2 * PAD
 	return self.x + cos(rad(SAID_AT)) * by - wide / 2, self.y + sin(rad(SAID_AT)) * by - HIGH / 2, wide
@@ -208,7 +208,7 @@ function Lens:draw_frame(on)
 		end
 	end
 	local left, top, wide = said_at(self)
-	local laid = self.laid --: is(laid, Optional(layouts.Layout))
+	local laid = self.laid --: is(laid, Optional(layouts.TextLayout))
 	if left and laid then
 		on:shape({ x = left, y = top, width = wide, height = HIGH, corner_radius = HIGH / 2 }, RING)
 		on:shape({ x = left, y = top, width = wide, height = HIGH, corner_radius = HIGH / 2, border = 1 }, EDGE)

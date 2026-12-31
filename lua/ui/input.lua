@@ -359,10 +359,10 @@ local function press_text_field(node, field, x, y, count, extend, adds)
 	x, y = element_tree.point_to_node_coordinates(node, x, y)
 	local opens = count == 2 and not extend and not field.edited_text.can_change and field.try_begin_editing
 	if opens then
-		text_field_renderer.get_editor(field):press(x - node.drawn_x + element_tree.get_hidden_start_width(node), y - node.drawn_y, "char", false, false)
+		text_field_renderer.get_editor(field):start_pointer_selection(x - node.drawn_x + element_tree.get_hidden_start_width(node), y - node.drawn_y, "char", false, false)
 		if opens() then return field:record_change() end
 	end
-	text_field_renderer.get_editor(field):press(x - node.drawn_x + element_tree.get_hidden_start_width(node), y - node.drawn_y, count == 2 and "word" or count > 2 and "paragraph" or "char", extend, adds)
+	text_field_renderer.get_editor(field):start_pointer_selection(x - node.drawn_x + element_tree.get_hidden_start_width(node), y - node.drawn_y, count == 2 and "word" or count > 2 and "paragraph" or "char", extend, adds)
 	field:record_change()
 end
 
@@ -377,8 +377,8 @@ local function is_on_selected_text(node, field, x, y)
 	if selection_start == selection_end or field.edited_text.password then return false end
 	x, y = element_tree.point_to_node_coordinates(node, x, y)
 	local x_in_field = x - node.drawn_x + element_tree.get_hidden_start_width(node)
-	if text_field_renderer.get_editor(field):is_in_base(x_in_field) then return false end
-	local byte_offset = text_field_renderer.get_editor(field):position_at(x_in_field, y - node.drawn_y)
+	if text_field_renderer.get_editor(field):is_in_base_column(x_in_field) then return false end
+	local byte_offset = text_field_renderer.get_editor(field):get_position_at(x_in_field, y - node.drawn_y)
 	return byte_offset >= selection_start and byte_offset < selection_end
 end
 
@@ -899,7 +899,7 @@ function Input:move_pointer(x, y)
 		self.ui:scroll_by(scrolling, gesture.last_y - y)
 	elseif node and field then
 		local at_x, at_y = element_tree.point_to_node_coordinates(node, x, y)
-		text_field_renderer.get_editor(field):drag(at_x - node.drawn_x + element_tree.get_hidden_start_width(node), at_y - node.drawn_y)
+		text_field_renderer.get_editor(field):extend_pointer_selection(at_x - node.drawn_x + element_tree.get_hidden_start_width(node), at_y - node.drawn_y)
 		field:record_change()
 	elseif gesture.selecting_field_path then
 		gesture.is_finished = true
@@ -1144,8 +1144,8 @@ local function find_text_drop_target(self, x, y)
 	if not node or not control or not field or not control.paste_text or not field.edited_text.can_change then return nil, nil, 0 end
 	local at_x, at_y = element_tree.point_to_node_coordinates(node, x, y)
 	local x_in_field = at_x - node.drawn_x + element_tree.get_hidden_start_width(node)
-	if text_field_renderer.get_editor(field):is_in_base(x_in_field) then return nil, nil, 0 end
-	return node, field, (text_field_renderer.get_editor(field):position_at(x_in_field, at_y - node.drawn_y))
+	if text_field_renderer.get_editor(field):is_in_base_column(x_in_field) then return nil, nil, 0 end
+	return node, field, (text_field_renderer.get_editor(field):get_position_at(x_in_field, at_y - node.drawn_y))
 end
 
 -- Must be called while something is dragged over the UI. If the point is over a text field that accepts text, shows where it would be
@@ -1184,7 +1184,7 @@ function Input:drop_data_offer(x, y, data_offer)
 	local paste = node.element.control and node.element.control.paste_text
 	self.ui:set_focus(node.path, false)
 	if lifted and lifted.path == node.path and field:has_content(lifted.version) then
-		field.edited_text:move(byte_offset)
+		field.edited_text:move_selected_text(byte_offset)
 		field:record_change()
 		return data_offer.finish_reading()
 	end

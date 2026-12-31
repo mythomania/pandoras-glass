@@ -112,8 +112,8 @@ local MIN_WAVEFORM_WIDTH_PX, DASH_WIDTH_PX, DASH_GAP_PX = 100, 2, 4
 --:   xs = List(Number),
 --:   top_ys = List(Number),
 --:   bottom_ys = List(Number),
---:   top_points = List(harfbuzz.Point),
---:   bottom_points = List(harfbuzz.Point),
+--:   top_points = List(harfbuzz.OutlinePoint),
+--:   bottom_points = List(harfbuzz.OutlinePoint),
 --:   known_end_x = Number,
 --: }
 -- The toolbar and the row of a list can show the same waveform.
@@ -220,14 +220,14 @@ function M.get_waveform_draw_function(wave)
 			local top = (outline.top_ys[last_played_point] or 0) + ((outline.top_ys[last_played_point + 1] or 0) - (outline.top_ys[last_played_point] or 0)) * fraction
 			local bottom = (outline.bottom_ys[last_played_point] or 0) + ((outline.bottom_ys[last_played_point + 1] or 0) - (outline.bottom_ys[last_played_point] or 0)) * fraction
 			if split_x - KNOB_RADIUS_PX > 0.01 then
-				local played_contour = {} --: is(played_contour, harfbuzz.Contour)
+				local played_contour = {} --: is(played_contour, harfbuzz.GlyphContour)
 				for i = 1, last_played_point do played_contour[#played_contour + 1] = outline.top_points[i] end
 				played_contour[#played_contour + 1], played_contour[#played_contour + 2] = { split_x, top, 1 }, { split_x, bottom, 1 }
 				for i = last_played_point, 1, -1 do played_contour[#played_contour + 1] = outline.bottom_points[i] end
 				display_list:shape({ path = { played_contour } }, color)
 			end
 			if outline.known_end_x - split_x > 0.01 then
-				local remaining_contour = { { split_x, top, 1 } } --: is(remaining_contour, harfbuzz.Contour)
+				local remaining_contour = { { split_x, top, 1 } } --: is(remaining_contour, harfbuzz.GlyphContour)
 				for i = last_played_point + 1, point_count do
 					if (xs[i] or 0) > split_x then remaining_contour[#remaining_contour + 1] = outline.top_points[i] end
 				end

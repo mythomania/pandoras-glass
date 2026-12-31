@@ -725,10 +725,10 @@ function M.new(o, around, feed)
 	end })
 	-- A name with its value that the filter compares is shown as a token; the text stays what is typed and kept.
 	words:set_token_reader(function(text)
-		local pieces, out = has.supply.pieces, {} --: is(out, List(editors.Token))
+		local pieces, out = has.supply.pieces, {} --: is(out, List(editors.TextToken))
 		for _, piece in ipairs(pieces and pieces(text) or {}) do
 			local colon = piece.colon
-			if colon then out[#out + 1] = { start_byte = piece.from - 1, colon = colon - 1, end_byte = piece.to - 1 } end
+			if colon then out[#out + 1] = { start_byte = piece.from - 1, name_end_byte = colon - 1, end_byte = piece.to - 1 } end
 		end
 		return out
 	end)

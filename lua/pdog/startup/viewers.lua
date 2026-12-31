@@ -27,7 +27,7 @@ local left_out = require("folders.ignore_rules")
 local layouts = require("text.layout")
 local memories = require("bind.memory")
 local moving_levels = require("pdog.audio_level_animation")
-local names = require("unicode.names")
+local names = require("unicode.character_names")
 local one_playing = require("pdog.exclusive_playback")
 local open_text = require("pdog.open_text")
 local own_settings = require("pdog.settings")
@@ -67,7 +67,7 @@ local web_loading = require("pdog.web_loading")
 --:   things = things_at.ThingsAt,
 --:   where_is = Function({ String }, { String }),
 --:   properties = Optional(set_properties.SetProperties),
---:   character_names = Function({}, { names.Names }),
+--:   character_names = Function({}, { names.CharacterNames }),
 --:   saving = savings.Saving,
 --:   settings = own_settings.Settings,
 --:   person = elements.UserPreferences,
@@ -330,7 +330,7 @@ return function(o)
 		also.new(require("pdog.viewers.image")({ checkers = checkers_of, opener = require("pdog.opening_images")({ open = open_picture, read = sys.read_image, png = require("draw.png_encoder")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.random_ids")(sys.random_bytes) end } }), { alternative_views = { also.text(text_way, svg_of, function(around) return svg_of(around) ~= nil and view_of("svg") == "text" end), card, contents }, return_action_id = "as_picture" }),
 		require("pdog.viewers.pdf").new(require("pdog.opening_pdf")({ pdf = sys.pdf_support, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, schedule = sys.schedule, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
 			fonts = function() return pdf_fonts(person.get_text_style(16).fonts) end })),
-		require("pdog.viewers.font").new(require("pdog.opening_fonts")({ reader = sys.font_reader, path_of = on_disk.path_of, names = o.character_names }), font_folder and require("pdog.installing_fonts").new({ files = sys.files, home = home, folder = font_folder, files_of = sys.fonts.files_of, path_of = on_disk.path_of }) or nil),
+		require("pdog.viewers.font").new(require("pdog.opening_fonts")({ reader = sys.font_reader, path_of = on_disk.path_of, names = o.character_names }), font_folder and require("pdog.installing_fonts").new({ files = sys.files, home = home, folder = font_folder, files_of = sys.fonts.list_font_paths, path_of = on_disk.path_of }) or nil),
 		also.new(require("pdog.viewers.video")({ shared = spectrograms.plays, peaks = sound_peaks.wave, peaks_of = sound_peaks.of, wave_color = o.wave_color, stage = stage, display = sound_display, show = show_sound, open = sys.open_video, play = sys.play_video, memory = sys.memory, takes_planes = sys.gpu_selector and sys.gpu_selector.is_gpu_rendering, path_of = on_disk.path_of, facts = film_facts, volumes = volumes, beside = subtitles_beside, small = function(from, side, told)
 			sys.read_image(from, { max_output_size = { width = side, height = side } }, function(image) told(image) end)
 		end }), { alternative_views = { spectrograms.other }, return_action_id = "as_player" }),
@@ -340,7 +340,7 @@ return function(o)
 		-- Only reached where models can't be drawn, or this one can't.
 		avatar_ways.shown,
 		also.new(data_way, { alternative_views = { card, chat }, return_action_id = "as_structure" }),
-		require("pdog.viewers.metadata")({ reading = metadata, read_font = require("font.font_metadata").new({ reader = sys.font_reader, path_from_address = on_disk.path_of, names = o.character_names }), data = data_way, set = properties_set and properties_set.of }),
+		require("pdog.viewers.metadata")({ reading = metadata, read_font = require("font.font_metadata").create_font_metadata_reader({ reader = sys.font_reader, path_from_address = on_disk.path_of, get_character_names = o.character_names }), data = data_way, set = properties_set and properties_set.of }),
 		weights_ways.asked,
 		avatar_ways.asked,
 		executable_ways.asked,

@@ -40,7 +40,7 @@ function M.new(o)
 		local at = guest and guest.part_path
 		if not at then return nil end
 		if path == at then return "" end
-		return texts.starts(path, at .. "/") and path:sub(#at + 1) or nil
+		return texts.starts_with(path, at .. "/") and path:sub(#at + 1) or nil
 	end
 	local function box_of(is_it)
 		--: is(is_it, Function({ String }, { Boolean }))

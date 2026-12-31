@@ -632,7 +632,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 			end
 			-- The text was changed by undo, or by another program.
 			local is_coming, is_others = false, false
-			text.field.edited_text:follow(function()
+			text.field.edited_text:subscribe_to_changes(function()
 				if is_coming then return end
 				is_coming, is_others = true, not is_ours
 				tools.schedule(function()

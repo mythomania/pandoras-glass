@@ -20,7 +20,7 @@ local M = {}
 -- Requires that prepare_editor() was called for this field.
 function M.get_editor(text_field)
 	--: is(text_field, text_fields.Field)
-	--: returns(editor.Editor)
+	--: returns(editor.TextEditor)
 	local styled_editor = text_field.styled_editor
 	if not styled_editor then error("nobody has said yet what this field looks like", 0) end
 	return styled_editor.editor
@@ -30,27 +30,27 @@ end
 function M.prepare_editor(text_field, text_style)
 	--: is(text_field, text_fields.Field)
 	--: is(text_style, text_layout.TextStyle)
-	--: returns(editor.Editor)
+	--: returns(editor.TextEditor)
 	local styled_editor = text_field.styled_editor
 	if not styled_editor then
-		local text_editor = editor.new(text_field.edited_text, text_style)
-		text_editor:compare(text_field.comparison)
-		text_editor.differs = text_field.change_marks
-		text_editor:fold_with(text_field.folding)
-		text_editor.help, text_editor.coloring, text_editor.emphasis, text_editor.pairs, text_editor.tokens = text_field.help, text_field.live_highlighting, code_colors.EMPHASIS_BY_NAME, text_field.code_options ~= nil and text_field.edited_text.can_change, text_field.token_provider
-		text_field.styled_editor, text_editor.wants_sight, text_field.is_caret_reveal_requested = { text_style = text_style, editor = text_editor }, text_field.is_caret_reveal_requested, false
+		local text_editor = editor.create_editor(text_field.edited_text, text_style)
+		text_editor:set_comparison(text_field.comparison)
+		text_editor.marked_comparison = text_field.change_marks
+		text_editor:set_folding(text_field.folding)
+		text_editor.problem_provider, text_editor.highlighting, text_editor.font_style_by_mark_name, text_editor.highlights_brackets, text_editor.token_provider = text_field.help, text_field.live_highlighting, code_colors.EMPHASIS_BY_NAME, text_field.code_options ~= nil and text_field.edited_text.can_change, text_field.token_provider
+		text_field.styled_editor, text_editor.should_scroll_to_caret, text_field.is_caret_reveal_requested = { text_style = text_style, editor = text_editor }, text_field.is_caret_reveal_requested, false
 		local initial_scroll_position, parts = text_field.initial_scroll_position, text_editor.virtualized_layout
-		if initial_scroll_position and parts then parts:begin_at(initial_scroll_position) end
+		if initial_scroll_position and parts then parts:request_scroll_position(initial_scroll_position) end
 		return text_editor
 	elseif styled_editor.text_style ~= text_style then
 		styled_editor.text_style = text_style
-		styled_editor.editor:restyle(text_style)
+		styled_editor.editor:set_style(text_style)
 		text_field:record_change()
 	end
-	styled_editor.editor:compare(text_field.comparison)
-	styled_editor.editor.differs = text_field.change_marks
-	styled_editor.editor:fold_with(text_field.folding)
-	styled_editor.editor.help, styled_editor.editor.coloring, styled_editor.editor.emphasis, styled_editor.editor.pairs, styled_editor.editor.tokens = text_field.help, text_field.live_highlighting, code_colors.EMPHASIS_BY_NAME, text_field.code_options ~= nil and text_field.edited_text.can_change, text_field.token_provider
+	styled_editor.editor:set_comparison(text_field.comparison)
+	styled_editor.editor.marked_comparison = text_field.change_marks
+	styled_editor.editor:set_folding(text_field.folding)
+	styled_editor.editor.problem_provider, styled_editor.editor.highlighting, styled_editor.editor.font_style_by_mark_name, styled_editor.editor.highlights_brackets, styled_editor.editor.token_provider = text_field.help, text_field.live_highlighting, code_colors.EMPHASIS_BY_NAME, text_field.code_options ~= nil and text_field.edited_text.can_change, text_field.token_provider
 	return styled_editor.editor
 end
 
@@ -81,11 +81,11 @@ local function is_command_available(command, text_field)
 	local edited_text, comparison, help = text_field.edited_text, text_field.comparison, text_field.help
 	local helps = command.required_help_feature
 	if helps and not (help and help:is_feature_available(helps)) then return false end
-	return (not command.requires_swappable_comparison or comparison ~= nil and comparison.swap ~= nil) and (not command.requires_editable_text or edited_text.can_change) and (not command.only_moves_caret or edited_text.can_change or not edited_text.multiline) and (not command.requires_multiline_text or edited_text.multiline) and (not command.requires_code or text_field.code_options ~= nil) and (not command.requires_comparison or text_field.comparison ~= nil)
+	return (not command.requires_swappable_comparison or comparison ~= nil and comparison.swap_texts ~= nil) and (not command.requires_editable_text or edited_text.can_change) and (not command.only_moves_caret or edited_text.can_change or not edited_text.multiline) and (not command.requires_multiline_text or edited_text.multiline) and (not command.requires_code or text_field.code_options ~= nil) and (not command.requires_comparison or text_field.comparison ~= nil)
 end
 
 local function run_command_for_key(text_editor, text_field, event)
-	--: is(text_editor, editor.Editor); is(text_field, text_fields.Field); is(event, controls.Key)
+	--: is(text_editor, editor.TextEditor); is(text_field, text_fields.Field); is(event, controls.Key)
 	--: returns(Boolean)
 	local press = input_bindings.input_from_key_event(event)
 	for _, binding in ipairs(press and binding_index.bindings_by_input["text " .. press] or {}) do
@@ -153,7 +153,7 @@ local function format_fold_preview(edited_text, fold)
 	end
 	while lines[#lines] and not (lines[#lines] or ""):find("%S") do lines[#lines] = nil end
 	for i, line in ipairs(lines) do lines[i] = line:sub(#(common_indent or "") + 1) end
-	if fold.lines > #lines then lines[#lines + 1] = "…" end
+	if fold.hidden_line_count > #lines then lines[#lines + 1] = "…" end
 	return "~~~~~~\n" .. table.concat(lines, "\n") .. "\n~~~~~~"
 end
 
@@ -198,7 +198,7 @@ function M.create_text_field_control(options)
 			return true
 		end,
 		list_inner_controls = (text_field.comparison or text_field.folding) and function() return field_accessibility.list_inner_controls(text_editor, text_editor.width or 0) end or nil,
-		find_cursor_shape_at = (text_field.comparison or text_field.folding) and function(x, y) return text_editor:is_on_control(x, y) and "pointer" or nil end or nil,
+		find_cursor_shape_at = (text_field.comparison or text_field.folding) and function(x, y) return text_editor:is_control_at(x, y) and "pointer" or nil end or nil,
 		should_capture_key = (text_field.code_options or text_field.help) and function(key_event)
 			local help = text_field.help
 			return help ~= nil and help:should_capture_key(key_event) or text_field.code_options ~= nil and key_event.key_name == "tab" and not key_event.is_ctrl_pressed and edited_text.can_change
@@ -209,7 +209,7 @@ function M.create_text_field_control(options)
 			if is_new then text_field:record_change() end
 			-- Folded text has no position, so use the end of the line above.
 			if help and fold then help:handle_pointer_hover(fold.start_byte - (edited_text:get_text_range(fold.start_byte - 2, fold.start_byte) == "\r\n" and 2 or 1), format_fold_preview(edited_text, fold))
-			elseif help then help:handle_pointer_hover(text_editor:byte_under(pointer_position.element_x, pointer_position.element_y), nil) end
+			elseif help then help:handle_pointer_hover(text_editor:get_character_offset_at(pointer_position.element_x, pointer_position.element_y), nil) end
 		end or nil,
 		on_pointer_leave = (text_field.help or text_field.folding) and function()
 			local help = text_field.help
@@ -218,7 +218,7 @@ function M.create_text_field_control(options)
 		end or nil,
 		get_copied_text = function(should_cut)
 			if should_cut and not edited_text.can_change then return nil end
-			local text, is_in_base = text_editor:selected_text()
+			local text, is_in_base = text_editor:get_selected_text()
 			if text and should_cut and not is_in_base then
 				edited_text:replace_selections({ "" }, "delete")
 				text_field:record_change()

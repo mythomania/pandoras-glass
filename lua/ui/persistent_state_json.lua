@@ -68,9 +68,9 @@ local function is_there(edit)
 	local function can(text_source)
 		--: is(text_source, Optional(edits.TextSource))
 		--: returns(Boolean)
-		return not text_source or text_source.read_text_range(text_source.bytes - 1, text_source.bytes) ~= nil
+		return not text_source or text_source.read_text_range(text_source.byte_count - 1, text_source.byte_count) ~= nil
 	end
-	for _, replacement in ipairs(edit.replacements) do if not can(replacement.removed_held) or not can(replacement.inserted_held) then return false end end
+	for _, replacement in ipairs(edit.replacements) do if not can(replacement.removed_source) or not can(replacement.inserted_source) then return false end end
 	return true
 end
 -- An edit: [kind, at, [pos, removed, inserted, of the next change, …], [anchor, caret, …] before, the same after]
@@ -84,9 +84,9 @@ local function write_edits(edit_history, text_sources)
 		--: is(text, String); is(text_source, Optional(edits.TextSource))
 		--: returns(Json)
 		if not text_source then return text end
-		if not text_sources then return text_source.read_text_range(0, text_source.bytes) or "" end
+		if not text_sources then return text_source.read_text_range(0, text_source.byte_count) or "" end
 		text_sources[#text_sources + 1] = text_source
-		return text_source.bytes
+		return text_source.byte_count
 	end
 	-- Those before one that can't be undone or redone any more can't be either.
 	local first_usable_index = 1
@@ -97,8 +97,8 @@ local function write_edits(edit_history, text_sources)
 		local parts = {} --: is(parts, List(Json))
 		for _, replacement in ipairs(edit.replacements) do
 			parts[#parts + 1] = replacement.pos
-			parts[#parts + 1] = write_text(replacement.removed, replacement.removed_held)
-			parts[#parts + 1] = write_text(replacement.inserted, replacement.inserted_held)
+			parts[#parts + 1] = write_text(replacement.removed, replacement.removed_source)
+			parts[#parts + 1] = write_text(replacement.inserted, replacement.inserted_source)
 		end
 		items[#items + 1] = list_from_items({ edit.edit_category, edit.edited_at_ms, list_from_items(parts), write_selections(edit.selections_before), write_selections(edit.selections_after) })
 	end
@@ -135,7 +135,7 @@ local function read_edits(value, take)
 			for j = 1, #replacement_items, 3 do
 				local removed, removed_held = read_text(replacement_items[j + 1])
 				local inserted, inserted_held = read_text(replacement_items[j + 2])
-				parts[#parts + 1] = { pos = values.expect_number(replacement_items[j]), removed = removed, inserted = inserted, removed_held = removed_held, inserted_held = inserted_held }
+				parts[#parts + 1] = { pos = values.expect_number(replacement_items[j]), removed = removed, inserted = inserted, removed_source = removed_held, inserted_source = inserted_held }
 			end
 			if #parts == 0 then error("an edit without a place", 0) end
 			edit_history[#edit_history + 1] = { edit_category = values.expect_text(edit_items[1]), replacements = parts, selections_before = read_selections(edit_items[4]), selections_after = read_selections(edit_items[5]), edited_at_ms = values.expect_number(edit_items[2]) }

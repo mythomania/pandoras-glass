@@ -1,111 +1,112 @@
--- Font files (TrueType, OpenType, collections), read a table or a part of
--- one at a time.
+-- Font files (TrueType, OpenType and collections), read a table or a part of one at a time.
 --
---   font_file.faces(file) -> the faces of an open file: for each its tables,
---     { [tag] = Table }. Empty for a file of another kind.
---
--- A file can change while it is open. What was read doesn't, and each read
--- stands for itself.
+-- A file can change while it is open. Bytes that were read stay the same, but two reads can return parts of different versions.
 local memory = require("bind.memory")
 
 local M = {}
 
 --: local View = memory.View
--- bytes(from, count): fewer at the end of the file, nil when it can't be read.
---: File = { bytes = Method({ Number, Number }, { Optional(View), Optional(String) }),
+-- bytes(offset, byte_count): Returns fewer bytes at the end of the file, and nil if it can't be read.
+--: FontFile = { bytes = Method({ Number, Number }, { Optional(View), Optional(String) }),
 --:     size = Method({}, { Optional(Number), Optional(String) }), close = Method({}, {}) }
 
--- The number of `size` bytes at offset o, or nil when v ends before.
-local function number(v, o, size)
-	--: is(v, View)
+-- Returns nil if the view ends before.
+local function read_big_endian_number(view, offset, byte_count)
+	--: is(view, View); is(offset, Number); is(byte_count, Number)
 	--: returns(Optional(Number))
-	if o < 0 or o + size > v:size() then return nil end
+	if offset < 0 or offset + byte_count > view:size() then return nil end
 	local value = 0
-	for i = o, o + size - 1 do value = value * 256 + v:get(i) end
+	for i = offset, offset + byte_count - 1 do value = value * 256 + view:get(i) end
 	return value
 end
-M.number = number
+M.read_big_endian_number = read_big_endian_number
 
-local Table = {}
-Table.__index = Table
+local FontTable = {}
+FontTable.__index = FontTable
 
--- Bytes [from, from + count) of the table, or nil unless it has them all.
-function Table:part(from, count)
-	if from < 0 or count < 0 or from + count > self.size then return nil end
-	local bytes = (self.file:bytes(self.file_offset + from, count))
-	return bytes and bytes:size() == count and bytes or nil
+-- Returns nil unless the table has all of these bytes.
+function FontTable:read_range(first_byte_offset, byte_count)
+	--: is(first_byte_offset, Number); is(byte_count, Number)
+	--: returns(Optional(View))
+	if first_byte_offset < 0 or byte_count < 0 or first_byte_offset + byte_count > self.size then return nil end
+	local bytes = (self.file:bytes(self.file_offset + first_byte_offset, byte_count))
+	return bytes and bytes:size() == byte_count and bytes or nil
 end
 
--- The whole table, read once, or what there is of it.
-function Table:read_all_bytes()
-	local all = self.whole or (self.file:bytes(self.file_offset, self.size))
-	self.whole = all
-	return all
+-- Reads the table the first time only. Returns fewer bytes if the file ends before, and nil if it can't be read.
+function FontTable:read_all_bytes()
+	--: returns(Optional(View))
+	local whole_table = self.cached_bytes or (self.file:bytes(self.file_offset, self.size))
+	self.cached_bytes = whole_table
+	return whole_table
 end
 
-local function new_table(file, at, size)
-	--: is(file, File); is(at, Number); is(size, Number)
-	--: returns(Table)
-	return setmetatable({ file = file, file_offset = at, size = size, whole = nil }, Table)
+local function new_table(file, file_offset, size)
+	--: is(file, FontFile); is(file_offset, Number); is(size, Number)
+	--: returns(FontTable)
+	return setmetatable({ file = file, file_offset = file_offset, size = size, cached_bytes = nil }, FontTable)
 end
 
---: Tables = Map(String, Table)
+--: FontTablesByTag = Map(String, FontTable)
 
--- Where the faces start.
-local function face_offsets(file)
-	--: is(file, File)
-	local head = file:bytes(0, 12)
-	if not head or head:size() < 12 then return {} end
-	local tag = head:text(0, 4)
-	if tag == "\0\1\0\0" or tag == "OTTO" or tag == "true" then return { 0 } end
-	local n = tag == "ttcf" and number(head, 8, 4)
-	if not n or n >= 10000 then return {} end
-	local starts = file:bytes(12, 4 * n)
+-- Returns where the table directory of each face begins in the file.
+local function read_face_offsets(file)
+	--: is(file, FontFile)
+	local header = file:bytes(0, 12)
+	if not header or header:size() < 12 then return {} end
+	local signature = header:text(0, 4)
+	if signature == "\0\1\0\0" or signature == "OTTO" or signature == "true" then return { 0 } end
+	local face_count = signature == "ttcf" and read_big_endian_number(header, 8, 4)
+	if not face_count or face_count >= 10000 then return {} end
+	local offset_bytes = file:bytes(12, 4 * face_count)
 	local offsets = {}
-	for i = 1, n do
-		local offset = starts and number(starts, 4 * i - 4, 4)
+	for i = 1, face_count do
+		local offset = offset_bytes and read_big_endian_number(offset_bytes, 4 * i - 4, 4)
 		if not offset then return {} end
 		offsets[i] = offset
 	end
 	return offsets
 end
 
-function M.faces(file)
-	--: is(file, File)
-	--: returns(List(Tables))
+-- Returns the tables of each face. Returns an empty list for a file that isn't a font.
+function M.list_face_tables(file)
+	--: is(file, FontFile)
+	--: returns(List(FontTablesByTag))
 	local file_size = file:size() or 0
-	local faces, shared = {}, {}
-	--: is(faces, List(Tables))
-	--: is(shared, Map(String, Table))
-	for i, start in ipairs(face_offsets(file)) do
-		local head = file:bytes(start, 12)
-		local n = head and number(head, 4, 2) or 0
-		local directory = file:bytes(start + 12, 16 * n)
+	local tables_by_face, table_by_range = {}, {}
+	--: is(tables_by_face, List(FontTablesByTag))
+	--: is(table_by_range, Map(String, FontTable))
+	for i, start in ipairs(read_face_offsets(file)) do
+		local header = file:bytes(start, 12)
+		local table_count = header and read_big_endian_number(header, 4, 2) or 0
+		local table_directory = file:bytes(start + 12, 16 * table_count)
 		local tables = {}
-		for k = 0, n - 1 do
-			local at, size = directory and number(directory, 16 * k + 8, 4), directory and number(directory, 16 * k + 12, 4)
-			if directory and at and size then
-				local tag = directory:text(16 * k, 4)
-				-- A damaged directory can name sizes that there is no memory for.
-				size = math.max(0, math.min(size, file_size - at))
-				-- The faces of a collection have most tables in common.
-				local place = at .. ":" .. size
-				local t = shared[place] or new_table(file, at, size)
-				shared[place] = t
-				tables[tag] = tables[tag] or t
+		for k = 0, table_count - 1 do
+			local file_offset, size = table_directory and read_big_endian_number(table_directory, 16 * k + 8, 4), table_directory and read_big_endian_number(table_directory, 16 * k + 12, 4)
+			if table_directory and file_offset and size then
+				local tag = table_directory:text(16 * k, 4)
+				-- A damaged directory can contain sizes that there isn't enough memory for.
+				size = math.max(0, math.min(size, file_size - file_offset))
+				-- The faces of a collection share most tables.
+				local range_key = file_offset .. ":" .. size
+				local font_table = table_by_range[range_key] or new_table(file, file_offset, size)
+				table_by_range[range_key] = font_table
+				tables[tag] = tables[tag] or font_table
 			end
 		end
-		faces[i] = tables
+		tables_by_face[i] = tables
 	end
-	return faces
+	return tables_by_face
 end
 
-local function u16(v) return string.char(math.floor(v / 256) % 256, v % 256) end
-local function u32(v) return u16(math.floor(v / 65536)) .. u16(v % 65536) end
+local function serialize_uint16(value) return string.char(math.floor(value / 256) % 256, value % 256) end
+local function serialize_uint32(value) return serialize_uint16(math.floor(value / 65536)) .. serialize_uint16(value % 65536) end
 
--- The tables of a font, whose directory starts at `start` in the file. at_of: where the content of each table is that is in the file already; contents and at: what follows the directories, and where the next one comes.
-local function directory_of(tables, at_of, contents, at)
-	--: is(tables, Map(String, String)); is(at_of, Map(String, Number)); is(contents, List(String)); is(at, Number)
+-- Returns a table directory, and the offset after the contents. offset_by_content: Where each content already is in the file; new ones are
+-- added.
+-- contents: What follows the directories. next_offset: Where the next one begins.
+local function serialize_table_directory(tables, offset_by_content, contents, next_offset)
+	--: is(tables, Map(String, String)); is(offset_by_content, Map(String, Number)); is(contents, List(String)); is(next_offset, Number)
 	--: returns(String, Number)
 	local tags = {}
 	for tag in pairs(tables) do tags[#tags + 1] = tag end
@@ -113,20 +114,20 @@ local function directory_of(tables, at_of, contents, at)
 	local directory = {} --: is(directory, List(String))
 	for i, tag in ipairs(tags) do
 		local bytes = tables[tag] or ""
-		local own = at_of[bytes]
-		if not own then
-			own = at
-			at_of[bytes] = at
+		local table_offset = offset_by_content[bytes]
+		if not table_offset then
+			table_offset = next_offset
+			offset_by_content[bytes] = next_offset
 			contents[#contents + 1] = bytes .. ("\0"):rep(-#bytes % 4)
-			at = at + #bytes + -#bytes % 4
+			next_offset = next_offset + #bytes + -#bytes % 4
 		end
-		-- HarfBuzz doesn't look at the checksum.
-		directory[i] = tag .. u32(0) .. u32(own) .. u32(#bytes)
+		-- HarfBuzz ignores the checksum.
+		directory[i] = tag .. serialize_uint32(0) .. serialize_uint32(table_offset) .. serialize_uint32(#bytes)
 	end
-	return "\0\1\0\0" .. u16(#tags) .. ("\0"):rep(6) .. table.concat(directory), at
+	return "\0\1\0\0" .. serialize_uint16(#tags) .. ("\0"):rep(6) .. table.concat(directory), next_offset
 end
 
-local function size_of(tables)
+local function get_directory_size(tables)
 	--: is(tables, Map(String, String))
 	--: returns(Number)
 	local size = 12
@@ -134,28 +135,28 @@ local function size_of(tables)
 	return size
 end
 
--- A font file of some tables.
-function M.join(tables)
+-- Returns a font file with these tables, by tag.
+function M.serialize_font(tables)
 	--: is(tables, Map(String, String))
 	--: returns(String)
 	local contents = {} --: is(contents, List(String))
-	local directory = directory_of(tables, {}, contents, size_of(tables))
+	local directory = serialize_table_directory(tables, {}, contents, get_directory_size(tables))
 	return directory .. table.concat(contents)
 end
 
--- A collection of fonts, each its tables. Equal tables are there once.
-function M.collect(fonts)
+-- Returns a font collection. Each font is given by its tables. Fonts share tables with equal content.
+function M.serialize_collection(fonts)
 	--: is(fonts, List(Map(String, String)))
 	--: returns(String)
-	local start, at_of, contents, starts, directories = 12 + 4 * #fonts, {}, {}, {}, {} --: is(at_of, Map(String, Number)); is(contents, List(String)); is(starts, List(String)); is(directories, List(String))
-	local at = start
-	for _, tables in ipairs(fonts) do at = at + size_of(tables) end
+	local directory_offset, offset_by_content, contents, directory_offsets, directories = 12 + 4 * #fonts, {}, {}, {}, {} --: is(offset_by_content, Map(String, Number)); is(contents, List(String)); is(directory_offsets, List(String)); is(directories, List(String))
+	local next_offset = directory_offset
+	for _, tables in ipairs(fonts) do next_offset = next_offset + get_directory_size(tables) end
 	for i, tables in ipairs(fonts) do
-		starts[i] = u32(start)
-		directories[i], at = directory_of(tables, at_of, contents, at)
-		start = start + size_of(tables)
+		directory_offsets[i] = serialize_uint32(directory_offset)
+		directories[i], next_offset = serialize_table_directory(tables, offset_by_content, contents, next_offset)
+		directory_offset = directory_offset + get_directory_size(tables)
 	end
-	return "ttcf" .. u32(65536) .. u32(#fonts) .. table.concat(starts) .. table.concat(directories) .. table.concat(contents)
+	return "ttcf" .. serialize_uint32(65536) .. serialize_uint32(#fonts) .. table.concat(directory_offsets) .. table.concat(directories) .. table.concat(contents)
 end
 
 return M

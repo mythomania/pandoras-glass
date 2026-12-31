@@ -60,8 +60,8 @@ export const share_content = (one, _other) => one;
 /** @typedef {{ text_range: QuotedTextRange, line_number: number }} LocatedTextRange */
 /** @typedef {(told: (marks: Mark[]) => void) => (() => void) | undefined} ReadOutlineFunction */
 /**
- * A part of the text that is drawn as a unit, in bytes. colon: The end of the name at its start.
- * @typedef {{ start_byte: number, colon: number, end_byte: number }} Token
+ * A part of the text that is drawn as a unit, in bytes. name_end_byte: After its name.
+ * @typedef {{ start_byte: number, name_end_byte: number, end_byte: number }} Token
  */
 /** @typedef {{ list_tokens_in_range: (from: number, to: number) => Token[] }} Tokens */
 
@@ -99,9 +99,9 @@ class Text {
 		this.on_edit_history_changed = undefined;
 		/**
 		 * In a window, called when an edit can't be undone or redone. Never called here.
-		 * @type {((is_forth: boolean) => void) | undefined}
+		 * @type {((is_redo: boolean) => void) | undefined}
 		 */
-		this.stuck = undefined;
+		this.on_history_step_failed = undefined;
 		/** @type {Edit[]} */
 		this.undo_stack = [];
 		/** @type {Edit[]} */
@@ -132,8 +132,8 @@ class Text {
 		return [this.anchor, this.caret];
 	}
 
-	/** In a window, groups edits into one undo step. Has no effect here. @param {boolean} _is_on @param {boolean} _is_back */
-	together(_is_on, _is_back) {}
+	/** In a window, groups edits into one undo step. Has no effect here. @param {boolean} _is_grouping @param {boolean} _should_undo_group */
+	set_edit_grouping(_is_grouping, _should_undo_group) {}
 
 	/** @param {string} text */
 	set_text(text) {
@@ -141,7 +141,7 @@ class Text {
 	}
 
 	/** @param {string} text */
-	start_over(text) {
+	reset_text(text) {
 		this.text = text;
 	}
 

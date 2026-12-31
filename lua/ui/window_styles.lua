@@ -840,7 +840,7 @@ function M.new(options)
 		local base = font_family and find_text_style_in_font and find_text_style_in_font(inherited_style.font_size_rem * 16, font_family) or user_preferences.get_text_style(inherited_style.font_size_rem * 16, inherited_style.font_weight)
 		local cached_style = styles[name]
 		if cached_style and cached_style.base == base then return cached_style.style end
-		local style = { fonts = base.fonts, size = base.size, align = align, direction = base.direction, language = base.language, tab = tab_width, should_indent_wrapped_lines = should_indent_wrapped_lines }
+		local style = { fonts = base.fonts, size = base.size, alignment = align, direction = base.direction, language = base.language, tab_spaces = tab_width, should_indent_wrapped_lines = should_indent_wrapped_lines }
 		--: is(style, text_layouts.TextStyle)
 		styles[name] = { base = base, style = style }
 		return style

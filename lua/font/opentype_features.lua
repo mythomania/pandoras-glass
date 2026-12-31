@@ -1,18 +1,19 @@
--- What the features of OpenType are called for people, and which of them can be chosen (https://learn.microsoft.com/typography/opentype/spec/featurelist).
---
---   features.shown(all) -> those that can be switched: tag, label, is_usual: whether text has it unless somebody turns it off. all: of a face, as font.font_reader has them
+-- The names of OpenType features, and which of them a user can turn on or off:
+-- https://learn.microsoft.com/typography/opentype/spec/featurelist
 local faces = require("font.font_face")
 
 local M = {}
 
---: Shown = { tag = String, label = String, is_usual = Boolean }
+-- is_on_by_default: Whether text uses the feature unless the user turns it off.
+--: SelectableFeature = { selectable_feature_tag = String, feature_label = String, is_on_by_default = Boolean }
 
--- Without these, text in some scripts is written wrongly, or they're only for vertical text or chosen by the layout itself.
-local NEEDED = "ccmp locl mark mkmk rlig rclt rvrn curs init medi fina isol med2 fin2 fin3 abvf abvm abvs blwf blwm blws pref pres pstf psts half haln akhn rphf rkrf vatu cjct nukt cfar dist ljmo vjmo tjmo stch ltra ltrm rtla rtlm size aalt vert vrt2 vkrn vpal vhal valt vkna vrtr vchw"
-local needed = {} --: is(needed, Set(String))
-for tag in NEEDED:gmatch("%S+") do needed[tag] = true end
+-- Features that can't be turned off, because text in some scripts would be wrong without them, because they only apply to vertical text, or
+-- because the layout selects them itself.
+local REQUIRED_TAGS = "ccmp locl mark mkmk rlig rclt rvrn curs init medi fina isol med2 fin2 fin3 abvf abvm abvs blwf blwm blws pref pres pstf psts half haln akhn rphf rkrf vatu cjct nukt cfar dist ljmo vjmo tjmo stch ltra ltrm rtla rtlm size aalt vert vrt2 vkrn vpal vhal valt vkna vrtr vchw"
+local is_required = {} --: is(is_required, Set(String))
+for tag in REQUIRED_TAGS:gmatch("%S+") do is_required[tag] = true end
 
-local USUAL = { calt = true, clig = true, kern = true, liga = true } --: is(USUAL, Set(String))
+local IS_ON_BY_DEFAULT = { calt = true, clig = true, kern = true, liga = true } --: is(IS_ON_BY_DEFAULT, Set(String))
 local LABELS = {
 	c2pc = "Petite capitals from capitals", c2sc = "Small capitals from capitals", calt = "Contextual alternates", case = "Case-sensitive forms", clig = "Contextual ligatures", cpct = "Centered CJK punctuation",
 	cpsp = "Capital spacing", cswh = "Contextual swash", dlig = "Discretionary ligatures", dnom = "Denominators", expt = "Expert forms", falt = "Final glyph on line alternates", frac = "Fractions", fwid = "Full widths",
@@ -25,18 +26,18 @@ local LABELS = {
 }
 --: is(LABELS, Map(String, String))
 
-function M.list_selectable_features(all)
-	--: is(all, List(faces.Feature))
-	--: returns(List(Shown))
-	local out = {} --: is(out, List(Shown))
-	for _, one in ipairs(all) do
-		if not needed[one.tag] then
-			local set, variant = one.tag:match("^ss0?(%d+)$"), one.tag:match("^cv0?(%d+)$")
-			local label = one.name ~= "" and one.name or LABELS[one.tag] or set and "Stylistic set " .. set or variant and "Character variant " .. variant or one.tag
-			out[#out + 1] = { tag = one.tag, label = label, is_usual = USUAL[one.tag] == true }
+function M.list_selectable_features(features)
+	--: is(features, List(faces.FontFeature))
+	--: returns(List(SelectableFeature))
+	local selectable_features = {} --: is(selectable_features, List(SelectableFeature))
+	for _, feature in ipairs(features) do
+		if not is_required[feature.feature_tag] then
+			local stylistic_set_number, character_variant_number = feature.feature_tag:match("^ss0?(%d+)$"), feature.feature_tag:match("^cv0?(%d+)$")
+			local label = feature.feature_name ~= "" and feature.feature_name or LABELS[feature.feature_tag] or stylistic_set_number and "Stylistic set " .. stylistic_set_number or character_variant_number and "Character variant " .. character_variant_number or feature.feature_tag
+			selectable_features[#selectable_features + 1] = { selectable_feature_tag = feature.feature_tag, feature_label = label, is_on_by_default = IS_ON_BY_DEFAULT[feature.feature_tag] == true }
 		end
 	end
-	return out
+	return selectable_features
 end
 
 return M

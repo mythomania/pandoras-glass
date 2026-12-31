@@ -284,7 +284,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 					s.form, s.theirs = new_form, nil
 					wrong(nil)
 					if on and s.starts_over then
-						on.edited_text:start_over(fields.get_version_text(content))
+						on.edited_text:reset_text(fields.get_version_text(content))
 						on:record_change()
 					elseif on then on:update_content(content) end
 					s.starts_over = false
@@ -337,7 +337,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	end, finish = function() on:set_editable(false) end, cancel_current_operation = function() return false end } --: is(tool, way.Tool)
 	local press = around.press
 	if can_write and press then on.try_begin_editing = function() return press("text:double") end end
-	on.edited_text.stuck = function(is_forth) around.show_message((is_forth and "Can't redo typing: the stored text" or "Can't undo typing: the stored removed text") .. " can't be read.") end
+	on.edited_text.on_history_step_failed = function(is_forth) around.show_message((is_forth and "Can't redo typing: the stored text" or "Can't undo typing: the stored removed text") .. " can't be read.") end
 	-- What was read from the journal is another string.
 	if is_first then on:share_content_with(s.given) end
 	-- Whether that was what the file had when it was here the last time.
@@ -386,7 +386,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	if not (type(anchor) == "number" and type(caret) == "number" and on:select(anchor, caret)) and own.given == nil then on:select(0, 0) end
 	local top, over = own.top, own.top_over
 	if type(top) == "number" and type(over) == "number" and top > 0 then
-		local begins = { line_start_byte = top, offset_from_viewport_top_px = over } --: is(begins, long.Top)
+		local begins = { line_start_byte = top, offset_from_viewport_top_px = over } --: is(begins, long.ScrollPosition)
 		on.initial_scroll_position = begins
 	end
 	-- What differs from the file, shown in the text itself.
@@ -513,7 +513,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		if top then out.top, out.top_over = top.line_start_byte, top.offset_from_viewport_top_px end
 		if is_comparing and not since_commit and not against then out.compares = true end
 		local folding = on.folding
-		if folding and #folding.folded > 0 then
+		if folding and #folding.folds > 0 then
 			local folds = {} --: is(folds, List(json.Json))
 			for i, at in ipairs(folding:list_folded_line_starts()) do folds[i] = at end
 			out.folds, out.shown = { discriminator = "list", items = folds }, text_files.digest_of(typed())

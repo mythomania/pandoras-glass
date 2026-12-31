@@ -54,7 +54,7 @@ local DESTRUCTIVE = { "destructive" } --: is(DESTRUCTIVE, List(String))
 --:   ui_state = persistent_state.UiState, now_ms = Function({}, { Number }), accessible_name = String, get_style_sheet = Function({}, { style_sheets.StyleSheet }),
 --:   empty_image = pixel_images.PixelImage, help_text = String, get_no_results_message = Function({ String }, { String }),
 --:   get_status_text = Optional(Function({}, { Optional(String) })), search = SearchFunction, close_palette = Function({}, {}),
---:   find_tokens = Optional(Function({ String }, { List(text_editors.Token) })),
+--:   find_tokens = Optional(Function({ String }, { List(text_editors.TextToken) })),
 --: }
 -- get_page, find_image: for ui.window_renderer. create_commands: returns "palette next", "palette before", "palette run", "palette run in
 -- tab", "palette run in window" and "palette close".

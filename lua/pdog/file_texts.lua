@@ -181,7 +181,7 @@ function M.new(o)
 	end
 
 	local function step(paths, texts, go, told)
-		--: is(paths, Map(Number, String)); is(texts, List(edits.Text)); is(go, edit_set.Step); is(told, Told)
+		--: is(paths, Map(Number, String)); is(texts, List(edits.Text)); is(go, edit_set.UndoFunction); is(told, Told)
 		--: returns()
 		local all = {} --: is(all, List(String))
 		for _, path in pairs(paths) do all[#all + 1] = path end

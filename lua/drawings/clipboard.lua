@@ -62,7 +62,7 @@ local IMAGE_MIME_TYPES = { png = "image/png", jpg = "image/jpeg", jpeg = "image/
 function M.find_image_mime_type(name)
 	--: is(name, String)
 	--: returns(Optional(String))
-	return IMAGE_MIME_TYPES[text_operations.fold(name:match("%.([^./]+)$") or "")]
+	return IMAGE_MIME_TYPES[text_operations.lowercase_ascii(name:match("%.([^./]+)$") or "")]
 end
 
 local function is_link(text)

@@ -19,7 +19,7 @@ local floor, max, min = math.floor, math.max, math.min
 --: local RgbaImage = pixel_buffer.RgbaImage
 --: local Floats = memories.Floats
 
---: extends(font_loading.FontList, text_layout.Fonts)
+--: extends(font_loading.FontList, text_layout.LayoutFonts)
 -- A font file whose content is in memory.
 local ContentFile = {}
 ContentFile.__index = ContentFile
@@ -35,13 +35,13 @@ local function create_content_file(view)
 	--: returns(ContentFile)
 	return setmetatable({ view = view }, ContentFile)
 end
---: extends(ContentFile, font_file.File)
+--: extends(ContentFile, font_file.FontFile)
 
 -- harfbuzz_library: without it, text isn't supported.
 return function(event_loop, memory, harfbuzz_library)
 	--: is(event_loop, results.EventLoop)
 	--: is(memory, memories.Memory)
-	--: is(harfbuzz_library, Optional(harfbuzz.M))
+	--: is(harfbuzz_library, Optional(harfbuzz.HarfBuzz))
 	--: returns(rendering.StepRenderer)
 	local linear_values = nil
 	--: is(linear_values, Optional(memories.Doubles))
@@ -300,22 +300,22 @@ return function(event_loop, memory, harfbuzz_library)
 
 	local function draw_text(step, font_shaping_library, yield)
 		--: is(step, rendering.TextStep)
-		--: is(font_shaping_library, harfbuzz.M)
+		--: is(font_shaping_library, harfbuzz.HarfBuzz)
 		--: is(yield, Function({}, {}))
 		--: returns(RgbaImage)
 		local font_content_file = create_content_file(memory.view(step.font.content))
-		local font_loader = font_loading({ hb = font_shaping_library, locale = "C", system = nil, files = { open = function() return font_content_file, nil end } })
-		local face, error_message = font_loader.face("the font")
+		local font_loader = font_loading({ harfbuzz = font_shaping_library, locale = "C", system_fonts = nil, files = { open = function() return font_content_file, nil end } })
+		local face, error_message = font_loader.load_face("the font")
 		if not face then error(error_message or "this isn't a font", 0) end
-		local text_line = text_layout.new(step.text, { fonts = font_loader.list({ face }), size = step.size_px }).lines[1]
+		local text_line = text_layout.create_layout(step.text, { fonts = font_loader.create_font_list({ face }), size = step.size_px }).lines[1]
 		local bounds, rgba_image, shape_coverage_calculator = step.bounds, pixel_buffer.create_image(memory, step.bounds), shape_coverage.new(memory, step.bounds.width_px)
 		local coverage_row = memory.Doubles(max(1, bounds.width_px))
 		if not text_line then return rgba_image end
 		local red, green, blue = floor(step.color.red * 65535 + 0.5), floor(step.color.green * 65535 + 0.5), floor(step.color.blue * 65535 + 0.5)
 		for _, run in ipairs(text_line.glyph_runs) do
-			local scale, glyph_x = step.size_px / run.face.units, step.left_px + run.x - bounds.left_px
+			local scale, glyph_x = step.size_px / run.face.units_per_em, step.left_px + run.x - bounds.left_px
 			for _, glyph in ipairs(run.glyphs) do
-				local glyph_offset, contours = glyph.shift, run.face.font:outline(glyph.gid)
+				local glyph_offset, contours = glyph.drawing_offset, run.face.harfbuzz_font:get_outline(glyph.glyph_id)
 				if contours then
 					local min_x, min_y, max_x, max_y = math.huge, math.huge, -math.huge, -math.huge
 					local origin_x, origin_y = glyph_x + (glyph_offset and glyph_offset.x or 0), step.baseline_px - bounds.top_px + (glyph_offset and glyph_offset.y or 0)
@@ -343,7 +343,7 @@ return function(event_loop, memory, harfbuzz_library)
 						end
 					end
 				end
-				glyph_x = glyph_x + glyph.adv
+				glyph_x = glyph_x + glyph.advance
 				yield()
 			end
 		end

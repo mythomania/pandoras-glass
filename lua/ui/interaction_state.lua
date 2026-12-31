@@ -15,7 +15,7 @@ local function is_at_or_inside(path, outer_path)
 	--: is(path, String)
 	--: is(outer_path, String)
 	--: returns(Boolean)
-	return path == outer_path or text_operations.starts(path, outer_path .. "/")
+	return path == outer_path or text_operations.starts_with(path, outer_path .. "/")
 end
 
 -- hovered_paths, pressed_paths: include all elements around the one under the pointer. queried_widths: the arguments of is_narrower_than so

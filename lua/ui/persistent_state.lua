@@ -165,7 +165,7 @@ end
 function UiState:set_stroke_phase(phase)
 	--: is(phase, controls.StrokePhase)
 	--: returns()
-	for _, field in pairs(self.store.text_fields) do field.edited_text:together(phase == "started", phase == "canceled") end
+	for _, field in pairs(self.store.text_fields) do field.edited_text:set_edit_grouping(phase == "started", phase == "canceled") end
 end
 
 -- Returns the interaction state of this scope, which isn't saved.
@@ -219,7 +219,7 @@ local function remove_entries_inside(entries_by_name, name)
 	local removed_names = {}
 	--: is(removed_names, List(String))
 	for entry_name in pairs(entries_by_name) do
-		if entry_name == name or text_operations.starts(entry_name, name .. "/") then removed_names[#removed_names + 1] = entry_name end
+		if entry_name == name or text_operations.starts_with(entry_name, name .. "/") then removed_names[#removed_names + 1] = entry_name end
 	end
 	for _, entry_name in ipairs(removed_names) do entries_by_name[entry_name] = nil end
 end

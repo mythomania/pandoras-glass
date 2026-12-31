@@ -19,7 +19,7 @@ local text_operations = require("unicode.text_operations")
 local regions = require("draw.region")
 local shapes = require("draw.shape")
 
---: extends(text_layouts.Layout, display_lists.RecordableTextLayout)
+--: extends(text_layouts.TextLayout, display_lists.RecordableTextLayout)
 
 local M = {}
 
@@ -320,7 +320,7 @@ local function find_nested_ui(tree_state, path)
 	--: returns(Optional(elements.NestedUiContext), String, String)
 	local closest_context, closest_path = nil, "" --: is(closest_context, Optional(elements.NestedUiContext))
 	for context_path, context in pairs(tree_state.nested_ui_contexts_by_path) do
-		if (not closest_context or #context_path > #closest_path) and text_operations.starts(path, context_path .. "/") then closest_context, closest_path = context, context_path end
+		if (not closest_context or #context_path > #closest_path) and text_operations.starts_with(path, context_path .. "/") then closest_context, closest_path = context, context_path end
 	end
 	return closest_context, closest_path, path:sub(#closest_path + 1)
 end
@@ -331,7 +331,7 @@ local function may_request_focus(tree_state, path)
 	--: is(path, String)
 	--: returns(Boolean)
 	local guest, context_path = find_nested_ui(tree_state, path)
-	return not guest or not guest.is_quiet or tree_state.focused_path ~= nil and text_operations.starts(tree_state.focused_path, context_path .. "/")
+	return not guest or not guest.is_quiet or tree_state.focused_path ~= nil and text_operations.starts_with(tree_state.focused_path, context_path .. "/")
 end
 
 -- Adds a node to the groups that are drawn above everything else, or removes it.
@@ -683,13 +683,13 @@ end
 -- Returns the editor of a text element if the text can have several lines.
 local function get_multiline_editor(element)
 	--: is(element, elements.Element)
-	--: returns(Optional(text_editors.Editor))
+	--: returns(Optional(text_editors.TextEditor))
 	if element.discriminator == "text" then return element.editor end
 	return nil
 end
 local function get_long_text_editor(element)
 	--: is(element, elements.Element)
-	--: returns(Optional(text_editors.Editor))
+	--: returns(Optional(text_editors.TextEditor))
 	local multiline_editor = get_multiline_editor(element)
 	if multiline_editor and multiline_editor.edited_text.multiline then return multiline_editor end
 	return nil
@@ -699,12 +699,12 @@ local CARET_WIDTH_PX = 2
 
 -- The layouts of line numbers. Cleared when there are too many.
 local line_number_layouts_by_style = weak_map()
---: LineNumberLayouts = { layout_count = Number, layouts_by_number = Map(Number, text_layouts.Layout) }
+--: LineNumberLayouts = { layout_count = Number, layouts_by_number = Map(Number, text_layouts.TextLayout) }
 --: is(line_number_layouts_by_style, Map(text_layouts.TextStyle, LineNumberLayouts))
 local function get_line_number_layout(style, number)
 	--: is(style, text_layouts.TextStyle)
 	--: is(number, Number)
-	--: returns(text_layouts.Layout)
+	--: returns(text_layouts.TextLayout)
 	local cached_layouts = line_number_layouts_by_style[style]
 	if not cached_layouts or cached_layouts.layout_count > 2000 then
 		cached_layouts = { layout_count = 0, layouts_by_number = {} }
@@ -712,7 +712,7 @@ local function get_line_number_layout(style, number)
 	end
 	local layout = cached_layouts.layouts_by_number[number]
 	if not layout then
-		layout = text_layouts.new(("%d"):format(number), { fonts = style.fonts, size = style.size })
+		layout = text_layouts.create_layout(("%d"):format(number), { fonts = style.fonts, size = style.size })
 		cached_layouts.layouts_by_number[number], cached_layouts.layout_count = layout, cached_layouts.layout_count + 1
 		line_number_layouts_by_style[style] = cached_layouts
 	end
@@ -729,12 +729,12 @@ end
 -- Returns the width of the line numbers beside a text, including the space after them.
 local function compute_gutter_width(text_element, text_editor)
 	--: is(text_element, elements.TextElement)
-	--: is(text_editor, text_editors.Editor)
+	--: is(text_editor, text_editors.TextEditor)
 	--: returns(Number)
 	local comparison = text_editor.comparison
 	if not text_element.line_number_color then return (comparison or text_editor.folding) and get_line_number_gap(text_element.style) or 0 end
-	local lines = (piece_tree.measured(text_editor.edited_text.content, piece_tree.lines)[1] or 0) + 1
-	if comparison then lines = max(lines, (piece_tree.measured(comparison.base, piece_tree.lines)[1] or 0) + 1) end
+	local lines = (piece_tree.get_measured_values(text_editor.edited_text.content, piece_tree.line_and_utf16_measure)[1] or 0) + 1
+	if comparison then lines = max(lines, (piece_tree.get_measured_values(comparison.base, piece_tree.line_and_utf16_measure)[1] or 0) + 1) end
 	-- In fonts whose digits differ in width, 8 is one of the widest. Reserve space for at least three digits, so that a short text doesn't
 	-- move at every tenth line.
 	return ceil(get_line_number_layout(text_element.style, tonumber(("8"):rep(max(3, #("%d"):format(lines)))) or 0).width) + get_line_number_gap(text_element.style)
@@ -745,12 +745,12 @@ local MIN_COLUMN_WIDTH_IN_LETTERS = 80
 
 -- Lays out a multiline text for the width w, beside its line numbers, and beside its base if there is enough space.
 local function layout_long_text(node, text_element, text_editor, width)
-	--: is(node, Node); is(text_element, elements.TextElement); is(text_editor, text_editors.Editor); is(width, Number)
+	--: is(node, Node); is(text_element, elements.TextElement); is(text_editor, text_editors.TextEditor); is(width, Number)
 	--: returns()
 	local gutter, gap, text_view_state, parts = compute_gutter_width(text_element, text_editor), get_line_number_gap(text_element.style), get_text_view_state(node), text_editor.virtualized_layout
 	local column_width = floor((width - CARET_WIDTH_PX - gap) / 2)
-	local is_beside = text_editor.comparison ~= nil and parts ~= nil and column_width - gutter >= MIN_COLUMN_WIDTH_IN_LETTERS * parts.letter
-	text_editor:set_beside(is_beside, column_width + gap, gutter)
+	local is_beside = text_editor.comparison ~= nil and parts ~= nil and column_width - gutter >= MIN_COLUMN_WIDTH_IN_LETTERS * parts.average_letter_width
+	text_editor:set_base_beside_text(is_beside, column_width + gap, gutter)
 	local aside = { text_x = gutter, end_x = column_width, changed_text_x = column_width + gap } --: is(aside, BaseTextColumn)
 	text_view_state.base_text_column = is_beside and aside or nil
 	text_view_state.hidden_start_width = is_beside and -(column_width + gap + gutter) or -gutter
@@ -771,16 +771,16 @@ local WRAP_TOLERANCE_PX = 0.01
 local function text_layout(node, text_element)
 	--: is(node, Node)
 	--: is(text_element, elements.TextElement)
-	--: returns(text_layouts.Layout)
+	--: returns(text_layouts.TextLayout)
 	if text_element.editor then return text_element.editor.layout end
 	local layout, highlighted_ranges = node.text_layout, text_element.highlighted_ranges
 	if not layout then
 		local emphasis = highlighted_ranges and {} or nil --: is(emphasis, Optional(List(text_layouts.Emphasis)))
 		for _, highlighted_range in ipairs(highlighted_ranges or {}) do
-			local kind = text_editors.named(code_colors.EMPHASIS_BY_NAME, highlighted_range.name)
+			local kind = text_editors.find_by_mark_name(code_colors.EMPHASIS_BY_NAME, highlighted_range.name)
 			if kind and emphasis then emphasis[#emphasis + 1] = { start_byte = highlighted_range.from_byte, end_byte = highlighted_range.to_byte, font_style = kind } end
 		end
-		layout = text_layouts.new(text_element.text, text_element.style, emphasis)
+		layout = text_layouts.create_layout(text_element.text, text_element.style, emphasis)
 	end
 	node.text_layout = layout
 	return layout
@@ -835,7 +835,7 @@ function Node:measure_intrinsic_widths()
 			min_width, max_width = element.style.size * 3, element.style.size * 12
 		else
 			local layout = text_layout(self, element)
-			min_width, max_width = layout:min_width(), layout:intrinsic_width()
+			min_width, max_width = layout:get_min_content_width(), layout:get_max_content_width()
 			if not element.should_fill_width then min_width, max_width = ceil(min_width), ceil(max_width) end
 		end
 	elseif element.discriminator == "drawing" then
@@ -1145,7 +1145,7 @@ local function is_caret_visible_in_node(self)
 	local node = tree_state.focused_path and tree_state.nodes_by_path[tree_state.focused_path]
 	local text_editor = node and get_multiline_editor(node.element)
 	if not node or not text_editor or not is_node_inside(node, self) then return false end
-	local _, y, height = text_editor:caret_rect()
+	local _, y, height = text_editor:get_caret_rectangle()
 	if not y or not height then return false end
 	local ancestor = node --: is(ancestor, Optional(Node))
 	while ancestor and ancestor ~= self do
@@ -1173,7 +1173,7 @@ function Node:measure(available_width, height)
 		end
 		local layout = text_layout(self, element)
 		if element.editor then
-			self.width, self.height = available_width, long_text_editor and max(long_text_editor:height(), height or 0) or layout.height
+			self.width, self.height = available_width, long_text_editor and max(long_text_editor:get_height(), height or 0) or layout.height
 			if long_text_editor then self.tree_state.long_text_nodes[self] = true end
 		elseif element.should_fill_width then
 			local _, width = self:measure_intrinsic_widths()
@@ -1342,7 +1342,7 @@ local function set_of_paths_inside(names, part_path)
 	--: is(part_path, String)
 	--: returns(interaction_states.PathSet)
 	local relative_paths = {} --: is(relative_paths, interaction_states.PathSet)
-	for name in pairs(names) do if text_operations.starts(name, part_path .. "/") then relative_paths[name:sub(#part_path + 1)] = true end end
+	for name in pairs(names) do if text_operations.starts_with(name, part_path .. "/") then relative_paths[name:sub(#part_path + 1)] = true end end
 	return relative_paths
 end
 
@@ -1395,7 +1395,7 @@ local function update_interaction_focus(tree_state)
 	if name and node and node.view_state and control and control.active_item_key then name = name .. "/" .. path_component_from_key(control.active_item_key) end
 	tree_state.interaction_state:set_focused_path(name, tree_state.is_focused_by_keyboard)
 	for part_path, context in pairs(tree_state.nested_ui_contexts_by_path) do
-		context.interaction_state:set_focused_path(name and text_operations.starts(name, part_path .. "/") and name:sub(#part_path + 1) or nil, tree_state.is_focused_by_keyboard)
+		context.interaction_state:set_focused_path(name and text_operations.starts_with(name, part_path .. "/") and name:sub(#part_path + 1) or nil, tree_state.is_focused_by_keyboard)
 	end
 end
 
@@ -1482,7 +1482,7 @@ end
 
 -- Returns the width of the widest line that is laid out, and the space for the lines.
 local function measure_visible_line_width(node, text_editor)
-	--: is(node, Node); is(text_editor, text_editors.Editor)
+	--: is(node, Node); is(text_editor, text_editors.TextEditor)
 	--: returns(Number, Number)
 	local text_view_state, widest = get_text_view_state(node), 0 --: is(widest, Number)
 	for _, line in ipairs(text_editor.layout.lines) do widest = max(widest, line.x + line.width) end
@@ -1491,7 +1491,7 @@ end
 
 -- Scrolls a text without line wrapping sideways. The width is only known for the lines that are laid out. Returns whether the text moved.
 local function scroll_text_sideways(node, text_editor, scroll_position)
-	--: is(node, Node); is(text_editor, text_editors.Editor); is(scroll_position, Number)
+	--: is(node, Node); is(text_editor, text_editors.TextEditor); is(scroll_position, Number)
 	--: returns(Boolean)
 	local text_view_state = get_text_view_state(node)
 	local previous_horizontal_scroll_position = text_view_state.horizontal_scroll_position
@@ -1505,7 +1505,7 @@ local function scroll_text_sideways(node, text_editor, scroll_position)
 end
 -- Applies the position that the horizontal scroll bar requests, and tells the scroll bar which part is visible.
 local function sync_horizontal_scroll_bar(node, text_editor)
-	--: is(node, Node); is(text_editor, text_editors.Editor)
+	--: is(node, Node); is(text_editor, text_editors.TextEditor)
 	--: returns()
 	local bar = node.element.discriminator == "text" and node.element.horizontal_scroll_bar
 	if not bar then return end
@@ -1524,13 +1524,13 @@ end
 
 -- Scrolls sideways so that the caret is visible with some letters beside it.
 local function scroll_caret_into_view_sideways(node, text_editor)
-	--: is(node, Node); is(text_editor, text_editors.Editor)
+	--: is(node, Node); is(text_editor, text_editors.TextEditor)
 	--: returns()
-	local text_view_state, x = get_text_view_state(node), (text_editor:caret_rect())
+	local text_view_state, x = get_text_view_state(node), (text_editor:get_caret_rectangle())
 	local across = text_view_state.horizontal_scroll_position
 	if not across or not x then return end
 	local visible_width = node.width - (across - text_view_state.hidden_start_width) - CARET_WIDTH_PX
-	local margin = min(visible_width / 4, 4 * (text_editor.virtualized_layout and text_editor.virtualized_layout.letter or 0))
+	local margin = min(visible_width / 4, 4 * (text_editor.virtualized_layout and text_editor.virtualized_layout.average_letter_width or 0))
 	scroll_text_sideways(node, text_editor, max(x + margin - visible_width, min(across, max(0, x - margin))))
 end
 
@@ -1550,9 +1550,9 @@ local function scroll_focus_into_view(tree_state)
 	tree_state.path_to_scroll_into_view = nil
 	for long_text_node in pairs(tree_state.long_text_nodes) do
 		local text_editor = tree_state.nodes_by_path[long_text_node.path] == long_text_node and long_text_node.parent and get_multiline_editor(long_text_node.element)
-		if text_editor and text_editor.wants_sight then
-			text_editor.wants_sight = false
-			local _, y, height = text_editor:caret_rect()
+		if text_editor and text_editor.should_scroll_to_caret then
+			text_editor.should_scroll_to_caret = false
+			local _, y, height = text_editor:get_caret_rectangle()
 			-- Include some of the surroundings.
 			if y and height then
 				scroll_ancestors_to_show(long_text_node, y - 3 * height, 7 * height)
@@ -1567,7 +1567,7 @@ local function scroll_focus_into_view(tree_state)
 		local moved = text_view_state.shown_caret_revision and text_view_state.shown_caret_revision ~= stamp
 		text_view_state.shown_caret_revision = stamp
 		if not moved and wanted ~= node.path then return end
-		local _, y, height = multiline_editor:caret_rect()
+		local _, y, height = multiline_editor:get_caret_rectangle()
 		if y and height then
 			scroll_ancestors_to_show(node, y, height)
 			if multiline_editor.edited_text.multiline then scroll_caret_into_view_sideways(node, multiline_editor) end
@@ -1607,13 +1607,13 @@ local function layout_visible_long_texts(tree_state)
 		local top, bottom = get_visible_vertical_range(node)
 		if not text_editor then tree_state.long_text_nodes[node] = nil
 		elseif top and bottom then
-			local previous_height = text_editor:height()
+			local previous_height = text_editor:get_height()
 			local height_change_above = text_editor:set_visible_range(top, bottom)
 			sync_horizontal_scroll_bar(node, text_editor)
 			local item, view = node, node.parent
 			while view and not view.view_state and not get_overlay_placement(view.element) do item, view = view, view.parent end
 			local view_state = view and view.view_state
-			if height_change_above == 0 and text_editor:height() == previous_height then
+			if height_change_above == 0 and text_editor:get_height() == previous_height then
 				if view_state then view_state.stays_at_end = false end
 			else
 				is_other, node.display_list = true, nil
@@ -1871,22 +1871,22 @@ local function draw_caret(display_list, text_element, x, y, height, color)
 	display_list:fill(x, y, CARET_WIDTH_PX, height, color)
 end
 local function draw_drop_position(display_list, node, text_element, text_editor, text_x)
-	--: is(display_list, display_lists.DisplayList); is(node, Node); is(text_element, elements.TextElement); is(text_editor, text_editors.Editor); is(text_x, Number)
+	--: is(display_list, display_lists.DisplayList); is(node, Node); is(text_element, elements.TextElement); is(text_editor, text_editors.TextEditor); is(text_x, Number)
 	--: returns()
 	local byte_offset = get_text_view_state(node).drop_byte_offset
 	if not byte_offset or byte_offset > text_editor.edited_text:length() then return end
-	local x, y, height = text_editor:find_caret_position(byte_offset)
+	local x, y, height = text_editor:get_laid_out_caret(byte_offset)
 	if x and y and height then draw_caret(display_list, text_element, x + text_x, y, height, text_element.caret_color or text_element.color) end
 end
 
 -- The layouts of the signs beside whole lines: those for added and removed lines, and the number of folded lines.
 local sign_layouts_by_style = weak_map()
---: is(sign_layouts_by_style, Map(text_layouts.TextStyle, Map(String, text_layouts.Layout)))
+--: is(sign_layouts_by_style, Map(text_layouts.TextStyle, Map(String, text_layouts.TextLayout)))
 local function get_sign_layout(style, text)
 	--: is(style, text_layouts.TextStyle); is(text, String)
-	--: returns(text_layouts.Layout)
-	local layouts_by_text = sign_layouts_by_style[style] or {} --: is(layouts_by_text, Map(String, text_layouts.Layout))
-	local layout = layouts_by_text[text] or text_layouts.new(text, { fonts = style.fonts, size = style.size })
+	--: returns(text_layouts.TextLayout)
+	local layouts_by_text = sign_layouts_by_style[style] or {} --: is(layouts_by_text, Map(String, text_layouts.TextLayout))
+	local layout = layouts_by_text[text] or text_layouts.create_layout(text, { fonts = style.fonts, size = style.size })
 	layouts_by_text[text] = layout
 	sign_layouts_by_style[style] = layouts_by_text
 	return layout
@@ -1894,17 +1894,17 @@ end
 
 -- dx: how far to the right of their coordinates the rectangles are drawn.
 local function draw_selection(display_list, text_element, rects, dx)
-	--: is(display_list, display_lists.DisplayList); is(text_element, elements.TextElement); is(rects, List(text_layouts.Rect)); is(dx, Number)
+	--: is(display_list, display_lists.DisplayList); is(text_element, elements.TextElement); is(rects, List(text_layouts.LineRectangle)); is(dx, Number)
 	--: returns()
 	local edge = text_element.selection_outline_color
 	-- Draw the whole outline first, so that it doesn't separate the lines of one selection.
-	if edge then for _, rect in ipairs(rects) do display_list:fill(rect.x + dx - 1, rect.y - 1, rect.w + 2, rect.h + 2, edge) end end
-	for _, rect in ipairs(rects) do display_list:fill(rect.x + dx, rect.y, rect.w, rect.h, text_element.selection_color or text_element.color) end
+	if edge then for _, rect in ipairs(rects) do display_list:fill(rect.x + dx - 1, rect.y - 1, rect.width + 2, rect.height + 2, edge) end end
+	for _, rect in ipairs(rects) do display_list:fill(rect.x + dx, rect.y, rect.width, rect.height, text_element.selection_color or text_element.color) end
 end
 
 -- Centered in the space beside the text.
 local function compute_sign_x(text_element, sign, text_x)
-	--: is(text_element, elements.TextElement); is(sign, text_layouts.Layout); is(text_x, Number)
+	--: is(text_element, elements.TextElement); is(sign, text_layouts.TextLayout); is(text_x, Number)
 	--: returns(Number)
 	return text_x - (get_line_number_gap(text_element.style) + sign.width) / 2
 end
@@ -1920,35 +1920,35 @@ local function draw_line_number(display_list, text_element, number, text_x, top,
 end
 
 local function draw_removed_row_background(display_list, node, row, text_x, mild)
-	--: is(display_list, display_lists.DisplayList); is(node, Node); is(row, text_editors.ShownRow); is(text_x, Number); is(mild, code_colors.DiffBackgroundColors)
+	--: is(display_list, display_lists.DisplayList); is(node, Node); is(row, text_editors.ComparisonRow); is(text_x, Number); is(mild, code_colors.DiffBackgroundColors)
 	--: returns()
 	if row.discriminator == "fold" then return end
 	local aside = get_text_view_state(node).base_text_column
-	display_list:fill(0, row.y, aside and aside.end_x or node.width, row.h, mild.removed)
-	for _, rect in ipairs(row.removed_word_rects) do display_list:fill(rect.x + (aside and aside.text_x or text_x), row.y + rect.y, rect.w, rect.h, mild.removed_words) end
+	display_list:fill(0, row.y, aside and aside.end_x or node.width, row.height, mild.removed)
+	for _, rect in ipairs(row.removed_word_rectangles) do display_list:fill(rect.x + (aside and aside.text_x or text_x), row.y + rect.y, rect.width, rect.height, mild.removed_words) end
 end
 
 local function draw_removed_row(display_list, node, text_element, row, text_x)
-	--: is(display_list, display_lists.DisplayList); is(node, Node); is(text_element, elements.TextElement); is(row, text_editors.ShownRow); is(text_x, Number)
+	--: is(display_list, display_lists.DisplayList); is(node, Node); is(text_element, elements.TextElement); is(row, text_editors.ComparisonRow); is(text_x, Number)
 	--: returns()
 	if row.discriminator == "fold" then
-		local label = text_layouts.new(row.lines == 1 and "1 unchanged line" or ("%d unchanged lines"):format(row.lines), { fonts = text_element.style.fonts, size = text_element.style.size })
+		local label = text_layouts.create_layout(row.line_count == 1 and "1 unchanged line" or ("%d unchanged lines"):format(row.line_count), { fonts = text_element.style.fonts, size = text_element.style.size })
 		local color = text_element.line_number_color or text_element.color
-		local y, aside = row.y + row.h / 2, get_text_view_state(node).base_text_column
+		local y, aside = row.y + row.height / 2, get_text_view_state(node).base_text_column
 		if aside then text_x = aside.text_x end
 		display_list:fill(0, y, max(0, text_x - 4), 1, color)
 		display_list:fill(text_x + label.width + 4, y, max(0, node.width - text_x - label.width - 4), 1, color)
-		display_list:text(label, text_x, row.y + (row.h - label.height) / 2, color, nil, text_element.text_halo)
+		display_list:text(label, text_x, row.y + (row.height - label.height) / 2, color, nil, text_element.text_halo)
 		return
 	end
 	local aside, quiet = get_text_view_state(node).base_text_column, text_element.line_number_color
 	if aside then text_x = aside.text_x end
 	local minus, layout, wanted = get_sign_layout(text_element.style, "−"), row.removed_text_layout.viewport_layout, text_element.highlight_colors
-	local colors = wanted and text_element.editor and text_element.editor:row_colors(row, wanted) or {}
+	local colors = wanted and text_element.editor and text_element.editor:get_removed_line_colors(row, wanted) or {}
 	for i = row.first_line_index, row.last_line_index do
 		local line = layout.lines[i]
-		if line and aside and quiet and line.rstart == 0 and not line.par.is_continued then
-			draw_line_number(display_list, text_element, row.number + row.removed_text_layout:line_number(line.start) - 1, text_x, row.y + line.top, line.ascent, quiet)
+		if line and aside and quiet and line.start_in_paragraph == 0 and not line.paragraph.is_continued then
+			draw_line_number(display_list, text_element, row.line_number + row.removed_text_layout:get_line_number(line.start_byte) - 1, text_x, row.y + line.top, line.ascent, quiet)
 		end
 		if line then
 			display_list:text_line(layout, line, line.x + text_x, row.y + line.top, text_element.color, nil, colors[i], text_element.text_halo)
@@ -1987,24 +1987,24 @@ end
 -- receives what is drawn within the lines. display_list: receives the signs beside the lines.
 local function draw_fold_signs(display_list, text_display_list, node, text_element, text_editor, first_line, last_line, text_x, gutter)
 	--: is(text_display_list, display_lists.DisplayList); is(gutter, Number)
-	--: is(display_list, display_lists.DisplayList); is(node, Node); is(text_element, elements.TextElement); is(text_editor, text_editors.Editor); is(first_line, Number); is(last_line, Number)
+	--: is(display_list, display_lists.DisplayList); is(node, Node); is(text_element, elements.TextElement); is(text_editor, text_editors.TextEditor); is(first_line, Number); is(last_line, Number)
 	--: is(text_x, Number)
 	--: returns()
 	local folding, is_over = text_editor.folding, node.tree_state.hovered_path == node.path
-	if not folding or not is_over and #folding.folded == 0 then return end
+	if not folding or not is_over and #folding.folds == 0 then return end
 	local quiet = text_element.line_number_color or text_element.color
-	local top, height = text_editor:foldable(first_line, last_line)
+	local top, height = text_editor:get_hovered_foldable_area(first_line, last_line)
 	if is_over and top and height then text_display_list:fill(text_x, top, node.width - text_x, height, text_element.color % 0x1000000 + 0x18000000) end
-	for _, fold_mark in ipairs(text_editor:fold_marks(first_line, last_line)) do
+	for _, fold_mark in ipairs(text_editor:list_fold_marks(first_line, last_line)) do
 		if fold_mark.is_folded then
 			local dots = get_sign_layout(text_element.style, "⋯")
 			-- One eighth of the text color, so that it's visible on every background.
-			text_display_list:round_rect(fold_mark.x + text_x, fold_mark.y + 1, fold_mark.w, fold_mark.h - 2, 3, text_element.color % 0x1000000 + 0x20000000)
-			text_display_list:text(dots, fold_mark.x + text_x + (fold_mark.w - dots.width) / 2, fold_mark.y, text_element.color, nil, text_element.text_halo)
+			text_display_list:round_rect(fold_mark.x + text_x, fold_mark.y + 1, fold_mark.width, fold_mark.height - 2, 3, text_element.color % 0x1000000 + 0x20000000)
+			text_display_list:text(dots, fold_mark.x + text_x + (fold_mark.width - dots.width) / 2, fold_mark.y, text_element.color, nil, text_element.text_halo)
 		end
 		if fold_mark.is_folded or is_over then
 			local sign_layout = get_sign_layout(text_element.style, fold_mark.is_folded and "▸" or "▾")
-			display_list:text(sign_layout, compute_sign_x(text_element, sign_layout, gutter), fold_mark.top, quiet, nil, text_element.text_halo)
+			display_list:text(sign_layout, compute_sign_x(text_element, sign_layout, gutter), fold_mark.line_top, quiet, nil, text_element.text_halo)
 		end
 	end
 end
@@ -2013,18 +2013,18 @@ end
 -- dashed one for changed lines, and a horizontal one where lines were removed.
 local CHANGE_MARK_WIDTH_PX, CHANGE_MARK_DASH_PX, CHANGE_MARK_GAP_PX = 3, 5, 3
 local function draw_change_marks(display_list, text_element, text_editor, first_line, last_line, gutter)
-	--: is(display_list, display_lists.DisplayList); is(text_element, elements.TextElement); is(text_editor, text_editors.Editor); is(first_line, Number); is(last_line, Number); is(gutter, Number)
+	--: is(display_list, display_lists.DisplayList); is(text_element, elements.TextElement); is(text_editor, text_editors.TextEditor); is(first_line, Number); is(last_line, Number); is(gutter, Number)
 	--: returns()
 	local by_kind = code_colors.get_change_mark_colors(text_element.color)
 	-- Between the line numbers and the signs for folding. Without line numbers, in the space beside the text.
 	local x = gutter > 0 and gutter - get_line_number_gap(text_element.style) + 1 or -2 * CHANGE_MARK_WIDTH_PX
-	for _, change_mark in ipairs(text_editor:change_marks(first_line, last_line)) do
+	for _, change_mark in ipairs(text_editor:list_change_marks(first_line, last_line)) do
 		if change_mark.change_category == "removed" then display_list:fill(x, max(0, change_mark.y - 1), 3 * CHANGE_MARK_WIDTH_PX, 2, by_kind.removed)
-		elseif change_mark.change_category == "added" then display_list:fill(x, change_mark.y, CHANGE_MARK_WIDTH_PX, change_mark.h, by_kind.added)
+		elseif change_mark.change_category == "added" then display_list:fill(x, change_mark.y, CHANGE_MARK_WIDTH_PX, change_mark.height, by_kind.added)
 		else
 			local offset_y = 0
-			while offset_y < change_mark.h do
-				display_list:fill(x, change_mark.y + offset_y, CHANGE_MARK_WIDTH_PX, min(CHANGE_MARK_DASH_PX, change_mark.h - offset_y), by_kind.changed)
+			while offset_y < change_mark.height do
+				display_list:fill(x, change_mark.y + offset_y, CHANGE_MARK_WIDTH_PX, min(CHANGE_MARK_DASH_PX, change_mark.height - offset_y), by_kind.changed)
 				offset_y = offset_y + CHANGE_MARK_DASH_PX + CHANGE_MARK_GAP_PX
 			end
 		end
@@ -2042,13 +2042,13 @@ end
 local TOKEN_MARGIN_PX, TOKEN_CORNER_RADIUS_PX = 1, 4
 
 local function draw_token_backgrounds(display_list, text_element, text_editor, first_line, last_line, text_x)
-	--: is(display_list, display_lists.DisplayList); is(text_element, elements.TextElement); is(text_editor, text_editors.Editor); is(first_line, Number); is(last_line, Number); is(text_x, Number)
+	--: is(display_list, display_lists.DisplayList); is(text_element, elements.TextElement); is(text_editor, text_editors.TextEditor); is(first_line, Number); is(last_line, Number); is(text_x, Number)
 	--: returns()
-	if not text_editor.tokens then return end
+	if not text_editor.token_provider then return end
 	local fill, line = code_colors.get_token_colors(text_element.color)
-	local token_rects, name_rects = text_editor:token_boxes(first_line, last_line)
-	for _, rect in ipairs(token_rects) do display_list:round_rect(rect.x + text_x - TOKEN_MARGIN_PX, rect.y + 1, rect.w + 2 * TOKEN_MARGIN_PX, rect.h - 2, TOKEN_CORNER_RADIUS_PX, fill, 1, line) end
-	for _, rect in ipairs(name_rects) do display_list:round_rect(rect.x + text_x - TOKEN_MARGIN_PX, rect.y + 1, rect.w + TOKEN_MARGIN_PX, rect.h - 2, TOKEN_CORNER_RADIUS_PX, fill) end
+	local token_rects, name_rects = text_editor:list_token_rectangles(first_line, last_line)
+	for _, rect in ipairs(token_rects) do display_list:round_rect(rect.x + text_x - TOKEN_MARGIN_PX, rect.y + 1, rect.width + 2 * TOKEN_MARGIN_PX, rect.height - 2, TOKEN_CORNER_RADIUS_PX, fill, 1, line) end
+	for _, rect in ipairs(name_rects) do display_list:round_rect(rect.x + text_x - TOKEN_MARGIN_PX, rect.y + 1, rect.width + TOKEN_MARGIN_PX, rect.height - 2, TOKEN_CORNER_RADIUS_PX, fill) end
 end
 
 -- Draws the lines of a text from top to bottom. Texts can have any length, so it only draws the part that the node's text_view_state
@@ -2057,95 +2057,95 @@ local function draw_visible_lines(display_list, node, text_element, text_editor)
 	--: is(display_list, display_lists.DisplayList)
 	--: is(node, Node)
 	--: is(text_element, elements.TextElement)
-	--: is(text_editor, text_editors.Editor)
+	--: is(text_editor, text_editors.TextEditor)
 	--: returns()
 	local layout, text_view_state = text_editor.layout, get_text_view_state(node)
-	local visible_lines = text_editor:visible(max(0, text_view_state.first_drawn_y), max(0, text_view_state.last_drawn_y))
+	local visible_lines = text_editor:get_visible_content(max(0, text_view_state.first_drawn_y), max(0, text_view_state.last_drawn_y))
 	local text_x = -text_view_state.hidden_start_width
 	-- Where the text starts if it isn't scrolled sideways. If it's scrolled, the lines are clipped there.
 	local gutter, gutter_display_list = text_x + (text_view_state.horizontal_scroll_position or 0), display_list
 	if text_view_state.horizontal_scroll_position then display_list = display_lists.new() end
 	local display_options = text_element.display_options
-	local changes, aside = visible_lines.changes, text_view_state.base_text_column
+	local changes, aside = visible_lines.displayed_changes, text_view_state.base_text_column
 	local changed_text_x = aside and aside.changed_text_x or 0
 	if changes then
 		local mild = code_colors.get_diff_background_colors(text_element.color)
-		for _, rect in ipairs(changes.added) do display_list:fill(changed_text_x, rect.y, node.width - changed_text_x, rect.h, mild.added) end
-		for _, rect in ipairs(changes.added_word_rects) do display_list:fill(rect.x + text_x, rect.y, rect.w, rect.h, mild.added_words) end
-		for _, row in ipairs(changes.rows) do draw_removed_row_background(display_list, node, row, text_x, mild) end
-		draw_selection(display_list, text_element, changes.base_selection, aside and aside.text_x or 0)
-		for _, row in ipairs(changes.rows) do draw_removed_row(display_list, node, text_element, row, text_x) end
+		for _, rect in ipairs(changes.added_line_ranges) do display_list:fill(changed_text_x, rect.y, node.width - changed_text_x, rect.height, mild.added) end
+		for _, rect in ipairs(changes.added_word_rectangles) do display_list:fill(rect.x + text_x, rect.y, rect.width, rect.height, mild.added_words) end
+		for _, row in ipairs(changes.comparison_rows) do draw_removed_row_background(display_list, node, row, text_x, mild) end
+		draw_selection(display_list, text_element, changes.base_selection_rectangles, aside and aside.text_x or 0)
+		for _, row in ipairs(changes.comparison_rows) do draw_removed_row(display_list, node, text_element, row, text_x) end
 	end
-	draw_token_backgrounds(display_list, text_element, text_editor, visible_lines.first, visible_lines.last, text_x)
+	draw_token_backgrounds(display_list, text_element, text_editor, visible_lines.first_line_index, visible_lines.last_line_index, text_x)
 	if text_editor.search_match_provider then
 		local search_match_background_color = code_colors.get_search_match_background_color(text_element.color)
-		for _, rect in ipairs(text_editor:found_boxes(visible_lines.first, visible_lines.last)) do display_list:fill(rect.x + text_x, rect.y, rect.w, rect.h, search_match_background_color) end
+		for _, rect in ipairs(text_editor:list_search_match_rectangles(visible_lines.first_line_index, visible_lines.last_line_index)) do display_list:fill(rect.x + text_x, rect.y, rect.width, rect.height, search_match_background_color) end
 	end
 	if display_options and display_options.has_selection_match_highlights then
 		local selection_match_background_color = code_colors.get_selection_match_background_color(text_element.color)
-		for _, rect in ipairs(text_editor:same_boxes(visible_lines.first, visible_lines.last)) do display_list:fill(rect.x + text_x, rect.y, rect.w, rect.h, selection_match_background_color) end
+		for _, rect in ipairs(text_editor:list_repeated_text_rectangles(visible_lines.first_line_index, visible_lines.last_line_index)) do display_list:fill(rect.x + text_x, rect.y, rect.width, rect.height, selection_match_background_color) end
 	end
 	if display_options and display_options.has_indentation_guides and not aside then
 		local faint = code_colors.get_faint_color(text_element.color)
-		for _, rect in ipairs(text_editor:guides(visible_lines.first, visible_lines.last)) do display_list:fill(floor(rect.x + text_x), rect.y, rect.w, rect.h, faint) end
+		for _, rect in ipairs(text_editor:list_indentation_guides(visible_lines.first_line_index, visible_lines.last_line_index)) do display_list:fill(floor(rect.x + text_x), rect.y, rect.width, rect.height, faint) end
 	end
-	draw_selection(display_list, text_element, visible_lines.pair, text_x)
-	draw_selection(display_list, text_element, visible_lines.selection, text_x)
+	draw_selection(display_list, text_element, visible_lines.bracket_rectangles, text_x)
+	draw_selection(display_list, text_element, visible_lines.selection_rectangles, text_x)
 	local wanted = text_element.highlight_colors
-	local colors = wanted and text_editor:colors(visible_lines.first, visible_lines.last, wanted) or nil
-	for i = visible_lines.first, visible_lines.last do
+	local colors = wanted and text_editor:get_line_colors(visible_lines.first_line_index, visible_lines.last_line_index, wanted) or nil
+	for i = visible_lines.first_line_index, visible_lines.last_line_index do
 		local line = layout.lines[i]
 		if line then display_list:text_line(layout, line, line.x + text_x, line.top, text_element.color, nil, colors and colors[i], text_element.text_halo) end
 		local unchanged_line = changes and changes.unchanged_lines_by_index and changes.unchanged_lines_by_index[i]
 		if line and aside and unchanged_line then
-			display_list:text_line(layout, line, line.x + aside.text_x, line.top, text_element.color, nil, wanted and text_editor:same_colors(i, unchanged_line.base_byte_delta, wanted) or nil, text_element.text_halo)
-			if text_element.line_number_color and line.rstart == 0 and not line.par.is_continued then draw_line_number(display_list, text_element, unchanged_line.number, aside.text_x, line.top, line.ascent, text_element.line_number_color) end
+			display_list:text_line(layout, line, line.x + aside.text_x, line.top, text_element.color, nil, wanted and text_editor:get_unchanged_line_colors(i, unchanged_line.base_byte_delta, wanted) or nil, text_element.text_halo)
+			if text_element.line_number_color and line.start_in_paragraph == 0 and not line.paragraph.is_continued then draw_line_number(display_list, text_element, unchanged_line.base_line_number, aside.text_x, line.top, line.ascent, text_element.line_number_color) end
 		end
 	end
 	if display_options and display_options.has_visible_whitespace then
 		local quiet = set_sign_opacity(text_element.color)
-		for _, rect in ipairs(text_editor:blanks(visible_lines.first, visible_lines.last)) do
-			local y = rect.y + rect.h / 2
+		for _, rect in ipairs(text_editor:list_whitespace_marks(visible_lines.first_line_index, visible_lines.last_line_index)) do
+			local y = rect.y + rect.height / 2
 			if rect.is_tab then
-				local end_x = rect.x + text_x + max(4, rect.w - 3)
+				local end_x = rect.x + text_x + max(4, rect.width - 3)
 				display_list:stroke({ rect.x + text_x + 2, y, end_x, y }, 1, quiet)
 				display_list:stroke({ end_x - 3, y - 3, end_x, y, end_x - 3, y + 3 }, 1, quiet)
-			else display_list:round_rect(rect.x + text_x + rect.w / 2 - 1, y - 1, 2, 2, 1, quiet) end
+			else display_list:round_rect(rect.x + text_x + rect.width / 2 - 1, y - 1, 2, 2, 1, quiet) end
 		end
 	end
-	for _, rect in ipairs(visible_lines.underline) do display_list:fill(rect.x + text_x, rect.y + rect.h - 2, rect.w, 1, text_element.color) end
-	for _, rect in ipairs(visible_lines.highlight) do display_list:fill(rect.x + text_x, rect.y + rect.h - 3, rect.w, 2, text_element.color) end
+	for _, rect in ipairs(visible_lines.underline_rectangles) do display_list:fill(rect.x + text_x, rect.y + rect.height - 2, rect.width, 1, text_element.color) end
+	for _, rect in ipairs(visible_lines.highlight_rectangles) do display_list:fill(rect.x + text_x, rect.y + rect.height - 3, rect.width, 2, text_element.color) end
 	local color = text_element.caret_color
 	if color and node.tree_state.is_window_active and node.tree_state.focused_path == node.path then
-		for _, caret in ipairs(text_editor:carets()) do draw_caret(display_list, text_element, caret.x + text_x, caret.y, caret.h, color) end
+		for _, caret in ipairs(text_editor:list_caret_rectangles()) do draw_caret(display_list, text_element, caret.x + text_x, caret.y, caret.height, color) end
 	end
 	draw_drop_position(display_list, node, text_element, text_editor, text_x)
 	if changes then
 		local plus = get_sign_layout(text_element.style, "+")
-		for _, rect in ipairs(changes.added) do display_list:text(plus, compute_sign_x(text_element, plus, text_x), rect.y, text_element.color, nil, text_element.text_halo) end
+		for _, rect in ipairs(changes.added_line_ranges) do display_list:text(plus, compute_sign_x(text_element, plus, text_x), rect.y, text_element.color, nil, text_element.text_halo) end
 	end
-	draw_fold_signs(gutter_display_list, display_list, node, text_element, text_editor, visible_lines.first, visible_lines.last, text_x, gutter)
-	if text_editor.differs then draw_change_marks(gutter_display_list, text_element, text_editor, visible_lines.first, visible_lines.last, gutter) end
-	if text_editor.help then
+	draw_fold_signs(gutter_display_list, display_list, node, text_element, text_editor, visible_lines.first_line_index, visible_lines.last_line_index, text_x, gutter)
+	if text_editor.marked_comparison then draw_change_marks(gutter_display_list, text_element, text_editor, visible_lines.first_line_index, visible_lines.last_line_index, gutter) end
+	if text_editor.problem_provider then
 		local by_kind = code_colors.get_problem_colors(text_element.color)
-		for _, problem_mark in ipairs(text_editor:problem_marks(visible_lines.first, visible_lines.last)) do
-			for _, rect in ipairs(problem_mark.text_rects) do draw_problem_underline(display_list, problem_mark.problem_severity, rect.x + text_x, rect.y + rect.h - 3, rect.w, by_kind[problem_mark.problem_severity] or text_element.color) end
+		for _, problem_mark in ipairs(text_editor:list_problem_marks(visible_lines.first_line_index, visible_lines.last_line_index)) do
+			for _, rect in ipairs(problem_mark.text_rectangles) do draw_problem_underline(display_list, problem_mark.problem_severity, rect.x + text_x, rect.y + rect.height - 3, rect.width, by_kind[problem_mark.problem_severity] or text_element.color) end
 		end
-		for _, folded_problem in ipairs(text_editor:folded_problems(visible_lines.first, visible_lines.last)) do draw_problem_underline(display_list, folded_problem.problem_severity, folded_problem.fold_mark.x + text_x, folded_problem.fold_mark.y + folded_problem.fold_mark.h - 3, folded_problem.fold_mark.w, by_kind[folded_problem.problem_severity] or text_element.color) end
+		for _, folded_problem in ipairs(text_editor:list_folded_problems(visible_lines.first_line_index, visible_lines.last_line_index)) do draw_problem_underline(display_list, folded_problem.problem_severity, folded_problem.fold_mark.x + text_x, folded_problem.fold_mark.y + folded_problem.fold_mark.height - 3, folded_problem.fold_mark.width, by_kind[folded_problem.problem_severity] or text_element.color) end
 	end
 	if gutter_display_list ~= display_list then gutter_display_list:group(display_list, { clip_shape = { x = gutter - CARET_WIDTH_PX, y = max(0, text_view_state.first_drawn_y), width = max(0, node.width - gutter + CARET_WIDTH_PX), height = max(0, text_view_state.last_drawn_y - max(0, text_view_state.first_drawn_y)), corner_radius = 0 } }) end
 	local quiet, parts = text_element.line_number_color, text_editor.virtualized_layout
 	if not quiet or not parts then return end
-	local first_line, caret_line_number = layout.lines[visible_lines.first], text_element.caret_color and parts:line_number(text_editor.edited_text.caret) or 0
-	local number = first_line and parts:line_number(first_line.start) or 1
-	for i = visible_lines.first, visible_lines.last do
+	local first_line, caret_line_number = layout.lines[visible_lines.first_line_index], text_element.caret_color and parts:get_line_number(text_editor.edited_text.caret) or 0
+	local number = first_line and parts:get_line_number(first_line.start_byte) or 1
+	for i = visible_lines.first_line_index, visible_lines.last_line_index do
 		local line, previous_line = layout.lines[i], layout.lines[i - 1]
-		if line and not line.par.is_continued and (not previous_line or previous_line.par ~= line.par) and line.rstart == 0 then
+		if line and not line.paragraph.is_continued and (not previous_line or previous_line.paragraph ~= line.paragraph) and line.start_in_paragraph == 0 then
 			local is_own = number == caret_line_number and node.tree_state.focused_path == node.path
 			draw_line_number(gutter_display_list, text_element, number, gutter, line.top, line.ascent, is_own and text_element.color or quiet)
 		end
 		local next_line = layout.lines[i + 1]
-		if next_line and not next_line.par.is_continued and line and next_line.par ~= line.par then number = next_line.par.skipped > 0 and parts:line_number(next_line.start) or number + 1 end
+		if next_line and not next_line.paragraph.is_continued and line and next_line.paragraph ~= line.paragraph then number = next_line.paragraph.hidden_byte_count > 0 and parts:get_line_number(next_line.start_byte) or number + 1 end
 	end
 end
 
@@ -2158,13 +2158,13 @@ local function draw_text(display_list, node, text_element)
 	if not editor then
 		local highlighted_ranges, colors = text_element.highlighted_ranges, text_element.highlight_colors
 		if highlighted_ranges and colors and #highlighted_ranges > 0 then
-			local by_line = text_editors.color_lines(layout.lines, 1, #layout.lines, highlighted_ranges, 0, colors)
+			local by_line = text_editors.get_colored_ranges_by_line(layout.lines, 1, #layout.lines, highlighted_ranges, 0, colors)
 			for i, line in ipairs(layout.lines) do display_list:text_line(layout, line, line.x, line.top, text_element.color, nil, by_line[i], text_element.text_halo) end
 		elseif #layout.lines > 0 then display_list:text(layout, 0, 0, text_element.color, nil, text_element.text_halo) end
 		return
 	end
 	if editor.edited_text.multiline then return draw_visible_lines(display_list, node, text_element, editor) end
-	local x, y, height = editor:caret_rect()
+	local x, y, height = editor:get_caret_rectangle()
 	local visible_width, text_view_state = max(0, node.width - CARET_WIDTH_PX), get_text_view_state(node)
 	local slide = text_view_state.hidden_start_width
 	if layout.width <= visible_width then
@@ -2175,12 +2175,12 @@ local function draw_text(display_list, node, text_element)
 		if x then slide = max(x - visible_width, min(slide, x)) end
 	end
 	text_view_state.hidden_start_width = slide
-	local visible_lines = editor:visible(0, huge)
-	draw_token_backgrounds(display_list, text_element, editor, visible_lines.first, visible_lines.last, -slide)
-	draw_selection(display_list, text_element, visible_lines.selection, -slide)
+	local visible_lines = editor:get_visible_content(0, huge)
+	draw_token_backgrounds(display_list, text_element, editor, visible_lines.first_line_index, visible_lines.last_line_index, -slide)
+	draw_selection(display_list, text_element, visible_lines.selection_rectangles, -slide)
 	display_list:text(layout, -slide, 0, text_element.color, nil, text_element.text_halo)
-	for _, rect in ipairs(visible_lines.underline) do display_list:fill(rect.x - slide, rect.y + rect.h - 2, rect.w, 1, text_element.color) end
-	for _, rect in ipairs(visible_lines.highlight) do display_list:fill(rect.x - slide, rect.y + rect.h - 3, rect.w, 2, text_element.color) end
+	for _, rect in ipairs(visible_lines.underline_rectangles) do display_list:fill(rect.x - slide, rect.y + rect.height - 2, rect.width, 1, text_element.color) end
+	for _, rect in ipairs(visible_lines.highlight_rectangles) do display_list:fill(rect.x - slide, rect.y + rect.height - 3, rect.width, 2, text_element.color) end
 	if x and y and height and text_element.caret_color and node.tree_state.is_window_active and node.tree_state.focused_path == node.path then
 		draw_caret(display_list, text_element, x - slide, y, height, text_element.caret_color)
 	end
@@ -2354,7 +2354,7 @@ local function collect_drawings(tree_state, drawing_pass, node, owner, x, y, x0,
 		end
 		if not drawing_pass.is_one_picture then update_drawn_position(tree_state, node, x, y, fresh, display_list) end
 		-- The marks beside changed lines are in the space around the text, unless its left edge is clipped by something else.
-		local has_marks = element.discriminator == "text" and element.editor ~= nil and element.editor.differs ~= nil
+		local has_marks = element.discriminator == "text" and element.editor ~= nil and element.editor.marked_comparison ~= nil
 		if has_marks and x0 == floor(x * scale + 0.5) then x0 = x0 - ceil(2 * CHANGE_MARK_WIDTH_PX * scale) end
 		local placed_lists = drawing_pass.placed_lists
 		placed_lists[#placed_lists + 1] = { x = x, y = y, display_list = clip_to_rounded_corners(node, display_list, drawing_pass.rounded_clip, x, y), clip_left_px = x0, clip_top_px = y0, clip_right_px = x1, clip_bottom_px = y1 }
@@ -2398,10 +2398,10 @@ local function compute_clip_shape(clip_shape, width, height)
 	if clip_shape.discriminator == "round" then return { x = 0, y = 0, width = width, height = height, corner_radius = clip_shape.corner_radius_rem }
 	elseif clip_shape.discriminator == "ellipse" then return { x = 0, y = 0, width = width, height = height, corners = { width / 2, height / 2, width / 2, height / 2, width / 2, height / 2, width / 2, height / 2 } } end
 	local contour = {}
-	--: is(contour, harfbuzz.Contour)
+	--: is(contour, harfbuzz.GlyphContour)
 	for i, corner in ipairs(clip_shape.points) do
 		local point = { corner[1] * width, corner[2] * height, 1 }
-		--: is(point, harfbuzz.Point)
+		--: is(point, harfbuzz.OutlinePoint)
 		contour[i] = point
 	end
 	return { path = { contour } }

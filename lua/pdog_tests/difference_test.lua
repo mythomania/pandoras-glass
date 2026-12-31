@@ -20,11 +20,11 @@ local function check(before, after, regions)
 	--: returns()
 	local out, at_before, at_after = {}, 0, 0
 	for i, one in ipairs(regions) do
-		assert(i == 1 or one.from_before > at_before or one.from_after > at_after, "they don't touch")
-		local same = before:sub(at_before + 1, one.from_before)
-		eq(same, after:sub(at_after + 1, one.from_after))
-		out[#out + 1], out[#out + 2] = same, after:sub(one.from_after + 1, one.after_end_byte)
-		assert(one.from_before == 0 or before:sub(one.from_before, one.from_before) == "\n", "whole lines")
+		assert(i == 1 or one.before_start_byte > at_before or one.after_start_byte > at_after, "they don't touch")
+		local same = before:sub(at_before + 1, one.before_start_byte)
+		eq(same, after:sub(at_after + 1, one.after_start_byte))
+		out[#out + 1], out[#out + 2] = same, after:sub(one.after_start_byte + 1, one.after_end_byte)
+		assert(one.before_start_byte == 0 or before:sub(one.before_start_byte, one.before_start_byte) == "\n", "whole lines")
 		at_before, at_after = one.before_end_byte, one.after_end_byte
 	end
 	out[#out + 1] = before:sub(at_before + 1)
@@ -34,7 +34,7 @@ end
 local function shown(before, after, how)
 	local out = {}
 	for _, one in ipairs(compared(before, after, how)) do
-		out[#out + 1] = ("%s>%s"):format(before:sub(one.from_before + 1, one.before_end_byte), (after:sub(one.from_after + 1, one.after_end_byte)))
+		out[#out + 1] = ("%s>%s"):format(before:sub(one.before_start_byte + 1, one.before_end_byte), (after:sub(one.after_start_byte + 1, one.after_end_byte)))
 	end
 	return (table.concat(out, "|"):gsub("\n", ";"))
 end
@@ -75,16 +75,16 @@ function T.edits_move_what_is_known()
 		local before = some_lines(30, 12)
 		local after, regions = pieces.from_text(before), {}
 		for _ = 1, 25 do
-			local length = pieces.length(after)
+			local length = after.byte_count
 			local from = random(length + 1)
 			local to = math.min(length, from + random(8))
 			local text = ({ "", "x", "3\n", "\n", "1\n2\n", "4" })[random(6) + 1] or ""
-			after = pieces.replaced(after, from, to, text)
-			regions = difference.replaced(regions, pieces.from_text(before), after, from, to, #text, EXACT)
+			after = pieces.replace_text_range(after, from, to, text)
+			regions = difference.update_regions(regions, pieces.from_text(before), after, from, to, #text, EXACT)
 			check(before, pieces.get_text(after), regions)
 		end
 		-- Back to what it was, nothing is left.
-		regions = difference.replaced(regions, pieces.from_text(before), pieces.from_text(before), 0, pieces.length(after), #before, EXACT)
+		regions = difference.update_regions(regions, pieces.from_text(before), pieces.from_text(before), 0, after.byte_count, #before, EXACT)
 		eq(#regions, 0)
 	end
 end
