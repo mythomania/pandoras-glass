@@ -92,8 +92,6 @@ lua/documents/markdown.lua: M.heading M.line M.fenced_code M.formula M.quote M.l
 lua/downloads/aria2.lua: return
 lua/downloads/saving.lua: return
 lua/downloads/transmission.lua: return
-lua/draw/distortion.lua: return
-lua/draw/frame.lua: return
 lua/draw/gpu_painter.lua: WordBuffer.reset GpuPainter.create_image_id RenderTarget.clip RenderTarget.end_step RenderTarget.end_draw RenderTarget.add_item RenderTarget.paint_with_masks RenderTarget.paint_around_hole RenderTarget.fill RenderTarget.round_rect RenderTarget.stroke
 lua/draw/list.lua: M.new M.calculate_css_gradient_line M.create_rotation_scale_affine DisplayList.clear DisplayList.fill DisplayList.round_rect DisplayList.stroke DisplayList.text DisplayList.text_line DisplayList.image DisplayList.get_device_bounds DisplayList.find_overwritten_rows DisplayList.draw_with_painter DisplayList.draw_on_surface
 lua/draw/png.lua: return

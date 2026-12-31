@@ -1,113 +1,122 @@
--- Finds the visible area of a drawn surface as rectangles, for a window that lets the pointer through elsewhere.
---
---   filled(surface, scale, most) -> Rects. surface: a Surface of draw.raster, or anything else with these fields. `scale`: surface pixels per logical pixel. nil: the surface is empty or completely filled
---     In whole logical pixels, at most `most` of them. Shapes that need more get a coarser grid: 2 pixels, 4 and so on
---
--- Areas much fainter than the rest, such as soft shadows, count as transparent. Anything thinner than THIN is extended by LEEWAY pixels on both sides, since it would be too hard to hit otherwise.
+-- Finds where a drawn image is visible, for a window that lets the pointer through elsewhere.
 local memories = require("bind.memory")
 local popups = require("window.popup")
 local raster = require("draw.raster")
 
 --: local Rect = popups.Rect
 --: local Bytes = memories.Bytes
+-- What find_input_rectangles needs of a surface. The pixels are premultiplied 0xAARRGGBB.
 --: PixelBuffer = { pixels = memories.UInt32s, width = Number, height = Number, stride = Number, memory = memories.Memory }
 --: extends(raster.Surface, PixelBuffer)
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
-local THIN, LEEWAY = 6, 4
--- Alpha threshold, as a fraction of the highest alpha in the surface. LEAST: minimum threshold, of 255.
-local PART, LEAST = 1 / 4, 8
+local M = {}
 
--- Extends thin runs along one direction, rows (step 1) or columns.
-local function widen(from, to, count, along, length, step)
-	--: is(from, Bytes); is(to, Bytes); is(count, Number); is(along, Number); is(length, Number); is(step, Number)
+-- What is thinner than MIN_THICKNESS logical pixels would be too hard to hit, so it's extended by EXTENSION pixels on both sides.
+local MIN_THICKNESS, EXTENSION = 6, 4
+-- A pixel counts as visible from this fraction of the highest alpha in the image, but at least from MIN_ALPHA of 255.
+-- Soft shadows are fainter.
+local MIN_ALPHA_FRACTION, MIN_ALPHA = 1 / 4, 8
+
+-- Copies the visible cells, with thin runs extended, along one direction: line_step is the distance between two lines (rows or columns)
+-- in the cells, and cell_step the distance between two cells of a line.
+local function extend_thin_runs(source, target, line_count, line_step, line_length, cell_step)
+	--: is(source, Bytes); is(target, Bytes); is(line_count, Number); is(line_step, Number); is(line_length, Number); is(cell_step, Number)
 	--: returns()
-	for row = 0, count - 1 do
-		local first, at = row * along, 0
-		while at < length do
-			if from:get(first + at * step) == 0 then at = at + 1 continue end
-			local begins = at
-			while at < length and from:get(first + at * step) ~= 0 do at = at + 1 end
-			if at - begins < THIN then
-				for i = max(0, begins - LEEWAY), min(length, at + LEEWAY) - 1 do to:set(first + i * step, 1) end
+	for line = 0, line_count - 1 do
+		local offset, position = line * line_step, 0
+		while position < line_length do
+			if source:get(offset + position * cell_step) == 0 then position = position + 1 continue end
+			local run_start = position
+			while position < line_length and source:get(offset + position * cell_step) ~= 0 do position = position + 1 end
+			if position - run_start < MIN_THICKNESS then
+				for extended = max(0, run_start - EXTENSION), min(line_length, position + EXTENSION) - 1 do
+					target:set(offset + extended * cell_step, 1)
+				end
 			end
 		end
 	end
 end
 
--- cell: grid size, in entries of `cells`. nil: more than `most` rectangles.
-local function rects_of(cells, w, h, cell, most)
-	--: is(cells, Bytes); is(w, Number); is(h, Number); is(cell, Number); is(most, Number)
+-- The visible cells as rectangles on a grid of this size. nil: they need more than max_rectangles.
+local function find_grid_rectangles(is_visible, width, height, grid_size, max_rectangles)
+	--: is(is_visible, Bytes); is(width, Number); is(height, Number); is(grid_size, Number); is(max_rectangles, Number)
 	--: returns(Optional(List(Rect)))
-	local rects, above = {}, {} --: is(rects, List(Rect)); is(above, Map(Number, Rect))
-	local across = ceil(w / cell)
-	local function is_filled(column, top)
+	local rectangles, previous_row_by_edges = {}, {} --: is(rectangles, List(Rect)); is(previous_row_by_edges, Map(Number, Rect))
+	local column_count = ceil(width / grid_size)
+	local function has_visible_cell(column, top)
 		--: is(column, Number); is(top, Number)
 		--: returns(Boolean)
-		for y = top, min(h, top + cell) - 1 do
-			for x = column * cell, min(w, (column + 1) * cell) - 1 do if cells:get(y * w + x) ~= 0 then return true end end
+		for y = top, min(height, top + grid_size) - 1 do
+			for x = column * grid_size, min(width, (column + 1) * grid_size) - 1 do if is_visible:get(y * width + x) ~= 0 then return true end end
 		end
 		return false
 	end
-	for top = 0, h - 1, cell do
-		local here, column = {}, 0 --: is(here, Map(Number, Rect))
-		while column < across do
-			if not is_filled(column, top) then column = column + 1 continue end
-			local first = column
-			while column < across and is_filled(column, top) do column = column + 1 end
-			local left, right, bottom = first * cell, min(w, column * cell), min(h, top + cell)
-			-- Merge with the rectangle above if it has the same left and right edge.
-			local key = left * 65536 + right
-			local rect = above[key]
-			if rect then rect.h = bottom - rect.y else
-				if #rects == most then return nil end
-				local new = { x = left, y = top, w = right - left, h = bottom - top } --: is(new, Rect)
-				rect, rects[#rects + 1] = new, new
+	for top = 0, height - 1, grid_size do
+		local row_by_edges, column = {}, 0 --: is(row_by_edges, Map(Number, Rect))
+		while column < column_count do
+			if not has_visible_cell(column, top) then column = column + 1 continue end
+			local first_column = column
+			while column < column_count and has_visible_cell(column, top) do column = column + 1 end
+			local left, right, bottom = first_column * grid_size, min(width, column * grid_size), min(height, top + grid_size)
+			-- A rectangle of the row above that has the same left and right edge is extended.
+			local edges = left * 65536 + right
+			local rectangle = previous_row_by_edges[edges]
+			if rectangle then rectangle.h = bottom - rectangle.y else
+				if #rectangles == max_rectangles then return nil end
+				local new_rectangle = { x = left, y = top, w = right - left, h = bottom - top } --: is(new_rectangle, Rect)
+				rectangle, rectangles[#rectangles + 1] = new_rectangle, new_rectangle
 			end
-			here[key] = rect
+			row_by_edges[edges] = rectangle
 		end
-		above = here
+		previous_row_by_edges = row_by_edges
 	end
-	return rects
+	return rectangles
 end
 
-local function filled(surface, scale, most)
-	--: is(surface, PixelBuffer); is(scale, Number); is(most, Number)
+-- The rectangles, in whole logical pixels, where a window that shows this image should receive the pointer. A shape that needs more than
+-- max_rectangles is approximated on a coarser grid. scale: pixels of the image per logical pixel.
+-- nil: the window's input needn't be restricted, because the image is visible everywhere, or nowhere.
+function M.find_input_rectangles(image, scale, max_rectangles)
+	--: is(image, PixelBuffer); is(scale, Number); is(max_rectangles, Number)
 	--: returns(Optional(List(Rect)))
-	local px, stride = surface.pixels, surface.stride
-	local strongest = 0
-	for y = 0, surface.height - 1 do
-		for x = 0, surface.width - 1 do strongest = max(strongest, px:get(y * stride + x)) end
-		if strongest >= 255 * 2 ^ 24 then break end
+	local pixels, stride = image.pixels, image.stride
+	-- Alpha is in the highest bits, so the largest pixel has the highest alpha.
+	local highest_pixel = 0
+	for y = 0, image.height - 1 do
+		for x = 0, image.width - 1 do highest_pixel = max(highest_pixel, pixels:get(y * stride + x)) end
+		if highest_pixel >= 255 * 2 ^ 24 then break end
 	end
-	if strongest < LEAST * 2 ^ 24 then return nil end
-	local limit = max(LEAST, floor(floor(strongest / 2 ^ 24) * PART)) * 2 ^ 24
-	local w, h = max(1, floor(surface.width / scale + 0.5)), max(1, floor(surface.height / scale + 0.5))
-	local seen, cells = surface.memory.Bytes(w * h), surface.memory.Bytes(w * h)
-	local is_all = true
-	for y = 0, h - 1 do
-		local top, bottom = floor(y * scale), min(surface.height, ceil((y + 1) * scale)) - 1
-		for x = 0, w - 1 do
-			local is_there = false
-			for down = top, bottom do
-				for across = floor(x * scale), min(surface.width, ceil((x + 1) * scale)) - 1 do if px:get(down * stride + across) >= limit then is_there = true end end
+	if highest_pixel < MIN_ALPHA * 2 ^ 24 then return nil end
+	local min_visible_pixel = max(MIN_ALPHA, floor(floor(highest_pixel / 2 ^ 24) * MIN_ALPHA_FRACTION)) * 2 ^ 24
+	local width, height = max(1, floor(image.width / scale + 0.5)), max(1, floor(image.height / scale + 0.5))
+	local is_visible, is_extended = image.memory.Bytes(width * height), image.memory.Bytes(width * height)
+	local is_all_visible = true
+	for y = 0, height - 1 do
+		local first_row, last_row = floor(y * scale), min(image.height, ceil((y + 1) * scale)) - 1
+		for x = 0, width - 1 do
+			local has_visible_pixel = false
+			for row = first_row, last_row do
+				for column = floor(x * scale), min(image.width, ceil((x + 1) * scale)) - 1 do
+					if pixels:get(row * stride + column) >= min_visible_pixel then has_visible_pixel = true end
+				end
 			end
-			if is_there then
-				seen:set(y * w + x, 1)
-				cells:set(y * w + x, 1)
-			else is_all = false end
+			if has_visible_pixel then
+				is_visible:set(y * width + x, 1)
+				is_extended:set(y * width + x, 1)
+			else is_all_visible = false end
 		end
 	end
-	if is_all then return nil end
-	widen(seen, cells, h, w, w, 1)
-	widen(seen, cells, w, 1, h, w)
-	local cell = 1
+	if is_all_visible then return nil end
+	extend_thin_runs(is_visible, is_extended, height, width, width, 1)
+	extend_thin_runs(is_visible, is_extended, width, 1, height, width)
+	local grid_size = 1
 	while true do
-		local rects = rects_of(cells, w, h, cell, most)
-		if rects then return rects end
-		cell = cell * 2
+		local rectangles = find_grid_rectangles(is_extended, width, height, grid_size, max_rectangles)
+		if rectangles then return rectangles end
+		grid_size = grid_size * 2
 	end
 end
 
-return filled
+return M

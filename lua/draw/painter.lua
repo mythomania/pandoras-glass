@@ -1,62 +1,68 @@
--- The interface for drawing a list (draw.list), implemented for the processor
--- (draw.cpu_painter) and the graphics card (draw.gpu_painter). Both get the same
--- calls in device pixels, so positions are only calculated in draw.list and
--- draw.shape. This file only has the types.
---
---   on.x0, y0, x1, y1: the clip, in whole pixels; on.w: the width of the target
---   on:clip(x0, y0, x1, y1): sets the clip, within the target
---   on:fill, on:round_rect, on:stroke: as in draw.raster
---   on:mask(image, x, y, color), on:image(px, w, h, x, y, is_opaque): images of glyphs or
---     pictures whose top left corner is at a whole pixel. is_opaque: no pixel of it is transparent
---   on:color(source, color), on:paint(source, paint, by): fills what a source of
---     draw.shape_coverage covers. by: from device pixels to the paint's coordinates
---   on:whole(as, contents): composites a group. Calls contents with a painter, and
---     shows the result where as.source covers it, with opacity `solid`, or
---     blended, within the clip. alone: the group is isolated. open: its content
---     blends with the backdrop although it's clipped. depth: the nesting depth of
---     the group, counting itself
---   on:moving(movable, what, now, rest, x0, y0, x1, y1, contents): draws a movable
---     group. contents(painter, place) draws the visible part of the group as if it
---     were at place. A painter can draw it at a different place, keep the result, and
---     show that transformed. what: identifies the group; equal for equal contents.
---     now: from the group's coordinates to device pixels; rest: its place, or
---     nil while it's moving; x0 to y1: its bounds, in its own coordinates
---   on:bent(bend, is_coarse, contents): draws a distorted group (draw.distortion) within the clip. contents(painter, level) draws one of the bend's levels, whose first pixel is 0, 0 there. is_coarse: one result for two by two pixels is enough
---   on:filtered(plan, x0, y0, x1, y1, contents): draws a filtered group (draw.filter) at these pixels, which are the plan's target. contents(painter) draws the plan's first picture, whose first pixel is 0, 0 there
---   on.is_slow_at_distortion: whether distorting many pixels takes too long for each frame
---   on.is_content_moving, on.is_content_resizing_or_rotating: whether the current content is inside a movable
---     for which this is true (draw.movable_group)
---   on.cover: creates sources (draw.shape_coverage)
-local bends = require("draw.distortion")
-local covers = require("draw.shape_coverage")
-local filters = require("draw.filter")
-local memory = require("bind.memory")
+-- The interface that draw.list draws with. draw.cpu_painter implements it for surfaces in memory, and draw.gpu_painter for the graphics
+-- card. Both get the same calls in device pixels, so that positions are only calculated in draw.list and draw.shape.
+local distortion = require("draw.distortion")
+local filter = require("draw.filter")
+local glyph_rasterizer = require("text.glyph_rasterizer")
+local gradients_and_images = require("draw.gradients_and_images")
 local harfbuzz = require("text.harfbuzz")
-local movables = require("draw.movable_group")
-local outlines = require("text.glyph_rasterizer")
-local paints = require("draw.gradients_and_images")
+local memories = require("bind.memory")
+local movable_group = require("draw.movable_group")
+local shape_coverage = require("draw.shape_coverage")
 
 --: local Affine = harfbuzz.Affine
--- by: from the group's coordinates to device pixels. snap: set if boxes are to be aligned to whole pixels:
--- the origin in logical pixels, and the number of device pixels per logical pixel
+--: local Coverage = shape_coverage.Coverage
+-- For aligning boxes to whole pixels: the origin in logical pixels, and the number of device pixels per logical pixel.
 --: PixelAlignment = { origin_x = Number, origin_y = Number, scale = Number }
+-- to_device: from the content's coordinates to device pixels. pixel_alignment: nil if boxes aren't aligned to whole pixels.
 --: ContentPlacement = { to_device = Affine, pixel_alignment = Optional(PixelAlignment) }
--- An object that stays the same as long as the contents do.
+-- A table that is the same one as long as the content is.
 --: ContentIdentity = { discriminator = "what" }
 --: DrawContent = Function({ Painter, ContentPlacement }, {})
---: CompositingOptions = { clip_coverage = Optional(covers.Coverage), opacity = Number, blend_mode = String, is_isolated = Boolean, blends_with_backdrop = Boolean, nesting_depth = Number }
---: Painter = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, width = Number, coverage_factory = covers.CoverageFactory, is_slow_at_distortion = Boolean, is_content_moving = Boolean, is_content_resizing_or_rotating = Boolean,
---:     clip = Method({ Number, Number, Number, Number }, {}),
---:     fill = Method({ Number, Number, Number, Number, Number }, {}),
---:     round_rect = Method({ Number, Number, Number, Number, Number, Optional(Number), Number, Optional(Number) }, {}),
---:     stroke = Method({ List(Number), Number, Number }, {}),
---:     mask = Method({ outlines.Image, Number, Number, Number }, {}),
---:     image = Method({ memory.UInt32s, Number, Number, Number, Number, Optional(Boolean) }, {}),
---:     fill_coverage_with_color = Method({ covers.Coverage, Number }, {}),
---:     fill_coverage_with_paint = Method({ covers.Coverage, paints.Paint, Affine }, {}),
---:     draw_composited_group = Method({ CompositingOptions, Function({ Painter }, {}) }, {}),
---:     draw_distorted_group = Method({ bends.Distortion, Boolean, Function({ Painter, bends.DistortionLevel }, {}) }, {}),
---:     draw_filtered_group = Method({ filters.FilterPlan, Number, Number, Number, Number, Function({ Painter }, {}) }, {}),
---:     draw_movable_group = Method({ movables.MovableTransform, ContentIdentity, Affine, Optional(ContentPlacement), Number, Number, Number, Number, DrawContent }, {}) }
+-- clip_coverage: nil if the group isn't clipped to a shape.
+-- is_isolated: the content only blends with itself.
+-- blends_with_backdrop: the content blends with what is behind the group, although the group is clipped or translucent.
+-- nesting_depth: the number of groups around the content, including this one.
+--: CompositingOptions = {
+--:   clip_coverage = Optional(Coverage), opacity = Number, blend_mode = String, is_isolated = Boolean, blends_with_backdrop = Boolean,
+--:   nesting_depth = Number,
+--: }
+-- x0, y0, x1, y1: the clip, in whole pixels. Everything is only drawn within it.
+-- width: of the target.
+-- is_slow_at_distortion: whether distorting many pixels takes too long for every frame.
+-- is_content_moving, is_content_resizing_or_rotating: whether what is drawn now is in a movable group of which this is true.
+--
+-- clip(x0, y0, x1, y1): sets the clip. It's limited to the target.
+-- fill(x, y, width, height, color)
+-- round_rect(x, y, width, height, radius, fill_color, border_width, border_color)
+-- stroke(points, line_width, color): a polyline through { x, y, x, y, ... }.
+-- mask(glyph_image, x, y, color), image(pixels, width, height, x, y, is_opaque): the top left corner is at a whole pixel.
+--   is_opaque: no pixel is transparent, which makes it faster. nil: unknown.
+-- fill_coverage_with_paint(coverage, paint, from_device): from_device converts device pixels to the paint's coordinates.
+-- draw_composited_group(options, draw_contents)
+-- draw_distorted_group(distortion, is_coarse, draw_contents): calls draw_contents for each level of the distortion, with a painter on which
+--   the level's first pixel is at 0, 0. is_coarse: one result for two by two pixels is enough.
+-- draw_filtered_group(filter_plan, x0, y0, x1, y1, draw_contents): the box is the one that the plan was made for. draw_contents gets a
+--   painter on which the first pixel of the plan's content_area is at 0, 0.
+-- draw_movable_group(movable, content_identity, to_device, placement_at_rest, x0, y0, x1, y1, draw_contents): a painter can draw the
+--   content at another placement, cache the result, and show it transformed. to_device: where it's now. placement_at_rest: nil while
+--   it's moving. x0, y0, x1, y1: its bounds, in its own coordinates.
+--: Painter = {
+--:   x0 = Number, y0 = Number, x1 = Number, y1 = Number, width = Number, coverage_factory = shape_coverage.CoverageFactory,
+--:   is_slow_at_distortion = Boolean, is_content_moving = Boolean, is_content_resizing_or_rotating = Boolean,
+--:   clip = Method({ Number, Number, Number, Number }, {}),
+--:   fill = Method({ Number, Number, Number, Number, Number }, {}),
+--:   round_rect = Method({ Number, Number, Number, Number, Number, Optional(Number), Number, Optional(Number) }, {}),
+--:   stroke = Method({ List(Number), Number, Number }, {}),
+--:   mask = Method({ glyph_rasterizer.Image, Number, Number, Number }, {}),
+--:   image = Method({ memories.UInt32s, Number, Number, Number, Number, Optional(Boolean) }, {}),
+--:   fill_coverage_with_color = Method({ Coverage, Number }, {}),
+--:   fill_coverage_with_paint = Method({ Coverage, gradients_and_images.Paint, Affine }, {}),
+--:   draw_composited_group = Method({ CompositingOptions, Function({ Painter }, {}) }, {}),
+--:   draw_distorted_group = Method({ distortion.Distortion, Boolean, Function({ Painter, distortion.DistortionLevel }, {}) }, {}),
+--:   draw_filtered_group = Method({ filter.FilterPlan, Number, Number, Number, Number, Function({ Painter }, {}) }, {}),
+--:   draw_movable_group = Method({
+--:     movable_group.MovableTransform, ContentIdentity, Affine, Optional(ContentPlacement), Number, Number, Number, Number, DrawContent,
+--:   }, {}),
+--: }
 
 return {}

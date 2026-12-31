@@ -54,8 +54,7 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 -- map: nil: identity. movable: x0 and so on are then the bounds that it can't leave.
 --: Group = { discriminator = "group", x0 = Number, y0 = Number, x1 = Number, y1 = Number, contents = DisplayListContent, blends = Boolean, is_open = Boolean, x = Number, y = Number, map = Optional(Affine), movable = Optional(movables.MovableTransform), solid = Number, blend = String, clip_shape = Optional(shapes.Shape), what = painters.ContentIdentity }
 -- at: as draw.distortion has it, in logical pixels
---: MapToSource = Function({ Number, Number }, { Number, Number })
---: DistortedGroup = { discriminator = "bent", x0 = Number, y0 = Number, x1 = Number, y1 = Number, contents = DisplayListContent, map_to_source = MapToSource, is_moving = Boolean }
+--: DistortedGroup = { discriminator = "bent", x0 = Number, y0 = Number, x1 = Number, y1 = Number, contents = DisplayListContent, map_to_source = distortion.MapToSource, is_moving = Boolean }
 -- edge: the content's box, in logical pixels; beyond it, its outermost pixels go on
 --: FilteredGroup = { discriminator = "filtered", x0 = Number, y0 = Number, x1 = Number, y1 = Number, contents = DisplayListContent, filter = filter.ImageFilter, content_rect = Rect }
 --: DrawingOperation = OneOf(Fill, RoundRect, Stroke, Text, TextLine, Picture, Shape, Group, DistortedGroup, FilteredGroup)
@@ -288,7 +287,7 @@ end
 
 -- Draws a list distorted, within a box. at(x, y) -> u, v: the point of the list that is shown at x, y (draw.distortion). is_moving: it changes with each frame, so it may be less sharp
 function DisplayList:distorted_group(list, box, map_to_source, is_moving)
-	--: is(list, DisplayList); is(box, Rect); is(map_to_source, MapToSource); is(is_moving, Boolean)
+	--: is(list, DisplayList); is(box, Rect); is(map_to_source, distortion.MapToSource); is(is_moving, Boolean)
 	--: returns()
 	if box.width <= 0 or box.height <= 0 or list.x0 >= list.x1 or list.y0 >= list.y1 then return end
 	add_operation(self, { discriminator = "bent", x0 = box.x, y0 = box.y, x1 = box.x + box.width, y1 = box.y + box.height, contents = close_content(list), map_to_source = map_to_source, is_moving = is_moving })
@@ -592,7 +591,7 @@ local function draw_distorted(painter, operation, placement, glyphs, nesting_dep
 	local x0, y0, x1, y1 = calculate_placed_bounds(placement, operation.x0, operation.y0, operation.x1, operation.y1)
 	local content_x0, content_y0, content_x1, content_y1 = calculate_placed_bounds(placement, content.x0, content.y0, content.x1, content.y1)
 	local is_coarse = operation.is_moving and painter.is_slow_at_distortion and (x1 - x0) * (y1 - y0) > MIN_PIXELS_FOR_COARSE_DISTORTION
-	local distortion_plan = distortion(function(x, y)
+	local distortion_plan = distortion.create_distortion(function(x, y)
 		local u, v = operation.map_to_source(from_device.a * x + from_device.c * y + from_device.e, from_device.b * x + from_device.d * y + from_device.f)
 		return to_device.a * u + to_device.c * v + to_device.e, to_device.b * u + to_device.d * v + to_device.f
 	end, { x0 = content_x0, y0 = content_y0, x1 = content_x1, y1 = content_y1 }, max(x0, painter.x0), max(y0, painter.y0), min(x1, painter.x1), min(y1, painter.y1), is_coarse)
@@ -841,7 +840,7 @@ function DisplayList:draw_on_surface(surface, origin_x, origin_y, scale, glyphs)
 	--: is(surface, raster.Surface)
 	--: is(glyphs, GlyphImages)
 	--: returns()
-	self:draw_with_painter(cpu_painter(surface), origin_x, origin_y, scale, glyphs)
+	self:draw_with_painter(cpu_painter.get_surface_painter(surface), origin_x, origin_y, scale, glyphs)
 end
 
 return M

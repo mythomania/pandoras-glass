@@ -15,7 +15,7 @@ local libc = require("c.libc")
 local cards = require("linux.gpu_process")
 local descriptors = require("linux.descriptors")
 local dmabufs = require("wayland.dmabuf")
-local frame = require("draw.frame")
+local partial_redraw = require("draw.partial_redraw")
 local images = require("text.glyphs")
 local lists = require("draw.list")
 local memory = require("bind.memory")
@@ -151,7 +151,7 @@ function Pool:draw_here(b, list, changed, scale)
 	for _, other in ipairs(self.list) do region.add_rects(other.stale, changed) end
 	if self.takes_time then self:forget_later(b.stale, w, h) end
 	surface.deferred_render_tasks = self.takes_time and self.later or nil
-	frame(surface, list, b.stale, scale, self.glyphs, self.translucent)
+	partial_redraw.redraw_rectangles(surface, list, b.stale, scale, self.glyphs, self.translucent)
 	b.stale = {}
 end
 

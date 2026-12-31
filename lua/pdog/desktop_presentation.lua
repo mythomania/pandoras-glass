@@ -18,7 +18,7 @@ local controls = require("ui.control")
 local desktop_palette = require("pdog.desktop_palette")
 local edged = require("ui.window_border")
 local elements = require("ui.elements")
-local filled = require("draw.opaque_region")
+local opaque_regions = require("draw.opaque_region")
 local help_popups = require("ui.help_popup")
 local json = require("web.json")
 local kinds = require("backdrop.effect_interface")
@@ -812,7 +812,7 @@ local function open_window(o, options, over, is_added)
 					local list = given.list()
 					-- In a large window, half the resolution is exact enough, and takes a quarter of the time.
 					local by = win.w * win.h > HALVED_FROM and 2 or 1
-					places = list and filled(o.picture_of(list, math.ceil(win.w / by), math.ceil(win.h / by), win.scale / by), win.scale / by, MOST_PLACES)
+					places = list and opaque_regions.find_input_rectangles(o.picture_of(list, math.ceil(win.w / by), math.ceil(win.h / by), win.scale / by), win.scale / by, MOST_PLACES)
 					computed_at = o.now_ms()
 					took_ms = computed_at - began
 				end

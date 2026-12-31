@@ -781,7 +781,6 @@ lua/downloads/folder_download.lua Record: address name tag total is_paused is_co
 lua/downloads/transmission.lua Options: tools ask directory poll_ms
 lua/draw/distortion.lua DistortionLevel: scale x y width height left top right bottom
 lua/draw/distortion.lua Distortion: x y column_count row_count levels
-lua/draw/distortion.lua Box: x0 y0 x1 y1
 lua/draw/bounding_box_index.lua BoundingBox: x0 y0 x1 y1
 lua/draw/bounding_box_index.lua BoundingBoxLevel: boxes
 lua/draw/shape_coverage.lua RoundedBox: corners

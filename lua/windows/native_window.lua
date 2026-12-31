@@ -8,7 +8,7 @@
 --   pane.shown: the list that it showed last, or nil
 --   pane:close()
 local bit = require("bit")
-local frame = require("draw.frame")
+local partial_redraw = require("draw.partial_redraw")
 local images = require("text.glyphs")
 local lists = require("draw.list")
 local desks = require("windows.window_events")
@@ -65,7 +65,7 @@ function Pane:show(list, changed)
 		self.surface = surface
 		rects = region.clip_to_size({ { 0, 0, w, h } }, w, h)
 	end
-	frame(surface, list, rects, self.scale, self.sys.glyphs, self.is_translucent)
+	partial_redraw.redraw_rectangles(surface, list, rects, self.scale, self.sys.glyphs, self.is_translucent)
 	for _, r in ipairs(rects) do
 		local ok, code = c.win_window_draw(self.window, surface.pixels, w, h, r[1], r[2], r[3], r[4])
 		if not ok then self.sys.log("cannot show a picture: " .. texts_of(c, self.sys.memory).why(code)) end

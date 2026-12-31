@@ -6,7 +6,7 @@
 --   solid:rects_of(memory, across, down, w, h, boxes) -> the same for a picture that fills this room in another way. across(x), down(y): which place of the picture is seen there. boxes: Rects in pixels of the picture that are opaque, too
 --   solid:stop(): nobody wants to know any more
 local memories = require("bind.memory")
-local filled = require("draw.opaque_region")
+local opaque_regions = require("draw.opaque_region")
 local larges = require("image.large_image")
 local pictures = require("image.image")
 local popups = require("window.popup")
@@ -125,8 +125,8 @@ function Solid:rects_of(memory, across, down, w, h, boxes)
 		local row = cell_of(down(y + 0.5), self.height, rows) * columns
 		for x = 0, w - 1 do if seen:get(row + at:get(x)) ~= 0 then px:set(y * w + x, 0xff000000) end end
 	end
-	local drawn = { pixels = px, width = w, height = h, stride = w, memory = memory } --: is(drawn, filled.PixelBuffer)
-	return filled(drawn, 1, MOST_PLACES)
+	local drawn = { pixels = px, width = w, height = h, stride = w, memory = memory } --: is(drawn, opaque_regions.PixelBuffer)
+	return opaque_regions.find_input_rectangles(drawn, 1, MOST_PLACES)
 end
 
 function Solid:cancel()

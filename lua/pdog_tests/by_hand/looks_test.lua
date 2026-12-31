@@ -3,7 +3,7 @@
 local support = ...
 local bit = require("bit")
 local display = require("draw.list")
-local on_processor = require("draw.cpu_painter")
+local cpu_painter = require("draw.cpu_painter")
 local raster = require("draw.raster")
 local layout = require("text.layout")
 local band, bor, rshift, lshift = bit.band, bit.bor, bit.rshift, bit.lshift
@@ -97,7 +97,7 @@ local function compare(scale)
 
 	local shots, names = {}, { "ours", "chromium", "chromium with a GPU", "firefox" }
 	local s = raster.memory(support.memory, w * scale, h * scale)
-	local on = on_processor(s)
+	local on = cpu_painter.get_surface_painter(s)
 	on:fill(0, 0, w * scale, h * scale, 0xffffffff)
 	for i, c in ipairs(cases) do
 		local l = display.new()
