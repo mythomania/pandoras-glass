@@ -7,11 +7,11 @@
 local REPOSITORY_ROOT = arg[0]:match("^(.*)/lua/web/codecs_from_annotations/[^/]*$") or "."
 local format_source = loadfile(REPOSITORY_ROOT .. "/lua/pdog/formatted_text.lua")(REPOSITORY_ROOT)
 local modules = dofile(REPOSITORY_ROOT .. "/lua/sandbox.lua").modules(REPOSITORY_ROOT .. "/lua/")
-local codec_generator = modules.load(REPOSITORY_ROOT .. "/lua/web/codecs_from_annotations/generate_codec.lua")()
-local type_description_generator = modules.load(REPOSITORY_ROOT .. "/lua/web/codecs_from_annotations/generate_type_descriptions.lua")()
-local wrapper_generator = modules.load(REPOSITORY_ROOT .. "/lua/watching_from_annotations/generate_wrapper.lua")()
-local hash = modules.load(REPOSITORY_ROOT .. "/lua/web/hash.lua")()
-local syntax = modules.load(REPOSITORY_ROOT .. "/lua/annotated_lua/syntax.lua")()
+local codec_generator = modules.load_file(REPOSITORY_ROOT .. "/lua/web/codecs_from_annotations/generate_codec.lua")()
+local type_description_generator = modules.load_file(REPOSITORY_ROOT .. "/lua/web/codecs_from_annotations/generate_type_descriptions.lua")()
+local wrapper_generator = modules.load_file(REPOSITORY_ROOT .. "/lua/watching_from_annotations/generate_wrapper.lua")()
+local hash = modules.load_file(REPOSITORY_ROOT .. "/lua/web/hash.lua")()
+local syntax = modules.load_file(REPOSITORY_ROOT .. "/lua/annotated_lua/syntax.lua")()
 
 local module_names = { unpack(arg) }
 if #module_names == 0 then

@@ -7,8 +7,8 @@
 local outside = ...
 local programs = outside.programs()
 local listed = require("annotated_lua.listed")
-local files, read, write, make_dirs, copy, remove_all = programs.files, programs.read, programs.write, programs.make_dirs, programs.copy, programs.remove_all
-local root, get = programs.root, programs.get_environment_variable
+local files, read, write, make_dirs, copy, remove_all = programs.files, programs.read_file, programs.replace_file, programs.make_dirs, programs.copy_all, programs.remove_all
+local root, get = programs.root, programs.find_environment_variable
 
 local TESTS = root .. "/data/tests/annotated_lua/javascript"
 -- Programs that use what runs in the page, and say as text what it did.
@@ -29,8 +29,8 @@ local function text_of(words, how)
 	return programs.run_or_fail(words, how)
 end
 local function run(words, at) programs.run_or_fail(words, { working_directory = at or root }) end
-local function check(...) run(programs.annotated_lua_command({ ... })) end
-local function checked(...) return text_of(programs.annotated_lua_command({ ... })) end
+local function check(...) run(programs.create_annotated_lua_command({ ... })) end
+local function checked(...) return text_of(programs.create_annotated_lua_command({ ... })) end
 local function node(...) return text_of({ "node", ... }) end
 local function lines_in(text) return select(2, text:gsub("\n", "")) end
 
@@ -113,7 +113,7 @@ function parts.alone()
 	local list = listed(files, root, function(path) return path:find("%.lua$") or path:find("^page/.*%.js$") end)
 	for _, file in ipairs(FILES) do
 		local folder = tmp .. "/one"
-		unpack_into(folder, text_of(programs.annotated_lua_command({ "to_js.lua", file }), { input = list }))
+		unpack_into(folder, text_of(programs.create_annotated_lua_command({ "to_js.lua", file }), { input = list }))
 		for path in javascript_in(folder):gmatch("[^%z]+") do
 			for _, name in ipairs({ path, path .. ".map" }) do compare(read(folder .. "/" .. name), read(tmp .. "/page/" .. name), folder .. "/" .. name, tmp .. "/page/" .. name) end
 		end
@@ -124,7 +124,7 @@ end
 -- What a test makes: unpacked into the folder, and what it said on the standard error; or nil if it failed, which is printed
 local function made(folder, ...)
 	make_dirs(folder)
-	local code, text = programs.run(programs.annotated_lua_command({ ... }), { working_directory = root, output = "text", stderr = { folder .. "/errors" } })
+	local code, text = programs.run(programs.create_annotated_lua_command({ ... }), { working_directory = root, output = "text", stderr = { folder .. "/errors" } })
 	local said = read(folder .. "/errors")
 	if code ~= 0 then return nil, said end
 	unpack_into(folder, text)
@@ -187,18 +187,18 @@ if outside.arguments[1] == "part" then
 end
 -- So that its browsers can't reach the folders and the screen of whoever runs it.
 if not get("TESTS_APART") then
-	return programs.run(programs.luajit_command({ root .. "/lua/pdog_tests/apart.lua", unpack(programs.annotated_lua_command({ "javascript/tests/all.lua", unpack(outside.arguments) })) })) == 0
+	return programs.run(programs.create_luajit_command({ root .. "/lua/pdog_tests/apart.lua", unpack(programs.create_annotated_lua_command({ "javascript/tests/all.lua", unpack(outside.arguments) })) })) == 0
 end
 
 return programs.with_temporary_folder(function(work)
 	tmp = work
 	make_dirs(tmp .. "/page")
 	copy(TESTS .. "/package.json", tmp .. "/page/package.json")
-	programs.run_or_fail(programs.annotated_lua_command({ "page.lua", tmp .. "/page", unpack(FILES) }), { working_directory = root, stderr = "output" })
+	programs.run_or_fail(programs.create_annotated_lua_command({ "page.lua", tmp .. "/page", unpack(FILES) }), { working_directory = root, stderr = "output" })
 
 	local jobs = {}
 	local function add(...)
-		jobs[#jobs + 1] = { name = table.concat({ ... }, " "), command = programs.annotated_lua_command({ "javascript/tests/all.lua", "part", tmp, ... }), options = { working_directory = root, input = "", output = "text", stderr = "output" } }
+		jobs[#jobs + 1] = { name = table.concat({ ... }, " "), command = programs.create_annotated_lua_command({ "javascript/tests/all.lua", "part", tmp, ... }), options = { working_directory = root, input = "", output = "text", stderr = "output" } }
 	end
 	-- The one that is named, which may be none, or the first of these that is there
 	local function browser(name, ...)

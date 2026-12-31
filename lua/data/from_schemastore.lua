@@ -9,7 +9,7 @@ local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local programs = dofile(ROOT .. "/lua/script_host.lua")(ROOT, modules)
 local json = modules.require("web.json")
 
-programs.main("from_schemastore.lua", function()
+programs.run_main_and_exit("from_schemastore.lua", function()
 	local text = programs.run_or_fail({ "curl", "-sSf", "--max-time", "120", "https://www.schemastore.org/api/json/catalog.json" }, { output = "text" })
 	local catalog = assert(json.parse(text))
 	local lines = {}
@@ -25,5 +25,5 @@ programs.main("from_schemastore.lua", function()
 	table.sort(lines)
 	local list = "# https://www.schemastore.org/api/json/catalog.json, " .. os.date("!%Y-%m-%d") .. ". Address, then patterns, with tabs between. See licenses/SchemaStore.txt\n" .. table.concat(lines, "\n") .. "\n"
 	-- -n: the same list always gives the same bytes.
-	programs.write(programs.root .. "/data/schemas/schemastore.txt.gz", programs.run_or_fail({ "gzip", "-9nc" }, { input = list, output = "text" }))
+	programs.replace_file(programs.root .. "/data/schemas/schemastore.txt.gz", programs.run_or_fail({ "gzip", "-9nc" }, { input = list, output = "text" }))
 end)

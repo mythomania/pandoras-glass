@@ -115,4 +115,4 @@ function outside.victim_names()
 	return names
 end
 
-sandbox.modules(root .. "/lua/pdog_tests/bind/", library).load(root .. "/lua/pdog_tests/bind/" .. arg[1] .. ".lua")(outside)
+sandbox.modules(root .. "/lua/pdog_tests/bind/", library).load_file(root .. "/lua/pdog_tests/bind/" .. arg[1] .. ".lua")(outside)

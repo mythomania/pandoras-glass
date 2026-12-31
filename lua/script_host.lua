@@ -24,7 +24,7 @@
 --     { path }: a file, which is replaced
 --   stderr: the same for the standard error, or "output": wherever the standard output goes
 --   timeout_seconds: ends the program after this time, with exit code 124
---   max_memory_bytes: only on Windows. On Linux, use limit_memory
+--   max_memory_bytes: only on Windows. On Linux, use limit_address_space
 local ffi = require("ffi")
 
 return function(native_root, modules)
@@ -40,7 +40,7 @@ return function(native_root, modules)
 	local ScriptError = {}
 	ScriptError.__index = ScriptError
 	function ScriptError:__tostring() return self.error_message end
-	-- Ends the body of main, which prints error_message without a traceback.
+	-- Ends the body of run_main_and_exit, which prints error_message without a traceback.
 	local function fail(error_message) error(setmetatable({ error_message = error_message }, ScriptError), 0) end
 	script_host.fail = fail
 	-- Writes to the standard error.
@@ -52,25 +52,25 @@ return function(native_root, modules)
 	script_host.root = require_value(files.realpath(require_value(files.path_from_native_path(native_root), native_root)))
 
 	-- Returns nil if the variable is missing or, unless allows_empty, empty.
-	function script_host.get_environment_variable(name, allows_empty)
+	function script_host.find_environment_variable(name, allows_empty)
 		local value = os.getenv(name)
 		return (value ~= "" or allows_empty) and value or nil
 	end
 	-- Returns the command that runs a Lua file with the repository's LuaJIT. arguments: the file, then its arguments.
-	function script_host.luajit_command(arguments)
+	function script_host.create_luajit_command(arguments)
 		local command = { script_host.native_path_from_path(script_host.root .. "/bin/luajit" .. (is_windows and ".exe" or "")) }
 		for _, argument in ipairs(arguments) do command[#command + 1] = argument end
 		return command
 	end
 	-- Returns the command that runs a program of lua/annotated_lua/. arguments: the program, relative to that folder, then its arguments.
 	-- start.lua finds its folder by the "/" before its name, on Windows, too.
-	function script_host.annotated_lua_command(arguments) return script_host.luajit_command({ (script_host.native_path_from_path(script_host.root):gsub("\\", is_windows and "/" or "%0")) .. "/lua/pdog/start.lua", "start=annotated_lua.run", unpack(arguments) }) end
+	function script_host.create_annotated_lua_command(arguments) return script_host.create_luajit_command({ (script_host.native_path_from_path(script_host.root):gsub("\\", is_windows and "/" or "%0")) .. "/lua/pdog/start.lua", "start=annotated_lua.run", unpack(arguments) }) end
 
 	-- Files ------------------------------------------------------------------------------------------
 
-	function script_host.read(file_path) return require_value(files.read_file(file_path)) end
-	function script_host.write(file_path, text) require_value(files.replace_file(file_path, text, true)) end
-	function script_host.append(file_path, text)
+	function script_host.read_file(file_path) return require_value(files.read_file(file_path)) end
+	function script_host.replace_file(file_path, text) require_value(files.replace_file(file_path, text, true)) end
+	function script_host.append_to_file(file_path, text)
 		local file = assert(io.open(script_host.native_path_from_path(file_path), "ab"))
 		assert(file:write(text))
 		assert(file:close())
@@ -105,20 +105,20 @@ return function(native_root, modules)
 		require_value(files.remove(removed_path))
 	end
 	-- Copies a file or a folder with its content. Keeps links as they are and files executable.
-	function script_host.copy(source_path, destination_path)
+	function script_host.copy_all(source_path, destination_path)
 		if files.is_link(source_path) then
 			require_value((files.make_unsynced_link or files.make_link)(require_value(files.read_link(source_path)), destination_path))
 		elseif files.find_file_type(source_path) == "dir" then
 			script_host.make_dirs(destination_path)
-			for _, name in ipairs(script_host.list_names(source_path)) do script_host.copy(path.join(source_path, name), path.join(destination_path, name)) end
+			for _, name in ipairs(script_host.list_names(source_path)) do script_host.copy_all(path.join(source_path, name), path.join(destination_path, name)) end
 		else
-			script_host.write(destination_path, script_host.read(source_path))
+			script_host.replace_file(destination_path, script_host.read_file(source_path))
 			local status = not is_windows and files.status(source_path)
 			if status and math.floor(status.rights / 64) % 2 == 1 then require_value(files.set_rights(destination_path, 493)) end -- 0755
 		end
 	end
 	-- Returns the hash in hexadecimal.
-	function script_host.sha256(file_path)
+	function script_host.sha256_hex_from_file(file_path)
 		local file, digest = require_value(files.open(file_path)), hash.create_sha256_digest()
 		while true do
 			local bytes = require_value(file:read(1048576))
@@ -239,7 +239,7 @@ return function(native_root, modules)
 		end
 		local function list_environment(changes)
 			local entries = {}
-			for entry in script_host.read("/proc/self/environ"):gmatch("[^%z]+") do
+			for entry in script_host.read_file("/proc/self/environ"):gmatch("[^%z]+") do
 				if (changes or {})[entry:match("^[^=]*")] == nil then entries[#entries + 1] = entry end
 			end
 			local names = {}
@@ -264,7 +264,7 @@ return function(native_root, modules)
 			fail("cannot start " .. program_path .. (argument_pointers and environment_pointers and ""))
 		end
 		-- Limits the address space of this process and of all that it starts from then on. Only on Linux.
-		function script_host.limit_memory(bytes)
+		function script_host.limit_address_space(bytes)
 			local memory_limit = c.new.rlimit(1)
 			memory_limit:set_rlim_cur(0, bytes)
 			memory_limit:set_rlim_max(0, bytes)
@@ -363,7 +363,7 @@ return function(native_root, modules)
 	-- signal ended it, and 127 if the program is missing.
 	function script_host.run(command, options) return start_process(command, options or {})(true) end
 	-- Starts a program without waiting for it.
-	function script_host.start_detached(command, options) start_process(command, options or {}) end
+	function script_host.start_without_waiting(command, options) start_process(command, options or {}) end
 	-- Like run, but fails unless the exit code is 0, and returns only the output.
 	function script_host.run_or_fail(command, options)
 		local exit_code, output_text = script_host.run(command, options)
@@ -402,10 +402,10 @@ return function(native_root, modules)
 	end
 
 	-- Returns how many processors this process may use.
-	function script_host.count_processors()
+	function script_host.count_available_processors()
 		if is_windows then return tonumber(os.getenv("NUMBER_OF_PROCESSORS")) or 1 end
 		local count = 0
-		for processor_range in script_host.read("/proc/self/status"):match("\nCpus_allowed_list:%s*([^\n]*)"):gmatch("[^,]+") do
+		for processor_range in script_host.read_file("/proc/self/status"):match("\nCpus_allowed_list:%s*([^\n]*)"):gmatch("[^,]+") do
 			local first_processor, last_processor = processor_range:match("^(%d+)%-(%d+)$")
 			count = count + (first_processor and last_processor - first_processor + 1 or 1)
 		end
@@ -414,7 +414,7 @@ return function(native_root, modules)
 
 	-- Waits until fewer than max_lock_count other processes of this user hold a lock of this name, then takes one. The lock is released when
 	-- this process and all that it starts from then on have ended. Does nothing on Windows.
-	function script_host.acquire_user_lock(name, max_lock_count)
+	function script_host.acquire_user_semaphore(name, max_lock_count)
 		if is_windows then return end
 		local lock_descriptors = {}
 		for index = 1, max_lock_count do
@@ -430,7 +430,7 @@ return function(native_root, modules)
 
 	-- Creates a folder that only this user can access. parent_folder defaults to the folder for temporary files.
 	function script_host.create_temporary_folder(parent_folder)
-		parent_folder = parent_folder or require_value(files.path_from_native_path(is_windows and os.getenv("TEMP") or script_host.get_environment_variable("TMPDIR") or "/tmp"))
+		parent_folder = parent_folder or require_value(files.path_from_native_path(is_windows and os.getenv("TEMP") or script_host.find_environment_variable("TMPDIR") or "/tmp"))
 		local folder = parent_folder .. "/pdog." .. hash.hex_from_bytes(system_files.random(8))
 		require_value(files.make_private(folder))
 		return folder
@@ -454,7 +454,7 @@ return function(native_root, modules)
 	end
 
 	-- Runs body and ends this process with the exit code that it returns, or 0. If body fails, prints "name: error" and ends with 1.
-	function script_host.main(name, body)
+	function script_host.run_main_and_exit(name, body)
 		local is_ok, exit_code_or_error = xpcall(body, function(error_value)
 			return getmetatable(error_value) == ScriptError and error_value or debug.traceback(tostring(error_value), 2)
 		end)

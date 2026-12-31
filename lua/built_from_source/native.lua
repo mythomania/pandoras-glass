@@ -15,9 +15,9 @@
 local ROOT = arg[0]:match("^(.*)/lua/built_from_source/[^/]*$") or "."
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local programs = dofile(ROOT .. "/lua/script_host.lua")(ROOT, modules)
-local sources = modules.load(ROOT .. "/lua/built_from_source/pinned_downloads.lua")()(programs)
-local platforms = modules.load(ROOT .. "/lua/built_from_source/build_platforms.lua")()(programs)
-local must, read, write, make_dirs, remove_all = programs.run_or_fail, programs.read, programs.write, programs.make_dirs, programs.remove_all
+local sources = modules.load_file(ROOT .. "/lua/built_from_source/pinned_downloads.lua")()(programs)
+local platforms = modules.load_file(ROOT .. "/lua/built_from_source/build_platforms.lua")()(programs)
+local must, read, write, make_dirs, remove_all = programs.run_or_fail, programs.read_file, programs.replace_file, programs.make_dirs, programs.remove_all
 local headers = programs.root .. "/data/c"
 
 local host = platforms.host()
@@ -25,7 +25,7 @@ local target = arg[2] or host
 local is_windows = target:find("^windows%-") ~= nil
 -- What compiles and links, each a list of words; what strips and archives. work: the folder for all that is only there meanwhile
 local cc, cxx, strip, cross, out, work
-local jobs = programs.get_environment_variable("JOBS") or ("%d"):format(programs.count_processors())
+local jobs = programs.find_environment_variable("JOBS") or ("%d"):format(programs.count_available_processors())
 
 -- One list of what these are: words, or lists of them.
 local function joined(...)
@@ -137,7 +137,7 @@ local function make_ffmpeg(library, exported, flags, dav1d_options, options)
 	local objects = programs.list_names(zlib, "%.o$")
 	for index, name in ipairs(objects) do objects[index] = "./" .. name end
 	must(joined(ar, "rcs", prefix .. "/lib/libz.a", objects), { working_directory = zlib })
-	for _, name in ipairs({ "zlib.h", "zconf.h" }) do programs.copy(zlib .. "/" .. name, prefix .. "/include/" .. name) end
+	for _, name in ipairs({ "zlib.h", "zconf.h" }) do programs.copy_all(zlib .. "/" .. name, prefix .. "/include/" .. name) end
 	remove_all(dav1d .. "/build")
 	must(joined("meson", "setup", "build", "--prefix=" .. prefix, "--libdir=lib", "--buildtype=release", "--default-library=static", "-Denable_tools=false", "-Denable_tests=false",
 		dav1d_options, #cross_options > 0 and "--cross-file=" .. work .. "/cross" or {}), loud(dav1d))
@@ -298,7 +298,7 @@ function build.colors()
 		-- Its expressions are POSIX', which Windows' C library doesn't have, so musl's are in it. It takes one byte for one letter, as musl does it in Lua's locale.
 		local musl, regex = sources.fetch("musl", work), work .. "/regex"
 		make_dirs(regex)
-		for _, name in ipairs(programs.list_names(musl .. "/src/regex", "%.[ch]$")) do programs.copy(musl .. "/src/regex/" .. name, regex .. "/" .. name) end
+		for _, name in ipairs(programs.list_names(musl .. "/src/regex", "%.[ch]$")) do programs.copy_all(musl .. "/src/regex/" .. name, regex .. "/" .. name) end
 		local head = {}
 		for line in read(musl .. "/include/regex.h"):gmatch("[^\n]*\n") do
 			if not line:find("#include <features.h>", 1, true) then head[#head + 1] = line:gsub("#include <bits.alltypes%.h>", "#include <stddef.h>\ntypedef ptrdiff_t regoff_t;") end
@@ -348,7 +348,7 @@ local function build_language(language, folder, ...)
 		shared(cc, "languages/" .. language .. ".so", nil, "-std=c11", "-D_DEFAULT_SOURCE", includes, "-Wl,-z,defs", folder .. "/parser.c", more)
 	end
 	must({ strip, "-s", into .. "/" .. name })
-	if is_windows then programs.append(into .. "/checksums.txt", programs.sha256(into .. "/" .. name) .. "  " .. name .. "\n") end
+	if is_windows then programs.append_to_file(into .. "/checksums.txt", programs.sha256_hex_from_file(into .. "/" .. name) .. "  " .. name .. "\n") end
 	must({ "gzip", "-9nc" }, { input = read(into .. "/" .. name), output = { into .. "/" .. name .. ".gz" } })
 	remove_all(into .. "/" .. name)
 end
@@ -369,7 +369,7 @@ function build.languages()
 	make_dirs(jinja2)
 	for _, name in ipairs({ "jinja2-parser", "jinja2-scanner" }) do
 		local file = sources.download(name, work)
-		programs.copy(file, jinja2 .. "/" .. file:match("[^/]*$"))
+		programs.copy_all(file, jinja2 .. "/" .. file:match("[^/]*$"))
 	end
 	build_language("jinja2", jinja2, "-I" .. markdown .. "/tree-sitter-markdown/src")
 end
@@ -385,7 +385,7 @@ function build.shut()
 	shared(cc, "libshut.so", nil, "-std=gnu17", "-I" .. headers .. "/shut", headers .. "/shut/source/shut.c")
 end
 
-programs.main("native.lua", function()
+programs.run_main_and_exit("native.lua", function()
 	if not arg[1] then programs.fail("bin/luajit lua/built_from_source/native.lua OUT-FOLDER [TARGET [LIBRARY...]]") end
 	local libraries = { unpack(arg, 3) }
 	-- Its languages only if they are asked for, as they aren't in the repository: docs/windows.md
@@ -401,7 +401,7 @@ programs.main("native.lua", function()
 			local flags = { "--target=" .. arch .. "-alpine-linux-musl", "--sysroot=" .. platforms.sysroot(arch, work, { "musl-dev", "gcc", "g++" }), "-fuse-ld=lld", "-static-libgcc" }
 			cc, cxx, strip = joined("clang", flags), joined("clang++", flags, "-static-libstdc++"), "llvm-strip"
 		elseif target == "windows-x86_64" then
-			cross = programs.get_environment_variable("CROSS") or "x86_64-w64-mingw32-"
+			cross = programs.find_environment_variable("CROSS") or "x86_64-w64-mingw32-"
 			cc, cxx, strip = { cross .. "gcc" }, { cross .. "g++" }, cross .. "strip"
 		else
 			programs.fail("unsupported target " .. target)

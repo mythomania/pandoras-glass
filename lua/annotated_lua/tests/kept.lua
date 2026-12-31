@@ -9,7 +9,7 @@ local listed = require("annotated_lua.listed")
 local steps, is_whole = {}, false
 do
 	local step, lines
-	for line in programs.run_or_fail(programs.annotated_lua_command({ "tests/kept_test.lua", "trees" }), { output = "text" }):gmatch("([^\n]*)\n") do
+	for line in programs.run_or_fail(programs.create_annotated_lua_command({ "tests/kept_test.lua", "trees" }), { output = "text" }):gmatch("([^\n]*)\n") do
 		local label, path = line:match("^==== (.*)$"), line:match("^=== (.*)$")
 		if label then
 			step, lines = { label = label, files = {}, gone = {} }, nil
@@ -26,14 +26,14 @@ return programs.with_temporary_folder(function(work)
 	local tree, failures, label, alone = work .. "/tree", 0, nil, nil
 	programs.make_dirs(tree .. "/data/conventions")
 	-- check.lua reads it. All functions without declared types are errors here, so what is kept of them shows in what is printed.
-	programs.write(tree .. "/data/conventions/undeclared_functions.txt", "")
+	programs.replace_file(tree .. "/data/conventions/undeclared_functions.txt", "")
 	-- What check.lua prints of the tree, without the time it took. cache: a folder's name, or nil for none
 	local function check(cache, ...)
 		local words = { "check.lua", ... }
 		words[#words + 1] = "--all"
-		local code, text = programs.run(programs.annotated_lua_command(words), { working_directory = tree, input = listed(programs.files, tree, function(path) return path:find("%.lua$") end),
+		local code, text = programs.run(programs.create_annotated_lua_command(words), { working_directory = tree, input = listed(programs.files, tree, function(path) return path:find("%.lua$") end),
 			output = "text", stderr = { work .. "/said" }, timeout_seconds = 60, environment_changes = cache and { XDG_CACHE_HOME = work .. "/" .. cache } or { XDG_CACHE_HOME = false, HOME = false } })
-		return (programs.read(work .. "/said") .. text):gsub(" errors, [%d.]* s;", " errors;") .. "ends with " .. code
+		return (programs.read_file(work .. "/said") .. text):gsub(" errors, [%d.]* s;", " errors;") .. "ends with " .. code
 	end
 	-- Compares it with what the check without a cache printed
 	local function same(which, printed)
@@ -46,7 +46,7 @@ return programs.with_temporary_folder(function(work)
 		label = step.label
 		for path, lines in pairs(step.files) do
 			programs.make_dirs(tree .. "/" .. path:match("^(.*)/"))
-			programs.write(tree .. "/" .. path, table.concat(lines))
+			programs.replace_file(tree .. "/" .. path, table.concat(lines))
 		end
 		for _, path in ipairs(step.gone) do programs.remove_all(tree .. "/" .. path) end
 		alone = check(nil)

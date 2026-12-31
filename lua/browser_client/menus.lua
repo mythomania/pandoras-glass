@@ -65,7 +65,7 @@ function M.new(o)
 	local browser, matcher, root, signal, settle = o.browser, o.matcher, o.root, o.signal, o.settle
 	local document, origin, is_rtl = browser.document, matcher.origin, browser.document.dir == "rtl"
 	local opened, hold = {}, nil --: is(opened, Map(String, Opened)); is(hold, Optional(Hold))
-	local seen = { capture = true, signal = signal } --: is(seen, browsers.Listening)
+	local seen = { capture = true, signal = signal } --: is(seen, browsers.AddEventListenerOptions)
 
 	-- The menu of a button, a group or a table, with its items as they are now.
 	local function menu_of(id, owner, before)

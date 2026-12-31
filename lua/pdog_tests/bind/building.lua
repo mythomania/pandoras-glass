@@ -9,13 +9,13 @@
 return function(given, own)
 	local programs = dofile(given .. "/lua/script_host.lua")(given, dofile(given .. "/lua/sandbox.lua").modules(given .. "/lua/"))
 	local root = programs.root
-	if not programs.get_environment_variable("TESTS_APART") then programs.replace_process(programs.luajit_command({ root .. "/lua/pdog_tests/apart.lua", unpack(programs.luajit_command({ root .. "/" .. own, unpack(arg) })) })) end
-	local M = { compiler = programs.get_environment_variable("CC") or "cc" }
+	if not programs.find_environment_variable("TESTS_APART") then programs.replace_process(programs.create_luajit_command({ root .. "/lua/pdog_tests/apart.lua", unpack(programs.create_luajit_command({ root .. "/" .. own, unpack(arg) })) })) end
+	local M = { compiler = programs.find_environment_variable("CC") or "cc" }
 	function M.victim(out, more)
 		programs.run_or_fail({ M.compiler, "-O2", "-fPIC", "-ffreestanding", "-nostdinc", "-fno-stack-protector", "-w", "-shared", "-nostdlib", "-Wl,-soname=victim.so", more or "-DVICTIM",
 			root .. "/data/tests/bind/victim.c", "-o", out })
 	end
-	function M.bind(words, other) return programs.luajit_command({ (other or root) .. "/lua/pdog_tests/bind/run.lua", unpack(words) }) end
+	function M.bind(words, other) return programs.create_luajit_command({ (other or root) .. "/lua/pdog_tests/bind/run.lua", unpack(words) }) end
 	local loader, luajit = "ld-linux-x86-64.so.2", "luajit-gnu-bin"
 	if programs.arch == "arm64" then loader, luajit = "ld-linux-aarch64.so.1", "luajit-gnu-aarch64-bin" end
 	local function file_of(name) return (programs.run_or_fail({ M.compiler, "-print-file-name=" .. name }, { output = "text" }):gsub("\n$", "")) end

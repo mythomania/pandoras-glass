@@ -4,7 +4,7 @@
 local outside = ...
 local programs = outside.programs()
 
-local function number(name, usual) return tonumber(programs.get_environment_variable(name)) or usual end
+local function number(name, usual) return tonumber(programs.find_environment_variable(name)) or usual end
 local seed, count, amount = number("SEED", 1), number("COUNT", 20000), number("PROGRAMS", 400)
 
 local jobs = {}
@@ -15,7 +15,7 @@ end
 local function test(name, ...)
 	local words = { "tests/" .. name .. "_test.lua" }
 	for _, one in ipairs({ ... }) do words[#words + 1] = type(one) == "number" and ("%d"):format(one) or one end
-	add(table.concat(words, " "), programs.annotated_lua_command(words))
+	add(table.concat(words, " "), programs.create_annotated_lua_command(words))
 end
 -- Ten parts of a test that takes a seed and a number of programs
 for _, one in ipairs({ { "random", 1 }, { "order", 1 }, { "alone", 5 }, { "fields", 20 }, { "routes", 20 }, { "instances", 20 }, { "parameters", 20 }, { "functions", 20 }, { "variants", 8 }, { "lines", 100 }, { "library", 10 }, { "filled_random", 20 }, { "readonly_random", 20 }, { "formatting", 0.5 } }) do
@@ -30,12 +30,12 @@ test("names", programs.native_path_from_path(programs.root))
 test("generated", seed, count)
 test("kept", seed, math.floor(amount / 10))
 test("readonly_kept", seed, math.floor(amount / 10))
-add("places of the grammar", programs.annotated_lua_command({ "places.lua" }))
-add("processes", programs.annotated_lua_command({ "tests/kept.lua" }))
+add("places of the grammar", programs.create_annotated_lua_command({ "places.lua" }))
+add("processes", programs.create_annotated_lua_command({ "tests/kept.lua" }))
 
 -- As many files at a time as the arguments of a program can have: Windows takes 32767 characters, and Linux at least 128 KB.
 local MOST = programs.os == "Windows" and 30000 or 131072
-local head = programs.annotated_lua_command({ "tests/corpus_test.lua", ("%d"):format(seed), ("%d"):format(count) })
+local head = programs.create_annotated_lua_command({ "tests/corpus_test.lua", ("%d"):format(seed), ("%d"):format(count) })
 local length = 0
 for _, word in ipairs(head) do length = length + #word + 1 end
 local words, size = { unpack(head) }, length
@@ -50,12 +50,12 @@ for path in programs.run_or_fail(asked, { working_directory = programs.root, out
 	words[#words + 1], size = path, size + #path + 1
 end
 add("corpus", words)
-add("names", programs.annotated_lua_command({ "all.lua" }))
+add("names", programs.create_annotated_lua_command({ "all.lua" }))
 
-local most = math.floor((programs.count_processors() + 3) / 4)
+local most = math.floor((programs.count_available_processors() + 3) / 4)
 local all_good = programs.run_all(jobs, most, function(job, code, text)
 	if code ~= 0 then outside.print("FAIL " .. job.name) end
 	outside.print((text:gsub("\n+$", "")))
 end)
 -- Not among the others, since it starts as many processes itself.
-return programs.run(programs.annotated_lua_command({ "tests/plant.lua", "24", ("%d"):format(seed) })) == 0 and all_good
+return programs.run(programs.create_annotated_lua_command({ "tests/plant.lua", "24", ("%d"):format(seed) })) == 0 and all_good

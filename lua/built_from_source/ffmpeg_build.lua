@@ -7,7 +7,7 @@
 local ROOT = arg[0]:match("^(.*)/lua/built_from_source/[^/]*$") or "."
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local programs = dofile(ROOT .. "/lua/script_host.lua")(ROOT, modules)
-programs.main("ffmpeg_build.lua", function()
-	modules.load(ROOT .. "/lua/built_from_source/user_library_build.lua")()(programs, modules.load(ROOT .. "/lua/built_from_source/pinned_downloads.lua")()(programs))({ name = "ffmpeg_build.lua", known = "lua/video/libraries.lua", library = "ffmpeg",
+programs.run_main_and_exit("ffmpeg_build.lua", function()
+	modules.load_file(ROOT .. "/lua/built_from_source/user_library_build.lua")()(programs, modules.load_file(ROOT .. "/lua/built_from_source/pinned_downloads.lua")()(programs))({ name = "ffmpeg_build.lua", known = "lua/video/libraries.lua", library = "ffmpeg",
 		file = "libffmpeg.so", packages = { "meson", "nasm", "patch", "pkgconf" }, thing = "FFmpeg", done = "films can be opened now" })
 end)

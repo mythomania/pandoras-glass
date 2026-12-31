@@ -532,7 +532,7 @@ local HIDDEN = { ["hb_direction_from_string, twice as long (len)"] = "HarfBuzz o
 local what = table.remove(outside.arguments, 1)
 if what == "attack" or what == "cases" then
 	local ok, last = apart(function()
-		modules.load(outside.root .. "/lua/pdog_tests/bind/" .. what .. ".lua")(inner)
+		modules.load_file(outside.root .. "/lua/pdog_tests/bind/" .. what .. ".lua")(inner)
 		outside.print(("%d calls of C, %d copies"):format(called, copies))
 	end, 300)
 	if not ok then
@@ -542,9 +542,9 @@ if what == "attack" or what == "cases" then
 elseif what == "tests" then
 	local ok, last = apart(function()
 		local tests = outside.modules(outside.root .. "/lua/pdog_tests/", library)
-		local support = tests.load(outside.root .. "/lua/pdog_tests/support.lua")(outside.for_tests(proxy, library))
+		local support = tests.load_file(outside.root .. "/lua/pdog_tests/support.lua")(outside.for_tests(proxy, library))
 		local failed = 0
-		for name, test in pairs(tests.load(outside.root .. "/lua/pdog_tests/bind_test.lua")(support)) do
+		for name, test in pairs(tests.load_file(outside.root .. "/lua/pdog_tests/bind_test.lua")(support)) do
 			local good, why = xpcall(test, outside.traceback)
 			-- Nothing is kept here.
 			if not good and not name:find("^what is kept") and not name:find("^nothing is read any more") then

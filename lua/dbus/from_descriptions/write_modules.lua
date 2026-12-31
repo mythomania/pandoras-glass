@@ -10,7 +10,7 @@ local ROOT = arg[0]:match("^(.*)/lua/dbus/from_descriptions/[^/]*$") or "."
 local formatted = loadfile(ROOT .. "/lua/pdog/formatted_text.lua")(ROOT)
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local descriptions = modules.require("dbus.description")
-local module = modules.load(ROOT .. "/lua/dbus/from_descriptions/generate_module.lua")()
+local module = modules.load_file(ROOT .. "/lua/dbus/from_descriptions/generate_module.lua")()
 
 local function read(path)
 	local file = assert(io.open(path, "rb"))

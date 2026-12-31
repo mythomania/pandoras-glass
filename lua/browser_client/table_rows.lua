@@ -286,7 +286,7 @@ function M.new(o)
 	--: returns(Rows)
 	local node, browser = o.table, o.browser
 	local groups, lines = {}, {} --: is(groups, List(Group)); is(lines, Map(String, Line))
-	local seen = function(_) end --: is(seen, Function({ List(browsers.IntersectionEntry) }, {}))
+	local seen = function(_) end --: is(seen, Function({ List(browsers.IntersectionObserverEntry) }, {}))
 	-- Two screens before and after.
 	local sight = browser.IntersectionObserver.new(function(entries) seen(entries) end, { rootMargin = "200% 0px", scrollMargin = "200% 0px" })
 	-- each: CSS pixels for each line, as measured last (the geometric mean). Until then a guess, as groups without any height would all be in sight, and all be asked for.

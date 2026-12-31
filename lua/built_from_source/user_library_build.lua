@@ -15,12 +15,12 @@ return function(programs, sources)
 		local sum = (files.read_file(programs.root .. "/" .. opts.known) or ""):match('x86_64 = { sha256 = "(%x*)"')
 		if not sum or #sum ~= 64 then fail(opts.known .. " doesn't say which one is needed") end
 
-		local folder = programs.get_environment_variable("XDG_DATA_HOME") or (programs.get_environment_variable("HOME") or fail("there is no HOME")) .. "/.local/share"
+		local folder = programs.find_environment_variable("XDG_DATA_HOME") or (programs.find_environment_variable("HOME") or fail("there is no HOME")) .. "/.local/share"
 		folder = require("files.former_app_name").path_in(files, folder) .. "/libraries"
 
 		local there = folder .. "/" .. sum .. ".so"
-		if files.find_file_type(there) and programs.sha256(there) == sum then return say("it's there already: " .. there) end
-		local jobs = programs.get_environment_variable("JOBS") or ("%d"):format(math.floor((programs.count_processors() + 1) / 2))
+		if files.find_file_type(there) and programs.sha256_hex_from_file(there) == sum then return say("it's there already: " .. there) end
+		local jobs = programs.find_environment_variable("JOBS") or ("%d"):format(math.floor((programs.count_available_processors() + 1) / 2))
 		programs.make_dirs(folder)
 		-- In the same folder, so that it's put in place in one step.
 		programs.with_temporary_folder(function(work)
@@ -45,7 +45,7 @@ return function(programs, sources)
 				programs.write_error(table.concat(lines, "", math.max(1, #lines - 19)))
 				fail("it couldn't be built. These are the last lines of what was said.")
 			end
-			local built = programs.sha256(work .. "/out/" .. opts.file)
+			local built = programs.sha256_hex_from_file(work .. "/out/" .. opts.file)
 			if built ~= sum then
 				fail("what came out isn't the same as expected, so it isn't used: " .. built .. ", and not " .. sum .. ". Alpine's compiler may have changed.")
 			end

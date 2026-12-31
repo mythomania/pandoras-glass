@@ -6,7 +6,7 @@
 --     fetch(name, folder) -> the folder that it unpacked to, in that one. Needs curl, and tar with what packed it
 return function(programs)
 	local M, lines, order = {}, {}, {}
-	for line in programs.read(programs.root .. "/data/built_from_source/sources.txt"):gmatch("[^\n]+") do
+	for line in programs.read_file(programs.root .. "/data/built_from_source/sources.txt"):gmatch("[^\n]+") do
 		local fields = {}
 		for field in line:gmatch("%S+") do fields[#fields + 1] = field end
 		if line:find("^[^#%s]") then lines[fields[1]], order[#order + 1] = fields, fields[1] end
@@ -22,7 +22,7 @@ return function(programs)
 		local version, sum, url = fields[2], fields[3], fields[4]
 		local file = folder .. "/" .. url:match("[^/]*$")
 		programs.run_or_fail({ "curl", "-fsSL", "-o", file, url })
-		local actual = programs.sha256(file)
+		local actual = programs.sha256_hex_from_file(file)
 		if actual ~= sum then programs.fail(name .. " " .. version .. " checksum mismatch: " .. actual) end
 		return file
 	end

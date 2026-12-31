@@ -4,7 +4,7 @@
 -- inside.library?: { path }, that of lua_library.lua
 -- checker(data, inside, files) -> check(file, chunk) -> result, errors; resolve(file, name) -> the path of the file that
 --   `require(name)` finds in that file, or nil; for a name that begins with "/", the file that `dofile` runs. files: the paths of all files of the codebase.
--- inside: { globals, modules }: the names that exist inside, from lua/sandbox.lua's names(). data:
+-- inside: { globals, modules }: the names that exist inside, from lua/sandbox.lua's list_provided_names(). data:
 --   provided = { globals, modules }: what LuaJIT provides, by name, and what `require` returns for built-in modules.
 --     Each is true, or a table of such names, a library. `inside` has the same form. A global that only it has doesn't
 --     exist in the files outside.

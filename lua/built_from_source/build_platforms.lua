@@ -16,7 +16,7 @@ return function(programs)
 	function M.sysroot(arch, work, packages)
 		local root, keys = work .. "/sysroot", "/usr/share/apk/keys/" .. arch
 		programs.make_dirs(root .. "/etc/apk/keys")
-		for _, name in ipairs(programs.list_names(keys)) do programs.write(root .. "/etc/apk/keys/" .. name, programs.read(keys .. "/" .. name)) end
+		for _, name in ipairs(programs.list_names(keys)) do programs.replace_file(root .. "/etc/apk/keys/" .. name, programs.read_file(keys .. "/" .. name)) end
 		programs.run_or_fail({ "apk", "add", "--quiet", "--no-cache", "--root", root, "--arch", arch, "--initdb", "--no-scripts", "--repositories-file", "/etc/apk/repositories", unpack(packages) })
 		return root
 	end
