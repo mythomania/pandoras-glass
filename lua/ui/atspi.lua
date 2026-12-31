@@ -1,13 +1,9 @@
--- Provides the accessible content of UIs (ui.meaning) over AT-SPI: the protocol of screen readers on Linux, on a separate D-Bus. The interfaces
--- are described in at-spi2-core's xml/; the mapping of roles and states follows the W3C's Core Accessibility API Mappings.
+-- Provides the accessible objects of windows (ui.meaning) over AT-SPI, the protocol of screen readers on Linux, which uses a D-Bus
+-- connection of its own. The interfaces are described in the `xml` folder of at-spi2-core. Roles and states are mapped as in the Core
+-- Accessibility API Mappings of the W3C.
 --
---   atspi.new(conn, name) -> reader. conn: input.dbus' connection to the accessibility bus; name: the program's
---   reader:add(ui, title): adds a window; reader:remove(ui)
---   reader:sync(): has to be called after possible changes; sends events for them if somebody listens
---   reader:close()
---
--- Requests can arrive at any time while a window is idle, and are answered on demand. sync only
--- checks what has been requested before, to send events when it changes.
+-- Requests can arrive at any time while a window is idle, and are answered on demand. report_changes() only checks objects that were
+-- requested before, and sends events for their changes.
 local scroll_bars = require("ui.bar")
 local change_tracking = require("object_store.change_tracking")
 local dbus = require("input.dbus")
@@ -32,7 +28,7 @@ local ROOT_PATH, NULL_PATH, CACHE_PATH = ACCESSIBLE_PATH_PREFIX .. "root", "/org
 local REGISTRY_NAME, REGISTRY_PATH = "org.a11y.atspi.Registry", "/org/a11y/atspi/registry"
 local INTERFACE_PREFIX, PROPERTIES_INTERFACE = "org.a11y.atspi.", "org.freedesktop.DBus.Properties"
 
--- For each ARIA role: the number in AtspiRole, and its name.
+-- The AT-SPI role for each ARIA role. number: its value in AtspiRole.
 --: AtspiRole = { number = Number, name = String }
 local ATSPI_ROLES_BY_ARIA_ROLE = {
 	alert = { number = 2, name = "alert" }, status = { number = 54, name = "status bar" }, alertdialog = { number = 16, name = "dialog" }, application = { number = 78, name = "embedded" },
@@ -53,7 +49,7 @@ local ATSPI_ROLES_BY_ARIA_ROLE = {
 }
 --: is(ATSPI_ROLES_BY_ARIA_ROLE, Map(String, AtspiRole))
 local UNKNOWN_ROLE = { number = 67, name = "unknown" }
--- The roles whose `value` is a number from 0 to 1 that nobody sets.
+-- The roles whose `value_text` is a number from 0 to 1 that the user can't change.
 local ROLES_WITH_READ_ONLY_VALUE = { progressbar = true, meter = true } --: is(ROLES_WITH_READ_ONLY_VALUE, Set(String))
 --: is(UNKNOWN_ROLE, AtspiRole)
 
@@ -68,12 +64,12 @@ local REPORTED_STATE_NAMES = { [CHECKED] = "checked", [ENABLED] = "enabled", [EX
 --: is(REPORTED_STATE_NAMES, Map(Number, String))
 
 --: StateSet = Map(Number, Boolean)
--- What was last reported about something: name, states and children; nil if it hasn't been requested.
+-- What was last reported about an object. child_ids: nil if they haven't been requested.
 --: ReportedObject = { name = String, value = Optional(String), reported_states = StateSet, child_ids = Optional(List(String)), child_count = Number }
--- content: of the focused field; caret and the other end of the selection are counted in code points.
+-- content: that of the focused field. The caret and the other end of the selection are counted in code points.
 --: ReportedText = { id = String, content = piece_tree.PieceTree, caret_code_point = Number, anchor_code_point = Number }
--- The cached selection of the view id, because clients request the selected items one by one, and there can be 100,000.
--- told: whether it has changed since.
+-- The selection of the view with this id. It's cached because clients request the selected items one by one, and there can be 100,000.
+-- was_change_reported: an event was sent for a change since then.
 --: CachedSelection = { id = String, selected_keys = List(String), change_reader = change_tracking.ChangeReader, was_change_reported = Boolean }
 --: ServedWindow = {
 --:   number = Number, element_tree = element_trees.UI, title = String, accessibility_tree = accessibility_trees.AccessibilityTree, reported_objects = Map(String, ReportedObject), reported_focused_id = Optional(String),
@@ -104,7 +100,7 @@ local function find_object(self, path)
 	local number, rest = path:sub(#ACCESSIBLE_PATH_PREFIX + 1):match("^(%d+)/?([A-Za-z0-9_]*)$")
 	local window = number and self.windows_by_number[tonumber(number) or 0]
 	if not window or not rest then return nil end
-	-- So that a client that has just selected something sees the result.
+	-- A client that has just selected something must see the result.
 	window.element_tree:update()
 	local id = rest:gsub("_(%x%x)", function(code) return string.char(tonumber(code, 16) or 0) end)
 	local about = window.accessibility_tree:describe_object(id)
@@ -132,7 +128,7 @@ local function get_object_name(object)
 	return object.accessible_object.control.name or ""
 end
 
--- Whether it's an item of a list or table.
+-- Returns whether it's an item of a list or table.
 local function is_item_role(control)
 	--: is(control, controls.ControlProperties)
 	--: returns(Boolean)
@@ -180,7 +176,7 @@ end
 
 -- Text ----------------------------------------------------------------------------------------
 
--- The displayed text of a field. AT-SPI counts in code points; count: how many it has.
+-- The displayed text of a field. AT-SPI counts in code points.
 --: FieldText = { edited_text = text_edit.Text, text_editor = editor.Editor, field = text_fields.Field, content = piece_tree.PieceTree, code_point_count = Number }
 
 local function get_field_text(object)
@@ -195,7 +191,7 @@ end
 
 local PASSWORD_CHARACTER = "•"
 
--- The code point that starts at or before a byte offset, counted from 0.
+-- Returns the index from 0 of the code point at a byte offset.
 local function code_point_from_byte(field_text, byte_offset)
 	--: is(field_text, FieldText)
 	--: is(byte_offset, Number)
@@ -222,10 +218,10 @@ local function get_text_between(field_text, first, last)
 	return piece_tree.get_text_range(field_text.content, byte_from_code_point(field_text, first), byte_from_code_point(field_text, last))
 end
 
--- How many code points around it are looked at for a word: a paragraph can be as long as the whole text.
+-- How many code points around a position are searched for word boundaries. A paragraph can be as long as the whole text.
 local MAX_WORD_SEARCH_CODE_POINTS = 2000
 
--- From the start of the word that contains a point to the start of the next one; words as in UAX #29.
+-- Returns the range from the start of the word at a position to the start of the next word. Words are defined as in UAX #29.
 local function find_word_range(field_text, at, first, last)
 	--: is(field_text, FieldText)
 	--: is(at, Number)
@@ -249,9 +245,9 @@ local function find_word_range(field_text, at, first, last)
 	return from, to
 end
 
--- How much is searched at once for the start of a line.
+-- How many bytes are searched at once for the start of a line.
 local LINE_SEARCH_CHUNK_BYTES = 65536
--- The bytes of the line with the one at `at`, with its "\n".
+-- Returns the byte range of the line at an offset, including its "\n".
 local function find_paragraph_range(field_text, byte_offset)
 	--: is(field_text, FieldText); is(byte_offset, Number)
 	--: returns(Number, Number)
@@ -270,7 +266,7 @@ local function find_paragraph_range(field_text, byte_offset)
 	return from, ends and ends + 1 or content.bytes
 end
 
--- unit: "char", "word", "line" or "paragraph"; -> the range of code points
+-- unit: "char", "word", "line" or "paragraph". Returns a range of code points.
 local function find_text_unit_range(field_text, at, unit)
 	--: is(field_text, FieldText)
 	--: is(at, Number)
@@ -293,7 +289,7 @@ end
 
 local TEXT_UNITS_BY_GRANULARITY = { [0] = "char", [1] = "word", [2] = "paragraph", [3] = "line", [4] = "paragraph" }
 --: is(TEXT_UNITS_BY_GRANULARITY, Map(Number, String))
--- AtspiTextBoundaryType
+-- By AtspiTextBoundaryType.
 local TEXT_UNITS_BY_BOUNDARY_TYPE = { [0] = "char", [1] = "word", [2] = "word", [3] = "paragraph", [4] = "paragraph", [5] = "line", [6] = "line" }
 --: is(TEXT_UNITS_BY_BOUNDARY_TYPE, Map(Number, String))
 
@@ -307,7 +303,7 @@ local function select_code_points(field_text, anchor, caret)
 	return true
 end
 
--- Answers -------------------------------------------------------------------------------------
+-- Replies ---------------------------------------------------------------------------------------
 
 local function get_number_argument(args, i)
 	--: is(args, Values)
@@ -383,7 +379,8 @@ local function list_interfaces(object)
 	return list
 end
 
--- Remembers that something was requested, so that sync reports its changes. Items that aren't created aren't checked again.
+-- Records that an object was requested, so that report_changes() checks it. Returns nil for an item that has no element at the moment,
+-- which isn't checked.
 local function start_reporting_changes(object)
 	--: is(object, ServedObject)
 	--: returns(Optional(ReportedObject))
@@ -405,7 +402,8 @@ local function list_child_ids(object)
 	return list
 end
 
--- The maximum number of children per reply, since lists can have 100,000 items. The interface allows applications to refuse.
+-- The maximum number of children per reply, because a list can have 100,000 items. The protocol allows applications to refuse such
+-- requests.
 local MAX_CHILDREN_PER_REPLY = 1000
 
 local ACCESSIBLE_METHODS = {
@@ -431,7 +429,7 @@ local ACCESSIBLE_METHODS = {
 			attributes.posinset, attributes.setsize = tostring(index), tostring(about and about.child_count or 0)
 			local level = o.accessible_object.control.tree_position
 			if level then attributes.level, attributes.posinset, attributes.setsize = tostring(level.depth), tostring(level.sibling_index), tostring(level.sibling_count) end
-		-- Without this, Orca reads every item of a list to count them.
+		-- Without this attribute, Orca reads every item of a list to count them.
 		elseif o.accessible_object.are_children_virtual then attributes.setsize = tostring(o.accessible_object.child_count) end
 		return create_reply("a{ss}", { create_string_map(attributes) })
 	end,
@@ -457,7 +455,7 @@ local ACCESSIBLE_METHODS = {
 }
 --: is(ACCESSIBLE_METHODS, Map(String, Function({ AtspiServer, ServedObject, Values }, { Optional(MethodReply) })))
 
--- Wayland doesn't reveal the position of windows, so all coordinates are relative to the window, or to the parent if requested (2).
+-- Wayland doesn't tell windows their position, so all coordinates are relative to the window, or to the parent for coordinate type 2.
 local function get_coordinate_origin(o, kind)
 	--: is(o, ServedObject)
 	--: is(kind, Number)
@@ -496,7 +494,7 @@ local COMPONENT_METHODS = {
 		local x, y = get_coordinate_origin(o, get_number_argument(args, 3))
 		return create_reply("(so)", { create_object_reference(self, format_object_path(o.window, o.window.accessibility_tree:find_id_at(get_number_argument(args, 1) + x, get_number_argument(args, 2) + y))) })
 	end,
-	-- The layer of a window or of a widget in it (AtspiComponentLayer).
+	-- AtspiComponentLayer: 7 for a window, 3 for the elements inside.
 	GetLayer = function(_, o) return create_number_reply("u", { o.id == "" and 7 or 3 }) end,
 	GetMDIZOrder = function() return create_number_reply("n", { 0 }) end,
 	GetAlpha = function() return create_reply("d", { dbus_value.number(1) }) end,
@@ -522,7 +520,7 @@ local function get_selected_range(shown)
 	return min(anchor, caret), max(anchor, caret)
 end
 
--- The bounding box of the code points from first up to last, in the window; nil if the field isn't visible.
+-- Returns the bounding box in the window of the code points from `first` up to but not including `last`, or nil if the field isn't visible.
 local function compute_text_range_box(o, shown, first, last)
 	--: is(o, ServedObject)
 	--: is(shown, FieldText)
@@ -630,7 +628,7 @@ local function get_selected_keys(o)
 	return keys
 end
 
--- Selects (on) or deselects the child at an index from 0.
+-- Selects or deselects the child at an index from 0.
 local function set_child_selected(o, at, on)
 	--: is(o, ServedObject)
 	--: is(at, Number)
@@ -691,9 +689,8 @@ local SELECTION_METHODS = {
 }
 --: is(SELECTION_METHODS, Map(String, Function({ AtspiServer, ServedObject, Values }, { Optional(MethodReply) })))
 
--- Tables. Orca treats tables without this interface as layout only, and doesn't mention them. Each row is a child of the
--- table and contains its cells, but this interface numbers the cells as if they were children of the table. Only rows that are currently created
--- have cells.
+-- Tables. Orca treats tables without this interface as layout, and doesn't announce them. Each row is a child of the table and contains its
+-- cells, but this interface numbers the cells as if they were children of the table. Only rows that have elements at the moment have cells.
 local function list_row_cell_ids(o, row)
 	--: is(o, ServedObject)
 	--: is(row, String)
@@ -720,13 +717,13 @@ local function count_columns(o)
 	return row and #list_row_cell_ids(o, row.path) or 0
 end
 
--- row and column: from 0.
+-- row, column: indices from 0.
 local function find_cell_id(o, row, column)
 	--: is(o, ServedObject)
 	--: is(row, Number)
 	--: is(column, Number)
 	--: returns(Optional(String))
-	-- Cells that the table draws itself are its direct children.
+	-- The cells of a table that draws them itself are its direct children.
 	if o.accessible_object.control.table_cells then
 		local count = count_columns(o)
 		if row < 0 or column < 0 or column >= count then return nil end
@@ -736,7 +733,7 @@ local function find_cell_id(o, row, column)
 	return id and list_row_cell_ids(o, id)[column + 1]
 end
 
--- For a cell: its table, row and column, the latter two from 0.
+-- Returns the table of a cell, and the indices of its row and column from 0.
 local function find_cell_position(o)
 	--: is(o, ServedObject)
 	--: returns(Optional(String), Number, Number)
@@ -768,7 +765,7 @@ local function list_selected_row_indices(o)
 	return rows
 end
 
--- The element with the header of a column in the table with this id. column: from 0.
+-- Returns the object path of the header of a column. id: that of the table. column: an index from 0.
 local function find_column_header_path(o, id, column)
 	--: is(o, ServedObject)
 	--: is(id, Optional(String))
@@ -841,7 +838,7 @@ local TABLE_CELL_METHODS = {
 }
 --: is(TABLE_CELL_METHODS, Map(String, Function({ AtspiServer, ServedObject, Values }, { Optional(MethodReply) })))
 
--- The value of a scroll bar, of a progress indicator or of a meter.
+-- Returns the value of a scroll bar, progress bar or meter.
 local function compute_accessible_value(control)
 	--: is(control, controls.ControlProperties)
 	--: returns(Number)
@@ -851,7 +848,7 @@ local function compute_accessible_value(control)
 	return free > 0 and bar.visible_start / free or 0
 end
 
--- The type and value of a property.
+-- The type and value of a D-Bus property.
 --: Property = { String, dbus_value.Value }
 local function find_property(self, o, interface, name)
 	--: is(self, AtspiServer)
@@ -926,7 +923,7 @@ local function create_property_map_reply(names, get)
 	return create_reply("a{sv}", { dbus_value.items(values) })
 end
 
--- The root is the program itself, with its windows as children.
+-- Returns a property of the root object, which stands for the program and has its windows as children.
 local function find_root_property(self, interface, name)
 	--: is(self, AtspiServer)
 	--: is(interface, String)
@@ -1004,7 +1001,7 @@ local function handle_call(self, call)
 	local of = call.interface or ""
 	if member == "Introspect" then return { signature = "s", body = { dbus_value.text("<node/>") } } end
 	if path == CACHE_PATH and member == "GetItems" then
-		-- An empty cache: clients request objects when they need them, because there can be any number.
+		-- An empty cache. Clients then request objects when they need them, because there can be any number.
 		return { signature = "a((so)(so)(so)iiassusau)", body = { dbus_value.items({}) } }
 	end
 	local o, is_root = nil, path == ROOT_PATH
@@ -1079,7 +1076,7 @@ local function send_object_event(self, window, id, member, what, one, value)
 	send_event(self, window, id, "Object", member, what, one, 0, value)
 end
 
--- Sends events for everything that has changed about a requested object.
+-- Sends events for all changes of an object that was requested before.
 local function report_object_changes(self, window, id, known)
 	--: is(self, AtspiServer)
 	--: is(window, ServedWindow)
@@ -1130,7 +1127,7 @@ local function report_object_changes(self, window, id, known)
 	known.child_ids = now
 end
 
--- How many code points of a change are told: nobody listens to more, and there can be 100 MB.
+-- The maximum length of a reported change. Changes can have 100 MB, and no client needs that much.
 local MAX_REPORTED_CODE_POINTS = 10000
 
 local function report_text_changes(self, window, id)
@@ -1168,11 +1165,11 @@ local function report_text_changes(self, window, id)
 	end
 end
 
--- AtspiLive: the priority with which messages in these roles are announced.
+-- AtspiLive: the priority of announcements by the role of the message.
 local LIVE_PRIORITIES_BY_ROLE = { status = 1, alert = 2 }
 --: is(LIVE_PRIORITIES_BY_ROLE, Map(String, Number))
 
--- Status messages are announced regardless of the focus.
+-- Announces status messages, regardless of the focus.
 local function report_announcements(self, window)
 	--: is(self, AtspiServer)
 	--: is(window, ServedWindow)
@@ -1190,6 +1187,7 @@ local function report_announcements(self, window)
 	window.announcements_by_path = said
 end
 
+-- Must be called after anything in the windows may have changed. Sends events for the changes if a client is registered for any.
 function AtspiServer:report_changes()
 	if self.listener_count == 0 or self.connection.dead then return end
 	for _, window in ipairs(self.windows) do
@@ -1198,7 +1196,7 @@ function AtspiServer:report_changes()
 			window.was_reported_active = active
 			send_event(self, window, "", "Window", active and "Activate" or "Deactivate", "", 0, 0, dbus_value.variant("s", dbus_value.text(window.title)))
 			send_object_event(self, window, "", "StateChanged", "active", active and 1 or 0, nil)
-			-- The focus will be reported again.
+			-- Report the focus again.
 			window.reported_focused_id = nil
 		end
 		for id, known in pairs(window.reported_objects) do report_object_changes(self, window, id, known) end
@@ -1221,6 +1219,7 @@ end
 
 -- Windows -------------------------------------------------------------------------------------
 
+-- connection: a connection to the accessibility bus.
 function M.new(connection, application_name)
 	--: is(connection, dbus.Conn)
 	--: is(application_name, String)
@@ -1228,8 +1227,8 @@ function M.new(connection, application_name)
 	local windows, order = {}, {}
 	--: is(windows, Map(Number, ServedWindow))
 	--: is(order, List(ServedWindow))
-	-- number: the program's id in the registry. desktop: the parent of the program. listeners: how many events clients
-	-- have registered for.
+	-- application_id: the id of the program in the registry. desktop_reference: the parent of the program. listener_count: the number of
+	-- events for which clients are registered.
 	local self = setmetatable({ connection = connection, name = application_name, windows_by_number = windows, windows = order, last_window_number = 0, application_id = 0, desktop_reference = nil,
 		listener_count = 0 }, AtspiServer)
 	connection:serve(function(call) return handle_call(self, call) end)

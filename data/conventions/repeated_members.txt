@@ -4483,15 +4483,12 @@ lua/ui/timer.lua Timer: is_finished callback delay_ms
 lua/ui/toolbar.lua SliderTip: text image
 lua/ui/toolbar.lua Waveform: samples
 lua/ui/toolbar.lua ToolbarButton: discriminator id icon_name label min_toolbar_width_px
-lua/ui/toolbar.lua ToolbarSlider: discriminator id label width_px get_value_text set_value on_pointer_leave min_toolbar_width_px get_live_value
+lua/ui/toolbar.lua ToolbarSlider: discriminator id label width_px get_value_text set_value on_pointer_leave min_toolbar_width_px get_live_value get_value
 lua/ui/toolbar.lua ToolbarText: discriminator id text min_toolbar_width_px
-lua/ui/toolbar.lua SoundLevelsDisplay: discriminator id label visualization_type width_px min_toolbar_width_px action_id
+lua/ui/toolbar.lua SoundLevelsDisplay: discriminator id label visualization_type width_px min_toolbar_width_px action_id get_values
 lua/ui/toolbar.lua Toolbar: id label list_items
 lua/ui/toolbar.lua ToolbarOptions: user_preferences colors width_px on_hint_changed
 lua/ui/toolbar.lua WaveformOutline: height_px point_count
-lua/ui/toolbar.lua Groove: wave draw
-lua/ui/toolbar.lua Live: live wave make
-lua/ui/toolbar.lua Moving: values make
 lua/ui/element_tree.lua ElementTreeOptions: should_focus_first_element person ui_state create_root_element width height scale
 lua/ui/element_tree.lua TreeState: should_focus_first_element person ui_state scale is_focused_by_keyboard pressed_path errors interaction_state is_redraw_needed
 lua/ui/element_tree.lua ViewState: selection_frame anchored_style_sheet max_overscroll_before max_overscroll_after scroll_position first_index last_index item_count is_filling
@@ -4906,3 +4903,6 @@ lua/ui/style_sheets.lua DefaultFocusStyle: conditional_style
 lua/ui/window_styles.lua WindowStyler: find_picture em_px
 lua/writing/language_assistant.lua SeenPlace: line_number
 lua/ui/adjacent_controls.lua FrozenRow: row_key
+lua/ui/toolbar.lua CachedLiveSlider: create_drawing waveform get_value
+lua/ui/toolbar.lua CachedWaveformDrawing: draw wave
+lua/ui/toolbar.lua CachedLevelsDrawing: create_drawing get_values

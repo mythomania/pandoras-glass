@@ -1,41 +1,7 @@
--- The view of a plane (ui.page_description): its scale, and the visible part. Get one from ui.persistent_state.
+-- The view of a plane (page_description.PlaneElement): its scale and its position, and the area that the user is selecting on it. A plane
+-- is a surface with a fixed size in its own units, such as an image, a map or a board, that can be zoomed and scrolled.
 --
---   planes.new(saved) -> plane; saved: a previous out(), or nil
---   plane:shows() -> the scale: logical pixels per unit of the plane
---   plane:fit("whole"): shows all of it, but not enlarged. plane:fit("all"): as large as possible with all of it visible. plane:fit("wide"): fills the width
---     plane:fit("cover"): as small as possible without empty space. plane:fit("original"): at its original size. In both, its middle is seen until somebody scrolls
---   plane:frames(area): what is fitted in and centered is this part of the plane instead of all of it, as on a board, which has space around what is on it. nil: all of it
---   plane:rests(how): what be_original() goes back to if the window isn't resized, "whole" to begin with. With another one, its scroll bars lie over it, as they do if the window is resized
---   plane:by(factor, x, y): multiplies the scale. The point x, y of the view stays in place, by default the center
---   plane:move(x, y): scrolls to the right and down by this many logical pixels
---   plane:bring(area): scrolls it into view. area: in units of the plane
---   plane:tell(told): told(x, y) whenever the pointer moves over it: where, in units of the plane, not rounded; told(nil, nil): it has left. nil: nobody is told
---   plane:ask(): requests the focus. plane:yield(): doesn't any more, for when something held on it is to get the focus
---   plane:grows_with(frame): by() also resizes the window, until it fills the screen; nil: it doesn't. frame: reshape(within, cannot): as in window.window
---     after(ms, fn): calls fn after this time
--- Selecting an area, in whole units of the plane:
---   plane:give(done, area, grid, each): asks the user for one. area: an existing one to adjust, or nil. grid: nil, or the lines where its edges are while Ctrl is held, besides those of the plane. done(area) is
---     called once, with nil if it was canceled.
---     A new area is finished when it's drawn: by dragging, or by pressing on two opposite corners. By keyboard, an arrow key or Enter starts one in the center of the view; arrow keys move it, with Shift its right and bottom
---     edges; Enter finishes and Escape cancels. An existing area can also be moved and resized by dragging, and is only finished by Enter or keep()
---     each(area): nil, or called after every single change, and then it's asked for until leave(). Dragging draws another area, except at the edges of the existing one, and pressing without dragging does nothing.
---   plane:put_area(area): shows another one while an area is asked for, such as after undoing. Doesn't call each
---   planes.on_grid(area, grid, w, h) -> the area with its edges on the nearest lines of the grid, at least one step large. w, h: the size of the plane
---   plane:gives() -> whether an area is being selected
---   plane:keep(), plane:leave(): the same as Enter and Escape
--- For the code that displays it:
---   plane:is(on) -> controls.Is
---   plane:use(hand): gives what the left button, a finger or a pen does on the plane to a tool; nil: back to the plane
---     Hand: begin(at), move(at), done(at): one press until it's released. cancel(): it was taken away, or canceled -> whether there was one. cursor(at): the shape of the pointer there; nil: the usual one
---     At: x, y: in units of the plane, not rounded, and maybe outside it. unit: how many of them a logical pixel is. count: 2 for the second press of a double click. button: "left" or "middle", for begin
---     takes_middle: it gets the middle button too. key(name): a key without Ctrl, such as "shift+left" -> whether it used it; nil: none
---   plane:follow(on): call it before put(). Scrolls the active mark into view if it has changed
---   plane:stands(left, top): the current position, if put() didn't set it, because browsers scroll by themselves
---   plane:let_go(): the pointer was taken away during a drag
---   plane:area() -> the visible area selection, in units of the plane, or nil
---   plane:size(w, h, room) -> the scaled size of the whole plane. w, h: in its units
---   plane:put(w, h, room, rtl, x, y) -> left, top, x: the new position, based on the previous one. x: the same as left, measured from the side where
---     reading starts
+-- UiState:get_plane_view() creates one and keeps it for the next time that the plane is shown.
 local change_tracking = require("object_store.change_tracking")
 local list_selections = require("ui.choice")
 local controls = require("ui.control")
@@ -52,66 +18,89 @@ local abs, floor, max, min = math.abs, math.floor, math.max, math.min
 local MIN_SCALE, MAX_SCALE = 1 / 64, 32
 -- The zoom factor per key press.
 local ZOOM_FACTOR = 1.25
--- Logical pixels: how far an arrow key moves an area; how close to an edge a press grabs it, by mouse and by finger; the size below which a drawn area
--- counts as accidental; the size of the marker for the first of two corners.
+-- In logical pixels. ARROW_KEY_DISTANCE_PX: how far an arrow key moves an area. GRIP_DISTANCE_PX, TOUCH_GRIP_DISTANCE_PX: how close to an
+-- edge a press grabs it. MIN_AREA_SIZE_PX: a smaller area is considered drawn by accident. CORNER_MARKER_SIZE_PX: the size of the mark for
+-- the first of two corners.
 local ARROW_KEY_DISTANCE_PX, GRIP_DISTANCE_PX, TOUCH_GRIP_DISTANCE_PX, MIN_AREA_SIZE_PX, CORNER_MARKER_SIZE_PX = 8, 6, 16, 4, 9
--- The minimum width of a window, and how close to the edge of the available area it counts as touching it. Logical pixels.
+-- The minimum size of a window, and how close to the edge of the available area it counts as touching it. In logical pixels.
 local MIN_WINDOW_SIZE_PX, EDGE_TOLERANCE_PX = 24, 1.5
--- How long to wait for the window to get the requested size (ms).
+-- How long to wait until the window has the requested size.
 local RESIZE_TIMEOUT_MS = 200
 
 --: ViewSize = { width = Number, height = Number }
--- fits: nil if the user has chosen a scale.
---: SavedPlaneView = { fit_mode = Optional(String), scale = Number }
+-- How the scale depends on the size of the view.
+-- "whole": all of the plane is visible, but not enlarged. "all": as large as possible with all of it visible. "wide": fills the width.
+-- "cover": as small as possible without empty space. "original": one logical pixel per unit.
+--: PlaneFitMode = OneOf("whole", "all", "wide", "cover", "original")
+local FIT_MODES_BY_NAME = { whole = "whole", all = "all", wide = "wide", cover = "cover", original = "original" } --: is(FIT_MODES_BY_NAME, Map(String, PlaneFitMode))
+-- fit_mode: nil if the user has chosen a scale.
+--: SavedPlaneView = { fit_mode = Optional(PlaneFitMode), scale = Number }
 --: Point = { x = Number, y = Number }
+-- A rectangle in whole units of the plane.
 --: PlaneArea = { x = Number, y = Number, width = Number, height = Number }
--- left, right, top, bottom: the edges that move with the pointer; all of them if it was grabbed in the middle.
+-- The edges of an area that move with the pointer. All of them if it was grabbed in the middle.
 --: GrippedEdges = { left = Boolean, right = Boolean, top = Boolean, bottom = Boolean }
--- corner: the first of two pressed corners. from: where the drag started. was: the area at that time; nil if the plane is being scrolled instead.
--- The lines are at first, first + every and so on.
+-- The lines at start_offset_px, start_offset_px + block_size_px and so on, in units of the plane.
 --: GridLines = { block_size_px = Number, start_offset_px = Number }
 --: PlaneGrid = { x = GridLines, y = GridLines }
+-- An area that the user is selecting.
+-- is_new: there is no area to adjust, so the first one that is drawn is the result.
+-- first_corner: the first of two pressed corners. drag_start: where the drag started. area_at_drag_start: the area at that time. nil if the
+-- drag scrolls the plane.
 --: AreaSelection = {
 --:   on_area_changed = Optional(Function({ PlaneArea }, {})), grid = Optional(PlaneGrid), on_finished = Function({ Optional(PlaneArea) }, {}), is_new = Boolean,
 --:   area = Optional(PlaneArea), first_corner = Optional(Point), drag_start = Optional(Point), area_at_drag_start = Optional(PlaneArea), gripped_edges = Optional(GrippedEdges),
 --: }
--- The marks on the plane. x, y, w, h: in whole units of the plane. look: a rule applied over the one for marks. states: as for ui.page_description.
--- text: written in it on one line, from its start, as far as it has room; nil: nothing is.
+-- A mark on the plane. x, y, width, height: in whole units of the plane. style_rule: takes precedence over the rule for marks. state_names:
+-- as in ui.page_description.
+-- text: shown inside on one line, cut off if it doesn't fit.
 --: PlaneMark = {
 --:   key = String, style_rule = Optional(style_sheets.StyleRule), state_names = Optional(List(String)), x = Number, y = Number, width = Number, height = Number,
 --:   text = Optional(String),
 --: }
--- marks: later ones are above earlier ones. list: their selection, by key, and the behavior of a press.
--- press: where there is no mark that does something.
+-- marks: later ones are above earlier ones. list_box: handles the selection of marks, by key, and what a press on a mark does.
+-- on_press: called for a press where no mark handles it.
 --: PlaneContent = {
 --:   accessible_name = String, marks = Optional(List(PlaneMark)), list_box = Optional(list_boxes.ListBox),
 --:   on_press = Optional(Function({ controls.PressEvent }, {})),
 --: }
 
+-- x, y: in units of the plane, with fractions. They can be outside of the plane. units_per_pixel: how many units a logical pixel is.
+-- press_count: 2 for the second press of a double click. button: "left" or "middle", for on_pointer_down.
 --: PlanePointerEvent = {
 --:   x = Number, y = Number, units_per_pixel = Number, press_count = Number, is_shift_pressed = Boolean, is_ctrl_pressed = Boolean, button = String, device = String,
 --: }
+-- Handles the left button, a finger or a pen on the plane instead of the plane itself. on_pointer_down, on_pointer_move and on_pointer_up
+-- follow one press until its release.
+-- uses_middle_button: it handles the middle button too.
+-- on_key: receives the name of a key without Ctrl, such as "shift+left". Returns whether it used it.
+-- cancel_stroke: called when the press was canceled. Returns whether there was one.
+-- get_cursor_shape: returns the shape of the pointer, or nil for the usual one.
 --: PlaneTool = {
 --:   uses_middle_button = Optional(Boolean), on_key = Optional(Function({ String }, { Boolean })),
 --:   on_pointer_down = Function({ PlanePointerEvent }, {}), on_pointer_move = Function({ PlanePointerEvent }, {}),
 --:   on_pointer_up = Function({ PlanePointerEvent }, {}), cancel_stroke = Function({}, { Boolean }),
 --:   get_cursor_shape = Function({ Optional(PlanePointerEvent) }, { Optional(String) }),
 --: }
--- Something that is drawn over the picture of the plane, below its marks. draw(list, w, h, args, status): w, h: of the whole plane in logical pixels. It's always the same function, and called again when the version has changed.
--- parted: it's told in status.visible_box which part of that is visible, and called again when that changes.
+-- A drawing above the picture of the plane and below its marks. draw() receives the size of the whole plane in logical pixels. It must
+-- always be the same function. It's called again when `version` has changed.
+-- needs_visible_box: draw() receives the visible part in status.visible_box, and is called again when that changes.
 --: PlaneOverlay = { draw = elements.DrawFunction, version = Number, needs_visible_box = Optional(Boolean) }
--- An element at a place on the plane, above what is drawn over it and below the marks. x, y, w, h: in units of the plane; the element gets that room at the current scale, and what doesn't fit is cut off.
--- takes_pointer: false: the pointer and the wheel mean the plane there, as if the element weren't there. Only windows show them (ui.window_renderer).
+-- An element on the plane, above the overlay and below the marks. x, y, width, height: in units of the plane. The element is laid out in
+-- this area at the current scale and clipped by it.
+-- takes_pointer: if false, the pointer and the wheel affect the plane as if the element wasn't there. Only windows show these elements
+-- (ui.window_renderer).
 --: PlacedElement = { key = String, x = Number, y = Number, width = Number, height = Number, element = elements.Element, takes_pointer = Boolean }
 
 --: WindowRectCallback = Function({ popups.Rect }, { Optional(popups.Rect) })
+-- move_and_resize: as in window.window. schedule_after(ms, callback): calls the callback after this time.
 --: ResizableWindow = {
 --:   move_and_resize = Function({ WindowRectCallback, Function({}, {}) }, {}), schedule_after = Function({ Number, Function({}, {}) }, {}),
 --: }
--- The view after the window has the size w, h: all of it, or this scale and position.
+-- The view when the window has this size: the whole plane, or this scale and position.
 --: RequestedView = { scale = Number, left = Number, top = Number, width = Number, height = Number, shows_whole_plane = Boolean }
--- A zoom that waits for the window to be resized.
--- fits: not enlarged if there's space for that, regardless of factor.
+-- A zoom that waits until the window is resized. x, y: the point of the view that stays in place, nil for the center.
+-- should_fit_whole_plane: show the whole plane at its original size at most, regardless of `factor`.
 --: PendingZoom = { factor = Number, x = Optional(Number), y = Optional(Number), should_fit_whole_plane = Boolean }
 
 local EMPTY_SIZE = { width = 0, height = 0 }
@@ -120,11 +109,25 @@ local EMPTY_SIZE = { width = 0, height = 0 }
 local PlaneView = {}
 PlaneView.__index = PlaneView
 
--- shown: the scale at the last put(), nil before the first. at: the point that stays in place while zooming. moved: scrolling that hasn't been applied yet. held: where the pointer holds the plane. left, top: the position.
--- sight: what has to be scrolled into view. choice, followed: the active mark at the last check. pressed: the mark that was pressed here, which isn't scrolled into view.
--- w, h, room: from the last put().
--- inner: see frames. frame: see grows_with. next: the size that was requested from the window. zooming: the request after that one. is_asked: it's about to be sent. pans: whether some of the plane isn't visible.
--- changes: "pans" when that changes, "" for a new scale, "wanted" for the code that displays it, "asks" for a focus request, "area" for the selected area.
+-- Returns the fit mode with this name, or nil if there is none.
+function M.find_fit_mode(name)
+	--: is(name, String)
+	--: returns(Optional(PlaneFitMode))
+	return FIT_MODES_BY_NAME[name]
+end
+
+-- saved: a previous result of create_saved_state(). nil: show the whole plane.
+--
+-- Fields that need an explanation:
+-- displayed_scale: the scale at the last layout, nil before the first one. zoom_center: the point that stays in place at the next layout.
+-- pending_scroll: scrolling that the next layout applies. area_to_reveal: what the next layout scrolls into view. drag_position: the last
+-- position of a drag that scrolls the plane.
+-- content_width, content_height, view_size: those of the last layout.
+-- pressed_mark_key: the mark that the user pressed, which isn't scrolled into view.
+-- requested_view: the view for the size that was requested from the window. pending_zoom: the zoom that follows. is_resize_pending: the
+-- window is about to be asked for its new size.
+-- changes: reports "" for a new scale, "pans" when is_partly_visible() changes, "wanted" when a new layout is needed, "asks" for a focus
+-- request, and "area" for the selected area.
 function M.new(saved)
 	--: is(saved, Optional(SavedPlaneView))
 	--: returns(PlaneView)
@@ -152,47 +155,55 @@ function PlaneView:create_saved_state()
 	return out
 end
 
+-- Returns how many logical pixels a unit of the plane is.
 function PlaneView:get_scale()
 	self.changes:read("")
 	return self.displayed_scale or self.scale
 end
 
+-- "cover" and "original" also center the plane until the user scrolls.
 function PlaneView:set_fit_mode(how)
-	--: is(how, String)
+	--: is(how, PlaneFitMode)
 	--: returns()
 	self.fit_mode, self.zoom_center = how, nil
 	self.is_centered, self.last_position = how == "cover" or how == "original" or self.fitted_area ~= nil, nil
 	self.changes:record_change("wanted")
 end
 
+-- Sets the part of the plane that is fitted and centered, such as the content of a board that has empty space around it. nil: the whole
+-- plane.
 function PlaneView:set_fitted_area(area)
 	--: is(area, Optional(PlaneArea))
 	--: returns()
-	-- One that was open before stays where it was.
+	-- A plane that was shown before keeps its position.
 	if area and not self.fitted_area and self.is_new then self.is_centered = true end
 	self.fitted_area, self.is_new = area, false
 end
 
+-- Sets the mode that reset_zoom() uses if zooming doesn't resize the window. If it isn't "whole", scroll bars cover the plane instead of
+-- taking up space.
 function PlaneView:set_default_fit_mode(how)
-	--: is(how, String)
+	--: is(how, PlaneFitMode)
 	--: returns()
 	self.default_fit_mode = how
 end
 
+-- Sets a window that zooming also resizes, until it fills the screen. nil: zooming doesn't resize the window.
 function PlaneView:set_resizable_window(frame)
 	--: is(frame, Optional(ResizableWindow))
 	--: returns()
 	self.resizable_window = frame
 end
 
--- One axis of within_room. at: the pointer. from: where the image begins. image: its new size. own: the window. room_from and room_to: from within_room's room.
--- Returns the start and size of the window, and where the image begins in it.
+-- Computes one axis of compute_window_for_zoom(). Returns the start and size of the window, and where the image starts in it.
+-- at: the position of the pointer. from: where the image starts. by: the zoom factor. image: the new size of the image. own: the size of
+-- the window. room_from, room_to: the available area.
 local function compute_window_axis(at, from, by, image, own, was, room_from, room_to, keeps)
 	--: is(at, Number); is(from, Number); is(by, Number); is(image, Number); is(own, Number); is(was, Number); is(room_from, Number)
 	--: is(room_to, Number); is(keeps, Boolean)
 	--: returns(Number, Number, Number)
 	local start = at + (from - at) * by
-	-- If the user made the window smaller than the image although there was space, it stays that way until the whole image fits.
+	-- If the user has made the window smaller than the image although there was enough space, keep its size until the whole image fits.
 	if keeps and was > own + 1 and own < room_to - room_from - EDGE_TOLERANCE_PX then room_from, room_to = 0, own end
 	local size = min(image, room_to - room_from)
 	local first = floor(max(room_from, min(start, room_to - size)) + 0.5)
@@ -200,13 +211,15 @@ local function compute_window_axis(at, from, by, image, own, was, room_from, roo
 	return first, size, min(0, max(start - first, size - image))
 end
 
--- The window for a zoom: as large as the image if that fits the available area. So its size only depends on the scale, and zooming out reverses zooming in. The point under the pointer
--- stays in place unless the area's edge prevents it. room: the area, relative to the window's top left corner.
+-- Returns the view and the window for a zoom. The window gets the size of the image if that fits in the available area. This way, its size
+-- only depends on the scale, and zooming out reverses zooming in. The point under the pointer stays in place unless the edge of the area
+-- prevents that. room: the available area, relative to the top left corner of the window.
 local function compute_window_for_zoom(self, zooming, room)
 	--: is(self, PlaneView); is(zooming, PendingZoom); is(room, popups.Rect)
 	--: returns(RequestedView, popups.Rect)
 	local scale, view_size = self.displayed_scale or 1, self.view_size
-	-- What is shown fits a window of whole pixels. Without the scale that was asked for, zooming in and out again would make it a little smaller each time.
+	-- The scale fits a window of whole pixels. If it wasn't replaced by the requested scale, the image would get a little smaller each time
+	-- the user zooms in and out.
 	if abs(self.scale - scale) * min(self.content_width, self.content_height) <= 1 then scale = self.scale end
 	local new = zooming.should_fit_whole_plane and min(1, room.w / self.content_width, room.h / self.content_height) or max(MIN_SCALE, min(MAX_SCALE, scale * zooming.factor))
 	local by, width, height = new / scale, self.content_width * new, self.content_height * new
@@ -217,6 +230,7 @@ local function compute_window_for_zoom(self, zooming, room)
 	return wanted, box
 end
 
+-- Asks the window for the size that the pending zoom needs.
 function PlaneView:zoom_window(frame)
 	--: is(frame, ResizableWindow)
 	--: returns()
@@ -239,7 +253,7 @@ function PlaneView:zoom_window(frame)
 		self.requested_view = wanted
 		frame.schedule_after(RESIZE_TIMEOUT_MS, function()
 			if self.requested_view ~= wanted then return end
-			-- It didn't get the requested size, or it hasn't changed.
+			-- The window didn't get the requested size, or the size is the same as before.
 			self.requested_view = nil
 			self:zoom_without_resizing(zooming)
 			self:process_pending_zoom()
@@ -251,12 +265,14 @@ function PlaneView:zoom_window(frame)
 	end)
 end
 
--- For what was asked for while it waited for the window.
+-- Carries out the zoom that was requested while the plane was waiting for the window.
 function PlaneView:process_pending_zoom()
 	local frame = self.resizable_window
 	if frame and self.pending_zoom and not self.requested_view and not self.is_resize_pending then self:zoom_window(frame) end
 end
 
+-- Multiplies the scale by a factor, and resizes the window if there is one. x, y: the point of the view that stays in place. nil: the
+-- center.
 function PlaneView:zoom_by(factor, x, y)
 	--: is(factor, Number)
 	--: is(x, Optional(Number))
@@ -268,6 +284,7 @@ function PlaneView:zoom_by(factor, x, y)
 	self:request_zoom(new)
 end
 
+-- Zooms as soon as the window has the size of the previous zoom. Does nothing without a window.
 function PlaneView:request_zoom(zooming)
 	--: is(zooming, PendingZoom)
 	--: returns()
@@ -277,21 +294,21 @@ function PlaneView:request_zoom(zooming)
 	if not self.requested_view and not self.is_resize_pending then self:zoom_window(frame) end
 end
 
--- At its original size, or if there isn't enough space, as large as possible with all of it visible.
+-- Shows the plane at its original size, or as large as possible if there isn't enough space for that.
 function PlaneView:reset_zoom()
 	if not self.resizable_window or self.area_selection or not self.displayed_scale then return self:set_fit_mode(self.default_fit_mode) end
 	local new = { factor = 1, x = nil, y = nil, should_fit_whole_plane = true } --: is(new, PendingZoom)
 	self:request_zoom(new)
 end
 
--- The view after a zoom that doesn't resize the window.
+-- Applies a zoom to the current window size.
 function PlaneView:zoom_without_resizing(zooming)
 	--: is(zooming, PendingZoom)
 	--: returns()
 	if zooming.should_fit_whole_plane then self:set_fit_mode("whole") else self:scale_by(zooming.factor, zooming.x, zooming.y) end
 end
 
--- Zooms without resizing the window.
+-- Multiplies the scale without resizing the window.
 function PlaneView:scale_by(factor, x, y)
 	--: is(factor, Number)
 	--: is(x, Optional(Number))
@@ -305,6 +322,7 @@ function PlaneView:scale_by(factor, x, y)
 	self.changes:record_change("wanted")
 end
 
+-- Scrolls to the right and downward. In logical pixels.
 function PlaneView:scroll_by(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
@@ -316,6 +334,7 @@ function PlaneView:scroll_by(x, y)
 	self.changes:record_change("wanted")
 end
 
+-- area: in units of the plane.
 function PlaneView:scroll_into_view(area)
 	--: is(area, PlaneArea)
 	--: returns()
@@ -329,7 +348,8 @@ function PlaneView:request_focus()
 	self.changes:record_change("asks")
 end
 
--- Takes back a request for the focus that wasn't answered, as the plane had it already: it would take the focus from what gets it next.
+-- Takes back a focus request that is still pending, because the plane already had the focus. It would otherwise take the focus from the
+-- next element that gets it.
 function PlaneView:cancel_focus_request()
 	if not self.is_focus_requested then return end
 	self.is_focus_requested = false
@@ -338,7 +358,7 @@ end
 
 -- Areas ------------------------------------------------------------------------------------------------
 
--- One direction: from and to on lines.
+-- Returns a range whose ends are on lines.
 local function snap_range_to_grid(from, to, step, size)
 	--: is(from, Number); is(to, Number); is(step, GridLines); is(size, Number)
 	--: returns(Number, Number)
@@ -353,7 +373,7 @@ local function snap_range_to_grid(from, to, step, size)
 	end
 	from, to = nearest(from), nearest(to)
 	if to > from then return from, to end
-	-- The line after it, or before it at the end of the plane.
+	-- Use the next line, or at the end of the plane the previous one.
 	if from >= size then return max(0, floor((size - 1 - step.start_offset_px) / step.block_size_px) * step.block_size_px + step.start_offset_px), size end
 	return from, min(size, floor((from - step.start_offset_px) / step.block_size_px + 1) * step.block_size_px + step.start_offset_px)
 end
@@ -366,6 +386,15 @@ local function snap_area_to_grid(area, grid, w, h)
 	return { x = left, y = top, width = right - left, height = bottom - top }
 end
 
+-- Lets the user select an area.
+-- A new area is finished when it's drawn, by dragging or by pressing two opposite corners. With the keyboard, an arrow key or Enter creates
+-- an area in the center of the view. Arrow keys move it, or with Shift its right and bottom edges. Enter finishes and Escape cancels. The
+-- user can also move and resize an existing area by dragging, and finish it with Enter.
+-- done: called once with the area, or nil if the user canceled.
+-- area: an existing area to adjust, or nil.
+-- grid: lines to which the edges snap while Ctrl is pressed. nil: only the edges of the plane.
+-- each: called after each change of the area. The selection then only ends when cancel_area_selection() is called, dragging draws a new
+-- area except at the edges of the existing one, and a press without a drag does nothing.
 function PlaneView:select_area(done, area, grid, each)
 	--: is(grid, Optional(PlaneGrid)); is(each, Optional(Function({ PlaneArea }, {})))
 	--: is(done, Function({ Optional(PlaneArea) }, {}))
@@ -381,6 +410,7 @@ function PlaneView:select_area(done, area, grid, each)
 	self:request_focus()
 end
 
+-- Replaces the area during a selection, for example for undo. Doesn't call `each`.
 function PlaneView:set_selected_area(area)
 	--: is(area, PlaneArea)
 	--: returns()
@@ -401,15 +431,19 @@ local function finish_area_selection(self, area)
 	if giving then giving.on_finished(area) end
 end
 
+-- Finishes the selection, like Enter.
 function PlaneView:accept_area_selection()
 	local giving = self.area_selection
 	if giving and giving.area then finish_area_selection(self, giving.area) end
 end
 
+-- Ends the selection without an area, like Escape.
 function PlaneView:cancel_area_selection()
 	if self.area_selection then finish_area_selection(self, nil) end
 end
 
+-- callback(x, y): called when the pointer moves over the plane, with its position in units of the plane including fractions, and with nil
+-- when it leaves the plane.
 function PlaneView:set_pointer_move_callback(callback)
 	--: is(callback, Optional(Function({ Optional(Number), Optional(Number) }, {})))
 	--: returns()
@@ -417,6 +451,7 @@ function PlaneView:set_pointer_move_callback(callback)
 	self.changes:record_change("asks")
 end
 
+-- Sets the tool that handles the pointer. nil: the plane handles it.
 function PlaneView:set_tool(hand)
 	--: is(hand, Optional(PlaneTool))
 	--: returns()
@@ -424,7 +459,7 @@ function PlaneView:set_tool(hand)
 	if hand then self:request_focus() else self.changes:record_change("asks") end
 end
 
--- The pointer was taken away during a drag.
+-- Restores the area at the start of the drag. Must be called when the system cancels a drag.
 function PlaneView:cancel_drag()
 	local hand = self.tool
 	if hand and self.is_tool_active then
@@ -442,6 +477,7 @@ function PlaneView:is_selecting_area()
 	return self.area_selection ~= nil
 end
 
+-- Returns the area to display during a selection, or nil. If only the first corner is set, returns a small area there.
 function PlaneView:get_visible_selected_area()
 	--: returns(Optional(PlaneArea))
 	self.changes:read("area")
@@ -456,7 +492,7 @@ function PlaneView:get_visible_selected_area()
 	return out
 end
 
--- Converts a point of the view to whole units of the plane, limited to its bounds.
+-- Converts a point of the view to whole units, limited to the size of the plane.
 local function point_from_view_position(self, x, y)
 	--: is(self, PlaneView)
 	--: is(x, Number)
@@ -468,7 +504,7 @@ local function point_from_view_position(self, x, y)
 	return at
 end
 
--- The area with these corners; nil if it's almost empty.
+-- Returns the area between two corners, or nil if it's too small.
 local function area_from_corners(self, a, b)
 	--: is(self, PlaneView)
 	--: is(a, Point)
@@ -482,7 +518,7 @@ local function area_from_corners(self, a, b)
 	return out
 end
 
--- What a press at this point grabs of an area, or nil.
+-- Returns the edges of an area that a press at a point grabs, or nil.
 local function find_grip(self, area, at, near)
 	--: is(self, PlaneView)
 	--: is(area, PlaneArea)
@@ -492,7 +528,7 @@ local function find_grip(self, area, at, near)
 	near = near / (self.displayed_scale or 1)
 	local right, bottom = area.x + area.width, area.y + area.height
 	if at.x < area.x - near or at.y < area.y - near or at.x > right + near or at.y > bottom + near then return nil end
-	-- Leave some space in the middle, however small the area is.
+	-- However small the area is, leave some space in the middle for moving it.
 	local near_x, near_y = min(near, area.width / 4), min(near, area.height / 4)
 	local grip = { left = at.x < area.x + near_x, right = at.x > right - near_x, top = at.y < area.y + near_y, bottom = at.y > bottom - near_y }
 	--: is(grip, GrippedEdges)
@@ -502,7 +538,7 @@ local function find_grip(self, area, at, near)
 	return grip
 end
 
--- The area with the grabbed edges moved.
+-- Returns an area whose grabbed edges have moved.
 local function move_area_edges(self, area, grip, by_x, by_y)
 	--: is(self, PlaneView)
 	--: is(area, PlaneArea)
@@ -526,7 +562,8 @@ local function move_area_edges(self, area, grip, by_x, by_y)
 	return out
 end
 
--- What a press there grabs while there is `each`: only edges, and none of an area that is everything, as they would be in the way of drawing one that begins there.
+-- Returns the edges that a press grabs during a selection with `each`: never the middle, and none if the area covers the whole plane,
+-- because the edges would prevent the user from drawing a new area there.
 local function find_edge_grip(self, giving, at, near)
 	--: is(self, PlaneView); is(giving, AreaSelection); is(at, Point); is(near, Number)
 	--: returns(Optional(GrippedEdges))
@@ -536,7 +573,7 @@ local function find_edge_grip(self, giving, at, near)
 	return grip and not (grip.left and grip.right and grip.top and grip.bottom) and grip or nil
 end
 
--- Whether dragging changes an area instead of scrolling.
+-- Handles a drag during a selection. Returns whether it changes the area instead of scrolling the plane.
 local function handle_area_drag(self, giving, d)
 	--: is(self, PlaneView)
 	--: is(giving, AreaSelection)
@@ -544,12 +581,12 @@ local function handle_area_drag(self, giving, d)
 	--: returns(Boolean)
 	local at = point_from_view_position(self, d.x, d.y)
 	if d.is_start then
-		-- An area that only has its first corner can't be grabbed.
+		-- An area with only its first corner can't be grabbed.
 		local area = not giving.first_corner and giving.area or nil
 		local near, each = d.device == "touch" and TOUCH_GRIP_DISTANCE_PX or GRIP_DISTANCE_PX, giving.on_area_changed
 		giving.drag_start, giving.area_at_drag_start = at, area
 		if each then giving.gripped_edges = find_edge_grip(self, giving, at, near) else giving.gripped_edges = area and find_grip(self, area, at, near) end
-		-- Next to an existing area.
+		-- The press was beside an existing area.
 		if not giving.gripped_edges and not giving.is_new and not each then giving.drag_start = nil else giving.first_corner = nil end
 	end
 	local from, was, grip = giving.drag_start, giving.area_at_drag_start, giving.gripped_edges
@@ -591,7 +628,7 @@ local ALL_EDGES, BOTTOM_RIGHT_EDGES = { left = true, right = true, top = true, b
 --: is(ALL_EDGES, GrippedEdges)
 --: is(BOTTOM_RIGHT_EDGES, GrippedEdges)
 
--- Returns whether it handled the key.
+-- Handles a key during a selection. Returns whether it used the key.
 local function handle_area_key(self, giving, e)
 	--: is(self, PlaneView)
 	--: is(giving, AreaSelection)
@@ -612,7 +649,7 @@ local function handle_area_key(self, giving, e)
 	end
 	if area and arrow then
 		local way, grid = max(1, floor(ARROW_KEY_DISTANCE_PX / scale + 0.5)), e.is_ctrl_pressed and giving.grid or nil
-		-- At least one step, or it would stay where it is.
+		-- Move by at least one line of the grid. Otherwise, the area would snap back.
 		area = move_area_edges(self, area, e.is_shift_pressed and BOTTOM_RIGHT_EDGES or ALL_EDGES, arrow.x * max(way, grid and grid.x.block_size_px or 0), arrow.y * max(way, grid and grid.y.block_size_px or 0))
 		if grid then area = snap_area_to_grid(area, grid, self.content_width, self.content_height) end
 	else
@@ -631,7 +668,7 @@ local function handle_area_key(self, giving, e)
 	return true
 end
 
--- What the tool gets of raw pointer input; whether it used it.
+-- Passes a raw pointer event to the tool. Returns whether the tool used it.
 local function pass_pointer_input_to_tool(self, hand, p)
 	--: is(self, PlaneView); is(hand, PlaneTool); is(p, controls.PointerInput)
 	--: returns(Boolean)
@@ -674,6 +711,7 @@ local function compute_scale(self, w, h, room)
 	return self.fit_mode == "wide" and room.width / w or self.scale
 end
 
+-- Returns the size of the whole plane in logical pixels at the scale for a view of this size. w, h: its size in units.
 function PlaneView:compute_scaled_size(w, h, room)
 	--: is(w, Number)
 	--: is(h, Number)
@@ -683,7 +721,7 @@ function PlaneView:compute_scaled_size(w, h, room)
 	return w * scale, h * scale
 end
 
--- The start of content with this length: centered, or 0 if it doesn't fit.
+-- Returns the position of content on one axis: centered, or limited to the edges if it doesn't fit.
 local function constrain_position(at, long, room)
 	--: is(at, Number)
 	--: is(long, Number)
@@ -693,7 +731,7 @@ local function constrain_position(at, long, room)
 	return max(room - long, min(0, floor(at + 0.5)))
 end
 
--- The scroll position closest to `at` that makes the range from `from` visible, or fills the view with it if it's longer.
+-- Returns the position closest to `at` at which a range is visible, or fills the view if it's longer.
 local function scroll_range_into_view(at, from, long, room)
 	--: is(at, Number)
 	--: is(from, Number)
@@ -704,6 +742,7 @@ local function scroll_range_into_view(at, from, long, room)
 	return max(min(a, b), min(max(a, b), at))
 end
 
+-- Scrolls the active mark into view if it has changed. Must be called before update_layout().
 function PlaneView:scroll_to_active_mark(on)
 	--: is(on, PlaneContent)
 	--: returns()
@@ -714,7 +753,7 @@ function PlaneView:scroll_to_active_mark(on)
 	if self.list_selection == choice and self.last_scroll_request_id == asked then return end
 	local is_new = self.list_selection ~= choice
 	self.list_selection, self.last_scroll_request_id, self.pressed_mark_key = choice, asked, nil
-	-- A restored view keeps its saved position instead of scrolling to the active mark.
+	-- A view with a saved position keeps it.
 	if is_new or not active or active == pressed then return end
 	for _, mark in ipairs(on.marks or {}) do
 		if mark.key == active then
@@ -725,6 +764,8 @@ function PlaneView:scroll_to_active_mark(on)
 	end
 end
 
+-- Computes the scale and the position. w, h: the size of the plane in units. room: the size of the view. x, y: the previous position.
+-- Returns the new position from the left, from the top, and from the side where reading starts.
 function PlaneView:update_layout(w, h, room, rtl, x, y)
 	--: is(w, Number)
 	--: is(h, Number)
@@ -740,7 +781,7 @@ function PlaneView:update_layout(w, h, room, rtl, x, y)
 		x, y = rtl and room.width - wanted.left - w * wanted.scale or wanted.left, wanted.top
 	end
 	local put_at = self.last_position
-	-- Scrolling by a browser is in whole pixels.
+	-- Browsers only scroll by whole pixels.
 	if self.pending_scroll or self.area_to_reveal or not self.fit_mode or put_at and abs(x - put_at.x) + abs(y - put_at.y) > 3 then self.is_centered = false end
 	local scale, was, at, moved = compute_scale(self, w, h, room), self.displayed_scale, self.zoom_center, self.pending_scroll
 	local width, height = w * scale, h * scale
@@ -779,7 +820,7 @@ function PlaneView:update_layout(w, h, room, rtl, x, y)
 	return self.left, self.top, x
 end
 
--- Whether some of the plane isn't visible, or won't be after the requested resize.
+-- Returns whether a part of the plane is outside of the view, or will be when the window has the requested size.
 function PlaneView:is_partly_visible()
 	--: returns(Boolean)
 	self.changes:read("pans")
@@ -788,6 +829,7 @@ function PlaneView:is_partly_visible()
 	return self.is_partly_hidden
 end
 
+-- Must be called when something other than update_layout() has moved the plane, because browsers scroll by themselves.
 function PlaneView:set_position(left, top)
 	--: is(left, Number)
 	--: is(top, Number)
@@ -795,6 +837,7 @@ function PlaneView:set_position(left, top)
 	self.left, self.top = left, top
 end
 
+-- Returns the control for the element that shows the plane.
 function PlaneView:get_control(on)
 	--: is(on, PlaneContent)
 	--: returns(controls.ControlProperties)
@@ -814,7 +857,7 @@ function PlaneView:get_control(on)
 			if e.text == "+" then self:zoom_by(ZOOM_FACTOR) elseif e.text == "-" then self:zoom_by(1 / ZOOM_FACTOR) elseif e.text == "0" then self:reset_zoom() else return false end
 			return true
 		end,
-		-- One step of a mouse wheel is similar to a key press. Touchpads send many small steps.
+		-- Limits one step, because the wheel of a mouse sends a few large steps and touchpads send many small ones.
 		zoom_at = function(dy, x, y) self:zoom_by(1.01 ^ -max(-20, min(20, dy)), x, y) end,
 		press = function(p)
 			local giving = self.area_selection
@@ -854,7 +897,7 @@ function PlaneView:get_control(on)
 		cursor_shape = self.tool and (self.tool_cursor_shape or self.tool.get_cursor_shape(nil)) or self.area_selection and self.edge or self.area_selection and "crosshair" or self.is_partly_hidden and "grab" or nil,
 		can_drag = function()
 			local scale, room = self.displayed_scale or 1, self.view_size
-			-- Everything is visible, so there's nothing to scroll.
+			-- The whole plane is visible, so there is nothing to scroll.
 			return self.area_selection ~= nil or self.content_width * scale > room.width + 0.5 or self.content_height * scale > room.height + 0.5
 		end,
 		pan_by = function(dx, dy) self:scroll_by(-dx, -dy) end,

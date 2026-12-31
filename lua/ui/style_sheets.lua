@@ -1,18 +1,10 @@
--- How things look and are arranged, as data. The window computes with it (ui.window_styles), the page gets a style sheet from it
--- (ui.page).
+-- Style sheets: the appearance and layout of the elements of a page, as data. ui.window_styles applies them in windows, and
+-- ui.style_sheet_css creates CSS from them for pages.
 --
---   looks.color("ink", 0xff20242b) -> color; a page knows it by its name
---   looks.INK: the color of the text in the same place; looks.NONE: no color
---   looks.sheet({ song = rule }) -> the same, whose rules now know what they are called
---   looks.over(rule, other) -> the rule that holds if other lies over rule; either can be nil
---   looks.words(rule) -> the same without its name and conditions, as if it stood in a condition
---   looks.now(rule, met) -> the rule without conditions; met: whether the condition of that number is met
---   looks.check(kind, rule): an error if things of that kind can't look so, in a window or in a page
---   looks.focus(kind, under, over) -> what shows that the keys go to something, if the look says nothing of it
---
--- A rule that is named like a kind holds for all things of that kind. The one that a thing names lies over it.
--- Lengths are in heights of the person's text: 1 is 16 pixels at the usual size. What concerns text (size, color, halo, weight,
--- align) holds for all that is inside, too, until something there says its own; nothing else is passed on.
+-- A rule with the name of an element kind applies to all elements of that kind. An element can name another rule, which takes precedence
+-- over that one.
+-- The unit of all fields that end in `_rem` is the size of the user's text, which is 16 pixels by default. As in CSS, the elements inside
+-- inherit the properties of text (size, color, halo, weight, alignment), and no others.
 local blend_modes = require("draw.blend")
 local highlight = require("ui.highlight")
 local object_fit = require("ui.object_fit")
@@ -21,52 +13,64 @@ local text_operations = require("unicode.text_operations")
 
 local M = {}
 
+-- name: what the color is called in the CSS of a page. value: 0xAARRGGBB.
 --: Color = { name = String, value = Number }
--- What is around letters, softly, so that they can be read over anything. wide: how far it goes, in parts of their size; 0: there is none.
+-- A soft halo around letters that makes them readable on any background. width_em: how far it extends, relative to the font size. 0 means
+-- no halo.
 --: TextHalo = { color = Color, width_em = Number }
 
--- What can lie behind or in front, in the box with its border. at: from 0 to 1, never falling. angle, in degrees: where it
--- goes to, 0 upward, clockwise. x, y: its middle, rx, ry: its radii, all in parts of the box. repeats: from the last to
--- the first, again and again. None of it is turned around where the person reads from right to left.
+-- Gradients for the background or the foreground, in the box including its border.
+-- offset: from 0 to 1, in ascending order. angle_degrees: the direction, clockwise, 0 is upward. center_x, center_y, radius_x, radius_y:
+-- relative to the size of the box. is_repeating: repeat the range from the first to the last stop.
+-- Gradients aren't mirrored if the user reads from right to left.
 --: GradientStop = { offset = Number, color = Color }
 --: LinearGradient = { discriminator = "linear", angle_degrees = Number, stops = List(GradientStop), is_repeating = Optional(Boolean) }
 --: RadialGradient = { discriminator = "radial", center_x = Number, center_y = Number, radius_x = Number, radius_y = Number, stops = List(GradientStop), is_repeating = Optional(Boolean) }
 --: ConicGradient = { discriminator = "conic", center_x = Number, center_y = Number, angle_degrees = Number, stops = List(GradientStop) }
--- picture: a name; the program hands over what it stands for. mode: how it fills the box (ui.object_fit).
--- wide: how wide it is at its own size; or scale: how many logical pixels one of its own is, 1 if nothing is said. size: how many of its own it has, width and height, if that isn't how many the program hands over.
--- insets: only in nine parts, and then always: how many of its own pixels belong to its edges at the top, right, bottom and left; sides: how wide those are here, else as many at that scale.
--- One in nine parts takes the place of `line`, has no round corners, and is the last of what is behind.
+-- A picture as a layer. picture_name: the program provides the picture for this name. fit_mode: how it fills the box (ui.object_fit).
+-- image_width_rem: its width at its original size. scale: instead of the width, how many logical pixels a pixel of the picture is, 1 by
+-- default. natural_size: its width and height in its own pixels, if they differ from those of the provided picture.
+-- slice_insets_px, border_widths_rem: only for nine-patch pictures, which require the former. They are the widths of the edges at the top,
+-- right, bottom and left, in pixels of the picture and as displayed. By default, the edges are displayed at the same scale.
+-- A nine-patch picture replaces the border, can't be combined with rounded corners, and must be the last background layer.
 --: PictureLayer = {
 --:   discriminator = "picture", picture_name = String, fit_mode = String, image_width_rem = Optional(Number), scale = Optional(Number),
 --:   natural_size = Optional(List(Number)), slice_insets_px = Optional(List(Number)), border_widths_rem = Optional(List(Number)),
 --: }
 --: BackgroundLayer = OneOf(LinearGradient, RadialGradient, ConicGradient, PictureLayer)
--- blur: over how much of the way its edge fades. spread: how much larger than the box it is. inside: it falls into the box, below a
--- frame.
+-- blur_radius_rem: the width of the soft edge. spread_rem: how much larger than the box the shadow is. is_inset: the shadow is inside of
+-- the box, below a nine-patch picture.
 --: Shadow = { offset_x_rem = Number, offset_y_rem = Number, blur_radius_rem = Number, spread_rem = Optional(Number), color = Color, is_inset = Optional(Boolean) }
--- points: in parts of the box, y down.
+-- points: relative to the size of the box, with y downward.
 --: RoundedRectangleShape = { discriminator = "round", corner_radius_rem = Number }
 --: EllipseShape = { discriminator = "ellipse" }
 --: PolygonShape = { discriminator = "points", points = List({ Number, Number }) }
 --: ClipShape = OneOf(RoundedRectangleShape, EllipseShape, PolygonShape)
 
--- lay: how what is inside is arranged. across, down: room between the edge and what is inside, on both sides; before,
--- after, top, bottom: on that side alone, where before is the side at which the person begins to read.
--- line: a border of one pixel, which takes up room. ring: a frame of two pixels that lies over the edge and takes up none.
--- least_w, most_w, least_h, most_h: how small and large it can be, all of it, with room and border. What is higher than most_h
--- scrolls in a group, a table, a plane, a dialog, a menu and a field of several lines, and is cut off in others.
--- spread: only for one_of: all that can be chosen is seen at once, each with a button. It can't depend on a condition, as it is
--- something else in a page.
--- weight: from 100 to 900, 400 is usual. align: "start", "center" or "end", where a line of text is; as the person reads,
--- whatever language the text is in.
--- selected: only for a field: what is behind selected text; nil: something made of its color and halo. selected_line: a line around that; in a page only above and below, as CSS allows no outline for selected text.
--- behind: over `fill`, a later one over the earlier. front: over what is inside, but within the border.
--- of: for things of which kind it is. Without it, a rule that nothing has yet where the style sheet of a page is made isn't in there, and what comes later with it has no look.
--- All of it: solid: from 0, not to be seen, to 1. turned: degrees, clockwise, around its middle. scaled: how many times as large.
--- These two take up the room that it would have otherwise. blend: how it's mixed with what is behind it, as
--- draw.display_list has it. cut: only what lies in this shape is seen, with shadows and border.
--- Any of these, and front, make it a group of its own: what blends in there sees only what is in there, and it lies over
--- what stands beside it.
+-- A rule of a style sheet.
+--
+-- element_kind: the kind of elements that the rule is for. A page only contains the CSS for rules that are used when its style sheet is
+-- created. A rule with element_kind is always included, so that elements that appear later have a style.
+-- should_show_all_options: only for one_of: show all options at once, each with a radio button. Can't depend on a condition.
+-- layout: the arrangement of the elements inside.
+-- padding_inline_rem, padding_block_rem: the padding on both sides. padding_inline_start_rem and so on: the padding on one side. The start
+-- is the side where reading starts.
+-- min_width_rem, max_width_rem, min_height_rem, max_height_rem: limits for the size including padding and border. Content that is higher
+-- than the maximum scrolls in a group, table, plane, dialog, menu and multiline field, and is cut off in others.
+-- font_weight: from 100 to 900, 400 is normal. text_align: "start", "center" or "end", based on the reading direction of the user and not
+-- on the language of the text.
+-- selected_text_background_color: only for fields. By default, it's derived from the text color and the halo. selected_text_outline_color:
+-- a line around selected text. In pages, it's only above and below, because CSS doesn't support outlines for selected text.
+-- border_color: a border of one pixel that takes up space. outline_color: an outline of two pixels that covers the edge and takes up no
+-- space.
+-- background_layers: above background_color, later ones above earlier ones. foreground_layers: above the content, inside of the border.
+--
+-- These properties apply to the element with everything inside of it:
+-- opacity: from 0 to 1. rotation_degrees: clockwise around the center. scale: the zoom factor. Rotation and scale don't change the space
+-- that the element takes up. blend_mode: how it's blended with what is behind it, as in draw.display_list. clip_shape: only this area is
+-- visible, including shadows and border.
+-- Each of them, and foreground_layers, makes the element a group: content with a blend mode is only blended with what is inside of the
+-- group, and the group is above its siblings.
 --: StyleRule = {
 --:   name = Optional(String), element_kind = Optional(String), should_show_all_options = Optional(Boolean), layout = Optional(layout_styles.LayoutStyle),
 --:   padding_inline_rem = Optional(Number), padding_block_rem = Optional(Number), padding_inline_start_rem = Optional(Number),
@@ -80,19 +84,18 @@ local M = {}
 --:   conditional_styles = Optional(List(ConditionalStyle)),
 --: }
 
--- What a rule says while something is so; all that is named has to be. Of several that are met, a later one wins.
---   hovered, pressed, chosen: also if that is something inside of it. chosen: also that a check is on. active: the keys go
---   there; for what is pressed that is only shown if they came there by Tab, as in browsers, and for a group, table,
---   cell or check if they go to anything in it.
---   open: what it opens is open: the menu of a button, the submenu of an item, what can be chosen of a one_of, what unfolds.
---   That of a dialog isn't asked, as nothing else can be used then.
---   off: it does nothing at the moment. state: one of the program's own words, which the thing has in `states`; a check that
---   is partly on has "mixed".
---   within: something around it that has the rule of that name, or is of that kind, is so, instead of itself.
---   below, above: the page has less width than that, or at least that much. dark, still, no_hover: the person wants dark
---   colors, or less movement; there is no pointer that can be over something without pressing.
---   What the pointer and the keys do can't be asked of page and top, which are always there.
--- usual: not said by the look, but by M.focus.
+-- Properties that apply while all of its conditions are met. If several conditional styles apply, later ones take precedence.
+-- is_hovered, is_pressed, is_selected_or_checked: also met if this is the case for an element inside.
+-- is_focused: for elements that can be pressed, only met if the focus was moved there with the keyboard, as in browsers. For a group,
+-- table, cell or checkbox, also met if an element inside has the focus.
+-- is_open: the menu of a button, the submenu of an item, the options of a one_of, or the content of an unfold is open. Not supported for
+-- dialogs, because nothing else can be used while one is open.
+-- state_name: the element has this name in its state_names. A checkbox that is partly checked has "mixed".
+-- ancestor_style_name: check the conditions for an ancestor with this rule or of this kind, instead of the element itself.
+-- page_width_below_rem, page_width_from_rem: the page is narrower than this, or at least this wide.
+-- has_no_hover: there is no pointer that can be over an element without pressing it, as on touch screens.
+-- is_default_focus_style: created by create_default_focus_style().
+-- Conditions for the pointer or the focus aren't supported for page and top, because these always exist.
 --: ConditionalStyle = {
 --:   is_hovered = Optional(Boolean), is_pressed = Optional(Boolean), is_selected_or_checked = Optional(Boolean), is_focused = Optional(Boolean),
 --:   is_open = Optional(Boolean), is_disabled = Optional(Boolean), state_name = Optional(String), ancestor_style_name = Optional(String),
@@ -108,10 +111,11 @@ local M = {}
 --:   clip_shape = Optional(ClipShape),
 --: }
 
--- All rules of a look by name. Those named like a kind of ui.page_description (page, top, heading, text, link, button, field, check,
--- one_of, range, meter, picture, unfold, group, table, row, cell, plane, mark, dialog) hold for everything of that kind, and so do those for the
--- parts that some have: box, what is ticked of a check; summary, the line of an unfold that is always there;
--- menu, item and separator; draft, what somebody is drawing on a plane, which is M.DRAFT if the look says nothing of it. choices holds instead of one_of where that is `spread`.
+-- The rules by name. The names of these kinds of ui.page_description apply to all elements of the kind: page, top, heading, text, link,
+-- button, field, check, one_of, range, meter, picture, unfold, group, table, row, cell, plane, mark, dialog.
+-- So do those for parts of elements: box, the box of a checkbox; summary, the line of an unfold that is always visible; menu, item and
+-- separator; draft, the area that the user is drawing on a plane, DRAFT by default. `choices` is used instead of one_of if
+-- should_show_all_options is set.
 --: StyleSheet = Map(String, StyleRule)
 
 function M.create_color(name, argb)
@@ -125,7 +129,7 @@ local HEX_DIGITS = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b",
 local VALUE_BY_HEX_DIGIT = {} --: is(VALUE_BY_HEX_DIGIT, Map(String, Number))
 for i, digit in ipairs(HEX_DIGITS) do VALUE_BY_HEX_DIGIT[digit] = i - 1 end
 
--- As in CSS: "#20242b", or "#20242b80" for one that is seen through.
+-- Returns a color in the format of CSS: "#20242b", or "#20242b80" if it's translucent.
 function M.format_hex_color(argb)
 	--: is(argb, Number)
 	--: returns(String)
@@ -134,7 +138,7 @@ function M.format_hex_color(argb)
 	return alpha == 255 and text or text .. (HEX_DIGITS[math.floor(alpha / 16) + 1] or "") .. (HEX_DIGITS[alpha % 16 + 1] or "")
 end
 
--- The opaque color with these six digits.
+-- Returns the opaque color for six hexadecimal digits.
 function M.parse_hex_digits(digits)
 	--: is(digits, String)
 	--: returns(Number)
@@ -143,19 +147,20 @@ function M.parse_hex_digits(digits)
 	return argb
 end
 
--- What M.hex gives, also with spaces around it or without "#"; nil: it isn't one.
+-- Returns the color for a text in the format of format_hex_color(), also with spaces around it or without "#", or nil for any other text.
 function M.parse_hex_color(text)
 	--: is(text, String)
 	--: returns(Optional(Number))
 	local digits, alpha_digits = text:match("^%s*#?(%x%x%x%x%x%x)(%x%x)%s*$")
 	if not digits then digits = text:match("^%s*#?(%x%x%x%x%x%x)%s*$") end
 	if not digits then return nil end
-	-- of_hex puts 255 before the digits, so the last byte is the one that was given.
+	-- parse_hex_digits() puts 255 before the digits, so this only keeps the last byte.
 	local alpha = alpha_digits and M.parse_hex_digits(alpha_digits) % 256 or 255
 	return alpha * 2 ^ 24 + M.parse_hex_digits(digits) % 2 ^ 24
 end
 
--- The background of selected text of the color `ink`, and the color of a line around it, or nil for none. halo: the color around the letters: what is behind isn't known then, and the two can be recognized over anything (ui.highlight).
+-- Returns the background color of selected text, and the color of a line around it or nil. halo_color: the color of the halo of the text.
+-- If there is one, the background of the text isn't known, so the colors are chosen to be recognizable on any background (ui.highlight).
 function M.compute_selection_colors(text_color, halo_color)
 	--: is(text_color, Number); is(halo_color, Optional(Number))
 	--: returns(Number, Optional(Number))
@@ -164,18 +169,19 @@ function M.compute_selection_colors(text_color, halo_color)
 	return highlight_colors.background_color, highlight_colors.outline_color
 end
 
+-- INK: the text color of the element. NONE: no color.
 M.INK, M.NONE = M.create_color("currentcolor", 0xff000000), M.create_color("transparent", 0)
--- Dark in light, so that it can be seen on any picture.
+-- A dark line inside of a light one is visible on any picture.
 M.DRAFT = { name = "draft", outline_color = M.create_color("draft-line", 0xff000000), shadows = { { offset_x_rem = 0, offset_y_rem = 0, blur_radius_rem = 0, spread_rem = 0.125, color = M.create_color("draft-around", 0xffffffff) } } }
 --: is(M.DRAFT, StyleRule)
 
--- Puts what w says over what rule says.
+-- Adds properties to a rule, and replaces those that it already has.
 local function apply_declarations(rule, declarations)
 	--: is(rule, StyleRule)
 	--: is(declarations, ConditionalStyle)
 	--: returns()
 	rule.layout, rule.padding_inline_rem, rule.padding_block_rem = declarations.layout or rule.layout, declarations.padding_inline_rem or rule.padding_inline_rem, declarations.padding_block_rem or rule.padding_block_rem
-	-- One side was said for itself; both sides, said later, win over it.
+	-- Padding for both sides replaces the padding of a single side.
 	if declarations.padding_inline_rem then rule.padding_inline_start_rem, rule.padding_inline_end_rem = nil, nil end
 	if declarations.padding_block_rem then rule.padding_top_rem, rule.padding_bottom_rem = nil, nil end
 	rule.padding_inline_start_rem, rule.padding_inline_end_rem = declarations.padding_inline_start_rem or rule.padding_inline_start_rem, declarations.padding_inline_end_rem or rule.padding_inline_end_rem
@@ -201,6 +207,7 @@ local function get_declarations(rule)
 end
 M.get_declarations = get_declarations
 
+-- Returns a rule with the properties of both. Those of other_rule take precedence.
 function M.merge_rules(rule, other_rule)
 	--: is(rule, Optional(StyleRule))
 	--: is(other_rule, Optional(StyleRule))
@@ -219,6 +226,8 @@ function M.merge_rules(rule, other_rule)
 	return merged_rule
 end
 
+-- Returns a rule without conditions that includes the conditional styles that apply. is_condition_met(i): returns whether the conditions of
+-- the one at index i are met.
 function M.resolve_conditions(rule, is_condition_met)
 	--: is(rule, StyleRule)
 	--: is(is_condition_met, Function({ Number }, { Boolean }))
@@ -232,13 +241,13 @@ function M.resolve_conditions(rule, is_condition_met)
 	return resolved_rule
 end
 
--- Who has the keys ------------------------------------------------------------------------------------
+-- Focus indicator -----------------------------------------------------------------------------------------
 
--- Those that the keys can go to.
+-- The kinds that can have the focus.
 local FOCUSABLE_KINDS = { link = true, button = true, field = true, box = true, one_of = true, range = true, summary = true, item = true, row = true }
 --: is(FOCUSABLE_KINDS, Map(String, Boolean))
 
--- Whether it says anything that can be seen.
+-- Returns whether there is any visible property.
 local function has_visible_declaration(declarations)
 	--: is(declarations, ConditionalStyle)
 	--: returns(Boolean)
@@ -246,7 +255,7 @@ local function has_visible_declaration(declarations)
 		or declarations.blend_mode or declarations.clip_shape or declarations.padding_inline_rem or declarations.padding_block_rem or declarations.padding_inline_start_rem or declarations.padding_inline_end_rem or declarations.padding_top_rem or declarations.padding_bottom_rem or declarations.min_width_rem or declarations.min_height_rem) ~= nil
 end
 
--- Whether it says what is different when it is active, and nothing else has to be so.
+-- Returns whether a rule has a visible conditional style that only depends on the focus.
 local function has_focus_style(rule)
 	--: is(rule, Optional(StyleRule))
 	--: returns(Boolean)
@@ -258,10 +267,13 @@ local function has_focus_style(rule)
 	return false
 end
 
--- Who has the keys has to be seen (WCAG 2.2, 2.4.7), also when a look has forgotten it. Then it is a ring in the color of the
--- text, which can be seen on whatever the text can be read on. under, over: the rule of the kind and the one that lies over it.
--- at: before which condition of over this one belongs: those that say something for some cases only win over it.
+-- The focus must always be visible (WCAG 2.2, 2.4.7), even if the style sheet doesn't define an indicator. In this case, it's an outline in
+-- the text color, which is visible on every background on which the text is readable.
+-- condition_index: the position among the conditional styles of the element's rule. It's before the first one that depends on the focus, so
+-- that all of those take precedence.
 --: DefaultFocusStyle = { conditional_style = ConditionalStyle, condition_index = Number }
+-- Returns the focus indicator for a kind of element, or nil if a rule defines one or the kind can't have the focus. kind_rule: the rule of
+-- the kind. element_rule: the rule that the element names.
 function M.create_default_focus_style(kind, kind_rule, element_rule)
 	--: is(kind, String)
 	--: is(kind_rule, Optional(StyleRule))
@@ -276,13 +288,13 @@ function M.create_default_focus_style(kind, kind_rule, element_rule)
 	return { conditional_style = { is_focused = true, is_default_focus_style = true, outline_color = M.INK }, condition_index = condition_index or #conditional_styles + 1 }
 end
 
-M.TAKES = FOCUSABLE_KINDS
+M.FOCUSABLE_KINDS = FOCUSABLE_KINDS
 
--- What can't be said ------------------------------------------------------------------------------------
+-- Restrictions --------------------------------------------------------------------------------------------
 
 local ALWAYS_PRESENT_KINDS = { page = true, top = true }
 --: is(ALWAYS_PRESENT_KINDS, Map(String, Boolean))
--- In a page nothing can lie over what is in these.
+-- CSS can't draw anything above the content of these.
 local KINDS_WITHOUT_FOREGROUND = { page = true, top = true, field = true, box = true, one_of = true, range = true, meter = true, picture = true, summary = true, table = true, plane = true, mark = true, draft = true, separator = true }
 --: is(KINDS_WITHOUT_FOREGROUND, Map(String, Boolean))
 
@@ -293,7 +305,8 @@ local function is_frame(layer)
 end
 M.is_nine_patch_layer = is_frame
 
--- kind: as in a look, or "main" for the table that a page is about.
+-- Raises an error if a rule has properties that aren't supported for a kind of element, in a window or in a page. kind: as in a style
+-- sheet, or "main" for a table that is the main element of the page.
 function M.validate_rule(kind, rule)
 	--: is(kind, String)
 	--: is(rule, StyleRule)
@@ -347,6 +360,7 @@ function M.validate_rule(kind, rule)
 	if has_foreground and has_max_height then error(rule_name .. ": what scrolls or is cut off can't have anything in front of it", 0) end
 end
 
+-- Returns the rules as a style sheet. Sets their names, and raises an error if a condition isn't supported.
 function M.create_style_sheet(rules)
 	--: is(rules, StyleSheet)
 	--: returns(StyleSheet)

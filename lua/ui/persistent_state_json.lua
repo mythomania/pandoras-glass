@@ -213,7 +213,8 @@ function M.read(value)
 			return one
 		end),
 		plane_views = each(value, "planes", function(own)
-			local one = { fit_mode = text_or_nil(own.fits), scale = values.expect_number(own.scale) } --: is(one, planes.SavedPlaneView)
+			local fit_mode = text_or_nil(own.fits)
+			local one = { fit_mode = fit_mode and planes.find_fit_mode(fit_mode), scale = values.expect_number(own.scale) } --: is(one, planes.SavedPlaneView)
 			return one
 		end),
 	}

@@ -1,9 +1,5 @@
--- The style sheet of a look (ui.style_sheets), as somebody would write it by hand: what ui.window_styles does in a window, said in CSS.
--- Get it from ui.page.
---
---   styles.css(page, pictures, within) -> the style sheet of the look of that page, for what is in it. pictures(name): of the
---     pictures that the look names. within: a selector: only for the page that is in such an element, as one of several in a document (ui.markup's prefix)
---   styles.BASE: what is the same for all pages, to be loaded before that
+-- Creates the CSS for the style sheet of a page (ui.style_sheets), in a form that is similar to handwritten CSS. ui.window_styles
+-- implements the same properties for windows. ui.page uses this module.
 local object_fit_css = require("ui.object_fit_css")
 local layout_styles = require("ui.lays")
 local style_sheets = require("ui.style_sheets")
@@ -23,9 +19,10 @@ local format_rem, format_number, format_percentage = layout_interface.format_rem
 local DOWN_POLYGON, RIGHT_POLYGON, LEFT_POLYGON = control_symbols.format_css_polygon(control_symbols.get_symbol("down", false)), control_symbols.format_css_polygon(control_symbols.get_symbol("beside", false)), control_symbols.format_css_polygon(control_symbols.get_symbol("beside", true))
 local TICK_POLYGON, DASH_POLYGON = control_symbols.format_css_polygon(control_symbols.get_symbol("tick", false)), control_symbols.format_css_polygon(control_symbols.get_symbol("dash", false))
 
--- What browsers do by themselves and a window doesn't is taken away here, and nothing of a look is said. Sizes are those of
--- ui.window_renderer, except where a group is as wide as a field in it would like to be: there, the room around the text of the
--- field comes on top of the 12em, and Firefox takes the width of 20 letters, as it doesn't know `contain` for fields.
+-- The CSS that is the same for all pages. It only removes differences between browsers and windows, and contains no design. The sizes are
+-- those of ui.window_renderer.
+-- There is one exception: if a group is as wide as the preferred width of a field inside, the padding of the field is added to the 12em,
+-- and Firefox uses the width of 20 letters, because it doesn't support `contain` for fields.
 M.BASE_CSS = [[
 @layer base {
 	*, ::before, ::after { box-sizing: border-box; }
@@ -245,7 +242,7 @@ M.BASE_CSS = [[
 }
 ]]
 
--- What has the rule that is named like a kind, in the order in which they are written.
+-- The kinds that can have a rule with their name, in the order of the CSS.
 local ELEMENT_KINDS = { "page", "top", "heading", "text", "picture", "link", "button", "field", "check", "box", "one_of", "choices", "range", "meter", "unfold", "summary",
 	"group", "table", "row", "cell", "plane", "mark", "draft", "dialog", "menu", "item", "separator" }
 --: is(ELEMENT_KINDS, List(String))
@@ -253,7 +250,7 @@ local SELECTORS_BY_KIND = { page = "body", top = "header", heading = "h1", text 
 	box = "label > input", one_of = "select", choices = "fieldset", range = '[type="range"]', meter = '[role="meter"]', unfold = "details", summary = "summary", group = "div", plane = "figure", mark = "figure > span > span", draft = "figure > span > b", table = "table", row = "tr",
 	cell = "td", dialog = "dialog", menu = "menu", item = "menu button", separator = 'menu > [role="separator"]' }
 --: is(SELECTORS_BY_KIND, Map(String, String))
--- What stands for a kind in a page that has things of others that are written with the same element.
+-- The selectors of some kinds depend on whether the page contains other elements that use the same HTML element.
 --: PageFeatures = { has_menus = Boolean, has_checkboxes = Boolean, has_multiline_fields = Boolean, has_planes = Boolean, has_sliders = Boolean }
 local function create_selectors_by_kind(page_features)
 	--: is(page_features, PageFeatures)
@@ -268,38 +265,39 @@ local function create_selectors_by_kind(page_features)
 	return out
 end
 
--- What is in things of these kinds beside what the program puts there, for arrangements.
+-- The parts of elements of these kinds that a layout can place besides those from the page description.
 local BUTTON_PART_SELECTORS = { picture = "img", text = "span", mark = "&::after" }
 --: is(BUTTON_PART_SELECTORS, Map(String, String))
 local PART_SELECTORS_BY_KIND = { button = BUTTON_PART_SELECTORS, link = BUTTON_PART_SELECTORS, check = { box = "input", text = "span" }, unfold = { summary = "summary", inside = "&::details-content" },
 	choices = { check = "label" } }
 --: is(PART_SELECTORS_BY_KIND, Map(String, Map(String, String)))
 
--- Where the arrangement of these is said, if not in the rule itself: a dialog that isn't open would be seen otherwise.
+-- Where the layout of these kinds is defined, if not in the rule itself. For example, `display` in the rule of a dialog would make it
+-- visible while it's closed.
 local LAYOUT_SELECTORS_BY_KIND = { table = "tbody", dialog = "&:where([open])", menu = "&:where(:popover-open)", button = "&:where(:has(> img))", link = "&:where(:has(> img))" }
 --: is(LAYOUT_SELECTORS_BY_KIND, Map(String, String))
--- Those that have others in them, which their rule arranges.
+-- The kinds whose rule arranges the elements inside.
 local KINDS_WITH_LAYOUT = { top = true, group = true, table = true, row = true, menu = true, dialog = true, unfold = true, choices = true, check = true, button = true, link = true }
 --: is(KINDS_WITH_LAYOUT, Map(String, Boolean))
--- Those that scroll if they can't be as high as what is in them, and don't by themselves.
+-- The kinds that scroll if there isn't enough space for their content, except where the browser does that anyway.
 local SCROLLING_KINDS = { plane = true, top = true, group = true, dialog = true, menu = true, table = true }
 --: is(SCROLLING_KINDS, Map(String, Boolean))
--- Those that show at all times that the keys go there, as in ui.window_styles.
+-- The kinds that always show the focus, as in ui.window_styles.
 local ALWAYS_SHOWS_FOCUS = { field = true, item = true }
 --: is(ALWAYS_SHOWS_FOCUS, Map(String, Boolean))
--- Those that count as active if something in them is.
+-- The kinds that count as focused if an element inside has the focus.
 local CONTAINER_KINDS = { plane = true, group = true, table = true, cell = true, dialog = true, unfold = true, choices = true }
 --: is(CONTAINER_KINDS, Map(String, Boolean))
 
--- What each word of a look is about. Two that are about the same can't both hold.
+-- Returns what some properties affect. If two sets have something in common, they can't both apply.
 local function list_affected_properties(declarations)
 	--: is(declarations, style_sheets.ConditionalStyle)
 	--: returns(Map(String, Boolean))
-	return { lay = declarations.layout ~= nil, across = (declarations.padding_inline_rem or declarations.padding_inline_start_rem or declarations.padding_inline_end_rem) ~= nil, down = (declarations.padding_block_rem or declarations.padding_top_rem or declarations.padding_bottom_rem) ~= nil,
-		least_w = declarations.min_width_rem ~= nil, most_w = declarations.max_width_rem ~= nil, least_h = declarations.min_height_rem ~= nil, most_h = declarations.max_height_rem ~= nil, size = declarations.font_size_rem ~= nil,
-		weight = declarations.font_weight ~= nil, color = declarations.text_color ~= nil, halo = declarations.text_halo ~= nil, selected = (declarations.selected_text_background_color or declarations.selected_text_outline_color) ~= nil, align = declarations.text_align ~= nil, fill = declarations.background_color ~= nil, line = declarations.border_color ~= nil,
-		round = declarations.corner_radius_rem ~= nil, ring = declarations.outline_color ~= nil, behind = declarations.background_layers ~= nil, front = declarations.foreground_layers ~= nil, shadows = declarations.shadows ~= nil,
-		solid = declarations.opacity ~= nil, turned = declarations.rotation_degrees ~= nil, scaled = declarations.scale ~= nil, blend = declarations.blend_mode ~= nil, cut = declarations.clip_shape ~= nil }
+	return { layout = declarations.layout ~= nil, padding_inline = (declarations.padding_inline_rem or declarations.padding_inline_start_rem or declarations.padding_inline_end_rem) ~= nil, padding_block = (declarations.padding_block_rem or declarations.padding_top_rem or declarations.padding_bottom_rem) ~= nil,
+		min_width = declarations.min_width_rem ~= nil, max_width = declarations.max_width_rem ~= nil, min_height = declarations.min_height_rem ~= nil, max_height = declarations.max_height_rem ~= nil, font_size = declarations.font_size_rem ~= nil,
+		font_weight = declarations.font_weight ~= nil, text_color = declarations.text_color ~= nil, text_halo = declarations.text_halo ~= nil, selected_text = (declarations.selected_text_background_color or declarations.selected_text_outline_color) ~= nil, text_align = declarations.text_align ~= nil, background_color = declarations.background_color ~= nil, border_color = declarations.border_color ~= nil,
+		corner_radius = declarations.corner_radius_rem ~= nil, outline_color = declarations.outline_color ~= nil, background_layers = declarations.background_layers ~= nil, foreground_layers = declarations.foreground_layers ~= nil, shadows = declarations.shadows ~= nil,
+		opacity = declarations.opacity ~= nil, rotation = declarations.rotation_degrees ~= nil, scale = declarations.scale ~= nil, blend_mode = declarations.blend_mode ~= nil, clip_shape = declarations.clip_shape ~= nil }
 end
 
 local function do_declarations_conflict(declarations, other_declarations)
@@ -313,8 +311,8 @@ local function do_declarations_conflict(declarations, other_declarations)
 	return false
 end
 
--- A condition on the way to CSS. weak: written so that it counts no more than the rule itself, as a later one has to win.
--- selectors: how many it has that count.
+-- A condition that is being converted to CSS. has_zero_specificity: write it so that it only has the specificity of the rule itself, so
+-- that a later one can take precedence. selector_count: how many of its selectors have specificity.
 --: SelectorCondition = { conditional_style = style_sheets.ConditionalStyle, has_zero_specificity = Boolean, selector_count = Number }
 
 local function create_condition(conditional_style)
@@ -328,8 +326,8 @@ local function create_condition(conditional_style)
 	return { conditional_style = conditional_style, has_zero_specificity = false, selector_count = count }
 end
 
--- In CSS the one with more selectors wins, in a look the later one. So where a later one would lose, the earlier one is made
--- weak; which can be the reason for another.
+-- In CSS, the condition with more selectors takes precedence, but in a style sheet, the later one does. If a later condition would lose,
+-- the earlier one gets no specificity. This can make the same necessary for another one, so repeat it.
 local function weaken_conflicting_conditions(conditions)
 	--: is(conditions, List(SelectorCondition))
 	--: returns()
@@ -347,17 +345,17 @@ local function weaken_conflicting_conditions(conditions)
 	end
 end
 
--- How kinds say that something is so, where that isn't as it is for the others.
+-- Selectors for selected or checked elements of kinds that don't use the common one.
 local SELECTED_SELECTORS_BY_KIND = { mark = ".is-chosen", item = '[aria-checked="true"]', check = ":has(:checked)", box = ":checked" }
 --: is(SELECTED_SELECTORS_BY_KIND, Map(String, String))
 local DISABLED_SELECTORS_BY_KIND = { item = '[aria-disabled="true"]', check = ":has(:disabled)" }
 --: is(DISABLED_SELECTORS_BY_KIND, Map(String, String))
--- What a button or an item opens stands right behind it.
+-- What a button or an item opens comes directly after it.
 local OPEN_SELECTORS_BY_KIND = { button = ":has(+ :popover-open)", item = ":has(+ :popover-open)", one_of = ":open", unfold = "[open]", summary = ":is([open] > *)" }
 --: is(OPEN_SELECTORS_BY_KIND, Map(String, String))
--- What opens nothing is never open.
+-- For kinds that can't open anything.
 local NEVER_MATCHING_SELECTOR = ":not(*)"
--- One of several, seen beside the others.
+-- Selectors for an option of a one_of with should_show_all_options.
 local RADIO_SELECTORS_BY_KIND = { check = ':has([type="radio"])', box = '[type="radio"]' }
 --: is(RADIO_SELECTORS_BY_KIND, Map(String, String))
 
@@ -386,10 +384,12 @@ end
 
 
 
--- areas: rules that are also the name of a place, or lie over one (`over` of ui.layouts.grid_areas), each with that place. nested: rules under which some arrangement has places and another hasn't,
--- so that a name of a place counts only in some of them. kinds: of what has a rule. lays: all that can arrange what is in things of a rule.
--- elements: what stands for a kind. layered: something has more than a color behind it; framed: and something a frame.
--- page_layers: how many layers lie behind the page, at most. under: they can be seen behind those of the top.
+-- area_by_style_name: the grid area of rules whose name is an area, or that overlay one (`over` in ui.layouts.grid_areas).
+-- has_nested_areas_by_name: the rules in which only some of the layouts have areas, so that the name of an area only applies to these.
+-- layout_styles_by_name: all layouts that elements with a rule can have. selectors_by_kind: from create_selectors_by_kind().
+-- has_background_layers: an element has more than a color as its background. has_nine_patch_layers: one of these is a nine-patch picture.
+-- max_page_layer_count: the largest number of background layers of the page. can_page_show_through_header: they can be visible behind those
+-- of the header.
 --: CssWriterState = {
 --:   style_sheet = style_sheets.StyleSheet, color_declarations = List(String), color_values_by_name = Map(String, Number), area_by_style_name = Map(String, String), is_centered_by_name = Map(String, Boolean),
 --:   has_nested_areas_by_name = Map(String, Boolean), layout_styles_by_name = Map(String, List(layout_styles.LayoutStyle)), kind_by_style_name = Map(String, String),
@@ -403,7 +403,7 @@ local function get_selector(state, name)
 	return state.selectors_by_kind[name] or "." .. name
 end
 
--- The things in one of this kind that have this name in an arrangement of it.
+-- Returns the selector for the elements with a name in a layout of a kind.
 local function get_part_selector(state, kind, name)
 	--: is(state, CssWriterState)
 	--: is(kind, String)
@@ -435,7 +435,7 @@ local function format_pair_declaration(property, first_value, second_value)
 	return property .. ": " .. (first_value == second_value and first_value or first_value .. " " .. second_value)
 end
 
--- The names in the picture of an arrangement, each once.
+-- Returns the names of the areas of a layout, each once.
 local function list_area_names(layout_style)
 	--: is(layout_style, Optional(layout_styles.LayoutStyle))
 	--: returns(List(String))
@@ -445,14 +445,14 @@ local function list_area_names(layout_style)
 	if not layout_style or layout_style.discriminator ~= "places" then return names end
 	for _, line in ipairs(layout_style.area_names_by_row) do
 		for _, name in ipairs(line) do
-			-- A point is a place that stays empty.
+			-- A point stands for an empty area.
 			if name ~= "." and not seen[name] then names[#names + 1], seen[name] = name, true end
 		end
 	end
 	return names
 end
 
--- What lies over a place, with the name of that place.
+-- Returns the names of the elements that overlay an area, with the name of the area.
 local function get_overlay_areas(layout_style)
 	--: is(layout_style, Optional(layout_styles.LayoutStyle))
 	--: returns(Map(String, String))
@@ -469,7 +469,7 @@ local function is_content_sized_column(column_size)
 	--: returns(Boolean)
 	if column_size and column_size.discriminator == "fit" then return true else return false end
 end
--- Those in a column that is as wide as what is in it, between two that share the rest.
+-- Returns the areas in a column that is as wide as its content, between two columns that share the remaining space.
 local function list_centered_area_names(layout_style)
 	--: is(layout_style, layout_styles.LayoutStyle)
 	--: returns(List(String))
@@ -484,8 +484,8 @@ local function list_centered_area_names(layout_style)
 	return out
 end
 
--- Those that cover several columns of which one is a share. Browsers don't agree on whether the room around what is in them
--- counts for the columns, unless their least width is said.
+-- Returns the areas that span several columns, at least one of which shares the remaining space. Browsers disagree on whether the padding
+-- of their content counts for the width of the columns, unless their minimum width is set.
 local function list_spanning_area_names(layout_style)
 	--: is(layout_style, Optional(layout_styles.LayoutStyle))
 	--: returns(List(String))
@@ -509,15 +509,15 @@ local function list_spanning_area_names(layout_style)
 	return out
 end
 
--- What another arrangement of the same things may have said and this one doesn't, which would stay as it is.
+-- Another layout of the same elements can set these properties. If this one doesn't set them, it has to reset them.
 local DEFAULT_LAYOUT_VALUES = { gap = "0", ["align-items"] = "normal", ["grid-template"] = "none", ["grid-template-columns"] = "none" }
 --: is(DEFAULT_LAYOUT_VALUES, Map(String, String))
--- Those that BASE arranges in a line, with a gap.
+-- The kinds that BASE_CSS arranges in a line with a gap.
 local KINDS_WITH_FLEX_LAYOUT = { button = true, link = true, check = true }
 --: is(KINDS_WITH_FLEX_LAYOUT, Map(String, Boolean))
 
--- lay in CSS, after all the others that a rule can have. base: what holds without a condition, which isn't said again if
--- no other condition can have changed it.
+-- Returns the CSS for a layout. base_layout_style: the layout without conditions. What is the same there is left out if no other condition
+-- can have changed it.
 local function create_layout_declarations(state, layout_style, style_name, base_layout_style)
 	--: is(state, CssWriterState)
 	--: is(layout_style, layout_styles.LayoutStyle)
@@ -529,7 +529,7 @@ local function create_layout_declarations(state, layout_style, style_name, base_
 	--: is(said_before, Map(String, Boolean))
 	--: is(out, List(String))
 	for _, line in ipairs(own) do has[line:match("^[^:]*") or ""] = true end
-	-- The short form says the columns, too.
+	-- The shorthand property includes the columns.
 	if has["grid-template"] then has["grid-template-columns"] = true end
 	for _, other in ipairs(all) do
 		for _, line in ipairs(layout_styles.get_layout(other).create_css_declarations()) do
@@ -580,7 +580,7 @@ local function format_gradient_stops(state, gradient_stops)
 	return table.concat(parts, ", ")
 end
 
--- A layer, as image, position, size and repeat.
+-- Returns a background layer as image, position, size and repeat.
 local function format_background_layer(state, layer)
 	--: is(state, CssWriterState)
 	--: is(layer, style_sheets.BackgroundLayer)
@@ -596,7 +596,7 @@ local function format_background_layer(state, layer)
 	else return object_fit_css.get_background_values(state.get_picture_resource, layer) end
 end
 
--- How many layers a rule has behind it, at most.
+-- Returns the largest number of background layers that a rule can have.
 local function count_max_background_layers(rule)
 	--: is(rule, Optional(style_sheets.StyleRule))
 	--: returns(Number)
@@ -614,10 +614,10 @@ local function repeat_text(text, count)
 	return out
 end
 
--- The image of no layer, its position, size and repeat.
+-- The image, position, size and repeat of an empty layer.
 local EMPTY_BACKGROUND_VALUES = { "none", "0 0", "auto", "repeat" }
 
--- What lies behind or in front. Whatever is said first is on top in CSS, and last here.
+-- Adds the layers of the background or the foreground. In CSS, the first one is on top. In a style sheet, it's the last one.
 local function add_layer_declarations(state, layers, kind, declarations)
 	--: is(state, CssWriterState)
 	--: is(layers, List(style_sheets.BackgroundLayer))
@@ -646,7 +646,7 @@ local function add_layer_declarations(state, layers, kind, declarations)
 	for i, all in ipairs({ images, places, sizes, repeats }) do
 		local name, said = names[i] or "", table.concat(all, ", ")
 		if state.can_page_show_through_header and kind == "page" then
-			-- What the top has behind it takes the place of what it inherits, so it has to say this again.
+			-- The background of the header replaces the inherited one, so it has to include that.
 			declarations[#declarations + 1] = ("--page-%s: %s"):format(name, said)
 			said = ("var(--page-%s)"):format(name)
 		elseif state.can_page_show_through_header and kind == "top" then said = said .. (", var(--page-%s, %s)"):format(name, EMPTY_BACKGROUND_VALUES[i] or "") end
@@ -654,9 +654,9 @@ local function add_layer_declarations(state, layers, kind, declarations)
 	end
 	if kind == "one_of" then declarations[#declarations + 1] = "background-origin: padding-box, padding-box" .. repeat_text(", border-box", #images - 1)
 	elseif kind ~= "front" then declarations[#declarations + 1] = "background-origin: border-box" end
-	-- The picture behind the page stands still when it scrolls, as in a window.
+	-- The background picture of the page doesn't scroll with the page, as in a window.
 	if kind == "page" then declarations[#declarations + 1] = "background-attachment: fixed"
-	-- The top inherits that. More of them than there are images count for nothing.
+	-- The header inherits these. CSS ignores values for which there is no image.
 	elseif kind == "top" and state.max_page_layer_count > 0 then
 		declarations[#declarations + 1] = "background-attachment: scroll" .. (state.can_page_show_through_header and repeat_text(", scroll", #images - 1) .. repeat_text(", fixed", state.max_page_layer_count) or "")
 	end
@@ -688,15 +688,15 @@ local function format_clip_path(clip_shape)
 	return "polygon(" .. table.concat(parts, ", ") .. ")"
 end
 
--- The room at the sides. The arrow of what opens a list stands in it.
+-- Adds the padding at the sides. The arrow of a select button is inside of the padding.
 local function add_padding_declarations(style_declarations, kind, declarations)
 	--: is(style_declarations, style_sheets.ConditionalStyle)
 	--: is(kind, String)
 	--: is(declarations, List(String))
 	--: returns()
-	-- What is in a box that can be ticked fills it.
+	-- The symbol of a checkbox fills its box.
 	if kind == "box" then return end
-	-- The width that the page's text gives would count with the room around the picture, and stay when it gets higher.
+	-- A width that depends on the text of the page would include the padding of the picture, and wouldn't change with its height.
 	if kind == "picture" and (style_declarations.padding_inline_rem or style_declarations.padding_inline_start_rem or style_declarations.padding_inline_end_rem or style_declarations.border_color or style_declarations.min_height_rem or style_declarations.max_height_rem) then declarations[#declarations + 1] = "width: auto" end
 	local across, down = style_declarations.padding_inline_rem, style_declarations.padding_block_rem
 	if kind == "one_of" then
@@ -715,7 +715,8 @@ local function add_padding_declarations(style_declarations, kind, declarations)
 	if style_declarations.padding_bottom_rem then declarations[#declarations + 1] = "padding-block-end: " .. format_rem(style_declarations.padding_bottom_rem) end
 end
 
--- Declarations, and blocks for what is inside. first: whether it is the rule itself, not a condition; name: of the rule.
+-- Returns the declarations of a rule or a condition, and the nested blocks for the elements inside. is_unconditional: these are the
+-- properties of the rule itself.
 local function create_declarations(state, style_declarations, style_name, kind, is_unconditional)
 	--: is(state, CssWriterState)
 	--: is(style_declarations, style_sheets.ConditionalStyle)
@@ -772,12 +773,12 @@ local function create_declarations(state, style_declarations, style_name, kind, 
 				if said == is_wide and not selector:find("^&") then all[#all + 1] = selector end
 			end
 			table.sort(all)
-			-- Fields say it themselves.
+			-- Fields define this themselves.
 			if #all > 0 then
 				inner[#inner + 1] = (":where(& > :is(%s):not(input, textarea, select)) {\n\tmin-width: %s;\n}"):format(table.concat(all, ", "), is_wide and "0" or "auto")
 			end
 		end
-		-- What a look arranges gives way like any picture.
+		-- A layout with areas shrinks like any picture.
 		local plain = state.style_sheet[style_name]
 		if (is_unconditional or not plain or not plain.layout) and (kind == "button" or kind == "link") then inner[#inner + 1] = ":where(& > img) {\n\tmax-width: 100%;\n}" end
 		local place = LAYOUT_SELECTORS_BY_KIND[kind]
@@ -786,27 +787,28 @@ local function create_declarations(state, style_declarations, style_name, kind, 
 			for _, one in ipairs(inner) do blocks[#blocks + 1] = one end
 		end
 	end
-	-- A small one would be larger than its place on the plane with room around nothing.
+	-- A mark can be smaller than its padding, and would then be larger than its area on the plane.
 	if is_unconditional and kind == "mark" and (style_declarations.padding_inline_rem or style_declarations.padding_block_rem or style_declarations.padding_inline_start_rem or style_declarations.padding_inline_end_rem or style_declarations.padding_top_rem or style_declarations.padding_bottom_rem) then blocks[#blocks + 1] = "&:empty {\n\tpadding: 0;\n}" end
 	local area = state.area_by_style_name[style_name]
 	if is_unconditional and area then out[#out + 1] = "grid-area: " .. area end
 	add_padding_declarations(style_declarations, kind, out)
 	if style_declarations.min_width_rem then
 		local least = format_rem(style_declarations.min_width_rem)
-		-- What is above all else is never wider than the window.
+		-- Popups are never wider than the window.
 		out[#out + 1] = "min-width: " .. (kind == "dialog" and "min(100%, " .. least .. ")" or kind == "menu" and "min(100vw, " .. least .. ")" or least)
 	end
 	if style_declarations.max_width_rem then
 		local most = format_rem(style_declarations.max_width_rem)
 		out[#out + 1] = "max-width: " .. (kind == "picture" and "min(100%, " .. most .. ")" or most)
-		-- A limit with a percentage doesn't count for the width of the column (CSS Sizing 3, section 5.2.2), so that can be wider than the picture.
+		-- A maximum width as a percentage doesn't affect the width of the column (CSS Sizing 3, section 5.2.2), so the column can be wider
+		-- than the picture.
 		if is_unconditional and kind == "picture" and state.is_centered_by_name[style_name] then out[#out + 1] = "justify-self: center" end
 		if kind == "menu" then out[#out + 1] = "--most: " .. most end
 	end
 	if style_declarations.min_height_rem then out[#out + 1] = "min-height: " .. format_rem(style_declarations.min_height_rem) end
 	if style_declarations.max_height_rem then
 		local high = "max-height: " .. format_rem(style_declarations.max_height_rem)
-		-- What the page is about is as long as it is.
+		-- A table that is the main element of the page has no maximum height.
 		if kind == "table" then blocks[#blocks + 1] = "&:where(:not(:is(main, section) > *)) {\n\t" .. high .. ";\n}"
 		else
 			out[#out + 1] = high
@@ -820,20 +822,20 @@ local function create_declarations(state, style_declarations, style_name, kind, 
 	local halo = style_declarations.text_halo
 	if halo then
 		local one = ("0 0 %sem %s"):format(format_number(halo.width_em * 1.5), format_color(state, halo.color))
-		-- One of them is too faint.
+		-- A single shadow is too faint.
 		out[#out + 1] = "text-shadow: " .. (halo.width_em > 0 and repeat_text(one .. ", ", 3) .. one or "none")
 	end
 	if style_declarations.selected_text_background_color then out[#out + 1] = "--chosen-text: " .. format_color(state, style_declarations.selected_text_background_color) end
 	if style_declarations.selected_text_outline_color then out[#out + 1] = "--chosen-text-line: " .. format_color(state, style_declarations.selected_text_outline_color) end
 	if style_declarations.text_align then
-		-- CSS's own start and end go by the language of each text. The direction counts no more than the rule itself, as
-		-- another rule may say something else later.
+		-- In CSS, `start` and `end` depend on the language of each text. The direction has the same specificity as the rule itself, because
+		-- another rule can change it later.
 		out[#out + 1] = "text-align: " .. (style_declarations.text_align == "center" and "center" or style_declarations.text_align == "end" and "right" or "left")
 		if style_declarations.text_align ~= "center" then blocks[#blocks + 1] = "&:where(:dir(rtl)) {\n\ttext-align: " .. (style_declarations.text_align == "end" and "left" or "right") .. ";\n}" end
 	end
 	if style_declarations.background_color then out[#out + 1] = ((state.has_background_layers or kind == "one_of") and "background-color: " or "background: ") .. format_color(state, style_declarations.background_color) end
 	if style_declarations.background_layers or is_unconditional and state.can_page_show_through_header and kind == "top" then add_layer_declarations(state, style_declarations.background_layers or {}, kind, out)
-	-- What it inherits from the page would lie over its own color.
+	-- The background layers inherited from the page would cover the color of the header.
 	elseif kind == "top" and style_declarations.background_color and state.max_page_layer_count > 0 and not state.can_page_show_through_header and (is_unconditional or count_max_background_layers(state.style_sheet.top) == 0) then out[#out + 1] = "background-image: none" end
 	if kind == "top" and style_declarations.background_color and state.can_page_show_through_header then out[#out + 1] = "--page-image: none" end
 	if style_declarations.border_color then out[#out + 1] = "border: 1px solid " .. format_color(state, style_declarations.border_color) end
@@ -885,7 +887,7 @@ local function format_style_rule(writer_state, style_name, kind, conditions)
 			if media ~= "" then text = format_css_rule("@media " .. media, {}, { text }) end
 		elseif media ~= "" then text = format_css_rule("@media " .. media, own, more)
 		else
-			-- It always holds.
+			-- This condition is always met.
 			text = format_css_rule("&", own, more)
 		end
 		if #own + #more > 0 then blocks[#blocks + 1] = text end
@@ -894,10 +896,10 @@ local function format_style_rule(writer_state, style_name, kind, conditions)
 	return format_css_rule(get_selector(writer_state, style_name), declarations, blocks)
 end
 
--- Of how many rows of a table what is in them is looked at, for rules that nothing else has: any row can hold other things.
+-- Rows of a table can contain any elements. Only this many are searched for rules that nothing else uses.
 local MAX_EXAMINED_TABLE_ROWS = 100
 
--- Which rules lie over which kinds, in the order of the description, and what else has to be told apart.
+-- The name of a rule and the kinds of the elements that use it, in the order of the description.
 --: StyleUse = { name = String, element_kinds = List(String) }
 local function collect_style_uses(page)
 	--: is(page, page_description.Page)
@@ -981,8 +983,8 @@ local function has_outline_color(rule)
 	return false
 end
 
--- The same look, where what a browser does to show the focus (BASE) is said again if something else in it would hide it, and
--- taken away where the look has another way.
+-- Returns a copy of the style sheet for the focus indicators of browsers (BASE_CSS). Repeats the indicator if another outline would hide
+-- it, and removes it where the style sheet defines another one.
 local function add_focus_styles(style_sheet, style_uses)
 	--: is(style_sheet, style_sheets.StyleSheet)
 	--: is(style_uses, List(StyleUse))
@@ -990,7 +992,7 @@ local function add_focus_styles(style_sheet, style_uses)
 	local out = {}
 	--: is(out, style_sheets.StyleSheet)
 	for name, rule in pairs(style_sheet) do out[name] = rule end
-	-- ring: what is there instead of what a browser does, if the rule has none
+	-- ring: the outline that replaces that of the browser, if the rule has none.
 	local function other(name, rule, usual, ring)
 		--: is(name, String)
 		--: is(rule, style_sheets.StyleRule)
@@ -1008,7 +1010,7 @@ local function add_focus_styles(style_sheet, style_uses)
 		elseif not new.outline_color then new.outline_color = ring or style_sheets.NONE end
 		out[name] = new
 	end
-	for kind in pairs(style_sheets.TAKES) do
+	for kind in pairs(style_sheets.FOCUSABLE_KINDS) do
 		local rule = style_sheet[kind]
 		if rule then
 			local usual = style_sheets.create_default_focus_style(kind, rule, nil)
@@ -1018,11 +1020,11 @@ local function add_focus_styles(style_sheet, style_uses)
 	end
 	for _, use in ipairs(style_uses) do
 		local rule, kind = style_sheet[use.name], use.element_kinds[1] or ""
-		if rule and style_sheets.TAKES[kind] then
+		if rule and style_sheets.FOCUSABLE_KINDS[kind] then
 			local usual = style_sheets.create_default_focus_style(kind, style_sheet[kind], rule)
 			if usual and has_outline_color(rule) then other(use.name, rule, usual, nil)
 			elseif not usual and style_sheets.create_default_focus_style(kind, style_sheet[kind], nil) then
-				-- What the kind says of the focus was for those that have no way of their own.
+				-- The focus style of the kind is only for elements whose rule doesn't define one.
 				local under = style_sheet[kind]
 				other(use.name, rule, nil, under and under.outline_color)
 			end
@@ -1038,7 +1040,7 @@ local function has_nine_patch_layer(layers)
 	return last ~= nil and style_sheets.is_nine_patch_layer(last)
 end
 
--- Whether the page can be seen beside the top, or at its corners.
+-- Returns whether the page can be visible beside the header, or at its corners.
 local function can_page_show_beside_header(header_style_rule)
 	--: is(header_style_rule, Optional(style_sheets.StyleRule))
 	--: returns(Boolean)
@@ -1050,8 +1052,8 @@ local function can_page_show_beside_header(header_style_rule)
 	return false
 end
 
--- What the page is about is scrolled behind the top, also where that doesn't reach.
--- After the selector of the page.
+-- The content of the page scrolls behind the header, even where the header is narrower than the page.
+-- Comes after the selector of the page.
 local HEADER_COVER_CSS = [=[
  {
 	display: grid;
@@ -1074,6 +1076,9 @@ header {
 local function find_no_picture() return nil end
 --: is(find_no_picture, Pictures)
 
+-- Returns the CSS for the elements of a page.
+-- get_picture_resource: returns the resource for a picture that the style sheet names.
+-- container_selector: limits the CSS to a page inside of this element, if the document contains several pages.
 function M.create_css(page, get_picture_resource, container_selector)
 	--: is(page, page_description.Page)
 	--: is(get_picture_resource, Optional(Pictures))
@@ -1130,7 +1135,7 @@ function M.create_css(page, get_picture_resource, container_selector)
 		end
 		conditions[name], on.layout_styles_by_name[name] = all, ways
 	end
-	-- What lies over the rule of a kind can have its arrangements, too.
+	-- Rules that elements use in addition to that of their kind can have layouts too.
 	for _, use in ipairs(uses) do
 		on.kind_by_style_name[use.name] = use.element_kinds[1]
 		local own = on.layout_styles_by_name[use.name] or {}
@@ -1140,14 +1145,14 @@ function M.create_css(page, get_picture_resource, container_selector)
 	end
 	for name, ways in pairs(on.layout_styles_by_name) do
 		local rule = look[name]
-		-- Without one of its own, what is in it stands one below the other.
+		-- Without a layout, the elements are placed below each other.
 		local pictures, others = 0, not (rule and rule.layout)
 		for _, lay in ipairs(ways) do
 			local places = list_area_names(lay)
 			if #places == 0 then others = true end
 			for _, one in ipairs(places) do
 				pictures = pictures + 1
-				-- The rule of a kind holds in every arrangement.
+				-- The rule of a kind applies in every layout.
 				if SELECTORS_BY_KIND[one] or PART_SELECTORS_BY_KIND[on.kind_by_style_name[name] or name] then others = true end
 			end
 		end
@@ -1161,7 +1166,8 @@ function M.create_css(page, get_picture_resource, container_selector)
 		end
 	end
 	for _, all in pairs(conditions) do weaken_conflicting_conditions(all) end
-	-- A named rule lies over that of a kind, so its conditions win over those, however many selectors they have.
+	-- A rule that an element names takes precedence over that of its kind, so its conditions do too, regardless of their number of
+	-- selectors.
 	local changed = true
 	while changed do
 		changed = false
@@ -1178,8 +1184,8 @@ function M.create_css(page, get_picture_resource, container_selector)
 			end
 		end
 	end
-	-- But the conditions of the kind win over what it says without one. Those that count too little for that are said again
-	-- in it, and so are later ones that have to win over these.
+	-- The conditions of the kind take precedence over the unconditional properties of the rule that the element names. Those with a
+	-- specificity that is too low for that are repeated in that rule, together with later ones that have to take precedence over them.
 	for _, use in ipairs(uses) do
 		local rule = look[use.name] or {}
 		--: is(rule, style_sheets.StyleRule)
@@ -1189,7 +1195,8 @@ function M.create_css(page, get_picture_resource, container_selector)
 		for _, w in ipairs(rule.conditional_styles or {}) do has_usual = has_usual or w.is_default_focus_style == true end
 		for _, kind in ipairs(use.element_kinds) do
 			for _, c in ipairs(conditions[kind] or {}) do
-				-- How the focus is shown if nobody says it only wins over what the kind says, if the rule has a way of its own.
+				-- The default focus indicator only takes precedence over the properties of the kind if the rule doesn't define an
+				-- indicator.
 				local again = not c.conditional_style.is_default_focus_style and (c.has_zero_specificity or c.selector_count == 0) and do_declarations_conflict(c.conditional_style, base)
 				if not c.conditional_style.is_default_focus_style or not has_usual and style_sheets.create_default_focus_style(kind, page.style_sheet[kind], page.style_sheet[use.name]) then
 					for _, before in ipairs(taken) do again = again or do_declarations_conflict(c.conditional_style, before.conditional_style) end
@@ -1213,7 +1220,7 @@ function M.create_css(page, get_picture_resource, container_selector)
 	for _, use in ipairs(uses) do rules[#rules + 1] = format_style_rule(on, use.name, use.element_kinds[1] or "", conditions[use.name] or {}) end
 	if can_page_show_beside_header(look.top) then rules[#rules + 1] = (container_selector and "&" or "body") .. (page.sidebar and (HEADER_COVER_CSS:gsub("\tgrid%-template: auto 1fr / 100%%;\n", "")) or HEADER_COVER_CSS) end
 	if #on.color_declarations > 0 then table.insert(rules, 1, format_css_rule(container_selector and "&" or ":root", on.color_declarations, {})) end
-	-- `:where` doesn't count, so what wins in BASE and in the look stays the same.
+	-- `:where` has no specificity, so the order of precedence within BASE_CSS and the style sheet stays the same.
 	if container_selector then return format_css_rule(":where(" .. container_selector .. ")", {}, rules) .. "\n" end
 	return table.concat(rules, "\n\n") .. "\n"
 end

@@ -1,30 +1,5 @@
--- A row of controls for something that goes on in a window, such as a film that plays: buttons, sliders and texts. It doesn't know what they do. A Way offers it as View.toolbars, and the presentation decides where it is.
---
---   toolbar.shown(toolbar, options) -> an element, `wide` logical pixels wide. Options: person, colors (ui.marking_menu's), wide, run(id): runs that action,
---     over(tip): the pointer is over a slider that says something about the place, or no longer over it (nil)
---     hint(label): the pointer is over a button, which only shows a sign, or no longer over one (nil)
---     wheel(id): the wheel was turned over that slider
---   Toolbar: id, label: as of an action. is_idle_hidden(): whether the controls go away when the pointer rests on the content, as while a film plays
---     parts(): what is in it now, from left to right
---   Part: least: how wide the toolbar has to be for it to be shown, in logical pixels; nil: it always is
---     button: id: of the action. sign: one of ui.icons'. label: the action's, with its key
---     slider: from 0 to 1. wide: in logical pixels; nil: the remaining space. value(), text(): the current value, and as text. set(value, is_dragged): called while it's dragged, and at the end with false
---       tip(value): what is at that place; nil: nothing is shown while pointing at it
---       live(): the value at this moment, for what moves by itself, such as the position of something that plays. Only the slider's drawing calls it, as a part of its
---         own that is made anew alone: live notes what it reads (object_store.change_tracking) and sees to it that this is written when the next frame should show another value.
---         The same function for as long as it's the same slider. A page doesn't call it
---       peaks(): a Wave, or nil: the waveform of what the slider goes through, drawn in the groove's place where the slider is at least 100 pixels long
---   Wave: pairs: `count` times two bytes, the least and the largest sample of each stretch as int8 (video.video's Peaks). share: how much of the slider's range they cover:
---     below 1 while only the beginning is known. The same table as long as nothing is different. columns: in a page, which can't read bytes, instead of pairs: the
---     least and then the largest sample of each of some stretches of equal length, from -127 to 127; a window doesn't look at them
---     text: widest: one that is as wide as it can get, so that nothing moves when it changes
---     levels: something that moves with the sound, `wide` logical pixels wide. kind: "spectrum" or "smooth" (the same as one curve): values() are bars from 0 to 1, from left to right, followed by as many marks of
---       their peaks; "oscilloscope": values() are samples from -1 to 1. A click runs the action `action`, or else `id`. values is the same function for as long as it's the same display, and
---       notes what it reads (object_store.change_tracking) itself: only the display is made anew when that is written, so parts() shouldn't read it
---   Tip: text, picture: optional
---   toolbar.groove, toolbar.value_at(p): how a slider is drawn, and the value under the pointer, for other sliders. toolbar.wave_groove(wave): like groove, with that waveform.
---   toolbar.draw_levels(list, x, y, w, h, kind, color, peak_color, values, from): draws what a `levels` part shows
---   toolbar.live_groove(live, wave, colors) -> an element: the drawing of a slider whose value is live(), as a part of its own. colors: of the value, of the rest, of the outline or 0
+-- A toolbar for the content of a window, such as the controls of a video player: buttons, sliders, texts and level meters. It doesn't know
+-- what they do.
 local layout_functions = require("ui.layout_functions")
 local behaviors = require("ui.behaviors")
 local control_height = require("ui.control_height")
@@ -42,20 +17,40 @@ local M = {}
 local floor, max, min = math.floor, math.max, math.min
 
 --: SliderTip = { text = String, image = Optional(pixel_images.PixelImage) }
+-- The waveform of a recording, displayed as the track of a slider. As long as it doesn't change, it must be the same table.
+-- sample_pairs: pair_count times two bytes: the smallest and the largest sample of each section, as signed 8-bit integers (Peaks in
+-- video.video).
+-- known_fraction: the part of the slider's range that they cover. It's less than 1 while only the start has been read.
+-- samples: only for pages, which can't read bytes: the smallest and the largest sample of sections with the same length, from -127 to 127.
+-- Windows ignore it.
 --: Waveform = {
 --:   sample_pairs = String,
 --:   pair_count = Number,
 --:   known_fraction = Number,
 --:   samples = Optional(List(Number)),
 --: }
+-- id: that of the action. icon_name: from ui.icons. label: that of the action with its shortcut.
+-- min_toolbar_width_px: the item is only visible if the toolbar is at least this wide. nil: it's always visible.
 --: ToolbarButton = { discriminator = "button", id = String, icon_name = String, label = String, min_toolbar_width_px = Optional(Number) }
+-- A slider from 0 to 1.
+-- width_px: nil for the remaining space.
+-- set_value(value, is_dragging): called during a drag with true, and at its end with false.
+-- get_tip(value): returns what the tooltip shows for the value under the pointer. nil: no tooltip.
+-- get_waveform: the waveform is only visible if the track is at least 100 logical pixels long.
+-- get_live_value: returns the current value if it changes by itself, such as the playback position. Only this slider is drawn again when
+-- what the function has read (object_store.change_tracking) changes, so the function must cause such a change before the next frame that
+-- should show another value. It must be the same function as long as it's the same slider. Pages don't call it.
 --: ToolbarSlider = {
 --:   discriminator = "slider", id = String, label = String, width_px = Optional(Number), get_value = Function({}, { Number }),
 --:   get_value_text = Function({}, { String }), set_value = Function({ Number, Boolean }, {}), get_tip = Optional(Function({ Number }, { SliderTip })),
 --:   on_pointer_leave = Optional(Function({}, {})), min_toolbar_width_px = Optional(Number),
 --:   get_waveform = Optional(Function({}, { Optional(Waveform) })), get_live_value = Optional(Function({}, { Number })),
 --: }
+-- widest_text: the widest text that can appear here. The item always has its width, so that nothing moves when the text changes.
 --: ToolbarText = { discriminator = "text", id = String, text = String, widest_text = String, min_toolbar_width_px = Optional(Number) }
+-- A display that moves with the sound. A click runs the action with action_id, or else that with `id`.
+-- get_values: returns the values for draw_sound_levels(). It must be the same function as long as it's the same display. Only the display
+-- is drawn again when what the function has read (object_store.change_tracking) changes, so list_items() shouldn't read the same.
 --: SoundLevelsDisplay = {
 --:   discriminator = "levels",
 --:   id = String,
@@ -67,14 +62,20 @@ local floor, max, min = math.floor, math.max, math.min
 --:   action_id = Optional(String),
 --: }
 --: ToolbarItem = OneOf(ToolbarButton, ToolbarSlider, ToolbarText, SoundLevelsDisplay)
+-- is_idle_hidden: returns whether the toolbar disappears while the pointer doesn't move, as during a video. list_items: returns the current
+-- items from left to right.
 --: Toolbar = { id = String, label = String, is_idle_hidden = Function({}, { Boolean }), list_items = Function({}, { List(ToolbarItem) }) }
+-- on_hovered_tip_changed(get_tip): the pointer has moved over a slider with a tooltip. nil: it has left the slider.
+-- on_hint_changed(label): the pointer is over a button, whose label isn't visible. nil: it has left the button.
+-- on_slider_wheel(id): the user has turned the wheel over a slider.
 --: ToolbarOptions = {
 --:   user_preferences = elements.UserPreferences, colors = marking_menu.ControlColors, width_px = Number, run_action = Function({ String }, {}),
 --:   on_hovered_tip_changed = Function({ Optional(Function({}, { SliderTip })) }, {}), on_hint_changed = Optional(Function({ Optional(String) }, {})),
 --:   on_slider_wheel = Function({ String }, {}),
 --: }
 
--- Logical pixels. LEAST: the slider that gets the remaining space. KNOB: the radius of what is dragged; the ends of the groove are that far from the ends of the slider.
+-- In logical pixels. MIN_SLIDER_WIDTH_PX: that of a slider that gets the remaining space. KNOB_RADIUS_PX: also the distance between the
+-- ends of the track and the ends of the slider.
 local FONT_SIZE_PX, TOOLBAR_HEIGHT_PX, ICON_SIZE_PX, MIN_SLIDER_WIDTH_PX, KNOB_RADIUS_PX, TRACK_HEIGHT_PX = 13, control_height.HEIGHT, icons.ICON_SIZE_PX, 60, 6, 4
 
 local function draw_toolbar_background(list, w, h, args) list:round_rect(0, 0, w, h, args[3] or 0, args[1], 1, args[2]) end
@@ -84,7 +85,7 @@ local function draw_hover_background(list, w, h, args, status)
 end
 --: is(draw_hover_background, elements.DrawFunction)
 
--- args: the value, its color, that of the rest, and that of the outline or 0.
+-- args: the value, its color, the color of the rest, and that of the outline or 0.
 local function draw_slider(list, w, h, args, status)
 	local value, color, line, outline, y = args[1] or 0, args[2] or 0, args[3] or 0, args[4] or 0, h / 2 - TRACK_HEIGHT_PX / 2
 	local long = max(0, w - 2 * KNOB_RADIUS_PX)
@@ -99,9 +100,11 @@ end
 --: is(draw_slider, elements.DrawFunction)
 M.draw_slider = draw_slider
 
--- A waveform is drawn where the groove is at least so long; where it isn't known yet there are dashes, DASH wide and GAP apart (logical pixels).
+-- In logical pixels. A shorter track doesn't show the waveform. The part that isn't known yet is a dashed line.
 local MIN_WAVEFORM_WIDTH_PX, DASH_WIDTH_PX, DASH_GAP_PX = 100, 2, 4
--- What a waveform's shape is made of, for one size.
+-- The shape of a waveform for one size.
+-- point_count points from left to right, at `xs`, where the shape extends from top_ys to bottom_ys. top_points and bottom_points are the
+-- same as points. The first and the last are at the edges of the known part, and the others in the middle of each pixel.
 --: WaveformOutline = {
 --:   track_width_px = Number,
 --:   height_px = Number,
@@ -113,29 +116,30 @@ local MIN_WAVEFORM_WIDTH_PX, DASH_WIDTH_PX, DASH_GAP_PX = 100, 2, 4
 --:   bottom_points = List(harfbuzz.Point),
 --:   known_end_x = Number,
 --: }
--- So many sizes of a wave's outline are kept: the bar's and the row's.
-local MOST_OUTLINES = 4
+-- The toolbar and the row of a list can show the same waveform.
+local MAX_CACHED_OUTLINES = 4
 local function signed_byte_from_unsigned(byte)
 	--: is(byte, Number)
 	--: returns(Number)
 	return byte >= 128 and byte - 256 or byte
 end
--- The last waves and what draws them, the newest last.
---: Groove = {
+-- The most recent waveforms, the newest last.
+--: CachedWaveformDrawing = {
 --:   wave = Waveform,
 --:   draw = elements.DrawFunction,
 --: }
-local wave_grooves, MOST_GROOVES = {}, 8 --: is(wave_grooves, List(Groove))
--- The same function for the same wave, so that a drawing with it only counts as another one when the wave is.
+local cached_waveform_drawings, MAX_CACHED_WAVEFORM_DRAWINGS = {}, 8 --: is(cached_waveform_drawings, List(CachedWaveformDrawing))
+-- Returns the function that draws a slider with a waveform. It's the same for the same waveform, because a drawing is only updated if its
+-- function or its arguments change.
 function M.get_waveform_draw_function(wave)
 	--: is(wave, Waveform)
 	--: returns(elements.DrawFunction)
-	for _, one in ipairs(wave_grooves) do
+	for _, one in ipairs(cached_waveform_drawings) do
 		if one.wave == wave then return one.draw end
 	end
-	-- For a groove so long: for each of its pixels the least and the largest sample under it: of all stretches under it where there are more stretches than
-	-- pixels, between the two nearest ones where there are fewer. Only as far as the wave is known.
-	local function levels_of(count)
+	-- Returns the smallest and the largest sample for each pixel of the known part of a track. If there are more sections than pixels,
+	-- combines them. If there are fewer, interpolates.
+	local function compute_sample_ranges(count)
 		--: is(count, Number)
 		--: returns(List(Number))
 		local out, pairs_count = {}, wave.pair_count --: is(out, List(Number))
@@ -168,24 +172,23 @@ function M.get_waveform_draw_function(wave)
 		end
 		return out
 	end
-	-- The outline for a groove `long` wide in a drawing `h` high: `count` places from left to right, at xs, where the shape reaches from tops to bottoms; above
-	-- and below are the same as points. The first and the last place are the edges of what is known, the others the middles of the pixels.
+	-- Returns the outline for a track in a drawing.
 	local outlines = {} --: is(outlines, List(WaveformOutline))
-	local function outline_of(long, h)
+	local function get_outline(long, h)
 		--: is(long, Number); is(h, Number)
 		--: returns(WaveformOutline)
 		for _, outline in ipairs(outlines) do
 			if outline.track_width_px == long and outline.height_px == h then return outline end
 		end
 		local columns = max(1, floor(long))
-		local levels, middle, half = levels_of(columns), h / 2, h / 2 - 1
+		local levels, middle, half = compute_sample_ranges(columns), h / 2, h / 2 - 1
 		local known, each = #levels / 2, long / columns
 		local outline = { track_width_px = long, height_px = h, point_count = 0, xs = {}, top_ys = {}, bottom_ys = {}, top_points = {}, bottom_points = {}, known_end_x = KNOB_RADIUS_PX + known * each } --: is(outline, WaveformOutline)
 		local function add(x, low, high)
 			--: is(x, Number); is(low, Number); is(high, Number)
 			--: returns()
 			local n = outline.point_count + 1
-			-- At least a pixel high, so that silence is a line.
+			-- At least one pixel high, so that silence is a line.
 			local top, bottom = min(middle - high * half / 127, middle - 0.5), max(middle - low * half / 127, middle + 0.5)
 			outline.point_count, outline.xs[n], outline.top_ys[n], outline.bottom_ys[n] = n, x, top, bottom
 			outline.top_points[n], outline.bottom_points[n] = { x, top, 1 }, { x, bottom, 1 }
@@ -195,7 +198,7 @@ function M.get_waveform_draw_function(wave)
 			for i = 1, known do add(KNOB_RADIUS_PX + (i - 0.5) * each, levels[2 * i - 1] or 0, levels[2 * i] or 0) end
 			add(outline.known_end_x, levels[2 * known - 1] or 0, levels[2 * known] or 0)
 		end
-		if #outlines >= MOST_OUTLINES then table.remove(outlines, 1) end
+		if #outlines >= MAX_CACHED_OUTLINES then table.remove(outlines, 1) end
 		outlines[#outlines + 1] = outline
 		return outline
 	end
@@ -203,12 +206,12 @@ function M.get_waveform_draw_function(wave)
 		local long = max(0, w - 2 * KNOB_RADIUS_PX)
 		if long < MIN_WAVEFORM_WIDTH_PX then return draw_slider(list, w, h, args, status) end
 		local value, color, line, middle = args[1] or 0, args[2] or 0, args[3] or 0, h / 2
-		local outline, at = outline_of(long, h), KNOB_RADIUS_PX + long * value
+		local outline, at = get_outline(long, h), KNOB_RADIUS_PX + long * value
 		local count, xs = outline.point_count, outline.xs
 		if count > 0 then
-			-- One filled shape, cut exactly at the position: what is left of it has the value's color, the rest the line's.
+			-- Split the shape at the current value. The part on the left has the color of the value.
 			local cut = max(KNOB_RADIUS_PX, min(outline.known_end_x, at))
-			-- The last place that isn't right of the cut.
+			-- The last point that isn't on the right of the split.
 			local last = max(1, min(count - 1, floor((cut - KNOB_RADIUS_PX) / long * max(1, floor(long)) + 0.5) + 1))
 			while last > 1 and (xs[last] or 0) > cut do last = last - 1 end
 			while last < count - 1 and (xs[last + 1] or 0) <= cut do last = last + 1 end
@@ -235,7 +238,7 @@ function M.get_waveform_draw_function(wave)
 				list:shape({ path = { rest } }, line)
 			end
 		end
-		-- What isn't known yet: dashes.
+		-- The part that isn't known yet.
 		local x = outline.known_end_x
 		while x < KNOB_RADIUS_PX + long do
 			local width = min(DASH_WIDTH_PX, KNOB_RADIUS_PX + long - x)
@@ -245,40 +248,42 @@ function M.get_waveform_draw_function(wave)
 		list:fill(at - 1, 0, 2, h, color)
 	end
 	--: is(draw, elements.DrawFunction)
-	if #wave_grooves >= MOST_GROOVES then table.remove(wave_grooves, 1) end
-	wave_grooves[#wave_grooves + 1] = { wave = wave, draw = draw }
+	if #cached_waveform_drawings >= MAX_CACHED_WAVEFORM_DRAWINGS then table.remove(cached_waveform_drawings, 1) end
+	cached_waveform_drawings[#cached_waveform_drawings + 1] = { wave = wave, draw = draw }
 	return draw
 end
 
--- wave: the one it was made for; nil: none.
---: Live = {
---:   live = Function({}, { Number }),
---:   wave = Optional(Waveform),
---:   make = Function({ String }, { elements.Element }),
+--: CachedLiveSlider = {
+--:   get_value = Function({}, { Number }),
+--:   waveform = Optional(Waveform),
+--:   create_drawing = Function({ String }, { elements.Element }),
 --: }
-local lives, MOST_LIVES = {}, 32 --: is(lives, List(Live))
-function M.create_live_slider_drawing(live, wave, colors)
-	--: is(live, Function({}, { Number })); is(wave, Optional(Waveform)); is(colors, List(Number))
+local cached_live_sliders, MAX_CACHED_LIVE_SLIDERS = {}, 32 --: is(cached_live_sliders, List(CachedLiveSlider))
+-- Returns the drawing of a slider whose value changes by itself, as in ToolbarSlider.get_live_value. colors: those of the value, of the
+-- rest, and of the outline or 0.
+function M.create_live_slider_drawing(get_value, waveform, colors)
+	--: is(get_value, Function({}, { Number })); is(waveform, Optional(Waveform)); is(colors, List(Number))
 	--: returns(elements.Element)
-	local given = ("%d %d %d"):format(colors[1] or 0, colors[2] or 0, colors[3] or 0)
-	for _, one in ipairs(lives) do
-		if one.live == live and one.wave == wave then return elements.create_part("live", one.make, given) end
+	local encoded_colors = ("%d %d %d"):format(colors[1] or 0, colors[2] or 0, colors[3] or 0)
+	for _, cached in ipairs(cached_live_sliders) do
+		if cached.get_value == get_value and cached.waveform == waveform then return elements.create_part("live", cached.create_drawing, encoded_colors) end
 	end
-	-- The same function for the same slider, so that the part is only made anew when what live() reads is written.
-	local function make(colors_given)
-		--: is(colors_given, String)
+	-- Reuse the function for the same slider, so that the part is only created again when something that get_value() has read changes.
+	local function create_drawing(encoded_colors)
+		--: is(encoded_colors, String)
 		--: returns(elements.Element)
-		local ink, line, halo = colors_given:match("^(%d+) (%d+) (%d+)$")
-		local drawing = { discriminator = "drawing", width = 0, height = 0, draw = wave and M.get_waveform_draw_function(wave) or draw_slider, draw_arguments = { live(), tonumber(ink) or 0, tonumber(line) or 0, tonumber(halo) or 0 } } --: is(drawing, elements.Element)
+		local ink, line, halo = encoded_colors:match("^(%d+) (%d+) (%d+)$")
+		local drawing = { discriminator = "drawing", width = 0, height = 0, draw = waveform and M.get_waveform_draw_function(waveform) or draw_slider, draw_arguments = { get_value(), tonumber(ink) or 0, tonumber(line) or 0, tonumber(halo) or 0 } } --: is(drawing, elements.Element)
 		return drawing
 	end
-	if #lives >= MOST_LIVES then table.remove(lives, 1) end
-	lives[#lives + 1] = { live = live, wave = wave, make = make }
-	return elements.create_part("live", make, given)
+	if #cached_live_sliders >= MAX_CACHED_LIVE_SLIDERS then table.remove(cached_live_sliders, 1) end
+	cached_live_sliders[#cached_live_sliders + 1] = { get_value = get_value, waveform = waveform, create_drawing = create_drawing }
+	return elements.create_part("live", create_drawing, encoded_colors)
 end
 
--- Draws what moves with a sound at x, y: kind: "spectrum": values are bars from 0 to 1 followed by as many marks of their peaks; "smooth": the same values as one
--- filled curve through the bars' heights, with a line through their peaks above it; else: the samples of a line. The values begin after values[from].
+-- Draws the sound levels in a rectangle. Uses the values after values[from].
+-- "spectrum": the first half of the values are bars from 0 to 1, and the second half are the marks for their peaks. "smooth": the same as a
+-- filled curve, with a line for the peaks. "oscilloscope": samples from -1 to 1, as a line.
 function M.draw_sound_levels(list, x, y, w, h, kind, color, peak_color, values, from)
 	--: is(list, display_lists.DisplayList); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(kind, String); is(color, Number)
 	--: is(peak_color, Number); is(values, List(Number)); is(from, Number)
@@ -293,15 +298,15 @@ function M.draw_sound_levels(list, x, y, w, h, kind, color, peak_color, values, 
 			list:fill(left, y + h - high, max(1, each - 1), high, color)
 			if peak > level then list:fill(left, y + h - max(1, peak * h), max(1, each - 1), 1, peak_color) end
 		end
-elseif kind == "smooth" then
+	elseif kind == "smooth" then
 		local bars = floor(count / 2)
 		if bars < 1 then return end
-		-- A bar's height is where its middle would be; the curve goes on flat to both edges.
+		-- The curve goes through the middle of each bar, and continues horizontally to both edges.
 		local each, heights, peaks = w / bars, curve.interpolate_catmull_rom(values, from, bars), curve.interpolate_catmull_rom(values, from + bars, bars)
 		local places = #heights
 		local first, width = x + each / 2, (w - each) / max(1, places - 1)
-		-- Filled as a column for each pixel: a path of this size takes twice as long to fill for each frame (43 % of a core instead of 26 % in a file's own
-		-- window of 760 px, drawn on the processor).
+		-- Fill a column for each pixel. Filling a path of this size takes twice as long: 43 % of a core instead of 26 %, in a window 760 px
+		-- wide with software rendering.
 		for column = 0, max(1, floor(w)) - 1 do
 			local place = min(places - 1, max(0, (x + column + 0.5 - first) / max(1e-9, width)))
 			local before = floor(place)
@@ -315,7 +320,7 @@ elseif kind == "smooth" then
 			is_held = is_held or (peak - (heights[i] or 0)) * h > 1
 		end
 		above[#above + 1], above[#above + 2] = x + w, y + h - max(1, (peaks[#peaks] or 0) * h)
-		-- Where no peak is above its bar, the line would only thicken the edge.
+		-- If no peak is above its bar, the line would only thicken the edge.
 		if is_held then list:stroke(above, 1, peak_color) end
 	elseif count > 1 then
 		local line = {} --: is(line, List(Number))
@@ -326,61 +331,62 @@ elseif kind == "smooth" then
 		list:stroke(line, 1.2, color)
 	end
 end
--- args: 1 for a spectrum, 2 for a smooth one and 0 for an oscilloscope, the color, that of the peaks, then the values.
-local function levels(list, w, h, args) M.draw_sound_levels(list, 0, 0, w, h, args[1] == 1 and "spectrum" or args[1] == 2 and "smooth" or "oscilloscope", args[2] or 0, args[3] or 0, args, 3) end
---: is(levels, elements.DrawFunction)
+-- args: 1 for "spectrum", 2 for "smooth" or 0 for "oscilloscope", the color, that of the peaks, and then the values.
+local function draw_levels(list, w, h, args) M.draw_sound_levels(list, 0, 0, w, h, args[1] == 1 and "spectrum" or args[1] == 2 and "smooth" or "oscilloscope", args[2] or 0, args[3] or 0, args, 3) end
+--: is(draw_levels, elements.DrawFunction)
 
--- Makes the drawing of a `levels` part from "kind ink line wide". The same function for the same values, so that the part is only made anew when they say so.
---: Moving = {
---:   values = Function({}, { List(Number) }),
---:   make = Function({ String }, { elements.Element }),
+-- Returns the function that creates the display for a function that returns values. It's the same for the same values, so that only this
+-- part is created again when they change.
+--: CachedLevelsDrawing = {
+--:   get_values = Function({}, { List(Number) }),
+--:   create_drawing = Function({ String }, { elements.Element }),
 --: }
-local movings, MOST_MOVINGS = {}, 8 --: is(movings, List(Moving))
-local function moving(values)
-	--: is(values, Function({}, { List(Number) }))
+local cached_levels_drawings, MAX_CACHED_LEVELS_DRAWINGS = {}, 8 --: is(cached_levels_drawings, List(CachedLevelsDrawing))
+local function get_levels_drawing_function(get_values)
+	--: is(get_values, Function({}, { List(Number) }))
 	--: returns(Function({ String }, { elements.Element }))
-	for _, one in ipairs(movings) do
-		if one.values == values then return one.make end
+	for _, cached in ipairs(cached_levels_drawings) do
+		if cached.get_values == get_values then return cached.create_drawing end
 	end
-	local function make(given)
-		--: is(given, String)
+	local function create_drawing(encoded_options)
+		--: is(encoded_options, String)
 		--: returns(elements.Element)
-		local kind, ink, line, wide = given:match("^(%S+) (%d+) (%d+) (%d+)$")
+		local kind, ink, line, wide = encoded_options:match("^(%S+) (%d+) (%d+) (%d+)$")
 		local args = { kind == "spectrum" and 1 or kind == "smooth" and 2 or 0, tonumber(ink) or 0, tonumber(line) or 0 } --: is(args, List(Number))
-		for _, value in ipairs(values()) do args[#args + 1] = value end
-		local drawing = { discriminator = "drawing", width = tonumber(wide) or 0, height = TOOLBAR_HEIGHT_PX - 10, draw = levels, draw_arguments = args } --: is(drawing, elements.Element)
+		for _, value in ipairs(get_values()) do args[#args + 1] = value end
+		local drawing = { discriminator = "drawing", width = tonumber(wide) or 0, height = TOOLBAR_HEIGHT_PX - 10, draw = draw_levels, draw_arguments = args } --: is(drawing, elements.Element)
 		return drawing
 	end
-	if #movings >= MOST_MOVINGS then table.remove(movings, 1) end
-	movings[#movings + 1] = { values = values, make = make }
-	return make
+	if #cached_levels_drawings >= MAX_CACHED_LEVELS_DRAWINGS then table.remove(cached_levels_drawings, 1) end
+	cached_levels_drawings[#cached_levels_drawings + 1] = { get_values = get_values, create_drawing = create_drawing }
+	return create_drawing
 end
 
-local function fixed(w, h, most)
-	--: is(w, Number); is(h, Number); is(most, Boolean)
+local function create_centering_layout(width_px, height_px, should_fill_width)
+	--: is(width_px, Number); is(height_px, Number); is(should_fill_width, Boolean)
 	--: returns(elements.LayoutManager)
-	return { measure_intrinsic_widths = function() return w, w end, place_children = function(children, room)
-		local width = most and max(w, room.width) or w
+	return { measure_intrinsic_widths = function() return width_px, width_px end, place_children = function(children, available_size)
+		local width = should_fill_width and max(width_px, available_size.width) or width_px
 		for i = 1, children.count do
 			local child = children.get_child(i)
-			local own_w, own_h = child:measure(width, h)
-			child:set_position((width - own_w) / 2, (h - own_h) / 2)
+			local own_w, own_h = child:measure(width, height_px)
+			child:set_position((width - own_w) / 2, (height_px - own_h) / 2)
 		end
-		return width, h
+		return width, height_px
 	end }
 end
-local BUTTON, FLEXIBLE = fixed(28, TOOLBAR_HEIGHT_PX - 4, false), fixed(MIN_SLIDER_WIDTH_PX, TOOLBAR_HEIGHT_PX - 4, true)
-local slid = {} --: is(slid, Map(Number, elements.LayoutManager))
-local rows = {} --: is(rows, Map(Number, elements.LayoutManager))
--- As wide as the second child, which isn't drawn.
-local WIDEST = { measure_intrinsic_widths = function(children) return children.get_child(2):measure_intrinsic_widths() end, place_children = function(children)
+local BUTTON_LAYOUT, FLEXIBLE_SLIDER_LAYOUT = create_centering_layout(28, TOOLBAR_HEIGHT_PX - 4, false), create_centering_layout(MIN_SLIDER_WIDTH_PX, TOOLBAR_HEIGHT_PX - 4, true)
+local slider_layouts_by_width = {} --: is(slider_layouts_by_width, Map(Number, elements.LayoutManager))
+local row_layouts_by_flexible_index = {} --: is(row_layouts_by_flexible_index, Map(Number, elements.LayoutManager))
+-- Has the width of the second child, which isn't drawn.
+local WIDEST_TEXT_LAYOUT = { measure_intrinsic_widths = function(children) return children.get_child(2):measure_intrinsic_widths() end, place_children = function(children)
 	local _, width = children.get_child(2):measure_intrinsic_widths()
 	local w, h = children.get_child(1):measure(width, nil)
 	children.get_child(1):set_position(width - w, 0)
 	return width, h
-end } --: is(WIDEST, elements.LayoutManager)
+end } --: is(WIDEST_TEXT_LAYOUT, elements.LayoutManager)
 
-local function whole(width)
+local function create_toolbar_layout(width)
 	--: is(width, Number)
 	--: returns(elements.LayoutManager)
 	return { measure_intrinsic_widths = function() return width, width end, place_children = function(children)
@@ -391,16 +397,16 @@ local function whole(width)
 		return width, TOOLBAR_HEIGHT_PX
 	end }
 end
-local wholes = {} --: is(wholes, Map(Number, elements.LayoutManager))
+local toolbar_layouts_by_width = {} --: is(toolbar_layouts_by_width, Map(Number, elements.LayoutManager))
 
--- Which value is under the pointer.
+-- Returns the value at the position of the pointer.
 function M.value_from_pointer_input(p)
 	--: is(p, controls.PointerInput)
 	--: returns(Number)
 	return max(0, min(1, (p.x - KNOB_RADIUS_PX) / max(1, p.element_width - 2 * KNOB_RADIUS_PX)))
 end
 
-local function slider(part, o)
+local function create_slider_element(part, o)
 	--: is(part, ToolbarSlider); is(o, ToolbarOptions)
 	--: returns(elements.Element)
 	local colors, width = o.colors, part.width_px
@@ -419,10 +425,10 @@ local function slider(part, o)
 		o.on_hovered_tip_changed(nil)
 		if left then left() end
 	end or nil } --: is(is, controls.ControlProperties)
-	local arrange = FLEXIBLE --: is(arrange, elements.LayoutManager)
+	local arrange = FLEXIBLE_SLIDER_LAYOUT --: is(arrange, elements.LayoutManager)
 	if width then
-		arrange = slid[width] or fixed(width, TOOLBAR_HEIGHT_PX - 4, false)
-		slid[width] = arrange
+		arrange = slider_layouts_by_width[width] or create_centering_layout(width, TOOLBAR_HEIGHT_PX - 4, false)
+		slider_layouts_by_width[width] = arrange
 	end
 	local wave, live = part.get_waveform and part.get_waveform(), part.get_live_value
 	local drawing = { discriminator = "drawing", width = 0, height = 0, draw = wave and M.get_waveform_draw_function(wave) or draw_slider, draw_arguments = { part.get_value(), colors.text_color, colors.border_color, colors.text_halo and colors.text_halo.color or 0 } } --: is(drawing, elements.Element)
@@ -449,27 +455,27 @@ function M.create_toolbar_element(bar, o)
 				is.on_pointer_enter = function() hint(label) end
 				is.on_pointer_leave = function() hint(nil) end
 			end
-			children[#children + 1] = { discriminator = "group", key = id, control = is, layout_manager = BUTTON, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_hover_background, draw_arguments = { colors.corner_radius_px, colors.active_background_color } },
+			children[#children + 1] = { discriminator = "group", key = id, control = is, layout_manager = BUTTON_LAYOUT, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_hover_background, draw_arguments = { colors.corner_radius_px, colors.active_background_color } },
 				icons.create_icon_element(part.icon_name, colors.text_color, colors.text_halo and colors.text_halo.color or 0) or { discriminator = "drawing", width = ICON_SIZE_PX, height = ICON_SIZE_PX, draw = draw_toolbar_background, draw_arguments = { colors.text_color, colors.text_halo and colors.text_halo.color or 0 } } } }
 		elseif part.discriminator == "slider" then
-			children[#children + 1] = slider(part, o)
+			children[#children + 1] = create_slider_element(part, o)
 			if not part.width_px then flexible = #children end
 		elseif part.discriminator == "levels" then
 			local id, width, action = part.id, part.width_px, part.action_id or part.id
 			local is = behaviors.create_button_control({ name = part.label, press = function() o.run_action(action) end }) --: is(is, controls.ControlProperties)
 			is.cursor_shape = "pointer"
-			local arrange = slid[width] or fixed(width, TOOLBAR_HEIGHT_PX - 4, false)
-			slid[width] = arrange
-			-- A part of its own: what moves is made anew many times a second, and nothing else of the toolbar is.
-			children[#children + 1] = { discriminator = "group", key = id, control = is, layout_manager = arrange, children = { elements.create_part("levels", moving(part.get_values), ("%s %d %d %d"):format(part.visualization_type, colors.text_color, colors.border_color, width)) } }
+			local arrange = slider_layouts_by_width[width] or create_centering_layout(width, TOOLBAR_HEIGHT_PX - 4, false)
+			slider_layouts_by_width[width] = arrange
+			-- The levels change many times per second, so only this part is created again.
+			children[#children + 1] = { discriminator = "group", key = id, control = is, layout_manager = arrange, children = { elements.create_part("levels", get_levels_drawing_function(part.get_values), ("%s %d %d %d"):format(part.visualization_type, colors.text_color, colors.border_color, width)) } }
 		else
-			children[#children + 1] = { discriminator = "group", key = part.id, layout_manager = WIDEST, children = { text(part.text), text(part.widest_text) } }
+			children[#children + 1] = { discriminator = "group", key = part.id, layout_manager = WIDEST_TEXT_LAYOUT, children = { text(part.text), text(part.widest_text) } }
 		end
 	end
-	local row = rows[flexible] or layout_functions.create_row_layout(4, { [flexible] = 1 })
-	rows[flexible] = row
-	local arrange = wholes[o.width_px] or whole(o.width_px)
-	wholes = { [o.width_px] = arrange }
+	local row = row_layouts_by_flexible_index[flexible] or layout_functions.create_row_layout(4, { [flexible] = 1 })
+	row_layouts_by_flexible_index[flexible] = row
+	local arrange = toolbar_layouts_by_width[o.width_px] or create_toolbar_layout(o.width_px)
+	toolbar_layouts_by_width = { [o.width_px] = arrange }
 	return { discriminator = "group", key = bar.id, control = { role = "toolbar", name = bar.label }, layout_manager = arrange, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_toolbar_background, draw_arguments = { colors.background_color, colors.border_color, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", key = "", layout_manager = row, children = children } } }
 end
 

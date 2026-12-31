@@ -942,7 +942,7 @@ lua/ui/window_renderer.lua: CheckboxOptions
 lua/ui/tab_strip.lua: Tab
 lua/ui/text_commands.lua: Command
 lua/ui/page_description.lua: TextElement MenuItem GroupElement Page
-lua/ui/toolbar.lua: Live Moving Waveform
+lua/ui/toolbar.lua: Waveform
 lua/ui/window.lua: Box
 lua/unicode/bidi.lua: Para Run Open
 lua/unicode/encoding_guess.lua: Known

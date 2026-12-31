@@ -1,41 +1,7 @@
--- An editable text and its state. Get one from ui.persistent_state. It's drawn by ui.text_field_renderer.
+-- A text field: its text (text.edit) and its state, such as colors, comparisons and folded lines. ui.text_field_renderer displays it, and
+-- ui.persistent_state keeps it.
 --
---   field.on: the text (text.edit). Call field:touched() after changing it directly
---   fields.new(options, saved, beside): beside: another field, whose text this one shows, too: what is done in one is in the other at once, and can be undone in both. Selection, scrolling, folding and colors are its own.
---     field:leave(): this one isn't shown any more
---   field:adopt(options): takes over changed, and can_change if it's set
---   field:can_change(), field:let_change(so): whether the user can edit it. If not, it can still be read, selected and copied, the caret can be moved, and
---     keys that would change the text are passed to the elements around it
---   field:color(colored): sets syntax highlighting, from a writing.syntax_highlighter that was opened with the current text. The previous one is closed. nil: removes it. field.coloring: the colors known so far (writing.live_highlighting), or nil
---   field:colored() -> a number that changes when only the colors have changed
---   field:compare(base, how, colored): shows the differences from another Version of the text, also while it's edited. how: text.difference's, exact by default. colored: the colors of the base, from a writing.syntax_highlighter. nil: ends the comparison
---     field.comparison: the text.comparison, or nil
---   field:mark_changes(base, later): marks the lines that differ from this Version, also while it's edited. It's calculated in slices; until then, what was marked stays. later(f): runs f soon. nil: none
---     field.marks: the text.comparison for that, or nil
---   field:write_as(code): turns on code editing: Tab indents, new lines keep the indentation, matching brackets are highlighted, and lines can be commented out. nil: turns it off. field.code: the current value
---     field.folding: which lines are folded (text.folding); nil if it isn't code
---   field:help_with(help): from ui.field_help, for the same text: problems, suggestions and explanations. The previous one is closed. nil: none. field.help: the current one
---   field:replace(from, to, text) -> whether it could: puts the text in place of these bytes, with the caret behind it, as one step to undo: for what completes a piece of it
---   field:mark_tokens(read): read(text) -> the parts of it that are each one thing, such as a condition of a search (text.editor's Token), sorted. They're drawn as such, and
---     read again for another text; the text itself stays what is typed, pasted and kept. nil: none. field.tokens: between(from, to), or nil
---   field:shown() -> a number that changes with each edit; parts that read it are described again
---   field:ask(): requests the focus; field.asks: true until it has it
---   field:select(anchor, caret) -> whether these positions exist; if not, nothing changes. field:selection() -> anchor, caret. In bytes, also in web pages
---   field:show_caret(): scrolls it into view, with some of what is around it, although the field doesn't have the focus; as soon as the field is shown
---   field:replace_with(text): sets a new text by replacing only the differences, so that the caret keeps its place in the rest
---     field:become(version): the same with a Version, such as of a long text that was read in parts
---   field:can_step(is_forth), field:step(is_forth) -> whether that could be done: undo and redo
---   field:version() -> a snapshot of the text for comparisons (Version); fields.version(text) -> the same for another text. field:is_at(version): whether the text is equal to it. fields.text_of(version), fields.text_within(version, most): nil if it has more bytes; fields.is_same(a, b), fields.sharing(a, b): of versions, as in text.piece_tree. field:go_to_change(): moves the caret to the first difference
---   field:share(version): keeps its text, but no more of it than what differs from this one. Two versions made from strings share nothing
---     field:know(version): this one is in memory anyway, so what undoing brings back shares it
---   field.begins: a Top as from field:top(), of which line is to be the first visible one when it's shown for the first time. field:top() -> that of now, or nil if it isn't known
---   field:show_place(place): selects it and requests the focus. If the text there is another one by now, the nearest place with it, or else only the caret goes there
---   field.opens: set by what shows it, if editing can be begun where it can't be changed: begins it, and returns whether it has. A double click calls it, and the caret is where that was then
---   field.finds: set by what shows it, if it can be searched there: called with "find", "replace" or "line" to open the search bar for it
---   field:outlines_by(read): sets how what its text defines is found (Outline). field.outline: that, or nil
---   field:spots(marks, most) -> for each mark, its line (from 1) and its Place, without whitespace at the end and with at most this many bytes
---   field:recolored(): what is around its letters is drawn again, without scrolling to the caret
---   field:text(); field:has_lines(): whether it can have several lines
+-- All positions are byte offsets, also in web pages. Code that changes `edited_text` directly must call record_change() after that.
 local change_tracking = require("object_store.change_tracking")
 local syntax_highlighter = require("writing.syntax_highlighter")
 local live_highlighting = require("writing.live_highlighting")
@@ -52,42 +18,54 @@ local piece_tree = require("text.piece_tree")
 
 local M = {}
 
--- LONG: replacements of more bytes than this are compared line by line. MANY: how many lines are compared per step. MOST_PARTS: with more differences than this, it's a single replacement.
+-- MIN_LINE_DIFF_BYTES: replacements that are longer are compared line by line. COMPARED_LINES_PER_STEP: how many lines are compared at
+-- once. MAX_REPLACEMENT_COUNT: if there are more differences, use a single replacement.
 local MIN_LINE_DIFF_BYTES, COMPARED_LINES_PER_STEP, MAX_REPLACEMENT_COUNT = 4096, 100000, 10000
 local EXACT_DIFFERENCE_OPTIONS = { ignores_space = false } --: is(EXACT_DIFFERENCE_OPTIONS, difference.DifferenceOptions)
 
--- A snapshot of a text. It shares its pieces with the text where possible, so comparing them is fast. Opaque for users of this module.
+-- A snapshot of a text. It shares memory with the text where possible, so comparing the two is fast. Other modules must not depend on how
+-- it's represented.
 --: local Version = piece_tree.PieceTree
 
--- The saved state, as in text.edit.
+-- As in text.edit.
 --: SavedFieldState = {
 --:   content = piece_tree.PieceTree, anchor = Number, caret = Number, affinity = String, undo_stack = List(text_edit.Edit),
 --:   redo_stack = List(text_edit.Edit),
 --: }
--- changed(text): called after each change, but not for the initial text. text() -> the text, which is slow for long ones.
+-- on_text_changed(get_text): called after each change of the text. get_text() is slow for long texts.
 --: TextFieldOptions = {
 --:   text = Optional(String), content = Optional(Version), is_password = Optional(Boolean), is_multiline = Optional(Boolean),
 --:   is_editable = Optional(Boolean), now_ms = Function({}, { Number }),
 --:   on_text_changed = Optional(Function({ Function({}, { String }) }, {})),
 --: }
 
--- line: the marker for line comments. around: the markers for block comments (as in writing.languages). blocks: as in text.line_edits. indent: one level of indentation if the text has none yet; a tab by default.
+-- line_comment_marker: what starts a line comment. block_comment_markers: the start and end of block comments, as in writing.languages.
+-- block_words: as in text.line_edits.
+-- default_indentation: one level of indentation for a text that isn't indented yet. nil: a tab.
 --: CodeOptions = {
 --:   line_comment_marker = Optional(String), block_comment_markers = Optional(List(String)), default_indentation = Optional(String),
 --:   block_words = Optional(line_edits.Blocks),
 --: }
 
--- How ui.text_field_renderer shows a field.
+-- How ui.text_field_renderer displays a field.
 --: StyledEditor = { text_style = text_layout.TextStyle, editor = editor.Editor }
--- text: what was between these bytes when somebody saw it.
+-- text: the text that was in this range when the range was recorded.
 --: QuotedTextRange = { from_byte = Number, to_byte = Number, text = String }
+-- line_number: counted from 1.
 --: LocatedTextRange = { text_range = QuotedTextRange, line_number = Number }
 
--- As writing.outlines' read for the text as it is now. A field where it's nil has no list of what it defines.
+-- Reads the outline of the current text, as writing.outlines does.
 --: ReadOutlineFunction = Function({ Function({ List(syntax_highlighter.HighlightedRange) }, {}) }, { Optional(Function({}, {})) })
 local Field = {}
 Field.__index = Field
 
+-- linked_field: a field with the same text. Changes in one of them also appear in the other, and can be undone in both. The selection,
+-- scroll position, folded lines and colors are separate.
+-- Fields that other modules can set or read:
+-- initial_scroll_position: the first visible line when the field is displayed for the first time.
+-- try_begin_editing: set if a double click on a read-only field starts editing. Returns whether it did. The caret is at the position of the
+-- double click then.
+-- open_search: set if the field can be searched where it's displayed. Opens the search bar in the mode "find", "replace" or "line".
 function M.new(options, saved_state, linked_field)
 	--: is(linked_field, Optional(Field))
 	--: is(options, TextFieldOptions)
@@ -127,6 +105,7 @@ function M.new(options, saved_state, linked_field)
 	return new
 end
 
+-- Separates the text from that of linked fields. Must be called when a linked field isn't displayed anymore.
 function Field:detach()
 	self.edited_text:detach()
 	for i, field in ipairs(self.linked_fields) do if field == self then table.remove(self.linked_fields, i) break end end
@@ -134,13 +113,14 @@ function Field:detach()
 	self.linked_fields = alone
 end
 
--- nil for a password, which must never be exposed.
+-- Returns nil for a password, which must never be exposed.
 function Field:create_saved_state()
 	--: returns(Optional(SavedFieldState))
 	local saved = self.edited_text:create_saved_state()
 	return saved and { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, undo_stack = saved.undo_stack, redo_stack = saved.redo_stack } or nil
 end
 
+-- Returns the first visible line, or nil if the field hasn't been displayed yet and none was set.
 function Field:find_scroll_position()
 	--: returns(Optional(virtualized_layout.Top))
 	local parts = self.styled_editor and self.styled_editor.editor.virtualized_layout
@@ -149,7 +129,6 @@ function Field:find_scroll_position()
 end
 
 function Field:get_text() return self.edited_text:text() end
--- In bytes.
 function Field:get_byte_count() return self.edited_text.content.bytes end
 function Field:is_multiline() return self.edited_text.multiline end
 
@@ -161,6 +140,7 @@ local function is_continuation_byte_at(text, byte_offset)
 	return byte ~= nil and byte >= 128 and byte < 192
 end
 
+-- Returns whether these positions exist. If one doesn't, the selection stays the same.
 function Field:select(anchor, caret)
 	--: is(anchor, Number); is(caret, Number)
 	--: returns(Boolean)
@@ -170,6 +150,8 @@ function Field:select(anchor, caret)
 	return true
 end
 
+-- Scrolls to the caret and some of the text around it, even if the field doesn't have the focus. If the field isn't displayed yet, does
+-- this as soon as it is.
 function Field:reveal_caret()
 	--: returns()
 	local worn = self.styled_editor
@@ -182,7 +164,8 @@ function Field:get_selection()
 	return self.edited_text.anchor, self.edited_text.caret
 end
 
--- What differs within a long part: whoever has changed two lines far from each other hasn't changed all between them, which would be kept for undoing and written down. nil: it's no less.
+-- Compares two long texts line by line. Without this, two changed lines far from each other would count as a change of everything between
+-- them, which would then be kept for undo. Returns nil if there are too many differences.
 local function compute_line_replacements(start_byte, old_text, new_text)
 	--: is(start_byte, Number); is(old_text, String); is(new_text, String)
 	--: returns(Optional(List(text_edit.TextReplacement)))
@@ -194,7 +177,7 @@ local function compute_line_replacements(start_byte, old_text, new_text)
 	return out
 end
 
--- What is selected, for the clipboard; cut: it's removed from the text if it can be changed.
+-- Returns the selected text for the clipboard, or nil. should_cut: also delete it, if the text can be edited.
 function Field:copy_selection(should_cut)
 	--: is(should_cut, Boolean)
 	--: returns(Optional(String))
@@ -207,12 +190,14 @@ function Field:copy_selection(should_cut)
 	return text
 end
 
+-- Sets the text by replacing only what is different, so that the caret keeps its position in the rest. This is one undo step.
 function Field:update_text(text)
 	--: is(text, String)
 	--: returns()
 	self:update_content(piece_tree.from_text(text))
 end
 
+-- Like update_text(), for example for a long text that was read in parts.
 function Field:update_content(version)
 	--: is(version, Version)
 	--: returns()
@@ -245,6 +230,7 @@ function Field:can_undo_or_redo(is_forth)
 	return #(is_forth and self.edited_text.redo_stack or self.edited_text.undo_stack) > 0
 end
 
+-- Returns whether there was a step to undo or redo.
 function Field:undo_or_redo(is_forth)
 	--: is(is_forth, Boolean)
 	--: returns(Boolean)
@@ -254,6 +240,7 @@ function Field:undo_or_redo(is_forth)
 	return (is_forth and #self.edited_text.redo_stack or #self.edited_text.undo_stack) < before
 end
 
+-- Applies on_text_changed, and is_editable if it's set. The other options only apply to new fields.
 function Field:update_options(options)
 	--: is(options, TextFieldOptions)
 	--: returns()
@@ -266,6 +253,8 @@ function Field:is_editable()
 	return self.edited_text.can_change
 end
 
+-- In a read-only field, the user can still select and copy text. Keys that would change the text are passed on to the elements around the
+-- field.
 function Field:set_editable(is_editable)
 	--: is(is_editable, Boolean)
 	--: returns()
@@ -277,16 +266,18 @@ function Field:set_editable(is_editable)
 	end
 	on:let_change(is_editable)
 	if is_editable and help then help:prepare_for_editing() end
-	-- While it was read, no caret was seen, and scrolling didn't move it.
+	-- A read-only field doesn't show its caret, and scrolling doesn't move it. So it could be outside of the visible part.
 	local parts = worn and worn.editor.virtualized_layout
 	if is_editable and parts and #parts.viewport_layout.pars > 0 then
 		local at = parts:top().line_start_byte
 		if on.caret < at or not parts:is_laid_out(on.caret) then on:select(at, at) end
 	end
-	-- Not `touched`, which would scroll to the caret.
+	-- record_change() would scroll to the caret.
 	self:record_highlight_change()
 end
 
+-- Shows the differences from another version, also while the user edits the text. base: nil ends the comparison. difference_options: exact
+-- by default. base_highlighting_session: provides the colors of the other version.
 function Field:compare_with(base, difference_options, base_highlighting_session)
 	--: is(base, Optional(Version)); is(difference_options, Optional(difference.DifferenceOptions)); is(base_highlighting_session, Optional(syntax_highlighter.HighlightingSession))
 	--: returns()
@@ -303,6 +294,8 @@ function Field:compare_with(base, difference_options, base_highlighting_session)
 	self:record_change()
 end
 
+-- Marks the lines that differ from a version, also while the user edits the text. The comparison runs in steps, and the previous marks stay
+-- until it's done. base: nil removes the marks. schedule(callback): calls the callback soon.
 function Field:mark_changes_since(base, schedule)
 	--: is(base, Optional(Version)); is(schedule, Function({ Function({}, {}) }, {}))
 	--: returns()
@@ -315,7 +308,7 @@ function Field:mark_changes_since(base, schedule)
 			if old then old:close() end
 			self.change_marks, self.cancel_change_marking = own, nil
 			self:record_highlight_change()
-			-- Edited in a large changed part, such as of a file that was written anew.
+			-- The user has edited a large changed part, such as in a file that was rewritten.
 			local function look()
 				if self.change_marks == own and own.is_rough and not self.cancel_change_marking then self:mark_changes_since(base, schedule) end
 			end
@@ -335,6 +328,7 @@ function M.create_content_from_text(text)
 	--: returns(Version)
 	return piece_tree.from_text(text)
 end
+-- Returns the text, or nil if it has more bytes than this.
 function M.find_text_up_to(version, max_bytes)
 	--: is(version, Version); is(max_bytes, Number)
 	--: returns(Optional(String))
@@ -357,6 +351,8 @@ function Field:has_content(version)
 	return piece_tree.is_equal(self.edited_text.content, version)
 end
 
+-- Makes the text share memory with a version, so that only their differences are stored separately. Two versions that were created from
+-- strings share nothing.
 function Field:share_content_with(version)
 	--: is(version, Version)
 	--: returns()
@@ -367,12 +363,14 @@ function Field:share_content_with(version)
 	self:retain_content(version)
 end
 
+-- Tells the field that a version is kept in memory anyway, so that undo steps can share its content.
 function Field:retain_content(version)
 	--: is(version, Version)
 	--: returns()
 	self.edited_text:know(version)
 end
 
+-- Moves the caret to the first difference of the comparison.
 function Field:select_first_change()
 	local comparison = self.comparison
 	local first = comparison and comparison.regions[1]
@@ -381,6 +379,7 @@ function Field:select_first_change()
 	self:record_change()
 end
 
+-- Returns the line and the text of each mark, without whitespace at its end.
 function Field:list_mark_locations(marks, max_bytes)
 	--: is(marks, List(syntax_highlighter.HighlightedRange)); is(max_bytes, Number)
 	--: returns(List(LocatedTextRange))
@@ -393,6 +392,8 @@ function Field:list_mark_locations(marks, max_bytes)
 	return out
 end
 
+-- Selects a range and requests the focus. If its text has changed, selects the nearest place with the original text, or moves the caret
+-- there if there is none.
 function Field:select_quoted_text(quoted_text_range)
 	--: is(quoted_text_range, QuotedTextRange)
 	--: returns()
@@ -406,7 +407,7 @@ function Field:select_quoted_text(quoted_text_range)
 			position = text:find(quoted_text_range.text, position + 1, true)
 		end
 		local nearest = before and (not after or from + 1 - before <= after - from - 1) and before or after
-		-- The place can also be in the middle of a character now.
+		-- The position can now be in the middle of a character.
 		from = nearest and nearest - 1 or math.min(from, #text)
 		while from > 0 and is_continuation_byte_at(text, from) do from = from - 1 end
 		to = nearest and from + #quoted_text_range.text or from
@@ -415,6 +416,8 @@ function Field:select_quoted_text(quoted_text_range)
 	self:request_focus()
 end
 
+-- Turns on code editing: Tab indents, new lines keep the indentation, matching brackets are highlighted, lines can be commented out and
+-- folded. nil: turns it off.
 function Field:set_code_options(code_options)
 	--: is(code_options, Optional(CodeOptions))
 	--: returns()
@@ -429,6 +432,8 @@ function Field:set_code_options(code_options)
 	self:record_change()
 end
 
+-- Replaces a range as one undo step and moves the caret to its end, for completions. Returns false if the range doesn't exist or the field
+-- is read-only.
 function Field:replace_range(start_byte, end_byte, text)
 	--: is(start_byte, Number); is(end_byte, Number); is(text, String)
 	--: returns(Boolean)
@@ -440,6 +445,8 @@ function Field:replace_range(start_byte, end_byte, text)
 	return true
 end
 
+-- Displays parts of the text as units, such as the conditions of a search query. The text itself doesn't change. read_tokens(text): returns
+-- the sorted units. It's called again for each changed text. nil: no units.
 function Field:set_token_reader(read_tokens)
 	--: is(read_tokens, Optional(Function({ String }, { List(editor.Token) })))
 	--: returns()
@@ -458,6 +465,7 @@ function Field:set_token_reader(read_tokens)
 	self:record_highlight_change()
 end
 
+-- Sets the source of problems, completions and explanations for the text (ui.field_help), and closes the previous one.
 function Field:set_help(help)
 	--: is(help, Optional(field_help.Help))
 	--: returns()
@@ -482,6 +490,7 @@ local function record_field_change(self)
 	end
 end
 
+-- Must be called after `edited_text` or the selection was changed directly. Also updates linked fields.
 function Field:record_change()
 	record_field_change(self)
 	local others = {} --: is(others, List(Field))
@@ -489,6 +498,8 @@ function Field:record_change()
 	for _, field in ipairs(others) do record_field_change(field) end
 end
 
+-- Sets the source of the syntax highlighting, which must have been created for the current text, and closes the previous one. nil: no
+-- highlighting.
 function Field:set_highlighting_session(highlighting_session)
 	--: is(highlighting_session, Optional(syntax_highlighter.HighlightingSession))
 	--: returns()
@@ -509,17 +520,19 @@ function Field:set_highlighting_session(highlighting_session)
 	told()
 end
 
+-- Returns a number that changes when only the highlighting has changed.
 function Field:get_highlight_revision()
 	self.changes:read("")
 	return self.highlight_revision
 end
 
--- What is around its letters is drawn again, without scrolling to the caret.
+-- Must be called when what is drawn with the text has changed, but not the text itself. Doesn't scroll to the caret.
 function Field:record_highlight_change()
 	self.highlight_revision = self.highlight_revision + 1
 	self.changes:record_change("")
 end
 
+-- Returns a number that changes with each edit.
 function Field:get_edit_revision()
 	self.changes:read("")
 	return self.edit_revision
