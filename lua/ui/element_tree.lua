@@ -2,7 +2,7 @@
 -- rebuilt, measured or drawn again. It also draws them. ui.input passes keyboard and pointer events to the elements.
 local change_tracking = require("object_store.change_tracking")
 local display_lists = require("draw.display_list")
-local text_editor = require("text.editor")
+local text_editors = require("text.editor")
 local code_colors = require("ui.code_colors")
 local controls = require("ui.control")
 local elements = require("ui.elements")
@@ -95,7 +95,7 @@ local PLACEHOLDER_KEY_PREFIX = "\2"
 local function path_component_from_key(key)
 	--: is(key, String)
 	--: returns(String)
-	return (key:gsub("[%%/#%c]", function(c) return ("%%%02X"):format(c:byte() or 0) end))
+	return (key:gsub("[%%/#%c]", function(character) return ("%%%02X"):format(character:byte() or 0) end))
 end
 
 local key_from_path_component = percent_encoding.decode
@@ -189,32 +189,32 @@ local function is_node_inside(node, outer)
 	return false
 end
 
-local function device_rect_from_position(at, scale)
-	--: is(at, DrawnPosition)
+local function device_rect_from_position(position, scale)
+	--: is(position, DrawnPosition)
 	--: is(scale, Number)
 	--: returns(regions.PixelBounds)
 	-- Drawings that aren't aligned to pixels can extend one pixel beyond their box.
-	return { floor(at.x * scale) - 2, floor(at.y * scale) - 2, ceil((at.x + at.width) * scale) + 2, ceil((at.y + at.height) * scale) + 2 }
+	return { floor(position.x * scale) - 2, floor(position.y * scale) - 2, ceil((position.x + position.width) * scale) + 2, ceil((position.y + position.height) * scale) + 2 }
 end
 
 -- The maximum number of separate areas to draw again. If there are more, they are combined into one.
 local MAX_DAMAGE_RECT_COUNT = 64
 
 -- Marks an area to be drawn again.
-local function add_damage(tree_state, at)
+local function add_damage(tree_state, position)
 	--: is(tree_state, TreeState)
-	--: is(at, DrawnPosition)
+	--: is(position, DrawnPosition)
 	--: returns()
-	local damage, device_rect = tree_state.damage_rects, device_rect_from_position(at, tree_state.scale)
+	local damage, device_rect = tree_state.damage_rects, device_rect_from_position(position, tree_state.scale)
 	tree_state.damage_rect_count, tree_state.is_redraw_needed = tree_state.damage_rect_count + 1, true
-	local all = damage[1]
-	if tree_state.damage_rect_count < MAX_DAMAGE_RECT_COUNT or not all then return regions.add_rect(damage, device_rect) end
+	local combined_rect = damage[1]
+	if tree_state.damage_rect_count < MAX_DAMAGE_RECT_COUNT or not combined_rect then return regions.add_rect(damage, device_rect) end
 	for i = #damage, 1, -1 do
-		local d = damage[i]
-		if d then all = { min(all[1], d[1]), min(all[2], d[2]), max(all[3], d[3]), max(all[4], d[4]) } end
+		local damage_rect = damage[i]
+		if damage_rect then combined_rect = { min(combined_rect[1], damage_rect[1]), min(combined_rect[2], damage_rect[2]), max(combined_rect[3], damage_rect[3]), max(combined_rect[4], damage_rect[4]) } end
 		damage[i] = nil
 	end
-	damage[1] = { min(all[1], device_rect[1]), min(all[2], device_rect[2]), max(all[3], device_rect[3]), max(all[4], device_rect[4]) }
+	damage[1] = { min(combined_rect[1], device_rect[1]), min(combined_rect[2], device_rect[2]), max(combined_rect[3], device_rect[3]), max(combined_rect[4], device_rect[4]) }
 end
 
 local function create_empty_node_list()
@@ -230,11 +230,11 @@ local function new_node(tree_state, parent, key, element)
 	--: is(key, String)
 	--: is(element, elements.Element)
 	--: returns(Node)
-	local above, path, name = parent and parent.name or "", "", ""
+	local parent_name, path, name = parent and parent.name or "", "", ""
 	if key:sub(1, 1) == UNNAMED_KEY_PREFIX then
-		path, name = (parent and parent.path or "") .. "/#" .. key:sub(2), above
+		path, name = (parent and parent.path or "") .. "/#" .. key:sub(2), parent_name
 	elseif parent then
-		path = above .. "/" .. path_component_from_key(key)
+		path = parent_name .. "/" .. path_component_from_key(key)
 		name = path
 	end
 	-- x, y: relative to the parent. y is -huge for an item that exists but isn't visible.
@@ -246,9 +246,9 @@ local function new_node(tree_state, parent, key, element)
 		x = 0, y = 0, width = 0, height = 0, measured_for_width = -1, measured_for_height = -1, is_size_valid = false, min_content_width = -1, max_content_width = -1, text_layout = nil, display_list = nil,
 		change_reader = nil, view_state = nil, text_view_state = nil, drawn_position = nil, picture = nil, clipped_drawings = nil, fill_number = 0, focus_path_before_overlay = nil, drawn_x = -huge, drawn_y = 0, visible_box = nil }, Node)
 	--: is(node.visible_box, Optional(controls.Box))
-	local before = tree_state.nodes_by_path[path]
+	local older_node = tree_state.nodes_by_path[path]
 	-- Usually, the old node is removed right after this. update() checks that.
-	if before then tree_state.nodes_with_same_path[#tree_state.nodes_with_same_path + 1] = { older_node = before, newer_node = node } end
+	if older_node then tree_state.nodes_with_same_path[#tree_state.nodes_with_same_path + 1] = { older_node = older_node, newer_node = node } end
 	tree_state.nodes_by_path[path] = node
 	tree_state.node_count = tree_state.node_count + 1
 	return node
@@ -318,11 +318,11 @@ local function find_nested_ui(tree_state, path)
 	--: is(tree_state, TreeState)
 	--: is(path, String)
 	--: returns(Optional(elements.NestedUiContext), String, String)
-	local found, at = nil, "" --: is(found, Optional(elements.NestedUiContext))
-	for of, guest in pairs(tree_state.nested_ui_contexts_by_path) do
-		if (not found or #of > #at) and text_operations.starts(path, of .. "/") then found, at = guest, of end
+	local closest_context, closest_path = nil, "" --: is(closest_context, Optional(elements.NestedUiContext))
+	for context_path, context in pairs(tree_state.nested_ui_contexts_by_path) do
+		if (not closest_context or #context_path > #closest_path) and text_operations.starts(path, context_path .. "/") then closest_context, closest_path = context, context_path end
 	end
-	return found, at, path:sub(#at + 1)
+	return closest_context, closest_path, path:sub(#closest_path + 1)
 end
 
 -- Returns whether the element at path may get the focus when it requests it.
@@ -330,24 +330,24 @@ local function may_request_focus(tree_state, path)
 	--: is(tree_state, TreeState)
 	--: is(path, String)
 	--: returns(Boolean)
-	local guest, at = find_nested_ui(tree_state, path)
-	return not guest or not guest.is_quiet or tree_state.focused_path ~= nil and text_operations.starts(tree_state.focused_path, at .. "/")
+	local guest, context_path = find_nested_ui(tree_state, path)
+	return not guest or not guest.is_quiet or tree_state.focused_path ~= nil and text_operations.starts(tree_state.focused_path, context_path .. "/")
 end
 
 -- Adds a node to the groups that are drawn above everything else, or removes it.
-local function set_overlay_listed(node, up)
+local function set_overlay_listed(node, is_listed)
 	--: is(node, Node)
-	--: is(up, Boolean)
+	--: is(is_listed, Boolean)
 	--: returns()
-	local tree_state, tops = node.tree_state, {}
-	--: is(tops, List(Node))
+	local tree_state, overlays = node.tree_state, {}
+	--: is(overlays, List(Node))
 	for _, top in ipairs(tree_state.overlays) do
-		if top ~= node then tops[#tops + 1] = top end
+		if top ~= node then overlays[#overlays + 1] = top end
 	end
-	if up then tops[#tops + 1] = node end
-	tree_state.overlays = tops
+	if is_listed then overlays[#overlays + 1] = node end
+	tree_state.overlays = overlays
 	local focus, control = tree_state.focused_path, node.element.control
-	if up then
+	if is_listed then
 		node.focus_path_before_overlay = focus
 		if control and control.is_modal then tree_state.opened_modal_overlay = node end
 	-- If a submenu closes together with its parent menu, the parent has already restored the focus.
@@ -394,8 +394,8 @@ local function are_draw_arguments_equal(a, b)
 	--: is(b, List(Number))
 	--: returns(Boolean)
 	if #a ~= #b then return false end
-	for i, v in ipairs(a) do
-		if b[i] ~= v then return false end
+	for i, value in ipairs(a) do
+		if b[i] ~= value then return false end
 	end
 	return true
 end
@@ -431,26 +431,26 @@ local function set_children(node, children)
 	local previous_children, nodes, changed = node.children, create_empty_node_list(), #children ~= #node.children
 	local by_key = nil
 	--: is(by_key, Optional(Map(String, Node)))
-	for i, el in ipairs(children) do
-		local key, before = el.key or UNNAMED_KEY_PREFIX .. i, previous_children[i]
-		if not before or before.key ~= key then
+	for i, element in ipairs(children) do
+		local key, previous_node = element.key or UNNAMED_KEY_PREFIX .. i, previous_children[i]
+		if not previous_node or previous_node.key ~= key then
 			changed = true
 			if not by_key then
 				by_key = {}
-				for _, n in ipairs(previous_children) do by_key[n.key] = n end
+				for _, previous_child in ipairs(previous_children) do by_key[previous_child.key] = previous_child end
 			end
-			before = by_key[key]
+			previous_node = by_key[key]
 		end
-		if before and before.element.discriminator ~= el.discriminator then changed = true end
-		nodes[i] = reuse_or_create_node(node.tree_state, node, before, key, el)
+		if previous_node and previous_node.element.discriminator ~= element.discriminator then changed = true end
+		nodes[i] = reuse_or_create_node(node.tree_state, node, previous_node, key, element)
 	end
 	if not changed then return end
 	node.children = nodes
-	local stays = {}
-	--: is(stays, Map(Node, Boolean))
-	for _, n in ipairs(nodes) do stays[n] = true end
-	for _, n in ipairs(previous_children) do
-		if not stays[n] and n.parent then remove_node(n) end
+	local is_kept = {}
+	--: is(is_kept, Map(Node, Boolean))
+	for _, kept_node in ipairs(nodes) do is_kept[kept_node] = true end
+	for _, previous_child in ipairs(previous_children) do
+		if not is_kept[previous_child] and previous_child.parent then remove_node(previous_child) end
 	end
 	invalidate_size(node)
 end
@@ -485,14 +485,14 @@ local function rebuild_part(node)
 end
 
 -- before: the state of the view when it had a different scroll position object.
-local function initialize_view_state(node, at, previous_view_state)
+local function initialize_view_state(node, scroll_anchor, previous_view_state)
 	--: is(node, Node)
-	--: is(at, scroll_positions.ScrollPosition)
+	--: is(scroll_anchor, scroll_positions.ScrollPosition)
 	--: is(previous_view_state, Optional(ViewState))
 	--: returns()
 	local items = previous_view_state and previous_view_state.nodes_by_item_key or {}
 	--: is(items, Map(String, Node))
-	local view_state = { item_height_estimates = item_height_estimates.new(), measured_width = -1, stays_at_end = false, anchored_style_sheet = nil, resize_count_when_sized = 0, max_overscroll_before = 0, max_overscroll_after = 0, is_content_held_in_place = false, is_filled_after_scrolling = false, nodes_by_item_key = items, scroll_anchor = at:get_scroll_anchor(), scroll_position = at, scroll_version = at.changes.version, first_index = 1, last_index = 0, first_index_before_reveal = nil,
+	local view_state = { item_height_estimates = item_height_estimates.new(), measured_width = -1, stays_at_end = false, anchored_style_sheet = nil, resize_count_when_sized = 0, max_overscroll_before = 0, max_overscroll_after = 0, is_content_held_in_place = false, is_filled_after_scrolling = false, nodes_by_item_key = items, scroll_anchor = scroll_anchor:get_scroll_anchor(), scroll_position = scroll_anchor, scroll_version = scroll_anchor.changes.version, first_index = 1, last_index = 0, first_index_before_reveal = nil,
 		item_count = 0, fill_count = previous_view_state and previous_view_state.fill_count or 0, needs_fill = previous_view_state ~= nil and previous_view_state.needs_fill, is_filling = false, item_key_to_reveal = nil }
 	--: is(view_state, ViewState)
 	node.view_state = view_state
@@ -520,12 +520,12 @@ local function invalidate_control_state(tree_state, path, active)
 	local node = path and tree_state.nodes_by_path[path]
 	if not node then return end
 	tree_state.is_redraw_needed = true
-	local function again(one)
-		--: is(one, Node)
+	local function redraw(target)
+		--: is(target, Node)
 		--: returns()
-		if depends_on_control_state(one.element) then one.display_list = nil end
-		for _, child in ipairs(one.children) do
-			if not child.element.control then again(child) end
+		if depends_on_control_state(target.element) then target.display_list = nil end
+		for _, child in ipairs(target.children) do
+			if not child.element.control then redraw(child) end
 		end
 	end
 	local items, control = node.view_state and node.view_state.nodes_by_item_key, node.element.control
@@ -534,13 +534,13 @@ local function invalidate_control_state(tree_state, path, active)
 	if item then
 		local owner = item
 		while not owner.element.control and #owner.children == 1 do owner = owner.children[1] or owner end
-		again(owner)
+		redraw(owner)
 	end
 	if active then return end
-	again(node)
+	redraw(node)
 	local parent = node.parent
 	while parent and not parent.element.control do
-		if is_merged_with_inner_control(parent.element) then again(parent) end
+		if is_merged_with_inner_control(parent.element) then redraw(parent) end
 		parent = parent.parent
 	end
 end
@@ -551,13 +551,13 @@ local function apply_text_change(node, text_element, previous_element)
 	--: is(previous_element, Optional(elements.Element))
 	--: returns()
 	if not previous_element or previous_element.discriminator ~= "text" then return end
-	local other = text_element.text ~= previous_element.text or text_element.style ~= previous_element.style or text_element.editor ~= previous_element.editor or text_element.highlighted_ranges ~= previous_element.highlighted_ranges
-	if other or text_element.color ~= previous_element.color or text_element.highlight_revision ~= previous_element.highlight_revision or text_element.highlight_colors ~= previous_element.highlight_colors or text_element.text_halo ~= previous_element.text_halo then node.display_list = nil end
-	if other or text_element.line_number_color ~= previous_element.line_number_color or text_element.display_options ~= previous_element.display_options or text_element.editor_revision ~= previous_element.editor_revision or text_element.caret_color ~= previous_element.caret_color or text_element.selection_color ~= previous_element.selection_color or text_element.selection_outline_color ~= previous_element.selection_outline_color then
+	local is_layout_changed = text_element.text ~= previous_element.text or text_element.style ~= previous_element.style or text_element.editor ~= previous_element.editor or text_element.highlighted_ranges ~= previous_element.highlighted_ranges
+	if is_layout_changed or text_element.color ~= previous_element.color or text_element.highlight_revision ~= previous_element.highlight_revision or text_element.highlight_colors ~= previous_element.highlight_colors or text_element.text_halo ~= previous_element.text_halo then node.display_list = nil end
+	if is_layout_changed or text_element.line_number_color ~= previous_element.line_number_color or text_element.display_options ~= previous_element.display_options or text_element.editor_revision ~= previous_element.editor_revision or text_element.caret_color ~= previous_element.caret_color or text_element.selection_color ~= previous_element.selection_color or text_element.selection_outline_color ~= previous_element.selection_outline_color then
 		node.display_list = nil
 		if text_element.editor and text_element.editor.edited_text.multiline then invalidate_size(node) end
 	end
-	if not other then return end
+	if not is_layout_changed then return end
 	node.text_layout = nil
 	-- The size of a one-line field doesn't depend on its text.
 	if not text_element.editor or text_element.editor ~= previous_element.editor or text_element.style ~= previous_element.style then invalidate_size(node) end
@@ -595,14 +595,14 @@ local function apply_view_change(node, view_element, previous_element)
 	--: returns()
 	local control, view_state, previous_control = view_element.control, node.view_state, previous_element and previous_element.control
 	local guest, _, name = find_nested_ui(node.tree_state, node.path)
-	local spot = view_element.scroll_position or guest and guest.get_scroll_position(name) or node.tree_state.ui_state:get_scroll_position(node.path)
+	local scroll_position = view_element.scroll_position or guest and guest.get_scroll_position(name) or node.tree_state.ui_state:get_scroll_position(node.path)
 	if previous_element and (affects_surrounding_layout(view_element) or affects_surrounding_layout(previous_element)) and not is_content_unchanged(view_element, previous_element) then invalidate_size(node) end
 	local item = view_state and view_state.nodes_by_item_key.all
 	if view_element.single_element and view_state and item then
 		local child = reuse_or_create_node(node.tree_state, node, item, "all", view_element.single_element)
 		if child ~= item then view_state.nodes_by_item_key.all, child.y, child.fill_number = child, huge, view_state.fill_count end
 	end
-	if not view_state or view_state.scroll_position ~= spot then initialize_view_state(node, spot, view_state) end
+	if not view_state or view_state.scroll_position ~= scroll_position then initialize_view_state(node, scroll_position, view_state) end
 	view_state = node.view_state
 	if view_state and control and previous_control and previous_control.active_item_key ~= control.active_item_key then
 		-- The active item looks like a focused element, so draw the old and the new one again.
@@ -612,9 +612,9 @@ local function apply_view_change(node, view_element, previous_element)
 	if view_state and control and control.active_item_key and previous_control and (previous_control.active_item_key ~= control.active_item_key or previous_control.scroll_request_id ~= control.scroll_request_id) then
 		-- Store the first item now, because the view may be filled again before the item is revealed.
 		view_state.item_key_to_reveal, view_state.first_index_before_reveal = control.active_item_key, view_state.first_index
-		for n, child in ipairs(node.children) do
+		for child_index, child in ipairs(node.children) do
 			if child.y > -1 then
-				view_state.first_index_before_reveal = view_state.first_index + n - 1
+				view_state.first_index_before_reveal = view_state.first_index + child_index - 1
 				break
 			end
 		end
@@ -661,9 +661,9 @@ function apply_element_change(node, previous_element)
 		if previous_element and not is_content_unchanged(element, previous_element) then invalidate_size(node) end
 		if previous_element and get_clip_border(previous_element) ~= element.clip_border then tree_state.is_redraw_needed = true end
 		if (element.overlay ~= nil) ~= (previous_element ~= nil and get_overlay_placement(previous_element) ~= nil) then set_overlay_listed(node, element.overlay ~= nil) end
-		local before = previous_element and get_group_effects(previous_element)
-		if not are_group_effects_equal(element.effects, before) then
-			tree_state.picture_count, tree_state.is_redraw_needed = tree_state.picture_count + (element.effects and 1 or 0) - (before and 1 or 0), true
+		local previous_effects = previous_element and get_group_effects(previous_element)
+		if not are_group_effects_equal(element.effects, previous_effects) then
+			tree_state.picture_count, tree_state.is_redraw_needed = tree_state.picture_count + (element.effects and 1 or 0) - (previous_effects and 1 or 0), true
 			if node.drawn_position then add_damage(tree_state, node.drawn_position) end
 			-- The group isn't drawn as one picture anymore, or its effects have changed.
 			node.drawn_position, node.display_list = nil, nil
@@ -682,13 +682,13 @@ end
 -- Returns the editor of a text element if the text can have several lines.
 local function get_multiline_editor(element)
 	--: is(element, elements.Element)
-	--: returns(Optional(text_editor.Editor))
+	--: returns(Optional(text_editors.Editor))
 	if element.discriminator == "text" then return element.editor end
 	return nil
 end
 local function get_long_text_editor(element)
 	--: is(element, elements.Element)
-	--: returns(Optional(text_editor.Editor))
+	--: returns(Optional(text_editors.Editor))
 	local multiline_editor = get_multiline_editor(element)
 	if multiline_editor and multiline_editor.edited_text.multiline then return multiline_editor end
 	return nil
@@ -726,13 +726,13 @@ local function get_line_number_gap(style)
 end
 
 -- Returns the width of the line numbers beside a text, including the space after them.
-local function compute_gutter_width(text_element, on)
+local function compute_gutter_width(text_element, text_editor)
 	--: is(text_element, elements.TextElement)
-	--: is(on, text_editor.Editor)
+	--: is(text_editor, text_editors.Editor)
 	--: returns(Number)
-	local comparison = on.comparison
-	if not text_element.line_number_color then return (comparison or on.folding) and get_line_number_gap(text_element.style) or 0 end
-	local lines = (piece_tree.measured(on.edited_text.content, piece_tree.lines)[1] or 0) + 1
+	local comparison = text_editor.comparison
+	if not text_element.line_number_color then return (comparison or text_editor.folding) and get_line_number_gap(text_element.style) or 0 end
+	local lines = (piece_tree.measured(text_editor.edited_text.content, piece_tree.lines)[1] or 0) + 1
 	if comparison then lines = max(lines, (piece_tree.measured(comparison.base, piece_tree.lines)[1] or 0) + 1) end
 	-- In fonts whose digits differ in width, 8 is one of the widest. Reserve space for at least three digits, so that a short text doesn't
 	-- move at every tenth line.
@@ -743,23 +743,23 @@ end
 local MIN_COLUMN_WIDTH_IN_LETTERS = 80
 
 -- Lays out a multiline text for the width w, beside its line numbers, and beside its base if there is enough space.
-local function layout_long_text(node, text_element, on, width)
-	--: is(node, Node); is(text_element, elements.TextElement); is(on, text_editor.Editor); is(width, Number)
+local function layout_long_text(node, text_element, text_editor, width)
+	--: is(node, Node); is(text_element, elements.TextElement); is(text_editor, text_editors.Editor); is(width, Number)
 	--: returns()
-	local gutter, gap, text_view_state, parts = compute_gutter_width(text_element, on), get_line_number_gap(text_element.style), get_text_view_state(node), on.virtualized_layout
-	local half = floor((width - CARET_WIDTH_PX - gap) / 2)
-	local is_beside = on.comparison ~= nil and parts ~= nil and half - gutter >= MIN_COLUMN_WIDTH_IN_LETTERS * parts.letter
-	on:set_beside(is_beside, half + gap, gutter)
-	local aside = { text_x = gutter, end_x = half, changed_text_x = half + gap } --: is(aside, BaseTextColumn)
+	local gutter, gap, text_view_state, parts = compute_gutter_width(text_element, text_editor), get_line_number_gap(text_element.style), get_text_view_state(node), text_editor.virtualized_layout
+	local column_width = floor((width - CARET_WIDTH_PX - gap) / 2)
+	local is_beside = text_editor.comparison ~= nil and parts ~= nil and column_width - gutter >= MIN_COLUMN_WIDTH_IN_LETTERS * parts.letter
+	text_editor:set_beside(is_beside, column_width + gap, gutter)
+	local aside = { text_x = gutter, end_x = column_width, changed_text_x = column_width + gap } --: is(aside, BaseTextColumn)
 	text_view_state.base_text_column = is_beside and aside or nil
-	text_view_state.hidden_start_width = is_beside and -(half + gap + gutter) or -gutter
-	if text_element.display_options and not text_element.display_options.should_wrap_lines and not on.comparison then
+	text_view_state.hidden_start_width = is_beside and -(column_width + gap + gutter) or -gutter
+	if text_element.display_options and not text_element.display_options.should_wrap_lines and not text_editor.comparison then
 		text_view_state.horizontal_scroll_position = text_view_state.horizontal_scroll_position or 0
 		text_view_state.hidden_start_width = text_view_state.horizontal_scroll_position - gutter
-		return on:set_width(nil)
+		return text_editor:set_width(nil)
 	end
 	text_view_state.horizontal_scroll_position = nil
-	on:set_width(max(1, is_beside and half - gutter or width - CARET_WIDTH_PX - gutter))
+	text_editor:set_width(max(1, is_beside and column_width - gutter or width - CARET_WIDTH_PX - gutter))
 end
 
 -- Sizes ---------------------------------------------------------------------------
@@ -776,7 +776,7 @@ local function text_layout(node, text_element)
 	if not layout then
 		local emphasis = highlighted_ranges and {} or nil --: is(emphasis, Optional(List(text_layouts.Emphasis)))
 		for _, highlighted_range in ipairs(highlighted_ranges or {}) do
-			local kind = text_editor.named(code_colors.EMPHASIS_BY_NAME, highlighted_range.name)
+			local kind = text_editors.named(code_colors.EMPHASIS_BY_NAME, highlighted_range.name)
 			if kind and emphasis then emphasis[#emphasis + 1] = { start_byte = highlighted_range.from_byte, end_byte = highlighted_range.to_byte, font_style = kind } end
 		end
 		layout = text_layouts.new(text_element.text, text_element.style, emphasis)
@@ -790,13 +790,13 @@ local function create_layout_children(node)
 	--: is(node, Node)
 	--: returns(elements.LayoutChildren)
 	local nodes, child = node.children, node.tree_state.create_layout_child
-	for _, one in ipairs(nodes) do
-		if is_overlay(one) then
-			local rest = create_empty_node_list()
-			for _, n in ipairs(nodes) do
-				if not is_overlay(n) then rest[#rest + 1] = n end
+	for _, owned_node in ipairs(nodes) do
+		if is_overlay(owned_node) then
+			local remaining_nodes = create_empty_node_list()
+			for _, other_node in ipairs(nodes) do
+				if not is_overlay(other_node) then remaining_nodes[#remaining_nodes + 1] = other_node end
 			end
-			nodes = rest
+			nodes = remaining_nodes
 			break
 		end
 	end
@@ -828,28 +828,28 @@ end
 function Node:measure_intrinsic_widths()
 	--: returns(Number, Number)
 	if self.min_content_width >= 0 then return self.min_content_width, self.max_content_width end
-	local element, narrow, width = self.element, 0, 0
+	local element, min_width, max_width = self.element, 0, 0
 	if element.discriminator == "text" then
 		if element.editor then
-			narrow, width = element.style.size * 3, element.style.size * 12
+			min_width, max_width = element.style.size * 3, element.style.size * 12
 		else
 			local layout = text_layout(self, element)
-			narrow, width = layout:min_width(), layout:intrinsic_width()
-			if not element.should_fill_width then narrow, width = ceil(narrow), ceil(width) end
+			min_width, max_width = layout:min_width(), layout:intrinsic_width()
+			if not element.should_fill_width then min_width, max_width = ceil(min_width), ceil(max_width) end
 		end
 	elseif element.discriminator == "drawing" then
-		narrow, width = element.width, element.width
+		min_width, max_width = element.width, element.width
 	elseif element.discriminator == "group" then
-		narrow, width = element.layout_manager.measure_intrinsic_widths(create_layout_children(self))
+		min_width, max_width = element.layout_manager.measure_intrinsic_widths(create_layout_children(self))
 	elseif element.discriminator == "part" then
 		local child = self.children[1]
-		if child and not get_overlay_placement(child.element) then narrow, width = child:measure_intrinsic_widths() end
+		if child and not get_overlay_placement(child.element) then min_width, max_width = child:measure_intrinsic_widths() end
 	else
-		local first = fits_its_content(element) and get_or_create_first_item(self) or nil
-		if first then narrow, width = first:measure_intrinsic_widths() end
+		local first_item = fits_its_content(element) and get_or_create_first_item(self) or nil
+		if first_item then min_width, max_width = first_item:measure_intrinsic_widths() end
 	end
-	self.min_content_width, self.max_content_width = narrow, width
-	return narrow, width
+	self.min_content_width, self.max_content_width = min_width, max_width
+	return min_width, max_width
 end
 
 function Node:get_min_and_empty_width()
@@ -876,10 +876,10 @@ end
 local function is_focus_in_overlay_of_item(node)
 	--: is(node, Node)
 	--: returns(Boolean)
-	local at = node.tree_state.nodes_by_path[node.tree_state.focused_path or ""]
-	while at and at ~= node do
-		if get_overlay_placement(at.element) then return true end
-		at = at.parent
+	local ancestor = node.tree_state.nodes_by_path[node.tree_state.focused_path or ""]
+	while ancestor and ancestor ~= node do
+		if get_overlay_placement(ancestor.element) then return true end
+		ancestor = ancestor.parent
 	end
 	return false
 end
@@ -888,34 +888,34 @@ end
 -- The heights of items that have been visible are known (ui.item_height_estimates). The others count with the average height, so a few high
 -- items among many low ones don't change the size of the visible part during scrolling. Items at the same y form a row and share its height
 -- equally, so this works for every layout that scrolls vertically.
-local function estimate_visible_range(height_estimates, nodes, first, count, h)
+local function estimate_visible_range(height_estimates, nodes, first_index, count, visible_height)
 	--: is(height_estimates, item_height_estimates.ItemHeightEstimates)
 	--: is(nodes, List(Node))
-	--: is(first, Number)
+	--: is(first_index, Number)
 	--: is(count, Number)
-	--: is(h, Number)
+	--: is(visible_height, Number)
 	--: returns(Number, Number)
 	local top, bottom = nodes[1], nodes[#nodes]
 	if not top or not bottom then return 0, 1 end
 	-- A row ends where the next one starts. The height of the last row is that of its highest item.
-	local from, y, height = 1, top.y, 0
-	for n, child in ipairs(nodes) do
+	local row_start, y, height = 1, top.y, 0
+	for child_index, child in ipairs(nodes) do
 		if child.y ~= y then
-			for i = from, n - 1 do height_estimates:set_item_height(count, first + i - 1, (child.y - y) / (n - from)) end
-			from, y, height = n, child.y, 0
+			for i = row_start, child_index - 1 do height_estimates:set_item_height(count, first_index + i - 1, (child.y - y) / (child_index - row_start)) end
+			row_start, y, height = child_index, child.y, 0
 		end
 		height = max(height, child.height)
 	end
-	for i = from, #nodes do height_estimates:set_item_height(count, first + i - 1, height / (#nodes - from + 1)) end
-	local above, estimate_total_height = height_estimates:estimate_height_before(first), height_estimates:estimate_total_height()
-	local is_start, is_end = first == 1 and top.y >= 0, first + #nodes - 1 == count and bottom.y + bottom.height <= h + 1e-6
-	if above and estimate_total_height and estimate_total_height > 0 then
+	for i = row_start, #nodes do height_estimates:set_item_height(count, first_index + i - 1, height / (#nodes - row_start + 1)) end
+	local height_before, total_height = height_estimates:estimate_height_before(first_index), height_estimates:estimate_total_height()
+	local is_start, is_end = first_index == 1 and top.y >= 0, first_index + #nodes - 1 == count and bottom.y + bottom.height <= visible_height + 1e-6
+	if height_before and total_height and total_height > 0 then
 		if is_start and is_end then return 0, 1 end
-		local part = min(1, h / max(estimate_total_height, h))
-		if is_end then return 1 - part, 1 end
+		local visible_fraction = min(1, visible_height / max(total_height, visible_height))
+		if is_end then return 1 - visible_fraction, 1 end
 		-- The view isn't at its end, so don't return exactly the end.
-		local start = is_start and 0 or min(max(0, (above - top.y) / estimate_total_height), 1 - part - 1e-6)
-		return max(0, start), max(0, start) + part
+		local start = is_start and 0 or min(max(0, (height_before - top.y) / total_height), 1 - visible_fraction - 1e-6)
+		return max(0, start), max(0, start) + visible_fraction
 	end
 	-- No item has a height.
 	return 0, 1
@@ -961,36 +961,36 @@ local function place_view_items(node, view_state, view_element)
 	local available_space = { width = node.width, height = node.height, is_right_to_left = tree_state.person.is_right_to_left, horizontal_scroll_position = scroll_anchor.horizontal_offset_px, max_overscroll_before = view_state.is_content_held_in_place and huge or view_state.max_overscroll_before, max_overscroll_after = view_state.is_content_held_in_place and huge or view_state.max_overscroll_after }
 	--: is(available_space, elements.AvailableSpace)
 	-- If the item at the scroll position doesn't exist anymore, the item that replaced it takes its position.
-	local index, stays = scroll_anchor.item_index, source.find_scroll_anchor
-	if stays then
-		local other, is_start = stays(scroll_anchor.item_key or "")
-		local there = other and view_state.nodes_by_item_key[other]
+	local index, find_scroll_anchor = scroll_anchor.item_index, source.find_scroll_anchor
+	if find_scroll_anchor then
+		local replacement_key, is_start = find_scroll_anchor(scroll_anchor.item_key or "")
+		local replacement_node = replacement_key and view_state.nodes_by_item_key[replacement_key]
 		if is_start then scroll_anchor = { item_key = nil, item_index = 1, item_offset_px = huge, horizontal_offset_px = scroll_anchor.horizontal_offset_px }
-		elseif other then scroll_anchor = { item_key = other, item_index = index, item_offset_px = there and there.y > -huge and there.y < huge and there.y or scroll_anchor.item_offset_px, horizontal_offset_px = scroll_anchor.horizontal_offset_px } end
+		elseif replacement_key then scroll_anchor = { item_key = replacement_key, item_index = index, item_offset_px = replacement_node and replacement_node.y > -huge and replacement_node.y < huge and replacement_node.y or scroll_anchor.item_offset_px, horizontal_offset_px = scroll_anchor.horizontal_offset_px } end
 		index = scroll_anchor.item_index
 	end
 	-- Use the previous index until the new one is known.
 	if scroll_anchor.item_key then index = source.find_index_of(scroll_anchor.item_key) or index end
-	local first, offset = view_element.scrolling_layout.place_visible_items(items, available_space, max(1, min(index, count)), scroll_anchor.item_offset_px)
-	local shown, i = create_empty_node_list(), first
+	local first_index, offset = view_element.scrolling_layout.place_visible_items(items, available_space, max(1, min(index, count)), scroll_anchor.item_offset_px)
+	local visible_nodes, i = create_empty_node_list(), first_index
 	while true do
 		local child = nodes[i]
 		if not child then break end
 		if child.y < node.height then
-			shown[#shown + 1], child.fill_number = child, pass
+			visible_nodes[#visible_nodes + 1], child.fill_number = child, pass
 			view_state.last_index = i
 		end
 		i = i + 1
 	end
-	if #shown == 0 then view_state.last_index = first - 1 end
-	node.children, view_state.first_index, view_state.item_count = shown, first, count
+	if #visible_nodes == 0 then view_state.last_index = first_index - 1 end
+	node.children, view_state.first_index, view_state.item_count = visible_nodes, first_index, count
 	if view_element.anchored_style_sheet then
 		-- The extra space is removed as soon as the user has scrolled past it. It isn't removed when the content grows, because the content
 		-- may shrink again, such as when the title of a card is edited, and the items would then move.
-		local bottom, over = 0, first == 1 and offset - (view_element.scrolling_layout.leading_space_px or 0) or -huge
-		for _, child in ipairs(shown) do bottom = max(bottom, child.y + child.height) end
-		local under = over < 0 and view_state.last_index == count and max(0, node.height - bottom - (view_element.scrolling_layout.trailing_space_px or 0)) or 0
-		view_state.max_overscroll_before, view_state.max_overscroll_after = max(0, over), (view_state.is_filled_after_scrolling or view_state.is_content_held_in_place) and under or max(view_state.max_overscroll_after, under)
+		local bottom, overscroll_before = 0, first_index == 1 and offset - (view_element.scrolling_layout.leading_space_px or 0) or -huge
+		for _, child in ipairs(visible_nodes) do bottom = max(bottom, child.y + child.height) end
+		local overscroll_after = overscroll_before < 0 and view_state.last_index == count and max(0, node.height - bottom - (view_element.scrolling_layout.trailing_space_px or 0)) or 0
+		view_state.max_overscroll_before, view_state.max_overscroll_after = max(0, overscroll_before), (view_state.is_filled_after_scrolling or view_state.is_content_held_in_place) and overscroll_after or max(view_state.max_overscroll_after, overscroll_after)
 	end
 	view_state.is_filled_after_scrolling = false
 	local focused, control = find_focused_item_key(node), view_element.control
@@ -999,29 +999,29 @@ local function place_view_items(node, view_state, view_element)
 	-- first one whose start is visible. An item that starts above the visible area could still grow, and the items below it must not move
 	-- then. Ignore fractions of a pixel, because a page can't scroll by them.
 	local hold, is_active = 1, false
-	for n, child in ipairs(shown) do
+	for child_index, child in ipairs(visible_nodes) do
 		if child.y > -1 then
-			hold = n
+			hold = child_index
 			break
 		end
 	end
-	local line = shown[hold]
-	for n, child in ipairs(shown) do
+	local line = visible_nodes[hold]
+	for child_index, child in ipairs(visible_nodes) do
 		-- If several items are side by side, prefer the previous anchor, so that the position is restored when the number of columns
 		-- changes and changes back.
 		local is_whole = child.y > -1 and child.y + child.height < node.height + 1
-		if is_whole and control and control.active_item_key == child.key then hold, is_active = n, true
-		elseif not is_active and (is_whole and on_it == child.key or line and child.key == scroll_anchor.item_key and child.y == line.y) then hold = n end
+		if is_whole and control and control.active_item_key == child.key then hold, is_active = child_index, true
+		elseif not is_active and (is_whole and on_it == child.key or line and child.key == scroll_anchor.item_key and child.y == line.y) then hold = child_index end
 	end
-	local held = shown[hold]
+	local anchor_node = visible_nodes[hold]
 	-- An item without a key is identified by its index.
-	view_state.scroll_anchor = { item_key = held and held.key:sub(1, 1) ~= PLACEHOLDER_KEY_PREFIX and held.key or nil, item_index = first + hold - 1, item_offset_px = held and held.y or offset, horizontal_offset_px = available_space.horizontal_scroll_position }
+	view_state.scroll_anchor = { item_key = anchor_node and anchor_node.key:sub(1, 1) ~= PLACEHOLDER_KEY_PREFIX and anchor_node.key or nil, item_index = first_index + hold - 1, item_offset_px = anchor_node and anchor_node.y or offset, horizontal_offset_px = available_space.horizontal_scroll_position }
 	scroll_position:set_scroll_anchor(view_state.scroll_anchor)
 	if focused then
 		local other_node = view_state.nodes_by_item_key[focused]
 		if not other_node or other_node.fill_number ~= pass then
-			local _, there = source.find_index_of(focused)
-			if there then
+			local _, focused_index = source.find_index_of(focused)
+			if focused_index then
 				other_node = node_of(focused)
 				other_node.y, other_node.fill_number = -huge, pass
 			end
@@ -1032,7 +1032,7 @@ local function place_view_items(node, view_state, view_element)
 		bar.changes:read("wanted")
 		-- Items wrap differently in another width.
 		if view_state.measured_width ~= node.width then view_state.item_height_estimates, view_state.measured_width = item_height_estimates.new(), node.width end
-		bar:set_visible_range(node.path, estimate_visible_range(view_state.item_height_estimates, shown, first, count, node.height))
+		bar:set_visible_range(node.path, estimate_visible_range(view_state.item_height_estimates, visible_nodes, first_index, count, node.height))
 	end
 	for key, child in pairs(view_state.nodes_by_item_key) do
 		if child.fill_number ~= pass then
@@ -1067,12 +1067,12 @@ local function set_scroll_anchor(node, view_state, key, index, offset, x)
 	--: is(offset, Number)
 	--: is(x, Optional(Number))
 	--: returns()
-	local at = { item_key = key, item_index = index, item_offset_px = offset, horizontal_offset_px = x or view_state.scroll_anchor.horizontal_offset_px }
-	--: is(at, scroll_positions.ScrollAnchor)
+	local scroll_anchor = { item_key = key, item_index = index, item_offset_px = offset, horizontal_offset_px = x or view_state.scroll_anchor.horizontal_offset_px }
+	--: is(scroll_anchor, scroll_positions.ScrollAnchor)
 	local scroll_position = view_state.scroll_position
 	-- The view is filled right here, so skip its own notification.
-	view_state.scroll_anchor, view_state.needs_fill, view_state.is_filled_after_scrolling, view_state.stays_at_end = at, true, true, false
-	scroll_position:set_scroll_anchor(at)
+	view_state.scroll_anchor, view_state.needs_fill, view_state.is_filled_after_scrolling, view_state.stays_at_end = scroll_anchor, true, true, false
+	scroll_position:set_scroll_anchor(scroll_anchor)
 	scroll_position.changes:record_change("")
 	view_state.scroll_version = scroll_position.changes.version
 	fill_view(node)
@@ -1085,55 +1085,55 @@ local function scroll_item_into_view(node, key)
 	--: returns()
 	local element, view_state = node.element, node.view_state
 	if element.discriminator ~= "view" or not view_state then return end
-	local index, there = element.item_source.find_index_of(key)
-	if not index or not there then return end
+	local index, has_index = element.item_source.find_index_of(key)
+	if not index or not has_index then return end
 	local child = view_state.nodes_by_item_key[key]
 	if child and child.y >= 0 and child.y + child.height <= node.height then return end
-	local first = view_state.first_index_before_reveal or view_state.first_index
+	local first_index = view_state.first_index_before_reveal or view_state.first_index
 	view_state.first_index_before_reveal = nil
-	if index <= first or child and child.y > -huge and child.y < 0 then
+	if index <= first_index or child and child.y > -huge and child.y < 0 then
 		-- Include the space above the first item.
 		return set_scroll_anchor(node, view_state, key, index, index == 1 and huge or 0)
 	end
 	-- The height of an item is only known once it exists. Assume the height of another item, and correct the position afterwards.
 	local other_node = node.children[#node.children]
 	set_scroll_anchor(node, view_state, key, index, node.height - (other_node and other_node.height or 1))
-	local found = view_state.nodes_by_item_key[key]
-	if found and found.y + found.height ~= node.height then
+	local item_node = view_state.nodes_by_item_key[key]
+	if item_node and item_node.y + item_node.height ~= node.height then
 		-- If the item is higher than the view, show its start.
-		set_scroll_anchor(node, view_state, key, index, max(0, node.height - found.height))
+		set_scroll_anchor(node, view_state, key, index, max(0, node.height - item_node.height))
 	end
 end
 
 -- Scrolls to a fraction of the whole content. The heights there are only known once the view is filled.
-local function scroll_view_to_fraction(node, from)
+local function scroll_view_to_fraction(node, fraction)
 	--: is(node, Node)
-	--: is(from, Number)
+	--: is(fraction, Number)
 	--: returns()
 	local element, view_state = node.element, node.view_state
 	if element.discriminator ~= "view" or not view_state or view_state.item_count == 0 then return end
-	local estimate_total_height = view_state.item_height_estimates:estimate_total_height()
-	local at, inside = view_state.item_height_estimates:find_item_at_height(from * (estimate_total_height or 0))
-	if from > 0 and estimate_total_height and at and inside then
+	local total_height = view_state.item_height_estimates:estimate_total_height()
+	local item_index, offset_in_item = view_state.item_height_estimates:find_item_at_height(fraction * (total_height or 0))
+	if fraction > 0 and total_height and item_index and offset_in_item then
 		-- Uses the same estimate as estimate_visible_range. Filling the view shows whether this is the end.
-		return set_scroll_anchor(node, view_state, element.item_source.find_key_at(at), at, -inside)
+		return set_scroll_anchor(node, view_state, element.item_source.find_key_at(item_index), item_index, -offset_in_item)
 	end
-	local index = min(view_state.item_count, floor(from * view_state.item_count) + 1)
-	set_scroll_anchor(node, view_state, element.item_source.find_key_at(index), index, from == 0 and huge or 0)
-	if from == 0 then return end
+	local index = min(view_state.item_count, floor(fraction * view_state.item_count) + 1)
+	set_scroll_anchor(node, view_state, element.item_source.find_key_at(index), index, fraction == 0 and huge or 0)
+	if fraction == 0 then return end
 	local top = node.children[1]
 	-- The view didn't get that far, so this is the end.
 	if not top or top.y ~= 0 then return end
-	local row, high = 0, top.height
+	local row_item_count, row_height = 0, top.height
 	for _, child in ipairs(node.children) do
 		if child.y ~= 0 then
-			high = child.y
+			row_height = child.y
 			break
 		end
-		row = row + 1
+		row_item_count = row_item_count + 1
 	end
-	local hidden = (from * view_state.item_count - (view_state.first_index - 1)) / row
-	if hidden > 0 then set_scroll_anchor(node, view_state, top.key, view_state.first_index, -hidden * high) end
+	local hidden = (fraction * view_state.item_count - (view_state.first_index - 1)) / row_item_count
+	if hidden > 0 then set_scroll_anchor(node, view_state, top.key, view_state.first_index, -hidden * row_height) end
 end
 
 -- Returns whether the caret is in this node and visible. At the last line it's exactly at the edge, so allow for rounding errors.
@@ -1142,96 +1142,96 @@ local function is_caret_visible_in_node(self)
 	--: returns(Boolean)
 	local tree_state = self.tree_state
 	local node = tree_state.focused_path and tree_state.nodes_by_path[tree_state.focused_path]
-	local on = node and get_multiline_editor(node.element)
-	if not node or not on or not is_node_inside(node, self) then return false end
-	local _, y, height = on:caret_rect()
+	local text_editor = node and get_multiline_editor(node.element)
+	if not node or not text_editor or not is_node_inside(node, self) then return false end
+	local _, y, height = text_editor:caret_rect()
 	if not y or not height then return false end
-	local one = node --: is(one, Optional(Node))
-	while one and one ~= self do
-		if one.y == -huge or one.y == huge then return false end
-		y, one = y + one.y, one.parent
+	local ancestor = node --: is(ancestor, Optional(Node))
+	while ancestor and ancestor ~= self do
+		if ancestor.y == -huge or ancestor.y == huge then return false end
+		y, ancestor = y + ancestor.y, ancestor.parent
 	end
 	return y > -1 and y + height < self.height + 1
 end
 
-function Node:measure(w, height)
-	--: is(w, Number)
+function Node:measure(available_width, height)
+	--: is(available_width, Number)
 	--: is(height, Optional(Number))
 	--: returns(Number, Number)
-	local element, old_w, old_h, view_state = self.element, self.width, self.height, self.view_state
-	local holds = view_state and element.discriminator == "view" and element.anchored_style_sheet or nil
-	if self.is_size_valid and self.measured_for_width == w and self.measured_for_height == (height or -1) then
+	local element, old_width, old_height, view_state = self.element, self.width, self.height, self.view_state
+	local anchored_style_sheet = view_state and element.discriminator == "view" and element.anchored_style_sheet or nil
+	if self.is_size_valid and self.measured_for_width == available_width and self.measured_for_height == (height or -1) then
 		if view_state then view_state.resize_count_when_sized = self.tree_state.resize_count end
 		return self.width, self.height
 	end
-	self.measured_for_width, self.measured_for_height, self.is_size_valid = w, height or -1, true
+	self.measured_for_width, self.measured_for_height, self.is_size_valid = available_width, height or -1, true
 	if element.discriminator == "text" then
 		local long_text_editor = get_long_text_editor(element)
 		if long_text_editor then
-			layout_long_text(self, element, long_text_editor, w)
+			layout_long_text(self, element, long_text_editor, available_width)
 		end
 		local layout = text_layout(self, element)
 		if element.editor then
-			self.width, self.height = w, long_text_editor and max(long_text_editor:height(), height or 0) or layout.height
+			self.width, self.height = available_width, long_text_editor and max(long_text_editor:height(), height or 0) or layout.height
 			if long_text_editor then self.tree_state.long_text_nodes[self] = true end
 		elseif element.should_fill_width then
 			local _, width = self:measure_intrinsic_widths()
-			layout:set_width(not element.is_single_line and w < width - WRAP_TOLERANCE_PX and w or nil, w)
-			self.width, self.height = w, layout.height
+			layout:set_width(not element.is_single_line and available_width < width - WRAP_TOLERANCE_PX and available_width or nil, available_width)
+			self.width, self.height = available_width, layout.height
 		else
 			local _, width = self:measure_intrinsic_widths()
-			layout:set_width(w < width and w or nil)
-			self.width, self.height = min(w, ceil(layout.width)), layout.height
+			layout:set_width(available_width < width and available_width or nil)
+			self.width, self.height = min(available_width, ceil(layout.width)), layout.height
 		end
 	elseif element.discriminator == "drawing" then
-		self.width, self.height = element.width > 0 and min(w, element.width) or w, element.height > 0 and element.height or height or 0
+		self.width, self.height = element.width > 0 and min(available_width, element.width) or available_width, element.height > 0 and element.height or height or 0
 	elseif element.discriminator == "group" then
-		local available_space = { width = w, height = height, is_right_to_left = self.tree_state.person.is_right_to_left }
+		local available_space = { width = available_width, height = height, is_right_to_left = self.tree_state.person.is_right_to_left }
 		--: is(available_space, elements.AvailableSpace)
 		self.width, self.height = element.layout_manager.place_children(create_layout_children(self), available_space)
 	elseif element.discriminator == "view" then
 		local new_h = height or fits_its_content(element) and huge or 0
-		if view_state and holds then
-			local by, top = old_h - new_h, self.children[1]
+		if view_state and anchored_style_sheet then
+			local height_change, first_child = old_height - new_h, self.children[1]
 			-- A text whose start is visible keeps its start visible, because nothing would show that its first lines are hidden. Rows also
 			-- don't keep their position under the pointer while the user types in a field beside them, such as a search field.
 			local focused = self.tree_state.focused_path and self.tree_state.nodes_by_path[self.tree_state.focused_path]
 			local is_led = focused ~= nil and get_multiline_editor(focused.element) ~= nil and not is_node_inside(focused, self)
-			local is_start = (element.single_element ~= nil or is_led and view_state.first_index == 1) and top ~= nil and top.y >= 0
-			if by ~= 0 and not is_start and self.tree_state.is_root_or_page_rebuilt and view_state.anchored_style_sheet == holds and view_state.resize_count_when_sized == self.tree_state.resize_count then
+			local is_start = (element.single_element ~= nil or is_led and view_state.first_index == 1) and first_child ~= nil and first_child.y >= 0
+			if height_change ~= 0 and not is_start and self.tree_state.is_root_or_page_rebuilt and view_state.anchored_style_sheet == anchored_style_sheet and view_state.resize_count_when_sized == self.tree_state.resize_count then
 				-- Apply the changes of the content with the previous height first.
 				fill_view(self)
 				if is_caret_visible_in_node(self) then self.tree_state.path_to_scroll_into_view = self.tree_state.focused_path end
 				self.height, view_state.is_content_held_in_place = new_h, true
 				local scroll_anchor = view_state.scroll_anchor
-				set_scroll_anchor(self, view_state, scroll_anchor.item_key, scroll_anchor.item_index, scroll_anchor.item_offset_px - by)
+				set_scroll_anchor(self, view_state, scroll_anchor.item_key, scroll_anchor.item_index, scroll_anchor.item_offset_px - height_change)
 				view_state.is_content_held_in_place = false
-			elseif view_state.anchored_style_sheet ~= holds or view_state.resize_count_when_sized ~= self.tree_state.resize_count then view_state.max_overscroll_before, view_state.max_overscroll_after = 0, 0 end
-			view_state.anchored_style_sheet, view_state.resize_count_when_sized = holds, self.tree_state.resize_count
+			elseif view_state.anchored_style_sheet ~= anchored_style_sheet or view_state.resize_count_when_sized ~= self.tree_state.resize_count then view_state.max_overscroll_before, view_state.max_overscroll_after = 0, 0 end
+			view_state.anchored_style_sheet, view_state.resize_count_when_sized = anchored_style_sheet, self.tree_state.resize_count
 		end
-		self.width, self.height = w, new_h
+		self.width, self.height = available_width, new_h
 		fill_view(self)
 		if fits_its_content(element) then self.height = self:get_content_height() or self.height end
 	else
 		local child = self.children[1]
 		if child and get_overlay_placement(child.element) then self.width, self.height = 0, 0 elseif child then
-			self.width, self.height = child:measure(w, height)
+			self.width, self.height = child:measure(available_width, height)
 			child:set_position(0, 0)
 		end
 	end
-	if self.width ~= old_w or self.height ~= old_h then self.display_list = nil end
+	if self.width ~= old_width or self.height ~= old_height then self.display_list = nil end
 	return self.width, self.height
 end
 
 -- Returns the height of the content if all of it is visible and lower than the node, or nil.
 function Node:get_content_height()
 	--: returns(Optional(Number))
-	local element, view_state, last = self.element, self.view_state, self.children[#self.children]
-	if element.discriminator == "part" then return last and last:get_content_height() end
+	local element, view_state, last_child = self.element, self.view_state, self.children[#self.children]
+	if element.discriminator == "part" then return last_child and last_child:get_content_height() end
 	if element.discriminator ~= "view" or not view_state or view_state.first_index > 1 or view_state.last_index < view_state.item_count then return nil end
 	local tail = element.scrolling_layout.trailing_space_px or 0
-	local high = last and last.y + last.height + tail or tail
-	return high < self.height and high or nil
+	local content_height = last_child and last_child.y + last_child.height + tail or tail
+	return content_height < self.height and content_height or nil
 end
 
 function Node:set_position(x, y)
@@ -1298,9 +1298,9 @@ end
 -- same name.
 function UI:take_errors()
 	--: returns(List(String))
-	local errors, none = self.tree_state.errors, {}
-	--: is(none, List(String))
-	self.tree_state.errors = none
+	local errors, empty_errors = self.tree_state.errors, {}
+	--: is(empty_errors, List(String))
+	self.tree_state.errors = empty_errors
 	return errors
 end
 
@@ -1336,13 +1336,13 @@ local function list_enclosing_paths(tree_state, path)
 end
 
 -- Returns those of the paths that are inside the part at this path, relative to it.
-local function set_of_paths_inside(names, at)
+local function set_of_paths_inside(names, part_path)
 	--: is(names, interaction_states.PathSet)
-	--: is(at, String)
+	--: is(part_path, String)
 	--: returns(interaction_states.PathSet)
-	local out = {} --: is(out, interaction_states.PathSet)
-	for name in pairs(names) do if text_operations.starts(name, at .. "/") then out[name:sub(#at + 1)] = true end end
-	return out
+	local relative_paths = {} --: is(relative_paths, interaction_states.PathSet)
+	for name in pairs(names) do if text_operations.starts(name, part_path .. "/") then relative_paths[name:sub(#part_path + 1)] = true end end
+	return relative_paths
 end
 
 -- Sets the hovered and the pressed control. innermost_hovered_path, innermost_pressed_path: the innermost elements there, which don't have
@@ -1356,7 +1356,7 @@ function UI:set_pointer_state(hovered_path, pressed_path, innermost_hovered_path
 	local tree_state = self.tree_state
 	local names_over, names_held = list_enclosing_paths(tree_state, innermost_hovered_path), list_enclosing_paths(tree_state, innermost_pressed_path)
 	tree_state.interaction_state:set_hovered_and_pressed(names_over, names_held)
-	for at, guest in pairs(tree_state.nested_ui_contexts_by_path) do guest.interaction_state:set_hovered_and_pressed(set_of_paths_inside(names_over, at), set_of_paths_inside(names_held, at)) end
+	for part_path, context in pairs(tree_state.nested_ui_contexts_by_path) do context.interaction_state:set_hovered_and_pressed(set_of_paths_inside(names_over, part_path), set_of_paths_inside(names_held, part_path)) end
 	if tree_state.hovered_path ~= hovered_path then
 		invalidate_control_state(tree_state, tree_state.hovered_path)
 		invalidate_control_state(tree_state, hovered_path)
@@ -1374,12 +1374,12 @@ local function find_focusable_ancestor(tree_state, path)
 	--: is(tree_state, TreeState)
 	--: is(path, String)
 	--: returns(Optional(String))
-	local above = path:match("^(.*)/[^/]*$")
-	while above do
-		local node = tree_state.nodes_by_path[above]
+	local parent_path = path:match("^(.*)/[^/]*$")
+	while parent_path do
+		local node = tree_state.nodes_by_path[parent_path]
 		local control = node and node.element.control
-		if control and control.is_focusable and not control.is_disabled then return above end
-		above = above:match("^(.*)/[^/]*$")
+		if control and control.is_focusable and not control.is_disabled then return parent_path end
+		parent_path = parent_path:match("^(.*)/[^/]*$")
 	end
 	return nil
 end
@@ -1393,19 +1393,19 @@ local function update_interaction_focus(tree_state)
 	local name = node and node.name
 	if name and node and node.view_state and control and control.active_item_key then name = name .. "/" .. path_component_from_key(control.active_item_key) end
 	tree_state.interaction_state:set_focused_path(name, tree_state.is_focused_by_keyboard)
-	for at, guest in pairs(tree_state.nested_ui_contexts_by_path) do
-		guest.interaction_state:set_focused_path(name and text_operations.starts(name, at .. "/") and name:sub(#at + 1) or nil, tree_state.is_focused_by_keyboard)
+	for part_path, context in pairs(tree_state.nested_ui_contexts_by_path) do
+		context.interaction_state:set_focused_path(name and text_operations.starts(name, part_path .. "/") and name:sub(#part_path + 1) or nil, tree_state.is_focused_by_keyboard)
 	end
 end
 
 -- Views keep the focused item in place, so the view that had the focus has to choose another item.
-local function refill_views_around(tree_state, old)
+local function refill_views_around(tree_state, path)
 	--: is(tree_state, TreeState)
-	--: is(old, String)
+	--: is(path, String)
 	--: returns()
-	for position in old:gmatch("()/") do
-		local around = tree_state.nodes_by_path[old:sub(1, position - 1)]
-		if around and around.view_state then request_fill(around) end
+	for position in path:gmatch("()/") do
+		local ancestor = tree_state.nodes_by_path[path:sub(1, position - 1)]
+		if ancestor and ancestor.view_state then request_fill(ancestor) end
 	end
 end
 
@@ -1420,7 +1420,7 @@ function UI:set_focus(path, is_by_keyboard)
 	tree_state.is_focused_by_keyboard = is_by_keyboard
 	tree_state.ui_state:set_focus(path, is_by_keyboard)
 	if path == previous_focused_path then return invalidate_control_state(tree_state, path) end
-	local before, node = previous_focused_path and tree_state.nodes_by_path[previous_focused_path], path and tree_state.nodes_by_path[path]
+	local previous_node, node = previous_focused_path and tree_state.nodes_by_path[previous_focused_path], path and tree_state.nodes_by_path[path]
 	tree_state.focused_path = path
 	if is_by_keyboard then tree_state.path_to_scroll_into_view = path end
 	invalidate_control_state(tree_state, previous_focused_path)
@@ -1430,10 +1430,10 @@ function UI:set_focus(path, is_by_keyboard)
 		refill_views_around(tree_state, previous_focused_path)
 	end
 	if path and previous_focused_path then tree_state.previous_focus_by_path[path] = previous_focused_path end
-	local lost = before and before.element.control and before.element.control.on_focus_change
+	local lost = previous_node and previous_node.element.control and previous_node.element.control.on_focus_change
 	if lost then lost(false, is_by_keyboard) end
-	local got = node and node.element.control and node.element.control.on_focus_change
-	if got then got(true, is_by_keyboard) end
+	local on_focus_change = node and node.element.control and node.element.control.on_focus_change
+	if on_focus_change then on_focus_change(true, is_by_keyboard) end
 end
 
 local function report_duplicate_names(tree_state)
@@ -1463,14 +1463,14 @@ local function scroll_ancestors_to_show(node, y, height)
 		if node.y == -huge or node.y == huge or get_overlay_placement(node.element) then return end
 		y = y + node.y
 		if view_state then
-			local by = 0
-			if y + height > parent.height then by = parent.height - y - height end
-			if y + by < 0 then by = -y end
+			local scroll_distance = 0
+			if y + height > parent.height then scroll_distance = parent.height - y - height end
+			if y + scroll_distance < 0 then scroll_distance = -y end
 			-- After a jump to a distant part, center it, so that its surroundings are visible too.
-			if abs(by) > parent.height / 2 and height < parent.height then by = (parent.height - height) / 2 - y end
-			if by ~= 0 then
-				set_scroll_anchor(parent, view_state, view_state.scroll_anchor.item_key, view_state.scroll_anchor.item_index, view_state.scroll_anchor.item_offset_px + by)
-				y = y + by
+			if abs(scroll_distance) > parent.height / 2 and height < parent.height then scroll_distance = (parent.height - height) / 2 - y end
+			if scroll_distance ~= 0 then
+				set_scroll_anchor(parent, view_state, view_state.scroll_anchor.item_key, view_state.scroll_anchor.item_index, view_state.scroll_anchor.item_offset_px + scroll_distance)
+				y = y + scroll_distance
 			end
 		end
 		node = parent
@@ -1478,57 +1478,57 @@ local function scroll_ancestors_to_show(node, y, height)
 end
 
 -- Returns the width of the widest line that is laid out, and the space for the lines.
-local function measure_visible_line_width(node, on)
-	--: is(node, Node); is(on, text_editor.Editor)
+local function measure_visible_line_width(node, text_editor)
+	--: is(node, Node); is(text_editor, text_editors.Editor)
 	--: returns(Number, Number)
 	local text_view_state, widest = get_text_view_state(node), 0 --: is(widest, Number)
-	for _, line in ipairs(on.layout.lines) do widest = max(widest, line.x + line.width) end
+	for _, line in ipairs(text_editor.layout.lines) do widest = max(widest, line.x + line.width) end
 	return widest + CARET_WIDTH_PX, max(1, node.width - ((text_view_state.horizontal_scroll_position or 0) - text_view_state.hidden_start_width))
 end
 
 -- Scrolls a text without line wrapping sideways. The width is only known for the lines that are laid out. Returns whether the text moved.
-local function scroll_text_sideways(node, on, across)
-	--: is(node, Node); is(on, text_editor.Editor); is(across, Number)
+local function scroll_text_sideways(node, text_editor, scroll_position)
+	--: is(node, Node); is(text_editor, text_editors.Editor); is(scroll_position, Number)
 	--: returns(Boolean)
 	local text_view_state = get_text_view_state(node)
 	local previous_horizontal_scroll_position = text_view_state.horizontal_scroll_position
 	if not previous_horizontal_scroll_position then return false end
-	local gutter, width, room = previous_horizontal_scroll_position - text_view_state.hidden_start_width, measure_visible_line_width(node, on)
-	across = max(0, min(across, width - room))
-	if across == previous_horizontal_scroll_position then return false end
-	text_view_state.horizontal_scroll_position, text_view_state.hidden_start_width, node.display_list = across, across - gutter, nil
+	local gutter, width, visible_width = previous_horizontal_scroll_position - text_view_state.hidden_start_width, measure_visible_line_width(node, text_editor)
+	scroll_position = max(0, min(scroll_position, width - visible_width))
+	if scroll_position == previous_horizontal_scroll_position then return false end
+	text_view_state.horizontal_scroll_position, text_view_state.hidden_start_width, node.display_list = scroll_position, scroll_position - gutter, nil
 	node.tree_state.is_redraw_needed = true
 	return true
 end
 -- Applies the position that the horizontal scroll bar requests, and tells the scroll bar which part is visible.
-local function sync_horizontal_scroll_bar(node, on)
-	--: is(node, Node); is(on, text_editor.Editor)
+local function sync_horizontal_scroll_bar(node, text_editor)
+	--: is(node, Node); is(text_editor, text_editors.Editor)
 	--: returns()
 	local bar = node.element.discriminator == "text" and node.element.horizontal_scroll_bar
 	if not bar then return end
-	local width, room = measure_visible_line_width(node, on)
+	local width, visible_width = measure_visible_line_width(node, text_editor)
 	local wanted, across = bar.requested_visible_start, get_text_view_state(node).horizontal_scroll_position
 	bar.requested_visible_start = nil
 	if not across then return bar:set_visible_range(node.path, 0, 1) end
 	-- Wider lines may not exist anymore.
-	width = max(width, across + room)
+	width = max(width, across + visible_width)
 	if wanted then
-		scroll_text_sideways(node, on, wanted * width)
+		scroll_text_sideways(node, text_editor, wanted * width)
 		across = get_text_view_state(node).horizontal_scroll_position or 0
 	end
-	bar:set_visible_range(node.path, across / width, (across + room) / width)
+	bar:set_visible_range(node.path, across / width, (across + visible_width) / width)
 end
 
 -- Scrolls sideways so that the caret is visible with some letters beside it.
-local function scroll_caret_into_view_sideways(node, on)
-	--: is(node, Node); is(on, text_editor.Editor)
+local function scroll_caret_into_view_sideways(node, text_editor)
+	--: is(node, Node); is(text_editor, text_editors.Editor)
 	--: returns()
-	local text_view_state, x = get_text_view_state(node), (on:caret_rect())
+	local text_view_state, x = get_text_view_state(node), (text_editor:caret_rect())
 	local across = text_view_state.horizontal_scroll_position
 	if not across or not x then return end
-	local room = node.width - (across - text_view_state.hidden_start_width) - CARET_WIDTH_PX
-	local beside = min(room / 4, 4 * (on.virtualized_layout and on.virtualized_layout.letter or 0))
-	scroll_text_sideways(node, on, max(x + beside - room, min(across, max(0, x - beside))))
+	local visible_width = node.width - (across - text_view_state.hidden_start_width) - CARET_WIDTH_PX
+	local margin = min(visible_width / 4, 4 * (text_editor.virtualized_layout and text_editor.virtualized_layout.letter or 0))
+	scroll_text_sideways(node, text_editor, max(x + margin - visible_width, min(across, max(0, x - margin))))
 end
 
 local function get_caret_revision(element)
@@ -1545,15 +1545,15 @@ local function scroll_focus_into_view(tree_state)
 	local node = tree_state.focused_path and tree_state.nodes_by_path[tree_state.focused_path]
 	local wanted = tree_state.path_to_scroll_into_view
 	tree_state.path_to_scroll_into_view = nil
-	for long in pairs(tree_state.long_text_nodes) do
-		local on = tree_state.nodes_by_path[long.path] == long and long.parent and get_multiline_editor(long.element)
-		if on and on.wants_sight then
-			on.wants_sight = false
-			local _, y, height = on:caret_rect()
+	for long_text_node in pairs(tree_state.long_text_nodes) do
+		local text_editor = tree_state.nodes_by_path[long_text_node.path] == long_text_node and long_text_node.parent and get_multiline_editor(long_text_node.element)
+		if text_editor and text_editor.wants_sight then
+			text_editor.wants_sight = false
+			local _, y, height = text_editor:caret_rect()
 			-- Include some of the surroundings.
 			if y and height then
-				scroll_ancestors_to_show(long, y - 3 * height, 7 * height)
-				scroll_caret_into_view_sideways(long, on)
+				scroll_ancestors_to_show(long_text_node, y - 3 * height, 7 * height)
+				scroll_caret_into_view_sideways(long_text_node, text_editor)
 			end
 		end
 	end
@@ -1578,15 +1578,15 @@ end
 local function get_visible_vertical_range(node)
 	--: is(node, Node)
 	--: returns(Optional(Number), Optional(Number))
-	local top, bottom, off, one = 0, node.height, 0, node
-	while not get_overlay_placement(one.element) do
-		local parent = one.parent
+	local top, bottom, offset_y, ancestor = 0, node.height, 0, node
+	while not get_overlay_placement(ancestor.element) do
+		local parent = ancestor.parent
 		if not parent then break end
-		if one.y == -huge or one.y == huge then return nil, nil end
-		off = off + one.y
-		local high, is_root = parent.height, parent.parent == nil
-		if is_root or clips_its_content(parent.element) then top, bottom = max(top, -off), min(bottom, high - off) end
-		one = parent
+		if ancestor.y == -huge or ancestor.y == huge then return nil, nil end
+		offset_y = offset_y + ancestor.y
+		local parent_height, is_root = parent.height, parent.parent == nil
+		if is_root or clips_its_content(parent.element) then top, bottom = max(top, -offset_y), min(bottom, parent_height - offset_y) end
+		ancestor = parent
 	end
 	if bottom <= top then return nil, nil end
 	return top, bottom
@@ -1600,17 +1600,17 @@ local function layout_visible_long_texts(tree_state)
 	-- Scrolling in the loop can add more nodes.
 	for node in pairs(tree_state.long_text_nodes) do longs[#longs + 1] = node end
 	for _, node in ipairs(longs) do
-		local on = tree_state.nodes_by_path[node.path] == node and node.parent and get_long_text_editor(node.element)
+		local text_editor = tree_state.nodes_by_path[node.path] == node and node.parent and get_long_text_editor(node.element)
 		local top, bottom = get_visible_vertical_range(node)
-		if not on then tree_state.long_text_nodes[node] = nil
+		if not text_editor then tree_state.long_text_nodes[node] = nil
 		elseif top and bottom then
-			local before = on:height()
-			local by = on:set_visible_range(top, bottom)
-			sync_horizontal_scroll_bar(node, on)
+			local previous_height = text_editor:height()
+			local height_change_above = text_editor:set_visible_range(top, bottom)
+			sync_horizontal_scroll_bar(node, text_editor)
 			local item, view = node, node.parent
 			while view and not view.view_state and not get_overlay_placement(view.element) do item, view = view, view.parent end
 			local view_state = view and view.view_state
-			if by == 0 and on:height() == before then
+			if height_change_above == 0 and text_editor:height() == previous_height then
 				if view_state then view_state.stays_at_end = false end
 			else
 				is_other, node.display_list = true, nil
@@ -1619,8 +1619,8 @@ local function layout_visible_long_texts(tree_state)
 				if view and view_state and view_state.stays_at_end then
 					set_scroll_anchor(view, view_state, view_state.scroll_anchor.item_key, view_state.scroll_anchor.item_index, -huge)
 					view_state.stays_at_end = true
-				elseif view and view_state and by ~= 0 and (view_state.scroll_anchor.item_key == item.key or view_state.item_count == 1) then
-					set_scroll_anchor(view, view_state, view_state.scroll_anchor.item_key, view_state.scroll_anchor.item_index, view_state.scroll_anchor.item_offset_px - by)
+				elseif view and view_state and height_change_above ~= 0 and (view_state.scroll_anchor.item_key == item.key or view_state.item_count == 1) then
+					set_scroll_anchor(view, view_state, view_state.scroll_anchor.item_key, view_state.scroll_anchor.item_index, view_state.scroll_anchor.item_offset_px - height_change_above)
 				end
 			end
 		end
@@ -1632,12 +1632,12 @@ end
 local function compute_node_box(node)
 	--: is(node, Node)
 	--: returns(Optional(controls.Box))
-	local x, y, one = 0, 0, node
-	--: is(one, Optional(Node))
-	while one do
-		if one.y == -huge then return nil end
-		x, y = x + one.x, y + one.y
-		one = not get_overlay_placement(one.element) and one.parent or nil
+	local x, y, ancestor = 0, 0, node
+	--: is(ancestor, Optional(Node))
+	while ancestor do
+		if ancestor.y == -huge then return nil end
+		x, y = x + ancestor.x, y + ancestor.y
+		ancestor = not get_overlay_placement(ancestor.element) and ancestor.parent or nil
 	end
 	return { x = x, y = y, width = node.width, height = node.height }
 end
@@ -1648,13 +1648,13 @@ local function place_overlays(self)
 	--: returns()
 	local tree_state = self.tree_state
 	for _, top in ipairs(tree_state.overlays) do
-		local above, owner = get_overlay_placement(top.element), top.parent
+		local placement, owner = get_overlay_placement(top.element), top.parent
 		while owner and not owner.element.control and owner.parent do owner = owner.parent end
 		local box, x, y, width, height = owner and compute_node_box(owner), top.x, top.y, top.width, top.height
-		if box and above then
+		if box and placement then
 			local available_space = { width = self.width, height = self.height, is_right_to_left = tree_state.person.is_right_to_left }
 			--: is(available_space, elements.AvailableSpace)
-			above.measure_and_place(tree_state.create_layout_child(top), box, available_space)
+			placement.measure_and_place(tree_state.create_layout_child(top), box, available_space)
 		else top.y = -huge end
 		if x ~= top.x or y ~= top.y or width ~= top.width or height ~= top.height then tree_state.is_redraw_needed = true end
 	end
@@ -1662,23 +1662,23 @@ end
 
 -- Adds the paths of the elements in a node where Tab stops, in the order of the description, except for those in overlays. Always adds the
 -- path `focus`.
-local function collect_tab_stops(node, found, focus)
+local function collect_tab_stops(node, tab_stops, focus)
 	--: is(node, Node)
-	--: is(found, List(String))
+	--: is(tab_stops, List(String))
 	--: is(focus, Optional(String))
 	--: returns()
 	local control = node.element.control
-	if control and control.is_focusable and (not control.is_disabled or node.path == focus) then found[#found + 1] = node.path end
+	if control and control.is_focusable and (not control.is_disabled or node.path == focus) then tab_stops[#tab_stops + 1] = node.path end
 	for _, child in ipairs(node.children) do
-		if not get_overlay_placement(child.element) then collect_tab_stops(child, found, focus) end
+		if not get_overlay_placement(child.element) then collect_tab_stops(child, tab_stops, focus) end
 	end
 end
 
 local function blocks_outside_input(top)
 	--: is(top, Node)
 	--: returns(Boolean)
-	local above, control = get_overlay_placement(top.element), top.element.control
-	return above ~= nil and above.on_outside_press ~= nil or control ~= nil and control.is_modal == true
+	local placement, control = get_overlay_placement(top.element), top.element.control
+	return placement ~= nil and placement.on_outside_press ~= nil or control ~= nil and control.is_modal == true
 end
 
 -- Returns the newest overlay that blocks the input for everything outside of it.
@@ -1709,16 +1709,16 @@ local function find_initial_focus(root)
 		--: returns(Optional(Node))
 		if node.element.discriminator == "group" and node.element.has_initial_focus then return node end
 		for _, child in ipairs(node.children) do
-			local found = beginner(child)
-			if found then return found end
+			local initial_focus_node = beginner(child)
+			if initial_focus_node then return initial_focus_node end
 		end
 		return nil
 	end
-	local found, begins = {}, beginner(root)
-	--: is(found, List(String))
-	if begins then collect_tab_stops(begins, found, nil) end
-	if not found[1] then collect_tab_stops(root, found, nil) end
-	return found[1]
+	local tab_stops, initial_focus_node = {}, beginner(root)
+	--: is(tab_stops, List(String))
+	if initial_focus_node then collect_tab_stops(initial_focus_node, tab_stops, nil) end
+	if not tab_stops[1] then collect_tab_stops(root, tab_stops, nil) end
+	return tab_stops[1]
 end
 
 -- Parts can invalidate other parts while they are created, so updates are repeated, but only this many times.
@@ -1732,16 +1732,16 @@ function UI:process_item_queries()
 end
 
 -- Runs the due timers of this UI and its nested UIs. Returns when the next one is due, as TimerQueue:run_due_timers does.
-function UI:run_due_timers(now)
-	--: is(now, Number)
+function UI:run_due_timers(now_ms)
+	--: is(now_ms, Number)
 	--: returns(Optional(Number))
-	local least, all = self.tree_state.ui_state:get_timer_queue():run_due_timers(now), {} --: is(all, List(elements.NestedUiContext))
-	for _, guest in pairs(self.tree_state.nested_ui_contexts_by_path) do all[#all + 1] = guest end
-	for _, guest in ipairs(all) do
-		local next_ms = guest.timer_queue:run_due_timers(now)
-		if next_ms and (not least or next_ms < least) then least = next_ms end
+	local next_due_ms, contexts = self.tree_state.ui_state:get_timer_queue():run_due_timers(now_ms), {} --: is(contexts, List(elements.NestedUiContext))
+	for _, guest in pairs(self.tree_state.nested_ui_contexts_by_path) do contexts[#contexts + 1] = guest end
+	for _, guest in ipairs(contexts) do
+		local next_ms = guest.timer_queue:run_due_timers(now_ms)
+		if next_ms and (not next_due_ms or next_ms < next_due_ms) then next_due_ms = next_ms end
 	end
-	return least
+	return next_due_ms
 end
 
 -- Updates what the page and the nested UIs know about their size, and applies the focus requests of nested UIs.
@@ -1750,19 +1750,19 @@ local function update_nested_uis(tree_state)
 	--: returns()
 	local page = tree_state.page_path and tree_state.nodes_by_path[tree_state.page_path]
 	if page and page.width ~= tree_state.interaction_state.width then tree_state.interaction_state:set_width(page.width) end
-	for at, guest in pairs(tree_state.nested_ui_contexts_by_path) do
-		local node, state = tree_state.nodes_by_path[at], guest.interaction_state
+	for part_path, context in pairs(tree_state.nested_ui_contexts_by_path) do
+		local node, state = tree_state.nodes_by_path[part_path], context.interaction_state
 		if node and state.width ~= node.width then state:set_width(node.width) end
 		local wants = state.requested_focus_path
 		state.requested_focus_path = nil
 		-- An empty path stands for the first focusable element of the nested UI.
 		if wants == "" then
-			local inside = {} --: is(inside, List(String))
-			if node then collect_tab_stops(node, inside, nil) end
-			local first = inside[1]
-			wants = first and first:sub(#at + 1) or nil
+			local tab_stops = {} --: is(tab_stops, List(String))
+			if node then collect_tab_stops(node, tab_stops, nil) end
+			local first_tab_stop = tab_stops[1]
+			wants = first_tab_stop and first_tab_stop:sub(#part_path + 1) or nil
 		end
-		if wants and may_request_focus(tree_state, at .. wants) then tree_state.requested_focus_path = at .. wants end
+		if wants and may_request_focus(tree_state, part_path .. wants) then tree_state.requested_focus_path = part_path .. wants end
 	end
 end
 
@@ -1817,16 +1817,16 @@ function UI:update()
 		end
 		if tree_state.should_focus_first_element then
 			tree_state.should_focus_first_element = false
-			local first = not tree_state.focused_path and find_initial_focus(self.root)
-			if first then self:set_focus(first, true) end
+			local initial_focus_path = not tree_state.focused_path and find_initial_focus(self.root)
+			if initial_focus_path then self:set_focus(initial_focus_path, true) end
 		end
 		local opened = tree_state.opened_modal_overlay
 		tree_state.opened_modal_overlay = nil
 		if opened and opened.parent and not is_node_inside(tree_state.focused_path and tree_state.nodes_by_path[tree_state.focused_path], opened) then
-			local inside = {}
-			--: is(inside, List(String))
-			collect_tab_stops(opened, inside, nil)
-			if inside[1] then self:set_focus(inside[1], tree_state.is_focused_by_keyboard) end
+			local tab_stops = {}
+			--: is(tab_stops, List(String))
+			collect_tab_stops(opened, tab_stops, nil)
+			if tab_stops[1] then self:set_focus(tab_stops[1], tree_state.is_focused_by_keyboard) end
 		end
 		scroll_focus_into_view(tree_state)
 		update_interaction_focus(tree_state)
@@ -1846,8 +1846,8 @@ local function is_active_item(tree_state, owner)
 	--: returns(Boolean)
 	local item, view = owner, owner.parent
 	while view and not view.view_state and not view.element.control do item, view = view, view.parent end
-	local is = view and view.view_state and view.element.control
-	return is and view and tree_state.focused_path == view.path and is.active_item_key == item.key or false
+	local view_control = view and view.view_state and view.element.control
+	return view_control and view and tree_state.focused_path == view.path and view_control.active_item_key == item.key or false
 end
 
 local function compute_drawing_status(tree_state, owner)
@@ -1867,13 +1867,13 @@ local function draw_caret(display_list, text_element, x, y, height, color)
 	if text_element.text_halo then display_list:fill(x - 1, y - 1, CARET_WIDTH_PX + 2, height + 2, text_element.text_halo.color) end
 	display_list:fill(x, y, CARET_WIDTH_PX, height, color)
 end
-local function draw_drop_position(display_list, node, text_element, on, left)
-	--: is(display_list, display_lists.DisplayList); is(node, Node); is(text_element, elements.TextElement); is(on, text_editor.Editor); is(left, Number)
+local function draw_drop_position(display_list, node, text_element, text_editor, text_x)
+	--: is(display_list, display_lists.DisplayList); is(node, Node); is(text_element, elements.TextElement); is(text_editor, text_editors.Editor); is(text_x, Number)
 	--: returns()
-	local at = get_text_view_state(node).drop_byte_offset
-	if not at or at > on.edited_text:length() then return end
-	local x, y, height = on:find_caret_position(at)
-	if x and y and height then draw_caret(display_list, text_element, x + left, y, height, text_element.caret_color or text_element.color) end
+	local byte_offset = get_text_view_state(node).drop_byte_offset
+	if not byte_offset or byte_offset > text_editor.edited_text:length() then return end
+	local x, y, height = text_editor:find_caret_position(byte_offset)
+	if x and y and height then draw_caret(display_list, text_element, x + text_x, y, height, text_element.caret_color or text_element.color) end
 end
 
 -- The layouts of the signs beside whole lines: those for added and removed lines, and the number of folded lines.
@@ -1882,10 +1882,10 @@ local sign_layouts_by_style = weak_map()
 local function get_sign_layout(style, text)
 	--: is(style, text_layouts.TextStyle); is(text, String)
 	--: returns(text_layouts.Layout)
-	local known = sign_layouts_by_style[style] or {} --: is(known, Map(String, text_layouts.Layout))
-	local layout = known[text] or text_layouts.new(text, { fonts = style.fonts, size = style.size })
-	known[text] = layout
-	sign_layouts_by_style[style] = known
+	local layouts_by_text = sign_layouts_by_style[style] or {} --: is(layouts_by_text, Map(String, text_layouts.Layout))
+	local layout = layouts_by_text[text] or text_layouts.new(text, { fonts = style.fonts, size = style.size })
+	layouts_by_text[text] = layout
+	sign_layouts_by_style[style] = layouts_by_text
 	return layout
 end
 
@@ -1900,56 +1900,56 @@ local function draw_selection(display_list, text_element, rects, dx)
 end
 
 -- Centered in the space beside the text.
-local function compute_sign_x(text_element, sign, left)
-	--: is(text_element, elements.TextElement); is(sign, text_layouts.Layout); is(left, Number)
+local function compute_sign_x(text_element, sign, text_x)
+	--: is(text_element, elements.TextElement); is(sign, text_layouts.Layout); is(text_x, Number)
 	--: returns(Number)
-	return left - (get_line_number_gap(text_element.style) + sign.width) / 2
+	return text_x - (get_line_number_gap(text_element.style) + sign.width) / 2
 end
 
 -- top, ascent: those of the line of text.
-local function draw_line_number(display_list, text_element, number, left, top, ascent, color)
-	--: is(display_list, display_lists.DisplayList); is(text_element, elements.TextElement); is(number, Number); is(left, Number); is(top, Number); is(ascent, Number)
+local function draw_line_number(display_list, text_element, number, text_x, top, ascent, color)
+	--: is(display_list, display_lists.DisplayList); is(text_element, elements.TextElement); is(number, Number); is(text_x, Number); is(top, Number); is(ascent, Number)
 	--: is(color, Number)
 	--: returns()
 	local digits = get_line_number_layout(text_element.style, number)
 	local line = digits.lines[1]
-	display_list:text(digits, left - get_line_number_gap(text_element.style) - digits.width, top + ascent - (line and line.ascent or 0), color, nil, text_element.text_halo)
+	display_list:text(digits, text_x - get_line_number_gap(text_element.style) - digits.width, top + ascent - (line and line.ascent or 0), color, nil, text_element.text_halo)
 end
 
-local function draw_removed_row_background(display_list, node, row, left, mild)
-	--: is(display_list, display_lists.DisplayList); is(node, Node); is(row, text_editor.ShownRow); is(left, Number); is(mild, code_colors.DiffBackgroundColors)
+local function draw_removed_row_background(display_list, node, row, text_x, mild)
+	--: is(display_list, display_lists.DisplayList); is(node, Node); is(row, text_editors.ShownRow); is(text_x, Number); is(mild, code_colors.DiffBackgroundColors)
 	--: returns()
 	if row.discriminator == "fold" then return end
 	local aside = get_text_view_state(node).base_text_column
 	display_list:fill(0, row.y, aside and aside.end_x or node.width, row.h, mild.removed)
-	for _, rect in ipairs(row.removed_word_rects) do display_list:fill(rect.x + (aside and aside.text_x or left), row.y + rect.y, rect.w, rect.h, mild.removed_words) end
+	for _, rect in ipairs(row.removed_word_rects) do display_list:fill(rect.x + (aside and aside.text_x or text_x), row.y + rect.y, rect.w, rect.h, mild.removed_words) end
 end
 
-local function draw_removed_row(display_list, node, text_element, row, left)
-	--: is(display_list, display_lists.DisplayList); is(node, Node); is(text_element, elements.TextElement); is(row, text_editor.ShownRow); is(left, Number)
+local function draw_removed_row(display_list, node, text_element, row, text_x)
+	--: is(display_list, display_lists.DisplayList); is(node, Node); is(text_element, elements.TextElement); is(row, text_editors.ShownRow); is(text_x, Number)
 	--: returns()
 	if row.discriminator == "fold" then
 		local label = text_layouts.new(row.lines == 1 and "1 unchanged line" or ("%d unchanged lines"):format(row.lines), { fonts = text_element.style.fonts, size = text_element.style.size })
 		local color = text_element.line_number_color or text_element.color
 		local y, aside = row.y + row.h / 2, get_text_view_state(node).base_text_column
-		if aside then left = aside.text_x end
-		display_list:fill(0, y, max(0, left - 4), 1, color)
-		display_list:fill(left + label.width + 4, y, max(0, node.width - left - label.width - 4), 1, color)
-		display_list:text(label, left, row.y + (row.h - label.height) / 2, color, nil, text_element.text_halo)
+		if aside then text_x = aside.text_x end
+		display_list:fill(0, y, max(0, text_x - 4), 1, color)
+		display_list:fill(text_x + label.width + 4, y, max(0, node.width - text_x - label.width - 4), 1, color)
+		display_list:text(label, text_x, row.y + (row.h - label.height) / 2, color, nil, text_element.text_halo)
 		return
 	end
 	local aside, quiet = get_text_view_state(node).base_text_column, text_element.line_number_color
-	if aside then left = aside.text_x end
+	if aside then text_x = aside.text_x end
 	local minus, layout, wanted = get_sign_layout(text_element.style, "−"), row.removed_text_layout.viewport_layout, text_element.highlight_colors
 	local colors = wanted and text_element.editor and text_element.editor:row_colors(row, wanted) or {}
 	for i = row.first_line_index, row.last_line_index do
 		local line = layout.lines[i]
 		if line and aside and quiet and line.rstart == 0 and not line.par.is_continued then
-			draw_line_number(display_list, text_element, row.number + row.removed_text_layout:line_number(line.start) - 1, left, row.y + line.top, line.ascent, quiet)
+			draw_line_number(display_list, text_element, row.number + row.removed_text_layout:line_number(line.start) - 1, text_x, row.y + line.top, line.ascent, quiet)
 		end
 		if line then
-			display_list:text_line(layout, line, line.x + left, row.y + line.top, text_element.color, nil, colors[i], text_element.text_halo)
-			display_list:text(minus, compute_sign_x(text_element, minus, left), row.y + line.top, text_element.color, nil, text_element.text_halo)
+			display_list:text_line(layout, line, line.x + text_x, row.y + line.top, text_element.color, nil, colors[i], text_element.text_halo)
+			display_list:text(minus, compute_sign_x(text_element, minus, text_x), row.y + line.top, text_element.color, nil, text_element.text_halo)
 		end
 	end
 end
@@ -1961,43 +1961,43 @@ local function draw_problem_underline(display_list, kind, x, y, width, color)
 	--: returns()
 	-- Make problems without a width visible, such as one at the end of a line.
 	width = max(width, 6)
-	local at = 0
+	local offset_x = 0
 	if kind == "mistake" then
 		local points = {} --: is(points, List(Number))
 		local is_up = false
-		while at < width do
-			points[#points + 1], points[#points + 2] = x + at, y + (is_up and 0 or 2.5)
-			at, is_up = at + 2.5, not is_up
+		while offset_x < width do
+			points[#points + 1], points[#points + 2] = x + offset_x, y + (is_up and 0 or 2.5)
+			offset_x, is_up = offset_x + 2.5, not is_up
 		end
 		points[#points + 1], points[#points + 2] = x + width, y + (is_up and 0 or 2.5)
 		return display_list:stroke(points, 1.25, color)
 	end
-	local long, step = 5, 8
-	if kind == "hint" then long, step = 2, 5 end
-	while at < width do
-		display_list:fill(x + at, y, min(long, width - at), 2, color)
-		at = at + step
+	local dash_length, step = 5, 8
+	if kind == "hint" then dash_length, step = 2, 5 end
+	while offset_x < width do
+		display_list:fill(x + offset_x, y, min(dash_length, width - offset_x), 2, color)
+		offset_x = offset_x + step
 	end
 end
 
 -- Draws the signs for folded lines, and for lines that can be folded while the pointer is over the text. inside: receives what is drawn
 -- within the lines. list: receives the signs beside the lines.
-local function draw_fold_signs(display_list, inside, node, text_element, on, first, last, left, gutter)
-	--: is(inside, display_lists.DisplayList); is(gutter, Number)
-	--: is(display_list, display_lists.DisplayList); is(node, Node); is(text_element, elements.TextElement); is(on, text_editor.Editor); is(first, Number); is(last, Number)
-	--: is(left, Number)
+local function draw_fold_signs(display_list, text_display_list, node, text_element, text_editor, first_line, last_line, text_x, gutter)
+	--: is(text_display_list, display_lists.DisplayList); is(gutter, Number)
+	--: is(display_list, display_lists.DisplayList); is(node, Node); is(text_element, elements.TextElement); is(text_editor, text_editors.Editor); is(first_line, Number); is(last_line, Number)
+	--: is(text_x, Number)
 	--: returns()
-	local folding, is_over = on.folding, node.tree_state.hovered_path == node.path
+	local folding, is_over = text_editor.folding, node.tree_state.hovered_path == node.path
 	if not folding or not is_over and #folding.folded == 0 then return end
 	local quiet = text_element.line_number_color or text_element.color
-	local top, height = on:foldable(first, last)
-	if is_over and top and height then inside:fill(left, top, node.width - left, height, text_element.color % 0x1000000 + 0x18000000) end
-	for _, fold_mark in ipairs(on:fold_marks(first, last)) do
+	local top, height = text_editor:foldable(first_line, last_line)
+	if is_over and top and height then text_display_list:fill(text_x, top, node.width - text_x, height, text_element.color % 0x1000000 + 0x18000000) end
+	for _, fold_mark in ipairs(text_editor:fold_marks(first_line, last_line)) do
 		if fold_mark.is_folded then
 			local dots = get_sign_layout(text_element.style, "⋯")
 			-- One eighth of the text color, so that it's visible on every background.
-			inside:round_rect(fold_mark.x + left, fold_mark.y + 1, fold_mark.w, fold_mark.h - 2, 3, text_element.color % 0x1000000 + 0x20000000)
-			inside:text(dots, fold_mark.x + left + (fold_mark.w - dots.width) / 2, fold_mark.y, text_element.color, nil, text_element.text_halo)
+			text_display_list:round_rect(fold_mark.x + text_x, fold_mark.y + 1, fold_mark.w, fold_mark.h - 2, 3, text_element.color % 0x1000000 + 0x20000000)
+			text_display_list:text(dots, fold_mark.x + text_x + (fold_mark.w - dots.width) / 2, fold_mark.y, text_element.color, nil, text_element.text_halo)
 		end
 		if fold_mark.is_folded or is_over then
 			local sign_layout = get_sign_layout(text_element.style, fold_mark.is_folded and "▸" or "▾")
@@ -2009,20 +2009,20 @@ end
 -- The marks beside lines that differ from an earlier version. They differ in shape as well as in color: a solid line for added lines, a
 -- dashed one for changed lines, and a horizontal one where lines were removed.
 local CHANGE_MARK_WIDTH_PX, CHANGE_MARK_DASH_PX, CHANGE_MARK_GAP_PX = 3, 5, 3
-local function draw_change_marks(display_list, text_element, on, first, last, gutter)
-	--: is(display_list, display_lists.DisplayList); is(text_element, elements.TextElement); is(on, text_editor.Editor); is(first, Number); is(last, Number); is(gutter, Number)
+local function draw_change_marks(display_list, text_element, text_editor, first_line, last_line, gutter)
+	--: is(display_list, display_lists.DisplayList); is(text_element, elements.TextElement); is(text_editor, text_editors.Editor); is(first_line, Number); is(last_line, Number); is(gutter, Number)
 	--: returns()
 	local by_kind = code_colors.get_change_mark_colors(text_element.color)
 	-- Between the line numbers and the signs for folding. Without line numbers, in the space beside the text.
 	local x = gutter > 0 and gutter - get_line_number_gap(text_element.style) + 1 or -2 * CHANGE_MARK_WIDTH_PX
-	for _, change_mark in ipairs(on:change_marks(first, last)) do
+	for _, change_mark in ipairs(text_editor:change_marks(first_line, last_line)) do
 		if change_mark.change_category == "removed" then display_list:fill(x, max(0, change_mark.y - 1), 3 * CHANGE_MARK_WIDTH_PX, 2, by_kind.removed)
 		elseif change_mark.change_category == "added" then display_list:fill(x, change_mark.y, CHANGE_MARK_WIDTH_PX, change_mark.h, by_kind.added)
 		else
-			local at = 0
-			while at < change_mark.h do
-				display_list:fill(x, change_mark.y + at, CHANGE_MARK_WIDTH_PX, min(CHANGE_MARK_DASH_PX, change_mark.h - at), by_kind.changed)
-				at = at + CHANGE_MARK_DASH_PX + CHANGE_MARK_GAP_PX
+			local offset_y = 0
+			while offset_y < change_mark.h do
+				display_list:fill(x, change_mark.y + offset_y, CHANGE_MARK_WIDTH_PX, min(CHANGE_MARK_DASH_PX, change_mark.h - offset_y), by_kind.changed)
+				offset_y = offset_y + CHANGE_MARK_DASH_PX + CHANGE_MARK_GAP_PX
 			end
 		end
 	end
@@ -2038,111 +2038,111 @@ end
 -- How far the background of a token extends beyond its letters on each side, inside the space beside it, and its corner radius.
 local TOKEN_MARGIN_PX, TOKEN_CORNER_RADIUS_PX = 1, 4
 
-local function draw_token_backgrounds(display_list, text_element, on, first, last, left)
-	--: is(display_list, display_lists.DisplayList); is(text_element, elements.TextElement); is(on, text_editor.Editor); is(first, Number); is(last, Number); is(left, Number)
+local function draw_token_backgrounds(display_list, text_element, text_editor, first_line, last_line, text_x)
+	--: is(display_list, display_lists.DisplayList); is(text_element, elements.TextElement); is(text_editor, text_editors.Editor); is(first_line, Number); is(last_line, Number); is(text_x, Number)
 	--: returns()
-	if not on.tokens then return end
+	if not text_editor.tokens then return end
 	local fill, line = code_colors.get_token_colors(text_element.color)
-	local whole, names = on:token_boxes(first, last)
-	for _, r in ipairs(whole) do display_list:round_rect(r.x + left - TOKEN_MARGIN_PX, r.y + 1, r.w + 2 * TOKEN_MARGIN_PX, r.h - 2, TOKEN_CORNER_RADIUS_PX, fill, 1, line) end
-	for _, rect in ipairs(names) do display_list:round_rect(rect.x + left - TOKEN_MARGIN_PX, rect.y + 1, rect.w + TOKEN_MARGIN_PX, rect.h - 2, TOKEN_CORNER_RADIUS_PX, fill) end
+	local token_rects, name_rects = text_editor:token_boxes(first_line, last_line)
+	for _, rect in ipairs(token_rects) do display_list:round_rect(rect.x + text_x - TOKEN_MARGIN_PX, rect.y + 1, rect.w + 2 * TOKEN_MARGIN_PX, rect.h - 2, TOKEN_CORNER_RADIUS_PX, fill, 1, line) end
+	for _, rect in ipairs(name_rects) do display_list:round_rect(rect.x + text_x - TOKEN_MARGIN_PX, rect.y + 1, rect.w + TOKEN_MARGIN_PX, rect.h - 2, TOKEN_CORNER_RADIUS_PX, fill) end
 end
 
 -- Draws the lines of a text from top to bottom. Texts can have any length, so it only draws the part that the node's text_view_state
 -- contains.
-local function draw_visible_lines(display_list, node, text_element, on)
+local function draw_visible_lines(display_list, node, text_element, text_editor)
 	--: is(display_list, display_lists.DisplayList)
 	--: is(node, Node)
 	--: is(text_element, elements.TextElement)
-	--: is(on, text_editor.Editor)
+	--: is(text_editor, text_editors.Editor)
 	--: returns()
-	local layout, text_view_state = on.layout, get_text_view_state(node)
-	local shown = on:visible(max(0, text_view_state.first_drawn_y), max(0, text_view_state.last_drawn_y))
-	local left = -text_view_state.hidden_start_width
+	local layout, text_view_state = text_editor.layout, get_text_view_state(node)
+	local visible_lines = text_editor:visible(max(0, text_view_state.first_drawn_y), max(0, text_view_state.last_drawn_y))
+	local text_x = -text_view_state.hidden_start_width
 	-- Where the text starts if it isn't scrolled sideways. If it's scrolled, the lines are clipped there.
-	local gutter, beside = left + (text_view_state.horizontal_scroll_position or 0), display_list
+	local gutter, gutter_display_list = text_x + (text_view_state.horizontal_scroll_position or 0), display_list
 	if text_view_state.horizontal_scroll_position then display_list = display_lists.new() end
 	local display_options = text_element.display_options
-	local changes, aside = shown.changes, text_view_state.base_text_column
+	local changes, aside = visible_lines.changes, text_view_state.base_text_column
 	local changed_text_x = aside and aside.changed_text_x or 0
 	if changes then
 		local mild = code_colors.get_diff_background_colors(text_element.color)
-		for _, r in ipairs(changes.added) do display_list:fill(changed_text_x, r.y, node.width - changed_text_x, r.h, mild.added) end
-		for _, rect in ipairs(changes.added_word_rects) do display_list:fill(rect.x + left, rect.y, rect.w, rect.h, mild.added_words) end
-		for _, row in ipairs(changes.rows) do draw_removed_row_background(display_list, node, row, left, mild) end
+		for _, rect in ipairs(changes.added) do display_list:fill(changed_text_x, rect.y, node.width - changed_text_x, rect.h, mild.added) end
+		for _, rect in ipairs(changes.added_word_rects) do display_list:fill(rect.x + text_x, rect.y, rect.w, rect.h, mild.added_words) end
+		for _, row in ipairs(changes.rows) do draw_removed_row_background(display_list, node, row, text_x, mild) end
 		draw_selection(display_list, text_element, changes.base_selection, aside and aside.text_x or 0)
-		for _, row in ipairs(changes.rows) do draw_removed_row(display_list, node, text_element, row, left) end
+		for _, row in ipairs(changes.rows) do draw_removed_row(display_list, node, text_element, row, text_x) end
 	end
-	draw_token_backgrounds(display_list, text_element, on, shown.first, shown.last, left)
-	if on.search_match_provider then
+	draw_token_backgrounds(display_list, text_element, text_editor, visible_lines.first, visible_lines.last, text_x)
+	if text_editor.search_match_provider then
 		local search_match_background_color = code_colors.get_search_match_background_color(text_element.color)
-		for _, rect in ipairs(on:found_boxes(shown.first, shown.last)) do display_list:fill(rect.x + left, rect.y, rect.w, rect.h, search_match_background_color) end
+		for _, rect in ipairs(text_editor:found_boxes(visible_lines.first, visible_lines.last)) do display_list:fill(rect.x + text_x, rect.y, rect.w, rect.h, search_match_background_color) end
 	end
 	if display_options and display_options.has_selection_match_highlights then
 		local selection_match_background_color = code_colors.get_selection_match_background_color(text_element.color)
-		for _, rect in ipairs(on:same_boxes(shown.first, shown.last)) do display_list:fill(rect.x + left, rect.y, rect.w, rect.h, selection_match_background_color) end
+		for _, rect in ipairs(text_editor:same_boxes(visible_lines.first, visible_lines.last)) do display_list:fill(rect.x + text_x, rect.y, rect.w, rect.h, selection_match_background_color) end
 	end
 	if display_options and display_options.has_indentation_guides and not aside then
 		local faint = code_colors.get_faint_color(text_element.color)
-		for _, rect in ipairs(on:guides(shown.first, shown.last)) do display_list:fill(floor(rect.x + left), rect.y, rect.w, rect.h, faint) end
+		for _, rect in ipairs(text_editor:guides(visible_lines.first, visible_lines.last)) do display_list:fill(floor(rect.x + text_x), rect.y, rect.w, rect.h, faint) end
 	end
-	draw_selection(display_list, text_element, shown.pair, left)
-	draw_selection(display_list, text_element, shown.selection, left)
+	draw_selection(display_list, text_element, visible_lines.pair, text_x)
+	draw_selection(display_list, text_element, visible_lines.selection, text_x)
 	local wanted = text_element.highlight_colors
-	local colors = wanted and on:colors(shown.first, shown.last, wanted) or nil
-	for i = shown.first, shown.last do
+	local colors = wanted and text_editor:colors(visible_lines.first, visible_lines.last, wanted) or nil
+	for i = visible_lines.first, visible_lines.last do
 		local line = layout.lines[i]
-		if line then display_list:text_line(layout, line, line.x + left, line.top, text_element.color, nil, colors and colors[i], text_element.text_halo) end
-		local same = changes and changes.unchanged_lines_by_index and changes.unchanged_lines_by_index[i]
-		if line and aside and same then
-			display_list:text_line(layout, line, line.x + aside.text_x, line.top, text_element.color, nil, wanted and on:same_colors(i, same.base_byte_delta, wanted) or nil, text_element.text_halo)
-			if text_element.line_number_color and line.rstart == 0 and not line.par.is_continued then draw_line_number(display_list, text_element, same.number, aside.text_x, line.top, line.ascent, text_element.line_number_color) end
+		if line then display_list:text_line(layout, line, line.x + text_x, line.top, text_element.color, nil, colors and colors[i], text_element.text_halo) end
+		local unchanged_line = changes and changes.unchanged_lines_by_index and changes.unchanged_lines_by_index[i]
+		if line and aside and unchanged_line then
+			display_list:text_line(layout, line, line.x + aside.text_x, line.top, text_element.color, nil, wanted and text_editor:same_colors(i, unchanged_line.base_byte_delta, wanted) or nil, text_element.text_halo)
+			if text_element.line_number_color and line.rstart == 0 and not line.par.is_continued then draw_line_number(display_list, text_element, unchanged_line.number, aside.text_x, line.top, line.ascent, text_element.line_number_color) end
 		end
 	end
 	if display_options and display_options.has_visible_whitespace then
 		local quiet = set_sign_opacity(text_element.color)
-		for _, rect in ipairs(on:blanks(shown.first, shown.last)) do
+		for _, rect in ipairs(text_editor:blanks(visible_lines.first, visible_lines.last)) do
 			local y = rect.y + rect.h / 2
 			if rect.is_tab then
-				local to = rect.x + left + max(4, rect.w - 3)
-				display_list:stroke({ rect.x + left + 2, y, to, y }, 1, quiet)
-				display_list:stroke({ to - 3, y - 3, to, y, to - 3, y + 3 }, 1, quiet)
-			else display_list:round_rect(rect.x + left + rect.w / 2 - 1, y - 1, 2, 2, 1, quiet) end
+				local end_x = rect.x + text_x + max(4, rect.w - 3)
+				display_list:stroke({ rect.x + text_x + 2, y, end_x, y }, 1, quiet)
+				display_list:stroke({ end_x - 3, y - 3, end_x, y, end_x - 3, y + 3 }, 1, quiet)
+			else display_list:round_rect(rect.x + text_x + rect.w / 2 - 1, y - 1, 2, 2, 1, quiet) end
 		end
 	end
-	for _, r in ipairs(shown.underline) do display_list:fill(r.x + left, r.y + r.h - 2, r.w, 1, text_element.color) end
-	for _, r in ipairs(shown.highlight) do display_list:fill(r.x + left, r.y + r.h - 3, r.w, 2, text_element.color) end
+	for _, rect in ipairs(visible_lines.underline) do display_list:fill(rect.x + text_x, rect.y + rect.h - 2, rect.w, 1, text_element.color) end
+	for _, rect in ipairs(visible_lines.highlight) do display_list:fill(rect.x + text_x, rect.y + rect.h - 3, rect.w, 2, text_element.color) end
 	local color = text_element.caret_color
 	if color and node.tree_state.is_window_active and node.tree_state.focused_path == node.path then
-		for _, caret in ipairs(on:carets()) do draw_caret(display_list, text_element, caret.x + left, caret.y, caret.h, color) end
+		for _, caret in ipairs(text_editor:carets()) do draw_caret(display_list, text_element, caret.x + text_x, caret.y, caret.h, color) end
 	end
-	draw_drop_position(display_list, node, text_element, on, left)
+	draw_drop_position(display_list, node, text_element, text_editor, text_x)
 	if changes then
 		local plus = get_sign_layout(text_element.style, "+")
-		for _, r in ipairs(changes.added) do display_list:text(plus, compute_sign_x(text_element, plus, left), r.y, text_element.color, nil, text_element.text_halo) end
+		for _, rect in ipairs(changes.added) do display_list:text(plus, compute_sign_x(text_element, plus, text_x), rect.y, text_element.color, nil, text_element.text_halo) end
 	end
-	draw_fold_signs(beside, display_list, node, text_element, on, shown.first, shown.last, left, gutter)
-	if on.differs then draw_change_marks(beside, text_element, on, shown.first, shown.last, gutter) end
-	if on.help then
+	draw_fold_signs(gutter_display_list, display_list, node, text_element, text_editor, visible_lines.first, visible_lines.last, text_x, gutter)
+	if text_editor.differs then draw_change_marks(gutter_display_list, text_element, text_editor, visible_lines.first, visible_lines.last, gutter) end
+	if text_editor.help then
 		local by_kind = code_colors.get_problem_colors(text_element.color)
-		for _, problem_mark in ipairs(on:problem_marks(shown.first, shown.last)) do
-			for _, rect in ipairs(problem_mark.text_rects) do draw_problem_underline(display_list, problem_mark.problem_severity, rect.x + left, rect.y + rect.h - 3, rect.w, by_kind[problem_mark.problem_severity] or text_element.color) end
+		for _, problem_mark in ipairs(text_editor:problem_marks(visible_lines.first, visible_lines.last)) do
+			for _, rect in ipairs(problem_mark.text_rects) do draw_problem_underline(display_list, problem_mark.problem_severity, rect.x + text_x, rect.y + rect.h - 3, rect.w, by_kind[problem_mark.problem_severity] or text_element.color) end
 		end
-		for _, folded_problem in ipairs(on:folded_problems(shown.first, shown.last)) do draw_problem_underline(display_list, folded_problem.problem_severity, folded_problem.fold_mark.x + left, folded_problem.fold_mark.y + folded_problem.fold_mark.h - 3, folded_problem.fold_mark.w, by_kind[folded_problem.problem_severity] or text_element.color) end
+		for _, folded_problem in ipairs(text_editor:folded_problems(visible_lines.first, visible_lines.last)) do draw_problem_underline(display_list, folded_problem.problem_severity, folded_problem.fold_mark.x + text_x, folded_problem.fold_mark.y + folded_problem.fold_mark.h - 3, folded_problem.fold_mark.w, by_kind[folded_problem.problem_severity] or text_element.color) end
 	end
-	if beside ~= display_list then beside:group(display_list, { clip_shape = { x = gutter - CARET_WIDTH_PX, y = max(0, text_view_state.first_drawn_y), width = max(0, node.width - gutter + CARET_WIDTH_PX), height = max(0, text_view_state.last_drawn_y - max(0, text_view_state.first_drawn_y)), corner_radius = 0 } }) end
-	local quiet, parts = text_element.line_number_color, on.virtualized_layout
+	if gutter_display_list ~= display_list then gutter_display_list:group(display_list, { clip_shape = { x = gutter - CARET_WIDTH_PX, y = max(0, text_view_state.first_drawn_y), width = max(0, node.width - gutter + CARET_WIDTH_PX), height = max(0, text_view_state.last_drawn_y - max(0, text_view_state.first_drawn_y)), corner_radius = 0 } }) end
+	local quiet, parts = text_element.line_number_color, text_editor.virtualized_layout
 	if not quiet or not parts then return end
-	local first, own = layout.lines[shown.first], text_element.caret_color and parts:line_number(on.edited_text.caret) or 0
-	local number = first and parts:line_number(first.start) or 1
-	for i = shown.first, shown.last do
-		local line, before = layout.lines[i], layout.lines[i - 1]
-		if line and not line.par.is_continued and (not before or before.par ~= line.par) and line.rstart == 0 then
-			local is_own = number == own and node.tree_state.focused_path == node.path
-			draw_line_number(beside, text_element, number, gutter, line.top, line.ascent, is_own and text_element.color or quiet)
+	local first_line, caret_line_number = layout.lines[visible_lines.first], text_element.caret_color and parts:line_number(text_editor.edited_text.caret) or 0
+	local number = first_line and parts:line_number(first_line.start) or 1
+	for i = visible_lines.first, visible_lines.last do
+		local line, previous_line = layout.lines[i], layout.lines[i - 1]
+		if line and not line.par.is_continued and (not previous_line or previous_line.par ~= line.par) and line.rstart == 0 then
+			local is_own = number == caret_line_number and node.tree_state.focused_path == node.path
+			draw_line_number(gutter_display_list, text_element, number, gutter, line.top, line.ascent, is_own and text_element.color or quiet)
 		end
-		local below = layout.lines[i + 1]
-		if below and not below.par.is_continued and line and below.par ~= line.par then number = below.par.skipped > 0 and parts:line_number(below.start) or number + 1 end
+		local next_line = layout.lines[i + 1]
+		if next_line and not next_line.par.is_continued and line and next_line.par ~= line.par then number = next_line.par.skipped > 0 and parts:line_number(next_line.start) or number + 1 end
 	end
 end
 
@@ -2155,29 +2155,29 @@ local function draw_text(display_list, node, text_element)
 	if not editor then
 		local highlighted_ranges, colors = text_element.highlighted_ranges, text_element.highlight_colors
 		if highlighted_ranges and colors and #highlighted_ranges > 0 then
-			local by_line = text_editor.color_lines(layout.lines, 1, #layout.lines, highlighted_ranges, 0, colors)
+			local by_line = text_editors.color_lines(layout.lines, 1, #layout.lines, highlighted_ranges, 0, colors)
 			for i, line in ipairs(layout.lines) do display_list:text_line(layout, line, line.x, line.top, text_element.color, nil, by_line[i], text_element.text_halo) end
 		elseif #layout.lines > 0 then display_list:text(layout, 0, 0, text_element.color, nil, text_element.text_halo) end
 		return
 	end
 	if editor.edited_text.multiline then return draw_visible_lines(display_list, node, text_element, editor) end
 	local x, y, height = editor:caret_rect()
-	local room, text_view_state = max(0, node.width - CARET_WIDTH_PX), get_text_view_state(node)
+	local visible_width, text_view_state = max(0, node.width - CARET_WIDTH_PX), get_text_view_state(node)
 	local slide = text_view_state.hidden_start_width
-	if layout.width <= room then
+	if layout.width <= visible_width then
 		-- The whole text fits, so align it to the side where reading starts.
-		slide = node.tree_state.person.is_right_to_left and layout.width - room or 0
+		slide = node.tree_state.person.is_right_to_left and layout.width - visible_width or 0
 	else
-		slide = max(0, min(slide, layout.width - room))
-		if x then slide = max(x - room, min(slide, x)) end
+		slide = max(0, min(slide, layout.width - visible_width))
+		if x then slide = max(x - visible_width, min(slide, x)) end
 	end
 	text_view_state.hidden_start_width = slide
-	local shown = editor:visible(0, huge)
-	draw_token_backgrounds(display_list, text_element, editor, shown.first, shown.last, -slide)
-	draw_selection(display_list, text_element, shown.selection, -slide)
+	local visible_lines = editor:visible(0, huge)
+	draw_token_backgrounds(display_list, text_element, editor, visible_lines.first, visible_lines.last, -slide)
+	draw_selection(display_list, text_element, visible_lines.selection, -slide)
 	display_list:text(layout, -slide, 0, text_element.color, nil, text_element.text_halo)
-	for _, r in ipairs(shown.underline) do display_list:fill(r.x - slide, r.y + r.h - 2, r.w, 1, text_element.color) end
-	for _, r in ipairs(shown.highlight) do display_list:fill(r.x - slide, r.y + r.h - 3, r.w, 2, text_element.color) end
+	for _, rect in ipairs(visible_lines.underline) do display_list:fill(rect.x - slide, rect.y + rect.h - 2, rect.w, 1, text_element.color) end
+	for _, rect in ipairs(visible_lines.highlight) do display_list:fill(rect.x - slide, rect.y + rect.h - 3, rect.w, 2, text_element.color) end
 	if x and y and height and text_element.caret_color and node.tree_state.is_window_active and node.tree_state.focused_path == node.path then
 		draw_caret(display_list, text_element, x - slide, y, height, text_element.caret_color)
 	end
@@ -2233,48 +2233,48 @@ end
 -- rounded_clip: the rounded corners that currently clip.
 --: DrawingPass = { placed_lists = List(PlacedDisplayList), nodes_with_effects = List(DeferredNode), nodes_drawn_last = List(DeferredNode), is_one_picture = Boolean, rounded_clip = Optional(RoundedClip) }
 
-local function create_drawing_pass(leaves, whole)
-	--: is(leaves, List(PlacedDisplayList))
-	--: is(whole, Boolean)
+local function create_drawing_pass(placed_lists, is_one_picture)
+	--: is(placed_lists, List(PlacedDisplayList))
+	--: is(is_one_picture, Boolean)
 	--: returns(DrawingPass)
-	local later, last = {}, {}
-	--: is(later, List(DeferredNode))
-	--: is(last, List(DeferredNode))
-	return { placed_lists = leaves, nodes_with_effects = later, nodes_drawn_last = last, is_one_picture = whole, rounded_clip = nil }
+	local nodes_with_effects, nodes_drawn_last = {}, {}
+	--: is(nodes_with_effects, List(DeferredNode))
+	--: is(nodes_drawn_last, List(DeferredNode))
+	return { placed_lists = placed_lists, nodes_with_effects = nodes_with_effects, nodes_drawn_last = nodes_drawn_last, is_one_picture = is_one_picture, rounded_clip = nil }
 end
 
 -- Returns the display list of a node at x, y, clipped by the rounded corners around it. Most drawings aren't near any.
-local function clip_to_rounded_corners(node, list, corners, x, y)
+local function clip_to_rounded_corners(node, list, rounded_clip, x, y)
 	--: is(node, Node)
 	--: is(list, display_lists.DisplayList)
-	--: is(corners, Optional(RoundedClip))
+	--: is(rounded_clip, Optional(RoundedClip))
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns(display_lists.DisplayList)
-	local display_list, cuts, n = list, node.clipped_drawings, 0
-	while corners do
-		local left, top, width, height, round = corners.x - x, corners.y - y, corners.width, corners.height, min(corners.corner_radius_px, corners.width / 2, corners.height / 2)
-		if (display_list.x0 < left + round or display_list.x1 > left + width - round) and (display_list.y0 < top + round or display_list.y1 > top + height - round) then
-			n, cuts = n + 1, cuts or {}
+	local display_list, cuts, clip_count = list, node.clipped_drawings, 0
+	while rounded_clip do
+		local left, top, width, height, corner_radius = rounded_clip.x - x, rounded_clip.y - y, rounded_clip.width, rounded_clip.height, min(rounded_clip.corner_radius_px, rounded_clip.width / 2, rounded_clip.height / 2)
+		if (display_list.x0 < left + corner_radius or display_list.x1 > left + width - corner_radius) and (display_list.y0 < top + corner_radius or display_list.y1 > top + height - corner_radius) then
+			clip_count, cuts = clip_count + 1, cuts or {}
 			--: is(cuts, List(ClippedDrawing))
-			local clipped_drawing = cuts[n]
-			if not clipped_drawing or clipped_drawing.unclipped_list ~= display_list or clipped_drawing.x ~= left or clipped_drawing.y ~= top or clipped_drawing.width ~= width or clipped_drawing.height ~= height or clipped_drawing.corner_radius_px ~= round then
-				local made = display_lists.new()
-				made:group(display_list, { clip_shape = { x = left, y = top, width = width, height = height, corner_radius = round } })
-				clipped_drawing = { unclipped_list = display_list, x = left, y = top, width = width, height = height, corner_radius_px = round, clipped_list = made }
+			local clipped_drawing = cuts[clip_count]
+			if not clipped_drawing or clipped_drawing.unclipped_list ~= display_list or clipped_drawing.x ~= left or clipped_drawing.y ~= top or clipped_drawing.width ~= width or clipped_drawing.height ~= height or clipped_drawing.corner_radius_px ~= corner_radius then
+				local clipped_list = display_lists.new()
+				clipped_list:group(display_list, { clip_shape = { x = left, y = top, width = width, height = height, corner_radius = corner_radius } })
+				clipped_drawing = { unclipped_list = display_list, x = left, y = top, width = width, height = height, corner_radius_px = corner_radius, clipped_list = clipped_list }
 				--: is(clipped_drawing, ClippedDrawing)
-				cuts[n] = clipped_drawing
+				cuts[clip_count] = clipped_drawing
 				if node.drawn_position then add_damage(node.tree_state, node.drawn_position) end
 			end
 			display_list = clipped_drawing.clipped_list
 		end
-		corners = corners.enclosing_clip
+		rounded_clip = rounded_clip.enclosing_clip
 	end
 	if cuts then
-		if #cuts > n and node.drawn_position then add_damage(node.tree_state, node.drawn_position) end
-		for i = #cuts, n + 1, -1 do cuts[i] = nil end
+		if #cuts > clip_count and node.drawn_position then add_damage(node.tree_state, node.drawn_position) end
+		for i = #cuts, clip_count + 1, -1 do cuts[i] = nil end
 	end
-	node.clipped_drawings = n > 0 and cuts or nil
+	node.clipped_drawings = clip_count > 0 and cuts or nil
 	return display_list
 end
 
@@ -2282,7 +2282,7 @@ end
 -- owner: the nearest element with a `control`, which can be the node itself.
 -- x, y: the origin of the parent, in the UI or in the picture that it's part of. x0 to y1: the visible area, in device pixels.
 -- now: true when a deferred node is drawn.
-local function collect_drawings(tree_state, drawing_pass, node, owner, x, y, x0, y0, x1, y1, now)
+local function collect_drawings(tree_state, drawing_pass, node, owner, x, y, x0, y0, x1, y1, is_deferred_node)
 	--: is(tree_state, TreeState)
 	--: is(drawing_pass, DrawingPass)
 	--: is(node, Node)
@@ -2293,11 +2293,11 @@ local function collect_drawings(tree_state, drawing_pass, node, owner, x, y, x0,
 	--: is(y0, Number)
 	--: is(x1, Number)
 	--: is(y1, Number)
-	--: is(now, Boolean)
+	--: is(is_deferred_node, Boolean)
 	--: returns()
 	if node.y == -huge then return mark_hidden(tree_state, node) end
 	local element, scale = node.element, tree_state.scale
-	if not now and element.discriminator == "group" and (element.effects or element.is_drawn_last) then
+	if not is_deferred_node and element.discriminator == "group" and (element.effects or element.is_drawn_last) then
 		local later = element.is_drawn_last and drawing_pass.nodes_drawn_last or drawing_pass.nodes_with_effects
 		later[#later + 1] = { node = node, owner = owner, rounded_clip = drawing_pass.rounded_clip, x = x, y = y, clip_left_px = x0, clip_top_px = y0, clip_right_px = x1, clip_bottom_px = y1 }
 		return
@@ -2305,16 +2305,16 @@ local function collect_drawings(tree_state, drawing_pass, node, owner, x, y, x0,
 	if element.control then owner = node elseif is_merged_with_inner_control(element) then owner = find_outermost_control_element(node) or owner end
 	x, y = x + node.x, y + node.y
 	node.drawn_x, node.drawn_y = x, y
-	local a, b, c, d = x0, y0, x1, y1
+	local unclipped_x0, unclipped_y0, unclipped_x1, unclipped_y1 = x0, y0, x1, y1
 	if clips_its_content(element) then
 		local border = element.discriminator == "group" and element.clip_border and element.clip_border.border_width_px or 0
-		local left, width, around = x + border, node.width - 2 * border, node.view_state and node.parent
+		local left, width, ancestor = x + border, node.width - 2 * border, node.view_state and node.parent
 
 		-- What extends beyond the sides of a view, such as the shadows of its items, is visible up to the edge of the view's parent.
-		if around then
+		if ancestor then
 			local off = node.x
-			while around.element.discriminator == "part" and around.parent do around, off = around.parent, off + around.x end
-			left, width = x - off, around.width
+			while ancestor.element.discriminator == "part" and ancestor.parent do ancestor, off = ancestor.parent, off + ancestor.x end
+			left, width = x - off, ancestor.width
 		end
 
 		x0, y0 = max(x0, floor(left * scale + 0.5)), max(y0, floor((y + border) * scale + 0.5))
@@ -2328,15 +2328,15 @@ local function collect_drawings(tree_state, drawing_pass, node, owner, x, y, x0,
 				node.display_list, text_view_state.first_drawn_y, text_view_state.last_drawn_y = nil, top - (bottom - top), 2 * bottom - top
 			end
 		end
-		local part = nil
-		--: is(part, Optional(controls.Box))
+		local visible_box = nil
+		--: is(visible_box, Optional(controls.Box))
 		local is_parted = element.discriminator == "drawing" and element.needs_visible_box == true
 		if is_parted then
 			local left, top = max(0, x0 / scale - x), max(0, y0 / scale - y)
-			local before = node.visible_box
-			part = { x = left, y = top, width = max(0, min(node.width, x1 / scale - x) - left), height = max(0, min(node.height, y1 / scale - y) - top) }
-			if not before or before.x ~= part.x or before.y ~= part.y or before.width ~= part.width or before.height ~= part.height then node.display_list = nil end
-			node.visible_box = part
+			local previous_visible_box = node.visible_box
+			visible_box = { x = left, y = top, width = max(0, min(node.width, x1 / scale - x) - left), height = max(0, min(node.height, y1 / scale - y) - top) }
+			if not previous_visible_box or previous_visible_box.x ~= visible_box.x or previous_visible_box.y ~= visible_box.y or previous_visible_box.width ~= visible_box.width or previous_visible_box.height ~= visible_box.height then node.display_list = nil end
+			node.visible_box = visible_box
 		end
 		local display_list = node.display_list
 		local fresh = not display_list
@@ -2344,7 +2344,7 @@ local function collect_drawings(tree_state, drawing_pass, node, owner, x, y, x0,
 			display_list = display_lists.new()
 			if element.discriminator == "text" then draw_text(display_list, node, element) else
 				local status = compute_drawing_status(tree_state, owner)
-				if part then status.visible_box, status.pixels_per_unit = part, scale end
+				if visible_box then status.visible_box, status.pixels_per_unit = visible_box, scale end
 				element.draw(display_list, node.width, node.height, element.draw_arguments, status)
 			end
 			node.display_list = display_list
@@ -2359,17 +2359,17 @@ local function collect_drawings(tree_state, drawing_pass, node, owner, x, y, x0,
 		-- The view itself can become visible, and its unchanged content doesn't report that.
 		if node.view_state and not drawing_pass.is_one_picture then update_drawn_position(tree_state, node, x, y, false) end
 		local clip, corners = element.discriminator == "group" and element.clip_border, drawing_pass.rounded_clip
-		local inside = corners
+		local inner_clip = corners
 		if clip and clip.corner_radius_px > 0 then
-			local made = { x = x + clip.border_width_px, y = y + clip.border_width_px, width = node.width - 2 * clip.border_width_px, height = node.height - 2 * clip.border_width_px, corner_radius_px = clip.corner_radius_px, enclosing_clip = corners }
-			--: is(made, RoundedClip)
-			inside = made
+			local new_clip = { x = x + clip.border_width_px, y = y + clip.border_width_px, width = node.width - 2 * clip.border_width_px, height = node.height - 2 * clip.border_width_px, corner_radius_px = clip.corner_radius_px, enclosing_clip = corners }
+			--: is(new_clip, RoundedClip)
+			inner_clip = new_clip
 		end
 		for _, child in ipairs(node.children) do
-			if child.element.discriminator == "drawing" then drawing_pass.rounded_clip = corners else drawing_pass.rounded_clip = inside end
+			if child.element.discriminator == "drawing" then drawing_pass.rounded_clip = corners else drawing_pass.rounded_clip = inner_clip end
 			if get_overlay_placement(child.element) then
 				-- Overlays are drawn at the end.
-			elseif clip and child.element.discriminator == "drawing" then collect_drawings(tree_state, drawing_pass, child, owner, x, y, a, b, c, d, false)
+			elseif clip and child.element.discriminator == "drawing" then collect_drawings(tree_state, drawing_pass, child, owner, x, y, unclipped_x0, unclipped_y0, unclipped_x1, unclipped_y1, false)
 			else collect_drawings(tree_state, drawing_pass, child, owner, x, y, x0, y0, x1, y1, false) end
 		end
 		local framed = node.view_state and node.view_state.selection_frame
@@ -2379,12 +2379,12 @@ local function collect_drawings(tree_state, drawing_pass, node, owner, x, y, x0,
 end
 
 -- Returns the transformation for the rotation and scale of a group, around the center of a box of this size, or nil if it has none.
-local function compute_effect_transform(as, width, height)
-	--: is(as, elements.GroupEffects)
+local function compute_effect_transform(group_effects, width, height)
+	--: is(group_effects, elements.GroupEffects)
 	--: is(width, Number)
 	--: is(height, Number)
-	if not as.rotation_radians and not as.scale then return nil end
-	return display_lists.create_rotation_scale_affine(width / 2, height / 2, as.rotation_radians or 0, as.scale or 1, as.scale or 1)
+	if not group_effects.rotation_radians and not group_effects.scale then return nil end
+	return display_lists.create_rotation_scale_affine(width / 2, height / 2, group_effects.rotation_radians or 0, group_effects.scale or 1, group_effects.scale or 1)
 end
 
 local function compute_clip_shape(clip_shape, width, height)
@@ -2396,8 +2396,8 @@ local function compute_clip_shape(clip_shape, width, height)
 	elseif clip_shape.discriminator == "ellipse" then return { x = 0, y = 0, width = width, height = height, corners = { width / 2, height / 2, width / 2, height / 2, width / 2, height / 2, width / 2, height / 2 } } end
 	local contour = {}
 	--: is(contour, harfbuzz.Contour)
-	for i, p in ipairs(clip_shape.points) do
-		local point = { p[1] * width, p[2] * height, 1 }
+	for i, corner in ipairs(clip_shape.points) do
+		local point = { corner[1] * width, corner[2] * height, 1 }
 		--: is(point, harfbuzz.Point)
 		contour[i] = point
 	end
@@ -2410,9 +2410,9 @@ local function are_placed_lists_equal(a, b)
 	--: returns(Boolean)
 	if #a ~= #b then return false end
 	for i, placed_display_list in ipairs(a) do
-		local two = b[i]
-		if not two or placed_display_list.display_list ~= two.display_list or placed_display_list.x ~= two.x or placed_display_list.y ~= two.y or placed_display_list.clip_left_px ~= two.clip_left_px or placed_display_list.clip_top_px ~= two.clip_top_px or placed_display_list.clip_right_px ~= two.clip_right_px
-			or placed_display_list.clip_bottom_px ~= two.clip_bottom_px then return false end
+		local other_placed_list = b[i]
+		if not other_placed_list or placed_display_list.display_list ~= other_placed_list.display_list or placed_display_list.x ~= other_placed_list.x or placed_display_list.y ~= other_placed_list.y or placed_display_list.clip_left_px ~= other_placed_list.clip_left_px or placed_display_list.clip_top_px ~= other_placed_list.clip_top_px or placed_display_list.clip_right_px ~= other_placed_list.clip_right_px
+			or placed_display_list.clip_bottom_px ~= other_placed_list.clip_bottom_px then return false end
 	end
 	return true
 end
@@ -2423,42 +2423,42 @@ local MAX_PICTURE_EXTENT_PX = 1e6
 local draw_deferred_nodes
 
 -- Draws a node as one picture with positions relative to it, so that it doesn't have to be drawn again when it moves.
-local function collect_picture(tree_state, drawing_pass, deferred_node, as)
+local function collect_picture(tree_state, drawing_pass, deferred_node, group_effects)
 	--: is(tree_state, TreeState)
 	--: is(drawing_pass, DrawingPass)
 	--: is(deferred_node, DeferredNode)
-	--: is(as, elements.GroupEffects)
+	--: is(group_effects, elements.GroupEffects)
 	--: returns()
-	local node, scale, leaves = deferred_node.node, tree_state.scale, {}
-	--: is(leaves, List(PlacedDisplayList))
+	local node, scale, placed_lists = deferred_node.node, tree_state.scale, {}
+	--: is(placed_lists, List(PlacedDisplayList))
 	local x, y, width, height = deferred_node.x + node.x, deferred_node.y + node.y, node.width, node.height
-	local inner = create_drawing_pass(leaves, true)
+	local inner = create_drawing_pass(placed_lists, true)
 	collect_drawings(tree_state, inner, node, deferred_node.owner, -node.x, -node.y, -MAX_PICTURE_EXTENT_PX, -MAX_PICTURE_EXTENT_PX, MAX_PICTURE_EXTENT_PX, MAX_PICTURE_EXTENT_PX, true)
 	draw_deferred_nodes(tree_state, inner)
 	node.drawn_x, node.drawn_y = x, y
 	local previous_picture, display_list = node.picture, node.display_list
-	local backdrop, root = as.backdrop, node
+	local backdrop, root = group_effects.backdrop, node
 	while backdrop and root.parent do root = root.parent end
-	local fresh = not previous_picture or not display_list or not are_placed_lists_equal(previous_picture.leaves, leaves) or previous_picture.w ~= width or previous_picture.h ~= height or previous_picture.high ~= root.height
+	local fresh = not previous_picture or not display_list or not are_placed_lists_equal(previous_picture.leaves, placed_lists) or previous_picture.w ~= width or previous_picture.h ~= height or previous_picture.high ~= root.height
 	if fresh or not display_list then
-		local inside = display_lists.new()
+		local content_list = display_lists.new()
 		if backdrop then
-			local all, moved = display_lists.new(), display_lists.new()
-			backdrop.draw(all, root.width, root.height, backdrop.draw_arguments, compute_drawing_status(tree_state, nil))
-			moved:group(all, { translation_x = -x, translation_y = -y })
-			inside:group(moved, { clip_shape = { x = 0, y = 0, width = width, height = height } })
+			local backdrop_list, moved_backdrop_list = display_lists.new(), display_lists.new()
+			backdrop.draw(backdrop_list, root.width, root.height, backdrop.draw_arguments, compute_drawing_status(tree_state, nil))
+			moved_backdrop_list:group(backdrop_list, { translation_x = -x, translation_y = -y })
+			content_list:group(moved_backdrop_list, { clip_shape = { x = 0, y = 0, width = width, height = height } })
 		end
-		for _, leaf in ipairs(leaves) do
-			local into, some = inside, leaf.clip_left_px > -MAX_PICTURE_EXTENT_PX or leaf.clip_top_px > -MAX_PICTURE_EXTENT_PX or leaf.clip_right_px < MAX_PICTURE_EXTENT_PX or leaf.clip_bottom_px < MAX_PICTURE_EXTENT_PX
-			if some then into = display_lists.new() end
-			into:group(leaf.display_list, { translation_x = leaf.x, translation_y = leaf.y })
-			if some then
-				inside:group(into, { clip_shape = { x = leaf.clip_left_px / scale, y = leaf.clip_top_px / scale, width = (leaf.clip_right_px - leaf.clip_left_px) / scale, height = (leaf.clip_bottom_px - leaf.clip_top_px) / scale } })
+		for _, leaf in ipairs(placed_lists) do
+			local target_list, is_clipped = content_list, leaf.clip_left_px > -MAX_PICTURE_EXTENT_PX or leaf.clip_top_px > -MAX_PICTURE_EXTENT_PX or leaf.clip_right_px < MAX_PICTURE_EXTENT_PX or leaf.clip_bottom_px < MAX_PICTURE_EXTENT_PX
+			if is_clipped then target_list = display_lists.new() end
+			target_list:group(leaf.display_list, { translation_x = leaf.x, translation_y = leaf.y })
+			if is_clipped then
+				content_list:group(target_list, { clip_shape = { x = leaf.clip_left_px / scale, y = leaf.clip_top_px / scale, width = (leaf.clip_right_px - leaf.clip_left_px) / scale, height = (leaf.clip_bottom_px - leaf.clip_top_px) / scale } })
 			end
 		end
 		display_list = display_lists.new()
-		display_list:group(inside, { transform = compute_effect_transform(as, width, height), opacity = as.opacity, blend_mode = as.blend_mode, clip_shape = as.clip_shape and compute_clip_shape(as.clip_shape, width, height) })
-		node.display_list, node.picture = display_list, { leaves = leaves, w = width, h = height, high = root.height }
+		display_list:group(content_list, { transform = compute_effect_transform(group_effects, width, height), opacity = group_effects.opacity, blend_mode = group_effects.blend_mode, clip_shape = group_effects.clip_shape and compute_clip_shape(group_effects.clip_shape, width, height) })
+		node.display_list, node.picture = display_list, { leaves = placed_lists, w = width, h = height, high = root.height }
 	end
 	if not drawing_pass.is_one_picture then update_drawn_position(tree_state, node, x, y, fresh, display_list) end
 	local placed_display_lists = drawing_pass.placed_lists
@@ -2469,15 +2469,15 @@ function draw_deferred_nodes(tree_state, drawing_pass)
 	--: is(tree_state, TreeState)
 	--: is(drawing_pass, DrawingPass)
 	--: returns()
-	for _, l in ipairs(drawing_pass.nodes_with_effects) do
-		local group_effects = get_group_effects(l.node.element)
-		if group_effects then collect_picture(tree_state, drawing_pass, l, group_effects) end
+	for _, deferred_node in ipairs(drawing_pass.nodes_with_effects) do
+		local group_effects = get_group_effects(deferred_node.node.element)
+		if group_effects then collect_picture(tree_state, drawing_pass, deferred_node, group_effects) end
 	end
-	for _, l in ipairs(drawing_pass.nodes_drawn_last) do
-		local alone, group_effects = create_drawing_pass(drawing_pass.placed_lists, drawing_pass.is_one_picture), get_group_effects(l.node.element)
-		alone.rounded_clip = l.rounded_clip
-		if group_effects then collect_picture(tree_state, alone, l, group_effects) else collect_drawings(tree_state, alone, l.node, l.owner, l.x, l.y, l.clip_left_px, l.clip_top_px, l.clip_right_px, l.clip_bottom_px, true) end
-		draw_deferred_nodes(tree_state, alone)
+	for _, deferred_node in ipairs(drawing_pass.nodes_drawn_last) do
+		local node_drawing_pass, group_effects = create_drawing_pass(drawing_pass.placed_lists, drawing_pass.is_one_picture), get_group_effects(deferred_node.node.element)
+		node_drawing_pass.rounded_clip = deferred_node.rounded_clip
+		if group_effects then collect_picture(tree_state, node_drawing_pass, deferred_node, group_effects) else collect_drawings(tree_state, node_drawing_pass, deferred_node.node, deferred_node.owner, deferred_node.x, deferred_node.y, deferred_node.clip_left_px, deferred_node.clip_top_px, deferred_node.clip_right_px, deferred_node.clip_bottom_px, true) end
+		draw_deferred_nodes(tree_state, node_drawing_pass)
 	end
 end
 
@@ -2487,28 +2487,28 @@ function UI:create_frame()
 	--: returns(Optional(display_lists.DisplayList), List(regions.PixelBounds))
 	self:update()
 	place_overlays(self)
-	local tree_state, rects, leaves = self.tree_state, {}, {}
+	local tree_state, rects, placed_lists = self.tree_state, {}, {}
 	--: is(rects, List(regions.PixelBounds))
-	--: is(leaves, List(PlacedDisplayList))
+	--: is(placed_lists, List(PlacedDisplayList))
 	if not tree_state.is_redraw_needed then return nil, rects end
 	local width, height, scale = ceil(self.width * tree_state.scale), ceil(self.height * tree_state.scale), tree_state.scale
-	local drawing_pass = create_drawing_pass(leaves, false)
+	local drawing_pass = create_drawing_pass(placed_lists, false)
 	collect_drawings(tree_state, drawing_pass, self.root, nil, 0, 0, 0, 0, width, height, false)
 	draw_deferred_nodes(tree_state, drawing_pass)
 	for _, top in ipairs(tree_state.overlays) do
-		local owner, over = top.parent, create_drawing_pass(leaves, false)
+		local owner, overlay_drawing_pass = top.parent, create_drawing_pass(placed_lists, false)
 		while owner and not owner.element.control do owner = owner.parent end
-		collect_drawings(tree_state, over, top, owner, 0, 0, 0, 0, width, height, false)
-		draw_deferred_nodes(tree_state, over)
+		collect_drawings(tree_state, overlay_drawing_pass, top, owner, 0, 0, 0, 0, width, height, false)
+		draw_deferred_nodes(tree_state, overlay_drawing_pass)
 	end
-	for _, r in ipairs(regions.clip_to_size(tree_state.damage_rects, width, height)) do rects[#rects + 1] = r end
-	local all = display_lists.new()
-	for _, leaf in ipairs(leaves) do
+	for _, rect in ipairs(regions.clip_to_size(tree_state.damage_rects, width, height)) do rects[#rects + 1] = rect end
+	local frame_list = display_lists.new()
+	for _, leaf in ipairs(placed_lists) do
 		local x, y = leaf.x, leaf.y
-		all:group(leaf.display_list, { translation_x = x, translation_y = y, clip_rect = { x = leaf.clip_left_px / scale - x, y = leaf.clip_top_px / scale - y, width = (leaf.clip_right_px - leaf.clip_left_px) / scale, height = (leaf.clip_bottom_px - leaf.clip_top_px) / scale } })
+		frame_list:group(leaf.display_list, { translation_x = x, translation_y = y, clip_rect = { x = leaf.clip_left_px / scale - x, y = leaf.clip_top_px / scale - y, width = (leaf.clip_right_px - leaf.clip_left_px) / scale, height = (leaf.clip_bottom_px - leaf.clip_top_px) / scale } })
 	end
 	tree_state.damage_rects, tree_state.damage_rect_count, tree_state.is_redraw_needed = {}, 0, false
-	return all, rects
+	return frame_list, rects
 end
 
 -- Scrolling -----------------------------------------------------------------------------
@@ -2527,9 +2527,9 @@ function UI:scroll_by(path, dy, dx)
 	set_scroll_anchor(node, view_state, key, view_state.scroll_anchor.item_index, offset - dy, x and x - (dx or 0) * (self.tree_state.person.is_right_to_left and -1 or 1))
 	view_state.stays_at_end = dy > 0 and node.element.discriminator == "view" and node.element.single_element ~= nil and view_state.scroll_anchor.item_offset_px > offset - dy + 0.5
 	if dx and dx ~= 0 then
-		for long in pairs(self.tree_state.long_text_nodes) do
-			local on = self.tree_state.nodes_by_path[long.path] == long and is_node_inside(long, node) and get_long_text_editor(long.element)
-			if on and scroll_text_sideways(long, on, (get_text_view_state(long).horizontal_scroll_position or 0) + dx) then return true end
+		for text_node in pairs(self.tree_state.long_text_nodes) do
+			local text_editor = self.tree_state.nodes_by_path[text_node.path] == text_node and is_node_inside(text_node, node) and get_long_text_editor(text_node.element)
+			if text_editor and scroll_text_sideways(text_node, text_editor, (get_text_view_state(text_node).horizontal_scroll_position or 0) + dx) then return true end
 		end
 	end
 	return view_state.scroll_anchor.item_key ~= key or view_state.scroll_anchor.item_offset_px ~= offset or view_state.scroll_anchor.horizontal_offset_px ~= x
@@ -2545,14 +2545,14 @@ function UI:scroll_into_view(path)
 		scroll_ancestors_to_show(node, 0, node.height)
 		return true
 	end
-	local above, last = path:match("^(.*)/([^/]*)$")
-	local view = above and by_path[above]
+	local parent_path, key_component = path:match("^(.*)/([^/]*)$")
+	local view = parent_path and by_path[parent_path]
 	local element = view and view.element
-	if not view or not element or not last or element.discriminator ~= "view" then return false end
-	local key = key_from_path_component(last)
-	local _, there = element.item_source.find_index_of(key)
-	if there then scroll_item_into_view(view, key) end
-	return there
+	if not view or not element or not key_component or element.discriminator ~= "view" then return false end
+	local key = key_from_path_component(key_component)
+	local _, has_index = element.item_source.find_index_of(key)
+	if has_index then scroll_item_into_view(view, key) end
+	return has_index
 end
 
 -- For tests --------------------------------------------------------------------------------
@@ -2586,17 +2586,17 @@ local function describe_difference(node, element)
 		if previous_element.layout_manager ~= element.layout_manager then return path .. ": its arrangement is made in the part, so it is placed each time" end
 		if #previous_element.children ~= #element.children then return path .. ": the children" end
 		for i, child in ipairs(element.children) do
-			local at = node.children[i]
-			local what = at and describe_difference(at, child)
-			if what then return what end
+			local current_child = node.children[i]
+			local difference = current_child and describe_difference(current_child, child)
+			if difference then return difference end
 		end
 	elseif previous_element.discriminator == "view" and element.discriminator == "view" then
 		if previous_element.item_source ~= element.item_source or previous_element.create_item_element ~= element.create_item_element or previous_element.scrolling_layout ~= element.scrolling_layout or previous_element.scroll_position ~= element.scroll_position or previous_element.create_placeholder ~= element.create_placeholder
 			or previous_element.scroll_bar_state ~= element.scroll_bar_state or previous_element.should_fit_content ~= element.should_fit_content or previous_element.reports_content_height ~= element.reports_content_height then
 			return path .. ": what the view shows, or it is made in the part"
 		end
-		local single_element, at = element.single_element, node.children[1]
-		if single_element and at then return describe_difference(at, single_element) end
+		local single_element, current_child = element.single_element, node.children[1]
+		if single_element and current_child then return describe_difference(current_child, single_element) end
 	elseif previous_element.discriminator == "part" and element.discriminator == "part" then
 		if previous_element.argument ~= element.argument or previous_element.create_element ~= element.create_element then return path .. ": the part" end
 	else
@@ -2622,20 +2622,20 @@ end
 -- it (object_store.change_tracking). Creates the whole content again, so it's for tests. ui.test_window calls it after each update.
 function UI:list_missed_changes()
 	--: returns(List(String))
-	local found = {}
-	--: is(found, List(String))
+	local missed_changes = {}
+	--: is(missed_changes, List(String))
 	for _, node in pairs(self.tree_state.nodes_by_path) do
 		local element, child = node.element, node.children[1]
-		local worked, what = pcall(function()
+		local has_succeeded, error_message = pcall(function()
 			return change_tracking.run_untracked(function()
 				if element.discriminator == "part" and child then return describe_difference(child, element.create_element(element.argument)) or "" end
 				if element.discriminator == "view" then return describe_view_difference(node, element) or "" end
 				return ""
 			end)
 		end)
-		if not worked then found[#found + 1] = node.path .. ": " .. what elseif what ~= "" then found[#found + 1] = what end
+		if not has_succeeded then missed_changes[#missed_changes + 1] = node.path .. ": " .. error_message elseif error_message ~= "" then missed_changes[#missed_changes + 1] = error_message end
 	end
-	return found
+	return missed_changes
 end
 
 -- Coordinates in pictures ------------------------------------------------------------------
@@ -2655,14 +2655,14 @@ local function find_enclosing_picture(node)
 end
 
 -- Converts a point around a picture to a point inside of it, by inverting the picture's transformation.
-local function point_to_picture_coordinates(whole, x, y)
-	--: is(whole, Node)
+local function point_to_picture_coordinates(picture_node, x, y)
+	--: is(picture_node, Node)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns(Number, Number)
-	local group_effects = get_group_effects(whole.element)
-	x, y = x - whole.drawn_x, y - whole.drawn_y
-	local map = group_effects and compute_effect_transform(group_effects, whole.width, whole.height)
+	local group_effects = get_group_effects(picture_node.element)
+	x, y = x - picture_node.drawn_x, y - picture_node.drawn_y
+	local map = group_effects and compute_effect_transform(group_effects, picture_node.width, picture_node.height)
 	if not map then return x, y end
 	local a, b, c, d, e, f = map.a, map.b, map.c, map.d, map.e, map.f
 	local det = a * d - b * c
@@ -2713,18 +2713,18 @@ end
 -- transformed.
 function UI:list_backgrounds()
 	--: returns(List(ElementBackground))
-	local out = {} --: is(out, List(ElementBackground))
+	local nodes = {} --: is(nodes, List(ElementBackground))
 	local function walk(node)
 		--: is(node, Node)
 		--: returns()
 		local element = node.element
 		local round = element.discriminator == "drawing" and element.background_corner_radius or nil
 		local box = round and compute_node_box(node)
-		if round and box then out[#out + 1] = { x = box.x, y = box.y, width = box.width, height = box.height, corner_radius_px = round } end
+		if round and box then nodes[#nodes + 1] = { x = box.x, y = box.y, width = box.width, height = box.height, corner_radius_px = round } end
 		for _, child in ipairs(node.children) do walk(child) end
 	end
 	walk(self.root)
-	return out
+	return nodes
 end
 
 -- Returns the bounding box in the UI of a node, including its transformation.
@@ -2742,43 +2742,43 @@ function M.compute_visible_box(node)
 end
 
 -- Returns whether a point in the coordinates of a picture is inside the picture's clip shape.
-local function is_inside_clip_shape(whole, x, y)
-	--: is(whole, Node)
+local function is_inside_clip_shape(picture_node, x, y)
+	--: is(picture_node, Node)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns(Boolean)
-	local group_effects, width, height = get_group_effects(whole.element), whole.width, whole.height
+	local group_effects, width, height = get_group_effects(picture_node.element), picture_node.width, picture_node.height
 	local clip_shape = group_effects and group_effects.clip_shape
 	if not clip_shape then return true end
 	if x < 0 or y < 0 or x >= width or y >= height then return false end
 	if clip_shape.discriminator == "round" then
-		local r = min(clip_shape.corner_radius_rem, width / 2, height / 2)
-		local dx, dy = max(0, r - x, x - width + r), max(0, r - y, y - height + r)
-		return dx * dx + dy * dy <= r * r
+		local corner_radius = min(clip_shape.corner_radius_rem, width / 2, height / 2)
+		local dx, dy = max(0, corner_radius - x, x - width + corner_radius), max(0, corner_radius - y, y - height + corner_radius)
+		return dx * dx + dy * dy <= corner_radius * corner_radius
 	elseif clip_shape.discriminator == "ellipse" then
 		return (2 * x / width - 1) ^ 2 + (2 * y / height - 1) ^ 2 <= 1
 	end
-	local inside, before = false, clip_shape.points[#clip_shape.points]
+	local is_inside, previous_point = false, clip_shape.points[#clip_shape.points]
 	for _, point in ipairs(clip_shape.points) do
-		if before then
-			local ax, ay, bx, by = before[1] * width, before[2] * height, point[1] * width, point[2] * height
-			if (ay > y) ~= (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax then inside = not inside end
+		if previous_point then
+			local ax, ay, bx, by = previous_point[1] * width, previous_point[2] * height, point[1] * width, point[2] * height
+			if (ay > y) ~= (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax then is_inside = not is_inside end
 		end
-		before = point
+		previous_point = point
 	end
-	return inside
+	return is_inside
 end
 
-local function add_pictures(node, nodes, last)
+local function add_pictures(node, nodes, nodes_drawn_last)
 	--: is(node, Node)
 	--: is(nodes, List(Node))
-	--: is(last, List(Node))
+	--: is(nodes_drawn_last, List(Node))
 	--: returns()
 	for _, child in ipairs(node.children) do
 		local element = child.element
 		if child.drawn_x ~= -huge and child.y ~= -huge and not get_overlay_placement(element) then
-			if not get_group_effects(element) then add_pictures(child, nodes, last)
-			elseif element.discriminator == "group" and element.is_drawn_last then last[#last + 1] = child
+			if not get_group_effects(element) then add_pictures(child, nodes, nodes_drawn_last)
+			elseif element.discriminator == "group" and element.is_drawn_last then nodes_drawn_last[#nodes_drawn_last + 1] = child
 			else nodes[#nodes + 1] = child end
 		end
 	end
@@ -2788,11 +2788,11 @@ end
 local function list_pictures_in(node)
 	--: is(node, Node)
 	--: returns(List(Node))
-	local nodes, last = {}, {}
+	local nodes, nodes_drawn_last = {}, {}
 	--: is(nodes, List(Node))
-	--: is(last, List(Node))
-	add_pictures(node, nodes, last)
-	for _, one in ipairs(last) do nodes[#nodes + 1] = one end
+	--: is(nodes_drawn_last, List(Node))
+	add_pictures(node, nodes, nodes_drawn_last)
+	for _, last_node in ipairs(nodes_drawn_last) do nodes[#nodes + 1] = last_node end
 	return nodes
 end
 
@@ -2825,24 +2825,24 @@ function M.set_selection_frame(node, selection_frame, from_x, from_y, to_x, to_y
 	view_state.selection_frame = nil
 	if not selection_frame then return end
 	local left, top = max(0, min(from_x, to_x) - x), max(0, min(from_y, to_y) - y)
-	local at = { x = left, y = top, width = min(node.width, max(from_x, to_x) - x) - left, height = min(node.height, max(from_y, to_y) - y) - top } --: is(at, DrawnPosition)
-	if at.width <= 0 or at.height <= 0 then return end
-	local list = display_lists.new()
-	list:fill(at.x, at.y, at.width, at.height, selection_frame.fill_color)
-	local function outline(by, color)
-		--: is(by, Number); is(color, Number)
+	local frame_box = { x = left, y = top, width = min(node.width, max(from_x, to_x) - x) - left, height = min(node.height, max(from_y, to_y) - y) - top } --: is(frame_box, DrawnPosition)
+	if frame_box.width <= 0 or frame_box.height <= 0 then return end
+	local frame_list = display_lists.new()
+	frame_list:fill(frame_box.x, frame_box.y, frame_box.width, frame_box.height, selection_frame.fill_color)
+	local function outline(inset, color)
+		--: is(inset, Number); is(color, Number)
 		--: returns()
-		local width, height = at.width - 2 * by, at.height - 2 * by
+		local width, height = frame_box.width - 2 * inset, frame_box.height - 2 * inset
 		if width <= 2 or height <= 2 then return end
-		list:fill(at.x + by, at.y + by, width, 1, color)
-		list:fill(at.x + by, at.y + by + height - 1, width, 1, color)
-		list:fill(at.x + by, at.y + by + 1, 1, height - 2, color)
-		list:fill(at.x + by + width - 1, at.y + by + 1, 1, height - 2, color)
+		frame_list:fill(frame_box.x + inset, frame_box.y + inset, width, 1, color)
+		frame_list:fill(frame_box.x + inset, frame_box.y + inset + height - 1, width, 1, color)
+		frame_list:fill(frame_box.x + inset, frame_box.y + inset + 1, 1, height - 2, color)
+		frame_list:fill(frame_box.x + inset + width - 1, frame_box.y + inset + 1, 1, height - 2, color)
 	end
 	outline(0, selection_frame.line_color)
 	if selection_frame.inner_line_color then outline(1, selection_frame.inner_line_color) end
-	view_state.selection_frame = { position = at, display_list = list }
-	add_damage(tree_state, { x = x + at.x, y = y + at.y, width = at.width, height = at.height })
+	view_state.selection_frame = { position = frame_box, display_list = frame_list }
+	add_damage(tree_state, { x = x + frame_box.x, y = y + frame_box.y, width = frame_box.width, height = frame_box.height })
 end
 
 -- Returns whether the content of an element has something at this x (in the UI), at any height: a line of a text, a field, a view, or a
@@ -2850,24 +2850,24 @@ end
 function M.has_content_at_x(node, x)
 	--: is(node, Node); is(x, Number)
 	--: returns(Boolean)
-	local function has(one)
-		--: is(one, Node)
+	local function contains_caret(descendant)
+		--: is(descendant, Node)
 		--: returns(Boolean)
-		if one.drawn_x == -huge or x < one.drawn_x or x >= one.drawn_x + one.width then return false end
-		local element = one.element
+		if descendant.drawn_x == -huge or x < descendant.drawn_x or x >= descendant.drawn_x + descendant.width then return false end
+		local element = descendant.element
 		if element.discriminator == "view" then return true end
-		if element.discriminator == "drawing" then return one.parent ~= node end
+		if element.discriminator == "drawing" then return descendant.parent ~= node end
 		if element.discriminator == "text" then
 			if element.editor then return true end
-			for _, line in ipairs(text_layout(one, element).lines) do
-				if x >= one.drawn_x + line.x and x < one.drawn_x + line.x + line.width then return true end
+			for _, line in ipairs(text_layout(descendant, element).lines) do
+				if x >= descendant.drawn_x + line.x and x < descendant.drawn_x + line.x + line.width then return true end
 			end
 			return false
 		end
-		for _, child in ipairs(one.children) do if has(child) then return true end end
+		for _, child in ipairs(descendant.children) do if contains_caret(child) then return true end end
 		return false
 	end
-	return has(node)
+	return contains_caret(node)
 end
 
 -- Returns how far the text of a field is scrolled to the left to show its caret. Negative if there are line numbers beside it.
