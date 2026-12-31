@@ -851,10 +851,6 @@ lua/draw/png.lua ColorType: channels
 lua/draw/png.lua InterlacePass: width height layout
 lua/draw/png.lua ImageHeader: width height bit_depth color_type passes
 lua/draw/png.lua SampleFormat: color_type bit_depth palette
-lua/draw/png_file.lua Chunk: chunk_type data
-lua/draw/png_file.lua PngFileOptions: chunks has_color
-lua/draw/png_rows.lua Options: w h bits is_gray has_alpha chunks has_color
-lua/draw/png_rows.lua Rows: finish
 lua/draw/raster.lua Surface: x0 y0 x1 y1 covers colors cover level painter deferred_render_tasks
 lua/draw/raster.lua Segment: by top bottom first last
 lua/draw/resampled_image.lua TileImage: tile image
@@ -4924,3 +4920,6 @@ lua/pdog_tests/web_test.lua Tab: came got code connection
 lua/pdog_tests/web_test.lua Desk: songs line clock log noted
 lua/pdog_tests/web_test.lua House: noted devices songs handing clock come log
 lua/agent_sessions/persistent_sessions.lua AgentBasics: random_bytes
+lua/draw/png_chunk.lua PngChunk: chunk_type data
+lua/draw/png_encoder.lua PngEncodingOptions: pause chunks
+lua/draw/png_row_encoder.lua PngRowEncoderOptions: width height is_gray has_alpha chunks

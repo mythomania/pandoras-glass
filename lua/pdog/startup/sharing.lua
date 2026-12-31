@@ -16,7 +16,7 @@ local looks = require("pdog.appearance")
 local making_tiles = require("image.making_tiles")
 local jpeg_file = require("image.jpeg_file")
 local pictures = require("image.image")
-local png_file = require("draw.png_file")
+local png_encoders = require("draw.png_encoder")
 local sources = require("video.video_source")
 local tiles_of = require("image.tiles")
 local names = require("unicode.names")
@@ -84,8 +84,8 @@ return function(o)
 		return sys.open_image_source(from, told, nil)
 	end
 	local function new_written()
-		local jpeg, png = jpeg_file(sys.memory), png_file(sys.memory)
-		return written_of.new({ event_loop = tools, write_jpeg = function(image, pause) return jpeg(image, pause) end, write_png = function(image, pause) return png(image, pause) end })
+		local jpeg, png = jpeg_file(sys.memory), png_encoders(sys.memory)
+		return written_of.new({ event_loop = tools, write_jpeg = function(image, pause) return jpeg(image, pause) end, write_png = function(image, pause) return png.encode_image(image, { pause = pause }) end })
 	end
 	local function begin_shared(now, gives, device, is_private)
 		--: is(now, sharings.Settings); is(gives, String); is(device, String); is(is_private, Boolean)
@@ -109,7 +109,7 @@ return function(o)
 			--: is(shared, shared_folder.Shared)
 			local originals = shared.originals
 			return originals and editing_pictures.new({ tools = tools, open = open_picture, cropping = cropping, pixels = pixels_of, made = made, originals = originals,
-				without = require("image.metadata.remove_metadata")({ metadata_reader = metadata, open = open_picture, png = png_file(sys.memory), cropping = cropping }) })
+				without = require("image.metadata.remove_metadata")({ metadata_reader = metadata, open = open_picture, png = png_encoders(sys.memory), cropping = cropping }) })
 		end
 		local function models_of(shared, is_alone)
 			--: is(shared, shared_folder.Shared); is(is_alone, Boolean)

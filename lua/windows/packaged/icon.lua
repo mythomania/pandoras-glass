@@ -121,7 +121,7 @@ local function picture(size)
 			px:set(y * size + x, a * 2 ^ 24 + by(r) * 65536 + by(g) * 256 + by(b))
 		end
 	end
-	return modules.require("draw.png_file")(sys.memory)({ pixels = px, width = size, height = size })
+	return modules.require("draw.png_encoder")(sys.memory).encode_image({ pixels = px, width = size, height = size }, {})
 end
 
 local function write(name, bytes)

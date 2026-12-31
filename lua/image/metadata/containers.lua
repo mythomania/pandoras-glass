@@ -1,6 +1,6 @@
 -- The kinds of image files whose metadata can be found and removed. Another one is another entry in the list.
 --
---   containers(inflate, chunk) -> List(Container). inflate: metadata.bytes' inflater. chunk(kind, data): a chunk of a PNG, as draw.png_chunk makes it
+--   containers(inflate, chunk) -> List(Container). inflate: metadata.bytes' inflater. chunk(chunk_type, data): encodes a chunk of a PNG, as a PngChunkEncoder of draw.png_chunk does
 --   Container: label: what people call it. is(begins): whether a file is of that kind, by its first bytes
 --     read(bytes, found): adds what is there to it (metadata.found). An error is about what comes after that
 --     without(bytes, way) -> the same image without metadata. way: how it's turned (EXIF, 1 to 8), to be said in it again. A format that says this in another way ignores it. Raises an error if it isn't possible

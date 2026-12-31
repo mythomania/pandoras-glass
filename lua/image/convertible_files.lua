@@ -1,6 +1,6 @@
 -- Finds and converts pictures on the disk, one after the other: a ImageConverter of image.batch_conversion. Reading and writing files blocks, so on Linux it works in processes of its own (image.conversion_worker).
 --
---   converting_files.new(tools, cropping, chunk) -> a Converter. tools: image_files: files.file_system's; open_to_convert: linux.system's open_picture; the rest as in computer.platform_interface. cropping: image.crop_file's. chunk: draw.png_chunk's
+--   converting_files.new(tools, cropping, chunk) -> a Converter. tools: image_files: files.file_system's; open_to_convert: linux.system's open_picture; the rest as in computer.platform_interface. cropping: image.crop_file's. chunk: the encode_chunk of a draw.png_chunk encoder
 --
 -- A picture is only written once it's complete in memory, in one go, so between two events there is never an unfinished file.
 local bytes_ = require("image.metadata.bytes")

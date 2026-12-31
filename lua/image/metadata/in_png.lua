@@ -4,15 +4,15 @@
 --     chunks(bytes, at) -> the chunks from there on, up to IEND. Raises an error at the first one that is cut off, unless `failed` is given: then it's called with the reason
 --     read_chunks(found, chunks)
 --     kept(bytes) -> the chunks that say how the pixels are to be understood, for a file with the same pixels: colors and pixel density. Of a file that is cut off, those that are there
---   chunk(kind, data): one that draw.png_file writes
+--   chunk(kind, data): one that draw.png_encoder writes
 local bytes = require("image.metadata.bytes")
 local founds = require("image.metadata.metadata_blocks")
-local png_file = require("draw.png_file")
+local png_chunks = require("draw.png_chunk")
 local tiffs = require("image.metadata.tiff")
 
 local M = {}
 
---: local Chunk = png_file.Chunk
+--: local Chunk = png_chunks.PngChunk
 --: Placed = { chunk_type = String, at = Number, size = Number }
 
 M.BEGINS = "\137PNG\r\n\26\n"

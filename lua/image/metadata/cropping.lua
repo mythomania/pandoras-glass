@@ -5,14 +5,14 @@
 --     way: the orientation if the cropped image is a JPEG that is still turned; nil: it's a PNG, and the orientation is already applied
 --     said: a message for the user about what was left out because it may contain a picture or is damaged, or nil
 --   turned(way) -> a part that only has this orientation
---   chunks(parts) -> for draw.png_file. segments(parts) -> the segments for a JPEG file
+--   chunks(parts) -> for draw.png_encoder. segments(parts) -> the segments for a JPEG file
 local bytes_ = require("image.metadata.bytes")
 local exif_edits = require("image.metadata.exif_edits")
 local founds = require("image.metadata.metadata_blocks")
 local generators = require("image.metadata.ai_generator_metadata")
 local hash = require("web.hash")
 local iptc = require("image.metadata.iptc")
-local png_file = require("draw.png_file")
+local png_chunks = require("draw.png_chunk")
 local readings = require("image.metadata.image_metadata")
 local tiffs = require("image.metadata.tiff")
 local words = require("image.metadata.tag_labels")
@@ -20,7 +20,7 @@ local xmps = require("image.metadata.xmp")
 
 local M = {}
 
---: local Chunk = png_file.Chunk
+--: local Chunk = png_chunks.PngChunk
 -- kind: "exif", "xmp", "iptc" (as resources of Photoshop) or "text" (name: its keyword)
 --: Part = { kind = String, name = String, bytes = String }
 

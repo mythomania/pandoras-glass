@@ -54,7 +54,7 @@ In the terms of settled.md: reading is a projection `File => Picture`, writing i
 - `formats`: what it can write, each with what the format can hold (opacity, bits, exact or not, tracks, subtitles, chapters);
 - `save(what, told) -> Running`: `what` holds the value, the format, and a `Quality` **given by the result, not an encoder's number**: `exact`, `at most` a number of bytes, or `alike` to a given similarity. `told` gets the content **with its losses**: what the format couldn't hold, found by reading back what was written.
 
-`FilmCutter` copies streams into another container without encoding them again. Existing implementations run ImageMagick or the installed FFmpeg program in the sandbox (`image_savers.lua`, `ffmpeg_saver.lua`); the app's own PNG and JPEG writers (`draw.png_file`, `image.jpeg_file`) aren't behind the interface yet. Whether the implementations from before still run was not tried for this design.
+`FilmCutter` copies streams into another container without encoding them again. Existing implementations run ImageMagick or the installed FFmpeg program in the sandbox (`image_savers.lua`, `ffmpeg_saver.lua`); the app's own PNG and JPEG writers (`draw.png_encoder`, `image.jpeg_file`) aren't behind the interface yet. Whether the implementations from before still run was not tried for this design.
 
 What is added:
 

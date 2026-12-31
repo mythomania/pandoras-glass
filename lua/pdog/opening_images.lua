@@ -1,6 +1,6 @@
 -- Opens pictures for pdog.viewers.image by decoding the file. Web pages have their own implementation, which loads tiles.
 --
---   opening_pictures({ open, read, png, reading, cropping, memory, home, unreadable }) -> a picture.Opener. open, read: linux.system's open_picture and read_picture. png: draw.png_file's write. reading: image.metadata.image_metadata's
+--   opening_pictures({ open, read, png, reading, cropping, memory, home, unreadable }) -> a picture.Opener. open, read: linux.system's open_picture and read_picture. png: a draw.png_encoder. reading: image.metadata.image_metadata's
 --     cropping: image.crop_file's. pixels(shapes, area): drawings.drawing_pixels's, with everything else given. unreadable(file): the background picture that the settings name so can't be opened
 local changes = require("object_store.change_tracking")
 local boards = require("boards.board")
@@ -13,7 +13,7 @@ local in_png = require("image.metadata.in_png")
 local larges = require("image.large_image")
 local pictures = require("image.image")
 local on_plane = require("pdog.zoomable_viewer")
-local png_file = require("draw.png_file")
+local png_encoders = require("draw.png_encoder")
 local planes = require("ui.zoomable_plane")
 local filled = require("image.background_pixels")
 local nine_patch = require("image.nine_patch")
@@ -30,7 +30,7 @@ local views = require("pdog.viewers.image")
 local way = require("pdog.viewer")
 
 --: Shared = { changes = changes.Changes, users = Number, own = Optional(filled.BackgroundImage), why = Optional(String), stop = Function({}, {}) }
---: Options = { unreadable = Function({ String }, {}), memory = memories.Memory, home = String, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), read = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }), png = Function({ pixel_images.PixelImage, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.PngFileOptions) }, { String }), reading = readings.MetadataReader, cropping = crop_files.Cropping, pixels = Function({ List(boards.Item), pictures.ImageRectangle, Number }, { memories.UInt32s }) }
+--: Options = { unreadable = Function({ String }, {}), memory = memories.Memory, home = String, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), read = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }), png = png_encoders.PngEncoder, reading = readings.MetadataReader, cropping = crop_files.Cropping, pixels = Function({ List(boards.Item), pictures.ImageRectangle, Number }, { memories.UInt32s }) }
 --: extends(turned.Step, planes.Step)
 --: extends(larges.Large, shown.LargeImage)
 --: extends(pictures.Picture, filled.Source)

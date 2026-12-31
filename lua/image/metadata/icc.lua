@@ -5,7 +5,7 @@
 --   chunk(profile) -> for a PNG file (third edition, 11.3.2.3), compressed as blocks that are only stored (RFC 1950 and 1951)
 local bytes = require("image.metadata.bytes")
 
-local png_file = require("draw.png_file")
+local png_chunks = require("draw.png_chunk")
 
 local M = {}
 
@@ -47,7 +47,7 @@ end
 
 function M.chunk(profile)
 	--: is(profile, String)
-	--: returns(png_file.Chunk)
+	--: returns(png_chunks.PngChunk)
 	local a, b, parts = 1, 0, {} --: is(parts, List(String))
 	for i = 1, #profile do
 		a = (a + (profile:byte(i) or 0)) % 65521

@@ -93,7 +93,7 @@ function T.what_others_ask_for_is_made_once_and_only_then()
 end
 
 function T.pictures_that_are_written_are_the_same_when_read()
-	local write = require("draw.png_file")(memory)
+	local encoder = require("draw.png_encoder")(memory)
 	for _, alpha in ipairs({ true, false }) do
 		local w, h = 37, 11
 		local px = memory.UInt32s(w * h)
@@ -102,7 +102,7 @@ function T.pictures_that_are_written_are_the_same_when_read()
 			a = math.min(a, 255)
 			px:set(i, a * 0x1000000 + math.floor(a * (i % 7) / 7) * 65536 + math.floor(a * (i % 3) / 3) * 256 + a)
 		end
-		local read = assert((support.png.decode(write({ pixels = px, width = w, height = h }))))
+		local read = assert((support.png.decode(encoder.encode_image({ pixels = px, width = w, height = h }, {}))))
 		eq(read.width, w) eq(read.height, h)
 		for i = 0, w * h - 1 do
 			for shift = 0, 24, 8 do

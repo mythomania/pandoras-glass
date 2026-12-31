@@ -1,7 +1,7 @@
 -- Pictures as files for who is far away, written a few ms at a time, as windows would stand still for it; and those written last, so that one that is asked for again
 -- isn't made again.
 --
---   written.new({ tools, write_jpeg, write_png }) -> Written. write_jpeg, write_png: as image.jpeg_file and draw.png_file make them; only what is opaque gets to
+--   written.new({ tools, write_jpeg, write_png }) -> Written. write_jpeg, write_png: as image.jpeg_file and draw.png_encoder make them; only what is opaque gets to
 --     write_jpeg
 --   write(image, told, is_exact) -> a Running: told(bytes), later. is_exact: as a PNG, also if it's opaque
 --   find(file, what) -> the bytes that were kept as `what` of this file, or nil. keep(file, what, bytes)

@@ -166,8 +166,6 @@ lua/draw/filter.lua: Edge
 lua/draw/list.lua: Layout Rect Stroke Text Halo Picture Paint Shape Group
 lua/draw/gradients_and_images.lua: Paint
 lua/draw/painter.lua: Painter
-lua/draw/png_file.lua: Chunk
-lua/draw/png_rows.lua: Options Rows
 lua/draw/raster.lua: Surface Segment
 lua/draw/resampled_image.lua: Cell Grid
 lua/draw/resampling.lua: Kernel
@@ -965,7 +963,7 @@ lua/object_store/blob_files.lua: Options Step
 lua/object_store/query_results.lua: Result Link Leading Wanted Things Job Stream Base Before Way
 lua/object_store/store_worker_tasks.lua: Options
 lua/object_store/open_store.lua: Options
-lua/object_store/store_database.lua: Options Making Changed Maker Current Row Rows Item Order Side Going
+lua/object_store/store_database.lua: Options Making Changed Maker Current Row Item Order Side Going
 lua/object_store/record_encoding.lua: Plain Statement Address
 lua/object_store/fragment_selectors.lua: Area Words Place
 lua/object_store/lua_table_text.lua: Value

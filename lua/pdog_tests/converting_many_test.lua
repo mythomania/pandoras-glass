@@ -4,7 +4,7 @@ local converting_here = require("image.in_process_converter")
 local converting_pictures = require("pdog.image_conversion")
 local picture_formats = require("pdog.image_formats")
 local pictures = require("image.image")
-local png_files = require("draw.png_file")
+local png_encoders = require("draw.png_encoder")
 local support = ...
 local eq, memory, files = support.eq, support.memory, support.files
 local T = {}
@@ -68,7 +68,7 @@ local function test_picture(name) return assert(files.read_file(support.root .. 
 local function small_png(value)
 	local pixels = memory.UInt32s(16)
 	for i = 0, 15 do pixels:set(i, value) end
-	return png_files(memory)({ pixels = pixels, width = 4, height = 4 })
+	return png_encoders(memory).encode_image({ pixels = pixels, width = 4, height = 4 }, {})
 end
 local RED = 0xffff0000
 

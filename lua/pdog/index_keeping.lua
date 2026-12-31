@@ -7,7 +7,7 @@ local finding_indexed = require("search.indexed_source")
 local folder_indexed = require("folders.folder_index")
 local keeping = require("search.index_maintenance")
 local metadata = require("image.metadata.image_metadata")
-local png_chunk = require("draw.png_chunk")
+local png_chunks = require("draw.png_chunk")
 local text_files = require("pdog.text_files")
 local executables = require("executable_files.executable_metadata").new({})
 local file_properties = require("pdog.file_properties")
@@ -24,5 +24,5 @@ return function(sys)
 		if not text_files.is_text(bytes) then return nil, "binary" end
 		local text = text_files.read(bytes)
 		return text, text and "" or "encoded"
-	end, read_properties = file_properties.chain({ pictures = metadata.new({ memory = sys.memory, open = nil, chunk = png_chunk(sys.memory) }).properties, executables = executables, memory = sys.memory }) }) })
+	end, read_properties = file_properties.chain({ pictures = metadata.new({ memory = sys.memory, open = nil, chunk = png_chunks.create_encoder(sys.memory).encode_chunk }).properties, executables = executables, memory = sys.memory }) }) })
 end

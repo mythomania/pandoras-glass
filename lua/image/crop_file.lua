@@ -23,8 +23,8 @@ local jpeg_crops = require("image.jpeg_crop")
 local jpeg_writing = require("image.jpeg_writing")
 local memories = require("bind.memory")
 local pictures = require("image.image")
-local png_file = require("draw.png_file")
-local png_rows = require("draw.png_rows")
+local png_chunks = require("draw.png_chunk")
+local png_row_encoders = require("draw.png_row_encoder")
 local readings = require("image.metadata.image_metadata")
 local resizeds = require("image.resized")
 local resizing = require("image.resizing")
@@ -115,7 +115,7 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Cropping)
-	local jpegs, agains, written, new_rows = jpeg_crops(o.memory), jpeg_agains(o.memory), jpeg_writing(o.memory), png_rows(o.memory)
+	local jpegs, agains, written, png_row_encoder = jpeg_crops(o.memory), jpeg_agains(o.memory), jpeg_writing(o.memory), png_row_encoders(o.memory)
 	-- Runs f a few ms at a time.
 	local function run(f, told)
 		--: is(f, Function({ Function({}, {}) }, {})); is(told, Function({ Optional(String) }, {}))
@@ -175,8 +175,8 @@ function M.new(o)
 	-- What says how the values of the pixels are meant.
 	local function colors_of(wanted)
 		--: is(wanted, Wanted)
-		--: returns(List(png_file.Chunk), List(String), Boolean)
-		local picture, out, lost = wanted.picture, {}, {} --: is(out, List(png_file.Chunk)); is(lost, List(String))
+		--: returns(List(png_chunks.PngChunk), List(String), Boolean)
+		local picture, out, lost = wanted.picture, {}, {} --: is(out, List(png_chunks.PngChunk)); is(lost, List(String))
 		if picture.count > 1 then lost[1] = "Only the first frame of the animation is kept." end
 		if is_cmyk(wanted) then lost[#lost + 1] = "CMYK colors are converted to RGB." end
 		if picture.bits > 16 then lost[#lost + 1] = "Color depth is reduced to 16 bits per channel." end
@@ -206,20 +206,19 @@ function M.new(o)
 		--: returns()
 		local picture, part = wanted.picture, wanted.crop_rectangle
 		local chunks, lost, is_gray = colors_of(wanted)
-		local is_deep, has_color, over = picture.bits > 8, false, wanted.render_overlay
+		local is_deep, over = picture.bits > 8, wanted.render_overlay
 		local profile = picture.profile
 		local map = over and profile and colors.colors(profile, o.memory) or nil
 		if over then
 			-- What is drawn can have any color, and a profile for gray is only valid for a picture that has none.
 			if is_gray then
-				local left = {} --: is(left, List(png_file.Chunk))
+				local left = {} --: is(left, List(png_chunks.PngChunk))
 				for _, one in ipairs(chunks) do if one.chunk_type == "pHYs" then left[#left + 1] = one end end
 				if #left < #chunks then lost[#lost + 1] = "The grayscale color profile is removed." end
 				chunks, is_gray, map = left, false, nil
 			end
 			lost[#lost + 1] = doubt_of(picture)
 		end
-		for _, one in ipairs(chunks) do has_color = has_color or one.chunk_type ~= "pHYs" end
 		if read then
 			local kept, said = cropping.filter_for_cropped_image(read, part.width, part.height, nil)
 			for _, one in ipairs(cropping.chunks(kept)) do chunks[#chunks + 1] = one end
@@ -228,7 +227,9 @@ function M.new(o)
 		local function write(has_alpha)
 			--: is(has_alpha, Boolean)
 			--: returns()
-			local rows = new_rows({ w = part.width, h = part.height, bits = is_deep and 16 or 8, is_gray = is_gray, has_alpha = has_alpha, chunks = chunks, has_color = has_color })
+			local rows = png_row_encoder.create_row_encoder({
+				width = part.width, height = part.height, bits_per_channel = is_deep and 16 or 8, is_gray = is_gray, has_alpha = has_alpha, chunks = chunks,
+			})
 			local top, paint = 0, painter(map)
 			bands(wanted, part, is_deep, function(image, pause)
 				local deep, px, drawn = image.rgba16_pixels, image.pixels, over and over({ x = part.x, y = part.y + top, width = image.width, height = image.height }) or nil
@@ -248,8 +249,8 @@ function M.new(o)
 						row:set(x * 4 + 3, floor(value / 2 ^ 24))
 					end
 				end
-				--: is(read, png_rows.PixelRowReader)
-				if not drawn then return rows.write_rows(read, image.height, pause) end
+				--: is(read, png_row_encoders.PixelRowReader)
+				if not drawn then return rows.encode_rows(read, image.height, pause) end
 				local most, own = deep and 65535 or 255, drawn --: is(own, memories.UInt32s)
 				local function read_mixed(y, row)
 					--: is(y, Number); is(row, memories.Int32s)
@@ -266,11 +267,11 @@ function M.new(o)
 						end
 					end
 				end
-				--: is(read_mixed, png_rows.PixelRowReader)
-				rows.write_rows(read_mixed, image.height, pause)
+				--: is(read_mixed, png_row_encoders.PixelRowReader)
+				rows.encode_rows(read_mixed, image.height, pause)
 			end, function(why)
 				if why then return told(nil, why) end
-				told({ bytes = rows.finish(), is_png = true, data_loss_message = #lost > 0 and table.concat(lost, "\n") or nil })
+				told({ bytes = rows.finish_file(), is_png = true, data_loss_message = #lost > 0 and table.concat(lost, "\n") or nil })
 			end)
 		end
 		if not picture.has_alpha then return write(false) end

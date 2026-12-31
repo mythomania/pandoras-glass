@@ -2,8 +2,8 @@
 local crop_files = require("image.crop_file")
 local flattened_reading = require("image.flattened_reading")
 local pictures = require("image.image")
-local png_chunk = require("draw.png_chunk")
-local png_files = require("draw.png_file")
+local png_chunks = require("draw.png_chunk")
+local png_encoders = require("draw.png_encoder")
 local readings = require("image.metadata.image_metadata")
 local resizing = require("image.resizing")
 local support = ...
@@ -96,7 +96,7 @@ local function fail(why) error(why, 0) end
 local sockets, _, pair = support.connections(fail)
 local idle, other_end = pair()
 local its = pictures({ files = support.files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = (support.locked(sockets, fail)) })
-local chunk = png_chunk(memory)
+local chunk = png_chunks.create_encoder(memory).encode_chunk
 local reading = readings.new({ memory = memory, open = its.open, chunk = chunk, flattened = flattened_reading.new({ now_ms = support.now_ms, schedule = sockets.schedule, now_unix_seconds = function() return 0 end, memory = memory }) })
 local cropping = crop_files.new({ memory = memory, metadata_reader = reading, now_ms = support.now_ms, schedule = sockets.schedule, quality = function() return 97 end, write = nil })
 local function wait(ask)
@@ -161,7 +161,7 @@ end
 local function png_of(w, h, color)
 	local px = memory.UInt32s(w * h)
 	for y = 0, h - 1 do for x = 0, w - 1 do px:set(y * w + x, color(x, y)) end end
-	return png_files(memory)({ pixels = px, width = w, height = h }, nil, nil, { chunks = {}, is_straight = true })
+	return png_encoders(memory).encode_image({ pixels = px, width = w, height = h }, { has_straight_alpha = true })
 end
 
 -- What is hidden under transparent pixels must not appear at the edges.

@@ -1,6 +1,6 @@
 -- The metadata of an image file, whatever format it has. docs/metadata.md has the design.
 --
---   reading({ memory, open (linux.system's open_picture), chunk (draw.png_chunk's), flattened }) -> Reading. open: nil where pictures can't be decoded: then `read` finds nothing in the pixels
+--   reading({ memory, open (linux.system's open_picture), chunk (the encode_chunk of a draw.png_chunk encoder), flattened }) -> Reading. open: nil where pictures can't be decoded: then `read` finds nothing in the pixels
 --     flattened: a image.flattened_reading, for files that hold a flattened image and say about themselves what their own program wrote; nil: those aren't read
 --   read(bytes, told): told(Read). The image is only decoded if it can have metadata in its pixels
 --   properties: a files.file_search ReadProperties: what images can be found by. It never decodes an image, so metadata hidden in the pixels isn't included, and it only reads the parts of the file that contain metadata

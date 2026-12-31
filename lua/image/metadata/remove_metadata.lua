@@ -1,6 +1,6 @@
 -- Images without their metadata (docs/metadata.md says what is removed and what stays).
 --
---   removing({ reading (metadata.reading's), open (linux.system's open_picture), png (draw.png_file's write), cropping (image.crop_file's) }) -> without(bytes, part, over, told)
+--   removing({ reading (metadata.reading's), open (linux.system's open_picture), png (a draw.png_encoder), cropping (image.crop_file's) }) -> without(bytes, part, over, told)
 --   over: what is drawn over the image, as in image.crop_file, or nil
 --   told(new, is_png, said): new: the content of a file without metadata. part: only this part of the image, as it's seen; nil: all of it. is_png: it's a PNG now, whatever it was before. said: what was removed, for people
 --   told(nil, false, why): it isn't possible, or there is nothing to remove
@@ -11,7 +11,8 @@ local icc = require("image.metadata.icc")
 local in_png = require("image.metadata.in_png")
 local pictures = require("image.image")
 local pixel_images = require("draw.pixel_image")
-local png_file = require("draw.png_file")
+local png_chunks = require("draw.png_chunk")
+local png_encoders = require("draw.png_encoder")
 local readings = require("image.metadata.image_metadata")
 local sources = require("video.video_source")
 local stealth = require("image.metadata.stealth_pnginfo")
@@ -20,7 +21,7 @@ local words = require("image.metadata.tag_labels")
 
 --: Told = Function({ Optional(String), Boolean, String }, {})
 --: RemoveMetadata = Function({ String, Optional(pictures.ImageRectangle), Optional(crop_files.RenderOverlay), Told }, {})
---: Options = { metadata_reader = readings.MetadataReader, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), png = Function({ pixel_images.PixelImage, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.PngFileOptions) }, { String }), cropping = crop_files.Cropping }
+--: Options = { metadata_reader = readings.MetadataReader, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), png = png_encoders.PngEncoder, cropping = crop_files.Cropping }
 
 -- What people care about most comes first.
 local FIRST = { "location", "camera", "prompt", "character card", "image generation settings", "metadata hidden in the pixels", "date taken", "author" } --: is(FIRST, List(String))
@@ -78,7 +79,7 @@ return function(o)
 				-- Where a part of the image begins in what is hidden isn't looked for, so all of it is cleared.
 				if part then stealth.clear(image.pixels, image.width, image.height, 1, { text = "", is_alpha = hidden.is_alpha, bits = image.width * image.height * 3 })
 				else stealth.clear(image.pixels, image.width, image.height, way, hidden) end
-				local chunks = {} --: is(chunks, List(png_file.Chunk))
+				local chunks = {} --: is(chunks, List(png_chunks.PngChunk))
 				if read.found.format == "PNG" then
 					-- The new file has red, green and blue, for which a profile of gray doesn't count.
 					local kind = bytes:byte(26) or 0
@@ -86,9 +87,7 @@ return function(o)
 				else
 					for _, one in ipairs(read.found.blocks) do if one.kind == "icc" and #chunks == 0 then chunks[1] = icc.chunk(one.bytes) end end
 				end
-				local has_color = false
-				for _, one in ipairs(chunks) do has_color = has_color or one.chunk_type ~= "pHYs" end
-				told(o.png(image, nil, nil, { chunks = chunks, is_straight = true, has_color = has_color }), true, "")
+				told(o.png.encode_image(image, { chunks = chunks, has_straight_alpha = true }), true, "")
 			end)
 		end)
 	end

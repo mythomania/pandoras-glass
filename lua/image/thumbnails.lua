@@ -16,7 +16,8 @@ local memories = require("bind.memory")
 local on_disk = require("files.file_system")
 local pictures = require("image.image")
 local pixel_images = require("draw.pixel_image")
-local png_file = require("draw.png_file")
+local png_chunks = require("draw.png_chunk")
+local png_encoders = require("draw.png_encoder")
 local results = require("results")
 local staying = require("files.permanent_drives")
 
@@ -60,10 +61,17 @@ function M.address(path)
 	end)
 end
 
+-- PNG, 11.3.3.2.
+local function create_text_chunk(keyword, text)
+	--: is(keyword, String); is(text, String)
+	--: returns(png_chunks.PngChunk)
+	return { chunk_type = "tEXt", data = keyword .. "\0" .. text }
+end
+
 function M.new(o)
 	--: is(o, Options)
 	--: returns(looks.PreviewCache)
-	local files, root, unpacker, write = o.files, o.root, create_inflate(o.memory), png_file(o.memory)
+	local files, root, unpacker, png_encoder = o.files, o.root, create_inflate(o.memory), png_encoders(o.memory)
 	local failed_in = "fail/" .. o.name .. "-" .. READS
 
 	-- What a PNG says about itself before its pixels (PNG, 11.3.3). Qt packs what is long.
@@ -277,7 +285,8 @@ function M.new(o)
 		for _, one in ipairs(SIZES) do if one.side >= side * SHARE then bytes = bytes or at(one.name) end end
 		if not bytes and at(failed_in) then return told({ bytes = nil, known = nil, has_failed = true, side = own_side, keep = nil }) end
 		if not kept_from(path) then return told({ bytes = bytes, known = known_of, has_failed = false, side = own_side, keep = nil }) end
-		local texts = { "Software\0" .. o.name, "Thumb::URI\0" .. address, "Thumb::MTime\0" .. changed_at, "Thumb::Size\0" .. bytes_count } --: is(texts, List(String))
+		local chunks = { create_text_chunk("Software", o.name), create_text_chunk("Thumb::URI", address), create_text_chunk("Thumb::MTime", changed_at),
+			create_text_chunk("Thumb::Size", bytes_count) }
 		local function keep(image, known, kept)
 			--: is(image, Optional(pixel_images.PixelImage))
 			--: is(known, Optional(pictures.ImageInfo))
@@ -286,12 +295,12 @@ function M.new(o)
 				local pixels = o.memory.UInt32s(1)
 				pixels:set(0, 0)
 				local nothing = { pixels = pixels, width = 1, height = 1 } --: is(nothing, pixel_images.PixelImage)
-				put(failed_in, name, write(nothing, nil, texts), path)
+				put(failed_in, name, png_encoder.encode_image(nothing, { chunks = chunks }), path)
 				return kept(nil)
 			end
-			if known then texts[#texts + 1] = ("%s\0%d %d %d %d"):format(OF_PICTURE, known.width, known.height, known.count, known.has_alpha and 1 or 0) end
+			if known then chunks[#chunks + 1] = create_text_chunk(OF_PICTURE, ("%d %d %d %d"):format(known.width, known.height, known.count, known.has_alpha and 1 or 0)) end
 			local bytes_of = ""
-			local go_on = create_step_function(function(pause) bytes_of = write(image, pause, texts) end)
+			local go_on = create_step_function(function(pause) bytes_of = png_encoder.encode_image(image, { pause = pause, chunks = chunks }) end)
 			local function some()
 				local until_ = o.event_loop.now_ms() + SLICE
 				while not go_on() do
