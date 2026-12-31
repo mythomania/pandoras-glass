@@ -1,7 +1,7 @@
--- What a field in which conditions are typed shows and offers: a name with its colon and its value as a token (ui.text_field's mark_tokens), and how the piece at the caret
+-- What a field in which conditions are typed shows and offers: a name with its colon and its value as a token (Field:set_token_reader() of ui.text_field), and how the piece at the caret
 -- could go on. The text stays what is typed, pasted and kept (pdog.query_tokens reads it); nothing here keeps conditions.
 --
---   typed_conditions.tokens(text) -> every name with a colon and what is behind it, as mark_tokens takes them: what the search window's text compares
+--   typed_conditions.tokens(text) -> every name with a colon and what is behind it, as set_token_reader() takes them: what the search window's text compares
 
 --   typed_conditions.new(options) -> pdog.command_palette's Conditions: tokens, and suggest(text, caret) -> List(Suggestion): for the piece where the caret is (a byte, from 0). options:
 --     names() -> the names of the properties that people set, to offer. kind_of(name) -> the declared kind (search.property_type), or nil
