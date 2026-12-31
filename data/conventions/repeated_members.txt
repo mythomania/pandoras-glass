@@ -4903,3 +4903,6 @@ lua/ui/adjacent_controls.lua FrozenRow: row_key
 lua/ui/toolbar.lua CachedLiveSlider: create_drawing waveform get_value
 lua/ui/toolbar.lua CachedWaveformDrawing: draw wave
 lua/ui/toolbar.lua CachedLevelsDrawing: create_drawing get_values
+lua/ui/adjacent_controls.lua PopupPlacementRequest: control
+lua/ui/control.lua FocusChange: is_focused
+lua/ui/window_border.lua UndecoratedWindowState: can_blur

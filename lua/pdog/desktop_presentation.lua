@@ -600,7 +600,8 @@ local function open_window(o, options, over, is_added)
 			if control.anchor_box then return nil end
 			if control.placement == "tabs" then return o.tabs_above() and "top_left" or nil end
 			return control.placement == "top_left" and not o.tabs_above() and "tabs" or nil
-		end, compute_popup_placement = function(control, before, above, no_room, past, is_back)
+		end, compute_popup_placement = function(request)
+			local control, before, above, no_room, past, is_back = request.control, request.previous_box, request.inner_row_box, request.has_no_room_beyond_inner_row, request.previous_lines_box, request.is_on_other_side
 			local at, box, scale = SIDES[control.placement] or {}, control.anchor_box, win.scale
 			local anchor, gravity, dx, dy = at[1] or "bottom", at[2] or "bottom", 0, 0
 			if before and box then
@@ -1168,12 +1169,12 @@ local function open_window(o, options, over, is_added)
 		wrap_in_border = window_borders.create_border_wrapper(function()
 			local seen = options.get_theme()
 			return view.is_paper and seen.line or nil, view.is_shaped and view.is_shaped() and 0 or seen.corner_radii_px.window
-		end), get_blur_corner_radius_px = function(can, is_free)
-			o.blurs(can)
+		end), get_blur_corner_radius_px = function(state)
+			o.blurs(state.can_blur)
 			local seen, win = options.get_theme(), inside and inside.window
 			if win then win:set_borderless(view.is_shaped ~= nil and view.is_shaped()) end
 			if not view.is_paper or seen.window >= 1 or not effects.asks_blur(seen.backdrop.window) then return nil end
-			return is_free and seen.corner_radii_px.window or 0
+			return state.draws_own_corners and seen.corner_radii_px.window or 0
 		end, wrap_in_frame = function(root) return root end, on_focus_lost = options.on_user_interaction, on_events_handled = options.on_user_interaction, log = o.log,
 		create_root_element = options.around and options.around.root(content) or content,
 		data_transfer_callbacks = passing, on_closed = function(lost)

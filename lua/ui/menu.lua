@@ -324,8 +324,8 @@ function Menu:get_item_control(item)
 		role = item.checked_state and "menuitemcheckbox" or "menuitem", name = item.name, is_disabled = item.is_disabled, checked_state = item.checked_state, is_focusable = true,
 		popup_role = submenu and "menu" or nil, is_expanded = is_submenu_open,
 		is_focus_requested = self.is_focus_requested and self.active_key == key,
-		on_focus_change = function(is_focused)
-			if not is_focused then return end
+		on_focus_change = function(focus_change)
+			if not focus_change.is_focused then return end
 			self.is_focus_requested = false
 			if self.active_key ~= key then set_active_item(self, key) end
 		end,

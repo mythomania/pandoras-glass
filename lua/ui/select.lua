@@ -127,8 +127,8 @@ function Select:get_list_control()
 			local value = select_options.get_selected_key()
 			return value and { value } or {}
 		end, set_selected_keys = function(keys) select_key(self, keys[1]) end },
-		on_focus_change = function(is_focused)
-			if is_focused then self.is_focus_requested = false end
+		on_focus_change = function(focus_change)
+			if focus_change.is_focused then self.is_focus_requested = false end
 		end,
 		on_key = function(key_event)
 			local active, item_delta = self.active_key, key_event.item_delta

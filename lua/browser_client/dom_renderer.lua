@@ -581,7 +581,7 @@ function M.new(browser, native, o)
 		if item then heard[#heard + 1] = item end
 		for _, is in ipairs(heard) do
 			local tell = is.on_focus_change
-			if tell then tell(true, is_by_key) end
+			if tell then tell({ is_focused = true, is_by_keyboard = is_by_key }) end
 		end
 		settle()
 	end, seen)

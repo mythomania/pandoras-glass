@@ -953,7 +953,7 @@ local function place_view_items(node, view_state, view_element)
 			local name = PLACEHOLDER_KEY_PREFIX .. i
 			child = reuse_or_create_node(tree_state, node, view_state.nodes_by_item_key[name], name, elements.create_part(name, waiting, tostring(i)))
 			view_state.nodes_by_item_key[name], child.y = child, huge
-		else error("item " .. i .. " isn't here, and the view has no `waiting`", 0) end
+		else error("item " .. i .. " isn't here, and the view has no `create_placeholder`", 0) end
 		nodes[i] = child
 		return child
 	end
@@ -1432,9 +1432,11 @@ function UI:set_focus(path, is_by_keyboard)
 	end
 	if path and previous_focused_path then tree_state.previous_focus_by_path[path] = previous_focused_path end
 	local lost = previous_node and previous_node.element.control and previous_node.element.control.on_focus_change
-	if lost then lost(false, is_by_keyboard) end
+	local focus_lost = { is_focused = false, is_by_keyboard = is_by_keyboard } --: is(focus_lost, controls.FocusChange)
+	if lost then lost(focus_lost) end
 	local on_focus_change = node and node.element.control and node.element.control.on_focus_change
-	if on_focus_change then on_focus_change(true, is_by_keyboard) end
+	local focus_received = { is_focused = true, is_by_keyboard = is_by_keyboard } --: is(focus_received, controls.FocusChange)
+	if on_focus_change then on_focus_change(focus_received) end
 end
 
 local function report_duplicate_names(tree_state)
@@ -2245,14 +2247,14 @@ local function create_drawing_pass(placed_lists, is_one_picture)
 end
 
 -- Returns the display list of a node at x, y, clipped by the rounded corners around it. Most drawings aren't near any.
-local function clip_to_rounded_corners(node, list, rounded_clip, x, y)
+local function clip_to_rounded_corners(node, content_list, rounded_clip, x, y)
 	--: is(node, Node)
-	--: is(list, display_lists.DisplayList)
+	--: is(content_list, display_lists.DisplayList)
 	--: is(rounded_clip, Optional(RoundedClip))
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns(display_lists.DisplayList)
-	local display_list, cuts, clip_count = list, node.clipped_drawings, 0
+	local display_list, cuts, clip_count = content_list, node.clipped_drawings, 0
 	while rounded_clip do
 		local left, top, width, height, corner_radius = rounded_clip.x - x, rounded_clip.y - y, rounded_clip.width, rounded_clip.height, min(rounded_clip.corner_radius_px, rounded_clip.width / 2, rounded_clip.height / 2)
 		if (display_list.x0 < left + corner_radius or display_list.x1 > left + width - corner_radius) and (display_list.y0 < top + corner_radius or display_list.y1 > top + height - corner_radius) then

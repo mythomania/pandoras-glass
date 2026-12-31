@@ -976,7 +976,8 @@ local function is_of(self)
 		return not (latest and latest.ending) and keeps(e)
 	end, on_key = function(e) return key(self, e) end, on_pointer_input = function(p) return point(self, p) end,
 		get_copied_text = function() return self:selected_text() end, paste_text = function(text) paste(self, text) end,
-		on_focus_change = function(got)
+		on_focus_change = function(change)
+			local got = change.is_focused
 			self.is_used = got
 			if got then self.asks = false end
 			local tell = self.terminal.tell_focus

@@ -188,7 +188,7 @@ function M.new(o)
 				local focused = is.on_focus_change
 				if is.is_focus_requested then
 					node.focus({ preventScroll = true })
-					if focused then focused(true, false) end
+					if focused then focused({ is_focused = true, is_by_keyboard = false }) end
 				end
 			end
 		end

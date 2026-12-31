@@ -14,6 +14,7 @@ local style_sheets = require("ui.style_sheets")
 local saved_positions = require("window.saved_position")
 local window_roles = require("window.window_role")
 local menu_popups = require("ui.menu_popup")
+local window_borders = require("ui.window_border")
 local popups = require("window.popup")
 local regions = require("draw.region")
 local display_lists = require("draw.display_list")
@@ -115,11 +116,10 @@ local M = {}
 --: InitialSize = { width = Number, height = Number }
 -- wrap_in_frame(element, close, title): adds a title bar, for compositors that don't draw one. A press on an element with the role "title
 -- bar" moves the window.
--- wrap_in_border(element, is_free, has_none): adds what separates an undecorated window from the windows behind it (ui.window_border). nil:
--- nothing is needed. is_free: the window doesn't touch anything, so it draws its own corners. has_none: the desktop doesn't draw a border
--- around it.
--- get_blur_corner_radius_px(can_blur, is_free): returns the corner radius of the area behind the window that is to be blurred, or nil for
--- no blur.
+-- wrap_in_border(element, window_state): adds what separates an undecorated window from the windows behind it (ui.window_border). nil:
+-- nothing is needed.
+-- get_blur_corner_radius_px(window_state): returns the corner radius of the area behind the window that is to be blurred, or nil for no
+-- blur.
 -- on_focus_lost: called when the user switches to another window, which is a good time to save. on_events_handled: called after the user
 -- did something in the window. on_closed: called when the window is gone. It receives the reason if the connection to the compositor was
 -- lost.
@@ -139,8 +139,8 @@ local M = {}
 --:   compute_size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), initial_size = Optional(InitialSize),
 --:   session = Optional(windows.WindowSession), get_aspect_ratio = Optional(Function({}, { Optional(Number) })), min_width = Optional(Number),
 --:   min_height = Optional(Number), is_undecorated = Optional(Boolean),
---:   wrap_in_border = Optional(Function({ elements.Element, Boolean, Boolean }, { elements.Element })),
---:   get_blur_corner_radius_px = Optional(Function({ Boolean, Boolean }, { Optional(Number) })), prefers_floating = Optional(Boolean),
+--:   wrap_in_border = Optional(window_borders.WrapInBorderFunction),
+--:   get_blur_corner_radius_px = Optional(Function({ window_borders.UndecoratedWindowState }, { Optional(Number) })), prefers_floating = Optional(Boolean),
 --:   menu = Optional(WindowMenu), data_transfer_callbacks = Optional(DataTransferCallbacks), title = String, user_preferences = elements.UserPreferences, ui_state = persistent_state.UiState,
 --:   create_root_element = Function({ String }, { elements.Element }),
 --:   wrap_in_frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), on_focus_lost = Function({}, {}),
@@ -351,18 +351,19 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 	local is_front = not is_behind
 	-- Returns whether the window draws its own corners: it doesn't touch anything, and the desktop doesn't draw a border with corners
 	-- around it.
-	local function is_free()
-		--: returns(Boolean)
-		return window.uses_client_side_decorations and not window.is_size_determined_by_desktop
+	local function get_window_state()
+		--: returns(window_borders.UndecoratedWindowState)
+		return { can_blur = window.can_blur, draws_own_corners = window.uses_client_side_decorations and not window.is_size_determined_by_desktop,
+			has_no_desktop_border = window.uses_client_side_decorations }
 	end
 	local function create_root_element(path)
 		--: is(path, String)
 		frame_tracker:read("")
-		local edge = options.is_undecorated and options.wrap_in_border
-		if edge then
+		local wrap_in_border = options.is_undecorated and options.wrap_in_border
+		if wrap_in_border then
 			local program = elements.create_part("program", options.create_root_element)
 			program.key = nil
-			return edge(program, is_free(), window.uses_client_side_decorations)
+			return wrap_in_border(program, get_window_state())
 		end
 		if window.uses_client_side_decorations and not options.is_undecorated then
 			local program = elements.create_part("program", options.create_root_element)
@@ -647,7 +648,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 		if get_aspect_ratio then window:set_aspect_ratio_lock(window_state.content_count == 1 and get_aspect_ratio() ~= nil) end
 		local get_blur_corner_radius_px = options.get_blur_corner_radius_px
 		if get_blur_corner_radius_px then
-			local corner_radius = get_blur_corner_radius_px(window.can_blur, is_free())
+			local corner_radius = get_blur_corner_radius_px(get_window_state())
 			-- The blur takes effect with the next frame.
 			if window:set_background_blur(corner_radius and ui.width or nil, ui.height, corner_radius or 0) then ui.tree_state.is_redraw_needed = true end
 		end

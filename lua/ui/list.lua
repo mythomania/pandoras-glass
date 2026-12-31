@@ -167,9 +167,9 @@ function ListBox:get_list_control()
 		item_selection = { is_multiple = true, list_selected_keys = function() return self:list_selected_keys() end, set_selected_keys = function(keys) choice:set_selected_keys(keys) end },
 		-- Only if the focus was moved with the keyboard. A press on an item already determines the start, and the list must not scroll
 		-- under the pointer.
-		on_focus_change = function(is_focused, is_by_keyboard)
-			if is_focused then self.is_focus_requested = false end
-			if not is_focused or not is_by_keyboard or choice.active_key then return end
+		on_focus_change = function(focus_change)
+			if focus_change.is_focused then self.is_focus_requested = false end
+			if not focus_change.is_focused or not focus_change.is_by_keyboard or choice.active_key then return end
 			options.source_queries.list_existing_keys(list_individually_selected_keys(self), function(keys)
 				--: is(keys, List(String))
 				if not choice.active_key then choice:set_active_key(keys[1] or source.find_key_at(1)) end

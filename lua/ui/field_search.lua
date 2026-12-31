@@ -27,7 +27,7 @@ function M.new(text_field, timer_queue)
 	local is_option_enabled = { case = false, word = false, pattern = false } --: is(is_option_enabled, Map(String, Boolean))
 	local edited_text, search_text, search_start = text_field.edited_text, "", 0
 	local content, matches, has_more, is_done = nil, {}, false, true --: is(content, Optional(piece_tree.PieceTree)); is(matches, List(regular_expression.Match))
-	local with, wrong, timer, should_go_to_match = nil, nil, nil, false --: is(with, Optional(find_and_replace.Matching)); is(wrong, Optional(String)); is(timer, Optional(timer_queues.Timer))
+	local active_matcher, search_error, timer, should_go_to_match = nil, nil, nil, false --: is(active_matcher, Optional(find_and_replace.Matching)); is(search_error, Optional(String)); is(timer, Optional(timer_queues.Timer))
 
 	-- Updates the marks and the search bar without scrolling to the caret.
 	local function record_change() text_field:record_highlight_change() end
@@ -78,7 +78,7 @@ function M.new(text_field, timer_queue)
 	local function start_searching()
 		stop_searching()
 		matches, has_more, is_done, content = {}, false, true, edited_text.content
-		local used_matcher = with
+		local used_matcher = active_matcher
 		if not used_matcher then return end
 		local run_next_step = nil --: is(run_next_step, Optional(find_and_replace.Step))
 		is_done = false
@@ -118,10 +118,10 @@ function M.new(text_field, timer_queue)
 		--: is(text, String)
 		--: returns()
 		search_text = text
-		with, wrong = nil, nil
+		active_matcher, search_error = nil, nil
 		if text ~= "" then
 			local new_matcher, error_message = find_and_replace.new({ text = text, is_case = is_option_enabled.case == true, is_word = is_option_enabled.word == true, is_pattern = is_option_enabled.pattern == true })
-			with, wrong = new_matcher, not new_matcher and error_message or nil
+			active_matcher, search_error = new_matcher, not new_matcher and error_message or nil
 		end
 		start_searching()
 	end
@@ -188,7 +188,7 @@ function M.new(text_field, timer_queue)
 		text_field:get_edit_revision()
 		text_field:get_highlight_revision()
 		search_changed_text()
-		return { match_count = #matches, current_match_index = find_current_index(), is_complete = is_done and not has_more, current_match_text = "", error_message = wrong }
+		return { match_count = #matches, current_match_index = find_current_index(), is_complete = is_done and not has_more, current_match_text = "", error_message = search_error }
 	end
 
 
@@ -197,7 +197,7 @@ function M.new(text_field, timer_queue)
 		--: returns()
 		search_changed_text()
 		local current_index = find_current_index()
-		local match, used_matcher = matches[current_index or 0], with
+		local match, used_matcher = matches[current_index or 0], active_matcher
 		if not edited_text.can_change or not used_matcher then return end
 		if not match then return move_by_matches(1) end
 		local new_text = used_matcher.replaced(edited_text:text(), match, replacement)
@@ -210,7 +210,7 @@ function M.new(text_field, timer_queue)
 		--: is(replacement, String)
 		--: returns(Number)
 		search_changed_text()
-		local used_matcher, first_match, last_match = with, matches[1], matches[#matches]
+		local used_matcher, first_match, last_match = active_matcher, matches[1], matches[#matches]
 		if not edited_text.can_change or not used_matcher or not is_done or not first_match or not last_match then return 0 end
 		local text, replacements, caret, caret_change = edited_text:text(), {}, edited_text.caret, 0 --: is(replacements, List(text_edit.TextReplacement))
 		for i, match in ipairs(matches) do

@@ -72,6 +72,7 @@ local M = {}
 --:   can_start_in_items = Optional(Boolean), on_cancel = Optional(Function({}, {})), should_start = Function({ String }, { Boolean }),
 --:   on_keys_changed = Function({ List(String), Boolean }, {}), fill_color = Number, line_color = Number, inner_line_color = Optional(Number),
 --: }
+--: FocusChange = { is_focused = Boolean, is_by_keyboard = Boolean }
 -- What an element means to the user, and the input that it accepts.
 --
 -- role: an ARIA role. checked_state: "true", "false" or "mixed". item_selection: that of the items inside. column_names: the headers of a
@@ -83,7 +84,7 @@ local M = {}
 --
 -- active_item_key: the item inside that has the focus. It's scrolled into view when it or scroll_request_id changes, and with
 -- should_reveal_active_item also in a new view.
--- is_focusable: Tab stops here. is_focus_requested: it gets the focus now. on_focus_change(is_focused, is_by_keyboard): is_by_keyboard: the
+-- is_focusable: Tab stops here. is_focus_requested: it gets the focus now. on_focus_change: is_by_keyboard: the
 -- focus was moved with Tab.
 -- should_preserve_focus: a press doesn't move the focus, for controls that affect the focused element.
 -- on_key: returns whether it handled the key. should_capture_key: returns whether on_key receives a key before it's used for copying,
@@ -128,7 +129,7 @@ local M = {}
 --:   on_key = Optional(Function({ Key }, { Boolean })), get_copied_text = Optional(Function({ Boolean }, { Optional(String) })),
 --:   paste_text = Optional(Function({ String }, {})), create_data_source = Optional(Function({ Boolean }, { Optional(data_exchange.DataSource) })),
 --:   paste_data_offer = Optional(Function({ data_exchange.DataOffer }, {})), text_field = Optional(text_fields.Field),
---:   on_focus_change = Optional(Function({ Boolean, Boolean }, {})),
+--:   on_focus_change = Optional(Function({ FocusChange }, {})),
 --: }
 
 -- The items of a view in order, identified by keys.

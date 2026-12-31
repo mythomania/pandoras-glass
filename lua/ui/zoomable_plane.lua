@@ -854,7 +854,7 @@ function PlaneView:get_control(plane_content)
 	self.changes:read("pans")
 	return {
 		role = "group", name = plane_content.accessible_name, is_focusable = true, is_focus_requested = self.is_focus_requested, get_pixels_per_unit = function() return self.content_width > 1 and self.displayed_scale or nil end,
-		on_focus_change = function(is_focused) if is_focused then self.is_focus_requested = false end end,
+		on_focus_change = function(focus_change) if focus_change.is_focused then self.is_focus_requested = false end end,
 		on_key = function(key_event)
 			local area_selection = self.area_selection
 			if key_event.is_alt_pressed or key_event.is_super_pressed then return false end

@@ -40,14 +40,17 @@ local ROW_RELEASE_DELAY_MS = 400
 -- "enter", "over" for a movement, "leave". For controls with receives_raw_pointer_input also "press", and then either "click", or "drag"
 -- when the pointer has moved far enough, "move" for each movement after that, and "drop".
 --: ControlPointerCallback = Function({ String, String, Number, Number }, {})
--- Returns where a control is placed. Its arguments:
--- the control;
--- the box of the previous one on the same side or with the same anchor_box;
--- the box of the row between the control and the window, for the bottom corners that of the controls with the placement "bottom";
--- whether there was no space beyond that row, so that the compositor has moved the control onto it;
--- for a control that starts a new line, the box of all previous ones on its side, to be placed beyond them;
--- whether to place it on the other side of that box instead, because there was no space beyond it either.
---: ComputePopupPlacement = Function({ AdjacentControl, Optional(popups.Rect), Optional(popups.Rect), Boolean, Optional(popups.Rect), Boolean }, { attached_popup.AttachedPopupPlacement })
+-- What the placement of a control depends on.
+-- previous_box: the box of the previous control on the same side or with the same anchor_box. inner_row_box: that of the row between the
+-- control and the window, for the bottom corners that of the controls with the placement "bottom". has_no_room_beyond_inner_row: there was
+-- no space beyond that row, so the compositor has moved the control onto it.
+-- previous_lines_box: for a control that starts a new line, the box of all previous controls on its side, to be placed beyond them.
+-- is_on_other_side: place it on the other side of that box instead, because there was no space beyond it either.
+--: PopupPlacementRequest = {
+--:   control = AdjacentControl, previous_box = Optional(popups.Rect), inner_row_box = Optional(popups.Rect), has_no_room_beyond_inner_row = Boolean,
+--:   previous_lines_box = Optional(popups.Rect), is_on_other_side = Boolean,
+--: }
+--: ComputePopupPlacement = Function({ PopupPlacementRequest }, { attached_popup.AttachedPopupPlacement })
 --: OpenAttachedPopup = Function({ AdjacentControl, attached_popup.AttachedPopupPlacement, attached_popup.PointerEventCallback }, { Optional(attached_popup.AttachedPopup) })
 -- gap_px: the space between two controls of a row. list_controls: returns the current controls in order.
 -- find_inner_row: returns the name of the row between a control and the window, or nil if there is none.
@@ -105,9 +108,17 @@ local function compute_placement(self, control, previous_box, inner_row_box, row
 	--: is(self, AdjacentControls); is(control, AdjacentControl); is(previous_box, Optional(popups.Rect)); is(inner_row_box, Optional(popups.Rect))
 	--: is(row_box, Optional(popups.Rect)); is(line_start, Optional(String)); is(has_no_room_below, Boolean)
 	--: returns(attached_popup.AttachedPopupPlacement)
-	if not line_start or not row_box then return self.options.compute_popup_placement(control, previous_box, inner_row_box, has_no_room_below, nil, false) end
+	if not line_start or not row_box then
+		local request = { control = control, previous_box = previous_box, inner_row_box = inner_row_box, has_no_room_beyond_inner_row = has_no_room_below, previous_lines_box = nil, is_on_other_side = false }
+		--: is(request, PopupPlacementRequest)
+		return self.options.compute_popup_placement(request)
+	end
 	-- On the other side of everything that is on this side of the window.
-	return self.options.compute_popup_placement(control, nil, inner_row_box, has_no_room_below, line_start == "back" and inner_row_box and unite_rects(inner_row_box, row_box) or row_box, line_start == "back")
+	local is_on_other_side = line_start == "back"
+	local request = { control = control, previous_box = nil, inner_row_box = inner_row_box, has_no_room_beyond_inner_row = has_no_room_below,
+		previous_lines_box = is_on_other_side and inner_row_box and unite_rects(inner_row_box, row_box) or row_box, is_on_other_side = is_on_other_side }
+	--: is(request, PopupPlacementRequest)
+	return self.options.compute_popup_placement(request)
 end
 
 local function has_different_placement(placed_popup, placement)

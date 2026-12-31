@@ -1,5 +1,5 @@
--- Provides the accessible objects of windows (ui.accessibility_tree) over AT-SPI, the protocol of screen readers on Linux, which uses a D-Bus
--- connection of its own. The interfaces are described in the `xml` folder of at-spi2-core. Roles and states are mapped as in the Core
+-- Provides the accessible objects of windows (ui.accessibility_tree) over AT-SPI, the protocol of screen readers on Linux, which uses a
+-- D-Bus connection of its own. The interfaces are described in the `xml` folder of at-spi2-core. Roles and states are mapped as in the Core
 -- Accessibility API Mappings of the W3C.
 --
 -- Requests can arrive at any time while a window is idle, and are answered on demand. report_changes() only checks objects that were

@@ -44,7 +44,7 @@ function M.new(o)
 		end)
 		local where = { discriminator = "pinned", level = "behind windows", edges = { top = true, right = true, bottom = true, left = true }, reserved_space_mode = { discriminator = "ignores" }, screen = name ~= "" and name or nil, keyboard_focus_mode = "never" } --: is(where, places.PinnedWindow)
 		local window, why = o.windows:open_window({ title = "Drop on the desktop", user_preferences = o.person, ui_state = keeping.new(nil), is_undecorated = true, compute_size = function() return 1, 1 end, min_width = 1, min_height = 1,
-			wrap_in_frame = function(root) return root end, on_focus_lost = function() end, log = o.log, create_root_element = function() return line(EMPTY, false, true) end,
+			wrap_in_frame = function(root) return root end, on_focus_lost = function() end, log = o.log, create_root_element = function() return line(EMPTY, { can_blur = false, draws_own_corners = false, has_no_desktop_border = true }) end,
 			data_transfer_callbacks = { find_draggable_content = function() return nil, nil end, create_clipboard_data_source = function() return nil end, find_accepted_media_type = function(given) return o.takes(given) end, on_drag_over_changed = function(now)
 				if now == is_over then return end
 				is_over = now

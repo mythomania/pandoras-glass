@@ -174,11 +174,11 @@ function M.create_text_field_control(options)
 	end
 	return {
 		role = "textbox", name = options.accessible_name, value_text = (edited_text.password or edited_text.multiline) and "" or edited_text:text(), is_focusable = true, text_field = text_field, is_focus_requested = text_field.is_focus_requested,
-		on_focus_change = function(is_focused)
+		on_focus_change = function(focus_change)
 			text_field.is_focus_requested = false
 			local help = text_field.help
-			if not is_focused and help then help:close_popup() end
-			if not is_focused then
+			if not focus_change.is_focused and help then help:close_popup() end
+			if not focus_change.is_focused then
 				text_editor:drop_preedit()
 				finish("left")
 			end

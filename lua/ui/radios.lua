@@ -45,8 +45,8 @@ function RadioGroup:get_radio_control(options, key)
 				options.on_value_changed(key)
 			end
 		end,
-		on_focus_change = function(has_focus)
-			if has_focus then self.focus_requested_key = nil end
+		on_focus_change = function(focus_change)
+			if focus_change.is_focused then self.focus_requested_key = nil end
 		end,
 		on_key = function(key_event)
 			local item_delta = ITEM_DELTA_BY_KEY[key_event.key_name or ""]
