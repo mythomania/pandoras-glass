@@ -205,6 +205,9 @@ function T.a_crop_says_its_format_and_refuses_unknown_ones()
 	local made, why = wait(function(done) image_cropper.crop_image({ source_image = picture, source_bytes = four, crop_rectangle = { x = 0, y = 0, width = 48, height = 32 }, output_format = "tga", should_remove_hidden_data = false }, done) end)
 	eq(made, nil)
 	eq(why, "this format can't be written here")
+	made, why = wait(function(done) image_cropper.crop_image({ source_image = picture, source_bytes = four, crop_rectangle = { x = 0, y = 0, width = 48, height = 32 }, output_format = "jpeg", quality = { quality_preset = "exact" }, should_remove_hidden_data = false }, done) end)
+	eq(made, nil)
+	eq(why, "this format can't be written with this quality")
 	picture:close()
 end
 

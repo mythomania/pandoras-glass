@@ -186,7 +186,6 @@ function M.create_image_cropper(options)
 		local icc_profile_bytes, cicp_color_codes = source_image.icc_profile_bytes, source_image.cicp_color_codes
 		local color_space = icc_profile_bytes and icc_profile.get_color_space(icc_profile_bytes) or ""
 		if icc_profile_bytes and (color_space == "RGB" or color_space == "GRAY") then chunks[1] = icc_profile.create_png_profile_chunk(icc_profile_bytes)
-
 		elseif cicp_color_codes then
 			-- 11.3.2.6: also that it isn't YCbCr, and uses the full range.
 			local primaries, transfer_characteristics = cicp_color_codes:match("^(%d+) (%d+)$")
@@ -635,6 +634,9 @@ function M.create_image_cropper(options)
 		--: returns()
 		local encoded_format = crop_request.output_format or is_jpeg(crop_request.source_bytes) and "jpeg" or "png"
 		if encoded_format ~= "png" and encoded_format ~= "jpeg" and not ADDITIONAL_FORMATS[encoded_format] then return callback(nil, "this format can't be written here") end
+		local requested_preset, requested_format = crop_request.quality and crop_request.quality.quality_preset, ADDITIONAL_FORMATS[encoded_format]
+		local quality_by_preset = requested_format and requested_format.quality_by_preset or JPEG_QUALITY_BY_PRESET
+		if requested_preset and encoded_format ~= "png" and not quality_by_preset[requested_preset] then return callback(nil, "this format can't be written with this quality") end
 		local unresized_job = { crop_request = crop_request, encoded_format = encoded_format, parsed_jpeg = jpeg_cropper.parse_croppable_jpeg(crop_request.source_bytes), resized_part = nil } --: is(unresized_job, CropJob)
 		local resized_job, job_callback, resize_error = create_resized_job(unresized_job, callback)
 		if not resized_job then return callback(nil, resize_error) end

@@ -137,12 +137,12 @@ return function(sys)
 		end
 
 		local function create_track_decoder(source, halving_count, is_strict)
-			--: is(is_strict, Optional(Boolean))
+			--: is(is_strict, Boolean)
 			--: is(source, DecodedImageSource)
 			--: is(halving_count, Number)
 			--: returns(ImageTrackDecoder)
 			local film, track = opener.open(true), source.track_index
-			local context = open_codec_context(film, track, halving_count, is_strict == true, THREADS)
+			local context = open_codec_context(film, track, halving_count, is_strict, THREADS)
 			local past = {} --: is(past, List(PastFrame))
 			local decoder = { past_frames = past, track_index = track, format_context = film, codec_context = context, frame = nil, frame_number = -1, halving_count = halving_count, has_read_all = false,
 				properties = source.properties, profile = nil, matrix = nil }
@@ -342,7 +342,7 @@ return function(sys)
 		local function read_coded_size(track_index)
 			--: is(track_index, Number)
 			--: returns(Number, Number)
-			local decoder = create_track_decoder({ track_index = track_index, tile_layout = nil, properties = nil }, 0)
+			local decoder = create_track_decoder({ track_index = track_index, tile_layout = nil, properties = nil }, 0, false)
 			local context = assert(decoder.codec_context)
 			f.AVCodecContext_set_skip_frame(context, f.AVDISCARD_ALL)
 			decode_next_frame(decoder)
@@ -772,7 +772,7 @@ return function(sys)
 				end
 				if decoder then close_decoder(decoder) end
 				decoding_problem = nil
-				decoder = create_track_decoder(source, halving_count)
+				decoder = create_track_decoder(source, halving_count, false)
 				decoder.past_frames = past_frames
 			end
 			while decoder.frame_number < frame_number do
@@ -940,10 +940,10 @@ return function(sys)
 			return { bytes:size() }
 		end
 
-		local commands = { about = open_image, piece = request_part, rows = read_rows }
-		--: is(commands, Map(String, Function({ List(Number) }, { Optional(List(Number)) })))
+		local request_handlers = { read_info = open_image, select_part = request_part, read_rows = read_rows }
+		--: is(request_handlers, Map(String, Function({ List(Number) }, { Optional(List(Number)) })))
 		return function(numbers, text)
-			return assert(commands[text], "nobody asks that")(numbers) or {}, ""
+			return assert(request_handlers[text], "nobody asks that")(numbers) or {}, ""
 		end
 	end
 end

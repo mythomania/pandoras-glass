@@ -182,7 +182,7 @@ local function request_image_info(self, process, max_output_size, callback)
 	--: returns()
 	local vector_image_renderer = self.is_drawn and self.pool.options.vector_image_renderer or nil
 	local function clamp_to_integer(value) return min(2 ^ 30, max(1, floor(value))) end
-	process:send_request({ max_output_size and clamp_to_integer(max_output_size.width) or 0, max_output_size and clamp_to_integer(max_output_size.height) or 0, self.is_small and 1 or 0 }, "about", self.step_ms, function(response, error_message)
+	process:send_request({ max_output_size and clamp_to_integer(max_output_size.width) or 0, max_output_size and clamp_to_integer(max_output_size.height) or 0, self.is_small and 1 or 0 }, "read_info", self.step_ms, function(response, error_message)
 		if not response then return callback(error_message or "it can't be read", 0) end
 		local missing_library_code = response.numbers[3] or 0
 		if missing_library_code > 0 then return callback("this file can't be read", missing_library_code) end
@@ -437,7 +437,7 @@ local function read_16_bit_rows(self, process, first_row, row_count, width, rgba
 	--: is(self, OpenImage); is(process, sandboxed_process.SandboxedProcess); is(first_row, Number); is(row_count, Number); is(width, Number); is(rgba16_pixels, memories.UInt16s); is(first_offset, Number); is(column_step, Number); is(row_step, Number); is(callback, Function({ Optional(String) }, {}))
 	--: returns()
 	local memory = self.pool.options.memory
-	process:send_request({ first_row, row_count, 0 }, "rows", self.step_ms, function(response, error_message)
+	process:send_request({ first_row, row_count, 0 }, "read_rows", self.step_ms, function(response, error_message)
 		if not response then return callback(error_message or "the image can't be read") end
 		local rgba16_rows = memory.UInt16s(width * row_count * 4)
 		if not process:read_from_shared_memory(0, rgba16_rows:bytes()) then return callback("the image can't be read") end
@@ -448,7 +448,7 @@ local function read_16_bit_rows(self, process, first_row, row_count, width, rgba
 			end
 		end
 		if not self.has_separate_alpha then return callback(nil) end
-		process:send_request({ first_row, row_count, 1 }, "rows", self.step_ms, function(alpha_response, alpha_error)
+		process:send_request({ first_row, row_count, 1 }, "read_rows", self.step_ms, function(alpha_response, alpha_error)
 			local alpha_rows = memory.UInt16s(width * row_count)
 			if not alpha_response then return callback(alpha_error or "the image can't be read") end
 			if not process:read_from_shared_memory(0, alpha_rows:bytes()) then return callback("the image can't be read") end
@@ -470,12 +470,12 @@ local function read_rows(self, process, first_row, row_count, width, callback)
 	--: is(callback, Function({ Optional(memories.UInt32s), Optional(memories.Bytes), Optional(String) }, {}))
 	--: returns()
 	local memory = self.pool.options.memory
-	process:send_request({ first_row, row_count, 0 }, "rows", self.step_ms, function(response, error_message)
+	process:send_request({ first_row, row_count, 0 }, "read_rows", self.step_ms, function(response, error_message)
 		if not response then return callback(nil, nil, error_message) end
 		local argb_rows = memory.UInt32s(width * row_count)
 		if not process:read_from_shared_memory(0, argb_rows:bytes()) then return callback(nil, nil, "the image can't be read") end
 		if not self.has_separate_alpha then return callback(argb_rows, nil, nil) end
-		process:send_request({ first_row, row_count, 1 }, "rows", self.step_ms, function(alpha_response, alpha_error)
+		process:send_request({ first_row, row_count, 1 }, "read_rows", self.step_ms, function(alpha_response, alpha_error)
 			local alpha_rows = memory.Bytes(width * row_count)
 			if not alpha_response then return callback(nil, nil, alpha_error) end
 			if not process:read_from_shared_memory(0, alpha_rows) then return callback(nil, nil, "the image can't be read") end
@@ -577,7 +577,7 @@ function read_pixels(self, process, options, request, callback)
 			end, requested_width, function() read_band(first_row + row_count) end)
 		end)
 	end
-	process:send_request({ options.frame_number or 0, stored_rectangle.x, stored_rectangle.y, stored_part_width, stored_part_height, requested_width, requested_height, ((options.should_keep_stored_colors or has_16_bit_channels) and 1 or 0) + (options.should_average_pixels and 2 or 0) + (has_16_bit_channels and 4 or 0) }, "piece", self.step_ms,
+	process:send_request({ options.frame_number or 0, stored_rectangle.x, stored_rectangle.y, stored_part_width, stored_part_height, requested_width, requested_height, ((options.should_keep_stored_colors or has_16_bit_channels) and 1 or 0) + (options.should_average_pixels and 2 or 0) + (has_16_bit_channels and 4 or 0) }, "select_part", self.step_ms,
 		function(response, error_message)
 			if not response then return callback(nil, error_message) end
 			read_band(0)
