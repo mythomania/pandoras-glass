@@ -68,7 +68,7 @@ end
 local function new(name, attributes)
 	--: is(name, String); is(attributes, Optional(Map(String, String)))
 	--: returns(Element)
-	return tree.element(name, attributes or {}, -1)
+	return tree.create_element(name, attributes or {}, -1)
 end
 
 function M.page(document, options)
@@ -135,7 +135,7 @@ function M.page(document, options)
 			if other then
 				local to = other.target_url
 				local link = to and new("a", { href = to, title = mark.address }) or new("span", { class = "said", title = mark.address })
-				tree.append_child(link, tree.text((text ~= "" and text .. " · " or "") .. other.label))
+				tree.append_child(link, tree.create_text((text ~= "" and text .. " · " or "") .. other.label))
 				return link, true
 			end
 			local own = { src = mark.address, alt = text }
@@ -148,13 +148,13 @@ function M.page(document, options)
 			if made then return made, true end
 			-- As it's written, as long as we can't read it.
 			local as_code = new("code")
-			tree.append_child(as_code, tree.text(source))
+			tree.append_child(as_code, tree.create_text(source))
 			return as_code, true
 		elseif mark.discriminator == "note" then
 			notes[#notes + 1] = mark
 			local number = ("%d"):format(#notes)
 			local above, link = new("sup"), new("a", { href = "#note-" .. number, id = "note-back-" .. number, role = "doc-noteref" })
-			tree.append_child(link, tree.text(number))
+			tree.append_child(link, tree.create_text(number))
 			tree.append_child(above, link)
 			return above, true
 		elseif mark.discriminator == "citation" then
@@ -165,7 +165,7 @@ function M.page(document, options)
 				parts[i] = (before ~= "" and before .. " " or "") .. one.key .. (after ~= "" and " " .. after or "")
 			end
 			local own = new("span", { class = "said" })
-			tree.append_child(own, tree.text("[" .. table.concat(parts, "; ") .. "]"))
+			tree.append_child(own, tree.create_text("[" .. table.concat(parts, "; ") .. "]"))
 			return own, true
 		elseif mark.discriminator == "insertion" then return new("ins"), false
 		elseif mark.discriminator == "deletion" then return new("del"), false
@@ -183,9 +183,9 @@ function M.page(document, options)
 		local function add(to, some)
 			--: is(to, Element); is(some, String)
 			--: returns()
-			if into.name == "code" then return tree.append_child(to, tree.text(some)) end
+			if into.name == "code" then return tree.append_child(to, tree.create_text(some)) end
 			for line, ends in some:gmatch("([^\n]*)(\n?)") do
-				if line ~= "" then tree.append_child(to, tree.text(line)) end
+				if line ~= "" then tree.append_child(to, tree.create_text(line)) end
 				if ends ~= "" then tree.append_child(to, new("br")) end
 			end
 		end
@@ -258,9 +258,9 @@ function M.page(document, options)
 			--: is(from, Number); is(to, Number); is(class, String)
 			--: returns()
 			if from < at or to <= from or to > #text then return end
-			if from > at then tree.append_child(into, tree.text(text:sub(at + 1, from))) end
+			if from > at then tree.append_child(into, tree.create_text(text:sub(at + 1, from))) end
 			local own = new("span", { class = class })
-			tree.append_child(own, tree.text(text:sub(from + 1, to)))
+			tree.append_child(own, tree.create_text(text:sub(from + 1, to)))
 			tree.append_child(into, own)
 			at = to
 		end
@@ -277,7 +277,7 @@ function M.page(document, options)
 			if depth < 200 then for _, inner in ipairs(one.nodes) do walk(inner, depth + 1) end end
 		end
 		walk(node, 0)
-		if at < #text then tree.append_child(into, tree.text(text:sub(at + 1))) end
+		if at < #text then tree.append_child(into, tree.create_text(text:sub(at + 1))) end
 	end
 
 	local function add_block(into, block)
@@ -318,7 +318,7 @@ function M.page(document, options)
 					local box = new("input", { type = "checkbox", disabled = "" })
 					if item.is_checked then box.attributes.checked = "" end
 					tree.append_child(li, box)
-					tree.append_child(li, tree.text(" "))
+					tree.append_child(li, tree.create_text(" "))
 				end
 				for i, one in ipairs(item.blocks) do
 					if one.discriminator == "paragraph" and i == 1 and (is_tight or item.is_checked ~= nil) then
@@ -356,7 +356,7 @@ function M.page(document, options)
 		elseif block.discriminator == "line" then own = new("hr")
 		else
 			own = new("p", { class = "unknown" })
-			tree.append_child(own, tree.text(block.description))
+			tree.append_child(own, tree.create_text(block.description))
 		end
 		sources[own] = block
 		tree.append_child(into, own)
@@ -385,18 +385,18 @@ function M.page(document, options)
 			tree.append_child(list, li)
 			add_blocks(li, note.blocks)
 			local back = new("a", { href = "#note-back-" .. number, role = "doc-backlink" })
-			tree.append_child(back, tree.text("↩"))
-			local last = li.nodes[#li.nodes]
+			tree.append_child(back, tree.create_text("↩"))
+			local last = li.child_nodes[#li.child_nodes]
 			local after = li
 			if last and last.discriminator == "element" and last.name == "p" then after = last else end
-			tree.append_child(after, tree.text(" "))
+			tree.append_child(after, tree.create_text(" "))
 			tree.append_child(after, back)
 			i = i + 1
 		end
 	end
 	-- Known only now, as a link can lead to what is after it.
 	for element, block in pairs(sources) do element.attributes.id = element.attributes.id or ids[block] end
-	local page = { root = root, quirks = "no" }
+	local page = { root = root, quirks_mode = "no" }
 	--: is(page, tree.Page)
 	return page, sources
 end

@@ -51,11 +51,11 @@ local function form_of(element, base, labels, at)
 		--: is(inner, xml.Element)
 		--: is(label, String)
 		--: returns()
-		html.visit_elements(inner, function(one)
+		html.visit_descendant_elements(inner, function(one)
 			local said = one.attributes
 			local name, kind = said.name or "", (said.type or "text"):lower()
 			if one.name == "label" then
-				look(one, html.text(one))
+				look(one, html.get_visible_text(one))
 				return true
 			end
 			if said.disabled then return false end
@@ -64,7 +64,7 @@ local function form_of(element, base, labels, at)
 			if one.name == "button" and kind ~= "button" and kind ~= "reset" or one.name == "input" and (kind == "submit" or kind == "image") then
 				-- The first is what somebody presses with the enter key.
 				if not button then
-					button = one.name == "button" and html.text(one) or said.value or ""
+					button = one.name == "button" and html.get_visible_text(one) or said.value or ""
 					if name ~= "" then add_hidden(name, said.value or "") end
 				end
 			elseif one.name == "textarea" then
@@ -75,10 +75,10 @@ local function form_of(element, base, labels, at)
 				field.discriminator, field.can_be_several, field.value = "choice", said.multiple ~= nil, ""
 				local first = nil
 				--: is(first, Optional(String))
-				html.visit_elements(one, function(option)
+				html.visit_descendant_elements(one, function(option)
 					if option.name ~= "option" then return false end
-					local value = option.attributes.value or html.text(option)
-					field.choices[#field.choices + 1] = { text = html.text(option), value = value }
+					local value = option.attributes.value or html.get_visible_text(option)
+					field.choices[#field.choices + 1] = { text = html.get_visible_text(option), value = value }
 					first = first or value
 					if option.attributes.selected then field.value, field.is_chosen = value, true end
 					return true
@@ -104,7 +104,7 @@ local function form_of(element, base, labels, at)
 					if kind == "checkbox" then field.value, field.is_chosen = said.value or "on", said.checked ~= nil end
 					add(field)
 				end
-			elseif one.name == "legend" then around = html.text(one) end
+			elseif one.name == "legend" then around = html.get_visible_text(one) end
 			return false
 		end)
 	end
@@ -117,22 +117,22 @@ function M.extract(root, address)
 	--: is(root, xml.Element)
 	--: is(address, addresses.Address)
 	--: returns(Seen)
-	local seen = { title = "", language = "", text = html.text(root), links = {}, feeds = {}, facts = facts_of.extract_items(root), forms = {} } --: is(seen, Seen)
+	local seen = { title = "", language = "", text = html.get_visible_text(root), links = {}, feeds = {}, facts = facts_of.extract_items(root), forms = {} } --: is(seen, Seen)
 	local base, labels, forms = address, {}, {}
 	--: is(labels, Map(String, String)); is(forms, List(xml.Element))
-	html.visit_elements(root, function(one)
+	html.visit_descendant_elements(root, function(one)
 		local own = one.attributes
 		if one.name == "base" and own.href then base = addresses.resolve_reference(address, own.href) or base
-		elseif one.name == "label" and own["for"] then labels[own["for"]] = html.text(one) end
+		elseif one.name == "label" and own["for"] then labels[own["for"]] = html.get_visible_text(one) end
 		return false
 	end)
-	html.visit_elements(root, function(one)
+	html.visit_descendant_elements(root, function(one)
 		local own = one.attributes
 		local leads_to = own.href and addresses.resolve_reference(base, own.href)
 		if one.name == "html" then seen.language = own.lang or ""
-		elseif one.name == "title" and seen.title == "" then seen.title = html.text(one)
+		elseif one.name == "title" and seen.title == "" then seen.title = html.get_visible_text(one)
 		elseif (one.name == "a" or one.name == "area") and leads_to then
-			seen.links[#seen.links + 1] = { text = one.name == "a" and html.text(one) or own.alt or "", address = addresses.write(leads_to), relation = (own.rel or ""):lower() }
+			seen.links[#seen.links + 1] = { text = one.name == "a" and html.get_visible_text(one) or own.alt or "", address = addresses.write(leads_to), relation = (own.rel or ""):lower() }
 		elseif one.name == "link" and leads_to and FEEDS[(own.type or ""):lower()] and (" " .. (own.rel or ""):lower() .. " "):find(" alternate ", 1, true) then
 			seen.feeds[#seen.feeds + 1] = { title = own.title or "", address = addresses.write(leads_to) }
 		elseif one.name == "form" then forms[#forms + 1] = one

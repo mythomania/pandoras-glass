@@ -9,7 +9,7 @@ local eq = support.eq
 
 local read_html
 local function reader()
-	read_html = read_html or html.reader(support.read(support.root .. "/data/net/html-entities.txt"))
+	read_html = read_html or html.create_xml_tree_parser(support.read(support.root .. "/data/net/html-entities.txt"))
 	return read_html
 end
 local function visitor(world, port, keeps_cookies)
@@ -144,11 +144,11 @@ function tests.reading_html_that_is_wrong()
 		["<table><tr><td><table><tr><td>1</table><td>2</table>"] = "table(tr(td(table(tr(td(1)))) td(2)))", ["</p>a</b>"] = "a", ["<title>a &amp; <b></title>"] = "title(a & <b>)", ["<a href='x'title=\"y\">b</a>"] = "a(b)", ["<p"] = "", ["<script>a"] = "script(a)" }) do
 		eq(shown(read(text)), wanted, text)
 	end
-	for text, wanted in pairs({ ["&auml;&#228;&#xE4;&#xe4"] = "ääää", ["&copy2026 &notit; &zothing; &"] = "©2026 ¬it; &zothing; &", ["&#128;&#0;&#99999999;"] = "€\239\191\189\239\191\189", ["&lt;b&gt;"] = "<b>", ["&NotEqualTilde;"] = "≂̸" }) do eq(html.text(read(text)), wanted, text) end
+	for text, wanted in pairs({ ["&auml;&#228;&#xE4;&#xe4"] = "ääää", ["&copy2026 &notit; &zothing; &"] = "©2026 ¬it; &zothing; &", ["&#128;&#0;&#99999999;"] = "€\239\191\189\239\191\189", ["&lt;b&gt;"] = "<b>", ["&NotEqualTilde;"] = "≂̸" }) do eq(html.get_visible_text(read(text)), wanted, text) end
 	eq(read("<a href=\"?a=1&copy=2&amp;b\" HREF=x>").nodes[1].element.attributes.href, "?a=1&copy=2&b")
-	eq(html.text(read("<pre>a  b\n c</pre>d")), "a  b\n c\nd")
+	eq(html.get_visible_text(read("<pre>a  b\n c</pre>d")), "a  b\n c\nd")
 	-- However deep, it ends.
-	eq(#html.text(read(("<div>"):rep(100000) .. "x")), 1)
+	eq(#html.get_visible_text(read(("<div>"):rep(100000) .. "x")), 1)
 	-- Whatever comes.
 	local state = 7
 	local pieces = { "<", ">", "</", "p", "table", "td", " ", "=", '"', "'", "a", "&", ";", "#", "!--", "-->", "script", "/", "\n", "\0", "\255" }
@@ -158,7 +158,7 @@ function tests.reading_html_that_is_wrong()
 			state = (state * 16807) % 2147483647
 			parts[i] = pieces[state % #pieces + 1]
 		end
-		html.text(read(table.concat(parts)))
+		html.get_visible_text(read(table.concat(parts)))
 	end
 end
 

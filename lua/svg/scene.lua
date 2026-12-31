@@ -76,7 +76,7 @@ local function elements_of(element)
 	--: is(element, Element)
 	--: returns(List(Element))
 	local out = {} --: is(out, List(Element))
-	for _, node in ipairs(element.nodes) do
+	for _, node in ipairs(element.child_nodes) do
 		if node.discriminator == "element" then out[#out + 1] = node else end
 	end
 	return out
@@ -167,7 +167,7 @@ function M.read(root, shaped, images)
 		--: returns()
 		if not lacking[what] then lacking[what], lacks[#lacks + 1] = true, what end
 	end
-	for _, one in ipairs(tree.list_elements_by_name(root)) do
+	for _, one in ipairs(tree.list_descendant_elements(root)) do
 		local id = one.attributes.id
 		if id and not by_id[id] then by_id[id] = one end
 		if MOVES[one.name] then lack("animations") elseif one.name == "script" then lack("scripts") end

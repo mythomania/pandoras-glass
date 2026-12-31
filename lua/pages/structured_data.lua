@@ -55,12 +55,12 @@ local function from_microdata(element, depth)
 	--: returns(StructuredDataItem)
 	local own = { kinds = {}, properties = {} } --: is(own, StructuredDataItem)
 	for one in (element.attributes.itemtype or ""):gmatch("%S+") do own.kinds[#own.kinds + 1] = kind_of(one) end
-	html.visit_elements(element, function(inner)
+	html.visit_descendant_elements(element, function(inner)
 		local names, is_item = inner.attributes.itemprop, inner.attributes.itemscope ~= nil
 		if names then
 			local thing = is_item and depth < DEEPEST and from_microdata(inner, depth + 1) or nil
 			-- "content" only counts for some elements, but is used with all.
-			local text = inner.attributes.content or inner.attributes[VALUES[inner.name] or ""] or html.text(inner)
+			local text = inner.attributes.content or inner.attributes[VALUES[inner.name] or ""] or html.get_visible_text(inner)
 			for name in names:gmatch("%S+") do own.properties[#own.properties + 1] = thing and { discriminator = "thing", name = name, nested_item = thing } or { discriminator = "text", name = name, text = text } end
 		end
 		return is_item
@@ -82,7 +82,7 @@ function M.extract_items(root)
 			if inner ~= nil then add(inner) elseif fields then all[#all + 1] = from_json(fields, 1) end
 		end
 	end
-	html.visit_elements(root, function(element)
+	html.visit_descendant_elements(root, function(element)
 		local own = element.attributes
 		local name, content = own.property, own.content
 		if element.name == "script" and (own.type or ""):lower():find("^application/ld%+json") then

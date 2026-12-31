@@ -99,7 +99,7 @@ Viewing.__index = Viewing
 function M.new(options)
 	--: is(options, Options)
 	--: returns(Viewing)
-	local page = { root = tree.element("html", {}, -1), quirks = "no" }
+	local page = { root = tree.create_element("html", {}, -1), quirks_mode = "no" }
 	--: is(page, tree.Page)
 	local texts, pieces, held, former, sheets_held, opened, waiting, old, found, found_in = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
 	--: is(texts, Map(Number, String)); is(pieces, Map(String, Piece)); is(held, Map(String, Held)); is(former, Map(String, Held)); is(sheets_held, Map(String, String)); is(opened, Map(Element, Boolean)); is(waiting, List(results.Operation)); is(old, List(String)); is(found, List(Found)); is(found_in, Map(Number, List(Found)))
@@ -292,7 +292,7 @@ local function lay(self)
 		end
 		return made
 	end
-	local layer = laid.new(boxed, { fonts = self.options.fonts, is_old = self.page.quirks ~= "no", is_quirky = self.page.quirks == "quirks", formula = formula, picture = function(element)
+	local layer = laid.new(boxed, { fonts = self.options.fonts, is_old = self.page.quirks_mode ~= "no", is_quirky = self.page.quirks_mode == "quirks", formula = formula, picture = function(element)
 		--: is(element, Element)
 		local image = image_of(self, element)
 		if not image then return nil end
@@ -351,7 +351,7 @@ local function unfolding(self)
 	--: returns(List(Element))
 	local out = {}
 	--: is(out, List(Element))
-	for _, element in ipairs(tree.list_elements_by_name(self.page.root)) do if element.name == "details" then out[#out + 1] = element end end
+	for _, element in ipairs(tree.list_descendant_elements(self.page.root)) do if element.name == "details" then out[#out + 1] = element end end
 	return out
 end
 
@@ -385,7 +385,7 @@ function Viewing:set_source(source, is_newer)
 	if is_same or is_newer then for i, one in ipairs(unfolding(self)) do opened[i] = self.opened[one] end end
 	self.opened = {}
 	local sources = {} --: is(sources, Map(Element, documents.Block))
-	if source.discriminator == "page" then self.page, self.sheet = html.read(source.html), ""
+	if source.discriminator == "page" then self.page, self.sheet = html.parse_page(source.html), ""
 	else
 		self.page, sources = from_document.page(source.document, { colored = self.options.colored, instead = self.options.instead })
 		self.sheet = from_document.sheet(self.options.get_document_style())
@@ -1018,13 +1018,13 @@ function Viewing:go(name)
 	--: returns(Optional(String))
 	local wanted = nil
 	--: is(wanted, Optional(Element))
-	for _, element in ipairs(tree.list_elements_by_name(self.page.root)) do if not wanted and (element.attributes.id == name or element.name == "a" and element.attributes.name == name) then wanted = element end end
+	for _, element in ipairs(tree.list_descendant_elements(self.page.root)) do if not wanted and (element.attributes.id == name or element.name == "a" and element.attributes.name == name) then wanted = element end end
 	if not wanted then return nil end
 	local own = lay(self)
 	-- The first text in it, or after it.
 	local order, at = {}, 0
 	--: is(order, Map(Element, Number))
-	for i, element in ipairs(tree.list_elements_by_name(self.page.root)) do order[element] = i end
+	for i, element in ipairs(tree.list_descendant_elements(self.page.root)) do order[element] = i end
 	local from = order[wanted] or 0
 	for i, leaf in ipairs(own.flow.leaves) do
 		local last = leaf.element and order[leaf.element] or 0
@@ -1046,7 +1046,7 @@ end
 function Viewing:headings()
 	--: returns(List(Heading))
 	local out = {} --: is(out, List(Heading))
-	for _, element in ipairs(tree.list_elements_by_name(self.page.root)) do
+	for _, element in ipairs(tree.list_descendant_elements(self.page.root)) do
 		local level, id = element.name:match("^h([1-6])$"), element.attributes.id
 		if level and id then out[#out + 1] = { level = tonumber(level) or 1, name = inline.plain(tree.get_text_content(element)), id = id } end
 	end
@@ -1139,14 +1139,14 @@ function Viewing:html()
 	--: returns(tree.Page)
 	self.changes:read("")
 	-- A tree of its own, as whoever gets it changes it.
-	local own, source = { root = tree.element("html", {}, -1), quirks = "no" }, self.source
+	local own, source = { root = tree.create_element("html", {}, -1), quirks_mode = "no" }, self.source
 	--: is(own, tree.Page)
 	if source then
-		if source.discriminator == "page" then own = html.read(source.html) else own = from_document.page(source.document, { colored = self.options.colored, instead = self.options.instead }) end
+		if source.discriminator == "page" then own = html.parse_page(source.html) else own = from_document.page(source.document, { colored = self.options.colored, instead = self.options.instead }) end
 	end
 	local head = nil
 	--: is(head, Optional(Element))
-	for _, element in ipairs(tree.list_elements_by_name(own.root)) do
+	for _, element in ipairs(tree.list_descendant_elements(own.root)) do
 		local attributes = element.attributes
 		if element.name == "head" then head = head or element
 		elseif element.name == "img" then
@@ -1159,17 +1159,17 @@ function Viewing:html()
 			local text = self.sheets_held[attributes.href or ""]
 			local parent = element.parent
 			if text and parent then
-				local style = tree.element("style", { media = attributes.media or "all" }, -1)
+				local style = tree.create_element("style", { media = attributes.media or "all" }, -1)
 				-- Nothing in it can end the element early.
-				tree.append_child(style, tree.text((text:gsub("<", "\\3c "))))
-				tree.insert(parent, style, element)
-				tree.remove(element)
+				tree.append_child(style, tree.create_text((text:gsub("<", "\\3c "))))
+				tree.insert_before(parent, style, element)
+				tree.remove_node(element)
 			end
 		end
 	end
 	if self.sheet ~= "" and head then
-		local style = tree.element("style", {}, -1)
-		tree.append_child(style, tree.text(self.sheet))
+		local style = tree.create_element("style", {}, -1)
+		tree.append_child(style, tree.create_text(self.sheet))
 		tree.append_child(head, style)
 	end
 	return own

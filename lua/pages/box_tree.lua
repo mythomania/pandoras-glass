@@ -161,7 +161,7 @@ function M.create(page, styling, options)
 			if start then value = floor(start)
 			elseif step < 0 then
 				value = 0
-				for _, one in ipairs(tree.list_elements_by_name(owner, "li")) do
+				for _, one in ipairs(tree.list_descendant_elements_by_name(owner, "li")) do
 					local around = one.parent
 					while around and not LISTS[around.name] do around = around.parent end
 					if around == owner and styling.of(one).style.display == "list-item" then value = value + 1 end
@@ -377,8 +377,8 @@ function M.create(page, styling, options)
 		local name, own = element.name, element.attributes
 		local kind, label = nil, ""
 		--: is(kind, Optional(OneOf("picture", "formula", "check", "nothing")))
-		if element.kind == "math" then kind = "formula"
-		elseif element.kind == "svg" then kind = "nothing"
+		if element.element_namespace == "math" then kind = "formula"
+		elseif element.element_namespace == "svg" then kind = "nothing"
 		elseif name == "img" then kind, label = "picture", own.alt or ""
 		elseif name == "input" and (own.type or ""):lower() == "checkbox" or name == "input" and (own.type or ""):lower() == "radio" then kind = "check"
 		elseif name == "input" and (own.type or ""):lower() == "image" then kind, label = "picture", own.alt or ""
@@ -395,7 +395,7 @@ function M.create(page, styling, options)
 		local style = styling.of(element).style
 		local display = style.display
 		if display == "none" then return end
-		if element.kind == "html" then
+		if element.element_namespace == "html" then
 			if element.name == "br" then
 				end_parts(into)
 				into.pieces[#into.pieces + 1], into.is_blank = { discriminator = "break", element = element }, false
@@ -442,16 +442,16 @@ function M.create(page, styling, options)
 		--: returns()
 		local closed, summary = false, nil
 		--: is(summary, Optional(Element))
-		if element.name == "details" and element.kind == "html" then
+		if element.name == "details" and element.element_namespace == "html" then
 			local is_open = options.is_open
 			if is_open then closed = not is_open(element) else closed = element.attributes.open == nil end
-			for _, node in ipairs(element.nodes) do
+			for _, node in ipairs(element.child_nodes) do
 				if node.discriminator == "element" and node.name == "summary" then summary = summary or node else end
 			end
 			if summary then add_element(into, summary) end
 			if closed then return end
 		end
-		for _, node in ipairs(element.nodes) do
+		for _, node in ipairs(element.child_nodes) do
 			if node.discriminator == "text" then add_text(into, node.text, style, element) else if node ~= summary then add_element(into, node) end end
 		end
 	end
@@ -473,7 +473,7 @@ function M.create(page, styling, options)
 		local function add(around, own)
 			--: is(around, Element); is(own, Style)
 			--: returns()
-			for _, node in ipairs(around.nodes) do
+			for _, node in ipairs(around.child_nodes) do
 				if node.discriminator == "text" then add_text(loose, node.text, own, around)
 				else
 					local child = styling.of(node).style
@@ -563,7 +563,7 @@ function M.create(page, styling, options)
 			elseif own and what == "table-column" then made.columns[#made.columns + 1] = { style = part.style, span = count_of(own.attributes.span, 1000), group = nil }
 			elseif own and what == "table-column-group" then
 				local has_any = false
-				for _, node in ipairs(own.nodes) do
+				for _, node in ipairs(own.child_nodes) do
 					local column = node.discriminator == "element" and styling.of(node).style
 					if node.discriminator == "element" then
 						if column and column.display == "table-column" then

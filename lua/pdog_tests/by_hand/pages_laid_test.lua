@@ -42,7 +42,7 @@ local function configured(cache, families)
 end
 
 local function laid_out(source, width, all, own_fonts)
-	local page = html.read(source)
+	local page = html.parse_page(source)
 	local zero = function(families, size) return own_fonts.of(families, 400, false).metrics(size or 1000).zero / (size or 1000) end
 	local setting = { w = width, h = 600, screen_w = 1920, screen_h = 1080, density = 1, is_dark = false, text_px = 16, zero = zero }
 	local sheets = styles.open(page, {})
@@ -53,7 +53,7 @@ local function laid_out(source, width, all, own_fonts)
 	local function formula(element, style)
 		return formulas.laid(element, { fonts = function(weight, is_italic) return own_fonts.of({ "M PLUS 1p" }, weight, is_italic).list end, size = style.font_size })
 	end
-	local layer = laid.new(boxed, { fonts = own_fonts, is_old = page.quirks ~= "no", is_quirky = page.quirks == "quirks", picture = function(element)
+	local layer = laid.new(boxed, { fonts = own_fonts, is_old = page.quirks_mode ~= "no", is_quirky = page.quirks_mode == "quirks", picture = function(element)
 		local w, h = (element.attributes.src or ""):match("width='(%d+)' height='(%d+)'")
 		return w and { tonumber(w), tonumber(h) } or nil
 	end, formula = formula })
@@ -179,12 +179,12 @@ local function compared(source, width, theirs, all, own_fonts)
 			elseif own then differ(("%q in <%s> is there"):format(text, element.name)) end
 		end
 	end
-	local every = tree.list_elements_by_name(page.root)
+	local every = tree.list_descendant_elements(page.root)
 	table.insert(every, 1, page.root)
 	for i, element in ipairs(every) do
 		local want, own = theirs.elements[i], elements[element]
 		-- An old page is at least as high as the window, which is only to be seen by its background.
-		local is_whole = page.quirks == "quirks" and (element.name == "html" or element.name == "body")
+		local is_whole = page.quirks_mode == "quirks" and (element.name == "html" or element.name == "body")
 		if not want.is_missing and not is_whole and not is_hidden(element.parent) and element.name ~= "br" and element.name ~= "col" and element.name ~= "colgroup" then
 			local real = {}
 			for _, one in ipairs(want) do if one[3] > 0.01 and one[4] > 0.01 then real[#real + 1] = one end end
@@ -200,7 +200,7 @@ local function compared(source, width, theirs, all, own_fonts)
 			if not is_hidden(node.parent) then next_word(node.text, node.parent) end
 			return
 		end
-		for _, child in ipairs(node.nodes) do walk(child) end
+		for _, child in ipairs(node.child_nodes) do walk(child) end
 	end
 	walk(page.root)
 	return count, out, marks
@@ -240,23 +240,23 @@ end
 local function smaller(source)
 	local out, doctype = {}, source:match("^<![^>]*>") or ""
 	local function try(change)
-		local page = html.read(source)
-		local every = tree.list_elements_by_name(page.root)
+		local page = html.parse_page(source)
+		local every = tree.list_descendant_elements(page.root)
 		if change(every) then
 			local text = doctype .. html.serialize(page.root):gsub("^<html><head></head>", ""):gsub("</body></html>$", "")
 			if #text < #source then out[#out + 1] = text end
 		end
 	end
-	local count = #tree.list_elements_by_name(html.read(source).root)
+	local count = #tree.list_descendant_elements(html.parse_page(source).root)
 	for i = 3, count do
-		try(function(every) tree.remove(every[i]) return true end)
+		try(function(every) tree.remove_node(every[i]) return true end)
 		try(function(every)
 			local one = every[i]
-			while one.nodes[1] do tree.insert(one.parent, one.nodes[1], one) end
-			tree.remove(one)
+			while one.child_nodes[1] do tree.insert_before(one.parent, one.child_nodes[1], one) end
+			tree.remove_node(one)
 			return true
 		end)
-		local style = tree.list_elements_by_name(html.read(source).root)[i].attributes.style
+		local style = tree.list_descendant_elements(html.parse_page(source).root)[i].attributes.style
 		if style then
 			local parts = {}
 			for part in style:gmatch("[^;]+") do parts[#parts + 1] = part end
@@ -271,17 +271,17 @@ local function smaller(source)
 		end
 	end
 	for i = 2, count do
-		local nodes = #tree.list_elements_by_name(html.read(source).root)[i].nodes
+		local nodes = #tree.list_descendant_elements(html.parse_page(source).root)[i].child_nodes
 		for k = 1, nodes do
 			for half = 1, 2 do
 				try(function(every)
-					local node = every[i].nodes[k]
+					local node = every[i].child_nodes[k]
 					if node.discriminator ~= "text" then return false end
 					local words = {}
 					for word in node.text:gmatch("%s*[^%s]+%s*") do words[#words + 1] = word end
 					if #words < 2 then
 						if half == 1 then return false end
-						tree.remove(node)
+						tree.remove_node(node)
 						return true
 					end
 					local middle = math.floor(#words / 2)

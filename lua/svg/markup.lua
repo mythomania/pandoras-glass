@@ -65,12 +65,12 @@ function M.read(given)
 		end
 		return tags.decode_entities(value, false)
 	end
-	local top = tree.element("", {}, 0, "svg")
+	local top = tree.create_element("", {}, 0, "svg")
 	local open, at, count = { top }, 1, 0 --: is(open, List(Element))
 	local function say(value)
 		--: is(value, String)
 		--: returns()
-		if value ~= "" and #open > 1 then tree.append_child(open[#open] or top, tree.text(value)) end
+		if value ~= "" and #open > 1 then tree.append_child(open[#open] or top, tree.create_text(value)) end
 	end
 	while true do
 		local start = text:find("<", at, true)
@@ -134,7 +134,7 @@ function M.read(given)
 			local prefix, own = name:match("^([^:]*):(.+)$")
 			-- Of other languages than SVG, such as Inkscape's. The words in them aren't shown either.
 			local is_other = prefix ~= nil and prefix ~= "svg" and prefix ~= "xhtml" and prefix ~= "html" and prefix ~= "h"
-			local new = tree.element(is_other and name or own or name, attributes, start - 1, "svg")
+			local new = tree.create_element(is_other and name or own or name, attributes, start - 1, "svg")
 			tree.append_child(open[#open] or top, new)
 			if not is_single then
 				open[#open + 1] = new
@@ -144,7 +144,7 @@ function M.read(given)
 		end
 	end
 	local is_incomplete = #open > 1 or text:find("<", at, true) ~= nil
-	for _, node in ipairs(top.nodes) do if node.discriminator == "element" and node.name == "svg" then return node, nil, is_incomplete end end
+	for _, node in ipairs(top.child_nodes) do if node.discriminator == "element" and node.name == "svg" then return node, nil, is_incomplete end end
 	return nil, "there is no <svg> in it", is_incomplete
 end
 

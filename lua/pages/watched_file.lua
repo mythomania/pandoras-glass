@@ -32,7 +32,7 @@ function M.html(tools)
 	--: returns(Reading)
 	return function(content, told)
 		--: is(content, String); is(told, results.ResultCallback(Read))
-		local text, why = html.decoded(content, nil)
+		local text, why = html.decode_to_utf8(content, nil)
 		if not text then return results.deliver_later(tools, told, results.failed(why or "its character encoding is unknown")) end
 		local read = { source = { discriminator = "page", html = text }, losses = {} }
 		--: is(read, Read)

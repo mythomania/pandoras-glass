@@ -189,7 +189,7 @@ function M.sheets(root)
 			else end
 		end
 	end
-	for _, one in ipairs(tree.list_elements_by_name(root, "style")) do
+	for _, one in ipairs(tree.list_descendant_elements_by_name(root, "style")) do
 		local kind = one.attributes.type
 		if not kind or kind == "" or kind:lower():find("^text/css") then add(css.sheet(tree.get_text_content(one), 0).rules) end
 	end

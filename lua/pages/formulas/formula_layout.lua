@@ -71,7 +71,7 @@ local function shown(element)
 	--: returns(List(Element))
 	local out, index = {}, 0
 	--: is(out, List(Element))
-	for _, node in ipairs(element.nodes) do
+	for _, node in ipairs(element.child_nodes) do
 		if node.discriminator == "element" then
 			index = index + 1
 			if mathml.is_child_rendered(element.name, index) and node.name ~= "annotation" and node.name ~= "annotation-xml" then out[#out + 1] = node end
@@ -108,9 +108,9 @@ local function operator_of(element)
 	else
 		local before, after = false, false
 		local parent = element.parent
-		for i, node in ipairs(parent and parent.nodes or {}) do
+		for i, node in ipairs(parent and parent.child_nodes or {}) do
 			if node.discriminator == "element" and node ~= element then
-				if i < element.index then before = true else after = true end
+				if i < element.child_index then before = true else after = true end
 			else continue end
 		end
 		if after and not before then form = "prefix" elseif before and not after then form = "postfix" end
@@ -1049,7 +1049,7 @@ local function text_for(element)
 	--: returns(String)
 	local said = element.attributes.alttext
 	if said and said:find("%S") then return said end
-	for _, one in ipairs(trees.list_elements_by_name(element, "annotation")) do
+	for _, one in ipairs(trees.list_descendant_elements_by_name(element, "annotation")) do
 		local encoding = one.attributes.encoding or ""
 		if encoding:lower():find("tex", 1, true) then return trees.get_text_content(one):match("^%s*(.-)%s*$") or "" end
 	end

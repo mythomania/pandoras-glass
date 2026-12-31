@@ -659,8 +659,6 @@ lua/pages/formulas/operators.lua: Properties
 lua/pages/formulas/symbols.lua: Symbol
 lua/pages/formulas/tex.lua: Atom Wanted State Parser Command Column Table Kind
 lua/pages/from_document.lua: Options Open
-lua/pages/html_tokens.lua: Within Kind
-lua/pages/html_tree.lua: Language Format
 lua/pages/webdriver_page.lua: Options Fail
 lua/pages/inline_formatting.lua: Size Atom AtomPiece Piece Options Span Shaped Item Line Laid Prepared Rect Placed Late Part Stretch
 lua/pages/page_layout.lua: Options Container Leaf Margin Flow Layer Waiting Open

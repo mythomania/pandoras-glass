@@ -18,15 +18,15 @@ local M = {}
 local function around(name, attributes, nodes)
 	--: is(name, String); is(attributes, Map(String, String)); is(nodes, List(Element))
 	--: returns(Element)
-	local element = trees.element(name, attributes, -1, "math")
+	local element = trees.create_element(name, attributes, -1, "math")
 	for _, one in ipairs(nodes) do trees.append_child(element, one) end
 	return element
 end
 local function token(name, text, attributes)
 	--: is(name, String); is(text, String); is(attributes, Map(String, String))
 	--: returns(Element)
-	local element = trees.element(name, attributes, -1, "math")
-	trees.append_child(element, trees.text(text))
+	local element = trees.create_element(name, attributes, -1, "math")
+	trees.append_child(element, trees.create_text(text))
 	return element
 end
 
@@ -114,7 +114,7 @@ function MAKERS.f(reader, tag)
 end
 function MAKERS.rad(reader, tag)
 	local index = part(reader, tag, "deg")
-	if is_on(tag, "radPr", "degHide") or index.name == "mrow" and #index.nodes == 0 then return around("msqrt", {}, { part(reader, tag, "e") }) end
+	if is_on(tag, "radPr", "degHide") or index.name == "mrow" and #index.child_nodes == 0 then return around("msqrt", {}, { part(reader, tag, "e") }) end
 	return around("mroot", {}, { part(reader, tag, "e"), index })
 end
 function MAKERS.sSup(reader, tag) return around("msup", {}, { part(reader, tag, "e"), part(reader, tag, "sup") }) end
@@ -146,7 +146,7 @@ function MAKERS.d(reader, tag)
 	if close ~= "" then nodes[#nodes + 1] = token("mo", close, { form = "postfix", stretchy = "true" }) end
 	return around("mrow", {}, nodes)
 end
-MAKERS["func"] = function(reader, tag) return around("mrow", {}, { part(reader, tag, "fName"), trees.element("mspace", { width = "0.1667em" }, -1, "math"), part(reader, tag, "e") }) end
+MAKERS["func"] = function(reader, tag) return around("mrow", {}, { part(reader, tag, "fName"), trees.create_element("mspace", { width = "0.1667em" }, -1, "math"), part(reader, tag, "e") }) end
 function MAKERS.limLow(reader, tag) return around("munder", {}, { part(reader, tag, "e"), part(reader, tag, "lim") }) end
 function MAKERS.limUpp(reader, tag) return around("mover", {}, { part(reader, tag, "e"), part(reader, tag, "lim") }) end
 

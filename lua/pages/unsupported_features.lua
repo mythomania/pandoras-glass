@@ -64,7 +64,7 @@ function M.find(page, sheets, options)
 	local function here(element)
 		--: is(element, Element)
 		--: returns(styles.Place)
-		return { sheet = "", line = 0, from_byte = element.from_byte }
+		return { sheet = "", line = 0, from_byte = element.start_byte }
 	end
 	local asked = {}
 	--: is(asked, Set(String))
@@ -82,9 +82,9 @@ function M.find(page, sheets, options)
 		--: is(element, Element)
 		--: returns()
 		local own, name = element.attributes, element.name
-		if element.kind == "svg" then
+		if element.element_namespace == "svg" then
 			if name == "svg" then add("<svg>", "", here(element), element, false) end
-		elseif element.kind == "math" then
+		elseif element.element_namespace == "math" then
 			if name == "math" then for _, one in ipairs(formulas.find_unsupported_features(element)) do add(one.what, "", here(one.element), one.element, false) end end
 		else
 			local special = SPECIAL[name]
@@ -105,7 +105,7 @@ function M.find(page, sheets, options)
 				if own.rules then add('<table rules="' .. own.rules .. '">', "", here(element), element, false) end
 				if own.frame then add('<table frame="' .. own.frame .. '">', "", here(element), element, false) end
 			elseif name == "picture" then
-				for _, node in ipairs(element.nodes) do
+				for _, node in ipairs(element.child_nodes) do
 					if node.discriminator == "element" and node.name == "source" then add("<source> in <picture>", "", here(node), node, false) else end
 				end
 			elseif name == "link" and (own.rel or ""):lower():find("stylesheet", 1, true) then want(own.href, "style") end
@@ -114,7 +114,7 @@ function M.find(page, sheets, options)
 
 	local elements = { page.root }
 	--: is(elements, List(Element))
-	for _, element in ipairs(tree.list_elements_by_name(page.root)) do elements[#elements + 1] = element end
+	for _, element in ipairs(tree.list_descendant_elements(page.root)) do elements[#elements + 1] = element end
 	local widths = { options.setting.w }
 	--: is(widths, List(Number))
 	if options.is_any_width then
@@ -157,7 +157,7 @@ function M.find(page, sheets, options)
 							if beside then add_marks(beside.marks, element) end
 						end
 						-- What the page says of parts of a formula isn't seen by the formula.
-						local said = element.kind == "math" and element.name ~= "math" and #one.marks == 0 and styling.said_of(element) or nil
+						local said = element.element_namespace == "math" and element.name ~= "math" and #one.marks == 0 and styling.said_of(element) or nil
 						if said then add(said, "<" .. element.name .. ">", here(element), element, false) end
 					end
 					if style.display == "none" then hidden[element] = true end

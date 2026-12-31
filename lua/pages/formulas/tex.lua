@@ -113,14 +113,14 @@ end
 local function new(name, attributes)
 	--: is(name, String); is(attributes, Optional(Map(String, String)))
 	--: returns(Element)
-	return trees.element(name, attributes or {}, -1, "math")
+	return trees.create_element(name, attributes or {}, -1, "math")
 end
 
 local function token(name, text, attributes)
 	--: is(name, String); is(text, String); is(attributes, Optional(Map(String, String)))
 	--: returns(Element)
 	local element = new(name, attributes)
-	trees.append_child(element, trees.text(text))
+	trees.append_child(element, trees.create_text(text))
 	return element
 end
 
@@ -514,9 +514,9 @@ local function table_until(p, how, close)
 		-- After the last \\ there is no row.
 		if is_any or is_more then trees.append_child(element, line)
 		elseif is_lined then
-			local last = element.nodes[#element.nodes]
+			local last = element.child_nodes[#element.child_nodes]
 			if last and last.discriminator == "element" then
-				for _, cell in ipairs(trees.list_elements_by_name(last, "mtd")) do
+				for _, cell in ipairs(trees.list_descendant_elements_by_name(last, "mtd")) do
 					if cell.parent == last then
 						local style = cell.attributes.style
 						cell.attributes.style = (style and style .. "; " or "") .. "border-bottom: 0.05em solid"
@@ -731,7 +731,7 @@ function COMMANDS.left(p, state)
 	local nodes = {}
 	--: is(nodes, List(Element))
 	for _, one in ipairs(spaced(p, state, atoms, nil)) do
-		if one.name ~= "mrow" or #one.nodes > 0 then nodes[#nodes + 1] = one end
+		if one.name ~= "mrow" or #one.child_nodes > 0 then nodes[#nodes + 1] = one end
 	end
 	return new_atom("inner", around("mrow", nil, nodes), nil, nil)
 end
@@ -914,7 +914,7 @@ local NOT = { ["="] = "≠", ["∈"] = "∉", ["∋"] = "∌", ["≡"] = "≢", 
 --: is(NOT, Map(String, String))
 COMMANDS["not"] = function(p, state)
 	local atom = argument_atom(p, state, "\\not")
-	local first = atom.node.nodes[1]
+	local first = atom.node.child_nodes[1]
 	if first and first.discriminator == "text" then first.text = NOT[first.text] or first.text .. "\204\184" else fail(p, "\\not") end
 	return atom
 end
@@ -1032,11 +1032,11 @@ end
 local function said(p, root)
 	--: is(p, Parser); is(root, Element)
 	--: returns()
-	for _, one in ipairs(trees.list_elements_by_name(root, "mo")) do
+	for _, one in ipairs(trees.list_descendant_elements_by_name(root, "mo")) do
 		local wanted, text, parent = p.wanted[one], trees.get_text_content(one), one.parent
 		if wanted and parent then
-			local count = #parent.nodes
-			local form = count > 1 and (one.index == 1 and "prefix" or one.index == count and "postfix") or "infix"
+			local count = #parent.child_nodes
+			local form = count > 1 and (one.child_index == 1 and "prefix" or one.child_index == count and "postfix") or "infix"
 			local own = operators.properties(text, form, false)
 			local attributes, asked = one.attributes, wanted.form
 			if asked then

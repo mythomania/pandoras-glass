@@ -97,7 +97,7 @@ function M.layout_text(element, own, place)
 		end
 		open[#open + 1] = lists
 		local is_kept = said["xml:space"] == "preserve" or (its["white-space"] or ""):find("^pre") ~= nil or (its["white-space"] == nil and element.attributes["xml:space"] == "preserve")
-		for _, node in ipairs(at.nodes) do
+		for _, node in ipairs(at.child_nodes) do
 			if node.discriminator == "text" then
 				local text = node.text:gsub("[\t\r\n]", " ")
 				if not is_kept then
@@ -285,7 +285,7 @@ function M.boxed(element, own, left, top, w, h, place)
 		if written:find("align%-items:[^;]*center") or written:find("vertical%-align:%s*middle") then is_middle = true end
 		if written:find("justify%-content:[^;]*center") then is_centered = true end
 		if BLOCKS[at.name] or at.name == "br" then current = nil end
-		for _, node in ipairs(at.nodes) do
+		for _, node in ipairs(at.child_nodes) do
 			if node.discriminator == "text" then
 				local text = node.text:gsub("%s+", " ")
 				local one = current

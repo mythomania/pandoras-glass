@@ -577,7 +577,7 @@ function M.canvas(page, styling)
 	local root = page.root
 	local own = styling.of(root).style
 	if alpha(own.background) > 0 then return own.background, root end
-	for _, node in ipairs(root.nodes) do
+	for _, node in ipairs(root.child_nodes) do
 		if node.discriminator == "element" and node.name == "body" then
 			local color = styling.of(node).style.background
 			if alpha(color) > 0 then return color, node end

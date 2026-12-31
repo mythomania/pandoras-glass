@@ -73,7 +73,7 @@ return function(options)
 		--: is(text, String)
 		--: returns(String)
 		if not text:find("[<&]") then return text end
-		return html.text(options.read_html(text))
+		return html.get_visible_text(options.read_html(text))
 	end
 
 	local function medium(base, from, kind, bytes, duration, label)

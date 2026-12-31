@@ -60,7 +60,7 @@ end
 function M.open(page, options)
 	--: is(page, tree.Page); is(options, Options)
 	--: returns(Sheets)
-	local sheets = { page = page, rules = {}, marks = {}, faces = {}, missing = {}, is_old = page.quirks == "quirks", count = 0 }
+	local sheets = { page = page, rules = {}, marks = {}, faces = {}, missing = {}, is_old = page.quirks_mode == "quirks", count = 0 }
 	--: is(sheets, Sheets)
 	local seen = {}
 	--: is(seen, Set(String))
@@ -208,17 +208,17 @@ function M.open(page, options)
 	if sheets.is_old then read(defaults.QUIRKS, "HTML", 0, {}) end
 	for i, text in ipairs(options.sheets or {}) do read(text, "sheet " .. i, 2, {}) end
 	local styles = 0
-	for _, element in ipairs(tree.list_elements_by_name(page.root)) do
+	for _, element in ipairs(tree.list_descendant_elements(page.root)) do
 		local own = element.attributes
 		local asks = own.media and css.trimmed(css.tokenize(own.media, 0)) or {}
 		local conditions = {}
 		--: is(conditions, List(Condition))
 		if #asks > 0 then conditions[1] = { discriminator = "media", words = asks } end
-		if element.name == "style" and element.kind ~= "math" then
+		if element.name == "style" and element.element_namespace ~= "math" then
 			local kind = (own.type or ""):lower()
 			styles = styles + 1
 			if kind == "" or kind == "text/css" then read(tree.get_text_content(element), "<style> " .. styles, 2, conditions) end
-		elseif element.name == "link" and element.kind == "html" and own.href and own.href ~= "" and not own.disabled then
+		elseif element.name == "link" and element.element_namespace == "html" and own.href and own.href ~= "" and not own.disabled then
 			local rel, is_sheet, is_other = (own.rel or ""):lower(), false, false
 			for one in rel:gmatch("%S+") do
 				is_sheet = is_sheet or one == "stylesheet"
@@ -725,7 +725,7 @@ function M.create_styling(sheets, setting)
 				local key = key_of(around, found, "") .. "\0" .. hint .. "\0" .. own
 				local style = shared[key]
 				if not style then
-					style = computed(around, hits_of(found, "", hint == "" and {} or inline(hints, hint, "HTML", one.from_byte), own == "" and {} or inline(attributes, own, "", one.from_byte)), one.name == "table")
+					style = computed(around, hits_of(found, "", hint == "" and {} or inline(hints, hint, "HTML", one.start_byte), own == "" and {} or inline(attributes, own, "", one.start_byte)), one.name == "table")
 					if around == none then
 						root_px = style.style.font_size
 						if style.style.display == "inline" or style.style.display == "contents" then style.style.display = "block" end

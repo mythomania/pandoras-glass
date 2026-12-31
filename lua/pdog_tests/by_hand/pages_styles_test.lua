@@ -316,19 +316,19 @@ function T.random_styles_are_what_chromium_says()
 	local marks_seen = {}
 	--: is(marks_seen, Set(String))
 	for i, source in ipairs(pages) do
-		local page = html.read(source)
+		local page = html.parse_page(source)
 		local styling = styles.create_styling(styles.open(page, {}), setting_of(800))
 		local list = {}
 		--: is(list, List(Made))
 		local all = { page.root }
 		--: is(all, List(tree.Element))
-		for _, one in ipairs(tree.list_elements_by_name(page.root)) do all[#all + 1] = one end
+		for _, one in ipairs(tree.list_descendant_elements(page.root)) do all[#all + 1] = one end
 		for k, element in ipairs(all) do
 			local computed = styling.of(element)
 			list[k] = { element = element, computed = computed, styling = styling }
 			for _, mark in ipairs(computed.marks) do
 				local name, value = mark.what:match("^([%w%-_]+): ?(.*)$")
-				if type(name) == "string" and type(value) == "string" and mark.why == "" and not value:find("var(", 1, true) and not value:find(";", 1, true) and not mark.what:find("; ", 1, true) and not marks_seen[mark.what] and page.quirks ~= "quirks" then
+				if type(name) == "string" and type(value) == "string" and mark.why == "" and not value:find("var(", 1, true) and not value:find(";", 1, true) and not mark.what:find("; ", 1, true) and not marks_seen[mark.what] and page.quirks_mode ~= "quirks" then
 					marks_seen[mark.what] = true
 					asked[#asked + 1], wanted_marks[#wanted_marks + 1] = "[" .. json.serialize_text(name) .. "," .. json.serialize_text(value) .. "]", mark.what
 				end

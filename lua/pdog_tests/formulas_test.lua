@@ -62,7 +62,7 @@ local function written(node)
 	table.sort(names)
 	for _, name in ipairs(names) do out[#out + 1] = (' %s="%s"'):format(name, escaped(node.attributes[name] or "")) end
 	out[#out + 1] = ">"
-	for _, one in ipairs(node.nodes) do out[#out + 1] = written(one) end
+	for _, one in ipairs(node.child_nodes) do out[#out + 1] = written(one) end
 	out[#out + 1] = "</" .. node.name .. ">"
 	return table.concat(out)
 end

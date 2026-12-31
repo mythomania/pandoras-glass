@@ -41,7 +41,7 @@ return function(options)
 						local tags, released = {}, data.release_date
 						--: is(tags, List(String))
 						for _, genre in ipairs(data.genres or {}) do tags[#tags + 1] = genre.description end
-						told_more(results.success(stores.details(html.text(options.read_html(data.about_the_game or data.short_description or "")), tags, released and released.date or "")))
+						told_more(results.success(stores.details(html.get_visible_text(options.read_html(data.about_the_game or data.short_description or "")), tags, released and released.date or "")))
 					end)
 				end }
 			end

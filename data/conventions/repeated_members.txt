@@ -3001,7 +3001,7 @@ lua/pages/from_document.lua Options: colored instead
 lua/pages/from_document.lua ImageReplacementLink: label target_url
 lua/pages/from_document.lua DocumentStyle: is_part text background_color raised line accent text_px families word number comment name added removed
 lua/pages/from_document.lua Open: mark element
-lua/pages/html_tree.lua Format: element name key
+lua/pages/html_tree.lua ActiveFormattingElement: element name
 lua/pages/webdriver_page.lua Options: tools connection read
 lua/pages/inline_formatting.lua Size: w h baseline
 lua/pages/inline_formatting.lua Atom: widths lay
@@ -3126,8 +3126,8 @@ lua/pages/tables.lua Track: is_begun gap least most percent is_fixed column
 lua/pages/tables.lua RowAt: row group is_first is_last
 lua/pages/tables.lua Grid: spots rows tracks across down border spacing_x spacing_y least most
 lua/pages/tables.lua Held: spot inside w h baseline
-lua/pages/dom_tree.lua Element: discriminator name kind attributes nodes parent index from_byte
-lua/pages/dom_tree.lua Text: discriminator text parent index
+lua/pages/dom_tree.lua Element: discriminator name attributes parent child_index start_byte
+lua/pages/dom_tree.lua Text: discriminator text parent child_index
 lua/pages/dom_tree.lua Page: root
 lua/pages/css_values.lua Length: px percent
 lua/pages/css_values.lua Scale: font root w h zero

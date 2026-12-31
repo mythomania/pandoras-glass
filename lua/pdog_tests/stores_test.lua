@@ -21,7 +21,7 @@ local function connect(world, site, description, headers)
 	local read = assert(require("net.openapi").read(assert(json.parse(support.read(support.root .. "/data/net/" .. description), 100))))
 	return require("net.routes").connect(world.tools, world.to(site.port), read.service_description, read.routes, { base = "", headers = headers or {} })
 end
-local function reader() return require("pages.html").reader(support.read(support.root .. "/data/net/html-entities.txt")) end
+local function reader() return require("pages.html").create_xml_tree_parser(support.read(support.root .. "/data/net/html-entities.txt")) end
 
 local IMPLS, CHECKS = {}, {}
 function IMPLS.steam(world)

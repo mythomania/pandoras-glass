@@ -264,10 +264,10 @@ function M.find_unsupported_features(element)
 	function look(one, deep)
 		--: is(one, Element); is(deep, Number)
 		--: returns()
-		local own = one.kind == "math" and ELEMENTS[one.name] or nil
+		local own = one.element_namespace == "math" and ELEMENTS[one.name] or nil
 		if not own then
 			say("<" .. one.name .. "> in a formula", one)
-			if one.kind ~= "math" then return end
+			if one.element_namespace ~= "math" then return end
 		elseif deep > M.DEEPEST then
 			say(("a formula nested more than %d elements deep"):format(M.DEEPEST), one)
 			return
@@ -288,7 +288,7 @@ function M.find_unsupported_features(element)
 		end
 		if one.name == "annotation" or one.name == "annotation-xml" then return end
 		local index, is_token = 0, TOKENS[one.name]
-		for _, node in ipairs(one.nodes) do
+		for _, node in ipairs(one.child_nodes) do
 			if node.discriminator == "text" then
 				if own and not is_token and node.text:find("%S") then say("text in <" .. one.name .. ">", one) end
 			else
@@ -309,13 +309,13 @@ function M.read(source)
 	local function made(tag)
 		--: is(tag, Tag)
 		--: returns(Element)
-		local element = trees.element(tag.name, tag.attributes, -1, "math")
+		local element = trees.create_element(tag.name, tag.attributes, -1, "math")
 		for _, node in ipairs(tag.nodes) do
 			if node.discriminator == "text" then
 				local parts = {}
 				--: is(parts, List(String))
 				tags.decoded(source, node.start_byte, node.end_byte, true, function(text) parts[#parts + 1] = text end)
-				trees.append_child(element, trees.text(table.concat(parts)))
+				trees.append_child(element, trees.create_text(table.concat(parts)))
 			else trees.append_child(element, made(node)) end
 		end
 		return element

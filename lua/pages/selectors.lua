@@ -274,9 +274,9 @@ local function element_near(element, by)
 	--: returns(Optional(Element))
 	local parent = element.parent
 	if not parent then return nil end
-	local at = element.index + by
+	local at = element.child_index + by
 	while true do
-		local node = parent.nodes[at]
+		local node = parent.child_nodes[at]
 		if not node then return nil end
 		if node.discriminator == "element" then return node end
 		at = at + by
@@ -306,17 +306,17 @@ local function is_state(element, name)
 	local own = element.attributes
 	if POINTED[name] then return "pointed" end
 	local answer = false
-	if name == "root" or name == "scope" then answer = element.parent == nil or element.name == "html" and element.kind == "html"
+	if name == "root" or name == "scope" then answer = element.parent == nil or element.name == "html" and element.element_namespace == "html"
 	elseif name == "link" or name == "any-link" or name == "-webkit-any-link" then answer = (element.name == "a" or element.name == "area") and own.href ~= nil
 	elseif name == "empty" then
 		answer = true
-		for _, node in ipairs(element.nodes) do if node.discriminator == "element" or node.text ~= "" then answer = false end end
+		for _, node in ipairs(element.child_nodes) do if node.discriminator == "element" or node.text ~= "" then answer = false end end
 	elseif name == "checked" then answer = element.name == "input" and own.checked ~= nil and (own.type == "checkbox" or own.type == "radio") or element.name == "option" and own.selected ~= nil
 	elseif name == "disabled" then answer = FORMS[element.name] and own.disabled ~= nil
 	elseif name == "enabled" then answer = FORMS[element.name] and own.disabled == nil
 	elseif name == "required" then answer = (element.name == "input" or element.name == "select" or element.name == "textarea") and own.required ~= nil
 	elseif name == "optional" then answer = (element.name == "input" or element.name == "select" or element.name == "textarea") and own.required == nil
-	elseif name == "defined" then answer = element.kind ~= "html" or not element.name:find("-", 1, true) end
+	elseif name == "defined" then answer = element.element_namespace ~= "html" or not element.name:find("-", 1, true) end
 	return answer and "yes" or "no"
 end
 
@@ -344,7 +344,7 @@ local function has(element, part, is_loose)
 	--: returns(Answer)
 	local answer = false
 	if part.discriminator == "name" then
-		answer = part.name == "*" or element.name == (element.kind == "html" and part.name:lower() or part.name)
+		answer = part.name == "*" or element.name == (element.element_namespace == "html" and part.name:lower() or part.name)
 	elseif part.discriminator == "class" then
 		local own = element.attributes.class
 		if own then

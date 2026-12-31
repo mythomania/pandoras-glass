@@ -96,7 +96,7 @@ return function(o)
 			--: is(document, documents.Document)
 			--: returns()
 			local page, sources = from_document.page(document, { colored = function() return nil end, instead = instead })
-			local body = tree.list_elements_by_name(page.root, "body")[1]
+			local body = tree.list_descendant_elements_by_name(page.root, "body")[1]
 			if not body then return told(results.failed("It's empty.")) end
 			found(body, sources, document)
 		end
@@ -108,7 +108,7 @@ return function(o)
 	local function first_text(element, sources)
 		--: is(element, tree.Element); is(sources, Map(tree.Element, documents.Block))
 		--: returns(Optional(documents.TextBlock))
-		for _, one in ipairs(tree.list_elements_by_name(element, nil)) do
+		for _, one in ipairs(tree.list_descendant_elements(element)) do
 			local block = sources[one]
 			if not block then continue end
 			if block.discriminator == "paragraph" then if block.text ~= "" then return block end
@@ -123,7 +123,7 @@ return function(o)
 		--: is(body, tree.Element); is(after, Optional(String))
 		--: returns(rendered_texts.Rendered)
 		body.name, body.attributes.class = "div", "body"
-		for _, element in ipairs(tree.list_elements_by_name(body, nil)) do
+		for _, element in ipairs(tree.list_descendant_elements(body)) do
 			local at = element.attributes
 			if element.name == "img" then at["data-src"], at.src = at.src, nil end
 			if at.href and not links.is_followed(at.href) then at.href = nil end
@@ -157,12 +157,12 @@ return function(o)
 		local function render(document)
 			--: is(document, documents.Document)
 			--: returns()
-			local body = tree.list_elements_by_name(from_document.page(formats.beginning(document), { colored = function() return nil end, instead = nil }).root, "body")[1]
+			local body = tree.list_descendant_elements_by_name(from_document.page(formats.beginning(document), { colored = function() return nil end, instead = nil }).root, "body")[1]
 			if not body or #document.blocks == 0 then return told(results.failed("It's empty.")) end
-			for _, element in ipairs(tree.list_elements_by_name(body, "img")) do
+			for _, element in ipairs(tree.list_descendant_elements_by_name(body, "img")) do
 				local alt = element.attributes.alt
 				element.name, element.attributes = "span", {}
-				if alt then tree.append_child(element, tree.text(alt)) end
+				if alt then tree.append_child(element, tree.create_text(alt)) end
 			end
 			told(results.success(handed_out(body, nil)))
 		end
@@ -198,7 +198,7 @@ return function(o)
 	end, find_block = function(wanted, told)
 		return rendered_of(wanted.text, wanted.format, nil, nil, told, function(body, sources, document)
 			local count, block = 0, nil --: is(count, Number); is(block, Optional(documents.TextBlock))
-			for _, node in ipairs(body.nodes) do
+			for _, node in ipairs(body.child_nodes) do
 				if node.discriminator == "element" then
 					count = count + 1
 					if count >= wanted.number and not block then block = first_text(node, sources) end

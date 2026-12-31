@@ -163,7 +163,7 @@ end
 local function direction_of(element)
 	--: is(element, Element)
 	--: returns(Optional(Boolean))
-	for _, node in ipairs(element.nodes) do
+	for _, node in ipairs(element.child_nodes) do
 		local found = nil
 		--: is(found, Optional(Boolean))
 		if node.discriminator == "text" then found = first_direction(node.text)
@@ -176,7 +176,7 @@ end
 function M.hints(element)
 	--: is(element, Element)
 	--: returns(String)
-	if element.kind ~= "html" then return "" end
+	if element.element_namespace ~= "html" then return "" end
 	local own, name, out = element.attributes, element.name, {}
 	--: is(out, List(String))
 	local function put(property, value)
