@@ -2,7 +2,7 @@
 -- or NAME-20260103. folder: with them. zone: where the computer is, as schedules.local_times has it. decompress: inflate's; without it, the log ends before the first .gz
 --
 -- What lines are understood: "Jan  3 10:00:00 HOST PROGRAM[5]: TEXT" (RFC 3164), the same with a time as RFC 3339 has it, and RFC 5424. Few files say how bad something is ("<11>" at the
--- beginning): then severity is nil. Where there is no year, it's the last one in which that isn't later than what follows. What doesn't begin like an entry belongs to the entry before.
+-- beginning): then severity is nil. Where there is no year, it's the last one in which that isn't later than what follows, or than the last change of the file. What doesn't begin like an entry belongs to the entry before.
 local files = require("files.file")
 local folders = require("folders.folder")
 local http = require("net.http")
@@ -15,8 +15,8 @@ local times = require("services.times")
 --: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
 --: extends(Tools, results.EventLoop)
 --: Options = { tools = Tools, folder = folders.Folder, name = String, zone = local_times.Zone, decompress = Optional(Function({ String }, { Optional(String), Optional(String) })) }
--- One of the files. read(steps, from, to, fail, next): the bytes after `from` up to `to`
---: Source = { size = Number, read = Function({ results.OperationSequence, Number, Number, Function({ results.ErrorResult }, {}), Function({ String }, {}) }, {}) }
+-- One of the files. read(steps, from, to, fail, next): the bytes after `from` up to `to`. last_written_at_unix_seconds: when it was last written to; nil if unknown
+--: Source = { size = Number, last_written_at_unix_seconds = Optional(Number), read = Function({ results.OperationSequence, Number, Number, Function({ results.ErrorResult }, {}), Function({ String }, {}) }, {}) }
 -- Where in it: `at` bytes after its beginning. head: how it begins, by which it's found again under another name
 --: Position = { head = String, at = Number }
 
@@ -34,7 +34,7 @@ return function(options)
 	--: is(options, Options)
 	local tools, folder, name, zone, decompress = options.tools, options.folder, options.name, options.zone, options.decompress
 
-	-- following: when the next one was, or now
+	-- following: when the next one was, or the latest that this one can be
 	local function entry_of(line, following)
 		--: is(line, String)
 		--: is(following, Number)
@@ -93,7 +93,7 @@ return function(options)
 			-- The 29th of February was up to eight years ago.
 			for _ = 1, 10 do
 				local moment = zone.seconds({ year = year, month = m, day = d, hour = tonumber(hour) or 0, minute = tonumber(minute) or 0, second = tonumber(second) or 0 })
-				-- Clocks are set, so a little later is still before.
+				-- Clocks are set, and lines from computers in other time zones can be hours ahead, so a little later is still before.
 				if moment <= following + DAY and not (m == 2 and d == 29 and http.days(year, 3, 1) - http.days(year, 2, 1) == 28) then
 					at = moment
 					break
@@ -150,14 +150,14 @@ return function(options)
 							local content, why = unzip(read.value)
 							if not content then return failed(results.failed(own_name .. ": " .. (why or "it can't be read"))) end
 							local whole = content
-							hear({ size = #whole, read = function(_, from, to, _, done) done(whole:sub(from + 1, to)) end })
+							hear({ size = #whole, last_written_at_unix_seconds = file.changed_at_unix_seconds, read = function(_, from, to, _, done) done(whole:sub(from + 1, to)) end })
 						end))
 					end
 				else
 					all[#all + 1] = function(size_steps, size_failed, hear)
 						size_steps.set_current_operation(files.find_size(file, function(size)
 							if size.discriminator ~= "done" then return size_failed(size) end
-							hear({ size = size.value, read = function(own_steps, from, to, failed, done)
+							hear({ size = size.value, last_written_at_unix_seconds = file.changed_at_unix_seconds, read = function(own_steps, from, to, failed, done)
 								if to <= from then return done("") end
 								own_steps.set_current_operation(file.read_part({ from_byte = from, count_bytes = to - from }, function(read) if read.discriminator == "done" then done(read.value) else failed(read) end end))
 							end })
@@ -233,6 +233,8 @@ return function(options)
 						--: is(head, String)
 						--: is(at, Number)
 						--: returns()
+						-- Nothing in a file was written after its last change. For a log that is no longer written to, that is long before now.
+						after = math.min(after, source.last_written_at_unix_seconds or after)
 						local function older()
 							local open = all[i + 1]
 							if not open then return hear(results.list_page_result(entries, nil)) end
