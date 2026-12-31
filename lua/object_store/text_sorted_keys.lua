@@ -289,6 +289,4 @@ function TextSortedKeys:index_of(text, key)
 	return index, text_filter.matching_keys[index] == key
 end
 
-M.TextSortedKeys = TextSortedKeys
-
 return M

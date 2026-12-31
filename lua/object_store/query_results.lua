@@ -1193,6 +1193,4 @@ function ObjectLists:process_pending_work(duration_ms)
 	return true
 end
 
-M.Lists, M.Found = ObjectLists, ObjectList
-
 return M
