@@ -42,6 +42,8 @@ function M.rule_from_parts(rule_parts, clock_from_text)
 		if not unit then error("it doesn't specify how often it repeats", 0) end
 		local interval, count, until_text = tonumber(rule_parts.INTERVAL or "1"), tonumber(rule_parts.COUNT or ""), rule_parts.UNTIL
 		if not interval or interval < 1 or interval % 1 ~= 0 then error("not an interval: " .. (rule_parts.INTERVAL or ""), 0) end
+		if rule_parts.COUNT and (not count or count < 1 or count % 1 ~= 0) then error("not a number of times: " .. rule_parts.COUNT, 0) end
+		if rule_parts.WKST and not WEEKDAY_NUMBERS[rule_parts.WKST:upper()] then error("not a day of the week: " .. rule_parts.WKST, 0) end
 		local last_clock = until_text and clock_from_text(until_text)
 		if until_text and not last_clock then error("not a time: " .. until_text, 0) end
 		local weekdays = {}
@@ -55,7 +57,7 @@ function M.rule_from_parts(rule_parts, clock_from_text)
 		end
 		local rule = { unit = unit, interval = interval, occurrence_count = count, last_clock = last_clock, months = parse_numbers(rule_parts.BYMONTH, 1, 12, false), weeks_of_year = parse_numbers(rule_parts.BYWEEKNO, 1, 53, true),
 			days_of_year = parse_numbers(rule_parts.BYYEARDAY, 1, 366, true), days_of_month = parse_numbers(rule_parts.BYMONTHDAY, 1, 31, true), weekdays = weekdays, hours = parse_numbers(rule_parts.BYHOUR, 0, 23, false),
-			minutes = parse_numbers(rule_parts.BYMINUTE, 0, 59, false), seconds = parse_numbers(rule_parts.BYSECOND, 0, 60, false), set_positions = parse_numbers(rule_parts.BYSETPOS, 1, 366, true), week_starts_on = WEEKDAY_NUMBERS[rule_parts.WKST or "MO"] or 1 }
+			minutes = parse_numbers(rule_parts.BYMINUTE, 0, 59, false), seconds = parse_numbers(rule_parts.BYSECOND, 0, 60, false), set_positions = parse_numbers(rule_parts.BYSETPOS, 1, 366, true), week_starts_on = WEEKDAY_NUMBERS[(rule_parts.WKST or "MO"):upper()] or 1 }
 		--: is(rule, recurrence.RecurrenceRule)
 		return rule
 	end)

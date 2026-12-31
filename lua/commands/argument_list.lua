@@ -57,8 +57,8 @@ end
 function M.create_operand(value)
 	--: is(value, ArgumentValue)
 	--: returns(Optional(Argument), Optional(String))
-	if type(value) == "string" and value:find("^[%-%+]") and value ~= "-" then return nil, "'" .. value .. "' would be taken for an option" end
 	local text, path_capability = text_from_value(value)
+	if text:find("^[%-%+]") and text ~= "-" then return nil, "'" .. text .. "' would be taken for an option" end
 	return { words = { text }, required_path_capabilities = { path_capability } }
 end
 
