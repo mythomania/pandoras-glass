@@ -20,8 +20,8 @@ local reaching = require("web.resource_server")
 local search_codec = require("pdog.search_codec")
 local font_views = require("pdog.font_views")
 local font_views_codec = require("pdog.font_views_codec")
-local spectrograms = require("audio_analysis.spectrograms")
-local spectrograms_codec = require("audio_analysis.spectrograms_codec")
+local spectrograms = require("audio_analysis.spectrogram_images")
+local spectrograms_codec = require("audio_analysis.spectrogram_images_codec")
 local waveforms = require("audio_analysis.waveforms")
 local waveforms_codec = require("audio_analysis.waveforms_codec")
 local model_views = require("pdog.model_views")
@@ -48,7 +48,7 @@ local M = {}
 
 --: local Json = json.Json
 --: Notebooks = Function({}, { List(shared_notebooks.Shared) })
---: Beginning = { folder = folders.Folder, documents = rendered_texts.RenderedTexts, name = String, notebooks = Notebooks, shows = Optional(String), can_change = Optional(Boolean), files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), edits = Optional(picture_edits.PictureEdits), models = Optional(model_views.ModelViews), fonts = Optional(font_views.FontViews), waveforms = Optional(waveforms.Waveforms), spectrograms = Optional(spectrograms.Spectrograms) }
+--: Beginning = { folder = folders.Folder, documents = rendered_texts.RenderedTexts, name = String, notebooks = Notebooks, shows = Optional(String), can_change = Optional(Boolean), files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), edits = Optional(picture_edits.PictureEdits), models = Optional(model_views.ModelViews), fonts = Optional(font_views.FontViews), waveforms = Optional(waveforms.Waveforms), spectrograms = Optional(spectrograms.SpectrogramImages) }
 --: Options = { web = servers.WebServer, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.ImageTileReader, colors = text_colors.TextColors, boards = Function({ carried.Endpoint }, { board_views.BoardViews }), helping = text_helping.TextHelping, script = String, look = Function({}, { Map(String, Json) }), background = Function({ String }, { folders.Folder }) }
 
 local AT, REMOVED = "shared", "removed"
@@ -154,7 +154,7 @@ function M.serve(o)
 		local measured = one.waveforms
 		if measured then begins.waveforms = function(side) return waveforms_codec.Waveforms(side).write(measured, "waveforms") end end
 		local pictured = one.spectrograms
-		if pictured then begins.spectrograms = function(side) return spectrograms_codec.Spectrograms(side).write(pictured, "spectrograms") end end
+		if pictured then begins.spectrograms = function(side) return spectrograms_codec.SpectrogramImages(side).write(pictured, "spectrograms") end end
 		if own_files and removed then
 			begins.files = function(side) return remote_files_codec.RemoteFiles(side).write(own_files, "files") end
 			begins[REMOVED] = function(side) return folder_codec.Folder(side).write(removed, REMOVED) end

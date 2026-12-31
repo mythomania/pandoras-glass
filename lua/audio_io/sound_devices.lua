@@ -1,38 +1,32 @@
--- Where sound comes out and goes in, and how loud.
---
---   SoundDevices:
---     list_outputs(told), list_inputs(told): loudspeakers, headphones; microphones
---     list_playing(told): what programs play now, each on its own
---     list_recording(told): what records now, our own lines too. What can't be seen there is among the losses, so nobody records only if both are empty
---     follow(follower): something about any of these changed. What, the lists say. nil if they can only be looked at again
---   SoundDevice:
---     name: for people. is_usual: whether programs that don't choose get this one, when it was told
---     levels: nil if nothing here can make it louder or quieter, as with JACK and with cards that only have a knob
---     make_usual(told): for all programs that don't choose, also for those that play already. nil if every program chooses for itself
---     plugs: empty if there is nothing to choose, such as one for headphones and for loudspeakers of the same device
---   Playing: program_name, nil if nobody knows. about: what it plays, nil if nobody says so. move_to(device, told): it goes on there; fails for a device that isn't an output of the same SoundDevices
---   Recording: program_name, about: as for Playing. from_name: the device, nil if nobody knows. is_of_output: whether it is only what the computer plays, and no microphone; nil if nobody knows
---     stop(told): ends it, but its program can begin again. nil if nobody here can
---   Levels: find_level(told), change_volume(volume, told); change_is_muted(whether, told): nil if it can only be made quiet by its volume
---   Level: volume: 0 is silent, and 1 as loud as it gets without being made louder than it is; more than that can sound distorted. It is as people hear it: 0.5 is half as loud, not
---     half the samples' values. is_muted: silent without forgetting the volume
---   Plug: is_plugged_in: nil if nobody knows. is_used: whether it's the chosen one
+-- The sound devices of a computer, their volumes, and which programs play and record.
 local results = require("results")
 
---: local Running = results.Operation
---: local Nothing = results.NoValue
---: Level = { volume = Number, is_muted = Boolean }
---: Plug = { name = String, is_plugged_in = Optional(Boolean), is_used = Boolean, choose = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
---: Levels = { find_level = results.ReadOnly(Function({ results.ResultCallback(Level) }, { Running })), change_volume = results.Idempotent(Function({ Number, results.ResultCallback(Nothing) }, { Running })), change_is_muted = Optional(results.Idempotent(Function({ Boolean, results.ResultCallback(Nothing) }, { Running }))) }
---: SoundDevice = { name = String, is_usual = Boolean, plugs = List(Plug), levels = Optional(Levels), make_usual = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))) }
---: Playing = { program_name = Optional(String), about = Optional(String), levels = Optional(Levels), move_to = Optional(results.Idempotent(Function({ SoundDevice, results.ResultCallback(Nothing) }, { Running }))) }
---: Recording = { program_name = Optional(String), about = Optional(String), from_name = Optional(String), is_of_output = Optional(Boolean), stop = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))) }
---: SomethingChanged = {}
---: SoundDevices = { list_outputs = results.ReadOnly(Function({ results.ResultCallback(List(SoundDevice)) }, { Running })), list_inputs = results.ReadOnly(Function({ results.ResultCallback(List(SoundDevice)) }, { Running })), list_playing = results.ReadOnly(Function({ results.ResultCallback(List(Playing)) }, { Running })), list_recording = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Recording))) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.EventListener(SomethingChanged) }, { Running }))) }
+-- volume: perceived loudness. 0 is silent, 1 is the loudest without amplification, more can distort. 0.5 sounds half as loud and isn't half the amplitude.
+--: VolumeState = { volume = Number, is_muted = Boolean }
+-- set_muted(is_muted, callback): nil if the device can only be silenced with its volume.
+--: VolumeControl = { read_volume = results.ReadOnly(Function({ results.ResultCallback(VolumeState) }, { results.Operation })), set_volume = results.Idempotent(Function({ Number, results.ResultCallback(results.NoValue) }, { results.Operation })), set_muted = Optional(results.Idempotent(Function({ Boolean, results.ResultCallback(results.NoValue) }, { results.Operation }))) }
+-- A connector of a device, such as headphones or loudspeakers.
+-- is_available: whether something is plugged in, nil if unknown. is_active: whether the device uses this port.
+--: DevicePort = { name = String, is_available = Optional(Boolean), is_active = Boolean, activate = results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })) }
+-- name: for display. is_default: whether programs use this device unless they choose another one.
+-- ports: empty if the device has nothing to choose from.
+-- volume_control: nil if software can't change the volume, as with JACK and with cards that only have a knob.
+-- make_default(callback): also moves programs that already play. nil if every program chooses its device itself.
+--: SoundDevice = { name = String, is_default = Boolean, ports = List(DevicePort), volume_control = Optional(VolumeControl), make_default = Optional(results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))) }
+-- program_name, stream_description: nil if unknown. stream_description: what the program says that it plays.
+-- move_to(device, callback): fails if the device isn't an output device from the same SoundDevices.
+--: ProgramPlaybackStream = { program_name = Optional(String), stream_description = Optional(String), volume_control = Optional(VolumeControl), move_to = Optional(results.Idempotent(Function({ SoundDevice, results.ResultCallback(results.NoValue) }, { results.Operation }))) }
+-- device_name: nil if unknown. is_monitor: whether it records what the computer plays and not a microphone, nil if unknown.
+-- stop(callback): the program can start to record again. nil if the recording can't be ended.
+--: ProgramCaptureStream = { program_name = Optional(String), stream_description = Optional(String), device_name = Optional(String), is_monitor = Optional(Boolean), stop = Optional(results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))) }
+--: DevicesChanged = {}
+-- list_capture_streams(): includes this app's streams. Its data losses say which recordings can't be detected, so nobody records only if both lists are empty.
+-- subscribe_to_changes(): reports changes in any of the lists. nil if the lists have to be read again to find out.
+--: SoundDevices = { list_output_devices = results.ReadOnly(Function({ results.ResultCallback(List(SoundDevice)) }, { results.Operation })), list_input_devices = results.ReadOnly(Function({ results.ResultCallback(List(SoundDevice)) }, { results.Operation })), list_playback_streams = results.ReadOnly(Function({ results.ResultCallback(List(ProgramPlaybackStream)) }, { results.Operation })), list_capture_streams = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(ProgramCaptureStream))) }, { results.Operation })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(DevicesChanged) }, { results.Operation }))) }
 
 local M = {}
 
--- A loss in the lists of sound servers.
-M.PAST_THE_SERVER = { lost_item_description = "programs that record from a sound card without the sound server", reason = "the server isn't told of them" } --: is(M.PAST_THE_SERVER, results.DataLoss)
+-- For list_capture_streams() of sound servers.
+M.STREAMS_WITHOUT_SERVER_LOSS = { lost_item_description = "programs that record from a sound card without the sound server", reason = "the server isn't told of them" } --: is(M.STREAMS_WITHOUT_SERVER_LOSS, results.DataLoss)
 
 return M

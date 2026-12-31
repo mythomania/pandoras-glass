@@ -1,525 +1,471 @@
--- The audio_io.sound_output of a sound server that speaks PulseAudio's protocol, as PipeWire does, too. A program is handed it
--- (linux.system's `sound`) and calls nothing regularly: while the program
--- waits for something else, the server is told what it asks for.
+-- The SoundOutput of a sound server that speaks PulseAudio's protocol, as PipeWire's does, too.
 --
---   output(opts) -> output; opts:
---     connect() -> a socket to the server (linux.sockets), or nil and why
---     key() -> what the server lets this user's programs in with, or nil (audio_io.pulse)
---     watch, wake: linux.sockets'
---     now_ms(), memory (bind.memory), log(message)
---     name, id: the program's, by which the user finds it in the server's list
---   output:play(sound, options) -> playing; options (optional): { volume, from }
---     sound: { rate, channels, count, read }: count samples for each channel,
---       rate of them a second, or without an end if count is nil. Channels:
---       1, 2, 6 (left, right, center, low, back left, back right) or 8 (and
---       left, right). read(from, count) -> bind.memory's Floats with these
---       samples, those of one moment beside each other, from -1 to 1; nil if
---       they aren't ready, and then it is asked again. Asked at any place,
---       since playing can begin anew somewhere. What it gives is copied.
---     volume: from 0 to 1, which multiplies the samples. from: where to begin
---   output:set_master(volume): from 0 to 1, which multiplies everything that it plays, also what plays already
---   output:keep_ready(is_wanted): whether it is connected all the time, and not only from the first sound on
---   output:find_wait_ms(): what the last short sound took until it was heard, by the server's answers; nil before. PipeWire's
---     counts what it took as heard, so it can be some 20 ms more there
---   ready(samples, rate, channels) -> a sound of all these Floats
---   output.problem: why nothing is heard at the moment, or nil
---   output:close(): ends all
---   playing:heard() -> the place in the sound that is heard now, in samples
---     (with fractions). It only goes back when the server got stuck or began
---     anew
---   playing:set_volume(volume): of what the server doesn't have yet, which is
---     at most 200 ms later; a sound of up to a second is with the server at once,
---     and stays as it was started
---   playing:stop()
---   playing.has_playback_ended; playing.problem: why it isn't heard though there's a
---     server, or nil
---
--- Without a server or a speaker, time goes on at once just the same, and nothing is heard. When
--- there's one again, it is heard from the place where it is by then.
---
--- Each sound is one of the server's streams. So the server mixes, converts the
--- rate, and ends one at once. Its volume stays the user's: PulseAudio
--- remembers what it is set to, for the next stream of the same program
--- (module-stream-restore.c), so ours is in the samples.
+-- Each sound is a playback stream, so the server mixes them and converts their sample rates. The volume is applied to the samples and not to the stream, because PulseAudio saves a stream's volume for the next stream of the same program
+-- (module-stream-restore.c), and that volume belongs to the user.
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local pulse = require("audio_io.pulse")
+local pulse_protocol = require("audio_io.pulse_protocol")
 local sockets = require("linux.sockets")
-local sound_outputs = require("audio_io.sound_output")
+local sound_output = require("audio_io.sound_output")
 
 local floor, min, max = math.floor, math.min, math.max
 
 --: local Floats = memories.Floats
---: local Sound = sound_outputs.Sound
---: local Wanted = sound_outputs.PlaybackOptions
---: Options = { connect = Function({}, { Optional(sockets.Socket), Optional(String) }), key = Function({}, { Optional(String) }), watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), memory = memories.Memory, log = Function({ String }, {}), name = String, id = String }
+--: local Sound = sound_output.Sound
+--: local PlaybackOptions = sound_output.PlaybackOptions
+-- connect(): returns a socket to the server, or nil and an error message.
+-- read_cookie(): returns what the server authenticates this user's programs with, or nil. See audio_io.pulse_protocol.
+-- schedule(callback, time_ms): as results.EventLoop's.
+-- app_name, app_id: shown to the user by the server's mixers.
+--: Options = { connect = Function({}, { Optional(sockets.Socket), Optional(String) }), read_cookie = Function({}, { Optional(String) }), watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), memory = memories.Memory, log = Function({ String }, {}), app_name = String, app_id = String }
 
--- What the server has of a long sound, and of a short one, which it has as a
--- whole so that no pause of this program can make a gap in it (ms).
-local AHEAD, SOON = 200, 50
--- The longest and largest short sound (seconds, bytes).
-local SHORT, SMALL = 1, 1048576
--- How long a sound waits for a server before it goes on without being heard,
--- how often a missing server is looked for, and after which time a server
--- that doesn't answer counts as gone (ms).
-local PATIENCE, AGAIN, GONE = 1000, 1000, 5000
--- How often there's something to do while a sound plays, and while one isn't
--- ready (ms).
-local STEP, STARVED = 100, 10
--- How long the silence is by which a server shows how long a sound would take (seconds).
-local TRY = 0.2
--- For how long a short sound is watched, to find out when it began (ms). The server is asked each STARVED ms, as some of its answers are wrong.
-local TIMED = 150
--- What the server says it has taken was partly not heard yet: PipeWire takes up
--- to 43 ms at once and counts them at once (pulse-server.c, do_process_done). So
--- the smallest of its answers are right, and this side's clock follows those
--- quickly and the others slowly (shares of the difference), unless they are
--- further apart than FAR; answers that took longer than SLOW say little (ms).
-local FAR, SLOW, BACK, FORTH = 100, 20, 0.5, 0.02
+-- How much the server buffers. It gets all of a short sound at once, so that delays of this program can't cause gaps.
+local LONG_SOUND_BUFFER_MS, SHORT_SOUND_BUFFER_MS = 200, 50
+-- The limits of a short sound.
+local MAX_SHORT_SOUND_SECONDS, MAX_SHORT_SOUND_BYTES = 1, 1048576
+-- MAX_START_DELAY_MS: how long a sound waits for the server before its time continues without it. SERVER_TIMEOUT_MS: when a server that doesn't reply counts as gone.
+local MAX_START_DELAY_MS, RETRY_MS, SERVER_TIMEOUT_MS = 1000, 1000, 5000
+-- FAST_UPDATE_INTERVAL_MS: while a sound's samples aren't ready or its latency is measured.
+local UPDATE_INTERVAL_MS, FAST_UPDATE_INTERVAL_MS = 100, 10
+-- The length of the silence that measures the latency.
+local LATENCY_TEST_SECONDS = 0.2
+-- How long the start of a short sound is observed to measure its latency. The server is asked every FAST_UPDATE_INTERVAL_MS, because some of its replies are wrong.
+local LATENCY_MEASUREMENT_MS = 150
+-- The server counts samples as played that haven't been heard yet: PipeWire takes up to 43 ms at once (pulse-server.c, do_process_done). So the lowest positions that it reports are right. The local clock is corrected by a large fraction of the
+-- difference to a lower position and by a small one to a higher position. If the difference exceeds MAX_CLOCK_DIFFERENCE_MS, it is set to the reported position. Replies that took longer than MAX_REPLY_TIME_MS are too inexact.
+local MAX_CLOCK_DIFFERENCE_MS, MAX_REPLY_TIME_MS, BACKWARD_CORRECTION, FORWARD_CORRECTION = 100, 20, 0.5, 0.02
 
--- src/pulse/channelmap.h, pa_channel_position
-local PLACES = { { 0 }, { 1, 2 }, [6] = { 1, 2, 3, 7, 5, 6 }, [8] = { 1, 2, 3, 7, 5, 6, 10, 11 } }
---: is(PLACES, Map(Number, List(Number)))
+-- By channel count. The numbers are pa_channel_position (src/pulse/channelmap.h).
+local CHANNEL_POSITIONS = { { 0 }, { 1, 2 }, [6] = { 1, 2, 3, 7, 5, 6 }, [8] = { 1, 2, 3, 7, 5, 6, 10, 11 } }
+--: is(CHANNEL_POSITIONS, Map(Number, List(Number)))
 
-local COMMANDS = pulse.COMMANDS
+local COMMANDS = pulse_protocol.COMMANDS
 
 local M = {}
 
-local function ready(samples, rate, channels)
+function M.sound_from_samples(samples, samples_per_second, channels)
 	--: is(samples, Floats)
-	--: is(rate, Number); is(channels, Number)
+	--: is(samples_per_second, Number); is(channels, Number)
 	--: returns(Sound)
-	return { rate = rate, channels = channels, count = floor(samples:size() / channels), read = function(from, count)
-		return samples:subarray(from * channels, count * channels)
+	return { samples_per_second = samples_per_second, channels = channels, sample_count = floor(samples:size() / channels), read_samples = function(first_sample, sample_count)
+		return samples:subarray(first_sample * channels, sample_count * channels)
 	end }
 end
 
-M.ready = ready
+local sound_from_samples = M.sound_from_samples
 
-local Playing = {}
-Playing.__index = Playing
+local Playback = {}
+Playback.__index = Playback
 
-local Output = {}
-Output.__index = Output
+local PulseSoundOutput = {}
+PulseSoundOutput.__index = PulseSoundOutput
 
--- What both servers call the speaker that they invent when there's none (module-always-sink.c, DEFAULT_SINK_NAME;
--- module-fallback-sink.c). PulseAudio's has two seconds of silence before each new sound, so its clock says little.
-local DUMMY = "auto_null"
+-- Both servers create a sink with this name when there is no output device (module-always-sink.c, DEFAULT_SINK_NAME; module-fallback-sink.c). PulseAudio's delays each sound by two seconds, so its positions aren't used.
+local NULL_SINK_NAME = "auto_null"
 
--- Time ----------------------------------------------------------------------
-
--- Where the sound is by this side's clock, which stands while `since` is nil.
-local function position(self)
-	--: is(self, Playing)
+-- The position by the local clock.
+local function calculate_position(self)
+	--: is(self, Playback)
 	--: returns(Number)
-	local at, since = self.at, self.since
-	if since then at = at + (self.output.opts.now_ms() - since) * self.sound.rate / 1000 end
-	return min(at, self.sound.count or at)
+	local current_position, clock_start_ms = self.clock_position, self.clock_start_ms
+	if clock_start_ms then current_position = current_position + (self.output.options.now_ms() - clock_start_ms) * self.sound.samples_per_second / 1000 end
+	return min(current_position, self.sound.sample_count or current_position)
 end
 
-local function ask_place(self)
-	--: is(self, Playing)
+local function request_position(self)
+	--: is(self, Playback)
 	--: returns()
-	local output, stream = self.output, self.stream
-	local conn = output.conn
-	if not conn or not stream or self.asked_at or self.is_on_dummy then return end
-	local rate, now_ms = self.sound.rate, output.opts.now_ms
-	local asked = now_ms()
-	self.asked_at = asked
-	conn:ask(COMMANDS.latency, pulse.number(stream) .. pulse.NO_TIME, function(answer)
-		--: is(answer, Optional(pulse.Reader))
-		if self.stream ~= stream or output.conn ~= conn then return end
-		self.asked_at = nil
-		if not answer or self.is_on_dummy then return end
-		local now = now_ms()
-		if self.since and now - asked > SLOW then return end
-		self.placed_at = now
-		local delay = answer:long("U")
-		answer:long("U")
-		local plays = answer:flag()
-		answer:time()
-		answer:time()
-		answer:long("r")
-		local taken = answer:long("r")
-		local at = self.base + taken / self.frame - delay * rate / 1e6
-		at = min(at + (plays and (now - asked) / 2 * rate / 1000 or 0), self.sent)
-		local timed_at = self.timed_at
-		if timed_at and plays and at > self.base and at < self.sent then
-			-- The smallest of the answers are right.
-			self.wait_ms = max(self.wait_ms, now - (at - self.base) * 1000 / rate - timed_at)
-			output.wait_ms = self.wait_ms
+	local output, channel = self.output, self.channel
+	local connection = output.connection
+	if not connection or not channel or self.position_request_ms or self.is_on_null_sink then return end
+	local rate, get_now_ms = self.sound.samples_per_second, output.options.now_ms
+	local requested_ms = get_now_ms()
+	self.position_request_ms = requested_ms
+	connection:send_command(COMMANDS.get_playback_latency, pulse_protocol.encode_number(channel) .. pulse_protocol.ENCODED_ZERO_TIME, function(reply)
+		--: is(reply, Optional(pulse_protocol.Reader))
+		if self.channel ~= channel or output.connection ~= connection then return end
+		self.position_request_ms = nil
+		if not reply or self.is_on_null_sink then return end
+		local reply_ms = get_now_ms()
+		if self.clock_start_ms and reply_ms - requested_ms > MAX_REPLY_TIME_MS then return end
+		self.position_measured_ms = reply_ms
+		local delay = reply:read_microseconds()
+		reply:read_microseconds()
+		local is_playing = reply:read_boolean()
+		reply:skip_time()
+		reply:skip_time()
+		reply:read_int64()
+		local played_bytes = reply:read_int64()
+		local server_position = self.stream_start_position + played_bytes / self.bytes_per_frame - delay * rate / 1e6
+		server_position = min(server_position + (is_playing and (reply_ms - requested_ms) / 2 * rate / 1000 or 0), self.sent_position)
+		local latency_start_ms = self.latency_start_ms
+		if latency_start_ms and is_playing and server_position > self.stream_start_position and server_position < self.sent_position then
+			-- The lowest positions are right, see MAX_CLOCK_DIFFERENCE_MS.
+			self.measured_latency_ms = max(self.measured_latency_ms, reply_ms - (server_position - self.stream_start_position) * 1000 / rate - latency_start_ms)
+			output.latency_ms = self.measured_latency_ms
 		end
-		local own = position(self)
-		if not plays then
-			self.at, self.since = at, nil
-		elseif not self.since or math.abs(at - own) > FAR * rate / 1000 then
-			self.at, self.since, self.highest = at, now, at
+		local local_position = calculate_position(self)
+		if not is_playing then
+			self.clock_position, self.clock_start_ms = server_position, nil
+		elseif not self.clock_start_ms or math.abs(server_position - local_position) > MAX_CLOCK_DIFFERENCE_MS * rate / 1000 then
+			self.clock_position, self.clock_start_ms, self.max_reported_position = server_position, reply_ms, server_position
 		else
-			self.at, self.since = own + (at - own) * (at < own and BACK or FORTH), now
+			self.clock_position, self.clock_start_ms = local_position + (server_position - local_position) * (server_position < local_position and BACKWARD_CORRECTION or FORWARD_CORRECTION), reply_ms
 		end
 	end)
 end
 
-function Playing:get_position_samples()
-	local placed = self.placed_at
-	if self.stream and (not placed or self.output.opts.now_ms() - placed > STEP) then ask_place(self) end
-	self.highest = max(self.highest, position(self))
-	return max(self.highest, self.base)
+function Playback:get_position_samples()
+	local measured_ms = self.position_measured_ms
+	if self.channel and (not measured_ms or self.output.options.now_ms() - measured_ms > UPDATE_INTERVAL_MS) then request_position(self) end
+	self.max_reported_position = max(self.max_reported_position, calculate_position(self))
+	return max(self.max_reported_position, self.stream_start_position)
 end
 
--- Has output's step run at that time or earlier.
-local function run_at(output, time)
-	--: is(output, Output)
+-- Runs the update at that time or earlier.
+local function schedule_update(output, time_ms)
+	--: is(output, PulseSoundOutput)
 	--: returns()
-	local due = output.due_at
-	if due and due <= time then return end
-	output.due_at = time
-	output.opts.schedule(output.step, time)
+	local scheduled_ms = output.next_update_ms
+	if scheduled_ms and scheduled_ms <= time_ms then return end
+	output.next_update_ms = time_ms
+	output.options.schedule(output.update, time_ms)
 end
 
--- Samples -------------------------------------------------------------------
-
-local function finish(self)
-	--: is(self, Playing)
+local function end_playback(self)
+	--: is(self, Playback)
 	--: returns()
-	if self.has_playback_ended then return end
-	local output, stream = self.output, self.stream
-	self.has_playback_ended = true
-	self.at, self.since = max(position(self), self.base), nil
-	output.playing[self] = nil
-	local conn = output.conn
-	if conn and stream then
-		output.streams[stream] = nil
-		conn:ask(COMMANDS.delete, pulse.number(stream), function() end)
+	if self.has_ended then return end
+	local output, channel = self.output, self.channel
+	self.has_ended = true
+	self.clock_position, self.clock_start_ms = max(calculate_position(self), self.stream_start_position), nil
+	output.playbacks[self] = nil
+	local connection = output.connection
+	if connection and channel then
+		output.playback_by_channel[channel] = nil
+		connection:send_command(COMMANDS.delete_playback_stream, pulse_protocol.encode_number(channel), function() end)
 	end
-	self.stream = nil
+	self.channel = nil
 end
 
--- What goes to the server: louder than possible is as loud as possible, and
--- what isn't a number is silence.
-local function prepared(self, from, count)
-	--: is(self, Playing)
-	--: is(from, Number); is(count, Number)
+-- Clips the samples to -1 and 1 and replaces NaN with silence. Returns nil if the samples aren't ready.
+local function read_scaled_samples(self, first_sample, sample_count)
+	--: is(self, Playback)
+	--: is(first_sample, Number); is(sample_count, Number)
 	--: returns(Optional(memories.View))
-	local samples = self.sound.read(from, count)
+	local samples = self.sound.read_samples(first_sample, sample_count)
 	if not samples then return nil end
-	local size, volume = count * self.sound.channels, self.volume * self.output.master
-	local out = self.output.opts.memory.Floats(size)
-	for i = 0, size - 1 do
-		local v = samples:get(i)
-		if v > 1 then v = 1 elseif v < -1 then v = -1 elseif v ~= v then v = 0 end
-		out:set(i, v * volume)
+	local value_count, volume = sample_count * self.sound.channels, self.volume * self.output.master_volume
+	local scaled_samples = self.output.options.memory.Floats(value_count)
+	for index = 0, value_count - 1 do
+		local value = samples:get(index)
+		if value > 1 then value = 1 elseif value < -1 then value = -1 elseif value ~= value then value = 0 end
+		scaled_samples:set(index, value * volume)
 	end
-	return out:bytes():view(0, size * 4)
+	return scaled_samples:bytes():view(0, value_count * 4)
 end
 
--- Sends what the server has asked for.
-local function feed(self)
-	--: is(self, Playing)
+-- Sends as much as the server has requested.
+local function send_samples(self)
+	--: is(self, Playback)
 	--: returns()
-	local output, stream = self.output, self.stream
-	local conn, count = output.conn, self.sound.count
-	self.is_starved = false
-	if not conn or not stream or self.is_ending or self.is_on_dummy then return end
-	while not (count and self.sent >= count) do
-		local n = min(self.wanted, floor(pulse.BLOCK / self.frame), count and count - self.sent or self.wanted)
-		if n <= 0 then return end
-		local worked, samples = pcall(function() return prepared(self, self.sent, n) end)
-		if not worked then
-			self.problem = samples
-			output.opts.log("a sound can't be read: " .. samples)
-			return finish(self)
+	local output, channel = self.output, self.channel
+	local connection, sample_count = output.connection, self.sound.sample_count
+	self.needs_samples = false
+	if not connection or not channel or self.is_draining or self.is_on_null_sink then return end
+	while not (sample_count and self.sent_position >= sample_count) do
+		local block_samples = min(self.requested_samples, floor(pulse_protocol.MAX_SAMPLE_BLOCK_BYTES / self.bytes_per_frame), sample_count and sample_count - self.sent_position or self.requested_samples)
+		if block_samples <= 0 then return end
+		local succeeded, samples = pcall(function() return read_scaled_samples(self, self.sent_position, block_samples) end)
+		if not succeeded then
+			self.error_message = samples
+			output.options.log("a sound can't be read: " .. samples)
+			return end_playback(self)
 		end
 		if not samples then
-			self.is_starved = true
-			run_at(output, output.opts.now_ms() + STARVED)
+			self.needs_samples = true
+			schedule_update(output, output.options.now_ms() + FAST_UPDATE_INTERVAL_MS)
 			return
 		end
-		conn:send(stream, samples)
-		if self.stream ~= stream then return end
-		self.sent, self.wanted = self.sent + n, self.wanted - n
+		connection:send_samples(channel, samples)
+		if self.channel ~= channel then return end
+		self.sent_position, self.requested_samples = self.sent_position + block_samples, self.requested_samples - block_samples
 	end
-	self.is_ending = true
-	-- Answered when all of it was heard.
-	conn:ask(COMMANDS.drain, pulse.number(stream), function()
-		if self.stream ~= stream or output.conn ~= conn then return end
-		self.at, self.since = self.sent, nil
-		finish(self)
+	self.is_draining = true
+	-- The reply comes when everything was heard.
+	connection:send_command(COMMANDS.drain_playback_stream, pulse_protocol.encode_number(channel), function()
+		if self.channel ~= channel or output.connection ~= connection then return end
+		self.clock_position, self.clock_start_ms = self.sent_position, nil
+		end_playback(self)
 	end)
 end
 
--- Streams -------------------------------------------------------------------
-
--- On the dummy, time goes on as without a server.
-local function on_speaker(self, name)
-	--: is(self, Playing)
-	--: is(name, Optional(String))
+-- On the null sink, time continues as without a server.
+local function on_sink_changed(self, sink_name)
+	--: is(self, Playback)
+	--: is(sink_name, Optional(String))
 	--: returns()
-	self.is_on_dummy = name == DUMMY
-	if not self.is_on_dummy then return end
-	self.since = self.since or self.output.opts.now_ms()
-	self.problem = "there's no audio output device"
+	self.is_on_null_sink = sink_name == NULL_SINK_NAME
+	if not self.is_on_null_sink then return end
+	self.clock_start_ms = self.clock_start_ms or self.output.options.now_ms()
+	self.error_message = "there's no audio output device"
 end
 
--- Has the server show how long a sound would take, by one that nobody hears.
-local function try(output)
-	--: is(output, Output)
+-- Plays silence to measure the latency.
+local function start_latency_test(output)
+	--: is(output, PulseSoundOutput)
 	--: returns()
-	local silence = output.opts.memory.Floats(floor(48000 * TRY))
-	output:play(ready(silence, 48000, 1))
+	local silence = output.options.memory.Floats(floor(48000 * LATENCY_TEST_SECONDS))
+	output:play(sound_from_samples(silence, 48000, 1))
 end
 
-local function start(self)
-	--: is(self, Playing)
+local function create_stream(self)
+	--: is(self, Playback)
 	--: returns()
-	local output, sound, frame = self.output, self.sound, self.frame
-	local conn = output.conn
-	if not conn or not conn.is_in or self.refused or self.started_on == conn then return end
-	self.started_on = conn
-	output.last_group = output.last_group + 1
-	local none = pulse.flag(false)
-	conn:ask(COMMANDS.create, table.concat({
-		pulse.format(sound.rate, sound.channels), pulse.encode_channel_map(PLACES[sound.channels] or {}),
-		pulse.number(pulse.ANY), pulse.text(nil), -- which speaker: the user's choice
-		pulse.number(pulse.ANY), none, -- the most that the server keeps; not paused
-		pulse.number(floor((self.is_short and SOON or AHEAD) * sound.rate / 1000) * frame),
-		-- What it has to have to begin: of a long sound all of that but one request.
-		pulse.number(self.is_short and frame or pulse.ANY), pulse.number(pulse.ANY),
-		pulse.number(output.last_group), pulse.volume(sound.channels), -- those with the same number would begin together
-		none:rep(7), none, pulse.flag(true), -- the delay is all of it, up to the speaker
-		pulse.properties({ { key = "media.name", text = output.opts.name } }),
-		none:rep(7), "B\0",
-	}), function(answer, why)
-		--: is(answer, Optional(pulse.Reader))
-		if output.conn ~= conn then return end
-		if not answer then
-			self.refused, self.since = true, self.since or output.opts.now_ms()
-			self.problem = "the sound server refuses it: " .. (why or "")
+	local output, sound, bytes_per_frame = self.output, self.sound, self.bytes_per_frame
+	local connection = output.connection
+	if not connection or not connection.is_authenticated or self.is_refused or self.requested_connection == connection then return end
+	self.requested_connection = connection
+	output.last_sync_id = output.last_sync_id + 1
+	local encoded_false = pulse_protocol.encode_boolean(false)
+	connection:send_command(COMMANDS.create_playback_stream, table.concat({
+		pulse_protocol.encode_sample_spec(sound.samples_per_second, sound.channels), pulse_protocol.encode_channel_map(CHANNEL_POSITIONS[sound.channels] or {}),
+		pulse_protocol.encode_number(pulse_protocol.INVALID_INDEX), pulse_protocol.encode_text(nil), -- sink index and name: the default sink
+		pulse_protocol.encode_number(pulse_protocol.INVALID_INDEX), encoded_false, -- maxlength: the server's maximum; corked
+		-- tlength
+		pulse_protocol.encode_number(floor((self.is_short and SHORT_SOUND_BUFFER_MS or LONG_SOUND_BUFFER_MS) * sound.samples_per_second / 1000) * bytes_per_frame),
+		-- prebuf: how much starts the playback. By default, tlength without one request. Then minreq.
+		pulse_protocol.encode_number(self.is_short and bytes_per_frame or pulse_protocol.INVALID_INDEX), pulse_protocol.encode_number(pulse_protocol.INVALID_INDEX),
+		pulse_protocol.encode_number(output.last_sync_id), pulse_protocol.encode_full_volume(sound.channels), -- syncid: streams with the same one would start together
+		encoded_false:rep(7), encoded_false, pulse_protocol.encode_boolean(true), -- the last one is adjust_latency: tlength includes the sink's latency
+		pulse_protocol.encode_property_list({ { key = "media.name", text = output.options.app_name } }),
+		encoded_false:rep(7), "B\0",
+	}), function(reply, error_message)
+		--: is(reply, Optional(pulse_protocol.Reader))
+		if output.connection ~= connection then return end
+		if not reply then
+			self.is_refused, self.clock_start_ms = true, self.clock_start_ms or output.options.now_ms()
+			self.error_message = "the sound server refuses it: " .. (error_message or "")
 			return
 		end
-		self.problem, output.is_stuck = nil, false
-		local stream = answer:number()
-		answer:number()
-		if self.has_playback_ended then return conn:ask(COMMANDS.delete, pulse.number(stream), function() end) end
-		local at = max(self.base, floor(position(self)))
-		self.stream, self.base, self.sent, self.asked_at, self.placed_at = stream, at, at, nil, nil
-		local wanted = answer:number()
-		self.wanted = self.is_short and pulse.ANY or min(floor(wanted / frame), sound.rate)
-		self.is_ending = false
-		output.streams[stream] = self
-		for _ = 1, 4 do answer:number() end -- what of all that was asked for it does
-		answer:format()
-		answer:places()
-		answer:number()
-		on_speaker(self, answer:text())
-		feed(self)
+		self.error_message, output.is_failing_to_start = nil, false
+		local channel = reply:read_number()
+		reply:read_number()
+		if self.has_ended then return connection:send_command(COMMANDS.delete_playback_stream, pulse_protocol.encode_number(channel), function() end) end
+		local start_position = max(self.stream_start_position, floor(calculate_position(self)))
+		self.channel, self.stream_start_position, self.sent_position, self.position_request_ms, self.position_measured_ms = channel, start_position, start_position, nil, nil
+		local requested_bytes = reply:read_number()
+		self.requested_samples = self.is_short and pulse_protocol.INVALID_INDEX or min(floor(requested_bytes / bytes_per_frame), sound.samples_per_second)
+		self.is_draining = false
+		output.playback_by_channel[channel] = self
+		for _ = 1, 4 do reply:read_number() end -- the buffer attributes that it chose
+		reply:skip_sample_spec()
+		reply:skip_channel_map()
+		reply:read_number()
+		on_sink_changed(self, reply:read_text())
+		send_samples(self)
 	end)
 end
 
-local function moved(self, speaker)
-	--: is(self, Playing)
-	--: is(speaker, Optional(String))
+local function on_stream_moved(self, sink_name)
+	--: is(self, Playback)
+	--: is(sink_name, Optional(String))
 	--: returns()
-	local output, stream, was_on_dummy = self.output, self.stream, self.is_on_dummy
-	on_speaker(self, speaker)
-	local conn = output.conn
-	if not was_on_dummy or self.is_on_dummy or not conn or not stream then return end
-	-- The dummy got nothing, so the speaker gets a new stream, from where the sound is by now.
-	output.streams[stream] = nil
-	conn:ask(COMMANDS.delete, pulse.number(stream), function() end)
-	self.stream, self.started_on, self.waits_until = nil, nil, output.opts.now_ms() + PATIENCE
-	start(self)
+	local output, channel, was_on_null_sink = self.output, self.channel, self.is_on_null_sink
+	on_sink_changed(self, sink_name)
+	local connection = output.connection
+	if not was_on_null_sink or self.is_on_null_sink or not connection or not channel then return end
+	-- Nothing was sent to the null sink, so the device gets a new stream, which starts at the current position.
+	output.playback_by_channel[channel] = nil
+	connection:send_command(COMMANDS.delete_playback_stream, pulse_protocol.encode_number(channel), function() end)
+	self.channel, self.requested_connection, self.start_deadline_ms = nil, nil, output.options.now_ms() + MAX_START_DELAY_MS
+	create_stream(self)
 end
 
-local function told(output, command, reader)
-	--: is(output, Output)
-	--: is(reader, pulse.Reader)
+local function on_server_message(output, command, arguments)
+	--: is(output, PulseSoundOutput)
+	--: is(arguments, pulse_protocol.Reader)
 	--: returns()
-	if command ~= COMMANDS.request and command ~= COMMANDS.started and command ~= COMMANDS.moved and command ~= COMMANDS.killed then return end
-	local stream = reader:number()
-	local playing = output.streams[stream]
-	if not playing then return end
+	if command ~= COMMANDS.request and command ~= COMMANDS.started and command ~= COMMANDS.playback_stream_moved and command ~= COMMANDS.playback_stream_killed then return end
+	local channel = arguments:read_number()
+	local playback = output.playback_by_channel[channel]
+	if not playback then return end
 	if command == COMMANDS.request then
-		-- Never more than a second, whatever it says.
-		playing.wanted = min(playing.wanted + floor(reader:number() / playing.frame), max(playing.wanted, playing.sound.rate))
-		feed(playing)
+		-- At most a second, regardless of what the server requests.
+		playback.requested_samples = min(playback.requested_samples + floor(arguments:read_number() / playback.bytes_per_frame), max(playback.requested_samples, playback.sound.samples_per_second))
+		send_samples(playback)
 	elseif command == COMMANDS.started then
-		ask_place(playing)
-	elseif command == COMMANDS.moved then
-		reader:number()
-		moved(playing, reader:text())
+		request_position(playback)
+	elseif command == COMMANDS.playback_stream_moved then
+		arguments:read_number()
+		on_stream_moved(playback, arguments:read_text())
 	else
-		output.streams[stream] = nil
-		playing.stream, playing.refused, playing.problem = nil, true, "the sound server ended it"
+		output.playback_by_channel[channel] = nil
+		playback.channel, playback.is_refused, playback.error_message = nil, true, "the sound server ended it"
 	end
 end
 
-local function trouble(output, why)
-	--: is(output, Output)
-	--: is(why, String)
+local function set_error_message(output, error_message)
+	--: is(output, PulseSoundOutput)
+	--: is(error_message, String)
 	--: returns()
-	if output.problem ~= why then output.opts.log("no sound: " .. why) end
-	output.problem = why
+	if output.error_message ~= error_message then output.options.log("no sound: " .. error_message) end
+	output.error_message = error_message
 end
 
-local function lost(output, why)
-	--: is(output, Output)
-	--: is(why, String)
+local function on_connection_lost(output, reason)
+	--: is(output, PulseSoundOutput)
+	--: is(reason, String)
 	--: returns()
-	output.conn, output.streams, output.asked_at, output.is_stuck = nil, {}, nil, false
-	trouble(output, why)
-	local now = output.opts.now_ms()
-	output.wait_ms = nil
-	if output.is_kept_ready then run_at(output, now + AGAIN) end
-	for playing in pairs(output.playing) do
-		playing.stream, playing.is_starved, playing.waits_until = nil, false, now + PATIENCE
+	output.connection, output.playback_by_channel, output.ping_ms, output.is_failing_to_start = nil, {}, nil, false
+	set_error_message(output, reason)
+	local now_ms = output.options.now_ms()
+	output.latency_ms = nil
+	if output.is_kept_ready then schedule_update(output, now_ms + RETRY_MS) end
+	for playback in pairs(output.playbacks) do
+		playback.channel, playback.needs_samples, playback.start_deadline_ms = nil, false, now_ms + MAX_START_DELAY_MS
 	end
 end
 
-local function connect(output)
-	--: is(output, Output)
+local function open_connection(output)
+	--: is(output, PulseSoundOutput)
 	--: returns()
-	local opts = output.opts
-	output.tried_at = opts.now_ms()
-	local socket, why = opts.connect()
-	if not socket then return trouble(output, why or "there's no sound server") end
-	local conn = pulse.connection({
-		socket = socket, watch = opts.watch, memory = opts.memory, key = opts.key(), name = opts.name, id = opts.id,
-		on_server_message = function(command, reader) told(output, command, reader) end,
+	local options = output.options
+	output.last_connect_ms = options.now_ms()
+	local socket, error_message = options.connect()
+	if not socket then return set_error_message(output, error_message or "there's no sound server") end
+	local new_connection = pulse_protocol.connect({
+		socket = socket, watch = options.watch, memory = options.memory, cookie = options.read_cookie(), app_name = options.app_name, app_id = options.app_id,
+		on_server_message = function(command, reader) on_server_message(output, command, reader) end,
 		on_authenticated = function()
-			output.problem = nil
-			if output.is_kept_ready and not next(output.playing) then return try(output) end
-			for playing in pairs(output.playing) do start(playing) end
+			output.error_message = nil
+			if output.is_kept_ready and not next(output.playbacks) then return start_latency_test(output) end
+			for playback in pairs(output.playbacks) do create_stream(playback) end
 		end,
-		on_disconnected = function(reason) lost(output, reason) end,
+		on_disconnected = function(reason) on_connection_lost(output, reason) end,
 	})
-	if not conn.dead then output.conn = conn end
+	if not new_connection.end_reason then output.connection = new_connection end
 end
 
--- What has to be done by time and not because the server says something.
-local function step(output)
-	--: is(output, Output)
+-- Does what depends on time and not on the server's messages.
+local function update(output)
+	--: is(output, PulseSoundOutput)
 	--: returns()
-	local now, conn = output.opts.now_ms(), output.conn
-	output.due_at = nil
-	if not next(output.playing) and (conn and conn.is_in or not conn and not output.is_kept_ready) then return end
-	if not conn then
-		if now - output.tried_at >= AGAIN then connect(output) end
-	elseif now - (output.asked_at or conn.is_in and now or output.tried_at) > GONE then
-		conn:close()
-		lost(output, "the sound server doesn't answer")
-	elseif conn.is_in and not output.asked_at and now - output.answered_at >= AGAIN then
-		-- Whatever it is, as long as it answers.
-		output.asked_at = now
-		conn:ask(COMMANDS.info, "", function() output.asked_at, output.answered_at = nil, output.opts.now_ms() end)
+	local now_ms, connection = output.options.now_ms(), output.connection
+	output.next_update_ms = nil
+	if not next(output.playbacks) and (connection and connection.is_authenticated or not connection and not output.is_kept_ready) then return end
+	if not connection then
+		if now_ms - output.last_connect_ms >= RETRY_MS then open_connection(output) end
+	elseif now_ms - (output.ping_ms or connection.is_authenticated and now_ms or output.last_connect_ms) > SERVER_TIMEOUT_MS then
+		connection:close()
+		on_connection_lost(output, "the sound server doesn't answer")
+	elseif connection.is_authenticated and not output.ping_ms and now_ms - output.last_reply_ms >= RETRY_MS then
+		-- Only the arrival of a reply matters.
+		output.ping_ms = now_ms
+		connection:send_command(COMMANDS.get_server_info, "", function() output.ping_ms, output.last_reply_ms = nil, output.options.now_ms() end)
 	end
-	local all, starved, timing = {}, false, false
-	--: is(all, List(Playing))
-	for playing in pairs(output.playing) do all[#all + 1] = playing end
-	for _, playing in ipairs(all) do
-		if playing.stream and not playing.is_on_dummy then
-			local placed, timed_at = playing.placed_at, playing.timed_at
-			local is_timed = timed_at ~= nil and now - timed_at < TIMED
-			timing = timing or is_timed
-			if is_timed or not (playing.since and placed and now - placed < AGAIN) then ask_place(playing) end
-			if playing.is_starved then feed(playing) end
-			starved = starved or playing.is_starved
+	local current_playbacks, needs_samples, is_measuring_latency = {}, false, false
+	--: is(current_playbacks, List(Playback))
+	for playback in pairs(output.playbacks) do current_playbacks[#current_playbacks + 1] = playback end
+	for _, playback in ipairs(current_playbacks) do
+		if playback.channel and not playback.is_on_null_sink then
+			local measured_ms, latency_start_ms = playback.position_measured_ms, playback.latency_start_ms
+			local is_measuring = latency_start_ms ~= nil and now_ms - latency_start_ms < LATENCY_MEASUREMENT_MS
+			is_measuring_latency = is_measuring_latency or is_measuring
+			if is_measuring or not (playback.clock_start_ms and measured_ms and now_ms - measured_ms < RETRY_MS) then request_position(playback) end
+			if playback.needs_samples then send_samples(playback) end
+			needs_samples = needs_samples or playback.needs_samples
 		else
-			if not playing.since and (playing.refused or now >= playing.waits_until) then playing.since = now end
-			-- PipeWire doesn't as long as nothing decides which speaker it goes to, which is WirePlumber's part.
-			if conn and not playing.stream and playing.started_on == conn and not playing.refused and now >= playing.waits_until then
-				playing.problem, output.is_stuck = "the sound server hasn't started playback", true
+			if not playback.clock_start_ms and (playback.is_refused or now_ms >= playback.start_deadline_ms) then playback.clock_start_ms = now_ms end
+			-- PipeWire waits if no session manager, such as WirePlumber, connects the stream to a sink.
+			if connection and not playback.channel and playback.requested_connection == connection and not playback.is_refused and now_ms >= playback.start_deadline_ms then
+				playback.error_message, output.is_failing_to_start = "the sound server hasn't started playback", true
 			end
-			local count = playing.sound.count
-			if count and position(playing) >= count then finish(playing) end
+			local sample_count = playback.sound.sample_count
+			if sample_count and calculate_position(playback) >= sample_count then end_playback(playback) end
 		end
 	end
-	run_at(output, now + ((starved or timing) and STARVED or STEP))
+	schedule_update(output, now_ms + ((needs_samples or is_measuring_latency) and FAST_UPDATE_INTERVAL_MS or UPDATE_INTERVAL_MS))
 end
 
--- For the program -----------------------------------------------------------
-
-local function checked_volume(volume)
+local function check_volume(volume)
 	--: is(volume, Number)
 	--: returns(Number)
 	if not (volume >= 0 and volume <= 1) then error("a volume is from 0 to 1, not " .. volume) end
 	return volume
 end
 
-function Playing:set_volume(volume) self.volume = checked_volume(volume) end
+function Playback:set_volume(volume) self.volume = check_volume(volume) end
 
-function Playing:stop() finish(self) end
+function Playback:stop() end_playback(self) end
 
-function Output:play(sound, options)
+function PulseSoundOutput:play(sound, options)
 	--: is(sound, Sound)
-	--: is(options, Optional(Wanted))
-	--: returns(Playing)
-	local rate, channels, count = sound.rate, sound.channels, sound.count
-	if not PLACES[channels] then error("a sound has 1, 2, 6 or 8 channels, not " .. channels) end
-	if not (rate >= 1 and rate <= 384000 and rate % 1 == 0) then error("a sound can't have " .. rate .. " samples a second") end
-	local from = options and options.start_sample or 0
-	if from < 0 or from % 1 ~= 0 then error("a sound can't begin at sample " .. from) end
-	local now, frame = self.opts.now_ms(), 4 * channels
-	local playing = setmetatable({
-		output = self, sound = sound, frame = frame, volume = checked_volume(options and options.volume or 1),
-		is_short = count ~= nil and count <= SHORT * rate and count * frame <= SMALL,
-		-- Where it is: at `at` when the clock was `since`, and what heard() said last.
-		at = from, since = nil, highest = from, waits_until = now + PATIENCE,
-		-- The server's: its stream began with sample base, has all up to sent and
-		-- wants so many more. asked_at: when it was asked for the place, as long as
-		-- there's no answer; placed_at: when it said it last.
-		stream = nil, started_on = nil, base = from, sent = from, wanted = 0, asked_at = nil, placed_at = nil,
-		-- is_on_dummy: the server has no speaker, and nothing is sent.
-		-- timed_at: when it was asked for, if it is to show how long a short one takes; wait_ms: how long it took by the answers until now
-		timed_at = nil, wait_ms = 0,
-		is_on_dummy = false, is_starved = false, is_ending = false, refused = false, has_playback_ended = false, problem = nil,
-	}, Playing)
-	self.playing[playing] = true
-	if not self.conn and now - self.tried_at >= AGAIN then connect(self) end
-	local conn = self.conn
-	if playing.is_short and conn and conn.is_in then playing.timed_at = now end
-	-- Nobody to wait for: there's no server, or one that hasn't answered, or begun with the last sound, for as long as any would wait.
-	if not conn or self.is_stuck or not conn.is_in and now - self.tried_at >= PATIENCE then playing.since = now end
-	start(playing)
-	run_at(self, now + (playing.timed_at and STARVED or STEP))
-	return playing
+	--: is(options, Optional(PlaybackOptions))
+	--: returns(Playback)
+	local samples_per_second, channels, sample_count = sound.samples_per_second, sound.channels, sound.sample_count
+	if not CHANNEL_POSITIONS[channels] then error("a sound has 1, 2, 6 or 8 channels, not " .. channels) end
+	if not (samples_per_second >= 1 and samples_per_second <= 384000 and samples_per_second % 1 == 0) then error("a sound can't have " .. samples_per_second .. " samples a second") end
+	local start_position = options and options.start_sample or 0
+	if start_position < 0 or start_position % 1 ~= 0 then error("a sound can't begin at sample " .. start_position) end
+	local now_ms, bytes_per_frame = self.options.now_ms(), 4 * channels
+	local playback = setmetatable({
+		output = self, sound = sound, bytes_per_frame = bytes_per_frame, volume = check_volume(options and options.volume or 1),
+		is_short = sample_count ~= nil and sample_count <= MAX_SHORT_SOUND_SECONDS * samples_per_second and sample_count * bytes_per_frame <= MAX_SHORT_SOUND_BYTES,
+		-- The local clock was at clock_position at clock_start_ms, and is stopped while that is nil. max_reported_position: the last result of get_position_samples().
+		clock_position = start_position, clock_start_ms = nil, max_reported_position = start_position, start_deadline_ms = now_ms + MAX_START_DELAY_MS,
+		-- The server's stream started with the sample stream_start_position and got all samples before sent_position. position_request_ms: set while a request for the position has no reply. position_measured_ms: when the last reply came.
+		channel = nil, requested_connection = nil, stream_start_position = start_position, sent_position = start_position, requested_samples = 0, position_request_ms = nil, position_measured_ms = nil,
+		-- latency_start_ms: when play() was called, only set for sounds that measure the latency.
+		latency_start_ms = nil, measured_latency_ms = 0,
+		is_on_null_sink = false, needs_samples = false, is_draining = false, is_refused = false, has_ended = false, error_message = nil,
+	}, Playback)
+	self.playbacks[playback] = true
+	if not self.connection and now_ms - self.last_connect_ms >= RETRY_MS then open_connection(self) end
+	local connection = self.connection
+	if playback.is_short and connection and connection.is_authenticated then playback.latency_start_ms = now_ms end
+	-- Doesn't wait for a server that is missing, hasn't replied for MAX_START_DELAY_MS, or hasn't started the previous sound in that time.
+	if not connection or self.is_failing_to_start or not connection.is_authenticated and now_ms - self.last_connect_ms >= MAX_START_DELAY_MS then playback.clock_start_ms = now_ms end
+	create_stream(playback)
+	schedule_update(self, now_ms + (playback.latency_start_ms and FAST_UPDATE_INTERVAL_MS or UPDATE_INTERVAL_MS))
+	return playback
 end
 
-function Output:set_master(volume) self.master = checked_volume(volume) end
+function PulseSoundOutput:set_master_volume(volume) self.master_volume = check_volume(volume) end
 
-function Output:keep_ready(is_wanted)
-	--: is(is_wanted, Boolean)
+function PulseSoundOutput:set_kept_ready(is_kept_ready)
+	--: is(is_kept_ready, Boolean)
 	--: returns()
-	self.is_kept_ready = is_wanted
-	run_at(self, self.opts.now_ms())
+	self.is_kept_ready = is_kept_ready
+	schedule_update(self, self.options.now_ms())
 end
 
-function Output:find_wait_ms() return self.wait_ms end
+function PulseSoundOutput:estimate_latency_ms() return self.latency_ms end
 
-function Output:close()
-	for playing in pairs(self.playing) do playing.has_playback_ended = true end
-	self.playing, self.streams = {}, {}
-	self.opts.schedule(self.step, nil)
-	self.due_at = nil
-	if self.conn then self.conn:close() end
-	self.conn = nil
+function PulseSoundOutput:close()
+	for playback in pairs(self.playbacks) do playback.has_ended = true end
+	self.playbacks, self.playback_by_channel = {}, {}
+	self.options.schedule(self.update, nil)
+	self.next_update_ms = nil
+	if self.connection then self.connection:close() end
+	self.connection = nil
 end
 
---: extends(Playing, sound_outputs.Playing)
---: extends(Output, sound_outputs.SoundOutput)
+--: extends(Playback, sound_output.Playback)
+--: extends(PulseSoundOutput, sound_output.SoundOutput)
 
-function M.output(opts)
-	--: is(opts, Options)
-	--: returns(Output)
-	local playing, streams = {}, {}
-	--: is(playing, Map(Playing, Boolean))
-	--: is(streams, Map(Number, Playing))
-	-- tried_at: when it was connected last. asked_at: when the server was asked for a sign of life, as long as there's none;
-	-- answered_at: when it gave one last. is_stuck: it answers, but hasn't begun with a sound for longer than any waits. due_at: when step runs next, if it does. step: this very function names it for wake.
-	local self = setmetatable({ opts = opts, playing = playing, streams = streams, conn = nil, problem = nil, master = 1, tried_at = -AGAIN, answered_at = 0,
-		asked_at = nil, is_stuck = false, is_kept_ready = false, wait_ms = nil, due_at = nil, last_group = 0,
-		step = function() end }, Output)
-	function self.step() step(self) end
+function M.create_sound_output(options)
+	--: is(options, Options)
+	--: returns(sound_output.SoundOutput)
+	local playbacks, playback_by_channel = {}, {}
+	--: is(playbacks, Map(Playback, Boolean))
+	--: is(playback_by_channel, Map(Number, Playback))
+	-- ping_ms: set while a ping has no reply. is_failing_to_start: the server replies, but a sound didn't start within MAX_START_DELAY_MS.
+	-- update: one function per output, because options.schedule identifies a timer by its function.
+	local self = setmetatable({ options = options, playbacks = playbacks, playback_by_channel = playback_by_channel, connection = nil, error_message = nil, master_volume = 1, last_connect_ms = -RETRY_MS, last_reply_ms = 0,
+		ping_ms = nil, is_failing_to_start = false, is_kept_ready = false, latency_ms = nil, next_update_ms = nil, last_sync_id = 0,
+		update = function() end }, PulseSoundOutput)
+	function self.update() update(self) end
 	return self
 end
 

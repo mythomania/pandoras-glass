@@ -4,7 +4,7 @@
 --     check(file): this one, even if it could be read before. check_all(layers): those of these layers of the settings that couldn't be read or weren't looked at yet
 local declared_settings = require("pdog.settings_schema")
 local pictures = require("image.image_reader")
-local sources = require("video.video_source")
+local sources = require("video.media_source")
 
 local M = {}
 

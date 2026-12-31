@@ -3,7 +3,7 @@ local files = require("files.file")
 local image_reader = require("image.image_reader")
 local format_detection = require("media.format_detection")
 local results = require("results")
-local video_source = require("video.video_source")
+local video_source = require("video.media_source")
 local mipmap_tiles = require("image.mipmap_tiles")
 local image_tiles = require("image.tiles")
 local encoded_image_cache = require("image.encoded_image_cache")
@@ -89,9 +89,9 @@ function M.create_tile_reader(options)
 			end
 			for _, waiting_callback in ipairs(waiting_callbacks) do waiting_callback(result) end
 		end
-		file.read_part({ from_byte = 0, count_bytes = format_detection.MOST_BYTES }, function(first_bytes)
+		file.read_part({ from_byte = 0, count_bytes = format_detection.MAX_BYTES }, function(first_bytes)
 			if first_bytes.discriminator ~= "done" then return report_result(first_bytes) end
-			if not format_detection.picture(first_bytes.value) and (format_detection.film(first_bytes.value) or (size_bytes or 0) > MAX_UNRECOGNIZED_BYTES) then return report_result(results.failed("This isn't an image.")) end
+			if not format_detection.detect_image_format(first_bytes.value) and (format_detection.detect_video_format(first_bytes.value) or (size_bytes or 0) > MAX_UNRECOGNIZED_BYTES) then return report_result(results.failed("This isn't an image.")) end
 			file.read(function(file_content)
 				if file_content.discriminator ~= "done" then return report_result(file_content) end
 				new_image.file_bytes = file_content.value

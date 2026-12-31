@@ -1,5 +1,5 @@
--- The waveform of whole audio files on a disk (video.video's Peaks), for a timeline and a tile: measured once in a decoding process of its own, one file at a
--- time, and kept in the cache folder by the file's path, size and modification time. A long file, which is whole after its first round (video.peaks), gives way
+-- The waveform of whole audio files on a disk (video.video_reader's Peaks), for a timeline and a tile: measured once in a decoding process of its own, one file at a
+-- time, and kept in the cache folder by the file's path, size and modification time. A long file, which is whole after its first round (video.peak_finder), gives way
 -- to files of which nothing is known yet: its measuring is ended and begun anew when no such file waits, and what is shown of it meanwhile stays.
 --
 --   sound_peaks.new({ open, files, memory, place_of, cache, most_bytes, now_unix_seconds, log }) -> Service
@@ -13,7 +13,8 @@
 --   Service.of(path, hear) -> Peaks, or nil while nothing is known. Until is_complete it may cover only the beginning of the file, or all of it coarsely (is_whole). The same table is given until more is
 --     known. Also: whether nothing more will come, which without Peaks means that the file can't be read. hear (optional): called each time more of this
 --     file is known, and when nothing more will come
-local films = require("video.video")
+local films = require("video.video_reader")
+local media_source = require("video.media_source")
 local hash = require("web.hash")
 local indexed = require("search.indexed_source")
 local memories = require("bind.memory")
@@ -26,7 +27,7 @@ local M = {}
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 --: Options = {
---:   open = Function({ films.VideoSource, films.VideoOpenedCallback }, {}),
+--:   open = Function({ media_source.MediaSource, films.VideoOpenedCallback }, {}),
 --:   files = on_disk.Files,
 --:   memory = memories.Memory,
 --:   place_of = indexed.GetStorageProperties,
@@ -36,18 +37,18 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --:   log = Function({ String }, {}),
 --: }
 --: Service = {
---:   of = Function({ String, Optional(Function({}, {})) }, { Optional(films.Peaks), Boolean }),
+--:   of = Function({ String, Optional(Function({}, {})) }, { Optional(films.WaveformPeaks), Boolean }),
 --:   wave = Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Waveform) }),
 --: }
 -- stamp: the file's size and modification time when it was asked for. used: the service's count when it was last asked for.
 --: Entry = {
 --:   stamp = String,
---:   peaks = Optional(films.Peaks),
+--:   peaks = Optional(films.WaveformPeaks),
 --:   is_settled = Boolean,
 --:   used = Number,
 --:   hearing = List(Function({}, {})),
 --:   wave = Optional(toolbars.Waveform),
---:   wave_of = Optional(films.Peaks),
+--:   wave_of = Optional(films.WaveformPeaks),
 --:   wave_length = Number,
 --: }
 
@@ -59,7 +60,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 -- How many files' peaks stay in memory (25 kB each).
 local KEPT = 256
--- 3: after the pairs a bit for each (video.video's Peaks.clipped), and then the pairs as int16 (Peaks.fine). A file with another head is measured again.
+-- 3: after the pairs a bit for each (video.video_reader's Peaks.clipped), and then the pairs as int16 (Peaks.fine). A file with another head is measured again.
 local HEAD = "pdog peaks 3"
 -- A tile's waveform is enlarged so that its loudest stretch just reaches the tile's edge, so nothing of it is cut off. Only where that stretch is more than
 -- CUT_FROM times as loud as what all stretches but SHARE_ABOVE of them stay below, such as a click in quiet material, the scale is by those, and what is
@@ -72,25 +73,25 @@ local A_DAY = 86400
 
 -- What ui.toolbar's Slider draws of them, in a file of `length` seconds.
 function M.waveform_from_peaks(peaks, length)
-	--: is(peaks, films.Peaks); is(length, Number)
+	--: is(peaks, films.WaveformPeaks); is(length, Number)
 	--: returns(toolbars.Waveform)
-	local wave = { sample_pairs = peaks.pairs, pair_count = peaks.count, known_fraction = length > 0 and peaks.count * peaks.per / peaks.rate / length or 1 } --: is(wave, toolbars.Waveform)
+	local wave = { sample_pairs = peaks.int8_pairs, pair_count = peaks.pair_count, known_fraction = length > 0 and peaks.pair_count * peaks.samples_per_pair / peaks.samples_per_second / length or 1 } --: is(wave, toolbars.Waveform)
 	return wave
 end
 
 function M.is_clipped(peaks, i)
-	--: is(peaks, films.Peaks); is(i, Number)
+	--: is(peaks, films.WaveformPeaks); is(i, Number)
 	--: returns(Boolean)
-	local byte = peaks.clipped:byte(floor(i / 8) + 1) or 0
+	local byte = peaks.clipped_bits:byte(floor(i / 8) + 1) or 0
 	return floor(byte / 2 ^ (i % 8)) % 2 == 1
 end
 
 -- Their picture, `w` times `h` pixels, in that color (0xAARRGGBB, not multiplied by its alpha) on nothing, for a tile. The levels aren't the true ones, as a
 -- timeline's are: they are enlarged by one factor for the whole file, so that the shape fills the height (SHARE_ABOVE, CUT_FROM, MOST_GAIN).
 function M.picture(memory, peaks, w, h, color)
-	--: is(memory, memories.Memory); is(peaks, films.Peaks); is(w, Number); is(h, Number); is(color, Number)
+	--: is(memory, memories.Memory); is(peaks, films.WaveformPeaks); is(w, Number); is(h, Number); is(color, Number)
 	--: returns(pixel_images.PixelImage)
-	local px, fine, count = memory.UInt32s(w * h), peaks.fine, peaks.count
+	local px, fine, count = memory.UInt32s(w * h), peaks.int16_pairs, peaks.pair_count
 	-- A pixel_images.PixelImage has its pixels multiplied by their alpha.
 	local alpha = floor(color / 0x1000000) % 256
 	local function part(shift)
@@ -230,7 +231,7 @@ function M.new(o)
 
 	local function kept(path, stamp)
 		--: is(path, String); is(stamp, String)
-		--: returns(Optional(films.Peaks))
+		--: returns(Optional(films.WaveformPeaks))
 		local name = name_of(path)
 		local bytes = folder and files.read_file(folder .. "/" .. name)
 		if not bytes then return nil end
@@ -239,13 +240,13 @@ function M.new(o)
 		if head ~= HEAD or of ~= path or its ~= stamp or not each or not a_second or not pairs or not from then return nil end
 		local bits = ceil(pairs / 8)
 		if each < 1 or a_second < 1 or pairs > 4096 or #bytes - from + 1 ~= 6 * pairs + bits then return nil end
-		local found = { pairs = bytes:sub(from, from + 2 * pairs - 1), clipped = bytes:sub(from + 2 * pairs, from + 2 * pairs + bits - 1), fine = bytes:sub(from + 2 * pairs + bits), count = pairs, per = each, rate = a_second, is_complete = true, covers_full_track = true, decoded = pairs } --: is(found, films.Peaks)
+		local found = { int8_pairs = bytes:sub(from, from + 2 * pairs - 1), clipped_bits = bytes:sub(from + 2 * pairs, from + 2 * pairs + bits - 1), int16_pairs = bytes:sub(from + 2 * pairs + bits), pair_count = pairs, samples_per_pair = each, samples_per_second = a_second, is_complete = true, covers_whole_track = true, decoded_pair_count = pairs } --: is(found, films.WaveformPeaks)
 		local before, now = all()[name], o.now_unix_seconds()
 		if not before or now - before.seen_at >= A_DAY then note(name, { bytes = #bytes, seen_at = now }) end
 		return found
 	end
 	local function keep(path, stamp, peaks)
-		--: is(path, String); is(stamp, String); is(peaks, films.Peaks)
+		--: is(path, String); is(stamp, String); is(peaks, films.WaveformPeaks)
 		--: returns()
 		local cache = o.cache
 		if not folder or not cache then return end
@@ -255,7 +256,7 @@ function M.new(o)
 		local name = name_of(path)
 		-- Read before the file is there: without a list, the folder's files are what is known, and this one is noted below.
 		all()
-		local to, bytes = folder .. "/" .. name, ("%s\n%s\n%s\n%d %d %d\n"):format(HEAD, path, stamp, peaks.per, peaks.rate, peaks.count) .. peaks.pairs .. peaks.clipped .. peaks.fine
+		local to, bytes = folder .. "/" .. name, ("%s\n%s\n%s\n%d %d %d\n"):format(HEAD, path, stamp, peaks.samples_per_pair, peaks.samples_per_second, peaks.pair_count) .. peaks.int8_pairs .. peaks.clipped_bits .. peaks.int16_pairs
 		local ok, why = files.make_private(folder)
 		local file = nil --: is(file, Optional(on_disk.File))
 		if ok then
@@ -297,16 +298,16 @@ function M.new(o)
 		-- is_over: this measuring has ended, or was ended to give way.
 		local is_over = false
 		o.open({ path = path, bytes = nil }, function(film, why)
-			if not film or not film.sounds[1] then
+			if not film or not film.sound_tracks[1] then
 				if film then film:close() end
 				if why then o.log("can't read the waveform of " .. path .. ": " .. why) end
 				return settle()
 			end
-			local request = film:peaks(1, function(peaks, trouble)
+			local request = film:read_waveform_peaks(1, function(peaks, trouble)
 				if is_over then return end
 				-- A measuring that was begun anew is coarser at first than what is known from the one before.
 				local known = entry.peaks
-				local is_more = peaks and (peaks.is_complete or not known or not known.covers_full_track or peaks.covers_full_track and peaks.decoded > known.decoded)
+				local is_more = peaks and (peaks.is_complete or not known or not known.covers_whole_track or peaks.covers_whole_track and peaks.decoded_pair_count > known.decoded_pair_count)
 				if peaks and is_more then entry.peaks = peaks end
 				if not peaks or peaks.is_complete then
 					is_over, give_way = true, nil
@@ -315,11 +316,11 @@ function M.new(o)
 					return settle()
 				end
 				if is_more then tell(entry) end
-				if peaks.covers_full_track and waiting[1] and give_way then give_way() end
+				if peaks.covers_whole_track and waiting[1] and give_way then give_way() end
 			end)
 			give_way = function()
 				local known = entry.peaks
-				if is_over or not known or not known.covers_full_track then return end
+				if is_over or not known or not known.covers_whole_track then return end
 				is_over, give_way, is_busy = true, nil, false
 				request:cancel()
 				film:close()
@@ -346,7 +347,7 @@ function M.new(o)
 
 	local function of(path, hear)
 		--: is(path, String); is(hear, Optional(Function({}, {})))
-		--: returns(Optional(films.Peaks), Boolean)
+		--: returns(Optional(films.WaveformPeaks), Boolean)
 		local entry = entries[path]
 		uses = uses + 1
 		if not entry then

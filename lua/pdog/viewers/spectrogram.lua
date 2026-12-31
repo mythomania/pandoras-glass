@@ -9,7 +9,7 @@
 --     plays(around, playing): the film's view in the window with this `around` is open: a Playing
 --     restyle(): look() gives something else
 --   Playing: view: the film's View, whose controls and actions this one has, too. changes: "now" is written when it plays, pauses or is somewhere else
---     open(done): another video.video Film of the file. track(): which of its sounds is heard; nil: it has none, or it has video
+--     open(done): another video.video_reader Film of the file. track(): which of its sounds is heard; nil: it has none, or it has video
 --     length(), position(): seconds. is_playing(). go(seconds)
 --
 -- A click goes to that time. The position is a line that is drawn over the tiles, so nothing is made again while it moves; so are the frequencies along the left
@@ -17,13 +17,13 @@
 local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
 local display_list = require("draw.display_list")
-local films = require("video.video")
+local films = require("video.video_reader")
 local invoking = require("actions.action")
 local larges = require("image.large_image")
 local layouts = require("text.layout")
 local on_plane = require("pdog.zoomable_viewer")
 local also = require("pdog.viewers.alternative_views")
-local scales = require("audio_analysis.scales")
+local scales = require("audio_analysis.spectrogram_axes")
 local shown = require("ui.window_renderer")
 local sound_spectrograms = require("pdog.sound_spectrograms")
 local spectrogram = require("audio_analysis.spectrogram")
@@ -45,7 +45,7 @@ local way = require("pdog.viewer")
 --:   tiles = sound_spectrograms.Service,
 --:   look = Function({}, { String, String }),
 --:   path_of = Function({ String }, { Optional(String) }),
---:   peaks_of = Function({ String, Optional(Function({}, {})) }, { Optional(films.Peaks), Boolean }),
+--:   peaks_of = Function({ String, Optional(Function({}, {})) }, { Optional(films.WaveformPeaks), Boolean }),
 --:   view_of = Function({}, { Optional(String) }),
 --: }
 --: Spectrograms = {
@@ -93,15 +93,15 @@ return function(o)
 		local track = playing and playing.track()
 		if not playing or not track then return told(nil) end
 		playing.open(function(film)
-			local sound = film and film.sounds[track]
+			local sound = film and film.sound_tracks[track]
 			local seconds = playing.length()
-			if sound and not (seconds > 0) then seconds = sound.length or 0 end
+			if sound and not (seconds > 0) then seconds = sound.duration_seconds or 0 end
 			if not film or not sound or not (seconds > 0) then
 				if film then film:close() end
 				return told(nil)
 			end
 			local all = around.kept:get_timer_queue()
-			local of = o.tiles.of(film, track, ceil(seconds * sound.rate), all)
+			local of = o.tiles.of(film, track, ceil(seconds * sound.samples_per_second), all)
 			local width, height = of.width, of.height
 			local seen = changes.new()
 			local placed = nil --: is(placed, Optional(on_plane.OnPlane))
@@ -150,19 +150,19 @@ return function(o)
 				--: is(list, display_list.DisplayList); is(rows, String); is(w, Number); is(h, Number); is(part, controls.Box)
 				--: returns()
 				local rate, right, bottom = of.rate, part.x + part.width, part.y + part.height
-				local low = scales.frequency(rows, rate, max(0, min(1, 1 - bottom / h)))
-				local high = scales.frequency(rows, rate, max(0, min(1, 1 - part.y / h)))
+				local low = scales.frequency_from_height(rows, rate, max(0, min(1, 1 - bottom / h)))
+				local high = scales.frequency_from_height(rows, rate, max(0, min(1, 1 - part.y / h)))
 				local function place(hz)
 					--: is(hz, Number)
 					--: returns(Number)
-					return (1 - scales.height(rows, rate, hz)) * h
+					return (1 - scales.height_from_frequency(rows, rate, hz)) * h
 				end
-				local values = rows == "linear" and scales.even(scales.FREQUENCIES, low, high, APART_HZ * rate / 2 / h) or scales.rounds(low, high, place, APART_HZ)
+				local values = rows == "linear" and scales.list_multiples(scales.FREQUENCY_STEPS_HZ, low, high, APART_HZ * rate / 2 / h) or scales.list_round_numbers(low, high, place, APART_HZ)
 				for _, hz in ipairs(values) do
 					local y = place(hz)
 					-- The highest ones leave the corner to the times.
 					if y >= part.y + BELOW + 2 * TEXT + MARK and y <= bottom - TEXT / 2 then
-						local text = laid(scales.hertz(hz))
+						local text = laid(scales.format_frequency(hz))
 						local ink = text:ink()
 						mark(list, part.x, y - 0.5, MARK, 1)
 						list:text(text, part.x + MARK + 3, y - (ink.y0 + ink.y1) / 2, LINE, nil, HALO)
@@ -170,9 +170,9 @@ return function(o)
 				end
 				local seconds = width * of.per / rate / w
 				local last = min(right * seconds, width * of.per / rate)
-				for _, time in ipairs(scales.even(scales.TIMES, part.x * seconds, last, APART_TIME * seconds)) do
+				for _, time in ipairs(scales.list_multiples(scales.TIME_STEPS_SECONDS, part.x * seconds, last, APART_TIME * seconds)) do
 					local x = time / seconds
-					local text = laid(scales.clock(time, APART_TIME * seconds <= 0.5))
+					local text = laid(scales.format_time(time, APART_TIME * seconds <= 0.5))
 					local ink = text:ink()
 					if x + 3 + ink.x1 <= right then
 						mark(list, x - 0.5, part.y + BELOW, 1, MARK)
@@ -188,7 +188,7 @@ return function(o)
 				over:record_change("")
 			end)
 			-- peaks: the whole file's, once they are complete: the waveform is of the first sound. A new picture then, whose tiles are painted again but not measured.
-			local peaks, is_asked = nil, false --: is(peaks, Optional(films.Peaks))
+			local peaks, is_asked = nil, false --: is(peaks, Optional(films.WaveformPeaks))
 			local path = track == 1 and o.path_of(around.get_address()) or nil
 			local function look_for_peaks()
 				if is_closed or peaks or not path then return end
@@ -226,7 +226,7 @@ return function(o)
 					end)
 				end
 				-- Silence has this color, and so has what isn't measured yet.
-				list:fill(0, 0, w, h, spectrogram.colors(colors)[1] or 0)
+				list:fill(0, 0, w, h, spectrogram.get_color_map(colors)[1] or 0)
 				now:draw(list, w, h, part, scale)
 				local x, wide = playing.position() * of.rate / of.per * w / width, 1 / max(1, scale)
 				list:fill(x - EDGE - wide / 2, 0, wide + 2 * EDGE, h, DARK)
@@ -257,7 +257,7 @@ return function(o)
 					end
 					local rows = o.look()
 					-- Tenths where a pixel is less than half a second.
-					local text = scales.hertz(scales.frequency(rows, of.rate, 1 - y / height)) .. " · " .. scales.clock(x * of.per / of.rate, of.per / of.rate / on.plane:get_scale() < 0.5)
+					local text = scales.format_frequency(scales.frequency_from_height(rows, of.rate, 1 - y / height)) .. " · " .. scales.format_time(x * of.per / of.rate, of.per / of.rate / on.plane:get_scale() < 0.5)
 					return text, true
 				end, actions = function()
 					-- All but what changes the live display, which isn't seen here.

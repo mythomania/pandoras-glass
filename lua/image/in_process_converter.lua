@@ -8,7 +8,7 @@ local file_system = require("files.file_system")
 local image_reader = require("image.image_reader")
 local png_chunks = require("draw.png_chunk")
 local image_metadata = require("image.metadata.image_metadata")
-local video_source = require("video.video_source")
+local video_source = require("video.media_source")
 local image_encoder = require("image.image_encoder")
 
 local M = {}

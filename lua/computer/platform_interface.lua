@@ -13,7 +13,7 @@ local dbus = require("input.dbus")
 local disk = require("disks.disk")
 local previous_versions = require("files.previous_versions")
 local index_process = require("search.index_process")
-local video = require("video.video")
+local video = require("video.video_reader")
 local folders = require("folders.folder")
 local disk_folder = require("folders.disk_folder")
 local font_reader = require("font.font_reader")
@@ -33,7 +33,7 @@ local open_pdf = require("pdf.open_pdf")
 local image_encoder = require("image.image_encoder")
 local image = require("image.image_reader")
 local window_role = require("window.window_role")
-local player = require("video.player")
+local player = require("video.video_player")
 local power_supply = require("power.power_supply")
 local program_rows = require("processes.program_rows")
 local networks = require("net.network")
@@ -43,7 +43,7 @@ local server = require("web.server")
 local services = require("dbus.service")
 local sound_graph = require("audio_io.sound_graph")
 local sound_output = require("audio_io.sound_output")
-local video_source = require("video.video_source")
+local video_source = require("video.media_source")
 local sqlite = require("tables.sqlite")
 local desktop_window_positions = require("window.desktop_window_positions")
 local permanent_drives = require("files.permanent_drives")
@@ -131,8 +131,8 @@ local windows = require("window.window")
 -- open_image_source, read_image: `open` and `read` of image.image_reader, for images of every type. image_encoder: For the formats that need a
 --   library.
 -- open_preview_cache(options): The stored previews of files (image.preview_cache), or nil and the error.
--- open_video(source, callback): Opens a video or audio file (video.video). The callback runs while the program waits.
--- play_video(film, options): Plays it (video.player) through sound_output_device.
+-- open_video(source, callback): Opens a video or audio file (video.video_reader). The callback runs while the program waits.
+-- play_video(film, options): Plays it (video.video_player) through sound_output_device.
 -- pdf_support: Includes downloading the PDF library, which is needed once.
 -- font_reader: For font files, not for the program's own fonts. fonts: Their `face` reads any file whose path it's given.
 -- user_font_folder_path: Where fonts are installed for this user only; nil if that isn't possible. fontconfig reads it unless its
@@ -177,8 +177,8 @@ local windows = require("window.window")
 -- Sound:
 -- sound_output_device: The user's sound server, which is only connected when something is played: PULSE_SERVER, or the default socket of
 --   PulseAudio and PipeWire (audio_io.pulse_sound_output).
--- sound_graph: The user's PipeWire server (audio_io.pipewire_graph), which is only connected on first use. The levels come through its
---   PulseAudio protocol (audio_io.pulse_levels).
+-- sound_graph: The user's PipeWire server (audio_io.pipewire_sound_graph), which is only connected on first use. The levels come through its
+--   PulseAudio protocol (audio_io.pulse_peak_meters).
 --
 -- Network and D-Bus:
 -- connect_dbus(bus): Returns a new connection. Whether the bus can be reached is only known later, from its state and the errors of the
@@ -241,8 +241,8 @@ local windows = require("window.window")
 --:   read_image = Function({ video_source.MediaSource, image.ImageReadOptions, image.ImageReadCallback }, { image.Request }),
 --:   image_encoder = Optional(image_encoder.ImageEncoder),
 --:   open_preview_cache = Function({ PreviewStoreOptions }, { Optional(previews.PreviewCache), Optional(String) }),
---:   open_video = Function({ video.VideoSource, video.VideoOpenedCallback }, {}),
---:   play_video = Function({ video.Film, Optional(player.PlayerOptions) }, { player.Player }),
+--:   open_video = Function({ video_source.MediaSource, video.VideoOpenedCallback }, {}),
+--:   play_video = Function({ video.OpenVideo, Optional(player.PlayerOptions) }, { player.Player }),
 --:   pdf_support = open_pdf.Opening,
 --:   font_reader = font_reader.FontReader,
 --:   read_3d_model = Optional(Function({ video_source.MediaSource, model_reader.ModelReadCallback }, { model_reader.Request })),

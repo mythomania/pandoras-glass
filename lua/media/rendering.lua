@@ -1,399 +1,398 @@
--- Makes pixels of a Picture (media.images), one step after the other, each by whichever painter is wanted for it. docs/making.md says what each means.
+-- Renders an image composition (media.images) to pixels, one step after the other. docs/making.md defines what each operation means.
 --
---   painting.paint({ tools, memory, painter }, wanted, told) -> a Running; told gets an Image (media.pixel_buffer). wanted: { picture, scale, at_seconds, frame }: scale: px that are
---     painted for one of the picture's. frame: only this part, in px that are painted; nil for all: then the picture has to have edges
---   painting.source(options, picture, scale, seconds) -> a PictureSource, which paints what is read, or nil if the picture has no edges. It has the frame that the picture has at 0
---   painting.first_of(tools, painters) -> a Painter: for each step the first that can do it
---
---   Painter: what carries out single steps.
---     name: for people. most_off: how far a pixel can be from what is meant, from 0 to 1, in what can be seen (images.difference). Not for "noise", nor for the edges of letters
---     why_not(step) -> why it can't do that, or nil. It does nothing
---     paint(step, told): the Image, with the step's frame
---   Step: an operation of media.images of the same name whose pictures are images already, with all that could be left out, and in px that are painted.
---     Every image has the step's frame, except in "resized" and "moved"
---     "noise": the pixels of one seed needn't be the same in another frame
---     "text": where it is on the plane that the frame is a part of
---     "SVG": the whole file, stretched over the frame
---     "blurred": beyond the image, the color at its edge goes on
---     "resized": the whole image to the whole frame
---     "moved": turned clockwise around this place, and moved then. There's nothing beyond the image. Each new pixel is, at its middle, bilinear between the
---       middles of the four pixels around it
---     "calculated": x_px and y_px of its formulas are (left_px of the frame + the pixel's number + 1/2) / px_per_unit
---     "mixed": share is from 0 to 1. mask: times opacity times 0.2126 red + 0.7152 green + 0.0722 blue, in numbers of sRGB
+-- A StepRenderer carries out single steps. In a step, input images are already rendered, everything optional is filled in, and lengths are
+-- in rendered pixels. All images of a step have its bounds, except in ResizeStep and TransformStep.
 local formulas = require("media.formulas")
-local images = require("media.pixel_buffer")
+local pixel_buffer = require("media.pixel_buffer")
 local memories = require("bind.memory")
-local pictures = require("media.images")
+local images = require("media.images")
 local results = require("results")
-local values = require("media.animated_values")
+local animated_values = require("media.animated_values")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 local M = {}
 
---: local Image = images.Image
---: local Frame = images.Frame
---: local Picture = pictures.Picture
---: local Mixing = pictures.Mixing
---: NoiseStep = { discriminator = "noise", frame = Frame, seed = Number, mean = Number, standard_deviation = Number }
---: TextStep = { discriminator = "text", frame = Frame, text = results.Content(String), font = pictures.Font, size_px = Number, color = images.Color, left_px = Number, baseline_px = Number }
---: SvgStep = { discriminator = "SVG", frame = Frame, content = results.Content(String) }
---: BlurredStep = { discriminator = "blurred", frame = Frame, image = Image, standard_deviation_px = Number, mixing = Mixing }
---: Smooth = OneOf("lanczos3", "triangle")
---: ResizedStep = { discriminator = "resized", frame = Frame, image = Image, kernel = Smooth, mixing = Mixing }
---: MovedStep = { discriminator = "moved", frame = Frame, image = Image, degrees_clockwise = Number, around_x_px = Number, around_y_px = Number, right_px = Number, down_px = Number, mixing = Mixing }
---: CalculatedStep = { discriminator = "calculated", frame = Frame, images = List(Image), px_per_unit = Number, red = formulas.Formula, green = formulas.Formula, blue = formulas.Formula, opacity = formulas.Formula, mixing = Mixing }
---: MixedStep = { discriminator = "mixed", frame = Frame, from = Image, to = Image, share = Number, mask = Optional(Image), mixing = Mixing }
---: LaidStep = { discriminator = "laid", frame = Frame, below = Image, above = Image, blend = pictures.Blend, mixing = Mixing }
---: Step = OneOf(NoiseStep, TextStep, SvgStep, BlurredStep, ResizedStep, MovedStep, CalculatedStep, MixedStep, LaidStep)
---: Painter = { name = String, most_off = Number, why_not = Function({ Step }, { Optional(String) }), paint = results.ReadOnly(Function({ Step, results.ResultCallback(Image) }, { results.Operation })) }
---: local Wanted = { picture = Picture, scale = Number, at_seconds = Number, frame = Optional(Frame) }
---: local Options = { tools = results.EventLoop, memory = memories.Memory, painter = Painter }
---: local Cached = { at = Number, scale = Number, frame = Frame, image = Image }
--- what: is called for each step instead of painting it, if somebody only wants to know which there are.
---: local Job = { options = Options, steps = results.OperationSequence, fail = Function({ results.ErrorResult }, {}), painted = Map(Picture, List(Cached)) }
+--: local RgbaImage = pixel_buffer.RgbaImage
+--: local ImageBounds = pixel_buffer.ImageBounds
+--: local ImageComposition = images.ImageComposition
+--: local MixingSpace = images.MixingSpace
+-- The pixels of one seed can differ if the bounds do.
+--: NoiseStep = { discriminator = "noise", bounds = ImageBounds, seed = Number, mean = Number, standard_deviation = Number }
+-- left_px, baseline_px: on the plane that the bounds are part of.
+--: TextStep = { discriminator = "text", bounds = ImageBounds, text = results.Content(String), font = images.FontContent, size_px = Number, color = pixel_buffer.RgbaColor, left_px = Number, baseline_px = Number }
+-- Stretches the whole file to the bounds.
+--: SvgStep = { discriminator = "SVG", bounds = ImageBounds, content = results.Content(String) }
+-- Beyond the image, the color at its edge continues.
+--: BlurStep = { discriminator = "blurred", bounds = ImageBounds, image = RgbaImage, standard_deviation_px = Number, mixing_space = MixingSpace }
+--: SmoothResizingKernel = OneOf("lanczos3", "triangle")
+-- Resizes the whole image to the bounds.
+--: ResizeStep = { discriminator = "resized", bounds = ImageBounds, image = RgbaImage, kernel = SmoothResizingKernel, mixing_space = MixingSpace }
+-- Rotates the image around the center, then translates it. It is transparent beyond its edges. Each new pixel is interpolated bilinearly at
+-- its center between the centers of the four closest pixels.
+--: TransformStep = { discriminator = "transformed", bounds = ImageBounds, image = RgbaImage, degrees_clockwise = Number, center_x_px = Number, center_y_px = Number, x_offset_px = Number, y_offset_px = Number, mixing_space = MixingSpace }
+-- x_px and y_px in the formulas are the center of the pixel, divided by the scale.
+--: CalculationStep = { discriminator = "calculated", bounds = ImageBounds, images = List(RgbaImage), scale = Number, red = formulas.Formula, green = formulas.Formula, blue = formulas.Formula, opacity = formulas.Formula, mixing_space = MixingSpace }
+-- share: from 0 to 1. mask: multiplies the share by its opacity and its luma (0.2126 red + 0.7152 green + 0.0722 blue, sRGB encoded).
+--: ImageMixStep = { discriminator = "mixed", bounds = ImageBounds, from = RgbaImage, to = RgbaImage, share = Number, mask = Optional(RgbaImage), mixing_space = MixingSpace }
+--: OverlayStep = { discriminator = "overlaid", bounds = ImageBounds, below = RgbaImage, above = RgbaImage, blend_mode = images.ImageBlendMode, mixing_space = MixingSpace }
+--: RenderingStep = OneOf(NoiseStep, TextStep, SvgStep, BlurStep, ResizeStep, TransformStep, CalculationStep, ImageMixStep, OverlayStep)
+-- name: for display.
+-- max_error: the largest deviation from the definition, from 0 to 1, as images' measure_difference() returns it. Doesn't apply to noise and
+-- to the edges of glyphs.
+-- find_unsupported_reason(step): returns why the renderer can't carry out the step, or nil if it can.
+--: StepRenderer = { name = String, max_error = Number, find_unsupported_reason = Function({ RenderingStep }, { Optional(String) }), render_step = results.ReadOnly(Function({ RenderingStep, results.ResultCallback(RgbaImage) }, { results.Operation })) }
+-- scale: rendered pixels per pixel of the composition.
+-- bounds: the part to render, in rendered pixels. nil: everything, which fails if the image is unbounded.
+--: local RenderingRequest = { image = ImageComposition, scale = Number, position_seconds = Number, bounds = Optional(ImageBounds) }
+--: local RenderingOptions = { event_loop = results.EventLoop, memory = memories.Memory, renderer = StepRenderer }
+--: local RenderedImage = { position_seconds = Number, scale = Number, bounds = ImageBounds, image = RgbaImage }
+--: local RenderingJob = { options = RenderingOptions, operation_sequence = results.OperationSequence, on_error = Function({ results.ErrorResult }, {}), rendered_images = Map(ImageComposition, List(RenderedImage)) }
 
--- As far as a Gaussian is more than 1/255 of anything (5 standard deviations: less than 1e-6).
-local FAR = 5
--- Noise is made in squares of so many px, so that a place has the same whatever part is painted.
-local SQUARE = 1024
-local MOST_PIXELS = 2 ^ 28
+-- Beyond 5 standard deviations, a Gaussian contributes less than 1e-6 in total.
+local BLUR_RADIUS_DEVIATIONS = 5
+-- Noise is generated in tiles of this size, so that it doesn't depend on the part that is rendered.
+local NOISE_TILE_PX = 1024
+local MAX_PIXELS = 2 ^ 28
 
-local function count_of(frame)
-	--: is(frame, Frame)
+local function count_pixels(bounds)
+	--: is(bounds, ImageBounds)
 	--: returns(Number)
-	return frame.width_px * frame.height_px
+	return bounds.width_px * bounds.height_px
 end
 
-local function carry_out(job, step, next_)
-	--: is(job, Job)
-	--: is(step, Step)
-	--: is(next_, Function({ Image }, {}))
+local function carry_out_step(job, step, on_success)
+	--: is(job, RenderingJob)
+	--: is(step, RenderingStep)
+	--: is(on_success, Function({ RgbaImage }, {}))
 	--: returns()
-	local painter, frame = job.options.painter, step.frame
-	local why = painter.why_not(step)
-	if why then return job.fail(results.failed(why)) end
-	job.steps.set_current_operation(painter.paint(step, function(result)
-		if result.discriminator ~= "done" then return job.fail(result) end
-		if not images.same_frame(result.value.frame, frame) then return job.fail(results.failed(painter.name .. " painted something of another size")) end
-		next_(result.value)
+	local renderer, bounds = job.options.renderer, step.bounds
+	local unsupported_reason = renderer.find_unsupported_reason(step)
+	if unsupported_reason then return job.on_error(results.failed(unsupported_reason)) end
+	job.operation_sequence.set_current_operation(renderer.render_step(step, function(result)
+		if result.discriminator ~= "done" then return job.on_error(result) end
+		if not pixel_buffer.has_same_bounds(result.value.bounds, bounds) then return job.on_error(results.failed(renderer.name .. " painted something of another size")) end
+		on_success(result.value)
 	end))
 end
 
-local function placed(image, left, top)
-	--: is(image, Image)
-	--: is(left, Number); is(top, Number)
-	--: returns(Image)
-	return { frame = { left_px = left, top_px = top, width_px = image.frame.width_px, height_px = image.frame.height_px }, values = image.values }
+local function move_image(image, left_px, top_px)
+	--: is(image, RgbaImage)
+	--: is(left_px, Number); is(top_px, Number)
+	--: returns(RgbaImage)
+	return { bounds = { left_px = left_px, top_px = top_px, width_px = image.bounds.width_px, height_px = image.bounds.height_px }, rgba_values = image.rgba_values }
 end
 
-local function pause(job, next_)
-	--: is(job, Job)
-	--: is(next_, Function({}, {}))
+local function continue_later(job, on_success)
+	--: is(job, RenderingJob)
+	--: is(on_success, Function({}, {}))
 	--: returns()
-	-- Nobody hears of it before paint has returned, and no stack grows with a long list.
-	local is_over = false
-	local function go()
-		if is_over then return end
-		is_over = true
-		next_()
+	-- Calls back only after the function has returned, and without a growing call stack for long lists.
+	local is_finished = false
+	local function run()
+		if is_finished then return end
+		is_finished = true
+		on_success()
 	end
-	job.steps.set_current_operation({ cancel = function()
-		if is_over then return end
-		is_over = true
-		job.options.tools.schedule(function() job.fail({ discriminator = "stopped" }) end, job.options.tools.now_ms())
+	job.operation_sequence.set_current_operation({ cancel = function()
+		if is_finished then return end
+		is_finished = true
+		job.options.event_loop.schedule(function() job.on_error({ discriminator = "stopped" }) end, job.options.event_loop.now_ms())
 	end })
-	job.options.tools.schedule(go, job.options.tools.now_ms())
+	job.options.event_loop.schedule(run, job.options.event_loop.now_ms())
 end
 
-local paint_picture = nil
---: is(paint_picture, Optional(Function({ Job, Picture, Number, Number, Frame, Function({ Image }, {}) }, {})))
--- The pixels of the picture in `window`, as it is at `at`, `scale` times as large.
-local function paint(job, picture, scale, at, window, next_)
-	--: is(job, Job)
-	--: is(picture, Picture)
-	--: is(scale, Number); is(at, Number); is(window, Frame); is(next_, Function({ Image }, {}))
+local render_composition = nil
+--: is(render_composition, Optional(Function({ RenderingJob, ImageComposition, Number, Number, ImageBounds, Function({ RgbaImage }, {}) }, {})))
+-- Renders the part of the composition in requested_bounds at this position and scale.
+local function render(job, composition, scale, position_seconds, requested_bounds, on_success)
+	--: is(job, RenderingJob)
+	--: is(composition, ImageComposition)
+	--: is(scale, Number); is(position_seconds, Number); is(requested_bounds, ImageBounds); is(on_success, Function({ RgbaImage }, {}))
 	--: returns()
-	local own = paint_picture
-	if own then own(job, picture, scale, at, window, next_) end
+	local render_now = render_composition
+	if render_now then render_now(job, composition, scale, position_seconds, requested_bounds, on_success) end
 end
 
-local function paint_all(job, list, scale, at, window, next_)
-	--: is(job, Job)
-	--: is(list, List(Picture))
-	--: is(next_, Function({ List(Image) }, {}))
-	--: is(scale, Number); is(at, Number); is(window, Frame)
+local function render_all(job, compositions, scale, position_seconds, requested_bounds, on_success)
+	--: is(job, RenderingJob)
+	--: is(compositions, List(ImageComposition))
+	--: is(on_success, Function({ List(RgbaImage) }, {}))
+	--: is(scale, Number); is(position_seconds, Number); is(requested_bounds, ImageBounds)
 	--: returns()
-	local all = {} --: is(all, List(Image))
-	local function go_on()
+	local rendered = {} --: is(rendered, List(RgbaImage))
+	local function render_next()
 		--: returns()
-		local one = list[#all + 1]
-		if not one then return next_(all) end
-		paint(job, one, scale, at, window, function(image)
-			all[#all + 1] = image
-			go_on()
+		local composition = compositions[#rendered + 1]
+		if not composition then return on_success(rendered) end
+		render(job, composition, scale, position_seconds, requested_bounds, function(image)
+			rendered[#rendered + 1] = image
+			render_next()
 		end)
 	end
-	go_on()
+	render_next()
 end
 
-local function noise(job, picture, window, next_)
-	--: is(job, Job)
-	--: is(picture, pictures.Noise)
-	--: is(window, Frame)
-	--: is(next_, Function({ Image }, {}))
+local function render_noise(job, composition, requested_bounds, on_success)
+	--: is(job, RenderingJob)
+	--: is(composition, images.NoiseImage)
+	--: is(requested_bounds, ImageBounds)
+	--: is(on_success, Function({ RgbaImage }, {}))
 	--: returns()
-	local out, squares = images.new(job.options.memory, window), {}
-	--: is(squares, List(Frame))
-	for y = floor(window.top_px / SQUARE), ceil((window.top_px + window.height_px) / SQUARE) - 1 do
-		for x = floor(window.left_px / SQUARE), ceil((window.left_px + window.width_px) / SQUARE) - 1 do squares[#squares + 1] = { left_px = x * SQUARE, top_px = y * SQUARE, width_px = SQUARE, height_px = SQUARE } end
+	local rgba_image, tiles = pixel_buffer.create_image(job.options.memory, requested_bounds), {}
+	--: is(tiles, List(ImageBounds))
+	for y = floor(requested_bounds.top_px / NOISE_TILE_PX), ceil((requested_bounds.top_px + requested_bounds.height_px) / NOISE_TILE_PX) - 1 do
+		for x = floor(requested_bounds.left_px / NOISE_TILE_PX), ceil((requested_bounds.left_px + requested_bounds.width_px) / NOISE_TILE_PX) - 1 do tiles[#tiles + 1] = { left_px = x * NOISE_TILE_PX, top_px = y * NOISE_TILE_PX, width_px = NOISE_TILE_PX, height_px = NOISE_TILE_PX } end
 	end
-	local function go_on()
+	local function render_next_tile()
 		--: returns()
-		local square = table.remove(squares)
-		if not square then return next_(out) end
-		-- Another seed for each square, below 2^31, as programs want it.
-		local seed = (picture.seed * 7919 + square.left_px / SQUARE * 104729 + square.top_px / SQUARE * 1299709) % 2147483629
-		carry_out(job, { discriminator = "noise", frame = square, seed = seed, mean = picture.mean, standard_deviation = picture.standard_deviation }, function(image)
-			local both = images.intersection(square, window)
-			for y = both.top_px, both.top_px + both.height_px - 1 do
-				out.values:copy(((y - window.top_px) * window.width_px + both.left_px - window.left_px) * 4, image.values, ((y - square.top_px) * SQUARE + both.left_px - square.left_px) * 4, both.width_px * 4)
+		local tile_bounds = table.remove(tiles)
+		if not tile_bounds then return on_success(rgba_image) end
+		-- Another seed for each tile, below 2^31, because external programs need that.
+		local seed = (composition.seed * 7919 + tile_bounds.left_px / NOISE_TILE_PX * 104729 + tile_bounds.top_px / NOISE_TILE_PX * 1299709) % 2147483629
+		carry_out_step(job, { discriminator = "noise", bounds = tile_bounds, seed = seed, mean = composition.mean, standard_deviation = composition.standard_deviation }, function(image)
+			local common_bounds = pixel_buffer.intersect_bounds(tile_bounds, requested_bounds)
+			for y = common_bounds.top_px, common_bounds.top_px + common_bounds.height_px - 1 do
+				rgba_image.rgba_values:copy(((y - requested_bounds.top_px) * requested_bounds.width_px + common_bounds.left_px - requested_bounds.left_px) * 4, image.rgba_values, ((y - tile_bounds.top_px) * NOISE_TILE_PX + common_bounds.left_px - tile_bounds.left_px) * 4, common_bounds.width_px * 4)
 			end
-			go_on()
+			render_next_tile()
 		end)
 	end
-	go_on()
+	render_next_tile()
 end
 
-local function turned(job, picture, scale, at, window, next_)
-	--: is(job, Job)
-	--: is(picture, pictures.Turned)
+local function render_rotated(job, composition, scale, position_seconds, requested_bounds, on_success)
+	--: is(job, RenderingJob)
+	--: is(composition, images.RotatedImage)
 	--: is(scale, Number)
-	--: is(at, Number)
-	--: is(window, Frame)
-	--: is(next_, Function({ Image }, {}))
+	--: is(position_seconds, Number)
+	--: is(requested_bounds, ImageBounds)
+	--: is(on_success, Function({ RgbaImage }, {}))
 	--: returns()
-	local memory, degrees, inner = job.options.memory, values.evaluate_at(picture.degrees_clockwise, at) % 360, pictures.frame_at(picture.picture, at)
-	if not inner then return job.fail(results.failed("what goes on for ever has no middle to be turned around: frame it first")) end
-	local own = images.round_scaled_frame(inner, scale)
-	local all = images.round_scaled_frame(pictures.turned_frame(own, degrees), 1)
-	paint(job, picture.picture, scale, at, own, function(image)
+	local memory, degrees, input_bounds = job.options.memory, animated_values.evaluate_at(composition.degrees_clockwise, position_seconds) % 360, images.get_bounds_at(composition.input, position_seconds)
+	if not input_bounds then return job.on_error(results.failed("what goes on for ever has no middle to be turned around: frame it first")) end
+	local rotation_bounds = pixel_buffer.scale_bounds(input_bounds, scale)
+	local result_bounds = pixel_buffer.scale_bounds(images.rotate_bounds(rotation_bounds, degrees), 1)
+	render(job, composition.input, scale, position_seconds, rotation_bounds, function(image)
 		if degrees % 90 == 0 then
-			local w, h = own.width_px - 1, own.height_px - 1
-			local from = degrees == 0 and function(x, y) return x, y end or degrees == 90 and function(x, y) return y, h - x end or degrees == 180 and function(x, y) return w - x, h - y end or function(x, y) return w - y, x end
-			--: is(from, Function({ Number, Number }, { Number, Number }))
-			return next_(images.crop_image(memory, images.remap_image(memory, image, all, from), window))
+			local last_x, last_y = rotation_bounds.width_px - 1, rotation_bounds.height_px - 1
+			local get_source_position = degrees == 0 and function(x, y) return x, y end or degrees == 90 and function(x, y) return y, last_y - x end or degrees == 180 and function(x, y) return last_x - x, last_y - y end or function(x, y) return last_x - y, x end
+			--: is(get_source_position, Function({ Number, Number }, { Number, Number }))
+			return on_success(pixel_buffer.crop_image(memory, pixel_buffer.remap_image(memory, image, result_bounds, get_source_position), requested_bounds))
 		end
-		local wanted = images.intersection(all, window)
-		carry_out(job, { discriminator = "moved", frame = wanted, image = image, degrees_clockwise = degrees, around_x_px = own.left_px + own.width_px / 2, around_y_px = own.top_px + own.height_px / 2, right_px = 0, down_px = 0, mixing = picture.mixing or "light" },
-			function(done) next_(images.crop_image(memory, done, window)) end)
+		local needed_bounds = pixel_buffer.intersect_bounds(result_bounds, requested_bounds)
+		carry_out_step(job, { discriminator = "transformed", bounds = needed_bounds, image = image, degrees_clockwise = degrees, center_x_px = rotation_bounds.left_px + rotation_bounds.width_px / 2, center_y_px = rotation_bounds.top_px + rotation_bounds.height_px / 2, x_offset_px = 0, y_offset_px = 0, mixing_space = composition.mixing_space or "linear" },
+			function(transformed) on_success(pixel_buffer.crop_image(memory, transformed, requested_bounds)) end)
 	end)
 end
 
-local function painted(job, picture, scale, at, window, next_)
-	--: is(job, Job)
-	--: is(picture, Picture)
+local function render_operation(job, composition, scale, position_seconds, requested_bounds, on_success)
+	--: is(job, RenderingJob)
+	--: is(composition, ImageComposition)
 	--: is(scale, Number)
-	--: is(at, Number)
-	--: is(window, Frame)
-	--: is(next_, Function({ Image }, {}))
+	--: is(position_seconds, Number)
+	--: is(requested_bounds, ImageBounds)
+	--: is(on_success, Function({ RgbaImage }, {}))
 	--: returns()
 	local memory = job.options.memory
-	local own = pictures.frame_at(picture, at)
-	-- Its edges, and what of them is wanted.
-	local whole = own and images.round_scaled_frame(own, scale) or window
-	local wanted = images.intersection(whole, window)
-	if own and (own.width_px <= 0 or own.height_px <= 0) or count_of(wanted) <= 0 then return next_(images.new(memory, window)) end
-	local function cut(image)
-		--: is(image, Image)
+	local composition_bounds = images.get_bounds_at(composition, position_seconds)
+	-- The bounds of the composition, and the requested part of them.
+	local full_bounds = composition_bounds and pixel_buffer.scale_bounds(composition_bounds, scale) or requested_bounds
+	local needed_bounds = pixel_buffer.intersect_bounds(full_bounds, requested_bounds)
+	if composition_bounds and (composition_bounds.width_px <= 0 or composition_bounds.height_px <= 0) or count_pixels(needed_bounds) <= 0 then return on_success(pixel_buffer.create_image(memory, requested_bounds)) end
+	local function finish(image)
+		--: is(image, RgbaImage)
 		--: returns()
-		next_(images.crop_image(memory, image, window))
+		on_success(pixel_buffer.crop_image(memory, image, requested_bounds))
 	end
-	if picture.discriminator == "given" then
-		local source = picture.source
-		return job.steps.set_current_operation(source.read(at, function(result)
-			if result.discriminator ~= "done" then return job.fail(result) end
+	if composition.discriminator == "source" then
+		local source = composition.source
+		return job.operation_sequence.set_current_operation(source.read_image(position_seconds, function(result)
+			if result.discriminator ~= "done" then return job.on_error(result) end
 			local image = result.value
-			if image.frame.width_px ~= source.width_px or image.frame.height_px ~= source.height_px then return job.fail(results.failed("a picture that was given has another size than it says")) end
-			if scale == 1 then return cut(placed(image, 0, 0)) end
-			carry_out(job, { discriminator = "resized", frame = whole, image = image, kernel = "lanczos3", mixing = "light" }, cut)
+			if image.bounds.width_px ~= source.width_px or image.bounds.height_px ~= source.height_px then return job.on_error(results.failed("a picture that was given has another size than it says")) end
+			if scale == 1 then return finish(move_image(image, 0, 0)) end
+			carry_out_step(job, { discriminator = "resized", bounds = full_bounds, image = image, kernel = "lanczos3", mixing_space = "linear" }, finish)
 		end))
-	elseif picture.discriminator == "color" then return next_(images.filled(memory, window, picture.color))
-	elseif picture.discriminator == "noise" then return noise(job, picture, window, next_)
-	elseif picture.discriminator == "text" then
-		return carry_out(job, { discriminator = "text", frame = window, text = picture.text, font = picture.font, size_px = picture.size_px * scale, color = picture.color, left_px = picture.left_px * scale, baseline_px = picture.baseline_px * scale }, next_)
-	elseif picture.discriminator == "SVG" then return carry_out(job, { discriminator = "SVG", frame = whole, content = picture.content }, cut)
-	elseif picture.discriminator == "framed" then return paint(job, picture.picture, scale, at, wanted, cut)
-	elseif picture.discriminator == "in time" then return paint(job, picture.picture, scale, picture.from_seconds + at * picture.speed, window, next_)
-	elseif picture.discriminator == "turned" then return turned(job, picture, scale, at, window, next_)
-	elseif picture.discriminator == "moved" then
-		local right, down = values.evaluate_at(picture.right_px, at) * scale, values.evaluate_at(picture.down_px, at) * scale
-		local whole_right, whole_down = floor(right + 0.5), floor(down + 0.5)
-		-- Less than this is only what adding up numbers is off by.
-		if math.abs(right - whole_right) < 1e-6 and math.abs(down - whole_down) < 1e-6 then
-			return paint(job, picture.picture, scale, at, { left_px = window.left_px - whole_right, top_px = window.top_px - whole_down, width_px = window.width_px, height_px = window.height_px }, function(image) next_(placed(image, window.left_px, window.top_px)) end)
+	elseif composition.discriminator == "color" then return on_success(pixel_buffer.create_filled_image(memory, requested_bounds, composition.color))
+	elseif composition.discriminator == "noise" then return render_noise(job, composition, requested_bounds, on_success)
+	elseif composition.discriminator == "text" then
+		return carry_out_step(job, { discriminator = "text", bounds = requested_bounds, text = composition.text, font = composition.font, size_px = composition.size_px * scale, color = composition.color, left_px = composition.left_px * scale, baseline_px = composition.baseline_px * scale }, on_success)
+	elseif composition.discriminator == "SVG" then return carry_out_step(job, { discriminator = "SVG", bounds = full_bounds, content = composition.content }, finish)
+	elseif composition.discriminator == "cropped" then return render(job, composition.input, scale, position_seconds, needed_bounds, finish)
+	elseif composition.discriminator == "retimed" then return render(job, composition.input, scale, composition.start_seconds + position_seconds * composition.speed, requested_bounds, on_success)
+	elseif composition.discriminator == "rotated" then return render_rotated(job, composition, scale, position_seconds, requested_bounds, on_success)
+	elseif composition.discriminator == "translated" then
+		local x_offset_px, y_offset_px = animated_values.evaluate_at(composition.x_offset_px, position_seconds) * scale, animated_values.evaluate_at(composition.y_offset_px, position_seconds) * scale
+		local whole_x_offset_px, whole_y_offset_px = floor(x_offset_px + 0.5), floor(y_offset_px + 0.5)
+		-- A smaller difference is only the rounding error of a sum.
+		if math.abs(x_offset_px - whole_x_offset_px) < 1e-6 and math.abs(y_offset_px - whole_y_offset_px) < 1e-6 then
+			return render(job, composition.input, scale, position_seconds, { left_px = requested_bounds.left_px - whole_x_offset_px, top_px = requested_bounds.top_px - whole_y_offset_px, width_px = requested_bounds.width_px, height_px = requested_bounds.height_px }, function(image) on_success(move_image(image, requested_bounds.left_px, requested_bounds.top_px)) end)
 		end
-		local from = images.grown({ left_px = window.left_px - whole_right, top_px = window.top_px - whole_down, width_px = window.width_px, height_px = window.height_px }, 2)
-		return paint(job, picture.picture, scale, at, from, function(image)
-			carry_out(job, { discriminator = "moved", frame = window, image = image, degrees_clockwise = 0, around_x_px = 0, around_y_px = 0, right_px = right, down_px = down, mixing = picture.mixing or "light" }, next_)
+		local input_bounds = pixel_buffer.expand_bounds({ left_px = requested_bounds.left_px - whole_x_offset_px, top_px = requested_bounds.top_px - whole_y_offset_px, width_px = requested_bounds.width_px, height_px = requested_bounds.height_px }, 2)
+		return render(job, composition.input, scale, position_seconds, input_bounds, function(image)
+			carry_out_step(job, { discriminator = "transformed", bounds = requested_bounds, image = image, degrees_clockwise = 0, center_x_px = 0, center_y_px = 0, x_offset_px = x_offset_px, y_offset_px = y_offset_px, mixing_space = composition.mixing_space or "linear" }, on_success)
 		end)
-	elseif picture.discriminator == "flipped" then
-		if not own then return job.fail(results.failed("what goes on for ever has no middle to be flipped around: frame it first")) end
-		local is_across = picture.exchanged == "left and right"
-		local from = { left_px = is_across and 2 * whole.left_px + whole.width_px - wanted.left_px - wanted.width_px or wanted.left_px, top_px = is_across and wanted.top_px or 2 * whole.top_px + whole.height_px - wanted.top_px - wanted.height_px, width_px = wanted.width_px, height_px = wanted.height_px } --: is(from, Frame)
-		return paint(job, picture.picture, scale, at, from, function(image)
-			cut(images.remap_image(memory, image, wanted, function(x, y)
-				if is_across then return wanted.width_px - 1 - x, y end
-				return x, wanted.height_px - 1 - y
+	elseif composition.discriminator == "flipped" then
+		if not composition_bounds then return job.on_error(results.failed("what goes on for ever has no middle to be flipped around: frame it first")) end
+		local is_horizontal = composition.direction == "horizontal"
+		local input_bounds = { left_px = is_horizontal and 2 * full_bounds.left_px + full_bounds.width_px - needed_bounds.left_px - needed_bounds.width_px or needed_bounds.left_px, top_px = is_horizontal and needed_bounds.top_px or 2 * full_bounds.top_px + full_bounds.height_px - needed_bounds.top_px - needed_bounds.height_px, width_px = needed_bounds.width_px, height_px = needed_bounds.height_px } --: is(input_bounds, ImageBounds)
+		return render(job, composition.input, scale, position_seconds, input_bounds, function(image)
+			finish(pixel_buffer.remap_image(memory, image, needed_bounds, function(x, y)
+				if is_horizontal then return needed_bounds.width_px - 1 - x, y end
+				return x, needed_bounds.height_px - 1 - y
 			end))
 		end)
-	elseif picture.discriminator == "resized" then
-		local inner = pictures.frame_at(picture.picture, at)
-		if not inner then return job.fail(results.failed("what goes on for ever has no size that could be another: frame it first")) end
-		return paint(job, picture.picture, 1, at, images.round_scaled_frame(inner, 1), function(image)
-			local width, height, kernel = image.frame.width_px, image.frame.height_px, picture.kernel
-			if width == whole.width_px and height == whole.height_px then return cut(placed(image, whole.left_px, whole.top_px)) end
+	elseif composition.discriminator == "resized" then
+		local input_bounds = images.get_bounds_at(composition.input, position_seconds)
+		if not input_bounds then return job.on_error(results.failed("what goes on for ever has no size that could be another: frame it first")) end
+		return render(job, composition.input, 1, position_seconds, pixel_buffer.scale_bounds(input_bounds, 1), function(image)
+			local width, height, kernel = image.bounds.width_px, image.bounds.height_px, composition.kernel
+			if width == full_bounds.width_px and height == full_bounds.height_px then return finish(move_image(image, full_bounds.left_px, full_bounds.top_px)) end
 			if kernel == "nearest" then
-				return cut(images.remap_image(memory, image, whole, function(x, y) return floor((x + 0.5) * width / whole.width_px), floor((y + 0.5) * height / whole.height_px) end))
+				return finish(pixel_buffer.remap_image(memory, image, full_bounds, function(x, y) return floor((x + 0.5) * width / full_bounds.width_px), floor((y + 0.5) * height / full_bounds.height_px) end))
 			end
-			carry_out(job, { discriminator = "resized", frame = whole, image = image, kernel = kernel == "triangle" and "triangle" or "lanczos3", mixing = picture.mixing or "light" }, cut)
+			carry_out_step(job, { discriminator = "resized", bounds = full_bounds, image = image, kernel = kernel == "triangle" and "triangle" or "lanczos3", mixing_space = composition.mixing_space or "linear" }, finish)
 		end)
-	elseif picture.discriminator == "blurred" then
-		local deviation = values.evaluate_at(picture.standard_deviation_px, at) * scale
-		if deviation <= 0 then return paint(job, picture.picture, scale, at, window, next_) end
-		local from = images.grown(wanted, ceil(FAR * deviation) + 1)
-		if picture.edges ~= "transparent" and own then from = images.intersection(from, whole) end
-		return paint(job, picture.picture, scale, at, from, function(image)
-			carry_out(job, { discriminator = "blurred", frame = from, image = image, standard_deviation_px = deviation, mixing = picture.mixing or "light" }, function(done) cut(images.crop_image(memory, done, wanted)) end)
+	elseif composition.discriminator == "blurred" then
+		local deviation = animated_values.evaluate_at(composition.standard_deviation_px, position_seconds) * scale
+		if deviation <= 0 then return render(job, composition.input, scale, position_seconds, requested_bounds, on_success) end
+		local input_bounds = pixel_buffer.expand_bounds(needed_bounds, ceil(BLUR_RADIUS_DEVIATIONS * deviation) + 1)
+		if composition.edge_mode ~= "transparent" and composition_bounds then input_bounds = pixel_buffer.intersect_bounds(input_bounds, full_bounds) end
+		return render(job, composition.input, scale, position_seconds, input_bounds, function(image)
+			carry_out_step(job, { discriminator = "blurred", bounds = input_bounds, image = image, standard_deviation_px = deviation, mixing_space = composition.mixing_space or "linear" }, function(transformed) finish(pixel_buffer.crop_image(memory, transformed, needed_bounds)) end)
 		end)
-	elseif picture.discriminator == "laid" then
-		return paint_all(job, { picture.below, picture.above }, scale, at, wanted, function(both)
-			local below, above = both[1], both[2]
-			if below and above then carry_out(job, { discriminator = "laid", frame = wanted, below = below, above = above, blend = picture.blend or "normal", mixing = picture.mixing or "light" }, cut) end
+	elseif composition.discriminator == "overlaid" then
+		return render_all(job, { composition.below, composition.above }, scale, position_seconds, needed_bounds, function(rendered)
+			local below, above = rendered[1], rendered[2]
+			if below and above then carry_out_step(job, { discriminator = "overlaid", bounds = needed_bounds, below = below, above = above, blend_mode = composition.blend_mode or "normal", mixing_space = composition.mixing_space or "linear" }, finish) end
 		end)
-	elseif picture.discriminator == "mixed" then
-		local share, list, mask = max(0, min(1, values.evaluate_at(picture.share, at))), { picture.from, picture.to }, picture.mask
-		--: is(list, List(Picture))
-		if share == 0 then return paint(job, picture.from, scale, at, wanted, cut) end
-		if share == 1 and not mask then return paint(job, picture.to, scale, at, wanted, cut) end
+	elseif composition.discriminator == "mixed" then
+		local share, list, mask = max(0, min(1, animated_values.evaluate_at(composition.share, position_seconds))), { composition.from, composition.to }, composition.mask
+		--: is(list, List(ImageComposition))
+		if share == 0 then return render(job, composition.from, scale, position_seconds, needed_bounds, finish) end
+		if share == 1 and not mask then return render(job, composition.to, scale, position_seconds, needed_bounds, finish) end
 		if mask then list[3] = mask end
-		return paint_all(job, list, scale, at, wanted, function(all)
-			local from, to = all[1], all[2]
-			if from and to then carry_out(job, { discriminator = "mixed", frame = wanted, from = from, to = to, share = share, mask = all[3], mixing = picture.mixing or "light" }, cut) end
+		return render_all(job, list, scale, position_seconds, needed_bounds, function(all)
+			local input_bounds, to = all[1], all[2]
+			if input_bounds and to then carry_out_step(job, { discriminator = "mixed", bounds = needed_bounds, from = input_bounds, to = to, share = share, mask = all[3], mixing_space = composition.mixing_space or "linear" }, finish) end
 		end)
-	elseif picture.discriminator == "sequence" then
-		local begin = 0
-		for _, part in ipairs(picture.parts) do
-			local seconds = part.seconds
-			if at < begin then break end
-			if not seconds or at < begin + seconds then return paint(job, part.picture, scale, at - begin, wanted, cut) end
-			begin = begin + seconds
+	elseif composition.discriminator == "sequence" then
+		local start_seconds = 0
+		for _, part in ipairs(composition.parts) do
+			local seconds = part.duration_seconds
+			if position_seconds < start_seconds then break end
+			if not seconds or position_seconds < start_seconds + seconds then return render(job, part.input, scale, position_seconds - start_seconds, needed_bounds, finish) end
+			start_seconds = start_seconds + seconds
 		end
-		return next_(images.new(memory, window))
-	elseif picture.discriminator == "calculated" then
-		return paint_all(job, picture.pictures, scale, at, wanted, function(all)
+		return on_success(pixel_buffer.create_image(memory, requested_bounds))
+	elseif composition.discriminator == "calculated" then
+		return render_all(job, composition.inputs, scale, position_seconds, needed_bounds, function(all)
 			local opacity = 1 --: is(opacity, formulas.Formula)
-			if #all > 0 then opacity = { discriminator = "color of", picture = 1, channel = "opacity" } end
-			opacity = picture.opacity or opacity
-			carry_out(job, { discriminator = "calculated", frame = wanted, images = all, px_per_unit = scale, red = formulas.substitute_time(picture.red, at), green = formulas.substitute_time(picture.green, at), blue = formulas.substitute_time(picture.blue, at), opacity = formulas.substitute_time(opacity, at), mixing = picture.mixing or "light" }, cut)
+			if #all > 0 then opacity = { discriminator = "channel", input_number = 1, channel = "opacity" } end
+			opacity = composition.opacity or opacity
+			carry_out_step(job, { discriminator = "calculated", bounds = needed_bounds, images = all, scale = scale, red = formulas.substitute_time(composition.red, position_seconds), green = formulas.substitute_time(composition.green, position_seconds), blue = formulas.substitute_time(composition.blue, position_seconds), opacity = formulas.substitute_time(opacity, position_seconds), mixing_space = composition.mixing_space or "linear" }, finish)
 		end)
-	else return paint(job, pictures.simplified(picture), scale, at, window, next_) end
+	else return render(job, images.expand_operation(composition), scale, position_seconds, requested_bounds, on_success) end
 end
 
-paint_picture = function(job, picture, scale, at, window, next_)
-	--: is(picture, Picture)
-	--: is(window, Frame)
-	if count_of(window) > MOST_PIXELS then return job.fail(results.failed("that would be more pixels than can be painted at once")) end
-	-- The same picture is often there twice, such as the changed one and the original.
-	local known = job.painted[picture] or {} --: is(known, List(Cached))
-	job.painted[picture] = known
-	for _, one in ipairs(known) do
-		if one.at == at and one.scale == scale and images.same_frame(images.intersection(one.frame, window), window) then return next_(images.crop_image(job.options.memory, one.image, window)) end
+render_composition = function(job, composition, scale, position_seconds, requested_bounds, on_success)
+	--: is(composition, ImageComposition)
+	--: is(requested_bounds, ImageBounds)
+	if count_pixels(requested_bounds) > MAX_PIXELS then return job.on_error(results.failed("that would be more pixels than can be painted at once")) end
+	-- The same composition often occurs twice, such as the original below a changed copy.
+	local rendered_before = job.rendered_images[composition] or {} --: is(rendered_before, List(RenderedImage))
+	job.rendered_images[composition] = rendered_before
+	for _, rendered in ipairs(rendered_before) do
+		if rendered.position_seconds == position_seconds and rendered.scale == scale and pixel_buffer.has_same_bounds(pixel_buffer.intersect_bounds(rendered.bounds, requested_bounds), requested_bounds) then return on_success(pixel_buffer.crop_image(job.options.memory, rendered.image, requested_bounds)) end
 	end
-	pause(job, function()
-		painted(job, picture, scale, at, window, function(image)
-			known[#known + 1] = { at = at, scale = scale, frame = window, image = image }
-			next_(image)
+	continue_later(job, function()
+		render_operation(job, composition, scale, position_seconds, requested_bounds, function(image)
+			rendered_before[#rendered_before + 1] = { position_seconds = position_seconds, scale = scale, bounds = requested_bounds, image = image }
+			on_success(image)
 		end)
 	end)
 end
 
-function M.paint(options, wanted, told)
-	--: is(options, Options)
-	--: is(wanted, Wanted)
-	--: is(told, results.ResultCallback(Image))
+-- Never calls back before it has returned.
+function M.render_image(options, request, callback)
+	--: is(options, RenderingOptions)
+	--: is(request, RenderingRequest)
+	--: is(callback, results.ResultCallback(RgbaImage))
 	--: returns(results.Operation)
-	local picture = wanted.picture
-	local steps, problem, frame = results.create_operation_sequence(), pictures.problem_of(picture), wanted.frame
-	local own = not problem and pictures.frame_at(picture, wanted.at_seconds) or nil
-	if not problem and not frame then
-		if own then frame = images.round_scaled_frame(own, wanted.scale) else problem = "this picture goes on for ever: frame it first" end
+	local composition = request.image
+	local operation_sequence, error_message, bounds = results.create_operation_sequence(), images.find_image_error(composition), request.bounds
+	local composition_bounds = not error_message and images.get_bounds_at(composition, request.position_seconds) or nil
+	if not error_message and not bounds then
+		if composition_bounds then bounds = pixel_buffer.scale_bounds(composition_bounds, request.scale) else error_message = "this picture goes on for ever: frame it first" end
 	end
-	if not (wanted.scale > 0) then problem = "it can only be painted larger than nothing" end
-	if problem or not frame then return results.deliver_later(options.tools, told, results.failed(problem or "it has no frame")) end
-	local painted_before = {} --: is(painted_before, Map(Picture, List(Cached)))
-	local is_over = false
-	local function tell(result)
-		--: is(result, results.Result(Image))
+	if not (request.scale > 0) then error_message = "it can only be painted larger than nothing" end
+	if error_message or not bounds then return results.deliver_later(options.event_loop, callback, results.failed(error_message or "it has no frame")) end
+	local rendered_images = {} --: is(rendered_images, Map(ImageComposition, List(RenderedImage)))
+	local is_finished = false
+	local function finish(result)
+		--: is(result, results.Result(RgbaImage))
 		--: returns()
-		if is_over then return end
-		is_over = true
-		told(result)
+		if is_finished then return end
+		is_finished = true
+		callback(result)
 	end
-	paint({ options = options, steps = steps, fail = tell, painted = painted_before }, picture, wanted.scale, wanted.at_seconds, frame, function(image) tell(results.success(image)) end)
-	return steps.operation
+	render({ options = options, operation_sequence = operation_sequence, on_error = finish, rendered_images = rendered_images }, composition, request.scale, request.position_seconds, bounds, function(image) finish(results.success(image)) end)
+	return operation_sequence.operation
 end
 
--- For programs that put letters on whole px: how many times as large they should draw them, to be averaged then. Few enough for 400 MB.
-function M.larger(frame)
-	--: is(frame, Frame)
+-- Returns how many times larger to draw glyphs and SVG before averaging, for programs that place glyphs on whole pixels. The larger image
+-- needs at most 400 MB.
+function M.get_supersampling_factor(bounds)
+	--: is(bounds, ImageBounds)
 	--: returns(Number)
-	return max(1, min(16, floor(math.sqrt(5e7 / max(1, frame.width_px * frame.height_px)))))
+	return max(1, min(16, floor(math.sqrt(5e7 / max(1, bounds.width_px * bounds.height_px)))))
 end
 
--- Any Picture as something that has pixels, for what doesn't want to know how it's made.
-function M.source(options, picture, scale, seconds)
-	--: is(options, Options)
-	--: is(picture, Picture)
+-- Returns a source that renders the image when it is read, or nil if the image is unbounded. Its size is that of the bounds at 0 seconds.
+function M.create_image_source(options, composition, scale, duration_seconds)
+	--: is(options, RenderingOptions)
+	--: is(composition, ImageComposition)
 	--: is(scale, Number)
-	--: is(seconds, Optional(Number))
-	--: returns(Optional(pictures.PictureSource))
-	local own = pictures.frame_of(picture)
-	if not own then return nil end
-	local frame = images.round_scaled_frame(own, scale)
-	return { width_px = frame.width_px, height_px = frame.height_px, seconds = seconds, read = function(at, told)
-		return M.paint(options, { picture = picture, scale = scale, at_seconds = at, frame = frame }, function(result)
-			if result.discriminator ~= "done" then return told(result) end
-			local image = { frame = { left_px = 0, top_px = 0, width_px = frame.width_px, height_px = frame.height_px }, values = result.value.values } --: is(image, Image)
-			told(results.success(image))
+	--: is(duration_seconds, Optional(Number))
+	--: returns(Optional(images.MediaImageSource))
+	local composition_bounds = images.get_initial_bounds(composition)
+	if not composition_bounds then return nil end
+	local bounds = pixel_buffer.scale_bounds(composition_bounds, scale)
+	return { width_px = bounds.width_px, height_px = bounds.height_px, duration_seconds = duration_seconds, read_image = function(position_seconds, callback)
+		return M.render_image(options, { image = composition, scale = scale, position_seconds = position_seconds, bounds = bounds }, function(result)
+			if result.discriminator ~= "done" then return callback(result) end
+			local image = { bounds = { left_px = 0, top_px = 0, width_px = bounds.width_px, height_px = bounds.height_px }, rgba_values = result.value.rgba_values } --: is(image, RgbaImage)
+			callback(results.success(image))
 		end)
 	end }
 end
 
-function M.first_of(tools, painters)
-	--: is(tools, results.EventLoop)
-	--: is(painters, List(Painter))
-	--: returns(Painter)
-	local names, most_off = {}, 0
+-- Returns a renderer that uses the first one that supports a step.
+function M.create_combined_renderer(event_loop, renderers)
+	--: is(event_loop, results.EventLoop)
+	--: is(renderers, List(StepRenderer))
+	--: returns(StepRenderer)
+	local names, max_error = {}, 0
 	--: is(names, List(String))
-	for i, one in ipairs(painters) do
-		names[i] = one.name
-		most_off = max(most_off, one.most_off)
+	for i, renderer in ipairs(renderers) do
+		names[i] = renderer.name
+		max_error = max(max_error, renderer.max_error)
 	end
-	local function why_not(step)
-		--: is(step, Step)
+	local function find_unsupported_reason(step)
+		--: is(step, RenderingStep)
 		--: returns(Optional(String))
 		local reasons = {} --: is(reasons, List(String))
-		for i, one in ipairs(painters) do
-			local why = one.why_not(step)
-			if not why then return nil end
-			reasons[i] = one.name .. ": " .. why
+		for i, renderer in ipairs(renderers) do
+			local reason = renderer.find_unsupported_reason(step)
+			if not reason then return nil end
+			reasons[i] = renderer.name .. ": " .. reason
 		end
 		return #reasons > 0 and table.concat(reasons, "; ") or "there is no painter"
 	end
-	return { name = table.concat(names, " or "), most_off = most_off, why_not = why_not, paint = function(step, told)
-		for _, one in ipairs(painters) do if not one.why_not(step) then return one.paint(step, told) end end
-		return results.deliver_later(tools, told, results.failed(why_not(step) or "nobody can do it"))
+	return { name = table.concat(names, " or "), max_error = max_error, find_unsupported_reason = find_unsupported_reason, render_step = function(step, callback)
+		for _, renderer in ipairs(renderers) do if not renderer.find_unsupported_reason(step) then return renderer.render_step(step, callback) end end
+		return results.deliver_later(event_loop, callback, results.failed(find_unsupported_reason(step) or "nobody can do it"))
 	end }
 end
 

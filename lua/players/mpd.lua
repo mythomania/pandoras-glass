@@ -1,202 +1,196 @@
--- mpd_players(tools, reach, name) -> the players.player.Players of one MPD, which is a single Player. reach: to it, as net.streams has it. name: for people
+-- The MediaPlayers of one MPD server, which is a single player.
 --
--- What it plays is a queue, so skipping is always there. Each thing that is asked has a connection of its own, as one that waits for changes can't be asked anything
--- (mpd protocol, "idle"). A volume is there only if its output has one.
-local players = require("players.player")
+-- Each command uses its own connection, because a connection that waits for changes ("idle" in MPD's protocol) accepts no other commands.
+local media_player = require("players.player")
 local results = require("results")
 local streams = require("net.streams")
 
---: Answer = List({ key = String, content = String })
-local PHASES = { play = "playing", pause = "paused", stop = "stopped" }
---: is(PHASES, Map(String, players.Phase))
-local PATIENCE_MS = 10000
+--: local PlaybackState = media_player.PlaybackState
+--: local OperationSequence = results.OperationSequence
+--: ResponseField = { key = String, value = String }
+-- changes_state: whether to report a lost connection as "unclear". on_sent: called when the commands are sent. If it is set, the reply can take any time.
+--: CommandOptions = { changes_state = Boolean, on_sent = Optional(Function({}, {})) }
 
-local function quoted(text)
-	--: is(text, String)
-	--: returns(String)
-	return '"' .. text:gsub('[\\"]', "\\%0") .. '"'
-end
+local PLAYBACK_STATUS_BY_STATE = { play = "playing", pause = "paused", stop = "stopped" }
+--: is(PLAYBACK_STATUS_BY_STATE, Map(String, media_player.PlaybackStatus))
+local TIMEOUT_MS, RETRY_MS = 10000, 1000
+local READ_ONLY = { changes_state = false, on_sent = nil } --: is(READ_ONLY, CommandOptions)
+local CHANGES_STATE = { changes_state = true, on_sent = nil } --: is(CHANGES_STATE, CommandOptions)
 
-return function(tools, reach, name)
-	--: is(tools, results.EventLoop)
-	--: is(reach, streams.Connector)
-	--: is(name, String)
+-- connector: connects to the server. name: the player's name for display.
+return function(event_loop, connector, name)
+	--: is(event_loop, results.EventLoop); is(connector, streams.Connector); is(name, String)
+	--: returns(media_player.MediaPlayers)
 
-	-- Says these commands, one after the other, and gives what came for all of them. began: called once they are said, for what can take any time;
-	-- nil: it's to be answered soon.
-	local function say(steps, commands, is_change, began, fail, next_)
-		--: is(steps, results.OperationSequence)
-		--: is(commands, List(String))
-		--: is(is_change, Boolean)
-		--: is(began, Optional(Function({}, {})))
-		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ Answer }, {}))
+	-- Runs the commands in order and passes the fields of all their replies.
+	local function run_commands(operation_sequence, commands, options, on_error, on_success)
+		--: is(operation_sequence, OperationSequence); is(commands, List(String)); is(options, CommandOptions); is(on_error, Function({ results.ErrorResult }, {})); is(on_success, Function({ List(ResponseField) }, {}))
 		--: returns()
-		local is_over, was_said, close = false, false, function() end
-		local expire = function() end
+		local is_finished, were_commands_sent, close = false, false, function() end
+		local on_timeout = function() end
 		local function finish()
-			is_over = true
-			tools.schedule(expire, nil)
+			--: returns()
+			is_finished = true
+			event_loop.schedule(on_timeout, nil)
 			close()
 		end
-		local function lost(why)
-			--: is(why, String)
+		local function on_connection_lost(reason)
+			--: is(reason, String)
 			--: returns()
-			if is_over then return end
+			if is_finished then return end
 			finish()
-			if is_change and was_said then fail({ discriminator = "unclear", error_message = why }) else fail({ discriminator = "not now", error_message = why, retry_after_ms = nil }) end
+			if options.changes_state and were_commands_sent then on_error({ discriminator = "unclear", error_message = reason }) else on_error({ discriminator = "not now", error_message = reason, retry_after_ms = nil }) end
 		end
-		expire = function() lost("MPD doesn't answer") end
-		if not began then tools.schedule(expire, tools.now_ms() + PATIENCE_MS) end
-		local cancel = reach.open(function(stream, why)
-			if not stream then return lost(why or "it can't be reached") end
-			local rest, answer, is_greeted = "", {}, false
-			--: is(answer, Answer)
+		on_timeout = function() on_connection_lost("MPD doesn't answer") end
+		if not options.on_sent then event_loop.schedule(on_timeout, event_loop.now_ms() + TIMEOUT_MS) end
+		local cancel_connecting = connector.open(function(stream, error_message)
+			if not stream then return on_connection_lost(error_message or "it can't be reached") end
+			local unparsed_text, response_fields, has_greeting = "", {}, false
+			--: is(response_fields, List(ResponseField))
 			local link = streams.link(stream, { on_data = function(data)
-				rest = rest .. data
-				while not is_over do
-					local line, after = rest:match("^([^\n]*)\n(.*)$")
-					if not line or not after then return end
-					rest = after
-					if not is_greeted then
-						if not line:find("^OK MPD ") then return lost("this isn't MPD") end
-						is_greeted = true
+				unparsed_text = unparsed_text .. data
+				while not is_finished do
+					local line, remaining_text = unparsed_text:match("^([^\n]*)\n(.*)$")
+					if not line or not remaining_text then return end
+					unparsed_text = remaining_text
+					if not has_greeting then
+						if not line:find("^OK MPD ") then return on_connection_lost("this isn't MPD") end
+						has_greeting = true
 					elseif line == "OK" then
 						finish()
-						return next_(answer)
+						return on_success(response_fields)
 					elseif line:find("^ACK ") then
 						finish()
-						return fail(results.failed(line:match("^ACK %[.-%] {.-} (.*)$") or line))
+						return on_error(results.failed(line:match("^ACK %[.-%] {.-} (.*)$") or line))
 					else
-						local key, content = line:match("^([^:]+): (.*)$")
-						if key and content then answer[#answer + 1] = { key = key, content = content } end
+						local key, value = line:match("^([^:]+): (.*)$")
+						if key and value then response_fields[#response_fields + 1] = { key = key, value = value } end
 					end
 				end
-			end, on_ended = lost, on_bytes_sent = nil })
+			end, on_ended = on_connection_lost, on_bytes_sent = nil })
 			close = function() link:close() end
-			was_said = true
-			-- As a list, all of them are done or none after the first that fails.
+			were_commands_sent = true
+			-- A command list ends at the first command that fails.
 			link:send("command_list_begin\n" .. table.concat(commands, "\n") .. "\ncommand_list_end\n")
-			if began then began() end
+			if options.on_sent then options.on_sent() end
 		end)
-		steps.set_current_operation({ cancel = function()
-			if is_over then return end
+		operation_sequence.set_current_operation({ cancel = function()
+			if is_finished then return end
 			finish()
-			cancel()
-			if is_change and was_said then fail({ discriminator = "unclear", error_message = "it was stopped on the way" }) else fail({ discriminator = "stopped" }) end
+			cancel_connecting()
+			if options.changes_state and were_commands_sent then on_error({ discriminator = "unclear", error_message = "it was stopped on the way" }) else on_error({ discriminator = "stopped" }) end
 		end })
 	end
 
-	local function look(steps, fail, next_)
-		--: is(steps, results.OperationSequence)
-		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ players.Playing, Boolean }, {}))
+	-- on_success(playback_state, has_queue): has_queue is false if the queue is empty, so that nothing can be played.
+	local function read_state(operation_sequence, on_error, on_success)
+		--: is(operation_sequence, OperationSequence); is(on_error, Function({ results.ErrorResult }, {})); is(on_success, Function({ PlaybackState, Boolean }, {}))
 		--: returns()
-		say(steps, { "status", "currentsong" }, false, nil, fail, function(answer)
-			local all, artists = {}, {}
-			--: is(all, Map(String, String)); is(artists, List(String))
-			for _, one in ipairs(answer) do
-				if one.key == "Artist" then artists[#artists + 1] = one.content end
-				all[one.key] = all[one.key] or one.content
+		run_commands(operation_sequence, { "status", "currentsong" }, READ_ONLY, on_error, function(response_fields)
+			local value_by_key, artist_names = {}, {}
+			--: is(value_by_key, Map(String, String)); is(artist_names, List(String))
+			for _, field in ipairs(response_fields) do
+				if field.key == "Artist" then artist_names[#artist_names + 1] = field.value end
+				value_by_key[field.key] = value_by_key[field.key] or field.value
 			end
-			local volume, file = tonumber(all.volume or ""), all.file
-			next_({ is_now = PHASES[all.state or ""] or "stopped", title = all.Title or all.Name, artist_names = artists, album = all.Album, address = file, length_seconds = tonumber(all.duration or ""),
-				at_seconds = tonumber(all.elapsed or ""), volume = volume and volume >= 0 and volume / 100 or nil }, (tonumber(all.playlistlength or "") or 0) > 0)
+			local volume_percent = tonumber(value_by_key.volume or "")
+			on_success({ playback_status = PLAYBACK_STATUS_BY_STATE[value_by_key.state or ""] or "stopped", title = value_by_key.Title or value_by_key.Name, artist_names = artist_names, album = value_by_key.Album, address = value_by_key.file,
+				duration_seconds = tonumber(value_by_key.duration or ""), position_seconds = tonumber(value_by_key.elapsed or ""), volume = volume_percent and volume_percent >= 0 and volume_percent / 100 or nil }, (tonumber(value_by_key.playlistlength or "") or 0) > 0)
 		end)
 	end
 
-	local function doing(command)
+	local function create_command_function(command)
 		--: is(command, String)
 		--: returns(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
-		return function(told)
-			--: is(told, results.ResultCallback(results.NoValue))
-			local steps = results.create_operation_sequence()
-			say(steps, { command }, true, nil, told, function() told(results.success_without_value) end)
-			return steps.operation
+		return function(callback)
+			--: is(callback, results.ResultCallback(results.NoValue))
+			local operation_sequence = results.create_operation_sequence()
+			run_commands(operation_sequence, { command }, CHANGES_STATE, callback, function() callback(results.success_without_value) end)
+			return operation_sequence.operation
 		end
 	end
 
-	local function find_playing(told)
-		--: is(told, results.ResultCallback(players.Playing))
+	local function read_playback_state(callback)
+		--: is(callback, results.ResultCallback(PlaybackState))
 		--: returns(results.Operation)
-		local steps = results.create_operation_sequence()
-		look(steps, told, function(playing) told(results.success(playing)) end)
-		return steps.operation
+		local operation_sequence = results.create_operation_sequence()
+		read_state(operation_sequence, callback, function(playback_state) callback(results.success(playback_state)) end)
+		return operation_sequence.operation
 	end
-	local function play(told)
-		--: is(told, results.ResultCallback(results.NoValue))
+	local function play(callback)
+		--: is(callback, results.ResultCallback(results.NoValue))
 		--: returns(results.Operation)
-		local steps = results.create_operation_sequence()
-		look(steps, told, function(_, is_any)
-			if not is_any then return told(results.failed("there is nothing to play")) end
-			say(steps, { "play" }, true, nil, told, function() told(results.success_without_value) end)
+		local operation_sequence = results.create_operation_sequence()
+		read_state(operation_sequence, callback, function(_, has_queue)
+			if not has_queue then return callback(results.failed("there is nothing to play")) end
+			run_commands(operation_sequence, { "play" }, CHANGES_STATE, callback, function() callback(results.success_without_value) end)
 		end)
-		return steps.operation
+		return operation_sequence.operation
 	end
-	local function jump_to(at_seconds, told)
-		--: is(at_seconds, Number)
-		--: is(told, results.ResultCallback(results.NoValue))
+	local function seek_to(position_seconds, callback)
+		--: is(position_seconds, Number); is(callback, results.ResultCallback(results.NoValue))
 		--: returns(results.Operation)
-		local steps = results.create_operation_sequence()
-		look(steps, told, function(playing)
-			local long = playing.length_seconds
-			if playing.is_now == "stopped" then return told(results.failed("nothing is playing")) end
-			if at_seconds < 0 or long and at_seconds > long then return told(results.failed("it isn't that long")) end
-			say(steps, { ("seekcur %.3f"):format(at_seconds) }, true, nil, told, function() told(results.success_without_value) end)
+		local operation_sequence = results.create_operation_sequence()
+		read_state(operation_sequence, callback, function(playback_state)
+			local duration_seconds = playback_state.duration_seconds
+			if playback_state.playback_status == "stopped" then return callback(results.failed("nothing is playing")) end
+			if position_seconds < 0 or duration_seconds and position_seconds > duration_seconds then return callback(results.failed("it isn't that long")) end
+			run_commands(operation_sequence, { ("seekcur %.3f"):format(position_seconds) }, CHANGES_STATE, callback, function() callback(results.success_without_value) end)
 		end)
-		return steps.operation
+		return operation_sequence.operation
 	end
-	local function change_volume(volume, told)
-		--: is(volume, Number)
-		--: is(told, results.ResultCallback(results.NoValue))
+	local function set_volume(volume, callback)
+		--: is(volume, Number); is(callback, results.ResultCallback(results.NoValue))
 		--: returns(results.Operation)
-		if volume < 0 or volume > 1 then return results.deliver_later(tools, told, results.failed("a volume is from 0 to 1")) end
-		return doing(("setvol %d"):format(math.floor(volume * 100 + 0.5)))(told)
+		if volume < 0 or volume > 1 then return results.deliver_later(event_loop, callback, results.failed("a volume is from 0 to 1")) end
+		return create_command_function(("setvol %d"):format(math.floor(volume * 100 + 0.5)))(callback)
 	end
 
-	local function follow(follower)
-		--: is(follower, results.EventListener(players.Playing))
+	local function subscribe_to_playback_state(unordered_listener)
+		--: is(unordered_listener, results.EventListener(PlaybackState))
 		--: returns(results.Operation)
-		local steady, steps, is_stopped, is_first = results.create_order_enforcing_listener(follower), results.create_operation_sequence(), false, true
-		local looking = results.create_operation_sequence()
-		local again = function() end
-		local function fail(trouble)
-			--: is(trouble, results.ErrorResult)
+		local listener, is_canceled, has_started_before = results.create_order_enforcing_listener(unordered_listener), false, false
+		local idle_sequence, read_sequence = results.create_operation_sequence(), results.create_operation_sequence()
+		local wait_for_change = function() end
+		local function on_error(error_result)
+			--: is(error_result, results.ErrorResult)
 			--: returns()
-			if is_stopped then return end
-			steady.on_interrupted(results.error_message_from_result(trouble))
-			tools.schedule(again, tools.now_ms() + 1000)
+			if is_canceled then return end
+			listener.on_interrupted(results.error_message_from_result(error_result))
+			event_loop.schedule(wait_for_change, event_loop.now_ms() + RETRY_MS)
 		end
-		again = function()
-			if is_stopped then return end
-			-- idle tells what changed since its connection began. So that is begun first, and nothing is missed between looking and waiting.
-			say(steps, { "idle player mixer playlist" }, false, function()
-				look(looking, fail, function(playing)
-					if is_stopped then return end
-					steady.on_started({ can_have_missed_events = not is_first })
-					is_first = false
-					steady.on_event(playing)
+		wait_for_change = function()
+			if is_canceled then return end
+			-- "idle" reports changes since its connection was opened. The state is read after that, so that no change is missed.
+			local idle_options = { changes_state = false, on_sent = function()
+				read_state(read_sequence, on_error, function(playback_state)
+					if is_canceled then return end
+					listener.on_started({ can_have_missed_events = has_started_before })
+					has_started_before = true
+					listener.on_event(playback_state)
 				end)
-			end, fail, function() again() end)
+			end } --: is(idle_options, CommandOptions)
+			run_commands(idle_sequence, { "idle player mixer playlist" }, idle_options, on_error, function() wait_for_change() end)
 		end
-		again()
+		wait_for_change()
 		return { cancel = function()
-			is_stopped = true
-			tools.schedule(again, nil)
-			steps.operation.cancel()
-			looking.operation.cancel()
+			is_canceled = true
+			event_loop.schedule(wait_for_change, nil)
+			idle_sequence.operation.cancel()
+			read_sequence.operation.cancel()
 		end }
 	end
 
-	return { list = function(told)
-		--: is(told, results.ResultCallback(List(players.Player)))
-		local steps = results.create_operation_sequence()
-		look(steps, told, function(playing)
-			local player = { name = name, find_playing = find_playing, play = play, pause = doing("pause 1"), stop = doing("stop"), skip = doing("next"), skip_back = doing("previous"), jump_to = jump_to,
-				change_volume = playing.volume and change_volume or nil, follow = follow }
-			--: is(player, players.Player)
-			told(results.success({ player }))
+	return { list_players = function(callback)
+		--: is(callback, results.ResultCallback(List(media_player.MediaPlayer)))
+		local operation_sequence = results.create_operation_sequence()
+		read_state(operation_sequence, callback, function(playback_state)
+			-- MPD reports a volume only if its output has one.
+			local player = { name = name, read_playback_state = read_playback_state, play = play, pause = create_command_function("pause 1"), stop = create_command_function("stop"), skip_to_next = create_command_function("next"),
+				skip_to_previous = create_command_function("previous"), seek_to = seek_to, set_volume = playback_state.volume and set_volume or nil, subscribe_to_playback_state = subscribe_to_playback_state }
+			--: is(player, media_player.MediaPlayer)
+			callback(results.success({ player }))
 		end)
-		return steps.operation
+		return operation_sequence.operation
 	end }
 end

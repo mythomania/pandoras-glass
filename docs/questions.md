@@ -474,7 +474,7 @@ What is settled is in settled.md ("Opening and windows"); these were taken while
   the size that it would have if it was opened by itself.
 
 ## Sound connections: the sound server
-- **How the app talks to PipeWire.** Taken: PipeWire's own protocol over its socket, in Lua (`lua/audio_io/pipewire_native.lua`), for what there is, connecting and disconnecting; no library and no `pw-link`. Levels come through the PulseAudio protocol that PipeWire also serves, as a volume meter gets them. On PulseAudio alone nothing can be connected, and the view says so.
+- **How the app talks to PipeWire.** Taken: PipeWire's own protocol over its socket, in Lua (`lua/audio_io/pipewire_protocol.lua`), for what there is, connecting and disconnecting; no library and no `pw-link`. Levels come through the PulseAudio protocol that PipeWire also serves, as a volume meter gets them. On PulseAudio alone nothing can be connected, and the view says so.
 - **"Plug the game into the voice chat" is plain connections.** PipeWire mixes everything that is connected to an input, so nothing is put between: the game is connected to the voice chat beside the microphone. Taken: no virtual microphone. A voice chat that cancels noise or echo may treat the game as noise; not tried with a real one.
 - **A connection made here stays after the app quits,** until one of its two ends goes away. Taken: that, as a person asked for it, and quitting shouldn't cut a call. It's made again when the game or the voice chat is restarted only while the app runs (see "Remembered connections" below).
 - **What the desktop connected by itself and a person removed here stays removed** while both ends live (seen with WirePlumber 0.5.18; other versions and pipewire-media-session not tried). It comes back when the program starts its audio again.
@@ -581,7 +581,7 @@ From public sources, nothing run against a real client. The official client's pa
 Decided by the coordinator of this work, not by the user.
 
 - **The page is what a device gets from "Share with a device…":** one folder, and nothing of the computer outside it (`lua/pdog/web_page.lua`, its `begins`). A device with a link was handed that folder. What plays and records on the computer, and connecting it, isn't part of that, and `can_change` of a share is about the folder's files. Taken: the sound view and the list "Audio apps and devices" are not in the page until sharing can hand over something other than a folder. The same holds for running programs and services, which aren't there either.
-- **Ready for that day:** `SoundGraph` and the keeper of remembered connections are carried as they are (`lua/audio_io/sound_graph_codec.lua`, `connection_keeper_codec.lua`), and the view's Way only uses `reach`.
+- **Ready for that day:** `SoundGraph` and the keeper of remembered connections are carried as they are (`lua/audio_io/sound_graph_codec.lua`, `connection_store_codec.lua`), and the view's Way only uses `reach`.
 - **Still to do then:** a line in the share's `begins`; the Way in `lua/browser_client/viewers.lua`, with icons served to the page and no window titles; an action in the page's search; a trial in a browser.
 
 ## Installed software (December 27, 2026)
@@ -971,7 +971,7 @@ comparison; "CI (full)" is those and `bin/pdog start=annotated_lua.run tests/all
   vendored source. Taken: all three only by hand ("Run workflow"); the triggers of crescent are in `ci.yml` and `build-vendored.yml` as comments. Open:
   whether "CI" (a few minutes, nothing installed) should run on a push to master after all.
 - **Nothing recorded what built the binaries that are there.** No file named a compiler, a system or a run for any of them, and
-  `native/linux-x86_64/libffmpeg.so` isn't the build whose checksum `lua/video/libraries.lua` has (the same size, another SHA-256).
+  `native/linux-x86_64/libffmpeg.so` isn't the build whose checksum `lua/video/ffmpeg_libraries.lua` has (the same size, another SHA-256).
   `data/built_from_source/vendored.txt` records them now as "by-hand" with the pins of today, so that the first run doesn't put all 104 MB into the history a second
   time. Left out are the two `libcolors.so` for Linux, which are older than the last change of `data/c/colors/source/colors.c`: the first run builds those two
   (0.5 MB). Open: whether everything should be built once by the workflow, so that each binary has a run that made it; that adds about 50 MB to what

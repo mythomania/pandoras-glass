@@ -2,46 +2,46 @@
 local open_media = require("media.open_media")
 local results = require("results")
 local call_observer = require("call_observer")
-local property = require("search.property")
-local property_observer = require("search.property_observer")
-local file = require("files.file")
-local file_observer = require("files.file_observer")
+local pixel_buffer = require("media.pixel_buffer")
+local pixel_buffer_observer = require("media.pixel_buffer_observer")
 local animated_values = require("media.animated_values")
 local animated_values_observer = require("media.animated_values_observer")
 local formulas = require("media.formulas")
 local formulas_observer = require("media.formulas_observer")
-local pixel_buffer = require("media.pixel_buffer")
-local pixel_buffer_observer = require("media.pixel_buffer_observer")
 local images = require("media.images")
 local images_observer = require("media.images_observer")
 local sounds = require("media.sounds")
 local sounds_observer = require("media.sounds_observer")
 local videos = require("media.videos")
 local videos_observer = require("media.videos_observer")
-local playing = require("media.playing")
-local playing_observer = require("media.playing_observer")
+local composition_player = require("media.composition_player")
+local composition_player_observer = require("media.composition_player_observer")
+local property = require("search.property")
+local property_observer = require("search.property_observer")
+local file = require("files.file")
+local file_observer = require("files.file_observer")
 
---: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "OpenedPicture.exif", "OpenedPicture.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read", "Writing.write")
---: OpenedPicture = { picture = images_observer.Picture, icc_profile = Optional(call_observer.ObservedContent), exif = Optional(call_observer.ObservedContent), about = Optional(videos_observer.About), close = Function({  }, {  }) }
---: OpenedFilm = { film = videos_observer.Film, list_problems = Function({ results.ResultCallback(results.ListPage(open_media.Problem)) }, { results.Operation }), start_player = Optional(Function({  }, { playing.Player })), close = Function({  }, {  }) }
---: OpenedPicture_close = { does = "open_media.OpenedPicture.close", on = OpenedPicture }
---: PictureOpener_open = { does = "open_media.PictureOpener.open", on = open_media.PictureOpener, given = file.File, result = Optional(results.Result(call_observer.ObservedWithDataLosses(OpenedPicture))) }
---: OpenedFilm_list_problems = { does = "open_media.OpenedFilm.list_problems", on = OpenedFilm, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(open_media.Problem))) }
---: OpenedFilm_start_player = { does = "open_media.OpenedFilm.start_player", on = OpenedFilm, answer = Optional(call_observer.ReturnValue(playing.Player)) }
---: OpenedFilm_close = { does = "open_media.OpenedFilm.close", on = OpenedFilm }
---: FilmOpener_open = { does = "open_media.FilmOpener.open", on = open_media.FilmOpener, given = file.File, result = Optional(results.Result(call_observer.ObservedWithDataLosses(OpenedFilm))) }
---: Call = OneOf(OpenedPicture_close, PictureOpener_open, OpenedFilm_list_problems, OpenedFilm_start_player, OpenedFilm_close, FilmOpener_open, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, images_observer.Call, sounds_observer.Call, videos_observer.GivenTexts_read, playing_observer.Player_look, playing_observer.Player_play, playing_observer.Player_pause, playing_observer.Player_go_to, playing_observer.Player_drag_to, playing_observer.Player_step, playing_observer.Player_set_speed, playing_observer.Player_set_volume, playing_observer.Player_choose_sound, playing_observer.Player_choose_subtitles, playing_observer.Player_close)
+--: Place = OneOf("File.read", "File.read_part", "File.replace", "FontContent.content", "MetadataTags", "OpenedImageComposition.exif", "OpenedImageComposition.icc_profile", "RgbaImage.rgba_values", "SoundSamples.interleaved_samples", "SubtitleLine.text", "SvgImage.content", "TextContains.text", "TextEquals.text", "TextImage.text", "TextProperty.text", "UnreadText.read", "Writing.write")
+--: OpenedImageComposition = { image = images_observer.ImageComposition, icc_profile = Optional(call_observer.ObservedContent), exif = Optional(call_observer.ObservedContent), metadata_tags = Optional(videos_observer.MetadataTags), close = Function({  }, {  }) }
+--: OpenedVideoComposition = { video = videos_observer.VideoComposition, list_decoding_problems = Function({ results.ResultCallback(results.ListPage(open_media.DecodingProblem)) }, { results.Operation }), create_player = Optional(Function({  }, { composition_player.CompositionPlayer })), close = Function({  }, {  }) }
+--: OpenedImageComposition_close = { does = "open_media.OpenedImageComposition.close", on = OpenedImageComposition }
+--: ImageOpener_open_image = { does = "open_media.ImageOpener.open_image", on = open_media.ImageOpener, given = file.File, result = Optional(results.Result(call_observer.ObservedWithDataLosses(OpenedImageComposition))) }
+--: OpenedVideoComposition_list_decoding_problems = { does = "open_media.OpenedVideoComposition.list_decoding_problems", on = OpenedVideoComposition, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(open_media.DecodingProblem))) }
+--: OpenedVideoComposition_create_player = { does = "open_media.OpenedVideoComposition.create_player", on = OpenedVideoComposition, answer = Optional(call_observer.ReturnValue(composition_player.CompositionPlayer)) }
+--: OpenedVideoComposition_close = { does = "open_media.OpenedVideoComposition.close", on = OpenedVideoComposition }
+--: VideoOpener_open_video = { does = "open_media.VideoOpener.open_video", on = open_media.VideoOpener, given = file.File, result = Optional(results.Result(call_observer.ObservedWithDataLosses(OpenedVideoComposition))) }
+--: Call = OneOf(OpenedImageComposition_close, ImageOpener_open_image, OpenedVideoComposition_list_decoding_problems, OpenedVideoComposition_create_player, OpenedVideoComposition_close, VideoOpener_open_video, images_observer.Call, sounds_observer.Call, videos_observer.SubtitleSource_read_lines, composition_player_observer.CompositionPlayer_get_snapshot, composition_player_observer.CompositionPlayer_play, composition_player_observer.CompositionPlayer_pause, composition_player_observer.CompositionPlayer_seek_to, composition_player_observer.CompositionPlayer_scrub_to, composition_player_observer.CompositionPlayer_step_frames, composition_player_observer.CompositionPlayer_set_speed, composition_player_observer.CompositionPlayer_set_volume, composition_player_observer.CompositionPlayer_select_sound_track, composition_player_observer.CompositionPlayer_select_subtitle_track, composition_player_observer.CompositionPlayer_close, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { OpenedPicture = Optional(Function({ OpenedPicture }, {})), PictureOpener = Optional(Function({ open_media.PictureOpener }, {})), OpenedFilm = Optional(Function({ OpenedFilm }, {})), FilmOpener = Optional(Function({ open_media.FilmOpener }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), PictureSource = Optional(Function({ images.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), GivenTexts = Optional(Function({ videos.GivenTexts }, {})), Player = Optional(Function({ playing.Player }, {})) }
+--: Visitor = { OpenedImageComposition = Optional(Function({ OpenedImageComposition }, {})), ImageOpener = Optional(Function({ open_media.ImageOpener }, {})), OpenedVideoComposition = Optional(Function({ OpenedVideoComposition }, {})), VideoOpener = Optional(Function({ open_media.VideoOpener }, {})), MediaImageSource = Optional(Function({ images.MediaImageSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), SubtitleSource = Optional(Function({ videos.SubtitleSource }, {})), CompositionPlayer = Optional(Function({ composition_player.CompositionPlayer }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- By wrapper, the original object, which unwrap() returns.
-local OpenedPicture_originals = weak_map() --: is(OpenedPicture_originals, Map(open_media.OpenedPicture, open_media.OpenedPicture))
-local PictureOpener_originals = weak_map() --: is(PictureOpener_originals, Map(open_media.PictureOpener, open_media.PictureOpener))
-local OpenedFilm_originals = weak_map() --: is(OpenedFilm_originals, Map(open_media.OpenedFilm, open_media.OpenedFilm))
-local FilmOpener_originals = weak_map() --: is(FilmOpener_originals, Map(open_media.FilmOpener, open_media.FilmOpener))
-local OpenedPicture_whole = weak_map() --: is(OpenedPicture_whole, Map(OpenedPicture, open_media.OpenedPicture))
-local OpenedFilm_whole = weak_map() --: is(OpenedFilm_whole, Map(OpenedFilm, open_media.OpenedFilm))
+local OpenedImageComposition_originals = weak_map() --: is(OpenedImageComposition_originals, Map(open_media.OpenedImageComposition, open_media.OpenedImageComposition))
+local ImageOpener_originals = weak_map() --: is(ImageOpener_originals, Map(open_media.ImageOpener, open_media.ImageOpener))
+local OpenedVideoComposition_originals = weak_map() --: is(OpenedVideoComposition_originals, Map(open_media.OpenedVideoComposition, open_media.OpenedVideoComposition))
+local VideoOpener_originals = weak_map() --: is(VideoOpener_originals, Map(open_media.VideoOpener, open_media.VideoOpener))
+local OpenedImageComposition_whole = weak_map() --: is(OpenedImageComposition_whole, Map(OpenedImageComposition, open_media.OpenedImageComposition))
+local OpenedVideoComposition_whole = weak_map() --: is(OpenedVideoComposition_whole, Map(OpenedVideoComposition, open_media.OpenedVideoComposition))
 
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
@@ -49,6 +49,106 @@ local function keeps(watcher, place)
 	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
+end
+
+local function pixel_buffer_watcher(watcher)
+	--: is(watcher, Watcher)
+	--: returns(pixel_buffer_observer.Watcher)
+	return { keeps_content = watcher.keeps_content }
+end
+
+local function animated_values_watcher(watcher)
+	--: is(watcher, Watcher)
+	--: returns(animated_values_observer.Watcher)
+	return {  }
+end
+
+local function formulas_watcher(watcher)
+	--: is(watcher, Watcher)
+	--: returns(formulas_observer.Watcher)
+	return {  }
+end
+
+local function images_watcher(watcher)
+	--: is(watcher, Watcher)
+	--: returns(images_observer.Watcher)
+	return { began = watcher.began, keeps_content = watcher.keeps_content }
+end
+local function images_visitor(visitor)
+	--: is(visitor, Visitor)
+	--: returns(images_observer.Visitor)
+	return { MediaImageSource = visitor.MediaImageSource }
+end
+local function walk_images_ImageComposition(value, visitor)
+	--: is(value, images_observer.ImageComposition)
+	--: is(visitor, Visitor)
+	--: returns()
+	images_observer.walks.ImageComposition(value, images_visitor(visitor))
+end
+local function kind_images_ImageComposition(watcher)
+	--: is(watcher, Watcher)
+	--: returns(call_observer.ValueWrapper(images.ImageComposition, images_observer.ImageComposition))
+	return images_observer.kinds.ImageComposition(images_watcher(watcher))
+end
+
+local function sounds_watcher(watcher)
+	--: is(watcher, Watcher)
+	--: returns(sounds_observer.Watcher)
+	return { began = watcher.began, keeps_content = watcher.keeps_content }
+end
+local function sounds_visitor(visitor)
+	--: is(visitor, Visitor)
+	--: returns(sounds_observer.Visitor)
+	return { SoundSource = visitor.SoundSource }
+end
+
+local function videos_watcher(watcher)
+	--: is(watcher, Watcher)
+	--: returns(videos_observer.Watcher)
+	return { began = watcher.began, keeps_content = watcher.keeps_content }
+end
+local function videos_visitor(visitor)
+	--: is(visitor, Visitor)
+	--: returns(videos_observer.Visitor)
+	return { MediaImageSource = visitor.MediaImageSource, SoundSource = visitor.SoundSource, SubtitleSource = visitor.SubtitleSource }
+end
+local function kind_videos_MetadataTags(watcher)
+	--: is(watcher, Watcher)
+	--: returns(call_observer.ValueWrapper(videos.MetadataTags, videos_observer.MetadataTags))
+	return videos_observer.kinds.MetadataTags(videos_watcher(watcher))
+end
+local function walk_videos_VideoComposition(value, visitor)
+	--: is(value, videos_observer.VideoComposition)
+	--: is(visitor, Visitor)
+	--: returns()
+	videos_observer.walks.VideoComposition(value, videos_visitor(visitor))
+end
+local function kind_videos_VideoComposition(watcher)
+	--: is(watcher, Watcher)
+	--: returns(call_observer.ValueWrapper(videos.VideoComposition, videos_observer.VideoComposition))
+	return videos_observer.kinds.VideoComposition(videos_watcher(watcher))
+end
+
+local function composition_player_watcher(watcher)
+	--: is(watcher, Watcher)
+	--: returns(composition_player_observer.Watcher)
+	return { began = watcher.began, keeps_content = watcher.keeps_content }
+end
+local function composition_player_visitor(visitor)
+	--: is(visitor, Visitor)
+	--: returns(composition_player_observer.Visitor)
+	return { MediaImageSource = visitor.MediaImageSource, SoundSource = visitor.SoundSource, SubtitleSource = visitor.SubtitleSource, CompositionPlayer = visitor.CompositionPlayer }
+end
+local function walk_composition_player_CompositionPlayer(value, visitor)
+	--: is(value, composition_player.CompositionPlayer)
+	--: is(visitor, Visitor)
+	--: returns()
+	composition_player_observer.walks.CompositionPlayer(value, composition_player_visitor(visitor))
+end
+local function kind_composition_player_CompositionPlayer(watcher)
+	--: is(watcher, Watcher)
+	--: returns(call_observer.ValueWrapper(composition_player.CompositionPlayer, composition_player.CompositionPlayer))
+	return composition_player_observer.kinds.CompositionPlayer(composition_player_watcher(watcher))
 end
 
 local function property_watcher(watcher)
@@ -84,359 +184,287 @@ local function kind_file_File(watcher)
 	return file_observer.kinds.File(file_watcher(watcher))
 end
 
-local function animated_values_watcher(watcher)
+function kinds.OpenedImageComposition(watcher)
 	--: is(watcher, Watcher)
-	--: returns(animated_values_observer.Watcher)
-	return {  }
-end
-
-local function formulas_watcher(watcher)
-	--: is(watcher, Watcher)
-	--: returns(formulas_observer.Watcher)
-	return {  }
-end
-
-local function pixel_buffer_watcher(watcher)
-	--: is(watcher, Watcher)
-	--: returns(pixel_buffer_observer.Watcher)
-	return { keeps_content = watcher.keeps_content }
-end
-
-local function images_watcher(watcher)
-	--: is(watcher, Watcher)
-	--: returns(images_observer.Watcher)
-	return { began = watcher.began, keeps_content = watcher.keeps_content }
-end
-local function images_visitor(visitor)
-	--: is(visitor, Visitor)
-	--: returns(images_observer.Visitor)
-	return { PictureSource = visitor.PictureSource }
-end
-local function walk_images_Picture(value, visitor)
-	--: is(value, images_observer.Picture)
-	--: is(visitor, Visitor)
-	--: returns()
-	images_observer.walks.Picture(value, images_visitor(visitor))
-end
-local function kind_images_Picture(watcher)
-	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Picture, images_observer.Picture))
-	return images_observer.kinds.Picture(images_watcher(watcher))
-end
-
-local function sounds_watcher(watcher)
-	--: is(watcher, Watcher)
-	--: returns(sounds_observer.Watcher)
-	return { began = watcher.began, keeps_content = watcher.keeps_content }
-end
-local function sounds_visitor(visitor)
-	--: is(visitor, Visitor)
-	--: returns(sounds_observer.Visitor)
-	return { SoundSource = visitor.SoundSource }
-end
-
-local function videos_watcher(watcher)
-	--: is(watcher, Watcher)
-	--: returns(videos_observer.Watcher)
-	return { began = watcher.began, keeps_content = watcher.keeps_content }
-end
-local function videos_visitor(visitor)
-	--: is(visitor, Visitor)
-	--: returns(videos_observer.Visitor)
-	return { PictureSource = visitor.PictureSource, SoundSource = visitor.SoundSource, GivenTexts = visitor.GivenTexts }
-end
-local function kind_videos_About(watcher)
-	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(videos.About, videos_observer.About))
-	return videos_observer.kinds.About(videos_watcher(watcher))
-end
-local function walk_videos_Film(value, visitor)
-	--: is(value, videos_observer.Film)
-	--: is(visitor, Visitor)
-	--: returns()
-	videos_observer.walks.Film(value, videos_visitor(visitor))
-end
-local function kind_videos_Film(watcher)
-	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(videos.Film, videos_observer.Film))
-	return videos_observer.kinds.Film(videos_watcher(watcher))
-end
-
-local function playing_watcher(watcher)
-	--: is(watcher, Watcher)
-	--: returns(playing_observer.Watcher)
-	return { began = watcher.began, keeps_content = watcher.keeps_content }
-end
-local function playing_visitor(visitor)
-	--: is(visitor, Visitor)
-	--: returns(playing_observer.Visitor)
-	return { PictureSource = visitor.PictureSource, SoundSource = visitor.SoundSource, GivenTexts = visitor.GivenTexts, Player = visitor.Player }
-end
-local function walk_playing_Player(value, visitor)
-	--: is(value, playing.Player)
-	--: is(visitor, Visitor)
-	--: returns()
-	playing_observer.walks.Player(value, playing_visitor(visitor))
-end
-local function kind_playing_Player(watcher)
-	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(playing.Player, playing.Player))
-	return playing_observer.kinds.Player(playing_watcher(watcher))
-end
-
-function kinds.OpenedPicture(watcher)
-	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(open_media.OpenedPicture, OpenedPicture))
+	--: returns(call_observer.ValueWrapper(open_media.OpenedImageComposition, OpenedImageComposition))
 	local function create_observed_value(value)
-		--: is(value, open_media.OpenedPicture)
-		--: returns(OpenedPicture)
-		local own = { picture = kind_images_Picture(watcher).create_observed_value(value.picture), icc_profile = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "OpenedPicture.icc_profile"))).create_observed_value(value.icc_profile), exif = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "OpenedPicture.exif"))).create_observed_value(value.exif), about = call_observer.create_optional_wrapper(kind_videos_About(watcher)).create_observed_value(value.about), close = value.close } --: is(own, OpenedPicture)
-		if keeps(watcher, "About") and keeps(watcher, "Font.content") and keeps(watcher, "OpenedPicture.exif") and keeps(watcher, "OpenedPicture.icc_profile") and keeps(watcher, "Svg.content") and keeps(watcher, "Text.text") then OpenedPicture_whole[own] = value end
+		--: is(value, open_media.OpenedImageComposition)
+		--: returns(OpenedImageComposition)
+		local own = { image = kind_images_ImageComposition(watcher).create_observed_value(value.image), icc_profile = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "OpenedImageComposition.icc_profile"))).create_observed_value(value.icc_profile), exif = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "OpenedImageComposition.exif"))).create_observed_value(value.exif), metadata_tags = call_observer.create_optional_wrapper(kind_videos_MetadataTags(watcher)).create_observed_value(value.metadata_tags), close = value.close } --: is(own, OpenedImageComposition)
+		if keeps(watcher, "FontContent.content") and keeps(watcher, "MetadataTags") and keeps(watcher, "OpenedImageComposition.exif") and keeps(watcher, "OpenedImageComposition.icc_profile") and keeps(watcher, "SvgImage.content") and keeps(watcher, "TextImage.text") then OpenedImageComposition_whole[own] = value end
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, open_media.OpenedPicture)
-		--: returns(open_media.OpenedPicture)
-		return OpenedPicture_originals[value] or value
+		--: is(value, open_media.OpenedImageComposition)
+		--: returns(open_media.OpenedImageComposition)
+		return OpenedImageComposition_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, open_media.OpenedPicture)
-		--: returns(open_media.OpenedPicture)
+		--: is(value, open_media.OpenedImageComposition)
+		--: returns(open_media.OpenedImageComposition)
 		local own_close = value.close
-		local kept = {} --: is(kept, List(open_media.OpenedPicture))
+		local kept = {} --: is(kept, List(open_media.OpenedImageComposition))
 		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
-			picture = kind_images_Picture(watcher).wrap(value.picture),
+			image = kind_images_ImageComposition(watcher).wrap(value.image),
 			icc_profile = value.icc_profile,
 			exif = value.exif,
-			about = value.about,
+			metadata_tags = value.metadata_tags,
 			close = function()
-			local call = { does = "open_media.OpenedPicture.close", on = on() } --: is(call, OpenedPicture_close)
+			local call = { does = "open_media.OpenedImageComposition.close", on = on() } --: is(call, OpenedImageComposition_close)
 			watcher.began(call)
 			own_close()
 		end,
-		} --: is(wrapped, open_media.OpenedPicture)
+		} --: is(wrapped, open_media.OpenedImageComposition)
 		kept[1] = wrapped
-		OpenedPicture_originals[wrapped] = value
+		OpenedImageComposition_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.OpenedPicture(value)
-	--: is(value, OpenedPicture)
+function texts.OpenedImageComposition(value)
+	--: is(value, OpenedImageComposition)
 	--: returns(String)
-	return call_observer.format_record("OpenedPicture", call_observer.format_field("picture", images_observer.texts.Picture(value.picture)) .. call_observer.format_field("icc_profile", call_observer.create_optional_formatter(call_observer.text_from_content)(value.icc_profile)) .. call_observer.format_field("exif", call_observer.create_optional_formatter(call_observer.text_from_content)(value.exif)) .. call_observer.format_field("about", call_observer.create_optional_formatter(videos_observer.texts.About)(value.about)))
+	return call_observer.format_record("OpenedImageComposition", call_observer.format_field("image", images_observer.texts.ImageComposition(value.image)) .. call_observer.format_field("icc_profile", call_observer.create_optional_formatter(call_observer.text_from_content)(value.icc_profile)) .. call_observer.format_field("exif", call_observer.create_optional_formatter(call_observer.text_from_content)(value.exif)) .. call_observer.format_field("metadata_tags", call_observer.create_optional_formatter(videos_observer.texts.MetadataTags)(value.metadata_tags)))
 end
-function walks.OpenedPicture(value, visitor)
-	--: is(value, OpenedPicture)
+function walks.OpenedImageComposition(value, visitor)
+	--: is(value, OpenedImageComposition)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.OpenedPicture
+	local take = visitor.OpenedImageComposition
 	if take then take(value) end
-	walk_images_Picture(value.picture, visitor)
+	walk_images_ImageComposition(value.image, visitor)
 end
 
-function kinds.PictureOpener(watcher)
+function kinds.ImageOpener(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(open_media.PictureOpener, open_media.PictureOpener))
+	--: returns(call_observer.ValueWrapper(open_media.ImageOpener, open_media.ImageOpener))
 	local function unwrap(value)
-		--: is(value, open_media.PictureOpener)
-		--: returns(open_media.PictureOpener)
-		return PictureOpener_originals[value] or value
+		--: is(value, open_media.ImageOpener)
+		--: returns(open_media.ImageOpener)
+		return ImageOpener_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, open_media.PictureOpener)
-		--: returns(open_media.PictureOpener)
-		local own_open = value.open
-		local kept = {} --: is(kept, List(open_media.PictureOpener))
+		--: is(value, open_media.ImageOpener)
+		--: returns(open_media.ImageOpener)
+		local own_open_image = value.open_image
+		local kept = {} --: is(kept, List(open_media.ImageOpener))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			open = function(given, told)
+			open_image = function(given, told)
 			local given_noted = kind_file_File(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_open(kind_file_File(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.OpenedPicture(watcher)), watcher.began, function(result)
-				local call = { does = "open_media.PictureOpener.open", on = on(), given = given_noted, result = result } --: is(call, PictureOpener_open)
+			return call_observer.wrap_async_function(function(own_told) return own_open_image(kind_file_File(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.OpenedImageComposition(watcher)), watcher.began, function(result)
+				local call = { does = "open_media.ImageOpener.open_image", on = on(), given = given_noted, result = result } --: is(call, ImageOpener_open_image)
 				return call
 			end)(told)
 		end,
-		} --: is(wrapped, open_media.PictureOpener)
+		} --: is(wrapped, open_media.ImageOpener)
 		kept[1] = wrapped
-		PictureOpener_originals[wrapped] = value
+		ImageOpener_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.PictureOpener(_)
-	--: is(_, open_media.PictureOpener)
+function texts.ImageOpener(_)
+	--: is(_, open_media.ImageOpener)
 	--: returns(String)
-	return "PictureOpener"
+	return "ImageOpener"
 end
-function walks.PictureOpener(value, visitor)
-	--: is(value, open_media.PictureOpener)
+function walks.ImageOpener(value, visitor)
+	--: is(value, open_media.ImageOpener)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.PictureOpener
+	local take = visitor.ImageOpener
 	if take then take(value) end
 end
 
-function kinds.Problem(_)
+function kinds.DecodingProblem(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(open_media.Problem, open_media.Problem))
+	--: returns(call_observer.ValueWrapper(open_media.DecodingProblem, open_media.DecodingProblem))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Problem(value)
-	--: is(value, open_media.Problem)
+function texts.DecodingProblem(value)
+	--: is(value, open_media.DecodingProblem)
 	--: returns(String)
-	return call_observer.format_record("Problem", call_observer.format_field("at_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.at_seconds)) .. call_observer.format_field("why", call_observer.quote_text(value.why)))
+	return call_observer.format_record("DecodingProblem", call_observer.format_field("position_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.position_seconds)) .. call_observer.format_field("error_message", call_observer.quote_text(value.error_message)))
 end
 
-function kinds.OpenedFilm(watcher)
+function kinds.OpenedVideoComposition(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(open_media.OpenedFilm, OpenedFilm))
+	--: returns(call_observer.ValueWrapper(open_media.OpenedVideoComposition, OpenedVideoComposition))
 	local function create_observed_value(value)
-		--: is(value, open_media.OpenedFilm)
-		--: returns(OpenedFilm)
-		local own = { film = kind_videos_Film(watcher).create_observed_value(value.film), list_problems = value.list_problems, start_player = value.start_player, close = value.close } --: is(own, OpenedFilm)
-		if keeps(watcher, "About") and keeps(watcher, "Font.content") and keeps(watcher, "Line.text") and keeps(watcher, "Svg.content") and keeps(watcher, "Text.text") then OpenedFilm_whole[own] = value end
+		--: is(value, open_media.OpenedVideoComposition)
+		--: returns(OpenedVideoComposition)
+		local own = { video = kind_videos_VideoComposition(watcher).create_observed_value(value.video), list_decoding_problems = value.list_decoding_problems, create_player = value.create_player, close = value.close } --: is(own, OpenedVideoComposition)
+		if keeps(watcher, "FontContent.content") and keeps(watcher, "MetadataTags") and keeps(watcher, "SubtitleLine.text") and keeps(watcher, "SvgImage.content") and keeps(watcher, "TextImage.text") then OpenedVideoComposition_whole[own] = value end
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, open_media.OpenedFilm)
-		--: returns(open_media.OpenedFilm)
-		return OpenedFilm_originals[value] or value
+		--: is(value, open_media.OpenedVideoComposition)
+		--: returns(open_media.OpenedVideoComposition)
+		return OpenedVideoComposition_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, open_media.OpenedFilm)
-		--: returns(open_media.OpenedFilm)
-		local own_list_problems = value.list_problems
-		local own_start_player = value.start_player
+		--: is(value, open_media.OpenedVideoComposition)
+		--: returns(open_media.OpenedVideoComposition)
+		local own_list_decoding_problems = value.list_decoding_problems
+		local own_create_player = value.create_player
 		local own_close = value.close
-		local kept = {} --: is(kept, List(open_media.OpenedFilm))
+		local kept = {} --: is(kept, List(open_media.OpenedVideoComposition))
 		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
-			film = kind_videos_Film(watcher).wrap(value.film),
-			list_problems = call_observer.wrap_list_function(own_list_problems, kinds.Problem(watcher), watcher.began, function(part, result)
-				local call = { does = "open_media.OpenedFilm.list_problems", on = on(), part = part, result = result } --: is(call, OpenedFilm_list_problems)
+			video = kind_videos_VideoComposition(watcher).wrap(value.video),
+			list_decoding_problems = call_observer.wrap_list_function(own_list_decoding_problems, kinds.DecodingProblem(watcher), watcher.began, function(part, result)
+				local call = { does = "open_media.OpenedVideoComposition.list_decoding_problems", on = on(), part = part, result = result } --: is(call, OpenedVideoComposition_list_decoding_problems)
 				return call
 			end, 1),
-			start_player = own_start_player and function()
-			return call_observer.wrap_sync_function(function() return own_start_player() end, kind_playing_Player(watcher), watcher.began, function(answer)
-				local call = { does = "open_media.OpenedFilm.start_player", on = on(), answer = answer } --: is(call, OpenedFilm_start_player)
+			create_player = own_create_player and function()
+			return call_observer.wrap_sync_function(function() return own_create_player() end, kind_composition_player_CompositionPlayer(watcher), watcher.began, function(answer)
+				local call = { does = "open_media.OpenedVideoComposition.create_player", on = on(), answer = answer } --: is(call, OpenedVideoComposition_create_player)
 				return call
 			end)()
 		end or nil,
 			close = function()
-			local call = { does = "open_media.OpenedFilm.close", on = on() } --: is(call, OpenedFilm_close)
+			local call = { does = "open_media.OpenedVideoComposition.close", on = on() } --: is(call, OpenedVideoComposition_close)
 			watcher.began(call)
 			own_close()
 		end,
-		} --: is(wrapped, open_media.OpenedFilm)
+		} --: is(wrapped, open_media.OpenedVideoComposition)
 		kept[1] = wrapped
-		OpenedFilm_originals[wrapped] = value
+		OpenedVideoComposition_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.OpenedFilm(value)
-	--: is(value, OpenedFilm)
+function texts.OpenedVideoComposition(value)
+	--: is(value, OpenedVideoComposition)
 	--: returns(String)
-	return call_observer.format_record("OpenedFilm", call_observer.format_field("film", videos_observer.texts.Film(value.film)))
+	return call_observer.format_record("OpenedVideoComposition", call_observer.format_field("video", videos_observer.texts.VideoComposition(value.video)))
 end
-function walks.OpenedFilm(value, visitor)
-	--: is(value, OpenedFilm)
+function walks.OpenedVideoComposition(value, visitor)
+	--: is(value, OpenedVideoComposition)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.OpenedFilm
+	local take = visitor.OpenedVideoComposition
 	if take then take(value) end
-	walk_videos_Film(value.film, visitor)
+	walk_videos_VideoComposition(value.video, visitor)
 end
 
-function kinds.FilmOpener(watcher)
+function kinds.VideoOpener(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(open_media.FilmOpener, open_media.FilmOpener))
+	--: returns(call_observer.ValueWrapper(open_media.VideoOpener, open_media.VideoOpener))
 	local function unwrap(value)
-		--: is(value, open_media.FilmOpener)
-		--: returns(open_media.FilmOpener)
-		return FilmOpener_originals[value] or value
+		--: is(value, open_media.VideoOpener)
+		--: returns(open_media.VideoOpener)
+		return VideoOpener_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, open_media.FilmOpener)
-		--: returns(open_media.FilmOpener)
-		local own_open = value.open
-		local kept = {} --: is(kept, List(open_media.FilmOpener))
+		--: is(value, open_media.VideoOpener)
+		--: returns(open_media.VideoOpener)
+		local own_open_video = value.open_video
+		local kept = {} --: is(kept, List(open_media.VideoOpener))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			open = function(given, told)
+			open_video = function(given, told)
 			local given_noted = kind_file_File(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_open(kind_file_File(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.OpenedFilm(watcher)), watcher.began, function(result)
-				local call = { does = "open_media.FilmOpener.open", on = on(), given = given_noted, result = result } --: is(call, FilmOpener_open)
+			return call_observer.wrap_async_function(function(own_told) return own_open_video(kind_file_File(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.OpenedVideoComposition(watcher)), watcher.began, function(result)
+				local call = { does = "open_media.VideoOpener.open_video", on = on(), given = given_noted, result = result } --: is(call, VideoOpener_open_video)
 				return call
 			end)(told)
 		end,
-		} --: is(wrapped, open_media.FilmOpener)
+		} --: is(wrapped, open_media.VideoOpener)
 		kept[1] = wrapped
-		FilmOpener_originals[wrapped] = value
+		VideoOpener_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.FilmOpener(_)
-	--: is(_, open_media.FilmOpener)
+function texts.VideoOpener(_)
+	--: is(_, open_media.VideoOpener)
 	--: returns(String)
-	return "FilmOpener"
+	return "VideoOpener"
 end
-function walks.FilmOpener(value, visitor)
-	--: is(value, open_media.FilmOpener)
+function walks.VideoOpener(value, visitor)
+	--: is(value, open_media.VideoOpener)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.FilmOpener
+	local take = visitor.VideoOpener
 	if take then take(value) end
 end
 
-function M.OpenedPicture(value, watcher)
-	--: is(value, open_media.OpenedPicture)
+function M.OpenedImageComposition(value, watcher)
+	--: is(value, open_media.OpenedImageComposition)
 	--: is(watcher, Watcher)
-	--: returns(open_media.OpenedPicture)
-	return kinds.OpenedPicture(watcher).wrap(value)
+	--: returns(open_media.OpenedImageComposition)
+	return kinds.OpenedImageComposition(watcher).wrap(value)
 end
 
-function M.PictureOpener(value, watcher)
-	--: is(value, open_media.PictureOpener)
+function M.ImageOpener(value, watcher)
+	--: is(value, open_media.ImageOpener)
 	--: is(watcher, Watcher)
-	--: returns(open_media.PictureOpener)
-	return kinds.PictureOpener(watcher).wrap(value)
+	--: returns(open_media.ImageOpener)
+	return kinds.ImageOpener(watcher).wrap(value)
 end
 
-function M.OpenedFilm(value, watcher)
-	--: is(value, open_media.OpenedFilm)
+function M.OpenedVideoComposition(value, watcher)
+	--: is(value, open_media.OpenedVideoComposition)
 	--: is(watcher, Watcher)
-	--: returns(open_media.OpenedFilm)
-	return kinds.OpenedFilm(watcher).wrap(value)
+	--: returns(open_media.OpenedVideoComposition)
+	return kinds.OpenedVideoComposition(watcher).wrap(value)
 end
 
-function M.FilmOpener(value, watcher)
-	--: is(value, open_media.FilmOpener)
+function M.VideoOpener(value, watcher)
+	--: is(value, open_media.VideoOpener)
 	--: is(watcher, Watcher)
-	--: returns(open_media.FilmOpener)
-	return kinds.FilmOpener(watcher).wrap(value)
+	--: returns(open_media.VideoOpener)
+	return kinds.VideoOpener(watcher).wrap(value)
 end
 
-function M.whole_OpenedPicture(value)
-	--: is(value, OpenedPicture)
-	--: returns(Optional(open_media.OpenedPicture))
-	return OpenedPicture_whole[value]
+function M.whole_OpenedImageComposition(value)
+	--: is(value, OpenedImageComposition)
+	--: returns(Optional(open_media.OpenedImageComposition))
+	return OpenedImageComposition_whole[value]
 end
 
-function M.whole_OpenedFilm(value)
-	--: is(value, OpenedFilm)
-	--: returns(Optional(open_media.OpenedFilm))
-	return OpenedFilm_whole[value]
+function M.whole_OpenedVideoComposition(value)
+	--: is(value, OpenedVideoComposition)
+	--: returns(Optional(open_media.OpenedVideoComposition))
+	return OpenedVideoComposition_whole[value]
 end
 
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
 	--: returns()
-	if call.does == "property.UnreadText.read" then
+	if call.does == "images.MediaImageSource.read_image" then
+		images_observer.visit(call, images_visitor(visitor))
+	elseif call.does == "sounds.SoundSource.read_samples" then
+		sounds_observer.visit(call, sounds_visitor(visitor))
+	elseif call.does == "videos.SubtitleSource.read_lines" then
+		videos_observer.visit(call, videos_visitor(visitor))
+	elseif call.does == "composition_player.CompositionPlayer.get_snapshot" then
+		composition_player_observer.visit(call, composition_player_visitor(visitor))
+	elseif call.does == "composition_player.CompositionPlayer.play" then
+		composition_player_observer.visit(call, composition_player_visitor(visitor))
+	elseif call.does == "composition_player.CompositionPlayer.pause" then
+		composition_player_observer.visit(call, composition_player_visitor(visitor))
+	elseif call.does == "composition_player.CompositionPlayer.seek_to" then
+		composition_player_observer.visit(call, composition_player_visitor(visitor))
+	elseif call.does == "composition_player.CompositionPlayer.scrub_to" then
+		composition_player_observer.visit(call, composition_player_visitor(visitor))
+	elseif call.does == "composition_player.CompositionPlayer.step_frames" then
+		composition_player_observer.visit(call, composition_player_visitor(visitor))
+	elseif call.does == "composition_player.CompositionPlayer.set_speed" then
+		composition_player_observer.visit(call, composition_player_visitor(visitor))
+	elseif call.does == "composition_player.CompositionPlayer.set_volume" then
+		composition_player_observer.visit(call, composition_player_visitor(visitor))
+	elseif call.does == "composition_player.CompositionPlayer.select_sound_track" then
+		composition_player_observer.visit(call, composition_player_visitor(visitor))
+	elseif call.does == "composition_player.CompositionPlayer.select_subtitle_track" then
+		composition_player_observer.visit(call, composition_player_visitor(visitor))
+	elseif call.does == "composition_player.CompositionPlayer.close" then
+		composition_player_observer.visit(call, composition_player_visitor(visitor))
+	elseif call.does == "property.UnreadText.read" then
 		property_observer.visit(call, property_visitor(visitor))
 	elseif call.does == "file.Writing.write" then
 		file_observer.visit(call, file_visitor(visitor))
@@ -466,58 +494,58 @@ function M.visit(call, visitor)
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.remove_property" then
 		file_observer.visit(call, file_visitor(visitor))
-	elseif call.does == "images.PictureSource.read" then
-		images_observer.visit(call, images_visitor(visitor))
-	elseif call.does == "sounds.SoundSource.read" then
-		sounds_observer.visit(call, sounds_visitor(visitor))
-	elseif call.does == "videos.GivenTexts.read" then
-		videos_observer.visit(call, videos_visitor(visitor))
-	elseif call.does == "playing.Player.look" then
-		playing_observer.visit(call, playing_visitor(visitor))
-	elseif call.does == "playing.Player.play" then
-		playing_observer.visit(call, playing_visitor(visitor))
-	elseif call.does == "playing.Player.pause" then
-		playing_observer.visit(call, playing_visitor(visitor))
-	elseif call.does == "playing.Player.go_to" then
-		playing_observer.visit(call, playing_visitor(visitor))
-	elseif call.does == "playing.Player.drag_to" then
-		playing_observer.visit(call, playing_visitor(visitor))
-	elseif call.does == "playing.Player.step" then
-		playing_observer.visit(call, playing_visitor(visitor))
-	elseif call.does == "playing.Player.set_speed" then
-		playing_observer.visit(call, playing_visitor(visitor))
-	elseif call.does == "playing.Player.set_volume" then
-		playing_observer.visit(call, playing_visitor(visitor))
-	elseif call.does == "playing.Player.choose_sound" then
-		playing_observer.visit(call, playing_visitor(visitor))
-	elseif call.does == "playing.Player.choose_subtitles" then
-		playing_observer.visit(call, playing_visitor(visitor))
-	elseif call.does == "playing.Player.close" then
-		playing_observer.visit(call, playing_visitor(visitor))
-	elseif call.does == "open_media.OpenedPicture.close" then
-		walks.OpenedPicture(call.on, visitor)
-	elseif call.does == "open_media.PictureOpener.open" then
-		walks.PictureOpener(call.on, visitor)
+	elseif call.does == "open_media.OpenedImageComposition.close" then
+		walks.OpenedImageComposition(call.on, visitor)
+	elseif call.does == "open_media.ImageOpener.open_image" then
+		walks.ImageOpener(call.on, visitor)
 		walk_file_File(call.given, visitor)
-		call_observer.walk_result(call_observer.walk_with_data_losses(walks.OpenedPicture))(call.result, visitor)
-	elseif call.does == "open_media.OpenedFilm.list_problems" then
-		walks.OpenedFilm(call.on, visitor)
-	elseif call.does == "open_media.OpenedFilm.start_player" then
-		walks.OpenedFilm(call.on, visitor)
-		call_observer.walk_return_value(walk_playing_Player)(call.answer, visitor)
-	elseif call.does == "open_media.OpenedFilm.close" then
-		walks.OpenedFilm(call.on, visitor)
+		call_observer.walk_result(call_observer.walk_with_data_losses(walks.OpenedImageComposition))(call.result, visitor)
+	elseif call.does == "open_media.OpenedVideoComposition.list_decoding_problems" then
+		walks.OpenedVideoComposition(call.on, visitor)
+	elseif call.does == "open_media.OpenedVideoComposition.create_player" then
+		walks.OpenedVideoComposition(call.on, visitor)
+		call_observer.walk_return_value(walk_composition_player_CompositionPlayer)(call.answer, visitor)
+	elseif call.does == "open_media.OpenedVideoComposition.close" then
+		walks.OpenedVideoComposition(call.on, visitor)
 	else
-		walks.FilmOpener(call.on, visitor)
+		walks.VideoOpener(call.on, visitor)
 		walk_file_File(call.given, visitor)
-		call_observer.walk_result(call_observer.walk_with_data_losses(walks.OpenedFilm))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_with_data_losses(walks.OpenedVideoComposition))(call.result, visitor)
 	end
 end
 
 function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
-	if call.does == "property.UnreadText.read" then
+	if call.does == "images.MediaImageSource.read_image" then
+		return images_observer.to_text(call)
+	elseif call.does == "sounds.SoundSource.read_samples" then
+		return sounds_observer.to_text(call)
+	elseif call.does == "videos.SubtitleSource.read_lines" then
+		return videos_observer.to_text(call)
+	elseif call.does == "composition_player.CompositionPlayer.get_snapshot" then
+		return composition_player_observer.to_text(call)
+	elseif call.does == "composition_player.CompositionPlayer.play" then
+		return composition_player_observer.to_text(call)
+	elseif call.does == "composition_player.CompositionPlayer.pause" then
+		return composition_player_observer.to_text(call)
+	elseif call.does == "composition_player.CompositionPlayer.seek_to" then
+		return composition_player_observer.to_text(call)
+	elseif call.does == "composition_player.CompositionPlayer.scrub_to" then
+		return composition_player_observer.to_text(call)
+	elseif call.does == "composition_player.CompositionPlayer.step_frames" then
+		return composition_player_observer.to_text(call)
+	elseif call.does == "composition_player.CompositionPlayer.set_speed" then
+		return composition_player_observer.to_text(call)
+	elseif call.does == "composition_player.CompositionPlayer.set_volume" then
+		return composition_player_observer.to_text(call)
+	elseif call.does == "composition_player.CompositionPlayer.select_sound_track" then
+		return composition_player_observer.to_text(call)
+	elseif call.does == "composition_player.CompositionPlayer.select_subtitle_track" then
+		return composition_player_observer.to_text(call)
+	elseif call.does == "composition_player.CompositionPlayer.close" then
+		return composition_player_observer.to_text(call)
+	elseif call.does == "property.UnreadText.read" then
 		return property_observer.to_text(call)
 	elseif call.does == "file.Writing.write" then
 		return file_observer.to_text(call)
@@ -547,46 +575,18 @@ function M.to_text(call)
 		return file_observer.to_text(call)
 	elseif call.does == "file.File.remove_property" then
 		return file_observer.to_text(call)
-	elseif call.does == "images.PictureSource.read" then
-		return images_observer.to_text(call)
-	elseif call.does == "sounds.SoundSource.read" then
-		return sounds_observer.to_text(call)
-	elseif call.does == "videos.GivenTexts.read" then
-		return videos_observer.to_text(call)
-	elseif call.does == "playing.Player.look" then
-		return playing_observer.to_text(call)
-	elseif call.does == "playing.Player.play" then
-		return playing_observer.to_text(call)
-	elseif call.does == "playing.Player.pause" then
-		return playing_observer.to_text(call)
-	elseif call.does == "playing.Player.go_to" then
-		return playing_observer.to_text(call)
-	elseif call.does == "playing.Player.drag_to" then
-		return playing_observer.to_text(call)
-	elseif call.does == "playing.Player.step" then
-		return playing_observer.to_text(call)
-	elseif call.does == "playing.Player.set_speed" then
-		return playing_observer.to_text(call)
-	elseif call.does == "playing.Player.set_volume" then
-		return playing_observer.to_text(call)
-	elseif call.does == "playing.Player.choose_sound" then
-		return playing_observer.to_text(call)
-	elseif call.does == "playing.Player.choose_subtitles" then
-		return playing_observer.to_text(call)
-	elseif call.does == "playing.Player.close" then
-		return playing_observer.to_text(call)
-	elseif call.does == "open_media.OpenedPicture.close" then
-		return texts.OpenedPicture(call.on) .. ": close" .. "()"
-	elseif call.does == "open_media.PictureOpener.open" then
-		return texts.PictureOpener(call.on) .. ": open(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.OpenedPicture))(call.result)
-	elseif call.does == "open_media.OpenedFilm.list_problems" then
-		return texts.OpenedFilm(call.on) .. ": list_problems(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Problem))(call.result)
-	elseif call.does == "open_media.OpenedFilm.start_player" then
-		return texts.OpenedFilm(call.on) .. ": start_player" .. "()" .. call_observer.create_return_value_formatter(playing_observer.texts.Player)(call.answer)
-	elseif call.does == "open_media.OpenedFilm.close" then
-		return texts.OpenedFilm(call.on) .. ": close" .. "()"
+	elseif call.does == "open_media.OpenedImageComposition.close" then
+		return texts.OpenedImageComposition(call.on) .. ": close" .. "()"
+	elseif call.does == "open_media.ImageOpener.open_image" then
+		return texts.ImageOpener(call.on) .. ": open_image(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.OpenedImageComposition))(call.result)
+	elseif call.does == "open_media.OpenedVideoComposition.list_decoding_problems" then
+		return texts.OpenedVideoComposition(call.on) .. ": list_decoding_problems(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.DecodingProblem))(call.result)
+	elseif call.does == "open_media.OpenedVideoComposition.create_player" then
+		return texts.OpenedVideoComposition(call.on) .. ": create_player" .. "()" .. call_observer.create_return_value_formatter(composition_player_observer.texts.CompositionPlayer)(call.answer)
+	elseif call.does == "open_media.OpenedVideoComposition.close" then
+		return texts.OpenedVideoComposition(call.on) .. ": close" .. "()"
 	else
-		return texts.FilmOpener(call.on) .. ": open(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.OpenedFilm))(call.result)
+		return texts.VideoOpener(call.on) .. ": open_video(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.OpenedVideoComposition))(call.result)
 	end
 end
 

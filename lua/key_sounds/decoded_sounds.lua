@@ -1,4 +1,4 @@
--- Decodes all sounds of a sound pack in advance and keeps the samples in memory, so that playing one needs no decoding. Sound packs are untrusted: decoding runs in a sandboxed process (video.video),
+-- Decodes all sounds of a sound pack in advance and keeps the samples in memory, so that playing one needs no decoding. Sound packs are untrusted: decoding runs in a sandboxed process (video.video_reader),
 -- and files over the size and time limits are skipped with an error message.
 --
 --   decoded_sounds.decode(tools, pack, on_change) -> DecodedSounds
@@ -17,7 +17,8 @@
 --   DecodedSound:
 --     sample_count: for each channel
 --     interleaved_samples: from -1 to 1. Can exceed that range if the pack's recommended_volume is above 1
-local films = require("video.video")
+local films = require("video.video_reader")
+local media_source = require("video.media_source")
 local mechvibes_pack = require("key_sounds.mechvibes_pack")
 local memories = require("bind.memory")
 local results = require("results")
@@ -32,7 +33,7 @@ local M = {}
 --:   interleaved_samples = memories.Floats,
 --: }
 --: SoundDecoder = {
---:   open_sound_file = Function({ films.VideoSource, films.VideoOpenedCallback }, {}),
+--:   open_sound_file = Function({ media_source.MediaSource, films.VideoOpenedCallback }, {}),
 --:   allocate_floats = Function({ Number }, { memories.Floats }),
 --: }
 --: DecodingTools = {
@@ -105,7 +106,7 @@ function M.decode(tools, pack, on_change)
 	local files_to_decode, error_messages, sounds_by_key = list_files_to_decode(pack), {}, {} --: is(error_messages, List(String)); is(sounds_by_key, Map(String, DecodedSound))
 	local used_memory_bytes, is_done, is_stopped, is_timed_out = 0, false, false, false
 	local gain = pack.recommended_volume
-	local open_film, cancel_file_timer, cancel_total_timer = nil, nil, nil --: is(open_film, Optional(films.Film)); is(cancel_file_timer, Optional(Function({}, {}))); is(cancel_total_timer, Optional(Function({}, {})))
+	local open_film, cancel_file_timer, cancel_total_timer = nil, nil, nil --: is(open_film, Optional(films.OpenVideo)); is(cancel_file_timer, Optional(Function({}, {}))); is(cancel_total_timer, Optional(Function({}, {})))
 	local function add_error(path, error_message)
 		--: is(path, String); is(error_message, String)
 		--: returns()
@@ -163,9 +164,9 @@ function M.decode(tools, pack, on_change)
 				end
 				if not film then return finish_file(error_message or "can't be opened") end
 				open_film = film
-				local track = film.sounds[1]
+				local track = film.sound_tracks[1]
 				if not track then return finish_file("no audio track") end
-				local sample_rate, channel_count = track.rate, track.channels
+				local sample_rate, channel_count = track.samples_per_second, track.channels
 				if not SUPPORTED_CHANNEL_COUNTS[channel_count] or not (sample_rate >= 1 and sample_rate <= MAX_SAMPLE_RATE and sample_rate % 1 == 0) then return finish_file("unsupported audio format: " .. channel_count .. (channel_count == 1 and " channel, " or " channels, ") .. sample_rate .. " Hz") end
 				local late_segment_count, truncated_segment_count, segments = 0, 0, file_to_decode.segments_to_decode
 				local function decode_segment(segment_index)
@@ -178,7 +179,7 @@ function M.decode(tools, pack, on_change)
 					end
 					-- Rounded down to whole frames, like clipped_frames in key_playback.rs.
 					local start_frame = math.floor(segment.segment_start_ms * sample_rate / 1000)
-					local end_ms, track_seconds = segment.segment_end_ms, track.length
+					local end_ms, track_seconds = segment.segment_end_ms, track.duration_seconds
 					local max_frame_count = MAX_SOUND_SECONDS * sample_rate
 					local segment_frame_count = end_ms and math.floor(end_ms * sample_rate / 1000) - start_frame or track_seconds and math.ceil(track_seconds * sample_rate) - start_frame or max_frame_count
 					local requested_frame_count = math.min(segment_frame_count, max_frame_count)
@@ -190,11 +191,11 @@ function M.decode(tools, pack, on_change)
 					if used_memory_bytes + requested_frame_count * channel_count * 4 > M.MAX_SAMPLE_MEMORY_BYTES then
 						return finish_file("memory limit of " .. M.MAX_SAMPLE_MEMORY_BYTES / 2 ^ 20 .. " MiB reached, " .. #segments - segment_index + 1 .. (segment_index == #segments and " sound" or " sounds") .. " skipped")
 					end
-					film:sound(1, start_frame, requested_frame_count, function(samples, decoding_error_message)
+					film:read_samples(1, start_frame, requested_frame_count, function(samples, decoding_error_message)
 						if is_finished or is_stopped then return end
 						if not samples then return finish_file(decoding_error_message or "can't be decoded") end
 						-- The track length is only exact after decoding; samples after the end are silence.
-						local measured_seconds = track.is_measured and track.length
+						local measured_seconds = track.is_duration_measured and track.duration_seconds
 						local available_frame_count = measured_seconds and math.min(requested_frame_count, math.floor(measured_seconds * sample_rate + 0.5) - start_frame) or requested_frame_count
 						if available_frame_count < 1 then late_segment_count = late_segment_count + 1 else
 							-- A copy of the available length, so that the longer buffer can be freed.

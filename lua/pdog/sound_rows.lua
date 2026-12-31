@@ -12,7 +12,7 @@
 --       "both": a device that does both, as one row. A monitor has none
 --     connected_to: the names of the rows that it gives to or takes from, with ", " between them. is_active: whether sound goes through it now, silence too
 --
--- Not a row: what an app put there for its own use ("made here"), such as its level meters, and the end of a remembered connection that isn't there.
+-- Not a row: what an app put there for its own use ("internal"), such as its level meters, and the end of a remembered connection that isn't there.
 local listing = require("search.item_list")
 local property = require("search.property")
 local results = require("results")

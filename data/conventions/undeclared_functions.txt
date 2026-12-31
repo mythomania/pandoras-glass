@@ -9,21 +9,6 @@ lua/annotated_lua/javascript/refusals.lua: refusals.text_function refusals.patte
 lua/app_stores/itch.lua: return
 lua/app_stores/steam.lua: return
 lua/applications/on_linux.lua: return
-lua/audio_io/alsa_devices.lua: return
-lua/audio_io/alsa_lines.lua: return
-lua/audio_io/alsa_streams.lua: return
-lua/audio_io/app_recordings.lua: return
-lua/audio_io/jack_connections.lua: return
-lua/audio_io/mixed_output.lua: Playing.get_position_samples Playing.set_volume Playing.stop Output.set_master Output.find_wait_ms Output.close return Output.step
-lua/audio_io/pipewire.lua: return
-lua/audio_io/pipewire_connections.lua: return
-lua/audio_io/pipewire_graph.lua: return
-lua/audio_io/pipewire_native.lua: Connection.close Connection.on_ready
-lua/audio_io/pipewire_pod.lua: M.int M.id Reader.is_over Reader.skip Reader.int Reader.long Reader.dict
-lua/audio_io/pulse.lua: M.number M.flag M.format M.volume M.properties Reader.take Reader.number Reader.flag Reader.time Reader.format Reader.places Connection.ask Connection.send Connection.close Connection.on_ready
-lua/audio_io/pulse_audio.lua: return
-lua/audio_io/pulse_audio_kill_stream.lua: return
-lua/audio_io/pulse_sound_output.lua: Playing.get_position_samples Playing.set_volume Playing.stop Output.set_master Output.find_wait_ms Output.close Output.step
 lua/backdrop/backdrop_renderer.lua: M.new
 lua/bind/argument_checks.lua: checks.refuse checks.whole checks.float checks.choice checks.flags checks.boolean checks.some
 lua/bind/bind.lua: return
@@ -199,26 +184,6 @@ lua/linux/worker_process.lua: M.new M.inside
 lua/logs/syslog_files.lua: return
 lua/mail/imap.lua: mailbox
 lua/mail/smtp.lua: return
-lua/media/ffmpeg_cutter.lua: return
-lua/media/ffmpeg_finder.lua: return
-lua/media/ffmpeg_live.lua: return
-lua/media/ffmpeg_mixer.lua: return
-lua/media/ffmpeg_opener.lua: return
-lua/media/ffmpeg_painter.lua: return
-lua/media/ffmpeg_recorder.lua: return
-lua/media/ffmpeg_saver.lua: return
-lua/media/gm_painter.lua: return
-lua/media/library_opener.lua: return
-lua/media/library_player.lua: return
-lua/media/live_video.lua: return
-lua/media/lua_analyzer.lua: return
-lua/media/lua_mixer.lua: return
-lua/media/lua_player.lua: return
-lua/media/lua_renderer.lua: return
-lua/media/magick_finder.lua: return
-lua/media/magick_opener.lua: return
-lua/media/magick_painter.lua: return
-lua/media/vips_painter.lua: return
 lua/model_3d/card_drawer.lua: return
 lua/model_3d/model_reader.lua: return
 lua/model_3d/open_model.lua: return
@@ -374,8 +339,6 @@ lua/pdog_tests/pieces_test.lua: T.edits_give_what_they_give_on_a_string T.edits_
 lua/pdog_tests/png_test.lua: T.reference_images T.premultiply_rounding T.sixteen_bit_rounding T.chunks_split_and_ancillary_skipped T.refuses_bad_files
 lua/persistent_processes/client.lua: return
 lua/persistent_processes/server.lua: return
-lua/players/mpd.lua: return
-lua/players/mpris.lua: return
 lua/power/upower.lua: return
 lua/power/virtual.lua: return
 lua/printers/ipp.lua: return
@@ -452,14 +415,6 @@ lua/unicode/folding.lua: return
 lua/unicode/linebreak.lua: M.class
 lua/unicode/script.lua: M.get_script M.split_into_runs
 lua/unicode/utf8.lua: M.char M.decode
-lua/video/player.lua: Player.play Player.pause Player.close return Player.takes_planes Player.on_display_changed Player.turn
-lua/video/samples.lua: Samples.want
-lua/video/sandboxed_video_decoder.lua: return
-lua/video/stretch.lua: return
-lua/video/subtitle_lines.lua: Lines.want
-lua/video/video.lua: Request.cancel Film.stop_idle_processes Film.close
-lua/video/video_frames.lua: Pictures.want
-lua/video/video_track.lua: M.new Track.restart
 lua/wayland/background_blur.lua: Blur.leave
 lua/wayland/buffers.lua: Pool.available Pool.add Pool.take Pool.draw_here Pool.draw_on_card Pool.begin_later Pool.has_later Pool.is_made Pool.leave_card Pool.draw Pool.close return
 lua/wayland/connection.lua: Connection.adopt Connection.forget Connection.destroy Connection.send Connection.dispatch Connection.await Connection.roundtrip Connection.bind Connection.global Connection.each_global Connection.registry_event Connection.display_event Connection.serve Connection.close return

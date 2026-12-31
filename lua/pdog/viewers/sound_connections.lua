@@ -1,9 +1,9 @@
 -- Shows what gives and takes sound and what is connected to what, and lets a person connect them: drag from a thing on one side onto a thing on the
 -- other. pdog.sound_connections decides what is shown and where; this draws it and has the pointer.
 --
---   sound_connections(o, of) -> a Way for a audio_io.connection_keeper.Keeper, whose `graph` is the audio_io.sound_graph.SoundGraph that it shows. o: Options, below
+--   sound_connections(o, of) -> a Way for a audio_io.connection_store.ConnectionStore, whose `graph` is the audio_io.sound_graph.SoundGraph that it shows. o: Options, below
 --     of: nil, or what makes it the Way for a row of the list of these things (pdog.sound_rows) instead: id: of the Way. shows: the type of the rows.
---       at: the address of the Keeper. thing_key(the row's address) -> the key of the row's thing, or nil if it isn't such an address.
+--       at: the address of the ConnectionStore. thing_key(the row's address) -> the key of the row's thing, or nil if it isn't such an address.
 --       Such a window shows the same view with the row's thing chosen, so that its path is what isn't dimmed; the thing is shown though it may be idle.
 --       Opening the row of a thing that isn't there any more fails and says so
 --
@@ -15,7 +15,7 @@
 --   that can take it, with the line that would be made drawn, Enter connects, Escape gives up. There is no ARIA pattern for this; it's a drag's two ends chosen one
 --   after the other. What the keys are on has a ring (a tile) or a halo (a line), from the first key until the pointer is pressed.
 -- What is chosen dims all that isn't on its path.
--- Remembered: a connection made here is remembered (Keeper.remember) and made again when both its ends are there. One that isn't connected now is a dashed line,
+-- Remembered: a connection made here is remembered (ConnectionStore.remember_connection) and made again when both its ends are there. One that isn't connected now is a dashed line,
 --   and an end that isn't there a pale tile; one that is connected has a dot at each end. "Forget this connection" ends it; Disconnect doesn't. An end moved onto
 --   another tile is remembered there instead.
 -- Undo: connecting, disconnecting, forgetting and moving an end are each a Step, which the window undoes and does again (way.Change). A step holds keys of things: after
@@ -30,7 +30,7 @@ local icon_files = require("applications.icon_files")
 local invoking = require("actions.action")
 local display = require("draw.display_list")
 local carried = require("web.codec")
-local connection_keeper = require("audio_io.connection_keeper")
+local connection_store = require("audio_io.connection_store")
 local json = require("web.json")
 local lists = require("ui.list")
 local looks = require("ui.style_sheets")
@@ -79,8 +79,8 @@ local way = require("pdog.viewer")
 --:   text = String,
 --:   cut = List(Ends),
 --:   made = List(Ends),
---:   forgotten = List(connection_keeper.SavedConnection),
---:   remembered = List(connection_keeper.SavedConnection),
+--:   forgotten = List(connection_store.SavedConnection),
+--:   remembered = List(connection_store.SavedConnection),
 --: }
 --: Options = {
 --:   icon = Function({ icon_files.Names, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}),
@@ -171,12 +171,12 @@ end
 
 local function read_identity(value)
 	--: is(value, Optional(Json))
-	--: returns(Optional(connection_keeper.Identity))
+	--: returns(Optional(connection_store.EndpointIdentity))
 	local f = type(value) == "table" and value.discriminator == "object" and value.fields or nil
-	local gives, kind, application = f and f.is_source, f and f.endpoint_type, f and f.application
+	local gives, kind, application = f and f.is_source, f and f.endpoint_type, f and f.identifier
 	if not f or type(gives) ~= "boolean" or type(kind) ~= "string" or type(application) ~= "string" then return nil end
-	local about, file, icon, said = f.stream_description, f.program_file, f.icon_name, f.last_stream_description
-	local identity = { is_source = gives, endpoint_type = kind, application = application, stream_description = type(about) == "string" and about or nil, program_file = type(file) == "string" and file or nil, icon_name = type(icon) == "string" and icon or nil, last_stream_description = type(said) == "string" and said or nil } --: is(identity, connection_keeper.Identity)
+	local about, file, icon, said = f.required_stream_description, f.executable_name, f.icon_name, f.last_stream_description
+	local identity = { is_source = gives, endpoint_type = kind, identifier = application, required_stream_description = type(about) == "string" and about or nil, executable_name = type(file) == "string" and file or nil, icon_name = type(icon) == "string" and icon or nil, last_stream_description = type(said) == "string" and said or nil } --: is(identity, connection_store.EndpointIdentity)
 	return identity
 end
 
@@ -189,21 +189,21 @@ local function read_keys(value)
 end
 
 local function write_identity(one)
-	--: is(one, connection_keeper.Identity)
+	--: is(one, connection_store.EndpointIdentity)
 	--: returns(Json)
-	local fields = { is_source = one.is_source, endpoint_type = one.endpoint_type, application = one.application } --: is(fields, Map(String, Json))
-	fields.stream_description, fields.program_file, fields.icon_name, fields.last_stream_description = one.stream_description, one.program_file, one.icon_name, one.last_stream_description
+	local fields = { is_source = one.is_source, endpoint_type = one.endpoint_type, identifier = one.identifier } --: is(fields, Map(String, Json))
+	fields.required_stream_description, fields.executable_name, fields.icon_name, fields.last_stream_description = one.required_stream_description, one.executable_name, one.icon_name, one.last_stream_description
 	local out = { discriminator = "object", fields = fields } --: is(out, Json)
 	return out
 end
 
 local function read_kept(value)
 	--: is(value, Optional(Json))
-	--: returns(Optional(connection_keeper.SavedConnection))
+	--: returns(Optional(connection_store.SavedConnection))
 	local f = type(value) == "table" and value.discriminator == "object" and value.fields or nil
 	local from, to = f and read_identity(f.source), f and read_identity(f.destination)
 	if not from or not to then return nil end
-	local kept = { source = from, destination = to } --: is(kept, connection_keeper.SavedConnection)
+	local kept = { source = from, destination = to } --: is(kept, connection_store.SavedConnection)
 	return kept
 end
 
@@ -217,24 +217,24 @@ local function read_graph(value, kept)
 		local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 		local key, gives, kind, name, is_busy = f and f.key, f and f.is_source, f and f.endpoint_type, f and f.name, f and f.is_active
 		if f and type(key) == "string" and type(gives) == "boolean" and type(kind) == "string" and type(name) == "string" and type(is_busy) == "boolean" then
-			local about, icon, process, id, file, other = f.stream_description, f.icon_name, f.process_number, f.application_id, f.program_file, f.other_side
+			local about, icon, process, id, file, other = f.stream_description, f.icon_name, f.process_id, f.app_id, f.executable_name, f.opposite_endpoint_key
 			graph.things[#graph.things + 1] = { key = key, gives = gives, kind = kind, name = name, about = type(about) == "string" and about or nil, icon_name = type(icon) == "string" and icon or nil,
 				process_number = type(process) == "number" and process or nil, application_id = type(id) == "string" and id or nil, program_file = type(file) == "string" and file or nil,
 				other_side = type(other) == "string" and other or nil, is_busy = is_busy }
 		end
 	end
-	for _, one in ipairs(values.is_list(value.fields.lines) and values.expect_items(value.fields.lines) or {}) do
+	for _, one in ipairs(values.is_list(value.fields.connections) and values.expect_items(value.fields.connections) or {}) do
 		local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 		local from, to, is_busy, made_by = f and f.source_key, f and f.destination_key, f and f.is_active, f and f.created_by
 		if type(from) == "string" and type(to) == "string" and type(is_busy) == "boolean" and type(made_by) == "string" then
 			graph.lines[#graph.lines + 1] = { from = from, to = to, is_busy = is_busy, made_by = made_by }
 		end
 	end
-	local remembered = type(kept) == "table" and kept.discriminator == "object" and kept.fields.remembered or nil
+	local remembered = type(kept) == "table" and kept.discriminator == "object" and kept.fields.connections or nil
 	for _, one in ipairs(values.is_list(remembered) and values.expect_items(remembered) or {}) do
 		local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 		local from, to = f and read_identity(f.source), f and read_identity(f.destination)
-		if f and from and to then graph.remembered[#graph.remembered + 1] = { source = from, destination = to, from_keys = read_keys(f.from_keys), to_keys = read_keys(f.to_keys) } end
+		if f and from and to then graph.remembered[#graph.remembered + 1] = { source = from, destination = to, source_keys = read_keys(f.source_keys), destination_keys = read_keys(f.destination_keys) } end
 	end
 	return graph
 end
@@ -315,14 +315,14 @@ return function(o, of)
 			stop_levels()
 			if #keys == 0 then return end
 			followed = sign
-			local given = { discriminator = "object", fields = { keys = { discriminator = "list", items = keys } } } --: is(given, Json)
-			following_levels = reach.follow(reach.create_read_result_address(graph_at, "levels", given), "follow", function(event)
+			local given = { discriminator = "object", fields = { endpoint_keys = { discriminator = "list", items = keys } } } --: is(given, Json)
+			following_levels = reach.follow(reach.create_read_result_address(graph_at, "create_level_meter", given), "subscribe_to_levels", function(event)
 				if is_closed or event.discriminator ~= "heard" or followed ~= sign then return end
 				local heard = json.parse_surrogateescape(event.value)
 				local all = type(heard) == "table" and heard.discriminator == "object" and heard.fields.levels or nil
 				for _, one in ipairs(values.is_list(all) and values.expect_items(all) or {}) do
 					local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
-					local key, peak = f and f.key, f and f.peak
+					local key, peak = f and f.endpoint_key, f and f.peak
 					if type(key) == "string" and type(peak) == "number" then peaks[key] = max(0, min(1, peak)) end
 				end
 				changed()
@@ -501,27 +501,27 @@ return function(o, of)
 					end)
 				end
 			end
-			-- name: "forget" or "add_connection".
+			-- name: "forget_connection" or "add_connection".
 			local function keep(kept, name)
-				--: is(kept, connection_keeper.SavedConnection); is(name, String)
+				--: is(kept, connection_store.SavedConnection); is(name, String)
 				--: returns()
 				calls[#calls + 1] = function(go)
 					ask(name, { discriminator = "object", fields = { source = write_identity(kept.source), destination = write_identity(kept.destination) } }, function(why)
-						go(why and ("Can't %s the connection: %s."):format(name == "forget" and "forget" or "remember", why) or nil)
+						go(why and ("Can't %s the connection: %s."):format(name == "forget_connection" and "forget" or "remember", why) or nil)
 					end)
 				end
 			end
 			if is_forth then
 				for _, one in ipairs(step.cut) do change(one, "disconnect") end
-				for _, one in ipairs(step.forgotten) do keep(one, "forget") end
+				for _, one in ipairs(step.forgotten) do keep(one, "forget_connection") end
 				for _, one in ipairs(step.made) do
 					change(one, "connect")
 					if is_first then
 						calls[#calls + 1] = function(go)
-							ask("remember", { discriminator = "object", fields = { source_key = one.from, destination_key = one.to } }, function(why, value)
+							ask("remember_connection", { discriminator = "object", fields = { source_key = one.from, destination_key = one.to } }, function(why, value)
 								if why then return go(("Can't remember the connection: %s."):format(why)) end
 								local f = type(value) == "table" and value.discriminator == "object" and value.fields or nil
-								local kept = f and read_kept(f.kept)
+								local kept = f and read_kept(f.connection)
 								if f and kept and f.is_new == true then step.remembered[#step.remembered + 1] = kept end
 								go(nil)
 							end)
@@ -531,7 +531,7 @@ return function(o, of)
 				if not is_first then for _, one in ipairs(step.remembered) do keep(one, "add_connection") end end
 			else
 				for _, one in ipairs(step.made) do change(one, "disconnect") end
-				for _, one in ipairs(step.remembered) do keep(one, "forget") end
+				for _, one in ipairs(step.remembered) do keep(one, "forget_connection") end
 				for _, one in ipairs(step.forgotten) do keep(one, "add_connection") end
 				for _, one in ipairs(step.cut) do change(one, "connect") end
 			end
@@ -902,7 +902,7 @@ return function(o, of)
 					continue
 				end
 				-- The line itself is still; one that the session manager made is fainter than one a person made.
-				list_:stroke(points, wide, thin(color, (chosen[key] and 1 or line.made_by == "person" and 0.45 or 0.3) * faint))
+				list_:stroke(points, wide, thin(color, (chosen[key] and 1 or line.made_by == "user" and 0.45 or 0.3) * faint))
 				if #line.remembered > 0 and not (holding and holding.discriminator == "line" and holding.key == key) then
 					local dot = DOT * scale
 					for _, at_ in ipairs({ { x0 * scale, y0 * scale }, { x1 * scale, y1 * scale } }) do
@@ -1098,7 +1098,7 @@ return function(o, of)
 			if is_closed then return end
 			if event.discriminator == "heard" then look() elseif event.discriminator == "started" and event.can_have_missed_events then look() else return end
 		end
-		local following, following_kept = reach.follow(graph_at, "follow", hear), reach.follow(at, "follow", hear)
+		local following, following_kept = reach.follow(graph_at, "subscribe_to_changes", hear), reach.follow(at, "subscribe_to_changes", hear)
 		local close = own.close
 		own.close = function(done)
 			following.cancel()
@@ -1107,6 +1107,6 @@ return function(o, of)
 		end
 		look()
 	end
-	local own = { id = of and of.id or "sound_connections", supported_type_name = of and of.shows or "audio_io.connection_keeper.Keeper", open = open } --: is(own, way.Viewer)
+	local own = { id = of and of.id or "sound_connections", supported_type_name = of and of.shows or "audio_io.connection_store.ConnectionStore", open = open } --: is(own, way.Viewer)
 	return own
 end

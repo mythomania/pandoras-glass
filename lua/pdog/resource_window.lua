@@ -2628,6 +2628,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			return told(nil, why or "there is no window")
 		end
 		opened = window
+		-- The page may have been made while the window opened, before there was one whose state it could follow.
+		noted:record_change("over")
 		if not as then kept:set_field_edit_callback(function(name, how, edit, field) program.edited(now_own, name, how, edit, field) end) end
 		follow()
 		begin_editing(new)

@@ -12,7 +12,7 @@ local companions = require("windows.worker_process")
 local desks = require("windows.window_events")
 local dbus = require("input.dbus")
 local files_of = require("windows.files")
-local films = require("video.video")
+local films = require("video.video_reader")
 local folder = require("folders.folder")
 local folders = require("folders.disk_folder")
 local font_file = require("text.font_file")
@@ -28,7 +28,7 @@ local locked = require("sandboxed_process.process")
 local lockeds = require("windows.sandboxed_process")
 local languages = require("writing.languages")
 local memories = require("bind.memory")
-local mixed_output = require("audio_io.mixed_output")
+local mixed_output = require("audio_io.mixed_sound_output")
 local net_http = require("net.http")
 local networks = require("windows.network")
 local on_disk = require("files.file_system")
@@ -40,7 +40,7 @@ local saving = require("files.save_queue")
 local passings = require("windows.data_exchange")
 local path = require("path")
 local pictures = require("image.image_reader")
-local players = require("video.player")
+local players = require("video.video_player")
 local png = require("draw.png_decoder")
 local servers = require("web.server")
 local sound_lines = require("windows.sound_lines")
@@ -161,7 +161,7 @@ return function(opts)
 
 	local network, listen = networks({ c = c, memory = memory, turns = turns, now_ms = now_ms, now_unix_seconds = unix_time, certificates = function() return files.about(c.WIN_CERTIFICATES) end, random_bytes = random, decoder = unpacker.create_decoder, tls = opts.tls, log = log })
 	local socket = { schedule = turns.wake, wait = turns.wait } --: is(socket, event_loops.WaitableEventLoop)
-	local output = mixed_output({ lines = sound_lines({ c = c, memory = memory, turns = turns, now_ms = now_ms }), event_loop = { now_ms = now_ms, schedule = turns.wake }, memory = memory, log = log, channels = 2, delay_ms = 50 })
+	local output = mixed_output({ playback_device = sound_lines({ c = c, memory = memory, turns = turns, now_ms = now_ms }), event_loop = { now_ms = now_ms, schedule = turns.wake }, memory = memory, log = log, channels = 2, max_delay_ms = 50 })
 	local why_of = texts(c, memory).why
 	-- What shut programs in and wasn't taken away, as this program ended before that. Those of another one that runs are left alone.
 	local state, notes = opts.name and own_directory("state"), ""
@@ -252,7 +252,7 @@ return function(opts)
 		open_index = index.open,
 		get_storage_properties = place_of,
 		sound_output_device = output,
-		open_video = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms }),
+		open_video = films({ files = disk, memory = memory, root = opts.root, event_loop = socket, start_process = start_locked, now_ms = now_ms }),
 		syntax_languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages", ".dll.gz"),
 		create_last_commit_source = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
@@ -266,7 +266,7 @@ return function(opts)
 		font_reader = require("font.font_reader").new({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms }),
 		open_image_source = picture.open_image,
 		read_image = picture.read_image,
-		play_video = players({ memory = memory, sound = output, schedule = turns.wake, now_ms = now_ms }),
+		play_video = players({ memory = memory, sound_output = output, schedule = turns.wake, now_ms = now_ms }),
 		wait_for_events = turns.wait,
 		start_image_converter = nil,
 		get_available_capacity = nil,

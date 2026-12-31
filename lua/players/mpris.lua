@@ -1,178 +1,175 @@
--- mpris_players(tools, bus) -> the players.player.Players on a bus of D-Bus: all programs that have a name below org.mpris.MediaPlayer2.
+-- The MediaPlayers of a D-Bus bus: the programs with a name below org.mpris.MediaPlayer2 (MPRIS).
 --
--- Programs say when something changes, but not that time goes on, and most say when somebody jumps. Those that don't say whether they can do something are
--- taken to be able to, as the specification has it for none of them. What isn't there is told as a program with less.
+-- If a program doesn't say whether it can do something, this assumes that it can.
 local bus_outcomes = require("services.bus_outcomes")
+local call_errors = require("dbus.call_errors")
 local calls = require("dbus.calls")
-local live = require("dbus.mirrored_objects")
-local mpris = require("dbus.made.org_mpris_MediaPlayer2")
-local player_made = require("dbus.made.org_mpris_MediaPlayer2_Player")
-local players = require("players.player")
-local problems = require("dbus.call_errors")
+local marshaling = require("dbus.marshaling")
+local media_player = require("players.player")
+local org_mpris_MediaPlayer2 = require("dbus.made.org_mpris_MediaPlayer2")
+local org_mpris_MediaPlayer2_Player = require("dbus.made.org_mpris_MediaPlayer2_Player")
 local results = require("results")
-local services = require("dbus.service")
-local values = require("dbus.variant_values")
-local wire = require("dbus.marshaling")
+local service = require("dbus.service")
+local variant_values = require("dbus.variant_values")
 
-local PREFIX, PATH = "org.mpris.MediaPlayer2.", "/org/mpris/MediaPlayer2"
-local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS, no_start = true }
---: is(OPTIONS, services.CallOptions)
-local PHASES = { Playing = "playing", Paused = "paused", Stopped = "stopped" }
---: is(PHASES, Map(String, players.Phase))
--- In what times are counted.
-local PER_SECOND = 1e6
+--: local PlaybackState = media_player.PlaybackState
 
-local function seconds(whole)
-	--: is(whole, Optional(wire.Integer64))
+local BUS_NAME_PREFIX, OBJECT_PATH = "org.mpris.MediaPlayer2.", "/org/mpris/MediaPlayer2"
+local CALL_OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS, no_start = true }
+--: is(CALL_OPTIONS, service.CallOptions)
+local PLAYBACK_STATUS_BY_MPRIS_NAME = { Playing = "playing", Paused = "paused", Stopped = "stopped" }
+--: is(PLAYBACK_STATUS_BY_MPRIS_NAME, Map(String, media_player.PlaybackStatus))
+local MICROSECONDS_PER_SECOND = 1e6
+
+local function seconds_from_microseconds(microseconds)
+	--: is(microseconds, Optional(marshaling.Integer64))
 	--: returns(Optional(Number))
-	local number = whole and tonumber(whole)
-	return number and number / PER_SECOND or nil
+	local number = microseconds and tonumber(microseconds)
+	return number and number / MICROSECONDS_PER_SECOND or nil
 end
 
-local function playing_of(all)
-	--: is(all, player_made.Properties)
-	--: returns(players.Playing)
-	local about, artists = all.Metadata or {}, {}
-	--: is(artists, List(String))
-	local function text(key)
+local function playback_state_from_properties(properties)
+	--: is(properties, org_mpris_MediaPlayer2_Player.Properties)
+	--: returns(PlaybackState)
+	local metadata, artist_names = properties.Metadata or {}, {}
+	--: is(artist_names, List(String))
+	local function find_text(key)
 		--: is(key, String)
 		--: returns(Optional(String))
-		local value = values.find_value(about, key)
-		local own = value and values.as_text(value)
-		return own ~= "" and own or nil
+		local value = variant_values.find_value(metadata, key)
+		local text = value and variant_values.as_text(value)
+		return text ~= "" and text or nil
 	end
-	local several = values.find_value(about, "xesam:artist")
-	for _, one in ipairs(several and values.as_items(several) or {}) do
-		local own = values.as_text(one)
-		if own and own ~= "" then artists[#artists + 1] = own end
+	local artists = variant_values.find_value(metadata, "xesam:artist")
+	for _, artist in ipairs(artists and variant_values.as_items(artists) or {}) do
+		local artist_name = variant_values.as_text(artist)
+		if artist_name and artist_name ~= "" then artist_names[#artist_names + 1] = artist_name end
 	end
-	local length = values.find_value(about, "mpris:length")
-	return { is_now = PHASES[all.PlaybackStatus or ""] or "stopped", title = text("xesam:title"), artist_names = artists, album = text("xesam:album"), address = text("xesam:url"),
-		length_seconds = seconds(length and values.as_whole(length)), at_seconds = seconds(all.Position), volume = all.Volume }
+	local length = variant_values.find_value(metadata, "mpris:length")
+	return { playback_status = PLAYBACK_STATUS_BY_MPRIS_NAME[properties.PlaybackStatus or ""] or "stopped", title = find_text("xesam:title"), artist_names = artist_names, album = find_text("xesam:album"), address = find_text("xesam:url"),
+		duration_seconds = seconds_from_microseconds(length and variant_values.as_whole(length)), position_seconds = seconds_from_microseconds(properties.Position), volume = properties.Volume }
 end
 
-return function(tools, bus)
-	--: is(tools, results.EventLoop)
-	--: is(bus, services.Bus)
-	local function player_of(object, name, can)
-		--: is(object, services.ObjectProxy)
-		--: is(name, String)
-		--: is(can, player_made.Properties)
-		--: returns(players.Player)
-		local function find(told)
-			--: is(told, results.ResultCallback(players.Playing))
+return function(event_loop, bus)
+	--: is(event_loop, results.EventLoop); is(bus, service.Bus)
+	--: returns(media_player.MediaPlayers)
+	local function create_player(object, name, properties)
+		--: is(object, service.ObjectProxy); is(name, String); is(properties, org_mpris_MediaPlayer2_Player.Properties)
+		--: returns(media_player.MediaPlayer)
+		local function read_playback_state(callback)
+			--: is(callback, results.ResultCallback(PlaybackState))
 			--: returns(results.Operation)
-			local steps = results.create_operation_sequence()
-			local stopping = { stop = function() end }
-			-- All at once: `follow` tells them, and that is the first thing it does.
-			bus_outcomes.ask(steps, false, function(done)
-				local own = player_made.follow(object, OPTIONS, function(all, problem)
-					stopping.stop()
-					done(all, problem)
+			local operation_sequence = results.create_operation_sequence()
+			local subscription = { stop = function() end }
+			-- The first event of a subscription has all properties.
+			bus_outcomes.ask(operation_sequence, false, function(on_reply)
+				local new_subscription = org_mpris_MediaPlayer2_Player.follow(object, CALL_OPTIONS, function(current_properties, problem)
+					subscription.stop()
+					on_reply(current_properties, problem)
 				end)
-				stopping.stop = own.stop
-				return own.stop
-			end, told, function(all) told(results.success(playing_of(all))) end)
-			return steps.operation
+				subscription.stop = new_subscription.stop
+				return new_subscription.stop
+			end, callback, function(current_properties) callback(results.success(playback_state_from_properties(current_properties))) end)
+			return operation_sequence.operation
 		end
-		local function simple(call)
-			--: is(call, Function({ services.ObjectProxy, services.CallOptions, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}) }, { Function({}, {}) }))
+		local function create_call_function(call)
+			--: is(call, Function({ service.ObjectProxy, service.CallOptions, Function({ Optional(calls.EmptyReply), Optional(call_errors.Problem) }, {}) }, { Function({}, {}) }))
 			--: returns(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
-			return function(told) return bus_outcomes.tell_done(function(done) return call(object, OPTIONS, done) end, told) end
+			return function(callback) return bus_outcomes.tell_done(function(on_reply) return call(object, CALL_OPTIONS, on_reply) end, callback) end
 		end
-		local function jump_to(at_seconds, told)
-			--: is(at_seconds, Number)
-			--: is(told, results.ResultCallback(results.NoValue))
+		local function seek_to(position_seconds, callback)
+			--: is(position_seconds, Number); is(callback, results.ResultCallback(results.NoValue))
 			--: returns(results.Operation)
-			local steps = results.create_operation_sequence()
-			bus_outcomes.ask(steps, false, function(done) return player_made.read.Metadata(object, OPTIONS, done) end, told, function(about)
-				local track, length = values.find_value(about, "mpris:trackid"), values.find_value(about, "mpris:length")
-				local path, long = track and values.as_text(track), seconds(length and values.as_whole(length))
-				if not path then return told(results.failed("nothing is playing")) end
-				-- A player ignores what is beyond the end, and says nothing.
-				if at_seconds < 0 or long and at_seconds > long then return told(results.failed("it isn't that long")) end
-				bus_outcomes.ask(steps, true, function(done) return player_made.call.SetPosition(object, path, math.floor(at_seconds * PER_SECOND), OPTIONS, done) end, told, function() told(results.success_without_value) end)
+			local operation_sequence = results.create_operation_sequence()
+			bus_outcomes.ask(operation_sequence, false, function(on_reply) return org_mpris_MediaPlayer2_Player.read.Metadata(object, CALL_OPTIONS, on_reply) end, callback, function(metadata)
+				local track_id_value, length_value = variant_values.find_value(metadata, "mpris:trackid"), variant_values.find_value(metadata, "mpris:length")
+				local track_id, duration_seconds = track_id_value and variant_values.as_text(track_id_value), seconds_from_microseconds(length_value and variant_values.as_whole(length_value))
+				if not track_id then return callback(results.failed("nothing is playing")) end
+				-- Players ignore a position after the end without an error.
+				if position_seconds < 0 or duration_seconds and position_seconds > duration_seconds then return callback(results.failed("it isn't that long")) end
+				bus_outcomes.ask(operation_sequence, true, function(on_reply) return org_mpris_MediaPlayer2_Player.call.SetPosition(object, track_id, math.floor(position_seconds * MICROSECONDS_PER_SECOND), CALL_OPTIONS, on_reply) end, callback, function() callback(results.success_without_value) end)
 			end)
-			return steps.operation
+			return operation_sequence.operation
 		end
-		local function change_volume(volume, told)
-			--: is(volume, Number)
-			--: is(told, results.ResultCallback(results.NoValue))
+		local function set_volume(volume, callback)
+			--: is(volume, Number); is(callback, results.ResultCallback(results.NoValue))
 			--: returns(results.Operation)
-			if volume < 0 or volume > 1 then return results.deliver_later(tools, told, results.failed("a volume is from 0 to 1")) end
-			return bus_outcomes.tell_done(function(done) return player_made.write.Volume(object, volume, OPTIONS, done) end, told)
+			if volume < 0 or volume > 1 then return results.deliver_later(event_loop, callback, results.failed("a volume is from 0 to 1")) end
+			return bus_outcomes.tell_done(function(on_reply) return org_mpris_MediaPlayer2_Player.write.Volume(object, volume, CALL_OPTIONS, on_reply) end, callback)
 		end
-		local function play(told)
-			--: is(told, results.ResultCallback(results.NoValue))
+		local function play(callback)
+			--: is(callback, results.ResultCallback(results.NoValue))
 			--: returns(results.Operation)
-			local steps = results.create_operation_sequence()
-			-- Play does nothing then, and says nothing.
-			bus_outcomes.ask(steps, false, function(done) return player_made.read.CanPlay(object, OPTIONS, done) end, told, function(can_play)
-				if not can_play then return told(results.failed("there is nothing to play")) end
-				bus_outcomes.ask(steps, true, function(done) return player_made.call.Play(object, OPTIONS, done) end, told, function() told(results.success_without_value) end)
+			local operation_sequence = results.create_operation_sequence()
+			-- If there is nothing to play, Play does nothing and returns no error.
+			bus_outcomes.ask(operation_sequence, false, function(on_reply) return org_mpris_MediaPlayer2_Player.read.CanPlay(object, CALL_OPTIONS, on_reply) end, callback, function(can_play)
+				if not can_play then return callback(results.failed("there is nothing to play")) end
+				bus_outcomes.ask(operation_sequence, true, function(on_reply) return org_mpris_MediaPlayer2_Player.call.Play(object, CALL_OPTIONS, on_reply) end, callback, function() callback(results.success_without_value) end)
 			end)
-			return steps.operation
+			return operation_sequence.operation
 		end
-		local function follow(follower)
-			--: is(follower, results.EventListener(players.Playing))
+		local function subscribe_to_playback_state(unordered_listener)
+			--: is(unordered_listener, results.EventListener(PlaybackState))
 			--: returns(results.Operation)
-			local steady, is_first = results.create_order_enforcing_listener(follower), true
-			local own = player_made.follow(object, OPTIONS, function(all, problem)
-				if not all then return steady.on_interrupted(problem and problem.text or "it no longer exists") end
-				steady.on_started({ can_have_missed_events = not is_first })
-				is_first = false
-				steady.on_event(playing_of(all))
+			local listener, has_started_before = results.create_order_enforcing_listener(unordered_listener), false
+			local property_subscription = org_mpris_MediaPlayer2_Player.follow(object, CALL_OPTIONS, function(current_properties, problem)
+				if not current_properties then return listener.on_interrupted(problem and problem.text or "it no longer exists") end
+				listener.on_started({ can_have_missed_events = has_started_before })
+				has_started_before = true
+				listener.on_event(playback_state_from_properties(current_properties))
 			end)
-			local stop_jumps = player_made.hear.Seeked(object, function(signal) if signal then own.refresh() end end)
+			-- Changes of Position aren't reported, only seeking is.
+			local unsubscribe_from_seeked = org_mpris_MediaPlayer2_Player.hear.Seeked(object, function(signal) if signal then property_subscription.refresh() end end)
 			return { cancel = function()
-				own.stop()
-				stop_jumps()
+				property_subscription.stop()
+				unsubscribe_from_seeked()
 			end }
 		end
-		return { name = name, find_playing = find, play = play, pause = simple(player_made.call.Pause), stop = simple(player_made.call.Stop), skip = can.CanGoNext ~= false and simple(player_made.call.Next) or nil,
-			skip_back = can.CanGoPrevious ~= false and simple(player_made.call.Previous) or nil, jump_to = can.CanSeek ~= false and jump_to or nil, change_volume = can.Volume and change_volume or nil, follow = follow }
+		return { name = name, read_playback_state = read_playback_state, play = play, pause = create_call_function(org_mpris_MediaPlayer2_Player.call.Pause), stop = create_call_function(org_mpris_MediaPlayer2_Player.call.Stop),
+			skip_to_next = properties.CanGoNext ~= false and create_call_function(org_mpris_MediaPlayer2_Player.call.Next) or nil, skip_to_previous = properties.CanGoPrevious ~= false and create_call_function(org_mpris_MediaPlayer2_Player.call.Previous) or nil,
+			seek_to = properties.CanSeek ~= false and seek_to or nil, set_volume = properties.Volume and set_volume or nil, subscribe_to_playback_state = subscribe_to_playback_state }
 	end
 
-	return { list = function(told)
-		--: is(told, results.ResultCallback(List(players.Player)))
-		local steps, is_over = results.create_operation_sequence(), false
-		steps.set_current_operation({ cancel = function()
-			if is_over then return end
-			is_over = true
-			told({ discriminator = "stopped" })
+	return { list_players = function(callback)
+		--: is(callback, results.ResultCallback(List(media_player.MediaPlayer)))
+		local operation_sequence, is_finished = results.create_operation_sequence(), false
+		operation_sequence.set_current_operation({ cancel = function()
+			if is_finished then return end
+			is_finished = true
+			callback({ discriminator = "stopped" })
 		end })
-		bus.names(function(names, problem)
-			if is_over then return end
-			if not names then
-				is_over = true
-				return told(bus_outcomes.error_result_from_problem(problem, false))
+		bus.names(function(bus_names, problem)
+			if is_finished then return end
+			if not bus_names then
+				is_finished = true
+				return callback(bus_outcomes.error_result_from_problem(problem, false))
 			end
-			local found, all = {}, {}
-			--: is(found, List(services.ObjectProxy)); is(all, List(players.Player))
-			for _, one in ipairs(names) do if one.has_owner and one.name:sub(1, #PREFIX) == PREFIX then found[#found + 1] = bus.service(one.name).object(PATH) end end
-			local function next_one()
+			local remaining_objects, players = {}, {}
+			--: is(remaining_objects, List(service.ObjectProxy)); is(players, List(media_player.MediaPlayer))
+			for _, bus_name in ipairs(bus_names) do if bus_name.has_owner and bus_name.name:sub(1, #BUS_NAME_PREFIX) == BUS_NAME_PREFIX then remaining_objects[#remaining_objects + 1] = bus.service(bus_name.name).object(OBJECT_PATH) end end
+			local function read_next_player()
 				--: returns()
-				local object = table.remove(found, 1)
+				local object = table.remove(remaining_objects, 1)
 				if not object then
-					is_over = true
-					return told(results.success(all))
+					is_finished = true
+					return callback(results.success(players))
 				end
-				-- One that has gone meanwhile, or hangs, isn't there for the others.
-				mpris.read.Identity(object, OPTIONS, function(name)
-					if is_over then return end
-					local stopping, is_told = { stop = function() end }, false
-					local own = player_made.follow(object, OPTIONS, function(can)
-						if is_told or is_over then return end
-						is_told = true
-						stopping.stop()
-						if can then all[#all + 1] = player_of(object, name or object.service:sub(#PREFIX + 1), can) end
-						next_one()
+				org_mpris_MediaPlayer2.read.Identity(object, CALL_OPTIONS, function(name)
+					if is_finished then return end
+					local subscription, has_reply = { stop = function() end }, false
+					local new_subscription = org_mpris_MediaPlayer2_Player.follow(object, CALL_OPTIONS, function(properties)
+						if has_reply or is_finished then return end
+						has_reply = true
+						subscription.stop()
+						-- Programs that have ended meanwhile or don't reply are left out.
+						if properties then players[#players + 1] = create_player(object, name or object.service:sub(#BUS_NAME_PREFIX + 1), properties) end
+						read_next_player()
 					end)
-					stopping.stop = own.stop
+					subscription.stop = new_subscription.stop
 				end)
 			end
-			next_one()
+			read_next_player()
 		end)
-		return steps.operation
+		return operation_sequence.operation
 	end }
 end

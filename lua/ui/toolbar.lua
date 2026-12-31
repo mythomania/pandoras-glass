@@ -18,8 +18,8 @@ local floor, max, min = math.floor, math.max, math.min
 
 --: SliderTip = { text = String, image = Optional(pixel_images.PixelImage) }
 -- The waveform of a recording, displayed as the track of a slider. As long as it doesn't change, it must be the same table.
--- sample_pairs: pair_count times two bytes: the smallest and the largest sample of each section, as signed 8-bit integers (Peaks in
--- video.video).
+-- sample_pairs: pair_count times two bytes: the smallest and the largest sample of each section, as signed 8-bit integers (WaveformPeaks in
+-- video.video_reader).
 -- known_fraction: the part of the slider's range that they cover. It's less than 1 while only the start has been read.
 -- samples: only for pages, which can't read bytes: the smallest and the largest sample of sections with the same length, from -127 to 127.
 -- Windows ignore it.

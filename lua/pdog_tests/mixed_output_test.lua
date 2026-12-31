@@ -1,5 +1,5 @@
--- audio_io.mixed_output over a made-up line and a clock that only goes when the test says so: what comes out of the line is known to the sample. That the real lines do as this one is in tests/sound_lines_test.lua.
-local mixed_output = require("audio_io.mixed_output")
+-- audio_io.mixed_sound_output over a made-up line and a clock that only goes when the test says so: what comes out of the line is known to the sample. That the real lines do as this one is in tests/sound_lines_test.lua.
+local mixed_output = require("audio_io.mixed_sound_output")
 local results = require("results")
 local support = ...
 local eq, memory = support.eq, support.memory
@@ -12,15 +12,15 @@ local function made(options)
 	local own = { out = { {}, {} }, can_open = true, opened = 0, is_open = false, logged = {}, now = 1000 }
 	local waiting = {}
 	local tools = { now_ms = function() return own.now end, schedule = function(f, time) waiting[f] = time end }
-	local lines = { name = "made up", open = function(wanted, told)
+	local playback_device = { name = "made up", open_stream = function(wanted, told)
 		return results.deliver_later(tools, function(result)
 			if result.discriminator ~= "done" then return told(result) end
 			if not own.can_open then return told({ discriminator = "not now", error_message = "somebody else has it" }) end
 			own.opened, own.is_open = own.opened + 1, true
-			local buffer, size = {}, math.floor(wanted.delay_ms * RATE / 1000)
+			local buffer, size = {}, math.floor(wanted.max_delay_ms * RATE / 1000)
 			local follower
-			local line = { samples_per_second = RATE, channels = wanted.channels, is_alone = true, knows_delay = function() return true end, find_delay_samples = function() return #buffer end, close = function() own.is_open = false end }
-			function line.follow(given)
+			local line = { samples_per_second = RATE, channels = wanted.channels, has_exclusive_access = true, is_delay_complete = function() return true end, get_delay_samples = function() return #buffer end, mark_samples_complete = function() end, close = function() own.is_open = false end }
+			function line.subscribe(given)
 				follower = given
 				return { cancel = function() follower = nil end }
 			end
@@ -37,7 +37,7 @@ local function made(options)
 				end
 				for i = count + 1, #buffer do rest[#rest + 1] = buffer[i] end
 				buffer = rest
-				if follower and size > #buffer then follower.on_event({ discriminator = "room", samples = size - #buffer }) end
+				if follower and size > #buffer then follower.on_event({ discriminator = "writable", writable_samples = size - #buffer }) end
 			end
 			own.break_line = function()
 				own.is_open, own.play = false, nil
@@ -58,14 +58,14 @@ local function made(options)
 			if own.play then own.play(1) end
 		end
 	end
-	own.output = mixed_output({ lines = lines, event_loop = tools, memory = memory, log = function(text) own.logged[#own.logged + 1] = text end, channels = 2, delay_ms = 100 })
+	own.output = mixed_output({ playback_device = playback_device, event_loop = tools, memory = memory, log = function(text) own.logged[#own.logged + 1] = text end, channels = 2, max_delay_ms = 100 })
 	return own
 end
 
 -- value(i, channel) for each sample; asked: from where it was read
 local function sound(rate, channels, count, value, is_ready)
-	local own = { rate = rate, channels = channels, count = count, asked = {} }
-	function own.read(from, wanted)
+	local own = { samples_per_second = rate, channels = channels, sample_count = count, asked = {} }
+	function own.read_samples(from, wanted)
 		assert(from >= 0 and wanted > 0 and not (count and from + wanted > count), "it was asked for samples that it doesn't have")
 		if is_ready and not is_ready() then return nil end
 		own.asked[#own.asked + 1] = { from, wanted }
@@ -87,13 +87,13 @@ function T.several_at_once_each_with_its_volume()
 	near(own.out[2][5000], 0.25, 1e-6)
 	near(one:get_position_samples(), two:get_position_samples(), 0.001)
 	own.go(400)
-	eq(two.has_playback_ended, true)
-	eq(one.has_playback_ended, false)
+	eq(two.has_ended, true)
+	eq(one.has_ended, false)
 	local begin = first_heard(own.out[1])
 	near(own.out[1][begin + RATE / 2 - 1], 0.375, 1e-6, "the last of the short one")
 	near(own.out[1][begin + RATE / 2], 0.25, 1e-6, "after it")
 	own.go(500)
-	eq(one.has_playback_ended, true)
+	eq(one.has_ended, true)
 	eq(one:get_position_samples(), RATE)
 	-- Louder than possible is as loud as possible.
 	own.output:play(sound(RATE, 1, nil, function() return 0.9 end))
@@ -139,7 +139,7 @@ function T.each_sample_is_asked_for_once_and_in_order()
 		one = sound(rate, 1, rate, function(i) return i / rate end)
 		local playing = own.output:play(one)
 		own.go(1300)
-		eq(playing.has_playback_ended, true)
+		eq(playing.has_ended, true)
 		local at = 0
 		for _, asked in ipairs(one.asked) do
 			eq(asked[1], at)
@@ -199,9 +199,9 @@ function T.one_that_can_not_be_read()
 	local good = own.output:play(sound(RATE, 1, nil, function() return 0.5 end))
 	local playing = own.output:play(bad)
 	own.go(200)
-	eq(playing.has_playback_ended, true)
-	assert(playing.problem:find("it is broken", 1, true), playing.problem)
-	eq(good.has_playback_ended, false)
+	eq(playing.has_ended, true)
+	assert(playing.error_message:find("it is broken", 1, true), playing.error_message)
+	eq(good.has_ended, false)
 	eq(own.out[1][#own.out[1]], 0.5)
 end
 
@@ -213,18 +213,18 @@ function T.a_line_that_goes_away_and_comes_back()
 	local at = playing:get_position_samples()
 	own.can_open = false
 	own.break_line()
-	eq(own.output.problem, "it was pulled out")
+	eq(own.output.error_message, "it was pulled out")
 	near(playing:get_position_samples(), at, 1)
 	own.go(1000)
 	near(playing:get_position_samples(), at + RATE, 100)
-	eq(own.output.problem, "somebody else has it")
+	eq(own.output.error_message, "somebody else has it")
 	local short = own.output:play(sound(RATE, 1, RATE / 10, function() return 0 end))
 	own.go(200)
-	eq(short.has_playback_ended, true)
+	eq(short.has_ended, true)
 	own.can_open = true
 	own.go(1200)
 	eq(own.opened, 2)
-	eq(own.output.problem, nil)
+	eq(own.output.error_message, nil)
 	near(playing:get_position_samples(), own.out[1][#own.out[1]] * 1e6, 2)
 	near(playing:get_position_samples(), at + 2.4 * RATE, 0.12 * RATE)
 end
@@ -250,8 +250,8 @@ function T.nobody_opens_a_line()
 	own.can_open = false
 	local playing = own.output:play(sound(RATE, 1, RATE, function() return 0.5 end))
 	own.go(1200)
-	eq(playing.has_playback_ended, true)
-	eq(own.output.problem, "somebody else has it")
+	eq(playing.has_ended, true)
+	eq(own.output.error_message, "somebody else has it")
 end
 
 return T
