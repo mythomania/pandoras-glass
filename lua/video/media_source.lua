@@ -1,26 +1,26 @@
--- The file of a film or picture that somebody wants to open, for a locked process to read.
---
---   source(files, from) -> an open file (linux.files), or nil and why; from: { path } or { bytes }. enlarged: of a picture without pixels: as if the file named a size so many times as large, 1 or more
+-- Opens the video, sound or image file that a sandboxed process reads.
 local files = require("files.file_system")
 
---: MediaSource = { path = Optional(String), bytes = Optional(String), enlarged = Optional(Number) }
+-- Either `path` or `bytes` is set. `vector_image_scale` multiplies the size of an image without pixels (such as SVG), 1 or more.
+--: MediaSource = { path = Optional(String), bytes = Optional(String), vector_image_scale = Optional(Number) }
 
-local function source(its_files, from)
-	--: is(its_files, files.Files)
-	--: is(from, MediaSource)
+-- Returns the open file, or nil and an error message. An empty file is an error.
+local function open_media_source(file_system, media_source)
+	--: is(file_system, files.Files)
+	--: is(media_source, MediaSource)
 	--: returns(Optional(files.File), Optional(String))
-	local path, bytes = from.path, from.bytes
+	local path, bytes = media_source.path, media_source.bytes
 	if not path then
 		if not bytes or bytes == "" then return nil, "it's empty" end
-		return its_files.in_memory("film", bytes)
+		return file_system.in_memory("film", bytes)
 	end
-	local file, why = its_files.open(path)
-	if not file then return nil, why end
-	local size
-	size, why = file:size()
-	if size and size > 0 then return file end
+	local file, error_message = file_system.open(path)
+	if not file then return nil, error_message end
+	local size_bytes
+	size_bytes, error_message = file:size()
+	if size_bytes and size_bytes > 0 then return file end
 	file:close()
-	return nil, why or path .. " is empty"
+	return nil, error_message or path .. " is empty"
 end
 
-return source
+return open_media_source

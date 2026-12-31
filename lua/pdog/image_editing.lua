@@ -82,7 +82,7 @@ function M.new(o)
 		steps.set_current_operation(file.read(function(got)
 			if got.discriminator ~= "done" then return fail(got) end
 			local bytes = got.value
-			local request = o.open({ bytes = bytes, enlarged = enlarged }, function(picture, why)
+			local request = o.open({ bytes = bytes, vector_image_scale = enlarged }, function(picture, why)
 				if not picture then return fail(results.failed(why or "Can't read the image.")) end
 				if steps.is_canceled() then
 					picture:close()

@@ -119,7 +119,7 @@ local function decode(pack, files)
 	local tools = { sound_decoder = { allocate_floats = floats, open_sound_file = function(source, callback)
 		local file = files[source.bytes]
 		if type(file) ~= "table" then return file and callback(nil, file) end
-		callback({ sounds = file.tracks or { file }, sound = function(_, _, from_sample, count, callback_samples)
+		callback({ sound_tracks = file.tracks or { file }, read_samples = function(_, _, from_sample, count, callback_samples)
 			requested[#requested + 1] = from_sample .. "+" .. count
 			callback_samples(floats(count * file.channels))
 		end, close = function() closed = closed + 1 end })
@@ -135,7 +135,7 @@ local function pack_of(defines) return assert(packs.read([=[{"name":"x","key_def
 
 function T.decodes_each_used_segment_once()
 	local pack = assert(packs.read([=[{"name":"x","sound":"a","defines":{"30":[100,50],"31":[100,50],"32":[0,10],"33":[5000,10],"34":[990,100]}}]=]))
-	local decoded_pack, calls = decode(pack, { a = { rate = 1000, channels = 1, length = 1, is_measured = true } })
+	local decoded_pack, calls = decode(pack, { a = { samples_per_second = 1000, channels = 1, duration_seconds = 1, is_duration_measured = true } })
 	eq(decoded_pack.has_decoded_all(), true)
 	eq(table.concat(calls.requested, " "), "0+10 100+50 990+10")
 	eq(decoded_pack.sample_memory_bytes(), 280)
@@ -145,14 +145,14 @@ end
 
 function T.handles_extremely_large_times()
 	local pack = assert(packs.read([=[{"name":"x","sound":"a","defines":{"30":[1e308,1e308],"31":[0,1e308],"32":[1e300,1e300]}}]=]))
-	local decoded_pack, calls = decode(pack, { a = { rate = 1000, channels = 1, length = 1, is_measured = true } })
+	local decoded_pack, calls = decode(pack, { a = { samples_per_second = 1000, channels = 1, duration_seconds = 1, is_duration_measured = true } })
 	eq(decoded_pack.has_decoded_all(), true)
 	eq(table.concat(calls.requested, " "), "0+1000")
 end
 
 function T.handles_broken_and_huge_files()
-	local decoded_pack = decode(pack_of([=[{"30":"broken","31":"film","32":"odd","33":"long","34":"good"}]=]), { broken = "it's broken", film = { tracks = {}, channels = 1 }, odd = { rate = 48000, channels = 77 },
-		long = { rate = 48000, channels = 2, length = 1e9 }, good = { rate = 48000, channels = 2, length = 0.1, is_measured = true } })
+	local decoded_pack = decode(pack_of([=[{"30":"broken","31":"film","32":"odd","33":"long","34":"good"}]=]), { broken = "it's broken", film = { tracks = {}, channels = 1 }, odd = { samples_per_second = 48000, channels = 77 },
+		long = { samples_per_second = 48000, channels = 2, duration_seconds = 1e9 }, good = { samples_per_second = 48000, channels = 2, duration_seconds = 0.1, is_duration_measured = true } })
 	eq(decoded_pack.has_decoded_all(), true)
 	local text = table.concat(decoded_pack.decoding_error_messages(), "\n")
 	for _, part in ipairs({ "“broken”: it's broken.", "“film”: no audio track.", "77 channels", "“long”: 1 sound longer than 10 seconds truncated" }) do assert(text:find(part, 1, true), part .. " in " .. text) end
@@ -165,7 +165,7 @@ function T.limits_sample_memory()
 	local number = 0
 	for iohook_code in pairs(key_places.by_iohook_code) do
 		number = number + 1
-		defines[number], files["f" .. number] = ('"%d":"f%d"'):format(iohook_code, number), { rate = 192000, channels = 8, length = 100 }
+		defines[number], files["f" .. number] = ('"%d":"f%d"'):format(iohook_code, number), { samples_per_second = 192000, channels = 8, duration_seconds = 100 }
 	end
 	local decoded_pack = decode(pack_of("{" .. table.concat(defines, ",") .. "}"), files)
 	eq(decoded_pack.has_decoded_all(), true)

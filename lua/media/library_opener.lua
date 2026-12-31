@@ -22,8 +22,8 @@ local video_source = require("video.media_source")
 local max, min = math.max, math.min
 
 --: ImageLibraryOpener = Function({ video_source.MediaSource, Function({ Optional(image_reader.OpenImage), Optional(String) }, {}) }, { image_reader.Request })
---: VideoLibraryOpener = Function({ video_library.VideoSource, Function({ Optional(video_library.Film), Optional(String) }, {}) }, {})
---: VideoLibraryPlayer = Function({ video_library.Film }, { video_player.Player })
+--: VideoLibraryOpener = Function({ video_source.MediaSource, Function({ Optional(video_library.OpenVideo), Optional(String) }, {}) }, {})
+--: VideoLibraryPlayer = Function({ video_library.OpenVideo }, { video_player.Player })
 --: LibraryOpenerOptions = { event_loop = results.EventLoop, memory = memories.Memory, temporary_copies = temporary_copies.TemporaryCopies, open_image = ImageLibraryOpener, open_video = VideoLibraryOpener, create_player = Optional(VideoLibraryPlayer) }
 
 -- The size limit of one response of the library.
@@ -112,13 +112,13 @@ return function(options)
 	end
 
 	local function create_sound(library_video, sound_number, sound_info)
-		--: is(library_video, video_library.Film)
+		--: is(library_video, video_library.OpenVideo)
 		--: is(sound_number, Number)
-		--: is(sound_info, video_library.Sound)
+		--: is(sound_info, video_library.SoundTrackInfo)
 		--: returns(sounds.SoundComposition)
-		return { discriminator = "source", source = { channels = sound_info.channels, samples_per_second = sound_info.rate, duration_seconds = sound_info.length, read_samples = function(sample_range, callback)
+		return { discriminator = "source", source = { channels = sound_info.channels, samples_per_second = sound_info.samples_per_second, duration_seconds = sound_info.duration_seconds, read_samples = function(sample_range, callback)
 			local first_sample, sample_count = sample_range.first_sample, sample_range.sample_count
-			local samples_read, operation_sequence, read_count = audio_mixing.create_samples(memory, sound_info.rate, sound_info.channels, sample_count), results.create_operation_sequence(), 0
+			local samples_read, operation_sequence, read_count = audio_mixing.create_samples(memory, sound_info.samples_per_second, sound_info.channels, sample_count), results.create_operation_sequence(), 0
 			local function read_next_part()
 				--: returns()
 				if read_count >= sample_count then return callback(results.success(samples_read)) end
@@ -131,7 +131,7 @@ return function(options)
 					read_count = read_count + part_samples
 					read_next_part()
 				end, function(on_answer)
-					local request = library_video:sound(sound_number, first_sample + read_count, part_samples, function(samples, error_message) on_answer(samples, error_message) end)
+					local request = library_video:read_samples(sound_number, first_sample + read_count, part_samples, function(samples, error_message) on_answer(samples, error_message) end)
 					return function() request:cancel() end
 				end))
 			end
@@ -142,19 +142,19 @@ return function(options)
 	end
 
 	local function create_subtitles(library_video, subtitle_number)
-		--: is(library_video, video_library.Film)
+		--: is(library_video, video_library.OpenVideo)
 		--: is(subtitle_number, Number)
 		--: returns(videos.SubtitleComposition)
 		return { discriminator = "source", read_lines = function(time_range, callback)
 			local start_seconds, end_seconds = time_range.start_seconds, time_range.end_seconds
 			return run_request(function(result)
-				--: is(result, results.Result(List(video_library.Line)))
+				--: is(result, results.Result(List(video_library.DecodedSubtitleLine)))
 				if result.discriminator ~= "done" then return callback(result) end
 				local subtitle_lines = {} --: is(subtitle_lines, List(videos.SubtitleLine))
-				for i, line in ipairs(result.value) do subtitle_lines[i] = { start_seconds = line.start_seconds, duration_seconds = line.length, text = line.text } end
+				for i, line in ipairs(result.value) do subtitle_lines[i] = { start_seconds = line.start_seconds, duration_seconds = line.duration_seconds, text = line.text } end
 				callback(results.success(subtitle_lines))
 			end, function(on_answer)
-				local request = library_video:lines(subtitle_number, start_seconds, end_seconds, function(lines, error_message) on_answer(lines, error_message) end)
+				local request = library_video:read_subtitle_lines(subtitle_number, start_seconds, end_seconds, function(lines, error_message) on_answer(lines, error_message) end)
 				return function() request:cancel() end
 			end)
 		end }
@@ -168,40 +168,38 @@ return function(options)
 
 	-- duration_seconds: once it's known.
 	local function create_video(library_video, duration_seconds, cover_image, losses)
-		--: is(library_video, video_library.Film)
+		--: is(library_video, video_library.OpenVideo)
 		--: is(duration_seconds, Number)
 		--: is(cover_image, Optional(pixel_buffer.RgbaImage))
 		--: is(losses, List(results.DataLoss))
 		--: returns(videos.VideoComposition)
-		local image_info, composition, frames_per_second = library_video.pictures, nil, nil
+		local image_info, composition, frames_per_second = library_video.video_track, nil, nil
 		--: is(composition, Optional(images.ImageComposition))
 		--: is(frames_per_second, Optional(Number))
 		if image_info then
 			composition, frames_per_second = { discriminator = "source", source = { width_px = image_info.width, height_px = image_info.height, duration_seconds = duration_seconds, read_image = function(position_seconds, callback)
 				return run_request(callback, function(on_answer)
-					local request = library_video:picture(position_seconds, function(image, error_message) on_answer(image and pixel_buffer.image_from_pixel_image(memory, image, 0, 0) or nil, error_message) end, nil)
+					local request = library_video:read_frame_at(position_seconds, { output_size = nil, can_return_planes = false }, function(image, error_message) on_answer(image and pixel_buffer.image_from_pixel_image(memory, image, 0, 0) or nil, error_message) end)
 					return function() request:cancel() end
 				end)
-			end } }, image_info.rate
+			end } }, image_info.frames_per_second
 			if image_info.rotation_degrees_clockwise ~= 0 then composition = { discriminator = "rotated", input = composition, degrees_clockwise = image_info.rotation_degrees_clockwise, mixing_space = nil } end
 		end
-		local sound_tracks, subtitle_tracks, chapters = {}, {}, {}
+		local sound_tracks, subtitle_tracks = {}, {}
 		--: is(sound_tracks, List(videos.SoundTrack))
 		--: is(subtitle_tracks, List(videos.SubtitleTrack))
-		--: is(chapters, List(videos.VideoChapter))
-		for i, sound_info in ipairs(library_video.sounds) do sound_tracks[i] = { sound = create_sound(library_video, i, sound_info), language = get_known_text(sound_info.language), title = get_known_text(sound_info.title) } end
-		for i, subtitle_info in ipairs(library_video.texts) do
+		for i, sound_info in ipairs(library_video.sound_tracks) do sound_tracks[i] = { sound = create_sound(library_video, i, sound_info), language = get_known_text(sound_info.language), title = get_known_text(sound_info.title) } end
+		for i, subtitle_info in ipairs(library_video.subtitle_tracks) do
 			if subtitle_info.is_text then subtitle_tracks[#subtitle_tracks + 1] = { subtitles = create_subtitles(library_video, i), language = get_known_text(subtitle_info.language), title = get_known_text(subtitle_info.title) }
 			else losses[#losses + 1] = { lost_item_description = "the subtitles" .. (subtitle_info.language ~= "" and " in " .. subtitle_info.language or ""), reason = "they are pictures, and not text" } end
 		end
-		for i, chapter in ipairs(library_video.chapters) do chapters[i] = { start_seconds = chapter.start_seconds, title = chapter.title } end
 		local cover_composition = nil
 		--: is(cover_composition, Optional(images.ImageComposition))
 		if cover_image then
 			local image = cover_image
 			cover_composition = { discriminator = "source", source = { width_px = image.bounds.width_px, height_px = image.bounds.height_px, duration_seconds = nil, read_image = function(_, callback) return results.deliver_later(event_loop, callback, results.success(image)) end } }
 		end
-		return { duration_seconds = duration_seconds, image = composition, frames_per_second = frames_per_second, sound_tracks = sound_tracks, subtitle_tracks = subtitle_tracks, chapters = chapters, metadata_tags = library_video.metadata_tags, cover_image = cover_composition }
+		return { duration_seconds = duration_seconds, image = composition, frames_per_second = frames_per_second, sound_tracks = sound_tracks, subtitle_tracks = subtitle_tracks, chapters = library_video.chapters, metadata_tags = library_video.metadata_tags, cover_image = cover_composition }
 	end
 
 	local function open_video(file, callback)
@@ -219,7 +217,7 @@ return function(options)
 				callback(error_result)
 			end
 			operation_sequence.set_current_operation(run_request(function(result)
-				--: is(result, results.Result(video_library.Film))
+				--: is(result, results.Result(video_library.OpenVideo))
 				if result.discriminator ~= "done" then return fail(result) end
 				local library_video, losses = result.value, {}
 				--: is(losses, List(results.DataLoss))
@@ -238,12 +236,13 @@ return function(options)
 					--: is(create_player, Optional(Function({}, { composition_player.CompositionPlayer })))
 					if create_library_player then
 						local subtitle_numbers = {} --: is(subtitle_numbers, List(Number))
-						for i, subtitle_info in ipairs(library_video.texts) do if subtitle_info.is_text then subtitle_numbers[#subtitle_numbers + 1] = i end end
-						create_player = function() return create_library_composition_player(memory, create_library_player(library_video), video, library_video.pictures and library_video.pictures.rotation_degrees_clockwise or 0, subtitle_numbers) end
+						for i, subtitle_info in ipairs(library_video.subtitle_tracks) do if subtitle_info.is_text then subtitle_numbers[#subtitle_numbers + 1] = i end end
+						create_player = function() return create_library_composition_player(memory, create_library_player(library_video), video, library_video.video_track and library_video.video_track.rotation_degrees_clockwise or 0, subtitle_numbers) end
 					end
 					local opened_media = { video = video, create_player = create_player, list_decoding_problems = function(on_listed)
+						-- A copy, because the list grows while the file is read.
 						local problems = {} --: is(problems, List(open_media.DecodingProblem))
-						for i, problem in ipairs(library_video.problems) do problems[i] = { position_seconds = problem.position_seconds, error_message = problem.error_message } end
+						for i, problem in ipairs(library_video.problems) do problems[i] = problem end
 						return results.deliver_later(event_loop, on_listed, results.success_with_list_page(problems, nil))
 					end, close = function()
 						if is_closed then return end
@@ -256,7 +255,7 @@ return function(options)
 				local function read_cover_image(duration_seconds)
 					--: is(duration_seconds, Number)
 					--: returns()
-					if not library_video.has_cover then return finish(duration_seconds, nil) end
+					if not library_video.cover_image_size then return finish(duration_seconds, nil) end
 					operation_sequence.set_current_operation(run_request(function(cover_result)
 						--: is(cover_result, results.Result(pixel_buffer.RgbaImage))
 						if cover_result.discriminator == "stopped" then return close_and_fail(cover_result) end
@@ -266,21 +265,21 @@ return function(options)
 						end
 						finish(duration_seconds, cover_result.value)
 					end, function(on_answer)
-						local request = library_video:cover(function(image, error_message) on_answer(image and pixel_buffer.image_from_pixel_image(memory, image, 0, 0) or nil, error_message) end, nil)
+						local request = library_video:read_cover_image(nil, function(image, error_message) on_answer(image and pixel_buffer.image_from_pixel_image(memory, image, 0, 0) or nil, error_message) end)
 						return function() request:cancel() end
 					end))
 				end
-				local duration_seconds, image_info = library_video.length, library_video.pictures
-				for _, sound_info in ipairs(library_video.sounds) do if not library_video.length and sound_info.length then duration_seconds = max(duration_seconds or 0, sound_info.length) end end
+				local duration_seconds, image_info = library_video.duration_seconds, library_video.video_track
+				for _, sound_info in ipairs(library_video.sound_tracks) do if not library_video.duration_seconds and sound_info.duration_seconds then duration_seconds = max(duration_seconds or 0, sound_info.duration_seconds) end end
 				if duration_seconds then return read_cover_image(duration_seconds) end
-				local frames_per_second = image_info and image_info.rate or nil
+				local frames_per_second = image_info and image_info.frames_per_second or nil
 				if not frames_per_second then return close_and_fail(results.failed("nobody can say how long this is")) end
 				operation_sequence.set_current_operation(run_request(function(count_result)
 					--: is(count_result, results.Result(Number))
 					if count_result.discriminator ~= "done" then return close_and_fail(count_result) end
 					read_cover_image(count_result.value / frames_per_second)
 				end, function(on_answer)
-					local request = library_video:count_pictures(function(frame_count, error_message) on_answer(frame_count, error_message) end)
+					local request = library_video:count_frames(function(frame_count, error_message) on_answer(frame_count, error_message) end)
 					return function() request:cancel() end
 				end))
 			end, function(on_answer)

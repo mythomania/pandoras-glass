@@ -60,7 +60,7 @@ lua/agent_sessions/session.lua Choice: text description
 lua/agent_sessions/session.lua Question: text choices
 lua/agent_sessions/session.lua Chosen: text
 lua/agent_sessions/session.lua WaitForPermission: discriminator does
-lua/agent_sessions/session.lua WaitForAnswer: discriminator questions answer
+lua/agent_sessions/session.lua WaitForAnswer: discriminator answer
 lua/agent_sessions/session.lua Idle: discriminator
 lua/agent_sessions/session.lua Working: discriminator
 lua/agent_sessions/session.lua Waiting: discriminator waits_for
@@ -628,7 +628,7 @@ lua/disks/image_file.lua Options: tools makers directory image name size_bytes
 lua/disks/image_file.lua Found: number identity part
 lua/disks/image_file.lua Seen: found is_divided
 lua/disks/drive_list.lua Options: event_loop again_ms show_message
-lua/disks/drive_list.lua Known: row written is_told
+lua/disks/drive_list.lua Known: row written
 lua/disks/drive_list.lua DriveListService: listing mount_image
 lua/disks/disk_usage.lua DiskUsageEntry: key is_folder bytes files unknown smaller_count smaller_bytes
 lua/disks/disk_usage.lua Node: name depth is_folder is_open bytes files unknown smaller_count smaller_bytes kept
@@ -874,7 +874,7 @@ lua/drawings/clipboard.lua PastedItem: text link width_px height_px path name
 lua/drawings/clipboard.lua DrawingClipboardOptions: get_board measure_text write_clipboard read_clipboard show_message read_pasted_items create_text_item
 lua/drawings/clipboard.lua DrawingClipboard: paste
 lua/drawings/drawing.lua ImageDrawing: tools serialize_state select_all clipboard list_choosers change_line_width_by_steps
-lua/drawings/image_drawing.lua ImageDrawingOptions: plane get_origin apply_edits find_drag_binding_id create_id now_ms initial_line_width show_message palette ask_for_text color_dialog pick_color saved_state write_clipboard read_clipboard
+lua/drawings/image_drawing.lua ImageDrawingOptions: plane get_origin apply_edits find_drag_binding_id create_id now_ms initial_line_width show_message palette ask_for_text color_dialog pick_color saved_state write_clipboard read_clipboard get_text_style
 lua/drawings/drawing_tools.lua DrawingToolsOptions: color_dialog plane get_origin get_board apply_edits find_drag_binding_id create_id measure_text initial_line_width palette ask_for_text show_message pick_color saved_state
 lua/drawings/drawing_tools.lua DrawingTools: tools get_displayed_board draw change_line_width_by_steps list_choosers serialize_state paste create_text_item
 lua/drawings/drawing_tools.lua ItemDraft: points
@@ -1548,7 +1548,7 @@ lua/pdog/viewers/document.lua Options: text drawing find_default_view web format
 lua/pdog/viewers/file_header.lua Reading: is_named matches show icon
 lua/pdog/viewers/file_header.lua Options: id data reading picture_of
 lua/pdog/viewers/file_header.lua Ways: shown asked
-lua/pdog/viewers/video.lua Options: open play small path_of beside facts volumes memory takes_planes stage display show peaks_of wave_color peaks shared
+lua/pdog/viewers/video.lua Options: open play small path_of beside facts volumes memory stage display show peaks_of wave_color peaks shared
 lua/pdog/viewers/video.lua Volumes: first master
 lua/pdog/viewers/video.lua Named: title language
 lua/pdog/viewers/video.lua Beside: path name tag
@@ -1760,50 +1760,47 @@ lua/files/trashed.lua Changes: changed_rows gone
 lua/files/trashed.lua Listing: list find_row_by_key subscribe_to_changes
 lua/files/decompressed_random_access.lua Tools: memory
 lua/files/decompressed_random_access.lua Stream: read close
-lua/video/container_metadata.lua Facts: container width_px height_px frames_per_second
-lua/video/container_metadata.lua Line: label text
-lua/video/container_metadata.lua Track: number codec width height
-lua/video/container_metadata.lua Head: length tracks first
-lua/video/container_metadata.lua Frame: bytes samples rate layer
-lua/video/video_reader.lua VideoOpenerOptions: files memory root socket start now_ms libraries
-lua/video/video_reader.lua Size: width height
-lua/video/video_reader.lua Pictures: width height rate codec count
-lua/video/video_reader.lua Sound: rate channels codec length is_measured
-lua/video/video_reader.lua Text: codec is_text
-lua/video/video_reader.lua Drawn: left top
-lua/video/video_reader.lua Line: start_seconds length text parts place event pictures
-lua/video/video_reader.lua Chapter: start_seconds title
-lua/video/video_reader.lua Problem: error_message position_seconds
-lua/video/video_reader.lua Picture: at length tick has_alpha planes
-lua/video/video_reader.lua Question: word numbers most_ms answered request
-lua/video/video_reader.lua Worker: word track process questions is_busy problems is_told
-lua/video/video_reader.lua Peaks: pairs count per rate is_complete
-lua/video/video_reader.lua Unpainted: drawn from
-lua/video/ffmpeg_libraries.lua Libraries: broken
-lua/video/ffmpeg_libraries.lua Options: files root architecture folder
-lua/video/ffmpeg_libraries.lua Visitor: fetch address content_type content
-lua/video/ffmpeg_libraries.lua Fetching: visitor saving tools folder architecture address
-lua/video/ffmpeg_libraries.lua Build: sha256 size
-lua/video/subtitle_decoder.lua Drawn: left top width height w h pixels colors
-lua/video/subtitle_decoder.lua Line: at length event drawn
-lua/video/subtitle_decoder.lua Stored: width height
-lua/video/subtitle_renderer.lua Options: x y w h style
-lua/video/subtitle_renderer.lua Row: block line
-lua/video/peak_finder.lua Peaks: rate go_on
-lua/video/frame_decoder.lua Kept: frame at
-lua/video/frame_decoder.lua Goal: mode tick width height takes_planes tries
-lua/video/frame_decoder.lua Found: tick length discriminator format size
-lua/video/video_player.lua Options: memory sound schedule now_ms
-lua/video/video_player.lua PlayerOptions: sound text volume speed size start_seconds
-lua/video/video_player.lua Chunk: from count samples
-lua/video/sound_decoder.lua Block: frame at count
-lua/video/sound_decoder.lua Goal: from count tries
+lua/video/container_metadata.lua ContainerMetadata: width_px height_px frames_per_second duration_seconds
+lua/video/container_metadata.lua MetadataLine: label text
+lua/video/container_metadata.lua MatroskaTrack: number codec width height
+lua/video/container_metadata.lua MatroskaHeader: duration_ticks tracks
+lua/video/container_metadata.lua Mp3Frame: byte_count sample_count samples_per_second layer
+lua/video/video_reader.lua VideoReaderOptions: files memory root event_loop start_process now_ms libraries
+lua/video/video_reader.lua FrameSize: width height
+lua/video/video_reader.lua VideoTrackInfo: width height frames_per_second codec_name frame_count
+lua/video/video_reader.lua SoundTrackInfo: samples_per_second channels codec_name duration_seconds
+lua/video/video_reader.lua SubtitleTrackInfo: codec_name is_text
+lua/video/video_reader.lua SubtitleImage: left_fraction top_fraction width_fraction height_fraction
+lua/video/video_reader.lua DecodedSubtitleLine: start_seconds duration_seconds text numpad_alignment ass_event images text_runs
+lua/video/video_reader.lua VideoFrame: timestamp_seconds duration_seconds timestamp_ticks has_alpha planes
+lua/video/video_reader.lua DecoderRequest: request_name arguments max_cpu_ms callback request
+lua/video/video_reader.lua TrackProcess: stream_index process is_busy
+lua/video/video_reader.lua WaveformPeaks: samples_per_second is_complete
+lua/video/video_reader.lua UnpaintedImage: first_byte
+lua/video/video_reader.lua FrameReadOptions: can_return_planes output_size
+lua/video/ffmpeg_libraries.lua FfmpegLibraryOptions: files root architecture folder
+lua/video/ffmpeg_libraries.lua LibraryDownloader: fetch address content_type content
+lua/video/ffmpeg_libraries.lua FfmpegDownloadOptions: event_loop folder architecture address
+lua/video/ffmpeg_libraries.lua FfmpegBuild: sha256 byte_count
+lua/video/subtitle_decoder.lua DecodedSubtitleImage: left_fraction top_fraction width_fraction height_fraction width height palette
+lua/video/subtitle_decoder.lua SubtitleEvent: timestamp_ticks duration_ticks ass_event images
+lua/video/subtitle_decoder.lua StoredFrameSize: width height
+lua/video/subtitle_renderer.lua SubtitleRenderOptions: x y width height get_text_style
+lua/video/subtitle_renderer.lua SubtitleBlock: line
+lua/video/peak_finder.lua PeakFinder: samples_per_second
+lua/video/frame_decoder.lua DecodedFrame: frame timestamp_ticks
+lua/video/frame_decoder.lua FrameSearch: mode timestamp_ticks width height can_return_planes seek_count
+lua/video/frame_decoder.lua FoundFrame: timestamp_ticks duration_ticks discriminator
+lua/video/video_player.lua VideoPlayerOptions: memory sound_output schedule now_ms
+lua/video/video_player.lua PlayerOptions: volume speed start_seconds
+lua/video/video_player.lua SampleChunk: first_sample sample_count interleaved_samples
+lua/video/sound_decoder.lua SampleBlock: frame first_sample sample_count
+lua/video/sound_decoder.lua SampleSearch: first_sample sample_count seek_count
 lua/video/media_source.lua MediaSource: path bytes
-lua/video/ass_events.lua Look: bold italic underline strike color
-lua/video/ass_events.lua Style: look place
-lua/video/ass_events.lua Styles: named
-lua/video/ass_events.lua Part: text bold italic underline strike color
-lua/video/ass_events.lua Styled: text parts place event
+lua/video/ass_events.lua AssTextStyle: bold italic underline strike color
+lua/video/ass_events.lua AssStyle: text_style numpad_alignment
+lua/video/ass_events.lua ParsedAssEvent: text numpad_alignment ass_event text_runs
+lua/video/ass_events.lua SubtitleTextRun: text bold italic underline strike color
 lua/search/property_index.lua PropertyIndexOptions: now_ms
 lua/search/property_index.lua IndexRow: amount
 lua/search/change_detection.lua PreviousState: token
@@ -2413,7 +2410,7 @@ lua/media/temporary_copies.lua TemporaryCopies: event_loop path_capability folde
 lua/media/temporary_copies.lua TemporaryCopiesOptions: event_loop path_capability folder
 lua/media/temporary_copies.lua TemporaryCopy: path_capability name path remove
 lua/media/ffmpeg_cutter.lua Packet: at ends
-lua/media/ffmpeg_cutter.lua EncodedFile: start_seconds
+lua/media/ffmpeg_cutter.lua EncodedFile: start_seconds stream_index
 lua/media/ffmpeg_live_media.lua FfmpegLiveOptions: event_loop memory ffmpeg_program path_capability environment
 lua/media/ffmpeg_live_media.lua FfmpegInput: arguments
 lua/media/ffmpeg_live_media.lua RequestedImageFormat: width_px height_px frames_per_second
@@ -2528,7 +2525,7 @@ lua/media/images.lua MediaImageSource: width_px height_px duration_seconds read_
 lua/media/composition_player.lua TrackDescription: language title
 lua/media/composition_player.lua PlaybackSnapshot: image position_seconds is_playing has_ended error_message
 lua/media/composition_player.lua CompositionPlayer: duration_seconds sound_tracks subtitle_tracks chapters play pause seek_to set_volume close
-lua/media/ffprobe_output.lua ProbedStream: index duration_seconds language title width_px height_px frames_per_second samples_per_second channels pixel_format
+lua/media/ffprobe_output.lua ProbedStream: index duration_seconds language title width_px height_px frames_per_second samples_per_second channels pixel_format codec_name
 lua/media/ffprobe_output.lua ProbedFile: streams duration_seconds chapters metadata_tags start_seconds
 lua/media/format_detection.lua VideoFileFormat: name file_extension
 lua/media/recording.lua ImageBitrate: discriminator image_bits_per_second
@@ -2613,7 +2610,7 @@ lua/model_3d/open_model.lua Opening: open create_thumbnail
 lua/model_3d/frame_batches.lua Drawn: count matrix least most boxes sizes
 lua/model_3d/frame_batches.lua Task: draw first count x y w h pixels
 lua/model_3d/frame_batches.lua Walk: fill
-lua/model_3d/model_reader.lua ModelReaderOptions: start memory root schedule now_ms
+lua/model_3d/model_reader.lua ModelReaderOptions: start memory root schedule now_ms max_cpu_ms
 lua/model_3d/model_reader.lua Model: scene read close
 lua/model_3d/model_reader.lua Request: cancel
 lua/model_3d/model_reader.lua Reading: read
@@ -3197,7 +3194,7 @@ lua/pdf/pdf.lua Entry: title depth target
 lua/pdf/pdf.lua Document: count size tile text words links outline target close
 lua/pdf/pdf.lua Reader: open
 lua/pdf/pdf.lua Options: start files memory root wake now_ms library
-lua/pdf/pdf.lua Question: numbers text most_ms page turn answered
+lua/pdf/pdf.lua Question: numbers text page turn answered
 lua/pdf/pdf.lua Started: process file
 lua/pdf/view.lua Screen: w h density
 lua/pdf/view.lua Options: document ui_state name screen follow copy show_message
@@ -3301,7 +3298,7 @@ lua/image/metadata/xmp.lua XmpProperty: name text
 lua/image/image_reader.lua ImageReaderOptions: files memory root event_loop start_process now_ms libraries
 lua/image/image_reader.lua ExtractedImageInfo: display_warning width height
 lua/image/image_reader.lua ImageSize: width height
-lua/image/image_reader.lua ImageReadOptions: frame_number crop_rectangle max_output_size should_keep_stored_colors should_average_pixels should_read_16_bit_channels
+lua/image/image_reader.lua ImageReadOptions: frame_number crop_rectangle max_output_size should_keep_stored_colors should_average_pixels should_read_16_bit_channels output_size
 lua/image/image_reader.lua ImageInfo: width height frame_count has_alpha finest_mipmap_level
 lua/image/image_reader.lua Image: frame_number image_info
 lua/image/image_reader.lua ImageReadJob: request max_output_size
@@ -3483,7 +3480,7 @@ lua/results.lua EventLoopWithRandom: random_bytes
 lua/processes/podman.lua Options: tools program place environment
 lua/processes/podman.lua Known: id started
 lua/processes/process_rows.lua Options: event_loop numbers read_file program user_name interval_ms
-lua/processes/process_rows.lua Known: pid began key name command parent state user memory read written share row pass is_measured started
+lua/processes/process_rows.lua Known: pid began key name command parent state user memory read written share row pass started
 lua/processes/processes.lua Machine: process
 lua/processes/processes.lua Options: event_loop machine read_file watch signal user_id
 lua/processes/processes.lua Known: pid began
@@ -4500,7 +4497,7 @@ lua/unicode/encoding_guess.lua Known: encodings kinds
 lua/unicode/encoding_guess.lua Double: id code is_usual
 lua/unicode/encoding_lists.lua Encoding: id label
 lua/unicode/encoding_lists.lua Language: encodings small large
-lua/unicode/encodings.lua EncodingInfo: id codes broken
+lua/unicode/encodings.lua EncodingInfo: id codes
 lua/unicode/encodings.lua Encoder: push
 lua/unicode/encodings.lua Pairs: of back several
 lua/unicode/names.lua Block: name
@@ -4910,3 +4907,5 @@ lua/media/ffmpeg_analyzer.lua -: sound_analyzer scene_analyzer
 lua/media/formula_compositing.lua FormulaCompositingOptions: bounds mixing_space
 lua/media/image_savers.lua ToolImageEncoder: name formats encode decode
 lua/pdog/viewers/sound_pack.lua SoundPackDependencies: sound_output
+lua/persistent_processes/json_rpc_client.lua SaidRequest: request_name
+lua/video/track_decoder.lua TrackOpener: check

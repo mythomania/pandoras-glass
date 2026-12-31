@@ -121,7 +121,7 @@ function M.new(support)
 	function world.library_opener(path, play_film)
 		local start = support.locked(sockets, function(why) error(why, 0) end)
 		local image_reader = require("image.image_reader").create_image_reader({ files = support.files, memory = memory, root = support.root, event_loop = sockets, now_ms = support.now_ms, start_process = start })
-		local open_film = require("video.video_reader")({ files = support.files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = start })
+		local open_film = require("video.video_reader")({ files = support.files, memory = memory, root = support.root, event_loop = sockets, now_ms = support.now_ms, start_process = start })
 		return require("media.library_opener")({ event_loop = tools, memory = memory, temporary_copies = require("media.temporary_copies").create_temporary_copies({ event_loop = tools, path_capability = world.commands.create_path_capability(path, "write"), folder = world.folder(path) }),
 			open_image = image_reader.open_image, open_video = open_film, create_player = play_film })
 	end

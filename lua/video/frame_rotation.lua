@@ -1,30 +1,30 @@
--- A picture turned clockwise by quarter turns, as films from phones are stored sideways.
---
---   turned(room, image, degrees) -> a new image. degrees: 90, 180 or 270. room(count): the memory for it
+-- Rotates a video frame clockwise by 90, 180 or 270 degrees. Phones store videos sideways.
 local memories = require("bind.memory")
 local pixel_images = require("draw.pixel_image")
 
 local min = math.min
--- In squares of this side, as rows of one picture are columns of the other: 1920x1080 takes 9 ms.
-local SIDE = 32
+-- The pixels are copied in square blocks of this side length, because rows of the source are columns of the target. A frame of 1920x1080
+-- takes 9 ms.
+local BLOCK_SIDE_LENGTH = 32
 
-local function turned(room, image, degrees)
-	--: is(room, Function({ Number }, { memories.UInt32s })); is(image, pixel_images.PixelImage); is(degrees, Number)
+-- Returns a new image. Its memory comes from `allocate_pixels`, which receives the number of pixels.
+local function rotate_frame(allocate_pixels, image, degrees_clockwise)
+	--: is(allocate_pixels, Function({ Number }, { memories.UInt32s })); is(image, pixel_images.PixelImage); is(degrees_clockwise, Number)
 	--: returns(pixel_images.PixelImage)
-	local px, w, h, out = image.pixels, image.width, image.height, room(image.width * image.height)
-	-- Where the first pixel goes, and how far apart those are that were next to each other in a row and in a column.
-	local first, across, down = h - 1, h, -1
-	if degrees == 180 then first, across, down = w * h - 1, -1, -w elseif degrees == 270 then first, across, down = (w - 1) * h, -h, 1 end
-	for y0 = 0, h - 1, SIDE do
-		for x0 = 0, w - 1, SIDE do
-			for y = y0, min(h, y0 + SIDE) - 1 do
-				local from, to = y * w, first + y * down
-				for x = x0, min(w, x0 + SIDE) - 1 do out:set(to + x * across, px:get(from + x)) end
+	local pixels, width, height, rotated_pixels = image.pixels, image.width, image.height, allocate_pixels(image.width * image.height)
+	-- The target index of the first pixel, and the distance in the target between neighbors in a row and in a column of the source.
+	local first_target, row_step, column_step = height - 1, height, -1
+	if degrees_clockwise == 180 then first_target, row_step, column_step = width * height - 1, -1, -width elseif degrees_clockwise == 270 then first_target, row_step, column_step = (width - 1) * height, -height, 1 end
+	for block_y = 0, height - 1, BLOCK_SIDE_LENGTH do
+		for block_x = 0, width - 1, BLOCK_SIDE_LENGTH do
+			for y = block_y, min(height, block_y + BLOCK_SIDE_LENGTH) - 1 do
+				local source_row, target_row = y * width, first_target + y * column_step
+				for x = block_x, min(width, block_x + BLOCK_SIDE_LENGTH) - 1 do rotated_pixels:set(target_row + x * row_step, pixels:get(source_row + x)) end
 			end
 		end
 	end
-	if degrees == 180 then return { pixels = out, width = w, height = h } end
-	return { pixels = out, width = h, height = w }
+	if degrees_clockwise == 180 then return { pixels = rotated_pixels, width = width, height = height } end
+	return { pixels = rotated_pixels, width = height, height = width }
 end
 
-return turned
+return rotate_frame

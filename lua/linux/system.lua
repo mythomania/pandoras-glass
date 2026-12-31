@@ -417,7 +417,7 @@ return function(opts)
 		log = log, app_name = opts.mixer_name or opts.app_id, app_id = opts.app_id })
 
 	local own_data = own_path("data")
-	local media = media_of({ files = on_disk, memory = memory, root = opts.root, socket = { schedule = socket.schedule, wait = socket.wait }, start = start, now_ms = process.now_ms },
+	local media = media_of({ files = on_disk, memory = memory, root = opts.root, event_loop = { schedule = socket.schedule, wait = socket.wait }, start_process = start, now_ms = process.now_ms },
 		opts.architecture, own_data and own_data .. "/libraries", { family_face = fonts.family_face, preferred_face = fonts.preferred_face, list = function(faces, more) return fonts.list(faces, more) end }, process.unix_time)
 
 	local of_models = require("linux.models").new({ card = { c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms,
@@ -499,7 +499,7 @@ return function(opts)
 			--: is(list, Function({}, { List(languages.Language) }))
 			return tree_colors({ files = on_disk, memory = memory, root = opts.root, start = start, schedule = socket.schedule, now_ms = process.now_ms, languages = list, log = log })
 		end,
-		play_video = players({ memory = memory, sound = output, schedule = socket.schedule, now_ms = process.now_ms }),
+		play_video = players({ memory = memory, sound_output = output, schedule = socket.schedule, now_ms = process.now_ms }),
 		wait_for_events = socket.wait,
 		schedule = socket.schedule,
 		list_local_ip_addresses = function() return addresses(function(path) return (file.read_file(path)) end) end,

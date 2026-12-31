@@ -8,6 +8,7 @@
 -- turns here (pdog.sound_spectrograms), so timers of its own do, which the system's clock runs: several of them can come in a turn of the app's loop.
 local files = require("files.file")
 local films = require("video.video_reader")
+local media_source = require("video.media_source")
 local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local sound_spectrograms = require("pdog.sound_spectrograms")
@@ -24,7 +25,7 @@ local STAYS_MS = 10000
 
 --: Options = {
 --:   path_of = Function({ files.File }, { Optional(String) }),
---:   open = Function({ films.VideoSource, films.VideoOpenedCallback }, {}),
+--:   open = Function({ media_source.MediaSource, films.VideoOpenedCallback }, {}),
 --:   tiles = sound_spectrograms.Service,
 --:   look = Function({}, { String, String }),
 --:   written = writtens.EncodedImageCache,
@@ -73,13 +74,13 @@ function M.new(o)
 		end
 		local all = { hear } --: is(all, List(Heard))
 		opening[path] = all
-		o.open({ path = path, bytes = nil, enlarged = nil }, function(film, why)
+		o.open({ path = path, bytes = nil, vector_image_scale = nil }, function(film, why)
 			opening[path] = nil
-			local sound = film and film.sounds[1]
-			local seconds = sound and (sound.length or film and film.length) or 0
+			local sound = film and film.sound_tracks[1]
+			local seconds = sound and (sound.duration_seconds or film and film.duration_seconds) or 0
 			local new = nil --: is(new, Optional(Open))
-			if film and sound and not film.pictures and seconds > 0 then
-				new = { of = o.tiles.of(film, 1, ceil(seconds * sound.rate), clock), used_ms = now_ms() }
+			if film and sound and not film.video_track and seconds > 0 then
+				new = { of = o.tiles.of(film, 1, ceil(seconds * sound.samples_per_second), clock), used_ms = now_ms() }
 				open[path] = new
 				wake(close_old, now_ms() + STAYS_MS)
 			elseif film then

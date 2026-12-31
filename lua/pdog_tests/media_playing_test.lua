@@ -39,7 +39,7 @@ local function own_play(world, film, speaker, painter)
 	return assert(own_player({ event_loop = world.tools, memory = memory, renderer = painter or require("media.lua_renderer")(world.tools, memory, nil), mixer = require("media.lua_mixer")(world.tools, memory), sound_output = speaker, scale = 1 }, film))
 end
 local function open(world, speaker, name, folder)
-	local opener = world.library_opener(world.directory().path, require("video.video_player")({ memory = memory, sound = speaker, schedule = world.tools.schedule, now_ms = support.now_ms }))
+	local opener = world.library_opener(world.directory().path, require("video.video_player")({ memory = memory, sound_output = speaker, schedule = world.tools.schedule, now_ms = support.now_ms }))
 	local file = world.value(function(told) return folders.get_entry_by_name(world.folder(folder or support.root .. "/data/tests/film"), name, told) end).file
 	return world.value(function(told) return opener.video_opener.open_video(file, told) end).value
 end

@@ -1,244 +1,240 @@
--- The sound of a track by the number of its samples, in a locked process
--- (video.sandboxed_video_decoder). Sample 0 is where the film begins, so there is silence before a
--- sound that begins later.
+-- Decodes the samples of a sound track by their number, in a sandboxed process (video.sandboxed_video_decoder). Sample 0 is at the start of
+-- the video, so there is silence before a track that starts later.
 --
---   samples(sys, track, start_us, write) -> Samples; track: video.track_decoder's;
---     start_us: where the film begins, in its own time; write(bytes): puts them
---     where the program reads them
---   Samples:
---     rate, channels: of what it gives. channels: 1, 2, 6 or 8
---     want(from, count): what is looked for from now on
---     go_on(is_late) -> its answer, or nil if is_late() was true before it was
---       found, and then go_on goes on. The answer: the number of
---       samples up to the sound's end if that was reached, or else -1. The samples
---       are written as floats, and silence where there are none
---
--- After a jump, most decoders need some frames until what they give is right
--- again, so those are left out. And files round the time of a frame, Matroska
--- to a millisecond, which is 48 samples. While a sound is decoded in one go, they
--- are counted. After a jump, the time only has to say which frame it is: all
--- of them have the same length.
+-- After a seek, most decoders need some frames until their output is correct, so these are dropped. Files also round the timestamps of
+-- frames. Matroska rounds to a millisecond, which is 48 samples. While a track is decoded without a seek, the samples are counted. After a
+-- seek, the timestamp only has to tell which frame it is, because all frames have the same length.
 local ffmpeg = require("c.ffmpeg")
 local memories = require("bind.memory")
-local tracks = require("video.track_decoder")
+local track_decoders = require("video.track_decoder")
 
--- How much is left out after a jump (seconds). Opus asks for 0.08 (RFC 7845, 4.6). An MP3 frame can need 511 bytes that come
--- before (main_data_begin in FFmpeg 9.1, libavcodec/mpegaudiodec_template.c, has 9 bits), which is 0.13 with 32 kbit/s.
-local SETTLES = 0.5
--- Up to so many seconds ahead, decoding all in between is likely faster than jumping.
-local NEAR = 2
--- A time that differs from what was counted by less (seconds) is a rounded one, by more a gap.
-local SLACK = 0.01
--- How often it's tried to enter earlier, each time twice as far back, before the film is read from its start.
-local TRIES = 8
--- How many channels are given for as many: those that a sound server takes. Those that aren't there stay silent.
-local CHANNELS = { 1, 2, 6, 6, 6, 6, 8, 8 }
+-- How much is dropped after a seek (seconds). Opus requires 0.08 (RFC 7845, 4.6). An MP3 frame can depend on the 511 bytes before it
+-- (main_data_begin has 9 bits, FFmpeg 9.1, libavcodec/mpegaudiodec_template.c), which are 0.13 at 32 kbit/s.
+local SETTLING_SECONDS = 0.5
+-- A sample at most this far ahead is reached by decoding, which is likely faster than seeking (seconds).
+local MAX_DECODE_AHEAD_SECONDS = 2
+-- If a timestamp differs from the counted position by less than this, it was rounded. If it's later by more, there is a gap (seconds).
+local MAX_ROUNDING_SECONDS = 0.01
+-- The number of seeks to an earlier position, each going twice as far back, before the file is read from the start.
+local MAX_SEEKS = 8
+-- The number of output channels for each number of input channels. Sound servers support these numbers. Added channels are silent.
+local OUTPUT_CHANNELS = { 1, 2, 6, 6, 6, 6, 8, 8 }
 
--- at: its first sample. count: of each channel.
---: Block = { frame = ffmpeg.AVFrame, at = Number, count = Number }
---: Goal = { from = Number, count = Number, tries = Number }
+-- A decoded frame at its position in the track.
+--: SampleBlock = { frame = ffmpeg.AVFrame, first_sample = Number, sample_count = Number }
+--: SampleSearch = { first_sample = Number, sample_count = Number, seek_count = Number }
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
-local Samples = {}
-Samples.__index = Samples
+local SoundDecoder = {}
+SoundDecoder.__index = SoundDecoder
 
-local function forget(self, count)
-	--: is(self, Samples)
-	--: is(count, Number)
+local function forget_oldest_blocks(self, block_count)
+	--: is(self, SoundDecoder)
+	--: is(block_count, Number)
 	--: returns()
-	for _ = 1, count do
-		local one = table.remove(self.blocks, 1)
-		if one then
-			self.f.av_frame_free(one.frame)
-			self.right_from = max(self.right_from, one.at + one.count)
+	for _ = 1, block_count do
+		local oldest_block = table.remove(self.blocks, 1)
+		if oldest_block then
+			self.ffmpeg.av_frame_free(oldest_block.frame)
+			self.first_valid_sample = max(self.first_valid_sample, oldest_block.first_sample + oldest_block.sample_count)
 		end
 	end
 end
 
-local function enter(self, goal)
-	--: is(self, Samples)
-	--: is(goal, Goal)
+local function seek(self, search)
+	--: is(self, SoundDecoder)
+	--: is(search, SampleSearch)
 	--: returns()
-	forget(self, #self.blocks)
-	local track = self.track
-	local back = SETTLES + (goal.tries > 0 and 2 ^ (goal.tries - 1) or 0)
-	local second = goal.from / self.rate - back
-	goal.tries = goal.tries + 1
-	self.is_at_start = second <= (self.first_at or 0) / self.rate or goal.tries > TRIES
-		or not track:enter(floor((second + self.start) * track.den / track.num))
-	if self.is_at_start then track:restart() end
-	self.right_from = self.is_at_start and -math.huge or math.huge
-	self.ends_at = nil
+	forget_oldest_blocks(self, #self.blocks)
+	local track_decoder = self.track_decoder
+	local seconds_before = SETTLING_SECONDS + (search.seek_count > 0 and 2 ^ (search.seek_count - 1) or 0)
+	local target_seconds = search.first_sample / self.samples_per_second - seconds_before
+	search.seek_count = search.seek_count + 1
+	self.is_at_start = target_seconds <= (self.first_block_start or 0) / self.samples_per_second or search.seek_count > MAX_SEEKS
+		or not track_decoder:seek_to_key_frame(floor((target_seconds + self.start_seconds) * track_decoder.time_base_denominator / track_decoder.time_base_numerator))
+	if self.is_at_start then track_decoder:restart() end
+	self.first_valid_sample = self.is_at_start and -math.huge or math.huge
+	self.decoded_end = nil
 end
 
--- FFmpeg's frame as floats, of all channels alternately.
-local function as_floats(self, frame)
-	--: is(self, Samples)
+-- Converts the frame to interleaved floats and frees it.
+local function convert_to_floats(self, frame)
+	--: is(self, SoundDecoder)
 	--: is(frame, ffmpeg.AVFrame)
 	--: returns(Optional(ffmpeg.AVFrame))
-	local f = self.f
-	local target = f.av_frame_alloc()
-	if not target then error("there isn't enough memory", 0) end
-	local ok, reason
-	-- The second time with a new one, as each is only for one kind of frames.
+	local f = self.ffmpeg
+	local float_frame = f.av_frame_alloc()
+	if not float_frame then error("there isn't enough memory", 0) end
+	local has_succeeded, error_number
+	-- The second attempt uses a new resampler, because a resampler only accepts one input format.
 	for _ = 1, 2 do
-		f.av_frame_unref(target)
-		f.AVFrame_set_format(target, f.AV_SAMPLE_FMT_FLT)
-		f.AVFrame_set_sample_rate(target, self.rate)
-		f.av_channel_layout_default(target, self.channels)
-		ok, reason = f.swr_convert_frame(self.changer, target, frame)
-		if ok then break end
-		local changer = f.swr_alloc()
-		if not changer then error("there isn't enough memory", 0) end
-		f.swr_free(self.changer)
-		self.changer = changer
+		f.av_frame_unref(float_frame)
+		f.AVFrame_set_format(float_frame, f.AV_SAMPLE_FMT_FLT)
+		f.AVFrame_set_sample_rate(float_frame, self.samples_per_second)
+		f.av_channel_layout_default(float_frame, self.channels)
+		has_succeeded, error_number = f.swr_convert_frame(self.resampler, float_frame, frame)
+		if has_succeeded then break end
+		local new_resampler = f.swr_alloc()
+		if not new_resampler then error("there isn't enough memory", 0) end
+		f.swr_free(self.resampler)
+		self.resampler = new_resampler
 	end
 	f.av_frame_free(frame)
-	if ok then return target end
-	f.av_frame_free(target)
-	self.track.problems = self.track.problems + 1
-	self.track.problem = self.words("a sound can't be converted", reason)
+	if has_succeeded then return float_frame end
+	f.av_frame_free(float_frame)
+	self.track_decoder.problem_count = self.track_decoder.problem_count + 1
+	self.track_decoder.last_error_message = self.describe_error("a sound can't be converted", error_number)
 	return nil
 end
 
--- Where a frame begins whose time says `told`, after a jump. All frames end at self.first_end and whole numbers of self.step from it.
-local function placed(self, told, count)
-	--: is(self, Samples)
-	--: is(told, Number)
-	--: is(count, Number)
+-- Returns the exact position of a frame after a seek. All frames end at `first_block_end` or at a multiple of `block_step` from it.
+local function find_first_sample(self, approximate_first_sample, sample_count)
+	--: is(self, SoundDecoder)
+	--: is(approximate_first_sample, Number)
+	--: is(sample_count, Number)
 	--: returns(Number)
-	local first_end, each = self.first_end, self.step
-	if first_end and each then
-		local ends_at = first_end + floor((told + count - first_end) / each + 0.5) * each
-		-- What the unit of the file's times can't say. If that's finer than a sample, it says where it is: PCM can be entered anywhere.
-		local is_fine = self.track.num * self.rate <= self.track.den
-		if math.abs(ends_at - count - told) <= (is_fine and 2 or min(each / 2, SLACK * self.rate)) then return ends_at - count end
+	local first_end, block_step = self.first_block_end, self.block_step
+	if first_end and block_step then
+		local block_end = first_end + floor((approximate_first_sample + sample_count - first_end) / block_step + 0.5) * block_step
+		-- This is the precision of the file's timestamps. If their unit is finer than a sample, they are exact: PCM can be read from any
+		-- position.
+		local has_exact_timestamps = self.track_decoder.time_base_numerator * self.samples_per_second <= self.track_decoder.time_base_denominator
+		if math.abs(block_end - sample_count - approximate_first_sample) <= (has_exact_timestamps and 2 or min(block_step / 2, MAX_ROUNDING_SECONDS * self.samples_per_second)) then return block_end - sample_count end
 	end
-	return floor(told + 0.5)
+	return floor(approximate_first_sample + 0.5)
 end
 
-local function take(self, frame)
-	--: is(self, Samples)
+local function add_frame(self, frame)
+	--: is(self, SoundDecoder)
 	--: is(frame, ffmpeg.AVFrame)
-	local track = self.track
-	local tick = track:tick_of(frame)
-	local told = tick and (tick * track.num / track.den - self.start) * self.rate
-	-- After a jump, a file may say first with a later one where it is (Ogg).
-	if not told and not self.ends_at and not self.is_at_start then return self.f.av_frame_free(frame) end
-	local floats = as_floats(self, frame)
-	if not floats then return end
-	local count, last_end = self.f.AVFrame_nb_samples(floats), self.ends_at
-	if count == 0 then return self.f.av_frame_free(floats) end
-	local at = last_end or told and placed(self, told, count) or 0
-	-- Times that go back are a mistake of the file.
-	if last_end and told then
-		if told - last_end > SLACK * self.rate then
-			at = placed(self, told, count)
-			self.off, self.offs = 0, 0
-		elseif not self.is_at_start and last_end < self.right_from then
-			-- Rounded up as often as down, so all of them together say it better than one.
-			self.off, self.offs = self.off + told - last_end, self.offs + 1
-			if last_end + count >= self.right_from then at = placed(self, last_end + self.off / self.offs, count) end
+	local track_decoder = self.track_decoder
+	local timestamp_ticks = track_decoder:get_frame_timestamp(frame)
+	local timestamp_samples = timestamp_ticks and (timestamp_ticks * track_decoder.time_base_numerator / track_decoder.time_base_denominator - self.start_seconds) * self.samples_per_second
+	-- After a seek, the first frames may have no timestamp (Ogg).
+	if not timestamp_samples and not self.decoded_end and not self.is_at_start then return self.ffmpeg.av_frame_free(frame) end
+	local float_frame = convert_to_floats(self, frame)
+	if not float_frame then return end
+	local sample_count, decoded_end = self.ffmpeg.AVFrame_nb_samples(float_frame), self.decoded_end
+	if sample_count == 0 then return self.ffmpeg.av_frame_free(float_frame) end
+	local first_sample = decoded_end or timestamp_samples and find_first_sample(self, timestamp_samples, sample_count) or 0
+	-- A timestamp that goes back is an error in the file.
+	if decoded_end and timestamp_samples then
+		if timestamp_samples - decoded_end > MAX_ROUNDING_SECONDS * self.samples_per_second then
+			first_sample = find_first_sample(self, timestamp_samples, sample_count)
+			self.drift_sum, self.drift_count = 0, 0
+		elseif not self.is_at_start and decoded_end < self.first_valid_sample then
+			-- Timestamps are rounded up as often as down, so their average is more precise than a single one.
+			self.drift_sum, self.drift_count = self.drift_sum + timestamp_samples - decoded_end, self.drift_count + 1
+			if decoded_end + sample_count >= self.first_valid_sample then first_sample = find_first_sample(self, decoded_end + self.drift_sum / self.drift_count, sample_count) end
 		end
 	end
 	local blocks = self.blocks
 	if self.is_at_start then
-		if not self.first_at then
-			self.first_at, self.first_end = at, at + count
-		elseif not self.step then
-			-- Vorbis has blocks of two lengths, which are powers of two; with those that its encoders use, 256 and 2048, each frame has
-			-- a multiple of 64 samples (Vorbis I, 4.3.8).
-			self.step = self.is_vorbis and 64 or count
+		if not self.first_block_start then
+			self.first_block_start, self.first_block_end = first_sample, first_sample + sample_count
+		elseif not self.block_step then
+			-- Vorbis has blocks of two lengths, both powers of two. With the ones that its encoders use, 256 and 2048, the number of
+			-- samples in each frame is a multiple of 64 (Vorbis I, 4.3.8).
+			self.block_step = self.is_vorbis and 64 or sample_count
 		end
-	elseif not last_end then
-		self.right_from = at + ceil(SETTLES * self.rate)
-		self.off, self.offs = 0, 0
+	elseif not decoded_end then
+		self.first_valid_sample = first_sample + ceil(SETTLING_SECONDS * self.samples_per_second)
+		self.drift_sum, self.drift_count = 0, 0
 	end
-	local block = { frame = floats, at = at, count = count }
-	--: is(block, Block)
+	local block = { frame = float_frame, first_sample = first_sample, sample_count = sample_count }
+	--: is(block, SampleBlock)
 	blocks[#blocks + 1] = block
-	self.ends_at = at + count
+	self.decoded_end = first_sample + sample_count
 end
 
--- Decodes or jumps, a small step. Returns whether what is kept has the answer.
-local function step(self, goal)
-	--: is(self, Samples)
-	--: is(goal, Goal)
+-- Decodes a frame or seeks. Returns whether `blocks` contain the requested samples, as far as the track has them.
+local function search_one_step(self, search)
+	--: is(self, SoundDecoder)
+	--: is(search, SampleSearch)
 	--: returns(Boolean)
-	local track, ends_at = self.track, self.ends_at
-	if not ends_at then
-		if track.is_over and self.is_at_start then return true end
-		if track.is_over or track.has_no_time then
-			if track.has_no_time then goal.tries = TRIES end
-			enter(self, goal)
+	local track_decoder, decoded_end = self.track_decoder, self.decoded_end
+	if not decoded_end then
+		if track_decoder.has_reached_end and self.is_at_start then return true end
+		if track_decoder.has_reached_end or track_decoder.is_key_frame_timestamp_unknown then
+			if track_decoder.is_key_frame_timestamp_unknown then search.seek_count = MAX_SEEKS end
+			seek(self, search)
 			return false
 		end
-	elseif self.right_from > goal.from then
-		enter(self, goal)
+	elseif self.first_valid_sample > search.first_sample then
+		seek(self, search)
 		return false
-	elseif track.is_over or ends_at >= goal.from + goal.count then
+	elseif track_decoder.has_reached_end or decoded_end >= search.first_sample + search.sample_count then
 		return true
-	elseif goal.tries == 0 and goal.from - ends_at > NEAR * self.rate and (self.step or not self.is_at_start) then
-		enter(self, goal)
+	elseif search.seek_count == 0 and search.first_sample - decoded_end > MAX_DECODE_AHEAD_SECONDS * self.samples_per_second and (self.block_step or not self.is_at_start) then
+		seek(self, search)
 		return false
 	end
-	local frame = track:step()
-	if frame then take(self, frame) end
+	local frame = track_decoder:read_next_frame()
+	if frame then add_frame(self, frame) end
 	local blocks = self.blocks
 	while #blocks > 1 do
-		local first = blocks[1]
-		if not first or first.at + first.count > goal.from then break end
-		forget(self, 1)
+		local first_block = blocks[1]
+		if not first_block or first_block.first_sample + first_block.sample_count > search.first_sample then break end
+		forget_oldest_blocks(self, 1)
 	end
 	return false
 end
 
-function Samples:want(from, count) self.goal = { from = from, count = count, tries = 0 } end
+-- Sets the samples that continue_search() searches.
+function SoundDecoder:start_search(first_sample, sample_count)
+	--: is(first_sample, Number)
+	--: is(sample_count, Number)
+	--: returns()
+	self.search = { first_sample = first_sample, sample_count = sample_count, seek_count = 0 }
+end
 
-function Samples:go_on(is_late)
-	--: is(is_late, Function({}, { Boolean }))
+-- Writes the samples as floats, with silence where there are none. Returns the number of samples up to the end of the track, or -1 if the
+-- end wasn't reached. Returns nil if is_slice_over() returned true before the samples were found. In that case, the next call continues.
+function SoundDecoder:continue_search(is_slice_over)
+	--: is(is_slice_over, Function({}, { Boolean }))
 	--: returns(Optional(Number))
-	local goal = self.goal
-	if not goal then error("nothing is looked for", 0) end
-	while not step(self, goal) do
-		if is_late() then return nil end
+	local search = self.search
+	if not search then error("nothing is looked for", 0) end
+	while not search_one_step(self, search) do
+		if is_slice_over() then return nil end
 	end
-	local size, from, to = 4 * self.channels, goal.from, goal.from + goal.count
-	local bytes = self.memory.Bytes(goal.count * size)
+	local bytes_per_sample, first_sample, end_sample = 4 * self.channels, search.first_sample, search.first_sample + search.sample_count
+	local response_bytes = self.memory.Bytes(search.sample_count * bytes_per_sample)
 	for _, block in ipairs(self.blocks) do
-		local first, last = max(from, block.at), min(to, block.at + block.count)
-		local data = self.f.AVFrame_data(block.frame, 0)
-		if data and last > first then bytes:copy((first - from) * size, data, (first - block.at) * size, (last - first) * size) end
+		local copy_start, copy_end = max(first_sample, block.first_sample), min(end_sample, block.first_sample + block.sample_count)
+		local block_bytes = self.ffmpeg.AVFrame_data(block.frame, 0)
+		if block_bytes and copy_end > copy_start then response_bytes:copy((copy_start - first_sample) * bytes_per_sample, block_bytes, (copy_start - block.first_sample) * bytes_per_sample, (copy_end - copy_start) * bytes_per_sample) end
 	end
-	self.write(bytes)
-	return self.track.is_over and (self.ends_at or 0) or -1
+	self.write_response(response_bytes)
+	return self.track_decoder.has_reached_end and (self.decoded_end or 0) or -1
 end
 
-local function samples(sys, track, start_us, write, words)
-	--: is(sys, tracks.System)
-	--: is(track, tracks.Track)
-	--: is(start_us, Number)
-	--: is(write, Function({ memories.Bytes }, {}))
-	--: is(words, Function({ String, Optional(Number) }, { String }))
-	--: returns(Samples)
+-- `start_microseconds` is where the video starts, in the timestamps of the file. `write_response` writes the bytes to the shared memory.
+local function create_sound_decoder(sys, track_decoder, start_microseconds, write_response, describe_error)
+	--: is(sys, track_decoders.DecoderPlatform)
+	--: is(track_decoder, track_decoders.TrackDecoder)
+	--: is(start_microseconds, Number)
+	--: is(write_response, Function({ memories.Bytes }, {}))
+	--: is(describe_error, Function({ String, Optional(Number) }, { String }))
+	--: returns(SoundDecoder)
 	local f = sys.libraries.ffmpeg
-	local stream = f.AVFormatContext_streams(track.film, track.number)
-	local about = stream and f.AVStream_codecpar(stream)
-	local changer = f.swr_alloc()
-	if not about or not changer then error("there isn't enough memory", 0) end
-	local rate, count = f.AVCodecParameters_sample_rate(about), f.AVCodecParameters_ch_layout_nb_channels(about)
-	if rate < 1 then error("the sample rate of the sound is missing", 0) end
+	local stream = f.AVFormatContext_streams(track_decoder.format_context, track_decoder.stream_index)
+	local codec_parameters = stream and f.AVStream_codecpar(stream)
+	local resampler = f.swr_alloc()
+	if not codec_parameters or not resampler then error("there isn't enough memory", 0) end
+	local samples_per_second, channels = f.AVCodecParameters_sample_rate(codec_parameters), f.AVCodecParameters_ch_layout_nb_channels(codec_parameters)
+	if samples_per_second < 1 then error("the sample rate of the sound is missing", 0) end
 	local blocks = {}
-	--: is(blocks, List(Block))
-	-- blocks: what was decoded without a jump in between, up to ends_at; right from sample right_from on. first_at, first_end,
-	-- step: the place of the first frame, and how long the others are.
-	-- off, offs: how much later the file says that the frames since the jump are than they were counted, added up, and of how many.
-	return setmetatable({ f = f, memory = sys.memory, track = track, write = write, words = words, changer = changer, rate = rate,
-		channels = CHANNELS[count] or 8, start = start_us / 1e6, is_vorbis = f.AVCodecParameters_codec_id(about) == f.AV_CODEC_ID_VORBIS,
-		blocks = blocks, ends_at = nil, right_from = -math.huge, is_at_start = true, first_at = nil, first_end = nil, step = nil,
-		off = 0, offs = 0,
-		goal = nil }, Samples)
+	--: is(blocks, List(SampleBlock))
+	-- `blocks` were decoded without a seek in between and end at `decoded_end`. Their samples are correct from `first_valid_sample` on.
+	-- `first_block_start` and `first_block_end` are the position of the first frame of the track, and `block_step` is the length of the
+	-- others. `drift_sum` adds up how much later the timestamps since the seek are than the counted positions, for `drift_count` frames.
+	return setmetatable({ ffmpeg = f, memory = sys.memory, track_decoder = track_decoder, write_response = write_response, describe_error = describe_error, resampler = resampler, samples_per_second = samples_per_second,
+		channels = OUTPUT_CHANNELS[channels] or 8, start_seconds = start_microseconds / 1e6, is_vorbis = f.AVCodecParameters_codec_id(codec_parameters) == f.AV_CODEC_ID_VORBIS,
+		blocks = blocks, decoded_end = nil, first_valid_sample = -math.huge, is_at_start = true, first_block_start = nil, first_block_end = nil, block_step = nil,
+		drift_sum = 0, drift_count = 0,
+		search = nil }, SoundDecoder)
 end
 
-return { new = samples, CHANNELS = CHANNELS }
+return { create_sound_decoder = create_sound_decoder, OUTPUT_CHANNELS = OUTPUT_CHANNELS }

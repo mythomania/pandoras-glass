@@ -1,194 +1,192 @@
--- The same sound faster or slower, at the same pitch: pieces of it are laid over
--- each other at another distance, each at the place nearby where it goes on
--- most like the one before (WSOLA, Verhelst and Hendriks, "Waveform similarity
+-- Changes the speed of sound without changing its pitch. Pieces of the input overlap each other at a different distance. Each piece is
+-- taken from a position near the ideal one, where it best continues the previous piece (WSOLA, Verhelst and Hendriks, "Waveform similarity
 -- based synchronized overlap-add", ICASSP 1993).
 --
--- That alone repeats a beat when it's slower, as pieces that follow each other are
--- then of nearly the same place, and leaves beats out when it's faster. So where
--- the sound sets in suddenly (an onset), it goes on as it is until that is over, a
--- piece never begins before an onset that was heard, and none goes beyond one that
--- wasn't. The sound is then further from its place for a moment.
---
---   stretch(memory, rate, channels, speed, take) -> read
---     take(from, count) -> Floats, samples of the sound, those of one moment beside each other,
---       or nil if they aren't there yet
---     read(from, count) -> Floats of the changed sound, or nil if take gave nil.
---       Its sample n is what the sound has near n * speed, at most 15 ms away, and
---       at most 200 ms around an onset
+-- That alone would repeat drum beats at low speed, because consecutive pieces come from nearly the same position, and skip beats at high
+-- speed. So at an onset, a sudden start of a sound, the input continues unchanged until the onset is over. A piece never starts before an
+-- onset that was already played and never reaches beyond one that wasn't. For a moment, the sound is then further away from its ideal
+-- position.
 local memories = require("bind.memory")
 
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 
---: Take = Function({ Number, Number }, { Optional(memories.Floats) })
+-- Receives the first sample and the number of samples. Returns interleaved values, or nil if the samples aren't there yet.
+--: SampleReader = Function({ Number, Number }, { Optional(memories.Floats) })
 
--- How long a piece is, and how far around its place one is looked for (seconds). A
--- period of the lowest voices, 70 Hz, fits into both together.
-local PIECE, AROUND = 0.015, 0.015
--- Of how many samples a second one is enough to find the place roughly.
-local ROUGH = 12000
--- Onsets (seconds). FRAME: the loudness of so much is compared with that of the BEFORE frames before it, and
--- LOUDER times as much is an onset, if it's above QUIET (of 1, squared). AFTER: so long after it began it's
--- over. OFF: how far from its place the sound may be for it.
-local FRAME, BEFORE, LOUDER, QUIET, AFTER, OFF = 0.0025, 8, 8, 0.0004, 0.005, 0.2
+-- The length of a piece, and how far around its ideal start the best one is searched (seconds). Together, they cover a period of the lowest
+-- voices (70 Hz).
+local PIECE_SECONDS, SEARCH_RADIUS_SECONDS = 0.015, 0.015
+-- The coarse search only examines this many samples per second.
+local COARSE_SAMPLES_PER_SECOND = 12000
+-- An onset is a frame of LOUDNESS_FRAME_SECONDS that is ONSET_LOUDNESS_RATIO times as loud as the average of the PRECEDING_FRAMES before
+-- it, and louder than MIN_ONSET_LOUDNESS (squared amplitude, full scale is 1). It lasts ONSET_SECONDS. The sound may be at most
+-- MAX_OFFSET_SECONDS away from its ideal position to protect an onset.
+local LOUDNESS_FRAME_SECONDS, PRECEDING_FRAMES, ONSET_LOUDNESS_RATIO, MIN_ONSET_LOUDNESS, ONSET_SECONDS, MAX_OFFSET_SECONDS = 0.0025, 8, 8, 0.0004, 0.005, 0.2
 
-return function(memory, rate, channels, speed, take)
+-- Returns a SampleReader for the stretched sound, which returns nil if `read_input_samples` did. Its sample n is what the input has near n
+-- * speed, at most 15 ms away, or 200 ms around an onset.
+return function(memory, samples_per_second, channels, speed, read_input_samples)
 	--: is(memory, memories.Memory)
-	--: is(rate, Number)
+	--: is(samples_per_second, Number)
 	--: is(channels, Number)
 	--: is(speed, Number)
-	--: is(take, Take)
-	local size, around, rough = max(1, floor(rate * PIECE)), floor(rate * AROUND), max(1, floor(rate / ROUGH))
-	local frame, after, off = max(1, floor(rate * FRAME)), floor(rate * AFTER), floor(rate * OFF)
-	-- How much of the new piece is in each sample; the rest is what the old one goes on with.
-	local share = memory.Floats(size)
-	for i = 0, size - 1 do share:set(i, 0.5 - 0.5 * math.cos(math.pi * (i + 0.5) / size)) end
-	-- The finished pieces, by number, from `first` up to before `next_one`. goes_on: where the last one goes on in the sound.
-	local pieces, first, next_one, goes_on = {}, 0, 0, 0
+	--: is(read_input_samples, SampleReader)
+	--: returns(Function({ Number, Number }, { Optional(memories.Floats) }))
+	local piece_samples, search_radius, coarse_step = max(1, floor(samples_per_second * PIECE_SECONDS)), floor(samples_per_second * SEARCH_RADIUS_SECONDS), max(1, floor(samples_per_second / COARSE_SAMPLES_PER_SECOND))
+	local frame_samples, onset_samples, max_offset = max(1, floor(samples_per_second * LOUDNESS_FRAME_SECONDS)), floor(samples_per_second * ONSET_SECONDS), floor(samples_per_second * MAX_OFFSET_SECONDS)
+	-- The gain of the new piece for each sample. The previous piece fades out with the remaining gain.
+	local fade_in_gains = memory.Floats(piece_samples)
+	for i = 0, piece_samples - 1 do fade_in_gains:set(i, 0.5 - 0.5 * math.cos(math.pi * (i + 0.5) / piece_samples)) end
+	-- The finished pieces by number, from `first_piece` to before `next_piece`. `continuation_sample` is the input position at which the
+	-- last piece would continue.
+	local pieces, first_piece, next_piece, continuation_sample = {}, 0, 0, 0
 	--: is(pieces, Map(Number, memories.Floats))
 
-	-- How alike `s` from a and from b on are, by every step-th sample of all channels. Mixed into one, they could cancel each other out.
-	local function likeness(s, a, b, step)
-		--: is(s, memories.Floats)
-		--: is(a, Number)
-		--: is(b, Number)
-		--: is(step, Number)
+	-- Compares the input at two positions, using every `sample_step`-th sample of all channels. Mixed to one, the channels could cancel
+	-- each other out.
+	local function calculate_similarity(input_samples, first_position, second_position, sample_step)
+		--: is(input_samples, memories.Floats)
+		--: is(first_position, Number)
+		--: is(second_position, Number)
+		--: is(sample_step, Number)
 		--: returns(Number)
-		local sum, power = 0, 1e-9
-		for i = 0, size - 1, step do
-			for k = i * channels, i * channels + channels - 1 do
-				local v = s:get(b * channels + k)
-				sum, power = sum + s:get(a * channels + k) * v, power + v * v
+		local product_sum, energy = 0, 1e-9
+		for i = 0, piece_samples - 1, sample_step do
+			for value_index = i * channels, i * channels + channels - 1 do
+				local value = input_samples:get(second_position * channels + value_index)
+				product_sum, energy = product_sum + input_samples:get(first_position * channels + value_index) * value, energy + value * value
 			end
 		end
-		return sum / math.sqrt(power)
+		return product_sum / math.sqrt(energy)
 	end
 
-	-- The last onset in `s` that is over before `heard`, and the first one that isn't; in samples of the sound, of which `s` has `count` from
-	-- `from` on. Frames begin at the same samples whatever `from` is, so that an onset is the same one each time.
-	local function onsets(s, from, count, heard)
-		--: is(s, memories.Floats)
-		--: is(from, Number)
-		--: is(count, Number)
-		--: is(heard, Number)
+	-- Returns the last onset that is over before `played_until`, and the first one that isn't. `input_samples` starts at `first_sample` of
+	-- the input. The frames start at the same input samples for every `first_sample`, so that an onset is always found at the same
+	-- position.
+	local function find_onsets(input_samples, first_sample, sample_count, played_until)
+		--: is(input_samples, memories.Floats)
+		--: is(first_sample, Number)
+		--: is(sample_count, Number)
+		--: is(played_until, Number)
 		--: returns(Optional(Number), Optional(Number))
-		local last, next_ = nil, nil --: is(last, Optional(Number)); is(next_, Optional(Number))
-		local loud, n = {}, 0 --: is(loud, List(Number))
-		local at = floor((from + frame - 1) / frame) * frame - from
-		local begins = at
-		while at + frame <= count do
-			local sum = 0
-			for i = at * channels, (at + frame) * channels - 1 do
-				local v = s:get(i)
-				sum = sum + v * v
+		local last_onset, next_onset = nil, nil --: is(last_onset, Optional(Number)); is(next_onset, Optional(Number))
+		local loudness_by_frame, frame_count = {}, 0 --: is(loudness_by_frame, List(Number))
+		local position = floor((first_sample + frame_samples - 1) / frame_samples) * frame_samples - first_sample
+		local first_frame_start = position
+		while position + frame_samples <= sample_count do
+			local energy = 0
+			for value_index = position * channels, (position + frame_samples) * channels - 1 do
+				local value = input_samples:get(value_index)
+				energy = energy + value * value
 			end
-			n = n + 1
-			loud[n] = sum / (frame * channels)
-			at = at + frame
+			frame_count = frame_count + 1
+			loudness_by_frame[frame_count] = energy / (frame_samples * channels)
+			position = position + frame_samples
 		end
-		local since = -BEFORE
-		-- At the beginning of the sound, silence is before it.
-		for k = from == 0 and 1 or BEFORE + 1, n do
-			local before = 0
-			for j = max(1, k - BEFORE), k - 1 do before = before + (loud[j] or 0) end
-			local now = loud[k] or 0
-			if now > QUIET and now > LOUDER * before / BEFORE and k - since > BEFORE then
-				since = k
-				-- Where in the frame it sets in.
-				local start, most = begins + (k - 1) * frame, 0
-				for i = start * channels, (start + frame) * channels - 1 do most = max(most, abs(s:get(i))) end
-				local found = start
-				for i = start, start + frame - 1 do
-					local here = 0
-					for c = 0, channels - 1 do here = max(here, abs(s:get(i * channels + c))) end
-					if here > most / 2 then
-						found = i
+		local last_onset_frame = -PRECEDING_FRAMES
+		-- Before the start of the input, there is silence.
+		for frame_number = first_sample == 0 and 1 or PRECEDING_FRAMES + 1, frame_count do
+			local preceding_loudness = 0
+			for preceding_frame = max(1, frame_number - PRECEDING_FRAMES), frame_number - 1 do preceding_loudness = preceding_loudness + (loudness_by_frame[preceding_frame] or 0) end
+			local loudness = loudness_by_frame[frame_number] or 0
+			if loudness > MIN_ONSET_LOUDNESS and loudness > ONSET_LOUDNESS_RATIO * preceding_loudness / PRECEDING_FRAMES and frame_number - last_onset_frame > PRECEDING_FRAMES then
+				last_onset_frame = frame_number
+				-- This is the position of the onset within the frame.
+				local frame_start, frame_peak = first_frame_start + (frame_number - 1) * frame_samples, 0
+				for value_index = frame_start * channels, (frame_start + frame_samples) * channels - 1 do frame_peak = max(frame_peak, abs(input_samples:get(value_index))) end
+				local onset_position = frame_start
+				for i = frame_start, frame_start + frame_samples - 1 do
+					local sample_peak = 0
+					for channel = 0, channels - 1 do sample_peak = max(sample_peak, abs(input_samples:get(i * channels + channel))) end
+					if sample_peak > frame_peak / 2 then
+						onset_position = i
 						break
 					end
 				end
-				local onset = from + found
-				if onset + after <= heard then last = onset elseif not next_ then next_ = onset end
+				local onset = first_sample + onset_position
+				if onset + onset_samples <= played_until then last_onset = onset elseif not next_onset then next_onset = onset end
 			end
 		end
-		return last, next_
+		return last_onset, next_onset
 	end
 
-	local function make()
+	local function create_next_piece()
 		--: returns(Boolean)
-		local place = floor(next_one * size * speed)
-		local low, high = place - around, place + around
-		local from = max(0, min(goes_on, low) - (BEFORE + 1) * frame)
-		local to = max(goes_on, high) + 2 * size
-		local s = take(from, to - from)
-		if not s then return false end
-		local heard, due = onsets(s, from, to - from, goes_on)
-		-- It may begin from `least` on, behind what was heard, and until `most`, so that it's over before what is due.
-		local least, most = heard and heard + after or -math.huge, due and due - frame - size or math.huge
-		local is_as_it_is = false
-		if due and goes_on > most then is_as_it_is = true
-		-- The next piece then reaches it.
-		elseif due and place >= most then low, high = most - size + 1, most
-		else high = min(high, most) end
-		if not is_as_it_is then
-			low = max(low, least)
-			if low > high then low, high = least, min(least + 2 * around, most) end
-			if low > high then is_as_it_is = true end
+		local ideal_start = floor(next_piece * piece_samples * speed)
+		local earliest_start, latest_start = ideal_start - search_radius, ideal_start + search_radius
+		local first_sample = max(0, min(continuation_sample, earliest_start) - (PRECEDING_FRAMES + 1) * frame_samples)
+		local end_sample = max(continuation_sample, latest_start) + 2 * piece_samples
+		local input_samples = read_input_samples(first_sample, end_sample - first_sample)
+		if not input_samples then return false end
+		local played_onset, coming_onset = find_onsets(input_samples, first_sample, end_sample - first_sample, continuation_sample)
+		-- A piece starts after the onset that was already played (`min_start`) and ends before the coming one (`max_start`).
+		local min_start, max_start = played_onset and played_onset + onset_samples or -math.huge, coming_onset and coming_onset - frame_samples - piece_samples or math.huge
+		local continues_unchanged = false
+		if coming_onset and continuation_sample > max_start then continues_unchanged = true
+		-- The piece after this one then reaches the onset.
+		elseif coming_onset and ideal_start >= max_start then earliest_start, latest_start = max_start - piece_samples + 1, max_start
+		else latest_start = min(latest_start, max_start) end
+		if not continues_unchanged then
+			earliest_start = max(earliest_start, min_start)
+			if earliest_start > latest_start then earliest_start, latest_start = min_start, min(min_start + 2 * search_radius, max_start) end
+			if earliest_start > latest_start then continues_unchanged = true end
 		end
-		if abs((is_as_it_is and goes_on or (low + high) / 2) - place) > off then is_as_it_is, low, high = false, place - around, place + around end
-		low, high = max(low, from), min(high, to - size)
-		local best = goes_on
-		if not is_as_it_is and low <= high then
-			local greatest = -math.huge
-			for at = low, high, rough do
-				local alike = likeness(s, goes_on - from, at - from, rough)
-				if alike > greatest then best, greatest = at, alike end
+		if abs((continues_unchanged and continuation_sample or (earliest_start + latest_start) / 2) - ideal_start) > max_offset then continues_unchanged, earliest_start, latest_start = false, ideal_start - search_radius, ideal_start + search_radius end
+		earliest_start, latest_start = max(earliest_start, first_sample), min(latest_start, end_sample - piece_samples)
+		local best_start = continuation_sample
+		if not continues_unchanged and earliest_start <= latest_start then
+			local greatest_similarity = -math.huge
+			for candidate_start = earliest_start, latest_start, coarse_step do
+				local similarity = calculate_similarity(input_samples, continuation_sample - first_sample, candidate_start - first_sample, coarse_step)
+				if similarity > greatest_similarity then best_start, greatest_similarity = candidate_start, similarity end
 			end
-			if rough > 1 then
-				local middle = best
-				greatest = -math.huge
-				for at = max(low, middle - rough + 1), min(high, middle + rough - 1) do
-					local alike = likeness(s, goes_on - from, at - from, 1)
-					if alike > greatest then best, greatest = at, alike end
+			if coarse_step > 1 then
+				local coarse_start = best_start
+				greatest_similarity = -math.huge
+				for candidate_start = max(earliest_start, coarse_start - coarse_step + 1), min(latest_start, coarse_start + coarse_step - 1) do
+					local similarity = calculate_similarity(input_samples, continuation_sample - first_sample, candidate_start - first_sample, 1)
+					if similarity > greatest_similarity then best_start, greatest_similarity = candidate_start, similarity end
 				end
 			end
 		end
-		local out = memory.Floats(size * channels)
-		local old, new = (goes_on - from) * channels, (best - from) * channels
-		for i = 0, size - 1 do
-			local part = share:get(i)
-			for k = 0, channels - 1 do
-				local n = i * channels + k
-				out:set(n, s:get(old + n) * (1 - part) + s:get(new + n) * part)
+		local piece = memory.Floats(piece_samples * channels)
+		local continuation_offset, new_offset = (continuation_sample - first_sample) * channels, (best_start - first_sample) * channels
+		for i = 0, piece_samples - 1 do
+			local fade_in_gain = fade_in_gains:get(i)
+			for channel = 0, channels - 1 do
+				local value_index = i * channels + channel
+				piece:set(value_index, input_samples:get(continuation_offset + value_index) * (1 - fade_in_gain) + input_samples:get(new_offset + value_index) * fade_in_gain)
 			end
 		end
-		pieces[next_one] = out
-		next_one, goes_on = next_one + 1, best + size
+		pieces[next_piece] = piece
+		next_piece, continuation_sample = next_piece + 1, best_start + piece_samples
 		return true
 	end
 
-	local function read(from, count)
-		--: is(from, Number)
-		--: is(count, Number)
+	local function read_stretched_samples(first_sample, sample_count)
+		--: is(first_sample, Number)
+		--: is(sample_count, Number)
 		--: returns(Optional(memories.Floats))
-		local wanted = floor(from / size)
-		if wanted < first or wanted > next_one then
-			pieces, first, next_one, goes_on = {}, wanted, wanted, floor(wanted * size * speed)
+		local wanted_piece = floor(first_sample / piece_samples)
+		if wanted_piece < first_piece or wanted_piece > next_piece then
+			pieces, first_piece, next_piece, continuation_sample = {}, wanted_piece, wanted_piece, floor(wanted_piece * piece_samples * speed)
 		end
-		while next_one * size < from + count do
-			if not make() then return nil end
+		while next_piece * piece_samples < first_sample + sample_count do
+			if not create_next_piece() then return nil end
 		end
-		while first < wanted do
-			pieces[first] = nil
-			first = first + 1
+		while first_piece < wanted_piece do
+			pieces[first_piece] = nil
+			first_piece = first_piece + 1
 		end
-		local out = memory.Floats(count * channels)
-		for i = 0, count - 1 do
-			local n = floor((from + i) / size)
-			local piece = pieces[n]
-			if not piece then error("piece " .. n .. " is missing") end
-			local at = (from + i - n * size) * channels
-			for k = 0, channels - 1 do out:set(i * channels + k, piece:get(at + k)) end
+		local output_samples = memory.Floats(sample_count * channels)
+		for i = 0, sample_count - 1 do
+			local piece_number = floor((first_sample + i) / piece_samples)
+			local piece = pieces[piece_number]
+			if not piece then error("piece " .. piece_number .. " is missing") end
+			local piece_offset = (first_sample + i - piece_number * piece_samples) * channels
+			for channel = 0, channels - 1 do output_samples:set(i * channels + channel, piece:get(piece_offset + channel)) end
 		end
-		return out
+		return output_samples
 	end
-	return read
+	return read_stretched_samples
 end

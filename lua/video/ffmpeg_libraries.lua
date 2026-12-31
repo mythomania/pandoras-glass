@@ -1,104 +1,106 @@
--- Where FFmpeg is. There are two builds of it (lua/built_from_source/native.lua): the small one comes with the app and reads images and music. Videos need the full
--- one, which is too large for that: lua/built_from_source/ffmpeg_build.lua builds it, or it's downloaded, and then it's in the person's data folder.
---
---   libraries.find({ files, root, architecture, folder }) -> a Libraries. root: the directory that holds native/. folder: where the full one is put; nil: nowhere
---   libraries.fetch({ visitor, saving, tools, folder, architecture, address }, told) -> a Running: downloads the full one from `address` and puts it there, if it's the right one. Tells its path.
---     visitor: a net.fetch_url's. saving: a files.save_queue. Nobody calls it yet, as it hasn't been published anywhere
---   Libraries: small, full() -> a library each as linux.lua takes it: a name, or NAME=PATH. small is nil where there is only the full one. full gives nil and what to tell the person if
---     there is none; broken(full, why) -> what to tell the person if that one doesn't work, or nil if that isn't why. why: of a video.video_reader that couldn't be opened
---     full is looked for each time, so nothing has to be restarted after it was built
-local addresses = require("net.urls")
+-- Finds the FFmpeg libraries. There are two builds (lua/built_from_source/native.lua). The minimal one is part of the app and reads images
+-- and sound. Videos need the full one, which is too large for that. lua/built_from_source/ffmpeg_build.lua builds it, or it's downloaded
+-- into the user's data folder.
+local urls = require("net.urls")
 local hash = require("web.hash")
-local on_disk = require("files.file_system")
-local savings = require("files.save_queue")
+local file_system = require("files.file_system")
+local save_queues = require("files.save_queue")
 local results = require("results")
 
---: Libraries = { minimal_library = Optional(String), find_full_library = Function({}, { Optional(String), Optional(String) }), broken = Function({ String, String }, { Optional(String) }) }
---: Options = { files = on_disk.Files, root = String, architecture = String, folder = Optional(String) }
---: Visitor = { fetch = Function({ addresses.Address, Number, results.ResultCallback({ address = addresses.Address, content_type = String, content = String }) }, { results.Operation }) }
---: Fetching = { visitor = Visitor, saving = savings.Saving, tools = results.EventLoop, folder = String, architecture = String, address = addresses.Address }
+-- Libraries are "NAME=PATH", as linux.system loads them. `minimal_library` is nil if there is only the full one. `find_full_library`
+-- returns nil and an error message for the user if there is none. It searches again for each call, so that a new build works without a
+-- restart. `explain_failure` receives a library and an error message of video.video_reader and returns an error message for the user, or
+-- nil if the library isn't the reason.
+--: FfmpegLibraries = { minimal_library = Optional(String), find_full_library = Function({}, { Optional(String), Optional(String) }), explain_failure = Function({ String, String }, { Optional(String) }) }
+-- `root` is the directory that contains `native`. `folder` is where the full library is downloaded to, or nil.
+--: FfmpegLibraryOptions = { files = file_system.Files, root = String, architecture = String, folder = Optional(String) }
+--: LibraryDownloader = { fetch = Function({ urls.Address, Number, results.ResultCallback({ address = urls.Address, content_type = String, content = String }) }, { results.Operation }) }
+--: FfmpegDownloadOptions = { downloader = LibraryDownloader, save_queue = save_queues.Saving, event_loop = results.EventLoop, folder = String, architecture = String, address = urls.Address }
 
--- The full one as lua/built_from_source/ffmpeg_build.lua builds it: its SHA-256, which is its file's name, too, and its size in bytes. lua/built_from_source/ffmpeg_build.lua reads this line.
---: Build = { sha256 = String, size = Number }
+-- The full library that lua/built_from_source/ffmpeg_build.lua builds. The file is named after its SHA-256. ffmpeg_build.lua reads the
+-- entries of BUILDS.
+--: FfmpegBuild = { sha256 = String, byte_count = Number }
 local BUILDS = {
-	x86_64 = { sha256 = "76c8f39a47eb81b4be6542332e180c4ad50179d73968eb03e3ba873b7252a1be", size = 23873480 },
+	x86_64 = { sha256 = "76c8f39a47eb81b4be6542332e180c4ad50179d73968eb03e3ba873b7252a1be", byte_count = 23873480 },
 }
---: is(BUILDS, Map(String, Build))
+--: is(BUILDS, Map(String, FfmpegBuild))
 
--- The hash of a whole library takes a third of a second, so it's calculated in pieces of this size (bytes), for so long at a time (ms).
-local PIECE, SLICE_MS = 16384, 3
+-- Hashing the whole library takes a third of a second, so it's done in pieces of this size (bytes), for this long at a time (ms).
+local HASHED_PIECE_BYTES, HASHING_SLICE_MS = 16384, 3
 
 local M = {}
 
-local function path_in(folder, build)
-	--: is(folder, String); is(build, Build)
+local function get_library_path(folder, build)
+	--: is(folder, String); is(build, FfmpegBuild)
 	--: returns(String)
 	return folder .. "/" .. build.sha256 .. ".so"
 end
 
-function M.find_libraries(o)
-	--: is(o, Options)
-	--: returns(Libraries)
-	local native = o.root .. "/native/linux-" .. o.architecture .. "/lib"
-	local function script()
+function M.find_libraries(options)
+	--: is(options, FfmpegLibraryOptions)
+	--: returns(FfmpegLibraries)
+	local library_path_prefix = options.root .. "/native/linux-" .. options.architecture .. "/lib"
+	local function get_build_command()
 		--: returns(String)
-		local root = o.files.realpath(o.root) or o.root
-		return o.files.native_path_from_path(root .. "/bin/luajit") .. " " .. o.files.native_path_from_path(root .. "/lua/built_from_source/ffmpeg_build.lua")
+		local root_path = options.files.realpath(options.root) or options.root
+		return options.files.native_path_from_path(root_path .. "/bin/luajit") .. " " .. options.files.native_path_from_path(root_path .. "/lua/built_from_source/ffmpeg_build.lua")
 	end
-	local function full()
+	local function find_full_library()
 		--: returns(Optional(String), Optional(String))
-		local build, folder = BUILDS[o.architecture], o.folder
+		local build, folder = BUILDS[options.architecture], options.folder
 		if build and folder then
-			-- What it consists of was compared when it was put there. lua/bind looks at all of it again whenever it's loaded.
-			local path = path_in(folder, build)
-			local there = o.files.stat(path)
-			if there and there.size == build.size then return "ffmpeg=" .. path end
+			-- The content was verified when it was saved. lua/bind verifies all of it again each time it's loaded.
+			local path = get_library_path(folder, build)
+			local file_status = options.files.stat(path)
+			if file_status and file_status.size == build.byte_count then return "ffmpeg=" .. path end
 		end
-		if o.files.find_file_type(native .. "ffmpeg.so") then return "ffmpeg=" .. native .. "ffmpeg.so" end
-		return nil, "FFmpeg isn't installed. To build it, run " .. script() .. "."
+		if options.files.find_file_type(library_path_prefix .. "ffmpeg.so") then return "ffmpeg=" .. library_path_prefix .. "ffmpeg.so" end
+		return nil, "FFmpeg isn't installed. To build it, run " .. get_build_command() .. "."
 	end
-	local function broken(library, why)
-		--: is(library, String); is(why, String)
+	local function explain_failure(ffmpeg_library, error_message)
+		--: is(ffmpeg_library, String); is(error_message, String)
 		--: returns(Optional(String))
-		local name = library:match("[^/]*$") or library
-		local at = why:find(name .. ": ", 1, true)
-		if at then return "FFmpeg can't be loaded (" .. why:sub(at) .. "). To rebuild it, run " .. script() .. "." end
-		local signal = why:match("^signal (%d+) ended it$")
-		return signal and "FFmpeg crashed (signal " .. signal .. "). If it crashes on every video, rebuild it: run " .. script() .. "." or nil
+		local file_name = ffmpeg_library:match("[^/]*$") or ffmpeg_library
+		local name_position = error_message:find(file_name .. ": ", 1, true)
+		if name_position then return "FFmpeg can't be loaded (" .. error_message:sub(name_position) .. "). To rebuild it, run " .. get_build_command() .. "." end
+		local signal_number = error_message:match("^signal (%d+) ended it$")
+		return signal_number and "FFmpeg crashed (signal " .. signal_number .. "). If it crashes on every video, rebuild it: run " .. get_build_command() .. "." or nil
 	end
-	local small = native .. "ffmpeg_small.so"
-	-- There is none for ARM yet.
-	return { minimal_library = o.files.find_file_type(small) and "ffmpeg=" .. small or nil, find_full_library = full, broken = broken }
+	local minimal_library_path = library_path_prefix .. "ffmpeg_small.so"
+	-- There is no minimal library for ARM yet.
+	return { minimal_library = options.files.find_file_type(minimal_library_path) and "ffmpeg=" .. minimal_library_path or nil, find_full_library = find_full_library, explain_failure = explain_failure }
 end
 
-function M.fetch(o, told)
-	--: is(o, Fetching)
-	--: is(told, results.ResultCallback(String))
+-- Downloads the full library, verifies and saves it. The callback receives its path. Nothing calls this yet, because the library isn't
+-- published.
+function M.download_full_library(options, callback)
+	--: is(options, FfmpegDownloadOptions)
+	--: is(callback, results.ResultCallback(String))
 	--: returns(results.Operation)
-	local build = BUILDS[o.architecture]
-	if not build then error("there is no build for " .. o.architecture) end
-	local steps = results.create_operation_sequence()
-	steps.set_current_operation(o.visitor.fetch(o.address, build.size, function(got)
-		if got.discriminator ~= "done" then return told(got) end
-		local content, path = got.value.content, path_in(o.folder, build)
-		local sum, at = hash.create_sha256_digest(), 1
-		local function go_on()
+	local build = BUILDS[options.architecture]
+	if not build then error("there is no build for " .. options.architecture) end
+	local operation_sequence = results.create_operation_sequence()
+	operation_sequence.set_current_operation(options.downloader.fetch(options.address, build.byte_count, function(download_result)
+		if download_result.discriminator ~= "done" then return callback(download_result) end
+		local content, path = download_result.value.content, get_library_path(options.folder, build)
+		local sha256_digest, next_byte = hash.create_sha256_digest(), 1
+		local function hash_next_slice()
 			--: returns()
-			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
-			local until_ = o.tools.now_ms() + SLICE_MS
-			while at <= #content and o.tools.now_ms() < until_ do
-				sum.add_bytes(content:sub(at, at + PIECE - 1))
-				at = at + PIECE
+			if operation_sequence.is_canceled() then return callback({ discriminator = "stopped" }) end
+			local slice_end_ms = options.event_loop.now_ms() + HASHING_SLICE_MS
+			while next_byte <= #content and options.event_loop.now_ms() < slice_end_ms do
+				sha256_digest.add_bytes(content:sub(next_byte, next_byte + HASHED_PIECE_BYTES - 1))
+				next_byte = next_byte + HASHED_PIECE_BYTES
 			end
-			if at <= #content then return o.tools.schedule(go_on, 0) end
-			if hash.hex_from_bytes(sum.finish()) ~= build.sha256 then return told(results.failed("The FFmpeg download has the wrong checksum.")) end
-			o.saving.replace(path, content, function(ok, why)
-				told(ok and results.success(path) or results.failed("Can't save FFmpeg: " .. (why or "")))
+			if next_byte <= #content then return options.event_loop.schedule(hash_next_slice, 0) end
+			if hash.hex_from_bytes(sha256_digest.finish()) ~= build.sha256 then return callback(results.failed("The FFmpeg download has the wrong checksum.")) end
+			options.save_queue.replace(path, content, function(is_saved, error_message)
+				callback(is_saved and results.success(path) or results.failed("Can't save FFmpeg: " .. (error_message or "")))
 			end)
 		end
-		go_on()
+		hash_next_slice()
 	end))
-	return steps.operation
+	return operation_sequence.operation
 end
 
 return M

@@ -419,19 +419,6 @@ lua/files/save_queue.lua: Writer Options Order Piece
 lua/files/permanent_drives.lua: Known Done
 lua/files/trashed.lua: Row Changes Listing
 lua/files/decompressed_random_access.lua: Tools Stream
-lua/video/container_metadata.lua: Facts Need Line Track Head Frame
-lua/video/video_reader.lua: Size Pictures Sound Text Drawn Line Problem Picture Answered Question Shown Counted Heard Peaks Measured Told
-lua/video/ffmpeg_libraries.lua: Libraries Options Visitor Fetching Build
-lua/video/subtitle_decoder.lua: Drawn Line Times
-lua/video/subtitle_renderer.lua: Options Row
-lua/video/peak_finder.lua: Peaks
-lua/video/frame_decoder.lua: Kept Goal Found
-lua/video/video_player.lua: Options Chunk
-lua/video/sound_decoder.lua: Block Goal
-lua/video/time_stretcher.lua: Take
-lua/video/ass_events.lua: Look Style Part
-lua/video/track_decoder.lua: Libraries System
-lua/video/sandboxed_video_decoder.lua: Answer
 lua/search/indexed_source.lua: EventLoopWithUnixTime
 lua/search/item_list.lua: Row Listing
 lua/search/property.lua: Property Condition
@@ -445,7 +432,7 @@ lua/font/properties.lua: Tools Place
 lua/font/font_reader.lua: Glyph Laid Character Font Options
 lua/font/samples.lua: Sample
 lua/font/tables.lua: Feature Axis Style Variations
-lua/font/view.lua: Colors Options Size Chunk Drawn Row
+lua/font/view.lua: Colors Options Size Drawn Row
 lua/font/woff2.lua: Entry
 lua/font/sandboxed_font_reader.lua: System Own
 lua/formatting/formatter.lua: Tools
@@ -640,7 +627,7 @@ lua/net/smtp.lua: Keys Options Reply
 lua/net/streams.lua: Stream Hearing
 lua/net/tls.lua: EventLoop
 lua/net/service_types.lua: Text Amount Truth Nothing Bytes Items Record Either All Named Type Field Names
-lua/net/fetch_url.lua: Options Request Hearing Fetched Visitor
+lua/net/fetch_url.lua: Options Request Hearing Fetched
 lua/net/xml.lua: Text Inner Node Element
 lua/networks/network.lua: NeedsPassword Joined Network Radio
 lua/networks/network_manager.lua: Settings Profile Active Said Found Way
@@ -655,7 +642,7 @@ lua/notes/notebook_implementation.lua: Options Told Seen Item
 lua/notes/logseq.lua: Settings Options Line Graph
 lua/notes/markdown.lua: Form Box
 lua/notes/notebook_migration.lua: Plan LinkThere Moving Showing
-lua/notes/notebook.lua: NewFile Note Page Target Link Spot Reference Goal NewLink Removal Edit Changed Happening
+lua/notes/notebook.lua: NewFile Note Page Target Link Spot Reference NewLink Removal Edit Changed Happening
 lua/notes/notion.lua: Options Columns
 lua/notes/obsidian.lua: Settings Options
 lua/notes/org.lua: Options Line Drawer Top Files
@@ -707,7 +694,7 @@ lua/pages/document_view.lua: Source Loaded Load Highlight Heading Options Point 
 lua/pages/webkit.lua: Png Options Node Said Placed
 lua/pdf/fonts.lua: Sample
 lua/pdf/pdf_text.lua: Rect
-lua/pdf/libraries.lua: Build Library Options Fetching Member
+lua/pdf/libraries.lua: Library Options Fetching Member
 lua/pdf/open_pdf.lua: Options Opening
 lua/pdf/pdf.lua: Font Target Letters Link Entry Document Opened Reader Options Question Started
 lua/pdf/view.lua: Screen Options Layer Wanted Spot Point Range Match Drawn
@@ -717,7 +704,7 @@ lua/people/vcard_address_book.lua: Options
 lua/people/people.lua: Picture Person
 lua/image/tiles.lua: Tile
 lua/image/image_reader.lua: Image
-lua/image/sandboxed_image_encoder.lua: Libraries System
+lua/image/sandboxed_image_encoder.lua: System
 lua/geography/map.lua: Edge
 lua/geography/met_norway.lua: Options
 lua/geography/nearest_neighbor_index.lua: Point
@@ -756,7 +743,7 @@ lua/processes/qmp.lua: Waiting Following
 lua/processes/running_program.lua: State Use
 lua/processes/systemd.lua: Known
 lua/schedules/cron_tasks.lua: Options Line
-lua/schedules/cron_times.lua: Fixed Times
+lua/schedules/cron_times.lua: Fixed
 lua/schedules/listed_services.lua: Options Known
 lua/schedules/local_times.lua: Moment Zone Change
 lua/schedules/runit_services.lua: EventLoopWithUnixTime Options
@@ -907,7 +894,7 @@ lua/ui/input.lua: How Held Row
 lua/ui/persistent_state.lua: Focus Store Heard
 lua/ui/persistent_state_json.lua: Fields
 lua/ui/layouts/wrapping_row.lua: Across Line
-lua/ui/layouts/grid_areas.lua: Places Span Need Track
+lua/ui/layouts/grid_areas.lua: Places Span Track
 lua/ui/layouts/layout_interface.lua: Fixed Fit Share Size Room Limits
 lua/ui/list.lua: Options
 lua/ui/style_sheets.lua: Color Halo Stop Linear Radial Picture Layer Shadow Cut Rule Sheet Shown

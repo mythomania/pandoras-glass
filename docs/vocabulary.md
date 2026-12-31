@@ -344,6 +344,9 @@ Sound, video and media:
 | `keyframe`; `key_frame` | a point of an animated value; an image of a video that can be decoded without others |
 | `timestamp_seconds`, `position_seconds` | when an image or sample belongs in its stream; where playback or reading is |
 | `duration_seconds` | how long something is. Only the search property `length_seconds` keeps its name, because users write it |
+| `timestamp_ticks` | a time in the unit of a file or stream, its time base |
+| `waveform_peaks`, `pair` | the minimum and maximum of each stretch of samples, for drawing a waveform; one such minimum and maximum |
+| `planes` | the samples of a video frame as the decoder returned them, before their conversion to RGB |
 | `seek`, `scrub` | go to a position; follow the user's drag along the timeline |
 | `live_media` | arrives in real time: a camera, a microphone, a screen or a stream |
 | `recording`, `segment` | live media saved to files; one of the consecutive files |

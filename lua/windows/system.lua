@@ -252,7 +252,7 @@ return function(opts)
 		open_index = index.open,
 		get_storage_properties = place_of,
 		sound_output_device = output,
-		open_video = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms }),
+		open_video = films({ files = disk, memory = memory, root = opts.root, event_loop = socket, start_process = start_locked, now_ms = now_ms }),
 		syntax_languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages", ".dll.gz"),
 		create_last_commit_source = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
@@ -266,7 +266,7 @@ return function(opts)
 		font_reader = require("font.font_reader").new({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms }),
 		open_image_source = picture.open_image,
 		read_image = picture.read_image,
-		play_video = players({ memory = memory, sound = output, schedule = turns.wake, now_ms = now_ms }),
+		play_video = players({ memory = memory, sound_output = output, schedule = turns.wake, now_ms = now_ms }),
 		wait_for_events = turns.wait,
 		start_image_converter = nil,
 		get_available_capacity = nil,

@@ -102,11 +102,11 @@ local SIZE, BINS = spectrogram.WINDOW_SAMPLES, spectrogram.FREQUENCY_BIN_COUNT
 --:   height = Number,
 --:   per = Number,
 --:   rate = Number,
---:   picture = Function({ String, String, Optional(films.Peaks) }, { larges.ImageSource }),
+--:   picture = Function({ String, String, Optional(films.WaveformPeaks) }, { larges.ImageSource }),
 --:   close = Function({}, {}),
 --: }
 --: Service = {
---:   of = Function({ films.Film, Number, Number, timers.Timers }, { Spectrogram }),
+--:   of = Function({ films.OpenVideo, Number, Number, timers.Timers }, { Spectrogram }),
 --: }
 
 local Asked = {}
@@ -153,10 +153,10 @@ function M.new(o)
 	local reader = spectrogram.create_analyzer()
 
 	local function of(film, track, samples, clock)
-		--: is(film, films.Film); is(track, Number); is(samples, Number); is(clock, timers.Timers)
+		--: is(film, films.OpenVideo); is(track, Number); is(samples, Number); is(clock, timers.Timers)
 		--: returns(Spectrogram)
-		local sound = film.sounds[track]
-		local rate, channels = sound and sound.rate or 44100, sound and sound.channels or 1
+		local sound = film.sound_tracks[track]
+		local rate, channels = sound and sound.samples_per_second or 44100, sound and sound.channels or 1
 		local columns, deep = max(1, ceil(samples / HOP)), 0
 		while ceil(columns / 2 ^ deep) > WIDEST do deep = deep + 1 end
 		local width, per_column = ceil(columns / 2 ^ deep), HOP * 2 ^ deep
@@ -221,7 +221,7 @@ function M.new(o)
 			from = max(0, from)
 			local count = to - from
 			job.asked = first + windows
-			local request = film:sound(track, from, count, function(samples_, why)
+			local request = film:read_samples(track, from, count, function(samples_, why)
 				job.stop = nil
 				if job.is_over then return end
 				if not samples_ then return settle(job, nil, why or "the audio can't be read") end
@@ -320,14 +320,14 @@ function M.new(o)
 
 		local sources = {} --: is(sources, Map(String, larges.ImageSource))
 		local function picture(scale, colors, peaks)
-			--: is(scale, String); is(colors, String); is(peaks, Optional(films.Peaks))
+			--: is(scale, String); is(colors, String); is(peaks, Optional(films.WaveformPeaks))
 			--: returns(larges.ImageSource)
-			local key = scale .. " " .. colors .. (peaks and " " .. peaks.count .. " " .. peaks.per or "")
+			local key = scale .. " " .. colors .. (peaks and " " .. peaks.pair_count .. " " .. peaks.samples_per_pair or "")
 			local known = sources[key]
 			if known then return known end
 			local source = setmetatable({ width = width, height = ROWS, frame_count = 1, has_alpha = false, finest_mipmap_level = -deep, strip = strip_of, scale = scale, colors = spectrogram.get_color_map(colors),
 				per = per_column, rate = rate, memory = o.memory, work = work, now_ms = o.now_ms, peaks = peaks }, Tiled)
-			--: is(source.peaks, Optional(films.Peaks))
+			--: is(source.peaks, Optional(films.WaveformPeaks))
 			sources[key] = source
 			return source
 		end
@@ -371,7 +371,7 @@ function Tiled:read(wanted, shown)
 		if peaks and ticks > 0 and not strip.is_complete then
 			local marked = self.memory.Bytes(across)
 			for c = 0, across - 1 do
-				for i = floor((first + c * per) / peaks.per), min(peaks.count - 1, floor((first + (c + 1) * per - 1) / peaks.per)) do
+				for i = floor((first + c * per) / peaks.samples_per_pair), min(peaks.pair_count - 1, floor((first + (c + 1) * per - 1) / peaks.samples_per_pair)) do
 					if sound_peaks.is_clipped(peaks, i) then
 						marked:set(c, 1)
 						break

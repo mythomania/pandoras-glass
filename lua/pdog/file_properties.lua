@@ -50,7 +50,7 @@ end
 function M.chain(o)
 	--: is(o, Parts)
 	--: returns(file_finding.ReadProperties)
-	return with_megapixels(recognized.found_by(o.executables.find_by(weights.find_by(avatars.find_by(fonts.find_by({ memory = o.memory }, film_facts.found_by(o.pictures)))))))
+	return with_megapixels(recognized.found_by(o.executables.find_by(weights.find_by(avatars.find_by(fonts.find_by({ memory = o.memory }, film_facts.create_property_reader(o.pictures)))))))
 end
 
 return M

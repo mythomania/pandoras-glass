@@ -21,7 +21,7 @@ local function open(files, output_error_message)
 	local viewers = sound_pack.new({ sound_output = output, generate_random_bytes = function(count) return ("\0"):rep(count) end, decode_pack_icon = function(_, _, callback) callback(nil) end, default_folder_viewer = {},
 		pack_sound_decoder = { allocate_floats = floats, open_sound_file = function(source, callback)
 			if source.bytes ~= "sound" then return callback(nil, "not an audio file") end
-			callback({ sounds = { { rate = 1000, channels = 1, length = 1, is_measured = true } }, close = function() end, sound = function(_, _, _, count, callback_samples) callback_samples(floats(count)) end })
+			callback({ sound_tracks = { { samples_per_second = 1000, channels = 1, duration_seconds = 1, is_duration_measured = true } }, close = function() end, read_samples = function(_, _, _, count, callback_samples) callback_samples(floats(count)) end })
 		end } })
 	local reach = { create_sibling_address = function(_, name) return FOLDER .. "/" .. name end, create_read_result_address = function(_, _, given) return FOLDER .. "/" .. tostring(given) end,
 		find_resource = function(address, callback)

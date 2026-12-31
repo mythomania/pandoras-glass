@@ -136,7 +136,7 @@ return function(o)
 				end)
 			end
 			if by <= 1 then return run(picture, part, function() end) end
-			o.open({ bytes = bytes, enlarged = by }, function(new, why)
+			o.open({ bytes = bytes, vector_image_scale = by }, function(new, why)
 				if not new then return give(nil, why) end
 				local its = steps.enlarge_rectangle(part, new.enlargement_factor, new.width, new.height)
 				run(new, { x = its.x, y = its.y, width = its.width, height = its.height }, function() new:close() end)

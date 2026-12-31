@@ -1,900 +1,884 @@
--- Videos, and files with only audio or subtitles: their streams, and each frame and sample
--- exactly. FFmpeg reads them in locked processes (sandboxed_process.process, video.sandboxed_video_decoder), and if
--- one of those dies or takes too long, that's an error here. docs/media.md has the
--- reasons.
+-- Reads videos, sound files and subtitle files: their tracks, every single frame and every sample. FFmpeg decodes them in sandboxed
+-- processes (sandboxed_process.process, video.sandboxed_video_decoder). If a process exits or takes too long, the request fails with an
+-- error message. docs/media.md explains the design.
 --
---   films(opts) -> open; opts: { files, memory, root, socket, start, now_ms, libraries }: as linux.system
---     has them; files: linux.files; start: sandboxed_process.process'. libraries: video.ffmpeg_libraries', which say which FFmpeg
---     reads what: the small one everything that is audio only, the full one the rest. nil: "ffmpeg" in native/ all
---   open(from, done): from: { path } or { bytes }. done(film, why) gets the Film, or
---     nil and why. Whoever has one closes it: it has processes and an open file
+-- Nothing here blocks. Each function that takes time calls its callback from the event loop, with the result, or with nil and an error
+-- message. It returns a request. After request:cancel(), the callback isn't called anymore. The frames are read one after the other, and so
+-- are the samples of each sound track.
 --
--- Nothing here waits. What takes time gets a function `done`, which is called
--- while the app waits for something else, with what was asked for, or with nil and why
--- there is none; and it gives back a request, whose cancel() makes that nobody
--- hears of it any more. Frames are read one after the other, and so is each audio track.
---
---   Film:
---     length: how many seconds it has, or nil. Files can be wrong about this
---     pictures: { width, height, rate, turned, codec, count }, or nil. width,
---       height: as it is seen, with square pixels. rate: frames per second, on average,
---       or nil. turned: by how many degrees they have to be turned clockwise: 0,
---       90, 180 or 270. count: once count_pictures or picture_number has found it
---     sounds: the audio tracks, a list of { rate, channels, language, title, codec, length, is_measured }.
---       channels: 1, 2, 6 or 8, as audio_io.pulse_sound_output takes them. length: seconds, or nil.
---       is_measured: the length isn't what the file says, but where the samples ended
---     texts: a list of the subtitles, { language, title, codec, is_text }. is_text: they are text, and not
---       bitmaps, as on DVD and Blu-ray
---     chapters: a list of { at, title }
---     about: what the file says of itself, by lower-case names such as "title" and "artist"
---     has_cover: whether it has cover art, such as an album's
---     problems: a list of { at, why }: what couldn't be read. at: when, or nil. At most 100, and
---       problem_count: how many there were
---     picture(at, done, size): the frame shown at that time: a Picture. size:
---       { width, height } that it gets, or nil for its own
---     picture_after(picture, done, size), picture_before(...): the one next to it. Without
---       a frame and a reason, there is none
---     Whoever draws with draw.video_frame_planes passes true after size, to picture, picture_after, picture_before and key_picture: then most frames come as
---       the decoder returned them, in the video's resolution
---     key_picture(at, done, size): one that is seen then or before, which is found
---       sooner, for as long as somebody drags
---     picture_number(n, done, size): the first is 0. The file has to be read once for this
---     count_pictures(done)
---     cover(done, size)
---     sound(n, from, count, done): samples of the n-th audio track, as
---       bind.memory's Floats, those of one moment beside each other, from -1 to 1.
---       Sample 0 is where the video begins. Where the track has none, there's silence
---     peaks(n, told) -> a request: the waveform of the whole n-th audio track, from a process of its own, so that playing isn't held up. told(Peaks, why) is called
---       several times, each time with more of the file, until is_complete, or once with nil and why
---     lines(n, from, to, done): those of the n-th of texts, also if they are bitmaps, that are shown at some moment from one time to before the
---       other: a list of Lines, in their order. One that began more than 10 seconds before `from` can be missing, as no file says that it's there
---     give(px): pixels of a frame that nobody holds anymore. The next one of this size is written over them, as new memory of that size takes longer than
---       filling it
---     room(count): such memory, or new, with anything in it
---     rest(): ends the processes that have nothing to do, which frees their memory. The next question starts them again, which takes about 0.1 s
---     close()
---   Line: { at, length, pictures } and video.ass_events's { text, parts, place, event }. pictures: if it isn't text, which is "" then: a list of
---     { px, w, h, left, top, width, height }: px, w, h as draw.display_list's image takes them; and where that is on the video's frame, whose
---     left and upper edges are 0 and whose right and lower ones are 1. It can be beyond them, if a video's black bars were cropped. length: nil if the file doesn't say and no other
---     line comes soon after `to`: then it's seen beyond that
---   Peaks: pairs: `count` times two bytes, the least and the largest sample (int8, -127 to 127, all channels mixed) of each stretch of `per` samples from the start on;
---     rate: samples a second. count is at most 4096. clipped: a bit for each stretch, the first the lowest of the first byte: one of the samples that were looked
---     at in it was at full scale in a channel (video.peak_finder' FULL; pdog.sound_peaks' is_clipped reads it). fine: the same pairs as int16 (the low byte
---     first, -32767 to 32767), four bytes a stretch. Before is_complete it has the beginning of a short track, and all of a long one coarsely (video.peak_finder):
---     is_whole says that the pairs cover the whole track, and `decoded` how many of the stretches were decoded; the others have the values of the one before
---   Picture: { px, w, h }, as draw.display_list's image takes them, and { at, length }:
---     when it is seen and for how long, or nil; has_alpha: whether it can have transparent pixels.
---     With `planes`, it's draw.video_frame_planes' Planes, already with the turn that the film needs, and px are their words
---
--- Times are seconds from where the video begins, which needn't be 0 in the file. A
--- Number has 53 bits, so a time that comes from here says exactly which frame
--- it was.
-local files = require("files.file_system")
-local libraries_of = require("video.ffmpeg_libraries")
+-- All times are in seconds from the start of the video, which isn't always 0 in the timestamps of the file. A Number has 53 bits, which is
+-- enough to identify a frame by its time.
+local file_system = require("files.file_system")
+local ffmpeg_libraries = require("video.ffmpeg_libraries")
 local memories = require("bind.memory")
-local message = require("sandboxed_process.message")
+local sandbox_message = require("sandboxed_process.message")
 local pixel_images = require("draw.pixel_image")
-local planes = require("draw.video_frame_planes")
-local processes = require("sandboxed_process.process")
-local rewritten = require("draw.changed_pixels")
-local event_loops = require("event_loop")
-local source = require("video.media_source")
-local styled = require("video.ass_events")
+local video_frame_planes = require("draw.video_frame_planes")
+local sandboxed_process = require("sandboxed_process.process")
+local changed_pixels = require("draw.changed_pixels")
+local event_loop = require("event_loop")
+local open_media_source = require("video.media_source")
+local ass_events = require("video.ass_events")
+local open_media = require("media.open_media")
+local videos = require("media.videos")
 
--- For how long a process may calculate until it's ready, for one step, until a question has its answer, and until a film is
--- read once (ms, all threads together).
-local START_MS, STEP_MS, MOST_MS, INDEX_MS = 20000, 20000, 120000, 600000
--- What a process may have: addresses, and shared memory. Pictures of 3840x2160 with 10 bits and four threads take 1 GB.
-local LIMITS = { max_memory_bytes = 3 * 2 ^ 30, max_shared_memory_bytes = 2 ^ 28 }
---: is(LIMITS, processes.SandboxLimits)
--- The most bytes that all texts of a film may have, and the most problems that are kept.
-local MOST_TEXT, MOST_PROBLEMS = 2 ^ 24, 100
--- How many colors a picture of the subtitles has. For how long this side makes their pixels until the program can do something else (ms).
-local COLORS, SLICE = 256, 4
--- As many pictures' memory is kept for the next ones.
-local GIVEN = 4
--- video.peak_finder' MOST.
-local MOST_PEAKS = 4096
+-- Limits on the CPU time (ms, all threads together) of a process: for its start, for one step, for one request, and for reading the whole
+-- file once.
+local MAX_START_CPU_MS, MAX_STEP_CPU_MS, MAX_REQUEST_CPU_MS, MAX_INDEXING_CPU_MS = 20000, 20000, 120000, 600000
+-- Limits for a process. Decoding 3840x2160 with 10 bits per sample and four threads takes 1 GB.
+local DECODER_LIMITS = { max_memory_bytes = 3 * 2 ^ 30, max_shared_memory_bytes = 2 ^ 28 }
+--: is(DECODER_LIMITS, sandboxed_process.SandboxLimits)
+-- The maximum size of the file's description, and the maximum number of problems that are kept.
+local MAX_INFO_BYTES, MAX_KEPT_PROBLEMS = 2 ^ 24, 100
+-- The number of colors in the palette of a subtitle image, and how long painting subtitle images may block the event loop at a time (ms).
+local PALETTE_COLORS, PAINTING_SLICE_MS = 256, 4
+-- The number of pixel buffers that are kept for later frames.
+local MAX_RECYCLED_BUFFERS = 4
+-- The same as MAX_PAIRS in video.peak_finder, which can't be required here because it requires the bindings of FFmpeg.
+local MAX_PAIRS = 4096
 
 local floor, max = math.floor, math.max
 
--- Of whoever asked for something. A question can lead to others, which have the same one.
+-- Whether the caller still wants a result. One request can lead to several requests to a process.
 local Request = {}
 Request.__index = Request
-local function new_request() return setmetatable({ is_cancelled = false }, Request) end
-function Request:cancel() self.is_cancelled = true end
-
---: VideoOpenerOptions = { files = files.Files, memory = memories.Memory, root = String, socket = event_loops.WaitableEventLoop, start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(libraries_of.Libraries) }
---: VideoSource = { path = Optional(String), bytes = Optional(String), enlarged = Optional(Number) }
---: extends(VideoSource, source.MediaSource)
---: Size = { width = Number, height = Number }
---: Pictures = { width = Number, height = Number, rate = Optional(Number), rotation_degrees_clockwise = Number, codec = String, count = Optional(Number) }
---: Sound = { rate = Number, channels = Number, language = String, title = String, codec = String, length = Optional(Number), is_measured = Boolean }
---: Text = { language = String, title = String, codec = String, is_text = Boolean }
---: Drawn = { pixels = memories.UInt32s, width = Number, height = Number, left = Number, top = Number, width_fraction = Number, height_fraction = Number }
---: extends(Drawn, pixel_images.PixelImage)
---: Line = { start_seconds = Number, length = Optional(Number), text = String, parts = List(styled.Part), place = Number, event = String, pictures = List(Drawn) }
---: Chapter = { start_seconds = Number, title = String }
---: Problem = { position_seconds = Optional(Number), error_message = String }
--- tick: `at` in the unit of the file.
---: Picture = { pixels = memories.UInt32s, width = Number, height = Number, at = Number, length = Optional(Number), tick = Number, has_alpha = Boolean, planes = Optional(planes.VideoFramePlanes) }
---: extends(Picture, pixel_images.PixelImage)
---: Answered = Function({ Optional(message.Message), Optional(String) }, {})
--- What a process is asked, as video.sandboxed_video_decoder says. answered: gets the answer when it's done.
---: Question = { word = String, numbers = List(Number), most_ms = Number, before_ms = Number, answered = Answered, request = Request }
--- A process for one track of the film, which is started when it's needed. word, track: what it's told first.
--- num, den: seconds in a tick of it. is_told: the process knows its track.
---: Worker = { word = String, track = Number, num = Number, den = Number, process = Optional(processes.SandboxedProcess), questions = List(Question), is_busy = Boolean, problems = Number, is_told = Boolean }
-
-local Film = {}
-Film.__index = Film
-
--- Asking --------------------------------------------------------------------
-
-local go_on
-
-local function stop(worker)
-	--: is(worker, Worker)
+local function create_request() return setmetatable({ is_canceled = false }, Request) end
+function Request:cancel()
 	--: returns()
-	local process = worker.process
-	worker.process = nil
+	self.is_canceled = true
+end
+
+-- `root` is the directory that contains `lua` and `native`. `libraries` says which FFmpeg libraries exist. If it's nil, "ffmpeg" reads all
+-- files.
+--: VideoReaderOptions = { files = file_system.Files, memory = memories.Memory, root = String, event_loop = event_loop.WaitableEventLoop, start_process = Function({ sandboxed_process.SandboxedProcessOptions }, { Optional(sandboxed_process.SandboxedProcess), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(ffmpeg_libraries.FfmpegLibraries) }
+--: FrameSize = { width = Number, height = Number }
+-- `output_size` is the size of the result, or nil for the size of the track. If `can_return_planes` is true, most frames have `planes` and
+-- the size of the track, because the caller converts the colors itself (draw.video_frame_planes).
+--: FrameReadOptions = { output_size = Optional(FrameSize), can_return_planes = Boolean }
+-- `width` and `height` are the displayed size, with square pixels, before the rotation. `frames_per_second` is the average.
+-- `rotation_degrees_clockwise` is 0, 90, 180 or 270 and has to be applied for display. `frame_count` is nil until count_frames() or
+-- read_frame_number() has determined it.
+--: VideoTrackInfo = { width = Number, height = Number, frames_per_second = Optional(Number), rotation_degrees_clockwise = Number, codec_name = String, frame_count = Optional(Number) }
+-- `channels` is 1, 2, 6 or 8, as audio_io.pulse_sound_output supports them. `is_duration_measured`: the duration is where the samples
+-- ended, not what the file states.
+--: SoundTrackInfo = { samples_per_second = Number, channels = Number, language = String, title = String, codec_name = String, duration_seconds = Optional(Number), is_duration_measured = Boolean }
+-- `is_text` is false for subtitles that consist of images, as on DVD and Blu-ray.
+--: SubtitleTrackInfo = { language = String, title = String, codec_name = String, is_text = Boolean }
+-- The fractions are the position and size within the video frame, from 0 at the left and top to 1 at the right and bottom. They can be
+-- outside of this range if the black bars of the video were cropped.
+--: SubtitleImage = { pixels = memories.UInt32s, width = Number, height = Number, left_fraction = Number, top_fraction = Number, width_fraction = Number, height_fraction = Number }
+--: extends(SubtitleImage, pixel_images.PixelImage)
+-- A line of text (see video.ass_events) or, with an empty `text`, a list of images. `duration_seconds` is nil if the file doesn't state it
+-- and no other line follows soon after the requested range. In that case, the line is shown beyond the range.
+--: DecodedSubtitleLine = { start_seconds = Number, duration_seconds = Optional(Number), text = String, text_runs = List(ass_events.SubtitleTextRun), numpad_alignment = Number, ass_event = String, images = List(SubtitleImage) }
+-- `timestamp_ticks` is the time in the unit of the file. `has_alpha`: the frame can have transparent pixels. If there are `planes`,
+-- `pixels` contains their samples, and the planes include the rotation of the track.
+--: VideoFrame = { pixels = memories.UInt32s, width = Number, height = Number, timestamp_seconds = Number, duration_seconds = Optional(Number), timestamp_ticks = Number, has_alpha = Boolean, planes = Optional(video_frame_planes.VideoFramePlanes) }
+--: extends(VideoFrame, pixel_images.PixelImage)
+--: DecoderResponseCallback = Function({ Optional(sandbox_message.Message), Optional(String) }, {})
+-- A request to a process (see video.sandboxed_video_decoder). It fails when it has used more than `max_cpu_ms`.
+--: DecoderRequest = { request_name = String, arguments = List(Number), max_cpu_ms = Number, start_cpu_ms = Number, callback = DecoderResponseCallback, request = Request }
+-- A process for one track, which is started when it's needed. `selection_request_name` and `stream_index` tell the process its track before
+-- the first request. If the name is nil, the process needs no track. The time base is the duration of a tick in seconds.
+--: TrackProcess = { selection_request_name = Optional(String), stream_index = Number, time_base_numerator = Number, time_base_denominator = Number, process = Optional(sandboxed_process.SandboxedProcess), waiting_requests = List(DecoderRequest), is_busy = Boolean, problem_count = Number, is_track_selected = Boolean }
+
+local OpenVideo = {}
+OpenVideo.__index = OpenVideo
+
+-- Requests ------------------------------------------------------------------
+
+local start_next_request
+
+local function stop_process(track_process)
+	--: is(track_process, TrackProcess)
+	--: returns()
+	local process = track_process.process
+	track_process.process = nil
 	if process then process:close() end
 end
 
-local function finish(self, worker, question, answer, why)
-	--: is(self, Film)
-	--: is(worker, Worker)
-	--: is(question, Question)
-	--: is(answer, Optional(message.Message))
-	--: is(why, Optional(String))
+local function finish_request(self, track_process, decoder_request, response, error_message)
+	--: is(self, OpenVideo)
+	--: is(track_process, TrackProcess)
+	--: is(decoder_request, DecoderRequest)
+	--: is(response, Optional(sandbox_message.Message))
+	--: is(error_message, Optional(String))
 	--: returns()
-	table.remove(worker.questions, 1)
-	worker.is_busy = false
-	-- Before the next question, which writes over what this one had written. The next one is asked even if `answered` fails.
-	local ok, trouble = pcall(function()
-		if not question.request.is_cancelled then question.answered(answer, why) end
+	table.remove(track_process.waiting_requests, 1)
+	track_process.is_busy = false
+	-- This happens before the next request is sent, because its response overwrites the shared memory. The next request is sent even if the
+	-- callback raises an error.
+	local has_succeeded, callback_error = pcall(function()
+		if not decoder_request.request.is_canceled then decoder_request.callback(response, error_message) end
 	end)
-	go_on(self, worker)
-	if not ok then error(trouble, 0) end
+	start_next_request(self, track_process)
+	if not has_succeeded then error(callback_error, 0) end
 end
 
-local function heard(self, worker, question, answer, why)
-	--: is(self, Film)
-	--: is(worker, Worker)
-	--: is(question, Question)
-	--: is(answer, Optional(message.Message))
-	--: is(why, Optional(String))
+local function handle_response(self, track_process, decoder_request, response, error_message)
+	--: is(self, OpenVideo)
+	--: is(track_process, TrackProcess)
+	--: is(decoder_request, DecoderRequest)
+	--: is(response, Optional(sandbox_message.Message))
+	--: is(error_message, Optional(String))
 	--: returns()
 	if self.is_closed then return end
-	local process = worker.process
-	if not answer or not process then
-		-- The next question gets a new one.
-		if process and process:find_exit_error_message() then worker.process = nil end
-		return finish(self, worker, question, nil, why)
+	local process = track_process.process
+	if not response or not process then
+		-- The next request starts a new process.
+		if process and process:find_exit_error_message() then track_process.process = nil end
+		return finish_request(self, track_process, decoder_request, nil, error_message)
 	end
-	local numbers = answer.numbers
-	local problems, tick = numbers[7] or 0, numbers[8] or -1
-	if problems > worker.problems then
-		self.problem_count = self.problem_count + problems - worker.problems
-		if #self.problems < MOST_PROBLEMS then
-			local problem = { position_seconds = tick ~= -1 and tick * worker.num / worker.den - self.start or nil, error_message = answer.text }
-			--: is(problem, Problem)
+	local response_numbers = response.numbers
+	local problem_count, problem_ticks = response_numbers[7] or 0, response_numbers[8] or -1
+	if problem_count > track_process.problem_count then
+		self.problem_count = self.problem_count + problem_count - track_process.problem_count
+		if #self.problems < MAX_KEPT_PROBLEMS then
+			local problem = { position_seconds = problem_ticks ~= -1 and problem_ticks * track_process.time_base_numerator / track_process.time_base_denominator - self.start_seconds or nil, error_message = response.text }
+			--: is(problem, open_media.DecodingProblem)
 			self.problems[#self.problems + 1] = problem
 		end
 	end
-	worker.problems = problems
-	if numbers[1] == 1 then return finish(self, worker, question, answer) end
-	if question.request.is_cancelled then return finish(self, worker, question) end
-	if process:get_cpu_ms() - question.before_ms > question.most_ms then
-		stop(worker)
-		return finish(self, worker, question, nil, "it took too long")
+	track_process.problem_count = problem_count
+	if response_numbers[1] == 1 then return finish_request(self, track_process, decoder_request, response) end
+	if decoder_request.request.is_canceled then return finish_request(self, track_process, decoder_request) end
+	if process:get_cpu_ms() - decoder_request.start_cpu_ms > decoder_request.max_cpu_ms then
+		stop_process(track_process)
+		return finish_request(self, track_process, decoder_request, nil, "it took too long")
 	end
-	process:send_request({}, "more", STEP_MS, function(said, trouble) heard(self, worker, question, said, trouble) end)
+	process:send_request({}, "continue", MAX_STEP_CPU_MS, function(next_response, next_error_message) handle_response(self, track_process, decoder_request, next_response, next_error_message) end)
 end
 
--- Asks the process of the worker, which is there, what this is about, or whatever has to be said to it before.
-local function say(self, worker, question)
-	--: is(self, Film)
-	--: is(worker, Worker)
-	--: is(question, Question)
-	local process = worker.process
+-- Sends the request to the running process, after the selection of its track if that is still missing.
+local function send_request(self, track_process, decoder_request)
+	--: is(self, OpenVideo)
+	--: is(track_process, TrackProcess)
+	--: is(decoder_request, DecoderRequest)
+	local process = track_process.process
 	if not process then return end
-	if worker.is_told then
-		return process:send_request(question.numbers, question.word, STEP_MS, function(answer, why) heard(self, worker, question, answer, why) end)
+	local selection_request_name = track_process.selection_request_name
+	if track_process.is_track_selected or not selection_request_name then
+		return process:send_request(decoder_request.arguments, decoder_request.request_name, MAX_STEP_CPU_MS, function(response, error_message) handle_response(self, track_process, decoder_request, response, error_message) end)
 	end
-	process:send_request({ worker.track }, worker.word, STEP_MS, function(answer, why)
-		if not answer then return heard(self, worker, question, nil, why) end
-		worker.is_told = true
-		say(self, worker, question)
+	process:send_request({ track_process.stream_index }, selection_request_name, MAX_STEP_CPU_MS, function(response, error_message)
+		if not response then return handle_response(self, track_process, decoder_request, nil, error_message) end
+		track_process.is_track_selected = true
+		send_request(self, track_process, decoder_request)
 	end)
 end
 
-function go_on(self, worker)
-	--: is(self, Film)
-	--: is(worker, Worker)
+function start_next_request(self, track_process)
+	--: is(self, OpenVideo)
+	--: is(track_process, TrackProcess)
 	--: returns()
-	local file, opts = self.file, self.opts
-	if not file or worker.is_busy or self.is_closed then return end
-	local question = worker.questions[1]
-	while question and question.request.is_cancelled do
-		table.remove(worker.questions, 1)
-		question = worker.questions[1]
+	local file, options = self.file, self.options
+	if not file or track_process.is_busy or self.is_closed then return end
+	local decoder_request = track_process.waiting_requests[1]
+	while decoder_request and decoder_request.request.is_canceled do
+		table.remove(track_process.waiting_requests, 1)
+		decoder_request = track_process.waiting_requests[1]
 	end
-	if not question then return end
-	worker.is_busy = true
-	local process, why = worker.process, nil
+	if not decoder_request then return end
+	track_process.is_busy = true
+	local process, error_message = track_process.process, nil
 	if not process then
-		local work = { module_folder_path = opts.root .. "/lua/", module_name = "video/sandboxed_video_decoder", libraries = { self.library }, input_file = file, readable_file_paths = {},
-			limits = LIMITS, max_start_cpu_ms = START_MS }
-		--: is(work, processes.SandboxedProcessOptions)
-		process, why = opts.start(work)
-		if not process then return finish(self, worker, question, nil, why) end
-		worker.process, worker.problems, worker.is_told = process, 0, worker.word == "about" or worker.word == "index"
+		local process_options = { module_folder_path = options.root .. "/lua/", module_name = "video/sandboxed_video_decoder", libraries = { self.ffmpeg_library }, input_file = file, readable_file_paths = {},
+			limits = DECODER_LIMITS, max_start_cpu_ms = MAX_START_CPU_MS }
+		--: is(process_options, sandboxed_process.SandboxedProcessOptions)
+		process, error_message = options.start_process(process_options)
+		if not process then return finish_request(self, track_process, decoder_request, nil, error_message) end
+		track_process.process, track_process.problem_count, track_process.is_track_selected = process, 0, false
 	end
-	question.before_ms = process:get_cpu_ms()
-	say(self, worker, question)
+	decoder_request.start_cpu_ms = process:get_cpu_ms()
+	send_request(self, track_process, decoder_request)
 end
 
-local function ask(self, worker, request, word, numbers, most_ms, answered)
-	--: is(self, Film)
-	--: is(worker, Worker)
+local function add_request(self, track_process, request, request_name, arguments, max_cpu_ms, callback)
+	--: is(self, OpenVideo)
+	--: is(track_process, TrackProcess)
 	--: is(request, Request)
-	--: is(word, String)
-	--: is(numbers, List(Number))
-	--: is(most_ms, Number)
-	--: is(answered, Answered)
+	--: is(request_name, String)
+	--: is(arguments, List(Number))
+	--: is(max_cpu_ms, Number)
+	--: is(callback, DecoderResponseCallback)
 	--: returns()
 	if self.is_closed then error("the film is closed") end
-	local question = { word = word, numbers = numbers, most_ms = most_ms, before_ms = 0, answered = answered, request = request }
-	--: is(question, Question)
-	worker.questions[#worker.questions + 1] = question
-	-- Never before whoever asks has the request.
-	self.opts.socket.schedule(function() go_on(self, worker) end, 0)
+	local decoder_request = { request_name = request_name, arguments = arguments, max_cpu_ms = max_cpu_ms, start_cpu_ms = 0, callback = callback, request = request }
+	--: is(decoder_request, DecoderRequest)
+	track_process.waiting_requests[#track_process.waiting_requests + 1] = decoder_request
+	-- This is delayed so that the callback is never called before the caller has the request.
+	self.options.event_loop.schedule(function() start_next_request(self, track_process) end, 0)
 end
 
-local function worker_for(word, track, num, den)
-	--: is(word, String); is(track, Number); is(num, Number); is(den, Number)
-	--: returns(Worker)
-	local worker = { word = word, track = track, num = num, den = den, process = nil, questions = {}, is_busy = false, problems = 0, is_told = false }
-	--: is(worker, Worker)
-	return worker
+local function create_track_process(selection_request_name, stream_index, time_base_numerator, time_base_denominator)
+	--: is(selection_request_name, Optional(String)); is(stream_index, Number); is(time_base_numerator, Number); is(time_base_denominator, Number)
+	--: returns(TrackProcess)
+	local track_process = { selection_request_name = selection_request_name, stream_index = stream_index, time_base_numerator = time_base_numerator, time_base_denominator = time_base_denominator, process = nil, waiting_requests = {}, is_busy = false, problem_count = 0, is_track_selected = false }
+	--: is(track_process, TrackProcess)
+	return track_process
 end
 
--- Pictures ------------------------------------------------------------------
+-- Frames --------------------------------------------------------------------
 
--- The colors times their alpha, as everything that is drawn has them (draw.raster).
-local function multiply(px, count)
-	--: is(px, memories.UInt32s)
-	--: is(count, Number)
+-- Multiplies the colors by their alpha, as draw.raster requires.
+local function premultiply_alpha(pixels, pixel_count)
+	--: is(pixels, memories.UInt32s)
+	--: is(pixel_count, Number)
 	--: returns()
-	for i = 0, count - 1 do
-		local v = px:get(i)
-		local a = floor(v / 2 ^ 24)
-		if a < 255 then
-			local r, g, b = floor(v / 65536) % 256, floor(v / 256) % 256, v % 256
-			px:set(i, a * 2 ^ 24 + floor(r * a / 255 + 0.5) * 65536 + floor(g * a / 255 + 0.5) * 256 + floor(b * a / 255 + 0.5))
+	for i = 0, pixel_count - 1 do
+		local color = pixels:get(i)
+		local alpha = floor(color / 2 ^ 24)
+		if alpha < 255 then
+			local red, green, blue = floor(color / 65536) % 256, floor(color / 256) % 256, color % 256
+			pixels:set(i, alpha * 2 ^ 24 + floor(red * alpha / 255 + 0.5) * 65536 + floor(green * alpha / 255 + 0.5) * 256 + floor(blue * alpha / 255 + 0.5))
 		end
 	end
 end
 
---: Shown = Function({ Optional(Picture), Optional(String) }, {})
+--: VideoFrameCallback = Function({ Optional(VideoFrame), Optional(String) }, {})
 
-local function show(self, worker, request, word, tick, size, done, takes_planes)
-	--: is(self, Film)
-	--: is(worker, Worker)
+local function request_frame(self, track_process, request, request_name, timestamp_ticks, output_size, can_return_planes, callback)
+	--: is(self, OpenVideo)
+	--: is(track_process, TrackProcess)
 	--: is(request, Request)
-	--: is(word, String)
-	--: is(tick, Number)
-	--: is(size, Size)
-	--: is(done, Shown)
-	--: is(takes_planes, Optional(Boolean))
+	--: is(request_name, String)
+	--: is(timestamp_ticks, Number)
+	--: is(output_size, FrameSize)
+	--: is(can_return_planes, Boolean)
+	--: is(callback, VideoFrameCallback)
 	--: returns(Request)
-	local w, h = size.width, size.height
-	if not (w >= 1 and h >= 1 and w % 1 == 0 and h % 1 == 0 and w * h * 4 <= LIMITS.max_shared_memory_bytes) then
-		error("a picture can't be " .. w .. "x" .. h .. " large")
+	local width, height = output_size.width, output_size.height
+	if not (width >= 1 and height >= 1 and width % 1 == 0 and height % 1 == 0 and width * height * 4 <= DECODER_LIMITS.max_shared_memory_bytes) then
+		error("a picture can't be " .. width .. "x" .. height .. " large")
 	end
-	-- What is beyond all times of files is before or after all pictures.
-	tick = max(-message.MAX_INTEGER, math.min(message.MAX_INTEGER, tick))
-	ask(self, worker, request, word, { tick, w, h, takes_planes and 1 or 0 }, MOST_MS, function(answer, why)
-		local process = worker.process
-		if not answer or not process then return done(nil, why) end
-		local numbers = answer.numbers
-		local is = numbers[4]
-		if is == 2 then return done(nil) end
-		local format, own, size_of = nil, nil, w * h * 4
-		--: is(format, Optional(planes.VideoFrameFormat)); is(own, Optional(planes.VideoFramePlanes))
-		if is == 3 then
-			format = planes.unpack_format(numbers[5] or 0, numbers[6] or 0)
-			size_of = format and planes.calculate_layout(format).size_bytes or math.huge
-			if not takes_planes or size_of > LIMITS.max_shared_memory_bytes then return done(nil, "the frame can't be read") end
+	-- A time beyond all possible timestamps is before or after all frames.
+	timestamp_ticks = max(-sandbox_message.MAX_INTEGER, math.min(sandbox_message.MAX_INTEGER, timestamp_ticks))
+	add_request(self, track_process, request, request_name, { timestamp_ticks, width, height, can_return_planes and 1 or 0 }, MAX_REQUEST_CPU_MS, function(response, error_message)
+		local process = track_process.process
+		if not response or not process then return callback(nil, error_message) end
+		local response_numbers = response.numbers
+		local frame_kind = response_numbers[4]
+		if frame_kind == 2 then return callback(nil) end
+		local format, frame_planes, size_bytes = nil, nil, width * height * 4
+		--: is(format, Optional(video_frame_planes.VideoFrameFormat)); is(frame_planes, Optional(video_frame_planes.VideoFramePlanes))
+		if frame_kind == 3 then
+			format = video_frame_planes.unpack_format(response_numbers[5] or 0, response_numbers[6] or 0)
+			size_bytes = format and video_frame_planes.calculate_layout(format).size_bytes or math.huge
+			if not can_return_planes or size_bytes > DECODER_LIMITS.max_shared_memory_bytes then return callback(nil, "the frame can't be read") end
 		end
-		local px = self:room(math.ceil(size_of / 4))
-		if not process:read_from_shared_memory(0, px:bytes()) then return done(nil, "the frame can't be read") end
-		if is == 1 then multiply(px, w * h) end
+		local pixels = self:allocate_pixels(math.ceil(size_bytes / 4))
+		if not process:read_from_shared_memory(0, pixels:bytes()) then return callback(nil, "the frame can't be read") end
+		if frame_kind == 1 then premultiply_alpha(pixels, width * height) end
 		if format then
-			own = { sample_data = px, clockwise_quarter_turns = (self.pictures and self.pictures.rotation_degrees_clockwise or 0) / 90, width = format.width, height = format.height, bits_per_sample = format.bits_per_sample, unused_low_bits = format.unused_low_bits, chroma_sample_stride = format.chroma_sample_stride, chroma_shift_x = format.chroma_shift_x,
+			frame_planes = { sample_data = pixels, clockwise_quarter_turns = (self.video_track and self.video_track.rotation_degrees_clockwise or 0) / 90, width = format.width, height = format.height, bits_per_sample = format.bits_per_sample, unused_low_bits = format.unused_low_bits, chroma_sample_stride = format.chroma_sample_stride, chroma_shift_x = format.chroma_shift_x,
 				chroma_shift_y = format.chroma_shift_y, chroma_siting_x = format.chroma_siting_x, chroma_siting_y = format.chroma_siting_y, matrix_index = format.matrix_index, has_full_range = format.has_full_range }
 		end
-		local at, length = numbers[2] or 0, numbers[3] or -1
-		done({ pixels = px, width = format and format.width or w, height = format and format.height or h, planes = own, has_alpha = is == 1, tick = at, at = at * worker.num / worker.den - self.start,
-			length = length >= 0 and length * worker.num / worker.den or nil })
+		local frame_ticks, duration_ticks = response_numbers[2] or 0, response_numbers[3] or -1
+		callback({ pixels = pixels, width = format and format.width or width, height = format and format.height or height, planes = frame_planes, has_alpha = frame_kind == 1, timestamp_ticks = frame_ticks, timestamp_seconds = frame_ticks * track_process.time_base_numerator / track_process.time_base_denominator - self.start_seconds,
+			duration_seconds = duration_ticks >= 0 and duration_ticks * track_process.time_base_numerator / track_process.time_base_denominator or nil })
 	end)
 	return request
 end
 
--- The process for the pictures, and the size that they get.
-local function looking(self, size)
-	--: is(self, Film)
-	--: is(size, Optional(Size))
-	--: returns(Worker, Size)
-	local pictures, worker = self.pictures, self.looking
-	if not pictures or not worker then error("this film has no pictures") end
-	return worker, size or { width = pictures.width, height = pictures.height }
+-- Returns the process for the video track and the size of its frames.
+local function get_video_process(self, output_size)
+	--: is(self, OpenVideo)
+	--: is(output_size, Optional(FrameSize))
+	--: returns(TrackProcess, FrameSize)
+	local video_track, track_process = self.video_track, self.video_process
+	if not video_track or not track_process then error("this film has no pictures") end
+	return track_process, output_size or { width = video_track.width, height = video_track.height }
 end
 
-local function tick_at(self, worker, at)
-	--: is(self, Film)
-	--: is(worker, Worker)
-	--: is(at, Number)
+local function get_timestamp_ticks(self, track_process, position_seconds)
+	--: is(self, OpenVideo)
+	--: is(track_process, TrackProcess)
+	--: is(position_seconds, Number)
 	--: returns(Number)
-	local ticks = (at + self.start) * worker.den / worker.num
-	-- The time of a picture is this picture, although a Number rounds it.
+	local ticks = (position_seconds + self.start_seconds) * track_process.time_base_denominator / track_process.time_base_numerator
+	-- The tolerance makes up for rounding, so that the timestamp of a frame finds this frame.
 	return floor(ticks + 1e-6 + math.abs(ticks) * 1e-15)
 end
 
-function Film:picture(at, done, size, takes_planes)
-	--: is(at, Number)
-	--: is(done, Shown)
-	--: is(size, Optional(Size))
-	--: is(takes_planes, Optional(Boolean))
+-- Reads the frame that is shown at this time, or the first frame for an earlier time.
+function OpenVideo:read_frame_at(position_seconds, options, callback)
+	--: is(position_seconds, Number)
+	--: is(options, FrameReadOptions)
+	--: is(callback, VideoFrameCallback)
 	--: returns(Request)
-	local worker, its_size = looking(self, size)
-	return show(self, worker, new_request(), "at", tick_at(self, worker, at), its_size, done, takes_planes)
+	local video_process, output_size = get_video_process(self, options.output_size)
+	return request_frame(self, video_process, create_request(), "read_frame_at", get_timestamp_ticks(self, video_process, position_seconds), output_size, options.can_return_planes, callback)
 end
 
-function Film:key_picture(at, done, size, takes_planes)
-	--: is(at, Number)
-	--: is(done, Shown)
-	--: is(size, Optional(Size))
-	--: is(takes_planes, Optional(Boolean))
+-- Reads the closest key frame at or before this time. This is faster than read_frame_at(), for example while the user is scrubbing.
+function OpenVideo:read_key_frame_at_or_before(position_seconds, options, callback)
+	--: is(position_seconds, Number)
+	--: is(options, FrameReadOptions)
+	--: is(callback, VideoFrameCallback)
 	--: returns(Request)
-	local worker, its_size = looking(self, size)
-	return show(self, worker, new_request(), "key", tick_at(self, worker, at), its_size, done, takes_planes)
+	local video_process, output_size = get_video_process(self, options.output_size)
+	return request_frame(self, video_process, create_request(), "read_key_frame", get_timestamp_ticks(self, video_process, position_seconds), output_size, options.can_return_planes, callback)
 end
 
-function Film:picture_after(picture, done, size, takes_planes)
-	--: is(picture, Picture)
-	--: is(done, Shown)
-	--: is(size, Optional(Size))
-	--: is(takes_planes, Optional(Boolean))
+-- Reads the frame after this one. At the end, the callback receives neither a frame nor an error message.
+function OpenVideo:read_next_frame(frame, options, callback)
+	--: is(frame, VideoFrame)
+	--: is(options, FrameReadOptions)
+	--: is(callback, VideoFrameCallback)
 	--: returns(Request)
-	local worker, its_size = looking(self, size)
-	return show(self, worker, new_request(), "after", picture.tick, its_size, done, takes_planes)
+	local video_process, output_size = get_video_process(self, options.output_size)
+	return request_frame(self, video_process, create_request(), "read_frame_after", frame.timestamp_ticks, output_size, options.can_return_planes, callback)
 end
 
-function Film:picture_before(picture, done, size, takes_planes)
-	--: is(picture, Picture)
-	--: is(done, Shown)
-	--: is(size, Optional(Size))
-	--: is(takes_planes, Optional(Boolean))
+-- Reads the frame before this one. At the start, the callback receives neither a frame nor an error message.
+function OpenVideo:read_previous_frame(frame, options, callback)
+	--: is(frame, VideoFrame)
+	--: is(options, FrameReadOptions)
+	--: is(callback, VideoFrameCallback)
 	--: returns(Request)
-	local worker, its_size = looking(self, size)
-	return show(self, worker, new_request(), "at", picture.tick - 1, its_size, function(found, why)
-		-- Before the first there's none, and then the first is what is seen.
-		if found and found.tick >= picture.tick then return done(nil) end
-		done(found, why)
-	end, takes_planes)
-end
-
-function Film:cover(done, size)
-	--: is(done, Shown)
-	--: is(size, Optional(Size))
-	--: returns(Request)
-	local worker, own = self.covering, self.cover_size
-	if not worker or not own then error("this film has no cover") end
-	return show(self, worker, new_request(), "at", 0, size or own, done)
-end
-
--- The index -----------------------------------------------------------------
-
---: Counted = Function({ Optional(Number), Optional(String) }, {})
-
--- done(ticks, why): the times of all pictures.
-local function with_index(self, request, done)
-	--: is(self, Film)
-	--: is(request, Request)
-	--: is(done, Function({ Optional(memories.Doubles), Optional(String) }, {}))
-	--: returns()
-	local looker, pictures = self.looking, self.pictures
-	if not looker or not pictures then error("this film has no pictures") end
-	if self.ticks then
-		-- `done` is never called before whoever asks has the request.
-		self.opts.socket.schedule(function()
-			if not request.is_cancelled then done(self.ticks) end
-		end, 0)
-		return
-	end
-	local indexer = self.indexing or worker_for("index", looker.track, looker.num, looker.den)
-	self.indexing = indexer
-	ask(self, indexer, request, "index", { indexer.track }, INDEX_MS, function(answer, why)
-		-- Of two that asked before there was one.
-		if self.ticks then return done(self.ticks) end
-		local process = indexer.process
-		if not answer or not process then return done(nil, why) end
-		local count = answer.numbers[2] or 0
-		local is_right = count >= 0 and count * 8 <= LIMITS.max_shared_memory_bytes
-		local ticks = self.opts.memory.Doubles(is_right and count or 0)
-		if not is_right or not process:read_from_shared_memory(0, ticks:bytes()) then return done(nil, "the frame timestamps can't be read") end
-		stop(indexer)
-		self.ticks, pictures.count = ticks, count
-		done(ticks)
+	local video_process, output_size = get_video_process(self, options.output_size)
+	return request_frame(self, video_process, create_request(), "read_frame_at", frame.timestamp_ticks - 1, output_size, options.can_return_planes, function(previous_frame, error_message)
+		-- For a time before the first frame, the process returns the first frame.
+		if previous_frame and previous_frame.timestamp_ticks >= frame.timestamp_ticks then return callback(nil) end
+		callback(previous_frame, error_message)
 	end)
 end
 
-function Film:count_pictures(done)
-	--: is(done, Counted)
+-- Reads the cover image, such as the one of an album. A file has one if `cover_image_size` isn't nil.
+function OpenVideo:read_cover_image(output_size, callback)
+	--: is(output_size, Optional(FrameSize))
+	--: is(callback, VideoFrameCallback)
 	--: returns(Request)
-	local request = new_request()
-	with_index(self, request, function(ticks, why) done(ticks and ticks:size(), why) end)
+	local cover_process, cover_image_size = self.cover_process, self.cover_image_size
+	if not cover_process or not cover_image_size then error("this file has no cover image") end
+	return request_frame(self, cover_process, create_request(), "read_frame_at", 0, output_size or cover_image_size, false, callback)
+end
+
+-- Index ---------------------------------------------------------------------
+
+--: FrameCountCallback = Function({ Optional(Number), Optional(String) }, {})
+
+-- Reads the timestamps of all frames, in ticks and in ascending order.
+local function read_frame_timestamps(self, request, callback)
+	--: is(self, OpenVideo)
+	--: is(request, Request)
+	--: is(callback, Function({ Optional(memories.Doubles), Optional(String) }, {}))
+	--: returns()
+	local video_process, video_track = self.video_process, self.video_track
+	if not video_process or not video_track then error("this film has no pictures") end
+	if self.frame_timestamps then
+		-- The callback is never called before the caller has the request.
+		self.options.event_loop.schedule(function()
+			if not request.is_canceled then callback(self.frame_timestamps) end
+		end, 0)
+		return
+	end
+	local index_process = self.index_process or create_track_process(nil, video_process.stream_index, video_process.time_base_numerator, video_process.time_base_denominator)
+	self.index_process = index_process
+	add_request(self, index_process, request, "read_frame_timestamps", { index_process.stream_index }, MAX_INDEXING_CPU_MS, function(response, error_message)
+		-- Another request that was waiting may have read them already.
+		if self.frame_timestamps then return callback(self.frame_timestamps) end
+		local process = index_process.process
+		if not response or not process then return callback(nil, error_message) end
+		local frame_count = response.numbers[2] or 0
+		local is_valid = frame_count >= 0 and frame_count * 8 <= DECODER_LIMITS.max_shared_memory_bytes
+		local frame_timestamps = self.options.memory.Doubles(is_valid and frame_count or 0)
+		if not is_valid or not process:read_from_shared_memory(0, frame_timestamps:bytes()) then return callback(nil, "the frame timestamps can't be read") end
+		stop_process(index_process)
+		self.frame_timestamps, video_track.frame_count = frame_timestamps, frame_count
+		callback(frame_timestamps)
+	end)
+end
+
+-- Counts the frames. This reads the whole file once.
+function OpenVideo:count_frames(callback)
+	--: is(callback, FrameCountCallback)
+	--: returns(Request)
+	local request = create_request()
+	read_frame_timestamps(self, request, function(frame_timestamps, error_message) callback(frame_timestamps and frame_timestamps:size(), error_message) end)
 	return request
 end
 
-function Film:picture_number(n, done, size)
-	--: is(n, Number)
-	--: is(done, Shown)
-	--: is(size, Optional(Size))
+-- Reads the frame with this number. The first one is 0. This reads the whole file once.
+function OpenVideo:read_frame_number(frame_number, options, callback)
+	--: is(frame_number, Number)
+	--: is(options, FrameReadOptions)
+	--: is(callback, VideoFrameCallback)
 	--: returns(Request)
-	local worker, its_size = looking(self, size)
-	local request = new_request()
-	with_index(self, request, function(ticks, why)
-		if not ticks then return done(nil, why) end
-		if not (n >= 0 and n < ticks:size() and n % 1 == 0) then return done(nil, "there is no frame " .. n) end
-		local tick = ticks:get(n)
-		if tick % 1 ~= 0 then return done(nil, "the frame timestamps are invalid") end
-		show(self, worker, request, "at", tick, its_size, done)
+	local video_process, output_size = get_video_process(self, options.output_size)
+	local request = create_request()
+	read_frame_timestamps(self, request, function(frame_timestamps, error_message)
+		if not frame_timestamps then return callback(nil, error_message) end
+		if not (frame_number >= 0 and frame_number < frame_timestamps:size() and frame_number % 1 == 0) then return callback(nil, "there is no frame " .. frame_number) end
+		local timestamp_ticks = frame_timestamps:get(frame_number)
+		if timestamp_ticks % 1 ~= 0 then return callback(nil, "the frame timestamps are invalid") end
+		request_frame(self, video_process, request, "read_frame_at", timestamp_ticks, output_size, options.can_return_planes, callback)
 	end)
 	return request
 end
 
 -- Sound ---------------------------------------------------------------------
 
---: Heard = Function({ Optional(memories.Floats), Optional(String) }, {})
+--: SamplesCallback = Function({ Optional(memories.Floats), Optional(String) }, {})
 
-function Film:sound(n, from, count, done)
-	--: is(n, Number)
-	--: is(from, Number)
-	--: is(count, Number)
-	--: is(done, Heard)
+-- Reads the samples from `first_sample` on. The values of all channels at one time are next to each other, from -1 to 1. Sample 0 is at the
+-- start of the video. Where the track has no sound, there is silence.
+function OpenVideo:read_samples(track_number, first_sample, sample_count, callback)
+	--: is(track_number, Number)
+	--: is(first_sample, Number)
+	--: is(sample_count, Number)
+	--: is(callback, SamplesCallback)
 	--: returns(Request)
-	local sound, worker = self.sounds[n], self.listening[n]
-	if not sound or not worker then error("this film has no sound " .. n) end
-	local size = count * sound.channels
-	if not (from >= 0 and from % 1 == 0 and from < 2 ^ 50) then error("there is no sample " .. from) end
-	if not (count >= 1 and count % 1 == 0 and size * 4 <= LIMITS.max_shared_memory_bytes) then error("samples can't be given " .. count .. " at once") end
-	local request = new_request()
-	ask(self, worker, request, "samples", { from, count }, MOST_MS, function(answer, why)
-		local process = worker.process
-		if not answer or not process then return done(nil, why) end
-		local floats = self.opts.memory.Floats(size)
-		if not process:read_from_shared_memory(0, floats:bytes()) then return done(nil, "the audio can't be read") end
-		local ends_at = answer.numbers[2] or -1
-		if ends_at >= 0 then sound.length, sound.is_measured = ends_at / sound.rate, true end
-		done(floats)
+	local sound_track, track_process = self.sound_tracks[track_number], self.sound_processes[track_number]
+	if not sound_track or not track_process then error("this film has no sound " .. track_number) end
+	local value_count = sample_count * sound_track.channels
+	if not (first_sample >= 0 and first_sample % 1 == 0 and first_sample < 2 ^ 50) then error("there is no sample " .. first_sample) end
+	if not (sample_count >= 1 and sample_count % 1 == 0 and value_count * 4 <= DECODER_LIMITS.max_shared_memory_bytes) then error("samples can't be given " .. sample_count .. " at once") end
+	local request = create_request()
+	add_request(self, track_process, request, "read_samples", { first_sample, sample_count }, MAX_REQUEST_CPU_MS, function(response, error_message)
+		local process = track_process.process
+		if not response or not process then return callback(nil, error_message) end
+		local samples = self.options.memory.Floats(value_count)
+		if not process:read_from_shared_memory(0, samples:bytes()) then return callback(nil, "the audio can't be read") end
+		local track_end_sample = response.numbers[2] or -1
+		if track_end_sample >= 0 then sound_track.duration_seconds, sound_track.is_duration_measured = track_end_sample / sound_track.samples_per_second, true end
+		callback(samples)
 	end)
 	return request
 end
 
---: Peaks = {
---:   pairs = String,
---:   clipped = String,
---:   fine = String,
---:   count = Number,
---:   per = Number,
---:   rate = Number,
+-- The minimum and maximum of each stretch of `samples_per_pair` samples, with the channels mixed to one. `int8_pairs` has two bytes per
+-- pair, from -127 to 127. `int16_pairs` has the same with four bytes per pair, low byte first, from -32767 to 32767. There are at most 4096
+-- pairs.
+-- `clipped_bits` has one bit per pair, starting with the lowest bit of the first byte: one of the examined samples was clipped in a channel
+-- (CLIPPING_THRESHOLD in video.peak_finder). pdog.sound_peaks.is_clipped() reads it.
+-- Until `is_complete`, a short track only has the pairs of its beginning. A long track has all pairs, which `covers_whole_track` says, but
+-- only `decoded_pair_count` of them are decoded. The others repeat the previous one.
+--: WaveformPeaks = {
+--:   int8_pairs = String,
+--:   clipped_bits = String,
+--:   int16_pairs = String,
+--:   pair_count = Number,
+--:   samples_per_pair = Number,
+--:   samples_per_second = Number,
 --:   is_complete = Boolean,
---:   covers_full_track = Boolean,
---:   decoded = Number,
+--:   covers_whole_track = Boolean,
+--:   decoded_pair_count = Number,
 --: }
---: Measured = Function({ Optional(Peaks), Optional(String) }, {})
+--: WaveformPeaksCallback = Function({ Optional(WaveformPeaks), Optional(String) }, {})
 
-function Film:peaks(n, told)
-	--: is(n, Number)
-	--: is(told, Measured)
+-- Reads the peaks of a whole sound track, in a process of its own so that playback goes on. The callback is called several times, each time
+-- with more of the track, until `is_complete`, or once with an error message.
+function OpenVideo:read_waveform_peaks(track_number, callback)
+	--: is(track_number, Number)
+	--: is(callback, WaveformPeaksCallback)
 	--: returns(Request)
-	local sound, listener = self.sounds[n], self.listening[n]
-	if not sound or not listener then error("this film has no sound " .. n) end
-	local worker = self.measuring[n] or worker_for("sound", listener.track, listener.num, listener.den)
-	self.measuring[n] = worker
-	local request = new_request()
-	local expected = floor((sound.length or self.length or 0) * sound.rate)
-	local function some()
-		ask(self, worker, request, "peaks", { expected }, MOST_MS, function(answer, why)
-			local process = worker.process
-			if not answer or not process then return told(nil, why) end
-			local numbers = answer.numbers
-			local count, per, rate = numbers[2] or 0, numbers[3] or 0, numbers[5] or 0
-			local is_right = count >= 0 and count <= MOST_PEAKS and count % 1 == 0 and per >= 1 and rate >= 1
-			local bits = math.ceil(count / 8)
-			local room = self.opts.memory.Bytes(is_right and 6 * count + bits or 0)
-			if not is_right or count > 0 and not process:read_from_shared_memory(0, room) then
-				stop(worker)
-				return told(nil, "the audio can't be read")
+	local sound_track, sound_process = self.sound_tracks[track_number], self.sound_processes[track_number]
+	if not sound_track or not sound_process then error("this film has no sound " .. track_number) end
+	local track_process = self.peak_processes[track_number] or create_track_process("select_sound_track", sound_process.stream_index, sound_process.time_base_numerator, sound_process.time_base_denominator)
+	self.peak_processes[track_number] = track_process
+	local request = create_request()
+	local expected_sample_count = floor((sound_track.duration_seconds or self.duration_seconds or 0) * sound_track.samples_per_second)
+	local function request_next_peaks()
+		add_request(self, track_process, request, "read_peaks", { expected_sample_count }, MAX_REQUEST_CPU_MS, function(response, error_message)
+			local process = track_process.process
+			if not response or not process then return callback(nil, error_message) end
+			local response_numbers = response.numbers
+			local pair_count, samples_per_pair, samples_per_second = response_numbers[2] or 0, response_numbers[3] or 0, response_numbers[5] or 0
+			local is_valid = pair_count >= 0 and pair_count <= MAX_PAIRS and pair_count % 1 == 0 and samples_per_pair >= 1 and samples_per_second >= 1
+			local clipped_byte_count = math.ceil(pair_count / 8)
+			local response_bytes = self.options.memory.Bytes(is_valid and 6 * pair_count + clipped_byte_count or 0)
+			if not is_valid or pair_count > 0 and not process:read_from_shared_memory(0, response_bytes) then
+				stop_process(track_process)
+				return callback(nil, "the audio can't be read")
 			end
-			local is_complete = numbers[4] == 1
-			if is_complete then stop(worker) end
-			told({ pairs = room:text(0, 2 * count), clipped = room:text(2 * count, bits), fine = room:text(2 * count + bits, 4 * count), count = count, per = per, rate = rate, is_complete = is_complete, covers_full_track = is_complete or numbers[4] == 2, decoded = numbers[6] or count })
-			if not is_complete and not request.is_cancelled then some() end
+			local is_complete = response_numbers[4] == 1
+			if is_complete then stop_process(track_process) end
+			callback({ int8_pairs = response_bytes:text(0, 2 * pair_count), clipped_bits = response_bytes:text(2 * pair_count, clipped_byte_count), int16_pairs = response_bytes:text(2 * pair_count + clipped_byte_count, 4 * pair_count), pair_count = pair_count, samples_per_pair = samples_per_pair, samples_per_second = samples_per_second, is_complete = is_complete, covers_whole_track = is_complete or response_numbers[4] == 2, decoded_pair_count = response_numbers[6] or pair_count })
+			if not is_complete and not request.is_canceled then request_next_peaks() end
 		end)
 	end
-	some()
+	request_next_peaks()
 	return request
 end
 
 
 -- Subtitles -----------------------------------------------------------------
 
---: Told = Function({ Optional(List(Line)), Optional(String) }, {})
+--: SubtitleLinesCallback = Function({ Optional(List(DecodedSubtitleLine)), Optional(String) }, {})
 
---: Unpainted = { drawn = Drawn, from = Number }
---   A picture whose pixels are still to be made. from: where its bytes begin
+-- An image whose pixels are still missing. Its color indexes and palette start at `first_byte` of the response.
+--: UnpaintedImage = { subtitle_image = SubtitleImage, first_byte = Number }
 
--- What "between" of video.sandboxed_video_decoder wrote, from the tick `start` on. room: all of it, whose text ends before `texts`.
--- nothing: some memory, which its pictures have until paint() has made their own.
-local function read_lines(room, texts, start, worker, nothing)
-	--: is(nothing, memories.UInt32s)
-	--: is(room, memories.Bytes)
-	--: is(texts, Number)
-	--: is(start, Number)
-	--: is(worker, Worker)
-	--: returns(Optional(List(Line)), Optional(List(Unpainted)))
-	local list, unpainted, all = {}, {}, room:text(0, texts)
-	local pixels_at = texts
-	--: is(list, List(Line))
-	--: is(unpainted, List(Unpainted))
-	local head, at = all:match("^(%Z*)%z()")
-	local styles = styled.styles(head or "")
-	while at and at <= #all do
-		local from, length, event, count, after = all:match("^(%-?%d+)%z(%-?%d+)%z(%Z*)%z(%d+)%z()", at)
-		local tick, ticks, how_many = tonumber(from), tonumber(length), tonumber(count)
-		if not tick or not ticks or not event or not how_many then return nil end
-		local one = how_many == 0 and styled.styled(event, styles) or { text = "", parts = {}, place = 2, event = "" }
-		--: is(one, styled.Styled)
-		local line = { start_seconds = tick * worker.num / worker.den - start, length = ticks >= 0 and ticks * worker.num / worker.den or nil,
-			text = one.text, parts = one.parts, place = one.place, event = event, pictures = {} }
-		--: is(line, Line)
-		for _ = 1, how_many do
-			local left, top, width, height, w, h, next_at = all:match("^(%-?%d+%.%d+)%z(%-?%d+%.%d+)%z(%-?%d+%.%d+)%z(%-?%d+%.%d+)%z(%d+)%z(%d+)%z()", after)
-			local wide, high = tonumber(w), tonumber(h)
-			if not wide or not high or wide < 1 or high < 1 or pixels_at + wide * high + COLORS * 4 > room:size() then return nil end
-			local drawn = { pixels = nothing, width = wide, height = high, left = tonumber(left) or 0, top = tonumber(top) or 0, width_fraction = tonumber(width) or 0,
-				height_fraction = tonumber(height) or 0 }
-			--: is(drawn, Drawn)
-			local later = { drawn = drawn, from = pixels_at }
-			--: is(later, Unpainted)
-			line.pictures[#line.pictures + 1], unpainted[#unpainted + 1] = drawn, later
-			pixels_at, after = pixels_at + wide * high + COLORS * 4, next_at
+-- Parses the response to "read_subtitles" of video.sandboxed_video_decoder. The images have `placeholder_pixels` until paint_images() has
+-- replaced them. Returns nil if the response is invalid.
+local function parse_subtitle_lines(response_bytes, text_size, video_start_seconds, track_process, placeholder_pixels)
+	--: is(placeholder_pixels, memories.UInt32s)
+	--: is(response_bytes, memories.Bytes)
+	--: is(text_size, Number)
+	--: is(video_start_seconds, Number)
+	--: is(track_process, TrackProcess)
+	--: returns(Optional(List(DecodedSubtitleLine)), Optional(List(UnpaintedImage)))
+	local subtitle_lines, unpainted_images, text = {}, {}, response_bytes:text(0, text_size)
+	local next_image_byte = text_size
+	--: is(subtitle_lines, List(DecodedSubtitleLine))
+	--: is(unpainted_images, List(UnpaintedImage))
+	local ass_header, next_position = text:match("^(%Z*)%z()")
+	local styles = ass_events.parse_styles(ass_header or "")
+	while next_position and next_position <= #text do
+		local start_text, duration_text, ass_event, image_count_text, next_image_position = text:match("^(%-?%d+)%z(%-?%d+)%z(%Z*)%z(%d+)%z()", next_position)
+		local start_ticks, duration_ticks, image_count = tonumber(start_text), tonumber(duration_text), tonumber(image_count_text)
+		if not start_ticks or not duration_ticks or not ass_event or not image_count then return nil end
+		local parsed_event = image_count == 0 and ass_events.parse_event(ass_event, styles) or { text = "", text_runs = {}, numpad_alignment = 2, ass_event = "" }
+		--: is(parsed_event, ass_events.ParsedAssEvent)
+		local subtitle_line = { start_seconds = start_ticks * track_process.time_base_numerator / track_process.time_base_denominator - video_start_seconds, duration_seconds = duration_ticks >= 0 and duration_ticks * track_process.time_base_numerator / track_process.time_base_denominator or nil,
+			text = parsed_event.text, text_runs = parsed_event.text_runs, numpad_alignment = parsed_event.numpad_alignment, ass_event = ass_event, images = {} }
+		--: is(subtitle_line, DecodedSubtitleLine)
+		for _ = 1, image_count do
+			local left_text, top_text, width_text, height_text, pixel_width_text, pixel_height_text, following_position = text:match("^(%-?%d+%.%d+)%z(%-?%d+%.%d+)%z(%-?%d+%.%d+)%z(%-?%d+%.%d+)%z(%d+)%z(%d+)%z()", next_image_position)
+			local image_width, image_height = tonumber(pixel_width_text), tonumber(pixel_height_text)
+			if not image_width or not image_height or image_width < 1 or image_height < 1 or next_image_byte + image_width * image_height + PALETTE_COLORS * 4 > response_bytes:size() then return nil end
+			local subtitle_image = { pixels = placeholder_pixels, width = image_width, height = image_height, left_fraction = tonumber(left_text) or 0, top_fraction = tonumber(top_text) or 0, width_fraction = tonumber(width_text) or 0,
+				height_fraction = tonumber(height_text) or 0 }
+			--: is(subtitle_image, SubtitleImage)
+			local unpainted_image = { subtitle_image = subtitle_image, first_byte = next_image_byte }
+			--: is(unpainted_image, UnpaintedImage)
+			subtitle_line.images[#subtitle_line.images + 1], unpainted_images[#unpainted_images + 1] = subtitle_image, unpainted_image
+			next_image_byte, next_image_position = next_image_byte + image_width * image_height + PALETTE_COLORS * 4, following_position
 		end
-		-- Those that only draw something have no text.
-		if line.text ~= "" or how_many > 0 then list[#list + 1] = line end
-		at = after
+		-- Events that only draw shapes have no text.
+		if subtitle_line.text ~= "" or image_count > 0 then subtitle_lines[#subtitle_lines + 1] = subtitle_line end
+		next_position = next_image_position
 	end
-	return at and list or nil, unpainted
+	return next_position and subtitle_lines or nil, unpainted_images
 end
 
--- Makes the pixels of all pictures in the list, a few rows at a time.
-local function paint(self, room, list, request, done)
-	--: is(self, Film)
-	--: is(room, memories.Bytes)
-	--: is(list, List(Unpainted))
+-- Creates the pixels of all images, a few rows at a time.
+local function paint_images(self, response_bytes, unpainted_images, request, callback)
+	--: is(self, OpenVideo)
+	--: is(response_bytes, memories.Bytes)
+	--: is(unpainted_images, List(UnpaintedImage))
 	--: is(request, Request)
-	--: is(done, Function({}, {}))
+	--: is(callback, Function({}, {}))
 	--: returns()
-	local opts, number, y = self.opts, 1, 0
-	local colors = opts.memory.UInt32s(COLORS)
-	local function some()
-		if request.is_cancelled or self.is_closed then return end
-		local until_ = opts.now_ms() + SLICE
+	local options, image_number, row = self.options, 1, 0
+	local palette = options.memory.UInt32s(PALETTE_COLORS)
+	local function paint_some_rows()
+		if request.is_canceled or self.is_closed then return end
+		local slice_end_ms = options.now_ms() + PAINTING_SLICE_MS
 		while true do
-			local one = list[number]
-			if not one then return done() end
-			local drawn = one.drawn
-			local w, h, from = drawn.width, drawn.height, one.from
-			if y == 0 then
-				drawn.pixels = opts.memory.UInt32s(w * h)
-				colors:bytes():copy(0, room, from + w * h, COLORS * 4)
-				multiply(colors, COLORS)
+			local unpainted_image = unpainted_images[image_number]
+			if not unpainted_image then return callback() end
+			local subtitle_image = unpainted_image.subtitle_image
+			local width, height, first_byte = subtitle_image.width, subtitle_image.height, unpainted_image.first_byte
+			if row == 0 then
+				subtitle_image.pixels = options.memory.UInt32s(width * height)
+				palette:bytes():copy(0, response_bytes, first_byte + width * height, PALETTE_COLORS * 4)
+				premultiply_alpha(palette, PALETTE_COLORS)
 			end
-			local px = drawn.pixels
-			while y < h do
-				local at = y * w
-				for i = at, at + w - 1 do px:set(i, colors:get(room:get(from + i))) end
-				y = y + 1
-				if y % 16 == 0 and y < h and opts.now_ms() >= until_ then return opts.socket.schedule(some, 0) end
+			local pixels = subtitle_image.pixels
+			while row < height do
+				local row_start = row * width
+				for i = row_start, row_start + width - 1 do pixels:set(i, palette:get(response_bytes:get(first_byte + i))) end
+				row = row + 1
+				if row % 16 == 0 and row < height and options.now_ms() >= slice_end_ms then return options.event_loop.schedule(paint_some_rows, 0) end
 			end
-			number, y = number + 1, 0
+			image_number, row = image_number + 1, 0
 		end
 	end
-	some()
+	paint_some_rows()
 end
 
-function Film:lines(n, from, to, done)
-	--: is(n, Number)
-	--: is(from, Number)
-	--: is(to, Number)
-	--: is(done, Told)
+-- Reads the lines that are shown at any time from `start_seconds` to before `end_seconds`, in order. A line that started more than 10
+-- seconds before `start_seconds` can be missing, because the file doesn't say that it exists.
+function OpenVideo:read_subtitle_lines(track_number, start_seconds, end_seconds, callback)
+	--: is(track_number, Number)
+	--: is(start_seconds, Number)
+	--: is(end_seconds, Number)
+	--: is(callback, SubtitleLinesCallback)
 	--: returns(Request)
-	local text, worker = self.texts[n], self.reading[n]
-	if not text or not worker then error("this film has no subtitles " .. n) end
-	if not (from <= to) then error("there is nothing from " .. from .. " to " .. to) end
-	local function tick(at)
-		--: is(at, Number)
+	local subtitle_track, track_process = self.subtitle_tracks[track_number], self.subtitle_processes[track_number]
+	if not subtitle_track or not track_process then error("this film has no subtitles " .. track_number) end
+	if not (start_seconds <= end_seconds) then error("there is nothing from " .. start_seconds .. " to " .. end_seconds) end
+	local function get_clamped_ticks(position_seconds)
+		--: is(position_seconds, Number)
 		--: returns(Number)
-		return max(-message.MAX_INTEGER, math.min(message.MAX_INTEGER, tick_at(self, worker, at)))
+		return max(-sandbox_message.MAX_INTEGER, math.min(sandbox_message.MAX_INTEGER, get_timestamp_ticks(self, track_process, position_seconds)))
 	end
-	local request = new_request()
-	-- One tick more, as `to` can be in the middle of one.
-	ask(self, worker, request, "between", { tick(from), tick(to) + 1 }, MOST_MS, function(answer, why)
-		local process = worker.process
-		if not answer or not process then return done(nil, why) end
-		local size, texts = answer.numbers[2] or -1, answer.numbers[3] or -1
-		local is_right = texts >= 0 and size >= texts and size <= LIMITS.max_shared_memory_bytes and size % 1 == 0 and texts % 1 == 0
-		local room = self.opts.memory.Bytes(is_right and size or 0)
-		local all, unpainted = nil, nil
-		if is_right and process:read_from_shared_memory(0, room) then all, unpainted = read_lines(room, texts, self.start, worker, self.opts.memory.UInt32s(0)) end
-		if not all then return done(nil, "the subtitles can't be read") end
-		local list = {}
-		--: is(list, List(Line))
-		for _, line in ipairs(all) do
-			if line.start_seconds < to and (not line.length or line.start_seconds + line.length > from) then list[#list + 1] = line end
+	local request = create_request()
+	-- One more tick, because `end_seconds` can be between two ticks.
+	add_request(self, track_process, request, "read_subtitles", { get_clamped_ticks(start_seconds), get_clamped_ticks(end_seconds) + 1 }, MAX_REQUEST_CPU_MS, function(response, error_message)
+		local process = track_process.process
+		if not response or not process then return callback(nil, error_message) end
+		local size_bytes, text_size = response.numbers[2] or -1, response.numbers[3] or -1
+		local is_valid = text_size >= 0 and size_bytes >= text_size and size_bytes <= DECODER_LIMITS.max_shared_memory_bytes and size_bytes % 1 == 0 and text_size % 1 == 0
+		local response_bytes = self.options.memory.Bytes(is_valid and size_bytes or 0)
+		local decoded_lines, unpainted_images = nil, nil
+		if is_valid and process:read_from_shared_memory(0, response_bytes) then decoded_lines, unpainted_images = parse_subtitle_lines(response_bytes, text_size, self.start_seconds, track_process, self.options.memory.UInt32s(0)) end
+		if not decoded_lines then return callback(nil, "the subtitles can't be read") end
+		local requested_lines = {}
+		--: is(requested_lines, List(DecodedSubtitleLine))
+		for _, line in ipairs(decoded_lines) do
+			if line.start_seconds < end_seconds and (not line.duration_seconds or line.start_seconds + line.duration_seconds > start_seconds) then requested_lines[#requested_lines + 1] = line end
 		end
-		paint(self, room, unpainted or {}, request, function() done(list) end)
+		paint_images(self, response_bytes, unpainted_images or {}, request, function() callback(requested_lines) end)
 	end)
 	return request
 end
 
 -- Opening -------------------------------------------------------------------
 
-function Film:give(px)
-	--: is(px, memories.UInt32s)
+-- Hands over the pixels of a frame that nothing uses anymore. The next frame of the same size is written into them, because allocating
+-- memory of this size takes longer than filling it.
+function OpenVideo:recycle_pixels(pixels)
+	--: is(pixels, memories.UInt32s)
 	--: returns()
-	local first = self.given[1]
-	if first and first:size() ~= px:size() then self.given = {} end
-	if #self.given < GIVEN then self.given[#self.given + 1] = px end
+	local first_buffer = self.recycled_pixels[1]
+	if first_buffer and first_buffer:size() ~= pixels:size() then self.recycled_pixels = {} end
+	if #self.recycled_pixels < MAX_RECYCLED_BUFFERS then self.recycled_pixels[#self.recycled_pixels + 1] = pixels end
 end
 
-function Film:room(count)
-	--: is(count, Number)
+-- Returns recycled or new memory with undefined content.
+function OpenVideo:allocate_pixels(pixel_count)
+	--: is(pixel_count, Number)
 	--: returns(memories.UInt32s)
-	local first = self.given[1]
-	if first and first:size() == count then
-		local again = table.remove(self.given) or first
-		rewritten.mark_changed(again)
-		return again
+	local first_buffer = self.recycled_pixels[1]
+	if first_buffer and first_buffer:size() == pixel_count then
+		local recycled_buffer = table.remove(self.recycled_pixels) or first_buffer
+		changed_pixels.mark_changed(recycled_buffer)
+		return recycled_buffer
 	end
-	return self.opts.memory.UInt32s(count)
+	return self.options.memory.UInt32s(pixel_count)
 end
 
-function Film:stop_idle_processes()
-	self.given = {}
-	for _, all in ipairs({ { self.asking, self.looking or self.asking, self.covering or self.asking, self.indexing or self.asking }, self.listening, self.reading }) do
-		for _, worker in ipairs(all) do
-			if not worker.is_busy and not worker.questions[1] then stop(worker) end
+-- Stops the processes without a request, which frees their memory. The next request starts them again, which takes about 0.1 s.
+function OpenVideo:stop_idle_processes()
+	--: returns()
+	self.recycled_pixels = {}
+	for _, track_processes in ipairs({ { self.info_process, self.video_process or self.info_process, self.cover_process or self.info_process, self.index_process or self.info_process }, self.sound_processes, self.subtitle_processes }) do
+		for _, track_process in ipairs(track_processes) do
+			if not track_process.is_busy and not track_process.waiting_requests[1] then stop_process(track_process) end
 		end
 	end
 end
 
-function Film:close()
+-- Stops all processes and closes the file. No callback is called afterward.
+function OpenVideo:close()
+	--: returns()
 	if self.is_closed then return end
 	self.is_closed = true
-	for _, worker in ipairs({ self.asking, self.looking or self.asking, self.covering or self.asking, self.indexing or self.asking }) do stop(worker) end
-	for _, worker in ipairs(self.listening) do stop(worker) end
-	for _, worker in ipairs(self.reading) do stop(worker) end
-	for _, worker in pairs(self.measuring) do stop(worker) end
+	for _, track_process in ipairs({ self.info_process, self.video_process or self.info_process, self.cover_process or self.info_process, self.index_process or self.info_process }) do stop_process(track_process) end
+	for _, track_process in ipairs(self.sound_processes) do stop_process(track_process) end
+	for _, track_process in ipairs(self.subtitle_processes) do stop_process(track_process) end
+	for _, track_process in pairs(self.peak_processes) do stop_process(track_process) end
 	local file = self.file
 	if file then file:close() end
 	self.file = nil
 end
 
--- What "about" of video.sandboxed_video_decoder wrote, one value after the other.
-local Reader = {}
-Reader.__index = Reader
+-- Reads the response to "read_info" of video.sandboxed_video_decoder, one value after the other.
+local InfoParser = {}
+InfoParser.__index = InfoParser
 
-function Reader:text()
+function InfoParser:read_text()
 	--: returns(String)
-	local text, after = self.all:match("^(%Z*)%z()", self.at)
-	if not text or not after then error("the decoder returned invalid data", 0) end
-	self.at = after
+	local text, next_position = self.info_bytes:match("^(%Z*)%z()", self.next_position)
+	if not text or not next_position then error("the decoder returned invalid data", 0) end
+	self.next_position = next_position
 	return text
 end
 
--- Whole, but maybe larger than any that is exact.
-function Reader:number()
-	local text = self:text()
+-- Returns an integer, which can be too large to be exact.
+function InfoParser:read_number()
+	--: returns(Number)
+	local text = self:read_text()
 	if not text:match("^%-?%d+$") or #text > 20 then error("the decoder returned invalid data", 0) end
 	return tonumber(text) or 0
 end
 
--- What FFmpeg says instead of a time that it doesn't know.
-local NONE = -2 ^ 63
+-- AV_NOPTS_VALUE of FFmpeg.
+local UNKNOWN_TIMESTAMP = -2 ^ 63
 
-local function read_about(self, all)
-	--: is(self, Film)
-	--: is(all, String)
+local function parse_info(self, info_bytes)
+	--: is(self, OpenVideo)
+	--: is(info_bytes, String)
 	--: returns()
-	local reader = setmetatable({ all = all, at = 1 }, Reader)
-	local function seconds(ticks, num, den)
-		--: is(ticks, Number); is(num, Number); is(den, Number)
+	local parser = setmetatable({ info_bytes = info_bytes, next_position = 1 }, InfoParser)
+	local function get_seconds(ticks, numerator, denominator)
+		--: is(ticks, Number); is(numerator, Number); is(denominator, Number)
 		--: returns(Optional(Number))
-		if ticks == NONE or num <= 0 or den <= 0 then return nil end
-		return ticks * num / den
+		if ticks == UNKNOWN_TIMESTAMP or numerator <= 0 or denominator <= 0 then return nil end
+		return ticks * numerator / denominator
 	end
-	local function track(word, number, num, den)
-		--: is(word, String); is(number, Number); is(num, Number); is(den, Number)
-		--: returns(Worker)
-		if num <= 0 or den <= 0 or number < 0 then error("the decoder returned invalid data", 0) end
-		return worker_for(word, number, num, den)
+	local function create_checked_track_process(selection_request_name, stream_index, time_base_numerator, time_base_denominator)
+		--: is(selection_request_name, String); is(stream_index, Number); is(time_base_numerator, Number); is(time_base_denominator, Number)
+		--: returns(TrackProcess)
+		if time_base_numerator <= 0 or time_base_denominator <= 0 or stream_index < 0 then error("the decoder returned invalid data", 0) end
+		return create_track_process(selection_request_name, stream_index, time_base_numerator, time_base_denominator)
 	end
-	local function fits(w, h)
-		--: is(w, Number); is(h, Number)
+	local function fits_shared_memory(width, height)
+		--: is(width, Number); is(height, Number)
 		--: returns(Boolean)
-		return w >= 1 and h >= 1 and w * h * 4 <= LIMITS.max_shared_memory_bytes
+		return width >= 1 and height >= 1 and width * height * 4 <= DECODER_LIMITS.max_shared_memory_bytes
 	end
-	local function problem(why)
-		--: is(why, String)
+	local function add_problem(error_message)
+		--: is(error_message, String)
 		--: returns()
-		local one = { position_seconds = nil, error_message = why }
-		--: is(one, Problem)
-		self.problems[#self.problems + 1] = one
+		local decoding_problem = { position_seconds = nil, error_message = error_message }
+		--: is(decoding_problem, open_media.DecodingProblem)
+		self.problems[#self.problems + 1] = decoding_problem
 		self.problem_count = self.problem_count + 1
 	end
-	while reader.at <= #all do
-		local kind = reader:text()
-		if kind == "film" then
-			self.start = seconds(reader:number(), 1, 1e6) or 0
-			self.length = seconds(reader:number(), 1, 1e6)
-			self.format = reader:text()
-		elseif kind == "pictures" then
-			local worker = track("pictures", reader:number(), reader:number(), reader:number())
-			local w, h, wide, high = reader:number(), reader:number(), reader:number(), reader:number()
-			local rate_num, rate_den = reader:number(), reader:number()
-			local length, turned, codec = seconds(reader:number(), worker.num, worker.den), reader:number(), reader:text()
-			-- Pixels that aren't square: so that nothing is lost, one side gets longer. What is said to be longer than eight times is wrong.
-			if wide > 0 and high > 0 and wide / high <= 8 and high / wide <= 8 then
-				local seen_w, seen_h = max(w, floor(w * wide / high + 0.5)), max(h, floor(h * high / wide + 0.5))
-				if fits(seen_w, seen_h) then w, h = seen_w, seen_h end
+	while parser.next_position <= #info_bytes do
+		local record_kind = parser:read_text()
+		if record_kind == "container" then
+			self.start_seconds = get_seconds(parser:read_number(), 1, 1e6) or 0
+			self.duration_seconds = get_seconds(parser:read_number(), 1, 1e6)
+			self.format_name = parser:read_text()
+		elseif record_kind == "video_track" then
+			local track_process = create_checked_track_process("select_video_track", parser:read_number(), parser:read_number(), parser:read_number())
+			local width, height, sample_aspect_numerator, sample_aspect_denominator = parser:read_number(), parser:read_number(), parser:read_number(), parser:read_number()
+			local frame_rate_numerator, frame_rate_denominator = parser:read_number(), parser:read_number()
+			local duration_seconds, rotation_degrees_clockwise, codec_name = get_seconds(parser:read_number(), track_process.time_base_numerator, track_process.time_base_denominator), parser:read_number(), parser:read_text()
+			-- For pixels that aren't square, one side is enlarged so that no detail is lost. A ratio of more than 8 is considered wrong.
+			if sample_aspect_numerator > 0 and sample_aspect_denominator > 0 and sample_aspect_numerator / sample_aspect_denominator <= 8 and sample_aspect_denominator / sample_aspect_numerator <= 8 then
+				local display_width, display_height = max(width, floor(width * sample_aspect_numerator / sample_aspect_denominator + 0.5)), max(height, floor(height * sample_aspect_denominator / sample_aspect_numerator + 0.5))
+				if fits_shared_memory(display_width, display_height) then width, height = display_width, display_height end
 			end
-			if fits(w, h) then
-				self.looking = worker
-				self.pictures = { width = w, height = h, rate = rate_num > 0 and rate_den > 0 and rate_num / rate_den or nil, rotation_degrees_clockwise = turned,
-					codec = codec, count = nil }
-				self.length = self.length or length
+			if fits_shared_memory(width, height) then
+				self.video_process = track_process
+				self.video_track = { width = width, height = height, frames_per_second = frame_rate_numerator > 0 and frame_rate_denominator > 0 and frame_rate_numerator / frame_rate_denominator or nil, rotation_degrees_clockwise = rotation_degrees_clockwise,
+					codec_name = codec_name, frame_count = nil }
+				self.duration_seconds = self.duration_seconds or duration_seconds
 			else
-				problem("a resolution of " .. w .. " × " .. h .. " px isn't supported")
+				add_problem("a resolution of " .. width .. " × " .. height .. " px isn't supported")
 			end
-		elseif kind == "cover" then
-			local worker = track("pictures", reader:number(), reader:number(), reader:number())
-			local w, h = reader:number(), reader:number()
-			if not self.covering and fits(w, h) then
-				self.covering, self.cover_size, self.has_cover = worker, { width = w, height = h }, true
+		elseif record_kind == "cover_image" then
+			local track_process = create_checked_track_process("select_video_track", parser:read_number(), parser:read_number(), parser:read_number())
+			local width, height = parser:read_number(), parser:read_number()
+			if not self.cover_process and fits_shared_memory(width, height) then
+				self.cover_process, self.cover_image_size = track_process, { width = width, height = height }
 			end
-		elseif kind == "sound" then
-			local worker = track("sound", reader:number(), reader:number(), reader:number())
-			local sound = { rate = reader:number(), channels = reader:number(), length = seconds(reader:number(), worker.num, worker.den) or self.length,
-				language = reader:text(), title = reader:text(), codec = reader:text(), is_measured = false }
-			--: is(sound, Sound)
-			local channels = sound.channels
-			if sound.rate >= 1 and sound.rate <= 2 ^ 24 and (channels == 1 or channels == 2 or channels == 6 or channels == 8) then
-				self.sounds[#self.sounds + 1] = sound
-				self.listening[#self.listening + 1] = worker
+		elseif record_kind == "sound_track" then
+			local track_process = create_checked_track_process("select_sound_track", parser:read_number(), parser:read_number(), parser:read_number())
+			local sound_track = { samples_per_second = parser:read_number(), channels = parser:read_number(), duration_seconds = get_seconds(parser:read_number(), track_process.time_base_numerator, track_process.time_base_denominator) or self.duration_seconds,
+				language = parser:read_text(), title = parser:read_text(), codec_name = parser:read_text(), is_duration_measured = false }
+			--: is(sound_track, SoundTrackInfo)
+			local channels = sound_track.channels
+			if sound_track.samples_per_second >= 1 and sound_track.samples_per_second <= 2 ^ 24 and (channels == 1 or channels == 2 or channels == 6 or channels == 8) then
+				self.sound_tracks[#self.sound_tracks + 1] = sound_track
+				self.sound_processes[#self.sound_processes + 1] = track_process
 			else
-				problem("a sample rate of " .. sound.rate .. " Hz isn't supported")
+				add_problem("a sample rate of " .. sound_track.samples_per_second .. " Hz isn't supported")
 			end
-		elseif kind == "text" then
-			local number, num, den = reader:number(), reader:number(), reader:number()
-			local text = { is_text = reader:number() == 1, language = reader:text(), title = reader:text(), codec = reader:text() }
-			--: is(text, Text)
-			self.texts[#self.texts + 1] = text
-			self.reading[#self.reading + 1] = track("lines", number, num, den)
-		elseif kind == "chapter" then
-			local at = seconds(reader:number(), reader:number(), reader:number())
-			local chapter = { start_seconds = (at or 0) - self.start, title = reader:text() }
-			--: is(chapter, Chapter)
+		elseif record_kind == "subtitle_track" then
+			local stream_index, time_base_numerator, time_base_denominator = parser:read_number(), parser:read_number(), parser:read_number()
+			local subtitle_track = { is_text = parser:read_number() == 1, language = parser:read_text(), title = parser:read_text(), codec_name = parser:read_text() }
+			--: is(subtitle_track, SubtitleTrackInfo)
+			self.subtitle_tracks[#self.subtitle_tracks + 1] = subtitle_track
+			self.subtitle_processes[#self.subtitle_processes + 1] = create_checked_track_process("select_subtitle_track", stream_index, time_base_numerator, time_base_denominator)
+		elseif record_kind == "chapter" then
+			local start_seconds = get_seconds(parser:read_number(), parser:read_number(), parser:read_number())
+			local chapter = { start_seconds = (start_seconds or 0) - self.start_seconds, title = parser:read_text() }
+			--: is(chapter, videos.VideoChapter)
 			self.chapters[#self.chapters + 1] = chapter
-		elseif kind == "about" then
-			local key = reader:text()
-			self.metadata_tags[key] = reader:text()
+		elseif record_kind == "metadata_tag" then
+			local tag_name = parser:read_text()
+			self.metadata_tags[tag_name] = parser:read_text()
 		else
 			error("the decoder returned invalid data", 0)
 		end
 	end
-	if not self.pictures and not self.sounds[1] then
-		if not self.texts[1] then error("it contains no pictures, sounds or subtitles", 0) end
-		-- A file of subtitles counts from where its film begins, and not from its first line.
-		self.start = 0
+	if not self.video_track and not self.sound_tracks[1] then
+		if not self.subtitle_tracks[1] then error("it contains no pictures, sounds or subtitles", 0) end
+		-- The times in a subtitle file count from the beginning of the video, not from the first line.
+		self.start_seconds = 0
 	end
 end
 
---: VideoOpenedCallback = Function({ Optional(Film), Optional(String) }, {})
+-- Receives the open video, which has to be closed, or nil and an error message.
+--: VideoOpenedCallback = Function({ Optional(OpenVideo), Optional(String) }, {})
 
-local function films(opts)
-	--: is(opts, VideoOpenerOptions)
-	--: returns(Function({ VideoSource, VideoOpenedCallback }, {}))
-	local memory = opts.memory
-	local function full_of(libraries)
-		--: is(libraries, Optional(libraries_of.Libraries))
+local function create_video_reader(options)
+	--: is(options, VideoReaderOptions)
+	--: returns(Function({ open_media_source.MediaSource, VideoOpenedCallback }, {}))
+	local memory = options.memory
+	local function find_full_library(libraries)
+		--: is(libraries, Optional(ffmpeg_libraries.FfmpegLibraries))
 		--: returns(Optional(String), Optional(String))
 		if not libraries then return "ffmpeg" end
 		return libraries.find_full_library()
 	end
-	local function open(from, done)
-		--: is(from, VideoSource)
-		--: is(done, VideoOpenedCallback)
+	local function open_video(media_source, callback)
+		--: is(media_source, open_media_source.MediaSource)
+		--: is(callback, VideoOpenedCallback)
 		--: returns()
-		local file, trouble = source(opts.files, from)
+		local file, open_error_message = open_media_source(options.files, media_source)
 		if not file then
-			opts.socket.schedule(function() done(nil, trouble) end, 0)
+			options.event_loop.schedule(function() callback(nil, open_error_message) end, 0)
 			return
 		end
-		-- With the small library first, as most of what is opened is sound or no film at all. Without the full one, whatever the small one can do has to be enough.
-		local full, missing = full_of(opts.libraries)
-		local small = opts.libraries and opts.libraries.minimal_library
-		local function open_with(library)
-			--: is(library, String)
+		-- The minimal library is tried first because most files only have sound or aren't videos at all. If the full library is missing,
+		-- whatever the minimal one can decode has to be enough.
+		local full_library, missing_library_message = find_full_library(options.libraries)
+		local minimal_library = options.libraries and options.libraries.minimal_library
+		local function open_with_library(ffmpeg_library)
+			--: is(ffmpeg_library, String)
 			--: returns()
-			-- start: where the film begins in its own time (seconds). library: which FFmpeg reads it (linux.lua). file: open until it's closed. asking: the process that said what
-			-- is in it, which then finds the pictures. looking, covering, indexing, listening, reading: for the pictures, the cover, the
-			-- index, each sound and each of the texts. ticks: when each picture is seen.
-			local self = setmetatable({ opts = opts, library = library, file = file, is_closed = false, start = 0, length = nil, format = "", given = {}, pictures = nil, sounds = {}, texts = {},
-				chapters = {}, metadata_tags = {}, has_cover = false, cover_size = nil, problems = {}, problem_count = 0, asking = worker_for("about", -1, 1, 1),
-				looking = nil, covering = nil, indexing = nil, listening = {}, reading = {}, measuring = {}, ticks = nil }, Film)
-			--: is(self.length, Optional(Number)); is(self.pictures, Optional(Pictures)); is(self.sounds, List(Sound))
-			--: is(self.texts, List(Text)); is(self.chapters, List(Chapter)); is(self.metadata_tags, Map(String, String)); is(self.problems, List(Problem))
-			--: is(self.cover_size, Optional(Size)); is(self.looking, Optional(Worker)); is(self.covering, Optional(Worker))
-			--: is(self.indexing, Optional(Worker)); is(self.listening, List(Worker)); is(self.reading, List(Worker)); is(self.measuring, Map(Number, Worker)); is(self.ticks, Optional(memories.Doubles))
-			local asking = self.asking
-			local is_small = library == small
-			ask(self, asking, new_request(), "about", { is_small and 1 or 0 }, MOST_MS, function(answer, why)
-				local process, lacks = asking.process, answer and answer.numbers[3] or 0
-				if is_small and full and (not answer or lacks > 0) then
+			-- `start_seconds` is where the video begins in the timestamps of the file. `info_process` reads the file's description and then
+			-- becomes the process for the video track. `peak_processes` and `index_process` are separate, so that they don't hold up
+			-- playback.
+			local self = setmetatable({ options = options, ffmpeg_library = ffmpeg_library, file = file, is_closed = false, start_seconds = 0, duration_seconds = nil, format_name = "", recycled_pixels = {}, video_track = nil, sound_tracks = {}, subtitle_tracks = {},
+				chapters = {}, metadata_tags = {}, cover_image_size = nil, problems = {}, problem_count = 0, info_process = create_track_process(nil, -1, 1, 1),
+				video_process = nil, cover_process = nil, index_process = nil, sound_processes = {}, subtitle_processes = {}, peak_processes = {}, frame_timestamps = nil }, OpenVideo)
+			--: is(self.duration_seconds, Optional(Number)); is(self.video_track, Optional(VideoTrackInfo)); is(self.sound_tracks, List(SoundTrackInfo))
+			--: is(self.subtitle_tracks, List(SubtitleTrackInfo)); is(self.chapters, List(videos.VideoChapter)); is(self.metadata_tags, Map(String, String)); is(self.problems, List(open_media.DecodingProblem))
+			--: is(self.cover_image_size, Optional(FrameSize)); is(self.video_process, Optional(TrackProcess)); is(self.cover_process, Optional(TrackProcess))
+			--: is(self.index_process, Optional(TrackProcess)); is(self.sound_processes, List(TrackProcess)); is(self.subtitle_processes, List(TrackProcess)); is(self.peak_processes, Map(Number, TrackProcess)); is(self.frame_timestamps, Optional(memories.Doubles))
+			local info_process = self.info_process
+			local is_minimal_library = ffmpeg_library == minimal_library
+			add_request(self, info_process, create_request(), "read_info", { is_minimal_library and 1 or 0 }, MAX_REQUEST_CPU_MS, function(response, error_message)
+				local sandboxed_info_process, missing_support = info_process.process, response and response.numbers[3] or 0
+				if is_minimal_library and full_library and (not response or missing_support > 0) then
 					self.file = nil
 					self:close()
-					return open_with(full)
+					return open_with_library(full_library)
 				end
-				if lacks == 2 then
-					why = missing
-				elseif not answer and is_small then
-					why = (why or "it can't be read") .. ". " .. (missing or "")
-				elseif not answer and opts.libraries then
-					why = opts.libraries.broken(library, why or "") or why
-				elseif answer and process then
-					local size = answer.numbers[2] or 0
-					local is_right = size >= 0 and size <= MOST_TEXT
-					local room = memory.Bytes(is_right and size or 0)
-					is_right = is_right and process:read_from_shared_memory(0, room)
-					local ok, wrong = pcall(function()
-						if not is_right then error("the decoder returned invalid data", 0) end
-						read_about(self, room:text(0, size))
+				if missing_support == 2 then
+					error_message = missing_library_message
+				elseif not response and is_minimal_library then
+					error_message = (error_message or "it can't be read") .. ". " .. (missing_library_message or "")
+				elseif not response and options.libraries then
+					error_message = options.libraries.explain_failure(ffmpeg_library, error_message or "") or error_message
+				elseif response and sandboxed_info_process then
+					local info_size = response.numbers[2] or 0
+					local is_valid = info_size >= 0 and info_size <= MAX_INFO_BYTES
+					local info_bytes = memory.Bytes(is_valid and info_size or 0)
+					is_valid = is_valid and sandboxed_info_process:read_from_shared_memory(0, info_bytes)
+					local has_parsed, parse_error = pcall(function()
+						if not is_valid then error("the decoder returned invalid data", 0) end
+						parse_info(self, info_bytes:text(0, info_size))
 					end)
-					local worker = self.looking
-					if ok and worker then
-						-- It has the film open already.
-						worker.process, asking.process = process, nil
-					elseif ok then
-						stop(asking)
+					local video_process = self.video_process
+					if has_parsed and video_process then
+						-- This process has already opened the file.
+						video_process.process, info_process.process = sandboxed_info_process, nil
+					elseif has_parsed then
+						stop_process(info_process)
 					end
-					if ok then return done(self) end
-					why = wrong
+					if has_parsed then return callback(self) end
+					error_message = parse_error
 				end
 				self:close()
-				done(nil, why)
+				callback(nil, error_message)
 			end)
 		end
-		local first = small or full
-		if first then return open_with(first) end
+		local first_library = minimal_library or full_library
+		if first_library then return open_with_library(first_library) end
 		file:close()
-		opts.socket.schedule(function() done(nil, missing) end, 0)
+		options.event_loop.schedule(function() callback(nil, missing_library_message) end, 0)
 	end
-	return open
+	return open_video
 end
 
-return films
+return create_video_reader

@@ -62,7 +62,7 @@ function M.new(o)
 		local is_over = false
 		local running = get(address, path, is_once, function(bytes, why)
 			if not bytes then return done(nil, why) end
-			o.read_picture({ path = nil, bytes = bytes, enlarged = nil }, { max_output_size = { width = fit.width, height = fit.height } }, function(image, no) if not is_over then done(image, no) end end)
+			o.read_picture({ path = nil, bytes = bytes, vector_image_scale = nil }, { max_output_size = { width = fit.width, height = fit.height } }, function(image, no) if not is_over then done(image, no) end end)
 		end)
 		return { cancel = function()
 			is_over = true

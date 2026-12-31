@@ -10,15 +10,15 @@ local M = {}
 
 --: Options = {
 --:   path_of = Function({ files.File }, { Optional(String) }),
---:   peaks_of = Function({ String, Optional(Function({}, {})) }, { Optional(films.Peaks), Boolean }),
+--:   peaks_of = Function({ String, Optional(Function({}, {})) }, { Optional(films.WaveformPeaks), Boolean }),
 --: }
 
 local floor, max, min = math.floor, math.max, math.min
 
 local function levels_of(peaks)
-	--: is(peaks, films.Peaks)
+	--: is(peaks, films.WaveformPeaks)
 	--: returns(List(Number))
-	local out, pairs, count, columns = {}, peaks.pairs, peaks.count, waveforms.COLUMN_COUNT --: is(out, List(Number))
+	local out, pairs, count, columns = {}, peaks.int8_pairs, peaks.pair_count, waveforms.COLUMN_COUNT --: is(out, List(Number))
 	for column = 0, columns - 1 do
 		local low, high = 127, -127
 		for at = floor(column * count / columns), max(floor(column * count / columns), floor((column + 1) * count / columns) - 1) do
@@ -44,8 +44,8 @@ function M.new(o)
 			local peaks, is_settled = o.peaks_of(path, hear)
 			if is_told or not is_settled then return end
 			is_told = true
-			if not peaks or peaks.count == 0 then return told(results.failed("the audio can't be read")) end
-			local waveform = { sample_ranges = levels_of(peaks), duration_seconds = peaks.count * peaks.per / peaks.rate } --: is(waveform, waveforms.Waveform)
+			if not peaks or peaks.pair_count == 0 then return told(results.failed("the audio can't be read")) end
+			local waveform = { sample_ranges = levels_of(peaks), duration_seconds = peaks.pair_count * peaks.samples_per_pair / peaks.samples_per_second } --: is(waveform, waveforms.Waveform)
 			told(results.success(waveform))
 		end
 		look(function() look(nil) end)

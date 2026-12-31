@@ -45,7 +45,7 @@ local way = require("pdog.viewer")
 --:   tiles = sound_spectrograms.Service,
 --:   look = Function({}, { String, String }),
 --:   path_of = Function({ String }, { Optional(String) }),
---:   peaks_of = Function({ String, Optional(Function({}, {})) }, { Optional(films.Peaks), Boolean }),
+--:   peaks_of = Function({ String, Optional(Function({}, {})) }, { Optional(films.WaveformPeaks), Boolean }),
 --:   view_of = Function({}, { Optional(String) }),
 --: }
 --: Spectrograms = {
@@ -93,15 +93,15 @@ return function(o)
 		local track = playing and playing.track()
 		if not playing or not track then return told(nil) end
 		playing.open(function(film)
-			local sound = film and film.sounds[track]
+			local sound = film and film.sound_tracks[track]
 			local seconds = playing.length()
-			if sound and not (seconds > 0) then seconds = sound.length or 0 end
+			if sound and not (seconds > 0) then seconds = sound.duration_seconds or 0 end
 			if not film or not sound or not (seconds > 0) then
 				if film then film:close() end
 				return told(nil)
 			end
 			local all = around.kept:timers()
-			local of = o.tiles.of(film, track, ceil(seconds * sound.rate), all)
+			local of = o.tiles.of(film, track, ceil(seconds * sound.samples_per_second), all)
 			local width, height = of.width, of.height
 			local seen = changes.new()
 			local placed = nil --: is(placed, Optional(on_plane.OnPlane))
@@ -188,7 +188,7 @@ return function(o)
 				over:record_change("")
 			end)
 			-- peaks: the whole file's, once they are complete: the waveform is of the first sound. A new picture then, whose tiles are painted again but not measured.
-			local peaks, is_asked = nil, false --: is(peaks, Optional(films.Peaks))
+			local peaks, is_asked = nil, false --: is(peaks, Optional(films.WaveformPeaks))
 			local path = track == 1 and o.path_of(around.get_address()) or nil
 			local function look_for_peaks()
 				if is_closed or peaks or not path then return end

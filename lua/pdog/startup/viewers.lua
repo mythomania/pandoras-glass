@@ -54,7 +54,7 @@ local web_loading = require("pdog.web_loading")
 --: Ways = {
 --:   list = List(way.Viewer),
 --:   stage = one_playing.Stage,
---:   peaks_of = Function({ String, Optional(Function({}, {})) }, { Optional(films.Peaks), Boolean }),
+--:   peaks_of = Function({ String, Optional(Function({}, {})) }, { Optional(films.WaveformPeaks), Boolean }),
 --:   spectrograms = Spectrograms,
 --:   metadata = readings.MetadataReader,
 --:   cropping = crop_files.ImageCropper,
@@ -185,7 +185,7 @@ return function(o)
 			if file then file:close() end
 			return told(nil)
 		end
-		require("video.container_metadata").read(size, function(from, count, give)
+		require("video.container_metadata").read_metadata(size, function(from, count, give)
 			local view = file:bytes(from, count)
 			give(view and view:text(0, view:size()) or "")
 		end, function(found)

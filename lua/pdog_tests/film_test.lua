@@ -16,7 +16,7 @@
 --   red with an edge of half transparent white, at 100 + 10n, 476; the last one has a second picture at 300, 50. The first subtitles are Blu-ray's, from 2n for
 --   1.5 seconds, the others DVD's, from 2n + 1 for 2 seconds; that has one picture for both of the last. when.ivf: its second picture has a time of 2^60 and more, which no Number holds exactly.
 local films = require("video.video_reader")
-local styled = require("video.ass_events")
+local ass_events = require("video.ass_events")
 local support = ...
 local eq, memory, c = support.eq, support.memory, support.libc
 
@@ -27,7 +27,7 @@ local function read_file(path) return (support.files.read_file(path)) end
 local start, signal = support.locked(sockets, fail)
 -- Those that were started, for tests that do something to them.
 local started = {}
-local open_film = films({ files = support.files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = function(work)
+local open_film = films({ files = support.files, memory = memory, root = support.root, event_loop = sockets, now_ms = support.now_ms, start_process = function(work)
 	local process, why = start(work)
 	started[#started + 1] = process
 	return process, why
@@ -51,10 +51,12 @@ end
 local function open(name)
 	return assert(wait(function(done) open_film({ path = support.root .. "/data/tests/film/" .. name }, done) end))
 end
-local function picture(film, at, size) return wait(function(done) film:picture(at, done, size) end) end
-local function after(film, shown) return wait(function(done) film:picture_after(shown, done) end) end
-local function before(film, shown) return wait(function(done) film:picture_before(shown, done) end) end
-local function sound(film, from, count) return assert(wait(function(done) film:sound(1, from, count, done) end)) end
+-- The size of the video, converted to 32-bit pixels.
+local OWN_SIZE = { output_size = nil, can_return_planes = false }
+local function picture(film, at, size) return wait(function(done) film:read_frame_at(at, { output_size = size, can_return_planes = false }, done) end) end
+local function after(film, shown) return wait(function(done) film:read_next_frame(shown, OWN_SIZE, done) end) end
+local function before(film, shown) return wait(function(done) film:read_previous_frame(shown, OWN_SIZE, done) end) end
+local function sound(film, from, count) return assert(wait(function(done) film:read_samples(1, from, count, done) end)) end
 
 -- Which picture it is.
 local function which(shown)
@@ -81,17 +83,17 @@ for name, wanted in pairs({ ["small.mkv"] = {}, ["late.ts"] = {}, ["counted.avi"
 		local rate = name == "small.mkv" and 24000 / 1001 or 24
 		for i, one in ipairs(all) do
 			-- Matroska has whole milliseconds, late.ts and rare.vob begin with their sound or the first time that they say.
-			assert(near(one.at - all[1].at, which(one) / rate, 0.0011), name .. ": picture " .. which(one) .. " is seen at " .. one.at)
+			assert(near(one.timestamp_seconds - all[1].timestamp_seconds, which(one) / rate, 0.0011), name .. ": picture " .. which(one) .. " is seen at " .. one.timestamp_seconds)
 			if not wanted.is_uneven then eq(which(one), i - 1) end
 			local next_one = all[i + 1]
 			if next_one then
-				assert(near(one.length, next_one.at - one.at, 1e-6))
+				assert(near(one.duration_seconds, next_one.timestamp_seconds - one.timestamp_seconds, 1e-6))
 				assert(which(next_one) > which(one))
 			end
 		end
 		local function same(got, i, how)
 			assert(got, name .. ": none by " .. how)
-			eq(got.at, all[i].at, how .. " to " .. i)
+			eq(got.timestamp_seconds, all[i].timestamp_seconds, how .. " to " .. i)
 			eq(which(got), which(all[i]), how .. " to " .. i)
 		end
 
@@ -100,18 +102,18 @@ for name, wanted in pairs({ ["small.mkv"] = {}, ["late.ts"] = {}, ["counted.avi"
 		for _ = 1, 30 do
 			place = (place * 29 + 7) % #all + 1
 			local one = all[place]
-			same(picture(film, one.at), place, "its time")
-			same(picture(film, one.at + 0.9 * one.length), place, "a time in it")
-			local key = wait(function(done) film:key_picture(one.at, done) end)
-			assert(key.at <= one.at, "a key frame before it")
+			same(picture(film, one.timestamp_seconds), place, "its time")
+			same(picture(film, one.timestamp_seconds + 0.9 * one.duration_seconds), place, "a time in it")
+			local key = wait(function(done) film:read_key_frame_at_or_before(one.timestamp_seconds, OWN_SIZE, done) end)
+			assert(key.timestamp_seconds <= one.timestamp_seconds, "a key frame before it")
 		end
 		film:close()
 
 		film = open(name)
-		eq(wait(function(done) film:count_pictures(done) end), #all)
-		eq(film.pictures.count, #all)
-		for _, i in ipairs({ #all, 1, 14, 13 }) do same(wait(function(done) film:picture_number(i - 1, done) end), i, "its number") end
-		local none, why = wait(function(done) film:picture_number(#all, done) end)
+		eq(wait(function(done) film:count_frames(done) end), #all)
+		eq(film.video_track.frame_count, #all)
+		for _, i in ipairs({ #all, 1, 14, 13 }) do same(wait(function(done) film:read_frame_number(i - 1, OWN_SIZE, done) end), i, "its number") end
+		local none, why = wait(function(done) film:read_frame_number(#all, OWN_SIZE, done) end)
 		eq(none, nil)
 		eq(why, "there is no frame " .. #all)
 
@@ -128,39 +130,39 @@ end
 
 T.what_is_in_a_film = function()
 	local film = open("small.mkv")
-	eq(film.pictures.width, 64)
-	eq(film.pictures.height, 48)
-	eq(film.pictures.codec, "h264")
-	eq(film.pictures.rotation_degrees_clockwise, 0)
-	assert(near(film.pictures.rate, 24000 / 1001, 1e-9))
-	eq(film.length, 2.002)
-	eq(#film.sounds, 1)
-	eq(film.sounds[1].rate, 8000)
-	eq(film.sounds[1].channels, 1)
-	eq(film.sounds[1].language, "ger")
-	eq(film.texts[1].codec, "subrip")
-	eq(assert(wait(function(done) film:lines(1, 1, 1.5, done) end))[1].text, "Second")
+	eq(film.video_track.width, 64)
+	eq(film.video_track.height, 48)
+	eq(film.video_track.codec_name, "h264")
+	eq(film.video_track.rotation_degrees_clockwise, 0)
+	assert(near(film.video_track.frames_per_second, 24000 / 1001, 1e-9))
+	eq(film.duration_seconds, 2.002)
+	eq(#film.sound_tracks, 1)
+	eq(film.sound_tracks[1].samples_per_second, 8000)
+	eq(film.sound_tracks[1].channels, 1)
+	eq(film.sound_tracks[1].language, "ger")
+	eq(film.subtitle_tracks[1].codec_name, "subrip")
+	eq(assert(wait(function(done) film:read_subtitle_lines(1, 1, 1.5, done) end))[1].text, "Second")
 	eq(film.chapters[2].title, "Down")
 	eq(film.chapters[2].start_seconds, 1)
 	eq(film.metadata_tags.title, "A small film")
 	-- With both signs that FFmpeg writes a backslash before.
 	eq(film.metadata_tags.artist, "nobody; really=")
-	eq(film.has_cover, false)
+	eq(film.cover_image_size, nil)
 	eq(film.problem_count, 0)
-	assert(not pcall(function() film:cover(fail) end))
+	assert(not pcall(function() film:read_cover_image(nil, fail) end))
 	film:close()
 end
 
 T.its_size_and_what_it_covers = function()
 	local film = open("turned.mp4")
-	eq(film.pictures.width, 64)
-	eq(film.pictures.height, 32)
-	eq(film.pictures.rotation_degrees_clockwise, 270)
+	eq(film.video_track.width, 64)
+	eq(film.video_track.height, 32)
+	eq(film.video_track.rotation_degrees_clockwise, 270)
 	local small = picture(film, 0, { width = 10, height = 7 })
 	eq(small.width, 10)
 	eq(small.pixels:size(), 70)
 	for _, wrong in ipairs({ { width = 0, height = 1 }, { width = 1.5, height = 1 }, { width = 1e6, height = 1e6 } }) do
-		assert(not pcall(function() film:picture(0, fail, wrong) end))
+		assert(not pcall(function() film:read_frame_at(0, { output_size = wrong, can_return_planes = false }, fail) end))
 	end
 	film:close()
 	film = open("half.mov")
@@ -181,7 +183,7 @@ T.samples_whichever_way = function()
 	end
 	local past = sound(film, 31990, 1000)
 	eq(past:get(500), 0)
-	eq(film.sounds[1].length, 4)
+	eq(film.sound_tracks[1].duration_seconds, 4)
 	film:close()
 
 	-- Sample n is n / 32768.
@@ -195,10 +197,10 @@ end
 
 T.the_picture_that_belongs_to_a_sound = function()
 	local film = open("cover.flac")
-	eq(film.pictures, nil)
+	eq(film.video_track, nil)
 	eq(film.metadata_tags.title, "Sweep")
-	eq(film.has_cover, true)
-	local cover = wait(function(done) film:cover(done) end)
+	eq(film.cover_image_size.width, 16)
+	local cover = wait(function(done) film:read_cover_image(nil, done) end)
 	eq(cover.width, 16)
 	eq(cover.height, 8)
 	eq(cover.pixels:get(20), 0xffff0000)
@@ -218,7 +220,7 @@ T.what_is_no_film = function()
 	refused({ bytes = ("no film at all, "):rep(1000) }, "this file can't be read")
 end
 
-local function lines(film, n, from, to) return wait(function(done) film:lines(n, from, to, done) end) end
+local function lines(film, n, from, to) return wait(function(done) film:read_subtitle_lines(n, from, to, done) end) end
 -- "0 1 2" for these lines of texts.mkv.
 local function which_lines(film, from, to)
 	local names = {}
@@ -228,7 +230,7 @@ end
 
 T.lines_of_subtitles = function()
 	local film = open("texts.mkv")
-	eq(film.texts[1].language, "ger") eq(film.texts[1].is_text, true) eq(film.texts[2].title, "Styled")
+	eq(film.subtitle_tracks[1].language, "ger") eq(film.subtitle_tracks[1].is_text, true) eq(film.subtitle_tracks[2].title, "Styled")
 	eq(which_lines(film, 0, 1), "")
 	eq(which_lines(film, 0, 12), "0 1 2")
 	-- One is seen from its first moment to before its last.
@@ -242,29 +244,29 @@ T.lines_of_subtitles = function()
 	local all = assert(lines(film, 1, -5, 1e9))
 	eq(#all, 40)
 	for i, line in ipairs(all) do
-		assert(near(line.start_seconds, (i - 1) * 5 + 1, 1e-9) and near(line.length, (i - 1) % 10 == 0 and 8 or 2, 1e-9))
-		eq(#line.parts, 2) eq(line.parts[2].italic, true) eq(line.parts[2].text, tostring(i - 1)) eq(line.place, 2)
+		assert(near(line.start_seconds, (i - 1) * 5 + 1, 1e-9) and near(line.duration_seconds, (i - 1) % 10 == 0 and 8 or 2, 1e-9))
+		eq(#line.text_runs, 2) eq(line.text_runs[2].italic, true) eq(line.text_runs[2].text, tostring(i - 1)) eq(line.numpad_alignment, 2)
 	end
 	-- The second ones, asked for at the same time as pictures.
 	local came = {}
-	film:lines(2, 0, 10, function(found, why) came.lines = assert(found, why) end)
-	film:picture(100, function(shown, why) came.picture = assert(shown, why) end)
-	wait(function(done) film:lines(1, 0, 1, done) end)
-	wait(function(done) film:picture(1, done) end)
-	wait(function(done) film:lines(2, 0, 1, done) end)
-	eq(#came.lines, 3) eq(came.picture.at, 100)
+	film:read_subtitle_lines(2, 0, 10, function(found, why) came.lines = assert(found, why) end)
+	film:read_frame_at(100, OWN_SIZE, function(shown, why) came.picture = assert(shown, why) end)
+	wait(function(done) film:read_subtitle_lines(1, 0, 1, done) end)
+	wait(function(done) film:read_frame_at(1, OWN_SIZE, done) end)
+	wait(function(done) film:read_subtitle_lines(2, 0, 1, done) end)
+	eq(#came.lines, 3) eq(came.picture.timestamp_seconds, 100)
 	eq(came.lines[1].text, "Plain, with slanted and blue\nsecond")
 	-- As the style says.
-	eq(came.lines[2].place, 1) eq(came.lines[2].parts[1].color, 0xffff0000) eq(came.lines[2].parts[1].bold, true)
+	eq(came.lines[2].numpad_alignment, 1) eq(came.lines[2].text_runs[1].color, 0xffff0000) eq(came.lines[2].text_runs[1].bold, true)
 	-- One that only has a drawing isn't text.
 	eq(came.lines[3].text, "after")
-	assert(not pcall(film.lines, film, 3, 0, 1, fail))
-	assert(not pcall(film.lines, film, 1, 1, 0, fail))
+	assert(not pcall(film.read_subtitle_lines, film, 3, 0, 1, fail))
+	assert(not pcall(film.read_subtitle_lines, film, 1, 1, 0, fail))
 	film:close()
 	eq(film.problem_count, 0)
 
 	film = open("texts.mp4")
-	eq(film.texts[1].codec, "mov_text")
+	eq(film.subtitle_tracks[1].codec_name, "mov_text")
 	eq(which_lines(film, 150, 163), "30 31 32")
 	eq(which_lines(film, 2, 3), "0")
 	film:close()
@@ -274,11 +276,11 @@ T.subtitles_in_a_file_of_their_own = function()
 	local film = assert(wait(function(done)
 		open_film({ bytes = "1\n00:00:05,500 --> 00:00:07,000\nA } \195\164\n\n2\n00:00:06,000 --> 00:00:08,000\n<b>two</b>\nlines\n\n" }, done)
 	end))
-	eq(film.pictures, nil) eq(#film.sounds, 0)
+	eq(film.video_track, nil) eq(#film.sound_tracks, 0)
 	local found = assert(lines(film, 1, 0, 100))
-	eq(#found, 2) eq(found[1].start_seconds, 5.5) eq(found[1].length, 1.5)
+	eq(#found, 2) eq(found[1].start_seconds, 5.5) eq(found[1].duration_seconds, 1.5)
 	eq(found[1].text, "A } \195\164") eq(found[2].text, "two\nlines")
-	eq(found[2].parts[1].bold, true) eq(found[2].parts[2].bold, false)
+	eq(found[2].text_runs[1].bold, true) eq(found[2].text_runs[2].bold, false)
 	film:close()
 end
 
@@ -292,7 +294,7 @@ T.interlaced_films_have_no_comb = function()
 	end
 	eq(#all, 12)
 	for n, one in ipairs(all) do
-		assert(near(one.at, (n - 1) / 25, 0.0011))
+		assert(near(one.timestamp_seconds, (n - 1) / 25, 0.0011))
 		local left = 4 + 6 * (n - 1)
 		for y = 0, 47 do
 			-- The even lines are as they were. In the others, the bar was 3 pixels further.
@@ -306,13 +308,13 @@ T.interlaced_films_have_no_comb = function()
 	end
 	-- The same whichever way one comes to it.
 	local function same(got, n)
-		eq(got.at, all[n].at)
+		eq(got.timestamp_seconds, all[n].timestamp_seconds)
 		for i = 0, got.width * got.height - 1 do
 			if got.pixels:get(i) ~= all[n].pixels:get(i) then error("picture " .. n .. " differs at " .. i) end
 		end
 	end
-	for _, n in ipairs({ 12, 1, 7, 6, 11, 2 }) do same(picture(film, all[n].at), n) end
-	shown = picture(film, all[12].at)
+	for _, n in ipairs({ 12, 1, 7, 6, 11, 2 }) do same(picture(film, all[n].timestamp_seconds), n) end
+	shown = picture(film, all[12].timestamp_seconds)
 	for n = 11, 1, -1 do
 		shown = before(film, shown)
 		same(shown, n)
@@ -338,8 +340,8 @@ end
 
 T.subtitles_that_are_pictures = function()
 	local film = open("drawn.mkv")
-	eq(film.texts[1].codec, "hdmv_pgs_subtitle") eq(film.texts[1].is_text, false)
-	eq(film.texts[2].codec, "dvd_subtitle") eq(film.texts[2].is_text, false)
+	eq(film.subtitle_tracks[1].codec_name, "hdmv_pgs_subtitle") eq(film.subtitle_tracks[1].is_text, false)
+	eq(film.subtitle_tracks[2].codec_name, "dvd_subtitle") eq(film.subtitle_tracks[2].is_text, false)
 	local white = { 0x80808080, 0x88888888 }
 	for track, edge in ipairs(white) do
 		local found = assert(lines(film, track, 0, 20))
@@ -347,34 +349,34 @@ T.subtitles_that_are_pictures = function()
 		for i, line in ipairs(found) do
 			local n = i - 1
 			assert(near(line.start_seconds, 2 * n + track - 1, 0.0011))
-			eq(line.text, "") eq(#line.parts, 0)
-			local one = line.pictures[1]
+			eq(line.text, "") eq(#line.text_runs, 0)
+			local one = line.images[1]
 			if n < 3 or track == 1 then
-				eq(one.width, 40 + n) eq(one.height, 20) eq(#line.pictures, n == 3 and 2 or 1)
-				assert(near(line.length, track == 1 and 1.5 or 2, 0.0011))
-				assert(near(one.left, (100 + 10 * n) / 720, 1e-6) and near(one.width_fraction, (40 + n) / 720, 1e-6))
+				eq(one.width, 40 + n) eq(one.height, 20) eq(#line.images, n == 3 and 2 or 1)
+				assert(near(line.duration_seconds, track == 1 and 1.5 or 2, 0.0011))
+				assert(near(one.left_fraction, (100 + 10 * n) / 720, 1e-6) and near(one.width_fraction, (40 + n) / 720, 1e-6))
 				-- 88 lines are missing above.
-				assert(near(one.top, (476 - 88) / 400, 1e-6) and near(one.height_fraction, 20 / 400, 1e-6))
+				assert(near(one.top_fraction, (476 - 88) / 400, 1e-6) and near(one.height_fraction, 20 / 400, 1e-6))
 				eq(one.pixels:size(), one.width * one.height)
 				eq(one.pixels:get(0), edge) eq(one.pixels:get(one.width * 19 + 7), edge) eq(one.pixels:get(one.width * 2 - 1), edge)
 				local red = one.pixels:get(one.width * 5 + 5)
 				eq(math.floor(red / 65536), 0xffff - (track == 1 and 1 or 0)) eq(red % 65536, 0)
 			end
 		end
-		local second = found[4].pictures[2]
+		local second = found[4].images[2]
 		if track == 1 then
-			assert(near(second.left, 300 / 720, 1e-6) and near(second.top, (50 - 88) / 400, 1e-6))
+			assert(near(second.left_fraction, 300 / 720, 1e-6) and near(second.top_fraction, (50 - 88) / 400, 1e-6))
 		end
 	end
 	-- Only those that are seen then, also after others were asked for.
 	local function at(from, to)
 		local names = {}
-		for i, line in ipairs(assert(lines(film, 1, from, to))) do names[i] = line.pictures[1].width - 40 end
+		for i, line in ipairs(assert(lines(film, 1, from, to))) do names[i] = line.images[1].width - 40 end
 		return table.concat(names, " ")
 	end
 	eq(at(6.1, 7), "3") eq(at(1.6, 1.9), "") eq(at(1.4, 2.1), "0 1") eq(at(7.6, 20), "") eq(at(0, 0.1), "0")
 	-- The next request, while the pixels are made.
-	local first = film:lines(1, 0, 20, function() error("it was canceled") end)
+	local first = film:read_subtitle_lines(1, 0, 20, function() error("it was canceled") end)
 	first:cancel()
 	eq(at(0, 20), "0 1 2 3")
 	film:close()
@@ -385,7 +387,7 @@ T.subtitles_that_are_pictures = function()
 		local found, why = lines(film, 1, 0, 100)
 		eq(found, nil) eq(why, "the subtitles are too large")
 		local some = assert(lines(film, 1, 10, 13))
-		eq(#some, 2) eq(some[1].start_seconds, 10) eq(some[2].start_seconds, 12) eq(some[1].pictures[1].width, 4000) eq(some[1].length, 2)
+		eq(#some, 2) eq(some[1].start_seconds, 10) eq(some[2].start_seconds, 12) eq(some[1].images[1].width, 4000) eq(some[1].duration_seconds, 2)
 	end
 	film:close()
 	-- Its data are damaged: what can be read is there, and the film goes on.
@@ -394,7 +396,7 @@ T.subtitles_that_are_pictures = function()
 		local place = math.floor(#bytes * (0.3 + 0.1 * seed))
 		film = wait(function(done) open_film({ bytes = bytes:sub(1, place) .. ("\255"):rep(40) .. bytes:sub(place + 41) }, done) end)
 		if film then
-			for track = 1, #film.texts do
+			for track = 1, #film.subtitle_tracks do
 				local found, why = lines(film, track, 0, 20)
 				assert(found or type(why) == "string")
 			end
@@ -407,7 +409,7 @@ T.subtitles_that_cant_be_read = function()
 	local bytes = read_file(support.root .. "/data/tests/film/texts.mkv")
 	-- Pictures instead of text.
 	local film = assert(wait(function(done) open_film({ bytes = (bytes:gsub("S_TEXT/UTF8", "S_HDMV/PGS\0")) }, done) end))
-	eq(film.texts[1].codec, "hdmv_pgs_subtitle") eq(film.texts[1].is_text, false) eq(film.texts[2].is_text, true)
+	eq(film.subtitle_tracks[1].codec_name, "hdmv_pgs_subtitle") eq(film.subtitle_tracks[1].is_text, false) eq(film.subtitle_tracks[2].is_text, true)
 	film:close()
 	-- What isn't UTF-8 is missing, and the rest is there.
 	local broken, count = bytes:gsub("Line (<i>7<)", "\255ine %1")
@@ -424,16 +426,16 @@ T.subtitles_that_cant_be_read = function()
 end
 
 T.what_a_line_says = function()
-	local styles = styled.styles("[Script Info]\r\nWrapStyle: 2\r\n[V4+ Styles]\r\nFormat: Name, PrimaryColour, Bold, Italic, Alignment\r\n"
+	local styles = ass_events.parse_styles("[Script Info]\r\nWrapStyle: 2\r\n[V4+ Styles]\r\nFormat: Name, PrimaryColour, Bold, Italic, Alignment\r\n"
 		.. "Style: Default,&H00FFFFFF,0,0,2\r\nStyle: Top,&H8000FF00,-1,0,8\r\nStyle: strange,,,\r\n; nothing\r\n[Fonts]\r\nStyle: Default,&H0,1,1,1\r\n")
 	local function looks(text, style, others)
-		local one = styled.styled("3,0," .. (style or "Default") .. ",,0,0,0,," .. text, others or styles)
+		local one = ass_events.parse_event("3,0," .. (style or "Default") .. ",,0,0,0,," .. text, others or styles)
 		local out = {}
-		for i, part in ipairs(one.parts) do
+		for i, part in ipairs(one.text_runs) do
 			out[i] = (part.bold and "b" or "") .. (part.italic and "i" or "") .. (part.underline and "u" or "") .. (part.strike and "s" or "")
 				.. (part.color ~= 0xffffffff and ("%x"):format(part.color) or "") .. ":" .. part.text
 		end
-		return table.concat(out, "|"), one.place, one.text
+		return table.concat(out, "|"), one.numpad_alignment, one.text
 	end
 	local function is(text, looks_like, place, style, others)
 		local found, its_place = looks(text, style, others)
@@ -442,7 +444,7 @@ T.what_a_line_says = function()
 	is("a, b,c", ":a, b,c")
 	is("", "")
 	is("one\\Ntwo\\nthree\\hfour", ":one\ntwo\nthree\194\160four")
-	is("one\\ntwo", ":one two", 2, "", styled.styles(""))
+	is("one\\ntwo", ":one two", 2, "", ass_events.parse_styles(""))
 	is("{\\i1}a{\\b1\\i0}b{\\u1\\s1}c{\\r}d", "i:a|b:b|bus:c|:d")
 	is("{\\b700}a{\\b300}b{\\b}c", "b:a|:bc")
 	is("a{\\b}b", "b7f00ff00:ab", 8, "Top")
@@ -455,9 +457,9 @@ T.what_a_line_says = function()
 	-- Braces that aren't closed, that are meant, and FFmpeg's sign after a backslash.
 	is("a{b", ":a{b") is("\\{{}a\\}", ":{a}") is("\\\226\129\160N", ":\\N") is("a\\", ":a\\")
 	is("a", ":a", 2, "Nobody")
-	eq(styled.styled("nothing of the kind", styles).text, "nothing of the kind")
+	eq(ass_events.parse_event("nothing of the kind", styles).text, "nothing of the kind")
 	-- SSA counts places in its own way, and has no transparency.
-	local old = styled.styles("[V4 Styles]\nFormat: Name, PrimaryColour, Alignment\nStyle: Default,255,6\n")
+	local old = ass_events.parse_styles("[V4 Styles]\nFormat: Name, PrimaryColour, Alignment\nStyle: Default,255,6\n")
 	is("a", "ffff0000:a", 8, "Default", old)
 end
 
@@ -486,11 +488,11 @@ end
 T.a_time_that_cannot_be = function()
 	local film = open("when.ivf")
 	local shown = assert(picture(film, 0))
-	eq(shown.at, 0)
+	eq(shown.timestamp_seconds, 0)
 	-- An answer, whatever it is, and not one that ends the program or the process.
 	after(film, shown)
 	assert(picture(film, 0))
-	eq(film.looking.process:find_exit_error_message(), nil)
+	eq(film.video_process.process:find_exit_error_message(), nil)
 	film:close()
 end
 
@@ -500,9 +502,9 @@ T.nothing_waits = function()
 	-- As it is for whoever asks when its disk doesn't answer.
 	signal(process, c.SIGSTOP)
 	local turns, shown = 0, nil
-	local first = film:picture(1, function(...) shown = ... end)
+	local first = film:read_frame_at(1, OWN_SIZE, function(...) shown = ... end)
 	local second_shown
-	film:picture(0.5, function(...) second_shown = ... end)
+	film:read_frame_at(0.5, OWN_SIZE, function(...) second_shown = ... end)
 	local function turn()
 		turns = turns + 1
 		if turns < 20 then sockets.schedule(turn, support.now_ms() + 1) end
@@ -519,7 +521,7 @@ T.nothing_waits = function()
 	eq(which(second_shown), 11)
 	eq(shown, nil)
 	film:close()
-	assert(not pcall(function() film:picture(0, fail) end))
+	assert(not pcall(function() film:read_frame_at(0, OWN_SIZE, fail) end))
 end
 
 T.what_dies_is_an_error_and_starts_anew = function()
@@ -527,7 +529,7 @@ T.what_dies_is_an_error_and_starts_anew = function()
 	eq(which(picture(film, 1)), 23)
 	signal(started[#started], c.SIGSTOP)
 	local got, why, is_done
-	film:picture(0, function(...)
+	film:read_frame_at(0, OWN_SIZE, function(...)
 		got, why = ...
 		is_done = true
 	end)
@@ -537,7 +539,7 @@ T.what_dies_is_an_error_and_starts_anew = function()
 	eq(why, "signal 9 ended it")
 	eq(which(picture(film, 1)), 23)
 	-- What was open at the end is closed with the film, also in the middle of something.
-	film:picture(0, fail)
+	film:read_frame_at(0, OWN_SIZE, fail)
 	film:close()
 	film:close()
 end

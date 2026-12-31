@@ -1,120 +1,121 @@
--- One track of the film that a locked process has as its file, frame by
--- frame. video.sandboxed_video_decoder says what the process is for.
---
---   new(sys) -> what follows; sys: as a module of sandboxed_process.process gets it. For
---     before the process is locked
---   open(is_quick) -> the opened film (an AVFormatContext), and FFmpeg has looked for
---     its tracks, unless is_quick (optional): then it only knows what the head of the file says. Raises an error with
---     FFmpeg's words, as all of this does
---   track(film, number, clock) -> a Track, before its first frame. The film is the
---     track's from then on. clock (optional): another track whose packets are read too, and by whose times enter() goes
---   Track:
---     step() -> the next frame, or nil when there's none yet: it reads one packet
---       at most, so that whoever calls can look at the clock in between.
---       is_over: nothing comes any more
---     enter(tick) -> whether it goes on at a key frame at that time or before,
---       if the file is right; key_at: that frame's time, once it's known
---     restart(): goes on at the first frame
---     trouble(what, reason, tick): notes a problem; reason: FFmpeg's number, or nil
---     tick_of(frame) -> its time, or nil; length_of(frame): how long it's seen, or 0
---     num, den: a tick has num / den seconds. A time is a whole number of ticks
---     problems, problem, problem_at: how many there were, FFmpeg's words for the
---       last one, and where it was, or nil
+-- Decodes one track of the file that a sandboxed process has as its input file, frame by frame. video.sandboxed_video_decoder describes the
+-- process.
 local ffmpeg = require("c.ffmpeg")
-local child = require("sandboxed_process.child")
+local sandboxed_child = require("sandboxed_process.child")
 local memories = require("bind.memory")
-local message = require("sandboxed_process.message")
+local sandbox_message = require("sandboxed_process.message")
 
---: Libraries = { ffmpeg = ffmpeg.Library }
---: System = child.ModulePlatform(Libraries)
+--: DecoderLibraries = { ffmpeg = ffmpeg.Library }
+--: DecoderPlatform = sandboxed_child.ModulePlatform(DecoderLibraries)
 
--- Earlier than any time in a film. 2^53 are the whole numbers that a Number has.
-local ALWAYS = -2 ^ 53 + 1
--- More would need more memory than it's worth: each thread has a picture of its own.
-local THREADS = 4
--- A picture of 8192x8192 has as many (268 MB as red, green and blue).
-local MOST_PIXELS = 2 ^ 26
--- One frame that can't be decoded is normal in a broken film. A decoder that has nothing left to read and still says so
--- would do it forever.
-local LAST_TRIES = 100
+-- This is earlier than any timestamp in a file. Up to 2^53, a Number represents every integer exactly.
+local EARLIEST_TIMESTAMP = -2 ^ 53 + 1
+-- More threads aren't worth their memory: each one has a frame of its own.
+local DECODER_THREADS = 4
+-- A frame of 8192x8192 has this many pixels, which are 268 MB as RGBA.
+local MAX_PIXELS = 2 ^ 26
+-- One frame that can't be decoded is normal in a damaged file. This limit is for a decoder that has nothing left to read and never reports
+-- the end.
+local MAX_DRAIN_ATTEMPTS = 100
 
-local M = { MOST_PIXELS = MOST_PIXELS }
+local M = {}
 
-function M.new(sys)
-	--: is(sys, System)
-	local f, film_file = sys.libraries.ffmpeg, assert(sys.input_file, "there is no film")
-
-	local function words(what, reason)
-		--: is(what, String)
-		--: is(reason, Optional(Number))
-		--: returns(String)
-		if not reason then return what end
-		local room = sys.memory.Bytes(200)
-		f.av_strerror(reason, room)
-		return what .. ": " .. (room:text(0, 200):match("^%Z*") or "")
+-- Skips the packets of the other tracks while reading, as far as the format supports that.
+local function select_streams(f, format_context, stream_index, clock_stream_index)
+	--: is(f, ffmpeg.Library)
+	--: is(format_context, ffmpeg.AVFormatContext)
+	--: is(stream_index, Number)
+	--: is(clock_stream_index, Optional(Number))
+	--: returns()
+	for i = 0, f.AVFormatContext_nb_streams(format_context) - 1 do
+		local stream = f.AVFormatContext_streams(format_context, i)
+		if stream then f.AVStream_set_discard(stream, (i == stream_index or i == clock_stream_index) and f.AVDISCARD_DEFAULT or f.AVDISCARD_ALL) end
 	end
-	local function check(ok, what, reason)
-		--: is(what, String)
-		--: is(reason, Optional(Number))
+end
+
+-- What all functions of a process need. Errors are raised with FFmpeg's error text.
+-- - `open_container` opens the file and examines its tracks. `open_container_without_stream_info` only knows what the header of the file
+-- says.
+-- - `get_known_timestamp` receives pts and dts and returns pts, or dts if pts is unknown.
+-- - `read_packet_timestamps` returns pts, dts and the duration, which is at least 1.
+-- - `read_message_number` returns the value of a function, or the fallback if it's too large for a sandbox message. A damaged file can
+-- contain such values, and reading a value of more than 2^53 raises an error.
+--: TrackOpener = {
+--:   open_container = Function({}, { ffmpeg.AVFormatContext }),
+--:   open_container_without_stream_info = Function({}, { ffmpeg.AVFormatContext }),
+--:   read_file_bytes = Function({ Number, Number }, { String }),
+--:   check = Function({ Optional(OneOf(Boolean, Number)), String, Optional(Number) }, {}),
+--:   get_known_timestamp = Function({ Number, Number }, { Optional(Number) }),
+--:   read_packet_timestamps = Function({ ffmpeg.AVPacket }, { Number, Number, Number }),
+--:   read_message_number = Function({ Function({}, { Number }), Number }, { Number }),
+--:   describe_error = Function({ String, Optional(Number) }, { String }),
+--: }
+-- Has to be called before the process enters the sandbox.
+function M.create_track_opener(sys)
+	--: is(sys, DecoderPlatform)
+	--: returns(TrackOpener)
+	local f, input_file = sys.libraries.ffmpeg, assert(sys.input_file, "there is no film")
+
+	local function describe_error(error_label, error_number)
+		--: is(error_label, String)
+		--: is(error_number, Optional(Number))
+		--: returns(String)
+		if not error_number then return error_label end
+		local message_bytes = sys.memory.Bytes(200)
+		f.av_strerror(error_number, message_bytes)
+		return error_label .. ": " .. (message_bytes:text(0, 200):match("^%Z*") or "")
+	end
+	local function check(has_succeeded, error_label, error_number)
+		--: is(has_succeeded, Optional(OneOf(Boolean, Number)))
+		--: is(error_label, String)
+		--: is(error_number, Optional(Number))
 		--: returns()
-		if not ok then error(words(what, reason), 0) end
+		if not has_succeeded then error(describe_error(error_label, error_number), 0) end
 	end
 
-	local function open(is_quick)
-		--: is(is_quick, Optional(Boolean))
+	local function open_container_without_stream_info()
 		--: returns(ffmpeg.AVFormatContext)
-		film_file.rewind()
-		local ok, film, reason = f.avformat_open_input("fd:")
-		if not ok or not film then error(words("this file can't be read", reason), 0) end
-		if is_quick then return film end
-		local found
-		found, reason = f.avformat_find_stream_info(film)
-		check(found, "its content can't be recognized", reason)
-		return film
+		input_file.rewind()
+		local has_succeeded, format_context, error_number = f.avformat_open_input("fd:")
+		if not has_succeeded or not format_context then error(describe_error("this file can't be read", error_number), 0) end
+		return format_context
 	end
 
-	-- Some bytes of the file itself, or fewer if it ends.
-	local function read(at, count)
-		--: is(at, Number)
-		--: is(count, Number)
+	local function open_container()
+		--: returns(ffmpeg.AVFormatContext)
+		local format_context = open_container_without_stream_info()
+		local has_stream_info, error_number = f.avformat_find_stream_info(format_context)
+		check(has_stream_info, "its content can't be recognized", error_number)
+		return format_context
+	end
+
+	-- Returns fewer bytes if the file ends before that.
+	local function read_file_bytes(position, byte_count)
+		--: is(position, Number)
+		--: is(byte_count, Number)
 		--: returns(String)
-		local parts, bytes = {}, sys.memory.Bytes(math.min(count, 2 ^ 16))
+		local parts, part_bytes = {}, sys.memory.Bytes(math.min(byte_count, 2 ^ 16))
 		--: is(parts, List(String))
-		while count > 0 and at >= 0 and at < 2 ^ 53 do
-			local got = film_file.read(at, bytes:subarray(0, math.min(count, bytes:size())))
-			if not got then error("the file can't be read", 0) end
-			if got == 0 then break end
-			parts[#parts + 1] = bytes:text(0, got)
-			at, count = at + got, count - got
+		while byte_count > 0 and position >= 0 and position < 2 ^ 53 do
+			local read_count = input_file.read(position, part_bytes:subarray(0, math.min(byte_count, part_bytes:size())))
+			if not read_count then error("the file can't be read", 0) end
+			if read_count == 0 then break end
+			parts[#parts + 1] = part_bytes:text(0, read_count)
+			position, byte_count = position + read_count, byte_count - read_count
 		end
 		return table.concat(parts)
 	end
 
-	-- What read() reads of an object of FFmpeg, or `otherwise` if it's larger than any number of a message: a broken file can say so, and
-	-- reading more than 2^53 is an error.
-	local function sane(read, otherwise)
-		--: is(read, Function({}, { Number }))
-		--: is(otherwise, Number)
+	local function read_message_number(read_value, fallback)
+		--: is(read_value, Function({}, { Number }))
+		--: is(fallback, Number)
 		--: returns(Number)
-		local worked, value = pcall(read)
-		if not worked then value = nil end
-		return value and math.abs(value) <= message.MAX_INTEGER and value or otherwise
+		local has_succeeded, value = pcall(read_value)
+		if not has_succeeded then value = nil end
+		return value and math.abs(value) <= sandbox_message.MAX_INTEGER and value or fallback
 	end
 
-	local Track = {}
-	Track.__index = Track
-
-	function Track:trouble(what, reason, at)
-		--: is(what, String)
-		--: is(reason, Optional(Number))
-		--: is(at, Optional(Number))
-		--: returns()
-		self.problems = self.problems + 1
-		self.problem, self.problem_at = words(what, reason), at
-	end
-
-	-- AVFrame or AVPacket: pts, or dts if there's none.
-	local function time_of(pts, dts)
+	local function get_known_timestamp(pts, dts)
 		--: is(pts, Number)
 		--: is(dts, Number)
 		--: returns(Optional(Number))
@@ -122,199 +123,217 @@ function M.new(sys)
 		return dts ~= f.AV_NOPTS_VALUE and dts or nil
 	end
 
-	-- AVI only says when a packet is read (dts), and FFmpeg takes that for the time of some frames. It gives a frame that of the packet
-	-- after which it came out, which is later by as many as the decoder keeps back. FFmpeg also has best_effort_timestamp, but that depends on what was decoded before, and so on
-	-- where one came from.
-	function Track:tick_of(frame)
-		--: is(frame, ffmpeg.AVFrame)
-		--: returns(Optional(Number))
-		local none = f.AV_NOPTS_VALUE
-		local pts, dts = sane(function() return f.AVFrame_pts(frame) end, none), sane(function() return f.AVFrame_pkt_dts(frame) end, none)
-		local early = self.early
-		if #early == 0 or dts == f.AV_NOPTS_VALUE then return time_of(pts, dts) end
-		if not self.delay then
-			-- Those that were read before it came out. Counted, since the times of the first ones can have gaps.
-			local count = 0
-			for _, one in ipairs(early) do
-				if one <= dts then count = count + 1 end
-			end
-			self.delay = math.max(0, count - 1) * self.early_step
-		end
-		return dts - self.delay
-	end
-
-	-- pts, dts and how long a packet is seen, at least 1.
-	local function packet_times(packet)
+	local function read_packet_timestamps(packet)
 		--: is(packet, ffmpeg.AVPacket)
 		--: returns(Number, Number, Number)
-		local none = f.AV_NOPTS_VALUE
-		return sane(function() return f.AVPacket_pts(packet) end, none), sane(function() return f.AVPacket_dts(packet) end, none),
-			math.max(1, sane(function() return f.AVPacket_duration(packet) end, 1))
+		local UNKNOWN = f.AV_NOPTS_VALUE
+		return read_message_number(function() return f.AVPacket_pts(packet) end, UNKNOWN), read_message_number(function() return f.AVPacket_dts(packet) end, UNKNOWN),
+			math.max(1, read_message_number(function() return f.AVPacket_duration(packet) end, 1))
 	end
 
-	-- How long a frame is seen by what the file says of it, or 0.
-	function Track:length_of(frame)
-		--: is(frame, ffmpeg.AVFrame)
-		--: returns(Number)
-		return math.max(0, sane(function() return f.AVFrame_duration(frame) end, 0))
-	end
+	return { open_container = open_container, open_container_without_stream_info = open_container_without_stream_info, read_file_bytes = read_file_bytes, check = check, 
+		get_known_timestamp = get_known_timestamp, read_packet_timestamps = read_packet_timestamps, read_message_number = read_message_number, describe_error = describe_error }
+end
 
-	-- Reads a packet, and gives it to the decoder if it's of this track.
-	local function feed(self)
-		--: is(self, Track)
-		--: returns()
-		local packet = self.packet
-		local is_there, reason = f.av_read_frame(self.film, packet)
-		if not is_there then
-			if reason ~= f.AVERROR_EOF then self:trouble("the rest of the file can't be read", reason, self.fed_at) end
-			self.is_draining = true
-			f.avcodec_send_packet(self.context, nil)
-			return
-		end
-		if f.AVPacket_stream_index(packet) == self.number then
-			local pts, dts, duration = packet_times(packet)
-			local at = time_of(pts, dts)
-			if not self.has_begun then
-				self.has_begun = true
-				self.is_early = pts == f.AV_NOPTS_VALUE
-				self.early_step = duration
-			end
-			if self.is_early and not self.delay then self.early[#self.early + 1] = at end
-			-- MPEG's program streams only say the time of some packets, the ones with a place in the file, and Ogg only that of the last
-			-- one of a page. The others are counted from there, and after a jump wrongly at first: from the rest of a packet that began
-			-- before, and from the place that was looked for.
-			if self.wants_time then
-				local place = f.AVPacket_pos(packet)
-				self.rest_at = self.rest_at or place
-				if place >= 0 and place ~= self.rest_at then self.wants_time = false end
-			end
-			if self.wants_key and not self.wants_time and f.AVPacket_flags(packet) % (2 * f.AV_PKT_FLAG_KEY) >= f.AV_PKT_FLAG_KEY then
-				self.wants_key, self.key_at = false, at
-				self.has_no_time = at == nil
-			end
-			if not self.wants_key then
-				local ok
-				ok, reason = f.avcodec_send_packet(self.context, packet)
-				-- After a jump into the middle of something, that's nothing wrong with the film.
-				if not ok and not self.is_first then self:trouble("something can't be decoded", reason, at) end
-				self.fed_at, self.is_first = at, false
-			end
-		end
-		f.av_packet_unref(packet)
-	end
+local TrackDecoder = {}
+TrackDecoder.__index = TrackDecoder
 
-	function Track:step()
-		--: returns(Optional(ffmpeg.AVFrame))
-		if self.is_over then return nil end
-		local frame = self.spare
-		if not frame then
-			frame = f.av_frame_alloc()
-			if not frame then error("there isn't enough memory", 0) end
-			self.spare = frame
+-- Records a problem that doesn't stop the decoding. `error_number` is the one of FFmpeg, or nil.
+function TrackDecoder:record_problem(error_label, error_number, timestamp)
+	--: is(error_label, String)
+	--: is(error_number, Optional(Number))
+	--: is(timestamp, Optional(Number))
+	--: returns()
+	self.problem_count = self.problem_count + 1
+	self.last_error_message, self.last_problem_timestamp = self.opener.describe_error(error_label, error_number), timestamp
+end
+
+-- Returns the time at which the frame is shown, or nil. AVI only states when packets are decoded (dts), and FFmpeg uses that time for some
+-- frames. It assigns the dts of the packet after which the frame came out, which is too late by the number of frames that the decoder holds
+-- back. FFmpeg's best_effort_timestamp depends on what was decoded before, and so on the position of the last seek.
+function TrackDecoder:get_frame_timestamp(frame)
+	--: is(frame, ffmpeg.AVFrame)
+	--: returns(Optional(Number))
+	local f = self.ffmpeg
+	local UNKNOWN = f.AV_NOPTS_VALUE
+	local pts, dts = self.opener.read_message_number(function() return f.AVFrame_pts(frame) end, UNKNOWN), self.opener.read_message_number(function() return f.AVFrame_pkt_dts(frame) end, UNKNOWN)
+	local first_dts_values = self.first_dts_values
+	if #first_dts_values == 0 or dts == f.AV_NOPTS_VALUE then return self.opener.get_known_timestamp(pts, dts) end
+	if not self.decoder_delay_ticks then
+		-- These are the packets that were read before the frame came out. They are counted because the timestamps of the first ones can
+		-- have gaps.
+		local earlier_packet_count = 0
+		for _, earlier_dts in ipairs(first_dts_values) do
+			if earlier_dts <= dts then earlier_packet_count = earlier_packet_count + 1 end
 		end
-		local ok, reason = f.avcodec_receive_frame(self.context, frame)
-		if ok then
-			self.spare = nil
-			return frame
-		elseif reason == f.AVERROR_EOF then
-			self.is_over = true
-			return nil
-		elseif reason ~= -f.EAGAIN then
-			self:trouble("something can't be decoded", reason, self.fed_at)
+		self.decoder_delay_ticks = math.max(0, earlier_packet_count - 1) * self.first_packet_duration
+	end
+	return dts - self.decoder_delay_ticks
+end
+
+-- Returns the duration that the file states for the frame, or 0.
+function TrackDecoder:get_frame_duration(frame)
+	--: is(frame, ffmpeg.AVFrame)
+	--: returns(Number)
+	local f = self.ffmpeg
+	return math.max(0, self.opener.read_message_number(function() return f.AVFrame_duration(frame) end, 0))
+end
+
+-- Reads a packet and sends it to the decoder if it belongs to this track.
+local function send_next_packet(self)
+	--: is(self, TrackDecoder)
+	--: returns()
+	local f = self.ffmpeg
+	local packet = self.packet
+	local has_packet, error_number = f.av_read_frame(self.format_context, packet)
+	if not has_packet then
+		if error_number ~= f.AVERROR_EOF then self:record_problem("the rest of the file can't be read", error_number, self.last_packet_timestamp) end
+		self.is_draining = true
+		f.avcodec_send_packet(self.codec_context, nil)
+		return
+	end
+	if f.AVPacket_stream_index(packet) == self.stream_index then
+		local pts, dts, duration = self.opener.read_packet_timestamps(packet)
+		local timestamp = self.opener.get_known_timestamp(pts, dts)
+		if not self.has_read_packet then
+			self.has_read_packet = true
+			self.has_only_dts = pts == f.AV_NOPTS_VALUE
+			self.first_packet_duration = duration
 		end
-		if self.is_draining then
-			self.last_tries = self.last_tries + 1
-			if self.last_tries > LAST_TRIES or reason == -f.EAGAIN then self.is_over = true end
-			return nil
+		if self.has_only_dts and not self.decoder_delay_ticks then self.first_dts_values[#self.first_dts_values + 1] = timestamp end
+		-- MPEG program streams only state the timestamps of packets that have a position in the file, and Ogg only the one of the last
+		-- packet in a page. FFmpeg counts the others from there. After a seek, the count is wrong at first, because it starts at the target
+		-- of the seek and at the rest of a packet that began before it.
+		if self.are_timestamps_unreliable then
+			local position = f.AVPacket_pos(packet)
+			self.first_packet_position = self.first_packet_position or position
+			if position >= 0 and position ~= self.first_packet_position then self.are_timestamps_unreliable = false end
 		end
-		feed(self)
+		if self.is_waiting_for_key_frame and not self.are_timestamps_unreliable and f.AVPacket_flags(packet) % (2 * f.AV_PKT_FLAG_KEY) >= f.AV_PKT_FLAG_KEY then
+			self.is_waiting_for_key_frame, self.key_frame_timestamp = false, timestamp
+			self.is_key_frame_timestamp_unknown = timestamp == nil
+		end
+		if not self.is_waiting_for_key_frame then
+			local has_succeeded
+			has_succeeded, error_number = f.avcodec_send_packet(self.codec_context, packet)
+			-- After a seek into the middle of a packet, an error is expected.
+			if not has_succeeded and not self.is_first_packet_after_seek then self:record_problem("something can't be decoded", error_number, timestamp) end
+			self.last_packet_timestamp, self.is_first_packet_after_seek = timestamp, false
+		end
+	end
+	f.av_packet_unref(packet)
+end
+
+-- Returns the next frame, or nil if there is none yet. This reads at most one packet, so that the caller can check the time in between.
+-- After the last frame, `has_reached_end` is true.
+function TrackDecoder:read_next_frame()
+	--: returns(Optional(ffmpeg.AVFrame))
+	local f = self.ffmpeg
+	if self.has_reached_end then return nil end
+	local frame = self.spare_frame
+	if not frame then
+		frame = f.av_frame_alloc()
+		if not frame then error("there isn't enough memory", 0) end
+		self.spare_frame = frame
+	end
+	local has_succeeded, error_number = f.avcodec_receive_frame(self.codec_context, frame)
+	if has_succeeded then
+		self.spare_frame = nil
+		return frame
+	elseif error_number == f.AVERROR_EOF then
+		self.has_reached_end = true
+		return nil
+	elseif error_number ~= -f.EAGAIN then
+		self:record_problem("something can't be decoded", error_number, self.last_packet_timestamp)
+	end
+	if self.is_draining then
+		self.drain_attempt_count = self.drain_attempt_count + 1
+		if self.drain_attempt_count > MAX_DRAIN_ATTEMPTS or error_number == -f.EAGAIN then self.has_reached_end = true end
 		return nil
 	end
+	send_next_packet(self)
+	return nil
+end
 
-	local function begin(self)
-		--: is(self, Track)
-		--: returns()
-		f.avcodec_flush_buffers(self.context)
-		self.is_over, self.is_draining, self.last_tries = false, false, 0
-		self.key_at, self.has_no_time, self.fed_at = nil, false, nil
-	end
+local function reset_decoder(self)
+	--: is(self, TrackDecoder)
+	--: returns()
+	local f = self.ffmpeg
+	f.avcodec_flush_buffers(self.codec_context)
+	self.has_reached_end, self.is_draining, self.drain_attempt_count = false, false, 0
+	self.key_frame_timestamp, self.is_key_frame_timestamp_unknown, self.last_packet_timestamp = nil, false, nil
+end
 
-	function Track:enter(tick)
-		--: is(tick, Number)
-		--: returns(Boolean)
-		if not (f.avformat_seek_file(self.film, self.clock or self.number, ALWAYS, tick, tick, 0)) then return false end
-		begin(self)
-		self.is_first = true
-		self.wants_key, self.wants_time, self.rest_at = true, self.counts_times, nil
-		return true
-	end
+-- Continues at a key frame at or before this time, if the file is correct. Returns whether the seek succeeded. `key_frame_timestamp` is the
+-- time of that frame, as soon as it's known.
+function TrackDecoder:seek_to_key_frame(timestamp)
+	--: is(timestamp, Number)
+	--: returns(Boolean)
+	local f = self.ffmpeg
+	if not (f.avformat_seek_file(self.format_context, self.clock_stream_index or self.stream_index, EARLIEST_TIMESTAMP, timestamp, timestamp, 0)) then return false end
+	reset_decoder(self)
+	self.is_first_packet_after_seek = true
+	self.is_waiting_for_key_frame, self.are_timestamps_unreliable, self.first_packet_position = true, self.has_sparse_timestamps, nil
+	return true
+end
 
-	-- The other tracks are left out while reading, as far as the format can.
-	local function choose(film, number, clock)
-		--: is(film, ffmpeg.AVFormatContext)
-		--: is(number, Number)
-		--: is(clock, Optional(Number))
-		--: returns()
-		for i = 0, f.AVFormatContext_nb_streams(film) - 1 do
-			local stream = f.AVFormatContext_streams(film, i)
-			if stream then f.AVStream_set_discard(stream, (i == number or i == clock) and f.AVDISCARD_DEFAULT or f.AVDISCARD_ALL) end
-		end
-	end
+-- Continues at the first frame. This opens the file again, because not every format finds its start again by seeking.
+function TrackDecoder:restart()
+	--: returns()
+	local f = self.ffmpeg
+	f.avformat_close_input(self.format_context)
+	local format_context = self.opener.open_container()
+	if self.stream_index >= f.AVFormatContext_nb_streams(format_context) then error("the film has changed", 0) end
+	self.format_context = format_context
+	select_streams(f, format_context, self.stream_index, self.clock_stream_index)
+	reset_decoder(self)
+	self.is_waiting_for_key_frame, self.are_timestamps_unreliable = false, false
+end
 
-	-- Opened anew, as not every format finds its start again by looking for a time.
-	function Track:restart()
-		f.avformat_close_input(self.film)
-		local film = open()
-		if self.number >= f.AVFormatContext_nb_streams(film) then error("the film has changed", 0) end
-		self.film = film
-		choose(film, self.number, self.clock)
-		begin(self)
-		self.wants_key, self.wants_time = false, false
-	end
-
-	local function track(film, number, clock)
-		--: is(film, ffmpeg.AVFormatContext)
-		--: is(number, Number)
-		--: is(clock, Optional(Number))
-		--: returns(Track)
-		local stream = f.AVFormatContext_streams(film, number)
-		local about = stream and f.AVStream_codecpar(stream)
-		if not stream or not about then error("there is no such track", 0) end
-		local id = f.AVCodecParameters_codec_id(about)
-		local codec = f.avcodec_find_decoder(id)
-		if not codec then error("the format " .. f.avcodec_get_name(id) .. " isn't supported", 0) end
-		local context = f.avcodec_alloc_context3(codec)
-		if not context then error("there isn't enough memory", 0) end
-		local ok, reason = f.avcodec_parameters_to_context(context, about)
-		check(ok, "it can't be decoded", reason)
-		local num, den = f.AVStream_time_base_num(stream), f.AVStream_time_base_den(stream)
-		if num <= 0 or den <= 0 then error("its time unit is invalid", 0) end
-		f.AVCodecContext_set_thread_count(context, THREADS)
-		f.AVCodecContext_set_max_pixels(context, MOST_PIXELS)
-		f.AVCodecContext_pkt_timebase_set_num(context, num)
-		f.AVCodecContext_pkt_timebase_set_den(context, den)
-		local is_open
-		is_open, reason = f.avcodec_open2(context, codec)
-		check(is_open, "it can't be decoded", reason)
-		choose(film, number, clock)
-		local packet = f.av_packet_alloc()
-		if not packet then error("there isn't enough memory", 0) end
-		local early, format = {}, f.AVFormatContext_iformat_name(film)
-		--: is(early, List(Number))
-		-- wants_key: what comes before the next key frame can't be decoded. is_draining: the decoder has got all.
-		-- fed_at: the time of the last packet. has_no_time: the file doesn't say when the key frame is seen. is_early: the file
-		-- only says when a packet is read, not when it's seen: early has the first of these times, usually early_step apart, and delay
-		-- is how much later a frame comes out. wants_time: the times aren't right yet, which only
-		-- happens in formats with counts_times. rest_at: the place of the first packet after a jump. is_first: nothing was given
-		-- to the decoder since.
-		return setmetatable({ film = film, number = number, clock = clock, context = context, packet = packet, spare = nil, num = num, den = den,
-			is_over = false, is_draining = false, last_tries = 0, wants_key = false, key_at = nil, has_no_time = false, fed_at = nil,
-			has_begun = false, is_early = false, early = early, early_step = 1, delay = nil, wants_time = false, rest_at = nil, is_first = false,
-			counts_times = format == "mpeg" or format == "ogg",
-			problems = 0, problem = "", problem_at = nil }, Track)
-	end
-
-	return { open = open, read = read, check = check, track = track, time_of = time_of, packet_times = packet_times, sane = sane, words = words }
+-- From now on, the format context belongs to the track decoder. `clock_stream_index` is another track whose packets are read too and whose
+-- timestamps are used for seeking, or nil.
+function M.create_track_decoder(sys, opener, format_context, stream_index, clock_stream_index)
+	--: is(sys, DecoderPlatform)
+	--: is(opener, TrackOpener)
+	--: is(format_context, ffmpeg.AVFormatContext)
+	--: is(stream_index, Number)
+	--: is(clock_stream_index, Optional(Number))
+	--: returns(TrackDecoder)
+	local f, check = sys.libraries.ffmpeg, opener.check
+	local stream = f.AVFormatContext_streams(format_context, stream_index)
+	local codec_parameters = stream and f.AVStream_codecpar(stream)
+	if not stream or not codec_parameters then error("there is no such track", 0) end
+	local codec_id = f.AVCodecParameters_codec_id(codec_parameters)
+	local codec = f.avcodec_find_decoder(codec_id)
+	if not codec then error("the format " .. f.avcodec_get_name(codec_id) .. " isn't supported", 0) end
+	local codec_context = f.avcodec_alloc_context3(codec)
+	if not codec_context then error("there isn't enough memory", 0) end
+	local has_succeeded, error_number = f.avcodec_parameters_to_context(codec_context, codec_parameters)
+	check(has_succeeded, "it can't be decoded", error_number)
+	local time_base_numerator, time_base_denominator = f.AVStream_time_base_num(stream), f.AVStream_time_base_den(stream)
+	if time_base_numerator <= 0 or time_base_denominator <= 0 then error("its time unit is invalid", 0) end
+	f.AVCodecContext_set_thread_count(codec_context, DECODER_THREADS)
+	f.AVCodecContext_set_max_pixels(codec_context, MAX_PIXELS)
+	f.AVCodecContext_pkt_timebase_set_num(codec_context, time_base_numerator)
+	f.AVCodecContext_pkt_timebase_set_den(codec_context, time_base_denominator)
+	local is_open
+	is_open, error_number = f.avcodec_open2(codec_context, codec)
+	check(is_open, "it can't be decoded", error_number)
+	select_streams(f, format_context, stream_index, clock_stream_index)
+	local packet = f.av_packet_alloc()
+	if not packet then error("there isn't enough memory", 0) end
+	local first_dts_values, format_name = {}, f.AVFormatContext_iformat_name(format_context)
+	--: is(first_dts_values, List(Number))
+	-- `is_waiting_for_key_frame`: frames before the next key frame can't be decoded. `is_draining`: the decoder has received all packets.
+	-- `has_only_dts`: the file only states when packets are decoded, not when frames are shown. In that case, `first_dts_values` are the
+	-- first of these times and `decoder_delay_ticks` is how much later the frames come out. `are_timestamps_unreliable`: the timestamps
+	-- after a seek aren't correct yet, which only happens in formats with `has_sparse_timestamps`. `first_packet_position` is the position
+	-- of the first packet after a seek.
+	return setmetatable({ ffmpeg = f, opener = opener, format_context = format_context, stream_index = stream_index, clock_stream_index = clock_stream_index, codec_context = codec_context, packet = packet, spare_frame = nil, time_base_numerator = time_base_numerator, time_base_denominator = time_base_denominator,
+		has_reached_end = false, is_draining = false, drain_attempt_count = 0, is_waiting_for_key_frame = false, key_frame_timestamp = nil, is_key_frame_timestamp_unknown = false, last_packet_timestamp = nil,
+		has_read_packet = false, has_only_dts = false, first_dts_values = first_dts_values, first_packet_duration = 1, decoder_delay_ticks = nil, are_timestamps_unreliable = false, first_packet_position = nil, is_first_packet_after_seek = false,
+		has_sparse_timestamps = format_name == "mpeg" or format_name == "ogg",
+		problem_count = 0, last_error_message = "", last_problem_timestamp = nil }, TrackDecoder)
 end
 
 return M
