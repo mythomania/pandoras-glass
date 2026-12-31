@@ -200,16 +200,23 @@ function M.create_remote_folders(options)
 		-- Doesn't check the folder. Its operations fail with the reason, and work after reconnect.
 		if server.is_login_blocked then return results.deliver_later(event_loop, callback, results.success(get_folder(address, connection, address.path == "" and "." or address.path))) end
 		local is_finished, call = false, nil --: is(call, Optional(services.Call))
+		local function finish(result)
+			--: is(result, results.Result(folders.Folder))
+			--: returns()
+			if is_finished then return end
+			is_finished = true
+			callback(result)
+		end
 		local function report_failure(outcome, folder_label)
 			--: is(outcome, services.CallOutcome); is(folder_label, String)
 			--: returns()
-			if outcome.discriminator == "stopped" then return callback({ discriminator = "stopped" }) end
-			if outcome.discriminator == "refused" then return callback(results.failed(outcome.code == "NO_SUCH_FILE" and "“" .. folder_label .. "” doesn't exist on “" .. address.host .. "”." or outcome.code == "PERMISSION_DENIED" and "You don't have permission to open “" .. folder_label .. "” on “" .. address.host .. "”." or "Can't open “" .. folder_label .. "”: " .. (outcome.error_message ~= "" and outcome.error_message or outcome.code))) end
-			if outcome.discriminator == "not now" then return callback(results.failed(outcome.error_message)) end
-			if server.current_state.discriminator == "away" then return callback(results.failed(server.current_state.error_message)) end
-			if outcome.discriminator == "unclear" then return callback(results.failed("Can't open “" .. folder_label .. "”: " .. outcome.error_message)) end
-			if outcome.discriminator == "broken" then return callback(results.failed("Can't open “" .. folder_label .. "”: " .. outcome.error_message)) end
-			callback(results.failed("Can't open “" .. folder_label .. "”: the answer can't be understood"))
+			if outcome.discriminator == "stopped" then return finish({ discriminator = "stopped" }) end
+			if outcome.discriminator == "refused" then return finish(results.failed(outcome.code == "NO_SUCH_FILE" and "“" .. folder_label .. "” doesn't exist on “" .. address.host .. "”." or outcome.code == "PERMISSION_DENIED" and "You don't have permission to open “" .. folder_label .. "” on “" .. address.host .. "”." or "Can't open “" .. folder_label .. "”: " .. (outcome.error_message ~= "" and outcome.error_message or outcome.code))) end
+			if outcome.discriminator == "not now" then return finish(results.failed(outcome.error_message)) end
+			if server.current_state.discriminator == "away" then return finish(results.failed(server.current_state.error_message)) end
+			if outcome.discriminator == "unclear" then return finish(results.failed("Can't open “" .. folder_label .. "”: " .. outcome.error_message)) end
+			if outcome.discriminator == "broken" then return finish(results.failed("Can't open “" .. folder_label .. "”: " .. outcome.error_message)) end
+			finish(results.failed("Can't open “" .. folder_label .. "”: the answer can't be understood"))
 		end
 		-- Resolves the path on the server, so that parent folders are known by their real names.
 		call = connection.call("realpath", { path = address.path == "" and "." or address.path }, { on_ended = function(outcome)
@@ -221,17 +228,17 @@ function M.create_remote_folders(options)
 				if is_finished then return end
 				local permissions = stat_outcome.discriminator == "answer" and (schema.fields(stat_outcome.value) or NO_FIELDS).permissions or nil
 				if stat_outcome.discriminator ~= "answer" then return report_failure(stat_outcome, path) end
-				if type(permissions) == "number" and permissions % FILE_TYPE_LIMIT - permissions % PERMISSION_LIMIT ~= DIRECTORY_TYPE then return callback(results.failed("“" .. path .. "” on “" .. address.host .. "” isn't a folder.")) end
+				if type(permissions) == "number" and permissions % FILE_TYPE_LIMIT - permissions % PERMISSION_LIMIT ~= DIRECTORY_TYPE then return finish(results.failed("“" .. path .. "” on “" .. address.host .. "” isn't a folder.")) end
 				local address_text = remote_address.text_from_address(address)
 				local folder = opened_folders_by_address[address_text] or get_folder(address, connection, path)
 				opened_folders_by_address[address_text] = folder
-				callback(results.success(folder))
+				finish(results.success(folder))
 			end })
 		end })
 		return { cancel = function()
 			if is_finished then return end
-			is_finished = true
 			if call then call.cancel() end
+			finish({ discriminator = "stopped" })
 		end }
 	end, folder_from_address = function(text)
 		local address = remote_address.parse_address(text, true)
