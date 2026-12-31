@@ -1,12 +1,12 @@
--- How high a control in a bar is: one height for all, so that those side by side line up whatever is in them, a sign, text or a slider.
---
---   control_height.HEIGHT: logical pixels
---   control_height.around(content_height) -> how high the control is, and how far below its top its content begins, which is in the middle. Only what is higher than a line of text makes it higher
+-- The height of the controls in a toolbar. It's the same for all, so that they are aligned whether they contain icons, text or sliders. In
+-- logical pixels.
 local M = { HEIGHT = 30 }
 
--- Above and below the content: at least LEAST in a control of the usual height, and SPACE in a higher one.
+-- The space above and below the content. MIN_PADDING_PX: in a control with the usual height. TALL_CONTROL_PADDING_PX: in a higher one.
 local MIN_PADDING_PX, TALL_CONTROL_PADDING_PX = 2, 5
 
+-- Returns the height of a control, and how far below its top the content starts so that it's centered. Only content that is higher than a
+-- line of text makes the control higher.
 function M.get_height_and_content_top(content_height)
 	--: is(content_height, Number)
 	--: returns(Number, Number)

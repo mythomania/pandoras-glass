@@ -74,7 +74,8 @@ local function is_there(edit)
 	return true
 end
 -- An edit: [kind, at, [pos, removed, inserted, of the next change, …], [anchor, caret, …] before, the same after]
--- held: gets the long texts that only undo needs, and there is the number of bytes in place of each. Without it, they are written like the others.
+-- held: gets the long texts that only undo needs, and there is the number of bytes in place of each. Without it, they are written like the
+-- others.
 local function write_edits(all, text_sources)
 	--: is(all, List(edits.Edit)); is(text_sources, Optional(List(edits.TextSource)))
 	--: returns(Json)

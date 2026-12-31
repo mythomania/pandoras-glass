@@ -358,8 +358,8 @@ local function move_active_slot(self, by)
 	end
 end
 
--- Returns commands for ui.input_bindings: "menu 1" to "menu 8" select a slot, "menu next" and "menu before" change the active item, "menu run"
--- runs it, and "menu close" closes the menu.
+-- Returns commands for ui.input_bindings: "menu 1" to "menu 8" select a slot, "menu next" and "menu before" change the active item, "menu
+-- run" runs it, and "menu close" closes the menu.
 function MarkingMenu:create_commands()
 	--: returns(input_bindings.Commands)
 	local out = { ["menu next"] = input_bindings.command_from_function(function() move_active_slot(self, 1) end), ["menu before"] = input_bindings.command_from_function(function() move_active_slot(self, -1) end),

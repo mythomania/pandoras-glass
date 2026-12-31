@@ -1,20 +1,18 @@
--- Shows a window's content fainter in some places, down to nothing: where another window lies over it that has to be read (pdog.window_states).
---
---   faded.new() -> Faded, for one window
---   faded:put(holes) -> whether anything is other than before. holes: the places in logical pixels, and how much is taken away in each, 0 to 1
---   faded:wrap(list, changed, w, h, scale) -> the list with that, and what has to be drawn again; changed: of the list alone, in device pixels
+-- Fades areas of the content of a window, up to fully transparent, where it covers another window that has to stay readable
+-- (pdog.window_states). There is one object for each window.
 local display_lists = require("draw.display_list")
 local region = require("draw.region")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 --: local Rect = region.PixelBounds
+-- In logical pixels. fade_amount: from 0 to 1, how much to remove.
 --: FadedArea = { x = Number, y = Number, width = Number, height = Number, fade_amount = Number }
 
 local M = {}
 
--- The whole window as parts that don't lie over each other, in device pixels, with how much the holes take away in each: where two holes meet, both count. Their edges are on whole pixels, as
--- neighbors would show a line between them otherwise.
+-- Returns parts that cover the whole window without overlapping, in device pixels, with how much the areas remove in each. Where two areas
+-- overlap, both count. The edges are on whole pixels, because there would be visible lines between adjacent parts otherwise.
 local function compute_faded_parts(holes, w, h, scale)
 	--: is(holes, List(FadedArea)); is(w, Number); is(h, Number); is(scale, Number)
 	--: returns(List(FadedArea))
@@ -58,6 +56,7 @@ function M.new()
 	return setmetatable({ faded_areas = known, previous_faded_areas = gone, areas_signature = "", has_changed = false }, WindowFade)
 end
 
+-- Returns whether anything has changed.
 function WindowFade:set_faded_areas(faded_areas)
 	--: is(faded_areas, List(FadedArea))
 	--: returns(Boolean)
@@ -75,6 +74,7 @@ function WindowFade:set_faded_areas(faded_areas)
 	return true
 end
 
+-- Returns the faded display list and what has to be drawn again. changed_rects: what has changed in the original list, in device pixels.
 function WindowFade:apply_to_display_list(display_list, changed_rects, width, height, pixels_per_unit)
 	--: is(display_list, display_lists.DisplayList); is(changed_rects, List(Rect)); is(width, Number); is(height, Number); is(pixels_per_unit, Number)
 	--: returns(display_lists.DisplayList, List(Rect))

@@ -1,5 +1,6 @@
--- The state of a window that its style can depend on: the pointer, the focus and the width. Elements are identified by their path in ui.element_tree: the
--- keys from the outermost element on, each after a "/". A part that reads the state is created again when what it read changes. The state isn't saved.
+-- The state of a window that its style can depend on: the pointer, the focus and the width. Elements are identified by their path in
+-- ui.element_tree: the keys from the outermost element on, each after a "/". A part that reads the state is created again when what it read
+-- changes. The state isn't saved.
 local change_tracking = require("object_store.change_tracking")
 local text_operations = require("unicode.text_operations")
 
@@ -17,9 +18,12 @@ local function is_at_or_inside(path, outer_path)
 	return path == outer_path or text_operations.starts(path, outer_path .. "/")
 end
 
--- hovered_paths, pressed_paths: include all elements around the one under the pointer. queried_widths: the arguments of is_narrower_than so far.
--- requested_focus_path: the element that gets the focus as soon as it exists. In a nested UI (ui.elements' NestedUiContext), "" is its first focusable element.
--- changes: records "over ", "down ", "at " and "in " with a path, for the pointer over it, a press, the focus, and the focus within it; "w " with a width.
+-- hovered_paths, pressed_paths: include all elements around the one under the pointer. queried_widths: the arguments of is_narrower_than so
+-- far.
+-- requested_focus_path: the element that gets the focus as soon as it exists. In a nested UI (ui.elements' NestedUiContext), "" is its
+-- first focusable element.
+-- changes: records "over ", "down ", "at " and "in " with a path, for the pointer over it, a press, the focus, and the focus within it; "w
+-- " with a width.
 function M.new()
 	--: returns(InteractionState)
 	local hovered_paths, pressed_paths, queried_widths = {}, {}, {}

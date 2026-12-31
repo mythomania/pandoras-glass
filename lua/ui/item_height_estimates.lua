@@ -1,7 +1,9 @@
--- Estimates the height of a long list from the items that have been visible, to compute which part of the list is visible without measuring all of it.
+-- Estimates the height of a long list from the items that have been visible, to compute which part of the list is visible without measuring
+-- all of it.
 --
--- An item with an unknown height counts with the geometric mean of the known heights. Compared to the arithmetic mean, one item that is a hundred times as
--- high as the others, such as a long text among short ones, changes the estimate little. The estimates change slightly as more items become visible.
+-- An item with an unknown height counts with the geometric mean of the known heights. Compared to the arithmetic mean, one item that is a
+-- hundred times as high as the others, such as a long text among short ones, changes the estimate little. The estimates change slightly as
+-- more items become visible.
 local M = {}
 
 local floor, max, min = math.floor, math.max, math.min
@@ -9,8 +11,8 @@ local floor, max, min = math.floor, math.max, math.min
 local ItemHeightEstimates = {}
 ItemHeightEstimates.__index = ItemHeightEstimates
 
--- height_sums, known_counts: binary indexed trees of the known heights and of their number, so that a sum up to any index takes few steps. A missing entry
--- is 0. log_height_sum: the sum of the logarithms of the known heights.
+-- height_sums, known_counts: binary indexed trees of the known heights and of their number, so that a sum up to any index takes few steps.
+-- A missing entry is 0. log_height_sum: the sum of the logarithms of the known heights.
 function M.new()
 	--: returns(ItemHeightEstimates)
 	return setmetatable({ item_count = 0, heights_by_index = {}, height_sums = {}, known_counts = {}, log_height_sum = 0, known_count = 0 }, ItemHeightEstimates)
@@ -23,7 +25,8 @@ local function log_height(height)
 	return math.log(max(1, height))
 end
 
--- Returns the length of the range that the entry of a binary indexed tree covers, which ends at the index: the largest power of two that divides it.
+-- Returns the length of the range that the entry of a binary indexed tree covers, which ends at the index: the largest power of two that
+-- divides it.
 local function tree_range_length(index)
 	--: is(index, Number)
 	--: returns(Number)
@@ -32,7 +35,8 @@ local function tree_range_length(index)
 	return length
 end
 
--- Stores the measured height of an item. If the number of items has changed, forgets all other heights, because the indexes now refer to other items.
+-- Stores the measured height of an item. If the number of items has changed, forgets all other heights, because the indexes now refer to
+-- other items.
 function ItemHeightEstimates:set_item_height(item_count, index, height)
 	--: is(item_count, Number)
 	--: is(index, Number)
@@ -71,7 +75,8 @@ function ItemHeightEstimates:estimate_total_height()
 	return self:estimate_height_before(self.item_count + 1)
 end
 
--- Returns the index of the item at this distance from the start of the list, and the distance from the start of that item; nil if no height is known.
+-- Returns the index of the item at this distance from the start of the list, and the distance from the start of that item; nil if no height
+-- is known.
 function ItemHeightEstimates:find_item_at_height(distance)
 	--: is(distance, Number)
 	--: returns(Optional(Number), Optional(Number))

@@ -1,4 +1,5 @@
--- The state of a scroll bar. Create it outside of the parts of a UI, and pass it to the view that it scrolls and to the control from ui.behaviors.
+-- The state of a scroll bar. Create it outside of the parts of a UI, and pass it to the view that it scrolls and to the control from
+-- ui.behaviors.
 local change_tracking = require("object_store.change_tracking")
 
 local M = {}
@@ -19,8 +20,8 @@ function M.new()
 	return scroll_bar_state
 end
 
--- Returns the start and the end of the visible range. Items that haven't been visible yet count with an estimated height, so the range can change
--- slightly while the user scrolls.
+-- Returns the start and the end of the visible range. Items that haven't been visible yet count with an estimated height, so the range can
+-- change slightly while the user scrolls.
 function ScrollBarState:get_visible_range()
 	--: returns(Number, Number)
 	self.changes:read("")

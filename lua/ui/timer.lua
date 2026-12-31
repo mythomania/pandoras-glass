@@ -12,11 +12,11 @@ local floor, max = math.floor, math.max
 local TimerQueue = {}
 TimerQueue.__index = TimerQueue
 
--- heap: a binary heap ordered by due time, with indexes from 1 to heap_size. It's a Map because the compiler to JavaScript can't prove that an index is
--- within a list. unscheduled_timers: timers that get their due time at the next call of run_due_timers.
+-- heap: a binary heap ordered by due time, with indexes from 1 to heap_size. It's a Map because the compiler to JavaScript can't prove that
+-- an index is within a list. unscheduled_timers: timers that get their due time at the next call of run_due_timers.
 -- last_run_at_ms: the time of the last call of run_due_timers, 0 before the first. In a callback, it's the current time.
--- on_timer_added: called for each new timer, also during run_due_timers. A caller sets it if it can't call run_due_timers after everything that could add
--- a timer.
+-- on_timer_added: called for each new timer, also during run_due_timers. A caller sets it if it can't call run_due_timers after everything
+-- that could add a timer.
 function M.new()
 	--: returns(TimerQueue)
 	local heap, unscheduled_timers = {}, {}
@@ -110,8 +110,8 @@ local function schedule_new_timers(self, now_ms)
 	end
 end
 
--- Runs the timers that are due, in the order of their due times. Returns the time in ms after which it has to be called again, or nil if there is no
--- timer. The caller also has to call it after each event. now_ms can be of any clock, as only differences matter.
+-- Runs the timers that are due, in the order of their due times. Returns the time in ms after which it has to be called again, or nil if
+-- there is no timer. The caller also has to call it after each event. now_ms can be of any clock, as only differences matter.
 function TimerQueue:run_due_timers(now_ms)
 	--: is(now_ms, Number)
 	--: returns(Optional(Number))

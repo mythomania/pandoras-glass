@@ -1,5 +1,5 @@
--- ARIA's radio group, with the keyboard behavior of the ARIA Authoring Practices: Tab moves to the selected radio button, and the arrow keys move to the next
--- one and select it. Doesn't define the appearance. Create a RadioGroup outside of the parts of a UI.
+-- ARIA's radio group, with the keyboard behavior of the ARIA Authoring Practices: Tab moves to the selected radio button, and the arrow
+-- keys move to the next one and select it. Doesn't define the appearance. Create a RadioGroup outside of the parts of a UI.
 local change_tracking = require("object_store.change_tracking")
 local controls = require("ui.control")
 

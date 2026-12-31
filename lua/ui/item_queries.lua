@@ -1,9 +1,9 @@
--- Queries that lists, selects and menus make about their items, some of which may not be loaded, such as the item at the end or the next one whose name starts
--- with the typed text.
+-- Queries that lists, selects and menus make about their items, some of which may not be loaded, such as the item at the end or the next
+-- one whose name starts with the typed text.
 --
--- Results are never delivered immediately, even if they are known, but after the current event has been processed. So the callers work the same if a result takes
--- time. Results are delivered in the order of the queries; queries that are made in a callback are processed before all others that are pending. If a key no
--- longer exists, the item that took its place is used.
+-- Results are never delivered immediately, even if they are known, but after the current event has been processed. So the callers work the
+-- same if a result takes time. Results are delivered in the order of the queries; queries that are made in a callback are processed before
+-- all others that are pending. If a key no longer exists, the item that took its place is used.
 local change_tracking = require("object_store.change_tracking")
 local controls = require("ui.control")
 local text_operations = require("unicode.text_operations")
@@ -12,22 +12,24 @@ local M = {}
 
 local huge, max, min = math.huge, math.max, math.min
 
--- Finds the key that is this many items after the given key, limited to the first and the last item. nil as the key: counts from before the first item. The result is nil if there are no items.
+-- Finds the key that is this many items after the given key, limited to the first and the last item. nil as the key: counts from before the
+-- first item. The result is nil if there are no items.
 --: FindKeyAtDelta = Function({ Optional(String), Number, Function({ Optional(String) }, {}) }, {})
 -- Lists the keys from one key to the other, which can be given in either order.
 --: ListKeysBetween = Function({ String, String, Function({ List(String) }, {}) }, {})
 --: ListAllKeys = Function({ Function({ List(String) }, {}) }, {})
--- Finds the next item whose name starts with a text, wrapping around at the end. Parameters: the case-folded text (text_operations.fold), the key at which the
--- search starts, and whether the item with that key is tried last.
+-- Finds the next item whose name starts with a text, wrapping around at the end. Parameters: the case-folded text (text_operations.fold),
+-- the key at which the search starts, and whether the item with that key is tried last.
 --: FindNextByNamePrefix = Function({ String, Optional(String), Boolean, Function({ Optional(String) }, {}) }, {})
 -- Lists those of the given keys that exist, in the order of the items.
 --: ListExistingKeys = Function({ List(String), Function({ List(String) }, {}) }, {})
 -- The implementation of the queries by the owner of the items. The functions call the callback immediately or later.
 --: ItemQueryFunctions = { find_key_at_delta = FindKeyAtDelta, list_keys_between = ListKeysBetween, list_all_keys = ListAllKeys, find_next_by_name_prefix = FindNextByNamePrefix, list_existing_keys = ListExistingKeys }
 -- The queries for the items of one list.
--- run_after_pending_queries: runs a function after all previous queries have been answered, or immediately if there are none. Everything that uses the active
--- item or the selection has to be run this way.
--- run_blocking_change: does the same, but following queries also wait until the function passed to the callback is called. This is for changes whose result takes time.
+-- run_after_pending_queries: runs a function after all previous queries have been answered, or immediately if there are none. Everything
+-- that uses the active item or the selection has to be run this way.
+-- run_blocking_change: does the same, but following queries also wait until the function passed to the callback is called. This is for
+-- changes whose result takes time.
 --: ItemQueries = {
 --:   find_key_at_delta = FindKeyAtDelta, list_keys_between = ListKeysBetween, list_all_keys = ListAllKeys, find_next_by_name_prefix = FindNextByNamePrefix, list_existing_keys = ListExistingKeys, run_after_pending_queries = Function({ Function({}, {}) }, {}),
 --:   run_blocking_change = Function({ Function({ Function({}, {}) }, {}) }, {}),
@@ -112,7 +114,8 @@ function M.new()
 	--: returns(ItemQueryQueue)
 	local pending_queries = {}
 	--: is(pending_queries, List(PendingQuery))
-	-- is_waiting_for_result: a query has been started, but has no result yet. cancellation_count: recognizes results that arrive after cancel_all_queries.
+	-- is_waiting_for_result: a query has been started, but has no result yet. cancellation_count: recognizes results that arrive after
+	-- cancel_all_queries.
 	-- nested_queries: the queries that the current callback has made. changes: records "busy" when is_busy() changes.
 	local query_queue = setmetatable({ pending_queries = pending_queries, is_waiting_for_result = false, is_processing = false, cancellation_count = 0, nested_queries = nil, has_unfinished_work = false, changes = change_tracking.new() }, ItemQueryQueue)
 	--: is(query_queue.nested_queries, Optional(List(PendingQuery)))
@@ -165,7 +168,8 @@ local function process_result(self, process)
 	if not is_successful then error(error_message, 0) end
 end
 
--- Processes the pending queries. ui.input calls this after each event, before it processes the next one. A result that arrives later calls it by itself.
+-- Processes the pending queries. ui.input calls this after each event, before it processes the next one. A result that arrives later calls
+-- it by itself.
 function ItemQueryQueue:process_queries()
 	--: returns()
 	if self.is_processing then return end

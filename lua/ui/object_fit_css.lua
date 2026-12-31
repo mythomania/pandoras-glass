@@ -1,8 +1,4 @@
--- Pictures that fill a box (ui.object_fit) in CSS.
---
---   filling_css.filled_with(pictures, layer) -> what background-image, -position, -size and -repeat say of it. layer: a Picture of ui.style_sheets. pictures(name) -> { address, w, h }, or nil
---   filling_css.frame_of(pictures, layer) -> a declaration of border-image, for one in nine parts
---   filling_css.fills(layers, pictures) -> declarations for an element's own style
+-- Creates CSS for pictures that fill a box (ui.object_fit).
 local object_fit = require("ui.object_fit")
 local style_sheets = require("ui.style_sheets")
 local layout_interface = require("ui.layouts.layout_interface")
@@ -29,7 +25,7 @@ local function format_css_url(pictures, name)
 	return 'url("' .. address .. '")'
 end
 
--- A picture that isn't cut into nine parts, as image, position, size and repeat.
+-- Returns image, position, size and repeat for a picture that isn't a nine-patch.
 function M.get_background_values(pictures, layer)
 	--: is(pictures, GetPictureResource); is(layer, style_sheets.PictureLayer)
 	--: returns(String, String, String, String)
@@ -49,20 +45,21 @@ local function format_side_values(numbers, unit)
 	return table.concat(parts, " ")
 end
 
--- One in nine parts.
+-- Returns the border-image declaration for a nine-patch picture.
 function M.create_border_image_declaration(pictures, layer)
 	--: is(pictures, GetPictureResource); is(layer, style_sheets.PictureLayer)
 	--: returns(String)
 	local insets, scale, size = layer.slice_insets_px or {}, layer.scale or 1, layer.natural_size
 	local image, cut = get_picture(pictures, layer.picture_name), {} --: is(cut, List(Number))
-	-- The image can have fewer pixels than the picture.
+	-- The image can have a lower resolution than the picture.
 	local across, down = image.width / (size and size[1] or image.width), image.height / (size and size[2] or image.height)
 	for i, inset in ipairs(insets) do cut[i] = math.floor(inset * (i % 2 == 0 and across or down) + 0.5) end
 	return ("border-image: %s %s fill / %s%s"):format(format_css_url(pictures, layer.picture_name), format_side_values(cut, format_number),
 		layer.border_widths_rem and format_side_values(layer.border_widths_rem, format_rem) or format_side_values(insets, function(inset) return format_number(inset * scale) .. "px" end), layer.fit_mode == "tiled_nine_patch" and " round" or "")
 end
 
--- What a plane is filled with, as declarations for its own style, since it can change with every zoom. One in nine parts is the last, as in looks.
+-- Returns the declarations for the `style` attribute of a plane, because the background can change with every zoom. A nine-patch picture is
+-- the last layer, as in style sheets.
 function M.format_background_declarations(layers, pictures)
 	--: is(layers, List(style_sheets.PictureLayer)); is(pictures, GetPictureResource)
 	--: returns(String)

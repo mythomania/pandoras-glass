@@ -1,12 +1,5 @@
--- Editing a field in a window: the layout of its text (ui.text_field) and the keyboard behavior. Only needed for drawing text, since it
--- requires fonts; a page uses the browser's fields.
---
---   typing.wear(field, style) -> its text.editor, laid out in this style. A field can only be shown in one window at a time.
---   typing.of(field) -> its text.editor; wear must have been called
---   typing.bind(own): the user's key bindings for ui.text_commands, by id, which replace the defaults. typing.key_of(id) -> a readable name, or nil
---   typing.actions(field) -> the commands with a label that are available in this field: id, label, run()
---   typing.claims(field, e) -> whether this key is for the field's help, before anything else in the window gets it
---   typing.edit(options): the `is` of the field's element; wear must have been called
+-- Displays text fields (ui.text_field) in windows: the layout of their text and the keyboard behavior. It requires fonts, so pages use the
+-- fields of the browser instead.
 local input_bindings = require("ui.input_bindings")
 local field_accessibility = require("ui.field_accessibility")
 local code_colors = require("ui.code_colors")
@@ -24,6 +17,7 @@ local M = {}
 --: extends(controls.Key, field_help.Key)
 --: extends(field_help.Help, editor.ProblemProvider)
 
+-- Requires that prepare_editor() was called for this field.
 function M.get_editor(text_field)
 	--: is(text_field, text_fields.Field)
 	--: returns(editor.Editor)
@@ -32,6 +26,7 @@ function M.get_editor(text_field)
 	return known.editor
 end
 
+-- Returns the editor of a field with its text laid out in this style. A field can only be displayed in one window at a time.
 function M.prepare_editor(text_field, text_style)
 	--: is(text_field, text_fields.Field)
 	--: is(text_style, text_layout.TextStyle)
@@ -66,12 +61,14 @@ local commands_by_id = {}
 for _, command in ipairs(text_commands.commands) do commands_by_id[command.id] = command end
 local binding_index = input_bindings.create_binding_index(text_commands.key_bindings, {})
 
+-- user_key_bindings: the keys of the user for ui.text_commands by command id, which replace the defaults.
 function M.set_key_bindings(user_key_bindings)
 	--: is(user_key_bindings, Map(String, List(String)))
 	--: returns()
 	binding_index = input_bindings.create_binding_index(text_commands.key_bindings, user_key_bindings)
 end
 
+-- Returns the key of a command as shown to users, or nil.
 function M.find_command_key_label(command_id)
 	--: is(command_id, String)
 	--: returns(Optional(String))
@@ -98,6 +95,7 @@ local function run_command_for_key(text_editor, text_field, event)
 	return false
 end
 
+-- Returns whether a key is for the help of the field, before anything else in the window receives it.
 function M.is_field_help_key(text_field, event)
 	--: is(text_field, text_fields.Field); is(event, controls.Key)
 	--: returns(Boolean)
@@ -129,8 +127,8 @@ function M.list_available_commands(text_field)
 	return actions
 end
 
--- The behavior of a text field with one or several lines. done(how): called once, with "enter" (only with one line), "escape", or "left" when it loses the focus.
--- Without it, the elements around the field handle those keys.
+-- on_editing_ended(how): called once, with "enter" (only for a single-line field), "escape", or "left" when the field loses the focus. nil:
+-- the elements around the field receive these keys.
 --: TextFieldControlOptions = { accessible_name = String, text_field = text_fields.Field, on_editing_ended = Optional(Function({ String }, {})) }
 
 local function type_text_from_key(edited_text, event)
@@ -142,7 +140,7 @@ local function type_text_from_key(edited_text, event)
 	return true
 end
 
--- The first of the lines that are folded, as Markdown, without the indentation that all of them have.
+-- Returns the first folded lines as Markdown, without their common indentation.
 local MAX_FOLD_PREVIEW_LINES, MAX_FOLD_PREVIEW_BYTES = 12, 1000
 local function format_fold_preview(edited_text, fold)
 	--: is(edited_text, text_edit.Text); is(fold, folding.Fold)
@@ -159,6 +157,7 @@ local function format_fold_preview(edited_text, fold)
 	return "~~~~~~\n" .. table.concat(lines, "\n") .. "\n~~~~~~"
 end
 
+-- Returns the control for the element of a field. Requires that prepare_editor() was called for this field.
 function M.create_text_field_control(options)
 	--: is(options, TextFieldControlOptions)
 	--: returns(controls.ControlProperties)
@@ -208,7 +207,7 @@ function M.create_text_field_control(options)
 		on_pointer_enter = (of.help or of.folding) and function(at)
 			local help, is_new, fold = of.help, ed:set_pointer_position(at.element_x, at.element_y)
 			if is_new then of:record_change() end
-			-- What is hidden has no place, so it is told of the end of the line above.
+			-- Folded text has no position, so use the end of the line above.
 			if help and fold then help:handle_pointer_hover(fold.start_byte - (on:get_text_range(fold.start_byte - 2, fold.start_byte) == "\r\n" and 2 or 1), format_fold_preview(on, fold))
 			elseif help then help:handle_pointer_hover(ed:byte_under(at.element_x, at.element_y), nil) end
 		end or nil,

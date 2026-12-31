@@ -1,7 +1,5 @@
--- Whether the desktop uses a dark theme, from the portal that GNOME, KDE, Hyprland and others provide (org.freedesktop.portal.Settings, namespace org.freedesktop.appearance, key color-scheme:
--- 1 is dark, 2 is light, 0 is no preference).
---
---   desktop_shade(service, told) -> stop. service: "org.freedesktop.portal.Desktop" on the session bus. told(is_dark): called once it's known, and after each change. Never called if the portal is missing; no preference counts as light
+-- Watches whether the desktop uses a dark theme, with the settings portal that GNOME, KDE, Hyprland and others provide
+-- (org.freedesktop.portal.Settings). The key color-scheme is 1 for dark, 2 for light, and 0 for no preference.
 local bus_outcomes = require("services.bus_outcomes")
 local made = require("dbus.made.org_freedesktop_portal_Settings")
 local services = require("dbus.service")
@@ -20,6 +18,10 @@ local function number_in(value)
 	return values.as_number(value)
 end
 
+-- callback(is_dark): called when the value is known, and after each change. No preference counts as light. If there is no portal, it's
+-- never called.
+-- portal_service: "org.freedesktop.portal.Desktop" on the session bus.
+-- Returns a function that stops watching.
 function M.watch_dark_color_preference(portal_service, callback)
 	--: is(portal_service, services.Service)
 	--: is(callback, Function({ Boolean }, {}))

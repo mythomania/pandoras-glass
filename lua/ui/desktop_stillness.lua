@@ -1,6 +1,5 @@
--- Whether the user has set the desktop to show fewer animations, from the settings portal that GNOME, KDE and others provide (org.freedesktop.portal.Settings).
---
---   desktop_stillness(service, told) -> stop. service: "org.freedesktop.portal.Desktop" on the session bus. told(is_still): called when the value changes; initially, assume false
+-- Watches whether the user has reduced the animations of the desktop, with the settings portal that GNOME, KDE and others provide
+-- (org.freedesktop.portal.Settings).
 local bus_outcomes = require("services.bus_outcomes")
 local made = require("dbus.made.org_freedesktop_portal_Settings")
 local services = require("dbus.service")
@@ -12,11 +11,12 @@ local PATH = "/org/freedesktop/portal/desktop"
 local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)
 
 --: Source = { namespace = String, key = String, is_still = Function({ values.Value }, { Boolean }) }
--- The cross-desktop setting is newer than the other ones, which are specific to a desktop and passed on unchanged. One of them is enough.
+-- The setting for all desktops is newer than the others, which are specific to a desktop and passed on unchanged by the portal. One of them
+-- is enough.
 local SOURCES = {
 	{ namespace = "org.freedesktop.appearance", key = "reduced-motion", is_still = function(value) return values.as_number(value) == 1 end },
 	{ namespace = "org.gnome.desktop.interface", key = "enable-animations", is_still = function(value) return values.as_flag(value) == false end },
-	-- The duration of animations, as text.
+	-- The duration of animations as text.
 	{ namespace = "org.kde.kdeglobals.KDE", key = "AnimationDurationFactor", is_still = function(value) return tonumber(values.as_text(value) or "") == 0 end },
 }
 --: is(SOURCES, List(Source))
@@ -29,6 +29,9 @@ local function inside(value)
 	return value
 end
 
+-- callback(is_reduced): called when the value changes. Until the first call, assume false.
+-- portal_service: "org.freedesktop.portal.Desktop" on the session bus.
+-- Returns a function that stops watching.
 function M.watch_reduced_motion_preference(portal_service, callback)
 	--: is(portal_service, services.Service)
 	--: is(callback, Function({ Boolean }, {}))

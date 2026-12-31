@@ -1,17 +1,12 @@
--- How a picture fills a box that isn't of its own size. The same for a window, a background, a frame around something, and small pictures in lists.
+-- How a picture fills a box with a different size, for windows, backgrounds, borders and small pictures in lists. The modes:
+-- "fit": as large as possible with all of it visible. "cover": as small as possible without empty space, and cut off at the edges.
+-- "stretch": the size of the box, regardless of the aspect ratio. "center": its original size.
+-- "tile": its original size, repeated from the top left corner. "mirrored_tile": the same, with every second tile mirrored so that the
+-- edges match.
+-- "nine_patch": divided into nine parts. The corners keep their size, the edges are stretched along the box, and the middle is stretched in
+-- both directions. "tiled_nine_patch": the edges and the middle are repeated instead.
 --
---   filling.MODES: the ids, in the order in which people see them
---     fit: as large as it can be with all of it visible. cover: as small as it can be without empty space; what sticks out isn't seen. stretch: as large as the box, whatever its shape was
---     center: at its own size. tile: at its own size, again and again from the top left. mirrored_tile: the same, and every second one is mirrored, so that their edges fit each other
---     nine_patch: cut into nine parts. The corners stay as they are, the edges are stretched along the box, and the middle in both directions. tiled_nine_patch: edges and middle are repeated instead
---   filling.is_mode(id), filling.is_nine(mode), filling.is_tiled(mode)
---   filling.place(mode, w, h, box_w, box_h, scale) -> x, y, wide, high: where a picture of w by h is in the box, or the first one of its tiles. scale: of its own size, for the modes that have that
---   filling.css(mode, wide) -> position, size, repeat: the same in CSS, where wide is how wide the picture is at that scale, as CSS has it. Not for nine parts, which are a border-image
---   filling.insets(given, w, h) -> how wide the edges of nine parts are (top, right, bottom, left), in whole pixels of the picture, with a middle between them. given: nil: a third of its shorter side
---   filling.along(mode, size, room, scale, first, last, repeats) -> f(at) -> which place of the picture is seen there: in one direction, for stretch, tiles and nine parts. size: of the picture, not mirrored. room: of the box
---     first, last: the insets in this direction. repeats: how much larger than in the picture a repeated middle is, before it's made to fit a whole number of times
---
--- Whoever hands over a picture for mirrored_tile makes it of two by two (image.background_pixels), as CSS can't mirror one.
+-- CSS can't mirror pictures, so the picture for "mirrored_tile" must already contain two by two tiles (image.background_pixels).
 local M = {}
 
 local floor, max, min = math.floor, math.max, math.min
@@ -39,6 +34,8 @@ function M.is_tiled(mode)
 	return mode == "tile" or mode == "mirrored_tile"
 end
 
+-- Returns the position and the size of the picture in the box, or those of the first tile. scale: that of the picture, for modes that keep
+-- the original size.
 function M.compute_image_rect(fit_mode, image_width, image_height, box_width, box_height, scale)
 	--: is(fit_mode, String); is(image_width, Number); is(image_height, Number); is(box_width, Number); is(box_height, Number); is(scale, Number)
 	--: returns(Number, Number, Number, Number)
@@ -49,6 +46,8 @@ function M.compute_image_rect(fit_mode, image_width, image_height, box_width, bo
 	return (box_width - width) / 2, (box_height - height) / 2, width, height
 end
 
+-- Returns background-position, background-size and background-repeat. wide: the width of the picture at its scale, as a CSS length.
+-- Nine-patch pictures need a border-image instead.
 function M.get_css_background_values(mode, wide)
 	--: is(mode, String); is(wide, Optional(String))
 	--: returns(String, String, String)
@@ -56,6 +55,8 @@ function M.get_css_background_values(mode, wide)
 	return M.is_tiled(mode) and "0 0" or "center", wide or "auto", M.is_tiled(mode) and "repeat" or "no-repeat"
 end
 
+-- Returns the widths of the edges of a nine-patch picture (top, right, bottom, left) in whole pixels of the picture, with at least some
+-- space between them. requested_insets: nil for a third of the shorter side.
 function M.normalize_slice_insets(requested_insets, image_width, image_height)
 	--: is(requested_insets, Optional(List(Number))); is(image_width, Number); is(image_height, Number)
 	--: returns(List(Number))
@@ -73,6 +74,9 @@ function M.normalize_slice_insets(requested_insets, image_width, image_height)
 	return { top, right, bottom, left }
 end
 
+-- Returns a function that converts a position in the box to one in the picture, for one axis, for the modes that stretch, repeat or divide
+-- the picture. image_length: without the mirrored tile. start_inset, end_inset: the widths of the edges on this axis. tile_scale: the scale
+-- of a repeated middle before it's adjusted to fit a whole number of times.
 function M.create_axis_mapping(fit_mode, image_length, box_length, scale, start_inset, end_inset, tile_scale)
 	--: is(fit_mode, String); is(image_length, Number); is(box_length, Number); is(scale, Number); is(start_inset, Number); is(end_inset, Number); is(tile_scale, Number)
 	--: returns(Function({ Number }, { Number }))
@@ -84,7 +88,7 @@ function M.create_axis_mapping(fit_mode, image_length, box_length, scale, start_
 			return fit_mode == "mirrored_tile" and number % 2 == 1 and image_length - place or place
 		end
 	elseif not M.is_nine_patch(fit_mode) then return function(at) return at * image_length / box_length end end
-	-- As draw.paint has it: edges that don't fit are made smaller together.
+	-- As in draw.paint, edges that don't fit are scaled down together.
 	local inset_scale = (start_inset + end_inset) * scale > box_length and box_length / ((start_inset + end_inset) * scale) or 1
 	local middle_start, middle_end, middle = start_inset * scale * inset_scale, box_length - end_inset * scale * inset_scale, image_length - start_inset - end_inset
 	local tile_count = fit_mode == "tiled_nine_patch" and max(1, floor((middle_end - middle_start) / (middle * tile_scale) + 0.5)) or 1

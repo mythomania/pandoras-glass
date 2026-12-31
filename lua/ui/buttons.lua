@@ -1,10 +1,4 @@
--- A row of buttons with text or signs, such as the most used actions of a window, or the tools for editing it. It doesn't know what they do.
---
---   buttons.row(options) -> an element. Options: label, buttons, person, colors (ui.marking_menu's), run(id): one was pressed. over(hint): the pointer is over one with this hint (also its label, if only a sign is seen), or no longer over one (nil)
---     room: how wide the row can be (logical pixels), and fits(count): called while it's laid out if only the first `count` buttons have room, so that the caller can leave the others out; nil: any width
---     shows: what a button with a sign shows: "icon" (the sign alone, which is the same width whatever the label says), "label" or "icon_and_label"; nil: "icon". One without a sign shows its label
---   Button: id, label. hint: its keys, nil: none. about: what it does, if the label doesn't say it. is_on: whether it's the current one of several; nil: it isn't one of several. is_destructive: in the colors' `danger`
---     sign: one of ui.icons', for an action that everybody knows by it
+-- A row of buttons with text or icons, such as the most common actions of a window or the tools for editing. It doesn't know what they do.
 local layout_functions = require("ui.layout_functions")
 local behaviors = require("ui.behaviors")
 local control_height = require("ui.control_height")
@@ -17,10 +11,18 @@ local M = {}
 
 local max = math.max
 
+-- description: what the button does, if the label isn't sufficient. shortcut_text: the keys of the action. is_checked: whether it's the
+-- current one of several, nil if it isn't one of several. icon_name: from ui.icons.
 --: ButtonDescription = {
 --:   description = Optional(String), is_destructive = Optional(Boolean), id = String, label = String, shortcut_text = Optional(String),
 --:   is_checked = Optional(Boolean), icon_name = Optional(String),
 --: }
+-- on_hint_changed(hint): the pointer is over a button with this hint, which includes the label if only the icon is visible. nil: it has
+-- left the button.
+-- max_width_px: nil for any width. on_visible_count_changed(count): called during layout if only this many buttons fit, so that the caller
+-- can leave out the others.
+-- button_content: what a button with an icon shows: "icon", which has the same width for any label, "label" or "icon_and_label". nil:
+-- "icon". A button without an icon always shows its label.
 --: ButtonRowOptions = {
 --:   label = String, buttons = List(ButtonDescription), user_preferences = elements.UserPreferences, colors = marking_menu.ControlColors, on_button_pressed = Function({ String }, {}),
 --:   on_hint_changed = Function({ Optional(String) }, {}), max_width_px = Optional(Number), on_visible_count_changed = Optional(Function({ Number }, {})),
@@ -28,10 +30,10 @@ local max = math.max
 --: }
 --: extends(ButtonRowOptions, marking_menu.ButtonAppearance)
 
--- Logical pixels: the size of the letters, and the space beside them; the space beside a sign that stands alone.
+-- In logical pixels. ICON_PADDING_PX: the space beside an icon without text.
 local FONT_SIZE_PX, HORIZONTAL_PADDING_PX, ICON_PADDING_PX = 14, 10, 5
 
--- args: the fill, the line, the roundness, the fill under the pointer, the color of the focus.
+-- args: the fill color, the line color, the corner radius, the fill color under the pointer, and the color of the focus.
 local function draw_button_background(list, w, h, args, status)
 	list:round_rect(0, 0, w, h, args[3] or 0, status.is_hovered and args[4] or args[1], 1, args[2])
 	if status.is_focused and status.is_focused_by_keyboard then list:round_rect(2, 2, w - 4, h - 4, max(0, (args[3] or 0) - 2), nil, 1.5, args[5]) end
@@ -62,7 +64,7 @@ local ICON_BUTTON_LAYOUT = { measure_intrinsic_widths = function() return ICON_S
 end } --: is(ICON_BUTTON_LAYOUT, elements.LayoutManager)
 local GAP_PX = 3
 local ROW_LAYOUT, ICON_AND_TEXT_LAYOUT = layout_functions.create_row_layout(GAP_PX), layout_functions.create_row_layout(6)
--- As ROW, but no wider than this. What doesn't fit is only cut off until the caller has left it out.
+-- Like ROW, but with a maximum width. Buttons that don't fit are cut off until the caller leaves them out.
 local function create_limited_row_layout(room, fits)
 	--: is(room, Number); is(fits, Function({ Number }, {}))
 	--: returns(elements.LayoutManager)

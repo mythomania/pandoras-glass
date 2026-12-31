@@ -1,5 +1,5 @@
--- The selected keys of a list and its active item, which key presses act on. The state is independent of elements, so several views can share it. Get one from
--- ui.persistent_state.
+-- The selected keys of a list and its active item, which key presses act on. The state is independent of elements, so several views can
+-- share it. Get one from ui.persistent_state.
 local change_tracking = require("object_store.change_tracking")
 
 local M = {}
@@ -10,9 +10,10 @@ local ListSelection = {}
 ListSelection.__index = ListSelection
 
 -- A key stays selected while its item doesn't exist, so an item that reappears is still selected.
--- range_start_key: where a range starts that the user selects with Shift. scroll_request_id: changes each time the active item has to be scrolled into view.
--- changes: records a key when it's selected or deselected, or becomes active or inactive, and "active" when the active item or scroll_request_id changes.
--- Readers of all selected keys read "*".
+-- range_start_key: where a range starts that the user selects with Shift. scroll_request_id: changes each time the active item has to be
+-- scrolled into view.
+-- changes: records a key when it's selected or deselected, or becomes active or inactive, and "active" when the active item or
+-- scroll_request_id changes. Readers of all selected keys read "*".
 function M.new(saved_state)
 	--: is(saved_state, Optional(SavedListSelection))
 	--: returns(ListSelection)

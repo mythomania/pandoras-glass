@@ -1,17 +1,18 @@
--- The user's preferences for the UI (ui.elements' Person).
+-- Creates UserPreferences (ui.elements).
 local elements = require("ui.elements")
 local fonts = require("text.fonts")
 local text_layout = require("text.layout")
 
 local M = {}
 
--- What the user has chosen for a text: fonts, or nil for those that there would be, and a factor for the size.
+-- The user's choice for a kind of text. fonts: nil for the default. size_factor: scales the text.
 --: FontChoice = { fonts = Optional(text_layout.Fonts), size_factor = Number }
 
--- list: from text.fonts; scale: the user's text scale. weighted(weight): the same fonts in a
--- weight other than 400 (100 to 900). Without it, looks can't use weights, because they would only be visible in a page.
--- lettered(letters): the fonts for "fixed" (monospace) or for the name of a family; nil if there are none.
--- chosen(letters): asked each time, since it can change while the person is used. letters: "fixed", or nil for other text
+-- text_scale: the text scale of the user.
+-- get_fonts_with_weight(weight): returns the default fonts in a weight from 100 to 900 other than 400. Without this function, style sheets
+-- can't use weights, because these would only be visible in pages.
+-- find_fonts_of_family(family): returns the fonts for "fixed" (monospace) or for a family name, or nil.
+-- get_font_choice(family): called each time, because the choice can change. family: "fixed", or nil for other text.
 function M.new(default_fonts, text_scale, is_right_to_left, get_fonts_with_weight, find_fonts_of_family, get_font_choice)
 	--: is(get_font_choice, Optional(Function({ Optional(String) }, { Optional(FontChoice) })))
 	--: is(default_fonts, text_layout.Fonts)
@@ -20,7 +21,7 @@ function M.new(default_fonts, text_scale, is_right_to_left, get_fonts_with_weigh
 	--: is(get_fonts_with_weight, Optional(Function({ Number }, { text_layout.Fonts })))
 	--: is(find_fonts_of_family, Optional(Function({ String }, { Optional(text_layout.Fonts) })))
 	--: returns(elements.UserPreferences)
-	-- Text is laid out again if it gets another style object.
+	-- A text is laid out again if it gets a different style object, so return the same one for the same style.
 	local styles = {} --: is(styles, Map(text_layout.Fonts, Map(Number, text_layout.TextStyle)))
 	local function style_of(fonts, size)
 		--: is(fonts, text_layout.Fonts); is(size, Number)

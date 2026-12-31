@@ -1,11 +1,9 @@
--- How many items a key moves by in a list or in tiles.
---
---   steps(key, n, rtl, seen, index, count) -> number, or nil if the key doesn't move there. key: as in ui.elements' Key.
---     n: the number of columns. seen: the number of visible items. index: of the active item, 0 for none. count: of all items
 local M = {}
 local max, min, floor = math.max, math.min, math.floor
 
--- Up and down stay in their column, as in GTK's grids.
+-- Returns by how many items a key moves in a list or grid, or nil if it doesn't move. key: as in control.Key. active_index: 0 if no item is
+-- active.
+-- Up and Down stay in their column, as in the grids of GTK.
 function M.find_item_delta(key, column_count, is_right_to_left, visible_item_count, active_index, item_count)
 	--: is(key, String)
 	--: is(column_count, Number)

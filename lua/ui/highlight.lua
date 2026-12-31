@@ -1,19 +1,17 @@
--- The color behind what is selected, so that it is recognized over anything: a window can be seen through, and nobody knows what is behind it.
---
---   highlight.of(ink, paper, accent) -> Highlight: fill: opaque, the accent as far as the letters stay readable on it; edge: for a line around it, of the letters' color
---     Fill and edge have a contrast of at least CONTRAST. Whatever is behind can't be close to both, so one of them has a contrast of at least the root of that with it.
---   highlight.contrast(one, other) -> as WCAG 2.2 has it, from 1 to 21; transparency is ignored
+-- Colors for a selection that is recognizable on any background, because a window can be translucent and what is behind it isn't known.
 local code_colors = require("ui.code_colors")
 
 local M = {}
 
 local floor, max, min = math.floor, math.max, math.min
 
--- 3 with anything behind, which is what WCAG 2.2 asks for controls and states (1.4.11), and 9 for the letters, where it asks for 4.5.
+-- This gives a contrast of 3 to any background, which WCAG 2.2 requires for controls and states (1.4.11), and 9 for the text, for which it
+-- requires 4.5.
 M.MIN_TEXT_CONTRAST = 9
--- And the least for each of the syntax colors. The faintest have 5 on the paper itself; where what is behind can be seen, all letters have some of the paper's color around them, too.
+-- The minimum contrast of each syntax color. The faintest ones have 5 on the normal background. Where the window is translucent, all
+-- letters also have a halo in the background color.
 M.MIN_SYNTAX_COLOR_CONTRAST = 4
--- The fill has no more of the accent than this, and no less than the other, so that it always has some color.
+-- The minimum and maximum share of the accent color in the background, so that it always has some color.
 local MAX_ACCENT_SHARE, MIN_ACCENT_SHARE = 0.7, 0.15
 
 local function linear_from_srgb(c)
@@ -29,6 +27,7 @@ local function compute_luminance(color)
 	return 0.2126 * linear_from_srgb(floor(color / 65536) % 256) + 0.7152 * linear_from_srgb(floor(color / 256) % 256) + 0.0722 * linear_from_srgb(color % 256)
 end
 
+-- Returns the contrast as defined in WCAG 2.2, from 1 to 21. Ignores transparency.
 function M.compute_contrast(one, other)
 	--: is(one, Number); is(other, Number)
 	--: returns(Number)
@@ -44,6 +43,10 @@ local function mix_colors(first_color, second_color, first_share)
 	return out
 end
 
+-- background_color: opaque, with as much of the accent color as possible while the text stays readable. outline_color: for a line around
+-- it, in the color of the text.
+-- The two have a contrast of at least MIN_TEXT_CONTRAST. No background can be similar to both, so one of them has a contrast to it of at
+-- least the square root of that.
 --: Highlight = { background_color = Number, outline_color = Number }
 function M.create_highlight(text_color, background_color, accent_color)
 	--: is(text_color, Number); is(background_color, Number); is(accent_color, Number)

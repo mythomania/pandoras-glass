@@ -1,7 +1,6 @@
--- Finding and replacing in an editable text (ui.text_field): what the search bar (ui.search) searches there.
---
---   field_search.new(field, timers) -> a ui.search Searched with `editing`
--- The matches are those of the current text: after an edit it's searched again when somebody asks. A long text or a slow expression is searched in parts, and has no matches until that's done.
+-- Search and replace in the text of a field (ui.text_field), for the search bar (SearchableContent in ui.search).
+-- The matches are always those of the current text. After a change, the text is searched again when the state is requested. A long text or
+-- a slow regular expression is searched in parts, and there are no matches until that is finished.
 local text_edit = require("text.edit")
 local editor = require("text.editor")
 local text_fields = require("ui.text_field")
@@ -15,9 +14,10 @@ local M = {}
 
 local max, min = math.max, math.min
 
--- MOST: matches; no one goes through more. LONG: from this many bytes on, it waits until typing has paused for PAUSE ms before it searches again.
+-- MAX_MATCH_COUNT: no user goes through more matches. LONG_TEXT_BYTES: longer texts are only searched when the user has paused typing for
+-- TYPING_PAUSE_MS.
 local MAX_MATCH_COUNT, LONG_TEXT_BYTES, TYPING_PAUSE_MS = 100000, 500000, 150
--- More edits than this become one that replaces everything between the first and the last (as in text.line_edits).
+-- More replacements than this are combined into one that replaces everything from the first to the last (as in text.line_edits).
 local MAX_REPLACEMENT_COUNT = 200
 
 
@@ -29,10 +29,10 @@ function M.new(text_field, timer_queue)
 	local content, all, has_more, is_done = nil, {}, false, true --: is(content, Optional(piece_tree.PieceTree)); is(all, List(regular_expression.Match))
 	local with, wrong, timer, goes = nil, nil, nil, false --: is(with, Optional(find_and_replace.Matching)); is(wrong, Optional(String)); is(timer, Optional(timer_queues.Timer))
 
-	-- The marks and the bar are drawn again, without scrolling to the caret.
+	-- Updates the marks and the search bar without scrolling to the caret.
 	local function told() text_field:record_highlight_change() end
 
-	-- The index of the first match that begins at or after `at`.
+	-- Returns the index of the first match that starts at or after a position.
 	local function index_from(at)
 		--: is(at, Number)
 		--: returns(Number)
@@ -68,7 +68,7 @@ function M.new(text_field, timer_queue)
 		if before then timer_queue:cancel_timer(before) end
 	end
 
-	-- The first match from where the search began, once it's known.
+	-- Goes to the first match after the position where the search started, when it's known.
 	local function arrive()
 		if not goes or not is_done then return end
 		goes = false
@@ -239,7 +239,7 @@ function M.new(text_field, timer_queue)
 		return (piece_tree.measured(on.content, piece_tree.lines)[1] or 0) + 1
 	end
 
-	-- Line and column from 1, as "12" or "12:5"; the column in characters.
+	-- text: line and column, both counted from 1, such as "12" or "12:5". The column is in characters.
 	local function go_to_line(text)
 		--: is(text, String)
 		--: returns(Boolean)
@@ -260,7 +260,7 @@ function M.new(text_field, timer_queue)
 		return true
 	end
 
-	-- To go back to where somebody was: a function that does it.
+	-- Returns a function that restores the current position.
 	local function leaves()
 		--: returns(Function({}, {}))
 		local anchor, caret = on.anchor, on.caret
@@ -271,7 +271,7 @@ function M.new(text_field, timer_queue)
 		end
 	end
 
-	-- What is selected, if it can be meant as what to look for.
+	-- Returns the selected text if it's suitable for a search.
 	local function selected()
 		--: returns(Optional(String))
 		local from, to = on:selection()

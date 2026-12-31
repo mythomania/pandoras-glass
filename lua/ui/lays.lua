@@ -1,8 +1,6 @@
--- The layouts that a look can choose. Each is a module that implements it for windows and as CSS for
--- pages. To add one, write a module of the same form and add a line here.
---
---   lays.of(lay) -> arrangement (ui.layouts.layout_interface); always the same one for the same table
---   lays.NONE: the default if a look doesn't specify one: children below each other
+-- The layouts that a style sheet can use. Each one is a module that implements it for windows and as CSS for pages
+-- (ui.layouts.layout_interface). To add a layout, write such a module and add it here.
+-- DEFAULT_LAYOUT: for rules without a layout. Children are below each other.
 local wrapping_row = require("ui.layouts.wrapping_row")
 local column = require("ui.layouts.column")
 local grid_areas = require("ui.layouts.grid_areas")
@@ -27,6 +25,7 @@ end
 
 M.DEFAULT_LAYOUT = column.create_layout({ discriminator = "down" })
 
+-- Returns the same object for the same table.
 function M.get_layout(layout_style)
 	--: is(layout_style, LayoutStyle)
 	--: returns(layout_interface.Layout)

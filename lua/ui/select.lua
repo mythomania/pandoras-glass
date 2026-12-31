@@ -1,12 +1,6 @@
--- A drop-down list: ARIA's select-only combobox, with the keyboard behavior of its Authoring
--- Practices. Different from those, the open list has the focus, as in GTK's drop-downs, and pressing elsewhere keeps the
--- previous value, as in all desktops and browsers. It doesn't define the appearance.
---
---   select.new(options) -> select; create one for each UI, outside of its parts
---   select:is(): for the button, around the list's element. select:opened(): call it in the part that describes the list
---   select:hide(): closes the list without changing the value
---   select:list(): for the view of select.source; select:option(key): for the element of an item
---   select:is_active(key): whether this is the active item
+-- A dropdown list, like the select-only combobox in ARIA, with the keyboard behavior from the ARIA Authoring Practices. There are two
+-- differences: the open list has the focus, as in GTK, and a press elsewhere keeps the previous value, as in all desktops and browsers. It
+-- doesn't define the appearance. Create it once for each UI, outside of parts.
 local item_queries = require("ui.item_queries")
 local change_tracking = require("object_store.change_tracking")
 local controls = require("ui.control")
@@ -16,7 +10,7 @@ local M = {}
 
 local huge = math.huge
 
--- asked: ui.item_queries for source. value() -> the key of the selected item; set(key): called when another one is selected. disabled(): whether the control is disabled.
+-- source_queries: those of ui.item_queries for item_source. on_key_selected: called when the user has selected a different item.
 --: SelectOptions = {
 --:   is_disabled = Optional(Function({}, { Boolean })), name = String, item_source = controls.ItemSource, source_queries = item_queries.ItemQueries,
 --:   get_selected_key = Function({}, { Optional(String) }), on_key_selected = Function({ String }, {}),
@@ -32,6 +26,7 @@ function M.new(o)
 		type_ahead = type_ahead.new() }, Select)
 end
 
+-- Must be called by the part that creates the list.
 function Select:is_open()
 	--: returns(Boolean)
 	self.changes:read("open")
@@ -62,6 +57,7 @@ local function open_list(self)
 	self.changes:record_change("open")
 end
 
+-- Closes the list without changing the value.
 function Select:close()
 	--: returns()
 	if not self.is_list_open then return end
@@ -77,7 +73,7 @@ local function select_key(self, key)
 	if key and key ~= self.o.get_selected_key() then self.o.on_key_selected(key) end
 end
 
--- Handles Home, End and letters, for the closed and the open list.
+-- Handles Home, End and letters, for both the closed and the open list.
 local function handle_jump_key(self, e)
 	--: is(self, Select)
 	--: is(e, controls.Key)
@@ -100,6 +96,7 @@ local function handle_jump_key(self, e)
 	return true
 end
 
+-- Returns the control for the button, which must contain the element of the list.
 function Select:get_button_control()
 	--: returns(controls.ControlProperties)
 	local open, value, disabled = self:is_open(), self.o.get_selected_key(), self.o.is_disabled
@@ -124,7 +121,7 @@ function Select:get_list_control()
 	local o = self.o
 	return {
 		role = "listbox", name = o.name, is_focusable = true, active_item_key = self.active_key, scroll_request_id = self.scroll_request_id, is_focus_requested = self.is_focus_requested,
-		-- While the list is open, these keys go to it, even if they have another function in the window.
+		-- While the list is open, it receives these keys even if the window uses them for something else.
 		should_capture_key = function(e) return e.key_name == "escape" or e.key_name == "enter" end,
 		item_selection = { is_multiple = false, list_selected_keys = function()
 			local value = o.get_selected_key()
@@ -158,7 +155,7 @@ function Select:get_option_control(key)
 		press = function() select_key(self, key) end,
 		on_pointer_enter = function()
 			if self.active_key == key then return end
-			-- Sets it directly, because the item is already visible and doesn't have to be scrolled into view.
+			-- The item is already visible, so it doesn't have to be scrolled into view.
 			self.active_key = key
 			self.changes:record_change("active")
 		end,

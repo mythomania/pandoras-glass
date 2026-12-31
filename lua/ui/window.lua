@@ -121,11 +121,13 @@ local M = {}
 -- get_blur_corner_radius_px(can_blur, is_free): returns the corner radius of the area behind the window that is to be blurred, or nil for
 -- no blur.
 -- on_focus_lost: called when the user switches to another window, which is a good time to save. on_events_handled: called after the user
--- did something in the window. on_closed: called when the window is gone. It receives the reason if the connection to the compositor was lost.
+-- did something in the window. on_closed: called when the window is gone. It receives the reason if the connection to the compositor was
+-- lost.
 -- log: receives errors.
--- compute_size(max_width, max_height): returns the preferred size in logical pixels. nil: the window gets the usual size. The arguments are the space
--- on the screen, nil if it isn't known. It's called again after each change, and the window gets the new size if it's different. That ends
--- when the user resizes the window, unless get_aspect_ratio is set. It also doesn't happen if the window started with a different size.
+-- compute_size(max_width, max_height): returns the preferred size in logical pixels. nil: the window gets the usual size. The arguments are
+-- the space on the screen, nil if it isn't known. It's called again after each change, and the window gets the new size if it's different.
+-- That ends when the user resizes the window, unless get_aspect_ratio is set. It also doesn't happen if the window started with a different
+-- size.
 -- initial_size: the size at the start, regardless of compute_size(). In logical pixels.
 -- session: as in window.window.
 -- get_aspect_ratio: returns the ratio of width to height to keep while the user resizes the window, or nil for any. The desktop can still

@@ -1,12 +1,12 @@
 -- Draws the rounded corners and the border of a window without a title bar.
---
---   edged(of) -> the `edge` of ui.window's options. of(): color: of the border, nil: none; round: the corner radius in logical pixels, if the window draws its own corners. Both are
---     read while drawing, so the window has to be redrawn after a change.
 local elements = require("ui.elements")
 
 local M = {}
 
+-- Returns the color of the border or nil for none, and the corner radius in logical pixels for windows that draw their own corners. It's
+-- called while the UI is described, so the window has to be updated after a change.
 --: GetBorderFunction = Function({}, { Optional(Number), Number })
+-- Receives the content of the window, whether the window draws its own corners, and whether the desktop draws no border around it.
 --: WrapInBorderFunction = Function({ elements.Element, Boolean, Boolean }, { elements.Element })
 
 local FULL_SIZE_LAYOUT = { measure_intrinsic_widths = function(children) return children.get_child(1):measure_intrinsic_widths() end, place_children = function(children, room)
@@ -23,7 +23,6 @@ local function draw_border(list, w, h, args) list:round_rect(0, 0, w, h, args[2]
 function M.create_border_wrapper(get_border)
 	--: is(get_border, GetBorderFunction)
 	--: returns(WrapInBorderFunction)
-	-- draws_own_corners: the window draws its own corners; has_no_desktop_border: the desktop draws no border around it.
 	local function wrap_in_border(root, draws_own_corners, has_no_desktop_border)
 		local border_color, corner_radius_px = get_border()
 		if not draws_own_corners then corner_radius_px = 0 end

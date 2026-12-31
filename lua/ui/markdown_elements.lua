@@ -1,9 +1,6 @@
--- A short text in Markdown as elements of the UI, such as the explanation of a name in a program (ui.help_popup).
---
---   marked_up.elements(text, { person, size, ink, line, halo, wide, most_bytes }) -> List(Element), below each other. size: of the letters. ink: their color, and line: that of lines (ARGB). wide: they take all of the width
---
--- documents.short_markdown has the same in words, for a screen reader.
--- Nothing is loaded: a picture is what is said instead of it, and a link is its text alone. HTML is left out.
+-- Displays a short Markdown text as elements, such as the explanation of a name in ui.help_popup. It loads nothing: pictures are replaced
+-- by their alternative text, and links only show their text. HTML is left out. documents.short_markdown creates plain text from the same
+-- Markdown, for screen readers.
 local layout_functions = require("ui.layout_functions")
 local code_colors = require("ui.code_colors")
 local syntax_highlighter = require("writing.syntax_highlighter")
@@ -16,13 +13,14 @@ local M = {}
 
 local max, min = math.max, math.min
 
+-- line_color: the color of lines. should_fill_width: the elements use the whole available width.
 --: MarkdownElementsOptions = {
 --:   user_preferences = elements.UserPreferences, text_size_px = Number, text_color = Number, line_color = Number, text_halo = Optional(display_list.Halo), should_fill_width = Boolean,
 --:   most_bytes = Number,
 --: }
 --: ByteBudget = { remaining_bytes = Number }
 
--- How the marks are called in code_colors.
+-- The names in ui.code_colors.
 local HIGHLIGHT_NAMES_BY_STYLE = { emphasized = "text.emphasis", strong = "text.strong" } --: is(HIGHLIGHT_NAMES_BY_STYLE, Map(String, String))
 local QUOTE_BAR_WIDTH_PX, LIST_INDENT_EM = 3, 1.5
 
@@ -46,7 +44,7 @@ local function create_highlighted_ranges(all, length, name)
 	local at = 0
 	for _, one in ipairs(sorted) do
 		local kind = one.discriminator == "look" and HIGHLIGHT_NAMES_BY_STYLE[one.text_style] or one.discriminator == "code" and "text.literal" or one.discriminator == "link" and "markup.link.url" or nil
-		-- They don't overlap for whoever draws them: of several the outermost counts.
+		-- The ranges must not overlap when they are drawn, so only the outermost ones count.
 		if kind and one.from_byte >= at and one.from_byte < min(one.to_byte, length) then
 			at = min(one.to_byte, length)
 			highlighted_ranges[#highlighted_ranges + 1] = { from_byte = one.from_byte, to_byte = at, name = kind }
@@ -57,7 +55,7 @@ end
 
 local function draw_bar(list, w, h, args) list:fill(0, 0, w, h, args[1] or 0) end
 --: is(draw_bar, elements.DrawFunction)
--- The first child in a column of this width, and the second beside it.
+-- Returns a layout that places the first child in a column of this width, and the second beside it.
 local function create_indented_layout(width, high)
 	--: is(width, Number); is(high, Boolean)
 	--: returns(elements.LayoutManager)
@@ -115,7 +113,7 @@ create_block_elements = function(blocks, o, budget)
 			end
 			out[#out + 1] = { discriminator = "group", layout_manager = LIST_LAYOUT, children = rows }
 		elseif block.discriminator == "table" then
-			-- A line for each row, as the popups that this is for are too narrow for more.
+			-- Each table row is a line of text, because the popups are too narrow for more.
 			for _, row in ipairs(block.rows) do
 				local cells, is_heading = {}, false --: is(cells, List(String)); is(is_heading, Boolean)
 				for i, cell in ipairs(row) do cells[i], is_heading = document.plain(cell.blocks):gsub("\n", " "), is_heading or cell.is_heading end
@@ -126,6 +124,7 @@ create_block_elements = function(blocks, o, budget)
 	return out
 end
 
+-- Returns elements that are placed below each other.
 function M.create_elements(markdown, options)
 	--: is(markdown, String); is(options, MarkdownElementsOptions)
 	--: returns(List(elements.Element))

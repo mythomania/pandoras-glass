@@ -1,8 +1,4 @@
--- A row of tabs, as the ARIA Authoring Practices have them: one of them is selected, a press selects another. It doesn't know what they show.
---
---   tab_strip.row(options) -> an element. Options: label, tabs, person, colors (ui.marking_menu's). show(index): that one was pressed. close(index): its close button, or the middle button on it. drag(index): it's dragged away
---     hovered: the index of the tab under the pointer, which alone has a close button besides the selected one; over(index): it's another one now, nil: none
---   Tab: label. is_shown: it's the selected one. is_unsaved: it has changes that aren't saved, marked with a dot before its label
+-- A row of tabs, as in the ARIA Authoring Practices. It doesn't know what the tabs contain.
 local behaviors = require("ui.behaviors")
 local controls = require("ui.control")
 local control_height = require("ui.control_height")
@@ -14,7 +10,12 @@ local M = {}
 
 local max = math.max
 
+-- is_unsaved: there are unsaved changes, which is shown as a dot before the label.
 --: Tab = { label = String, is_active = Boolean, is_unsaved = Boolean }
+-- Tabs are identified by their index. on_tab_closed: called for the close button, and for the middle button on a tab. on_tab_dragged: the
+-- user has started to drag the tab away.
+-- hovered_tab_index: the tab under the pointer. Only this one and the active one have a close button. on_hovered_tab_changed: receives nil
+-- if the pointer has left the tabs.
 --: TabStripOptions = {
 --:   label = String,
 --:   tabs = List(Tab),
@@ -27,17 +28,18 @@ local max = math.max
 --:   on_hovered_tab_changed = Function({ Optional(Number) }, {}),
 --: }
 
--- Logical pixels: the size of the letters and the space around them, the size of the close button, and the space between two tabs. LONGEST: bytes of a label that are shown.
+-- In logical pixels, except for MAX_LABEL_BYTES, the maximum length of a label.
 local FONT_SIZE_PX, HORIZONTAL_PADDING_PX, CLOSE_BUTTON_SIZE_PX, GAP_PX, MAX_LABEL_BYTES = 14, 10, 16, 3, 40
 
--- args: the fill, the line, the roundness, the line under the pointer, the color of the focus. Only the selected tab has the other fill, so the pointer changes the line.
+-- args: the fill color, the line color, the corner radius, the line color under the pointer, and the color of the focus. Only the active
+-- tab has another fill color, so the pointer changes the line.
 local function draw_tab_background(list, w, h, args, status)
 	list:round_rect(0, 0, w, h, args[3] or 0, args[1], 1, status.is_hovered and args[4] or args[2])
 	if status.is_focused and status.is_focused_by_keyboard then list:round_rect(2, 2, w - 4, h - 4, max(0, (args[3] or 0) - 2), nil, 1.5, args[5]) end
 end
 --: is(draw_tab_background, elements.DrawFunction)
 
--- args: the color of the cross, of its outline (0: none), the fill under the pointer, the roundness.
+-- args: the color of the cross, that of its outline or 0, the fill color under the pointer, and the corner radius.
 local function draw_close_button(list, w, h, args, status)
 	if status.is_hovered then list:round_rect(0, 0, w, h, args[4] or 0, args[3]) end
 	local x, y, color, outline = w / 2, h / 2, args[1] or 0, args[2] or 0
@@ -51,7 +53,8 @@ local function draw_close_button(list, w, h, args, status)
 end
 --: is(draw_close_button, elements.DrawFunction)
 
--- The plate, the label, and the close button, for which there is room also while it isn't there, so that no tab moves under the pointer.
+-- Places the background, the label and the close button. The space for the button is reserved even if there is none, so that no tab moves
+-- under the pointer.
 local TAB_LAYOUT = { measure_intrinsic_widths = function(children)
 	local _, width = children.get_child(2):measure_intrinsic_widths()
 	return width + 2 * HORIZONTAL_PADDING_PX + CLOSE_BUTTON_SIZE_PX, width + 2 * HORIZONTAL_PADDING_PX + CLOSE_BUTTON_SIZE_PX
@@ -75,7 +78,7 @@ local function shorten_label(label)
 	--: is(label, String)
 	--: returns(String)
 	if #label <= MAX_LABEL_BYTES then return label end
-	-- Not within a character.
+	-- Don't cut a character in half.
 	return (label:sub(1, MAX_LABEL_BYTES):gsub("[\192-\255]?[\128-\191]*$", "")) .. "…"
 end
 

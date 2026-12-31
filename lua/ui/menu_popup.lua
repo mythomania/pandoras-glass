@@ -1,9 +1,4 @@
--- The menu of a whole window, in a separate popup, because a window can be smaller than its menu and would cut it off.
---
---   popped.open(options) -> popped, or nil and an error
---   popped:event(e) -> whether the menu handled it. Must get each event of the window before anything else
---   popped:show(): draws if something changed; popped:is_drawn(); popped:next_ms() -> the time until it has something to do in ms, or nil
---   popped.gone: whether an item was chosen or the menu was closed; popped:close()
+-- The menu of a whole window as a separate popup, because a window can be smaller than its menu and would cut it off.
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local input_handlers = require("ui.input")
@@ -19,11 +14,11 @@ local ceil = math.ceil
 
 local M = {}
 
--- Larger than any menu, for measuring its size (logical pixels).
+-- Larger than any menu, for measuring its size. In logical pixels.
 local MEASURING_SIZE_PX = 4000
 
 --: local Popup = popups.Popup
--- place: where in the window it opens, in device pixels.
+-- anchor_rect: where the menu opens in the window, in device pixels.
 --: MenuPopupOptions = {
 --:   window = windows.Window, user_preferences = elements.UserPreferences, now_ms = Function({}, { Number }), style_sheet = style_sheets.StyleSheet, accessible_name = String,
 --:   list_items = Function({}, { List(page_description.MenuItem) }), anchor_rect = popups.Rect,
@@ -32,7 +27,7 @@ local MEASURING_SIZE_PX = 4000
 local MenuPopup = {}
 MenuPopup.__index = MenuPopup
 
--- Finds the node of the menu.
+-- Returns the node of the menu.
 local function find_menu_node(node)
 	--: is(node, element_tree.Node)
 	--: returns(Optional(element_tree.Node))
@@ -45,7 +40,7 @@ local function find_menu_node(node)
 	return nil
 end
 
--- The same look, but without a background behind the menu.
+-- Returns the same style sheet without a background behind the menu.
 local function create_backgroundless_style_sheet(sheet)
 	--: is(sheet, style_sheets.StyleSheet)
 	--: returns(style_sheets.StyleSheet)
@@ -59,6 +54,7 @@ end
 local backgroundless_style_sheets = weak_map()
 --: is(backgroundless_style_sheets, Map(style_sheets.StyleSheet, style_sheets.StyleSheet))
 
+-- Returns nil and an error message if the menu can't be opened.
 function M.open(options)
 	--: is(options, MenuPopupOptions)
 	--: returns(Optional(MenuPopup), Optional(String))
@@ -72,7 +68,7 @@ function M.open(options)
 		create_root_element = window_renderer.new({ user_preferences = options.user_preferences, ui_state = kept, get_page = function() return page end }), width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = win.scale })
 	ui:update()
 	local input = input_handlers.new(ui, options.now_ms, { set_text = function() end, read_text = function(_, fn) fn(nil) end })
-	-- Opened with the key, because the menu's position is determined by the popup, not by a pointer.
+	-- Open the menu with its key, because the popup determines the position, and not a pointer.
 	input:press_key({ key_name = "menu", text = nil, is_shift_pressed = false, is_ctrl_pressed = false, is_alt_pressed = false, is_super_pressed = false, is_repeat = false, time_ms = options.now_ms() })
 	ui:update()
 	local menu = find_menu_node(ui.root)
@@ -91,6 +87,7 @@ function M.open(options)
 	return setmetatable({ ui = ui, input = input, popup = popup, window = win, ui_state = kept, now_ms = options.now_ms, is_closed = false }, MenuPopup)
 end
 
+-- Returns whether the menu handled the event. It must receive every event of the window before anything else.
 function MenuPopup:handle_event(e)
 	--: is(e, windows.WindowEvent)
 	--: returns(Boolean)
@@ -143,6 +140,7 @@ function MenuPopup:is_drawn()
 	return self.is_closed or not (self.ui.tree_state.is_redraw_needed and self.popup:can_draw_frame())
 end
 
+-- Returns nil if nothing is scheduled.
 function MenuPopup:get_ms_until_next_event()
 	--: returns(Optional(Number))
 	return self.ui_state:get_timer_queue():run_due_timers(self.now_ms())

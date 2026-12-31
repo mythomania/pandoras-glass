@@ -1,4 +1,5 @@
--- Type-ahead for lists, menus and selects: finds an item by the start of its name while the user types it. All times are those of the key events.
+-- Type-ahead for lists, menus and selects: finds an item by the start of its name while the user types it. All times are those of the key
+-- events.
 local controls = require("ui.control")
 local text_operations = require("unicode.text_operations")
 
@@ -22,8 +23,8 @@ function TypeAhead:is_typing(time_ms)
 	return self.typed_prefix ~= "" and time_ms >= self.last_typed_at_ms and time_ms - self.last_typed_at_ms < PAUSE_MS
 end
 
--- Returns the case-folded prefix to search for, and whether to try the active item last. A letter that is typed repeatedly is searched for alone, so that
--- it moves through all items that start with it.
+-- Returns the case-folded prefix to search for, and whether to try the active item last. A letter that is typed repeatedly is searched for
+-- alone, so that it moves through all items that start with it.
 function TypeAhead:add_typed_text(text, time_ms)
 	--: is(text, String)
 	--: is(time_ms, Number)

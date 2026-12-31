@@ -1,23 +1,18 @@
--- A ui.chooser for one color: the offered ones, any other one, and one from the screen.
---
---   color_chooser.new(options) -> Chooser. Options:
---     id, label: as of an action. get(): the color that is set, 0xAARRGGBB; 0: none; nil: none of the colors, but one of `others`. set(color): called with a color that was chosen
---     others(): choices before the colors, such as "None". pick(id): one of those was chosen
---     palette: the colors that are offered
---     ask(label, text, typing, got): asks for a text. typing(text): after each change; typing(nil): canceled. got(text): it's done
---     dialog(now, trying, got): the color dialog of the system, instead of ask. trying(color): what it shows at the moment, nil: canceled. nil: there is none
---     pick_color(got): as in pdog.viewer; nil: not supported
---     tries(color): shows a color that isn't chosen yet; nil: what is set is shown again. nil: that isn't possible
---     say(text): tells the user something
+-- A chooser (ui.chooser) for a color: from a palette, any other color, or a color from the screen.
 local choosers = require("ui.chooser")
 local style_sheets = require("ui.style_sheets")
 
 local M = {}
 
 --: NamedColor = { label = String, color = Number }
+-- Receives the color that the dialog shows at the moment, or nil if the user has canceled.
 --: ColorPreviewCallback = Function({ Optional(Number) }, {})
+-- Opens the color dialog of the system with the current color, the callback for previews, and the one for the result.
 --: ColorDialog = Function({ Number, ColorPreviewCallback, Function({ Number }, {}) }, {})
 --: ScreenColorPicker = Function({ Function({ Number }, {}) }, {})
+-- get_color: returns the color as 0xAARRGGBB, 0 for none, or nil if one of the other choices is set. set_color: called with the color that
+-- the user has chosen.
+-- list_other_choices: returns the choices before the colors, such as "None".
 --: ColorChooserOptions = { id = String, label = String, get_color = Function({}, { Optional(Number) }), set_color = Function({ Number }, {}), list_other_choices = Function({}, { List(choosers.ChooserChoice) }), select_other_choice = Function({ String }, {}), palette = List(NamedColor),
 --:   prompt_for_text = Function({ String, String, Function({ Optional(String) }, {}), Function({ String }, {}) }, {}), open_color_dialog = Optional(ColorDialog), pick_screen_color = Optional(ScreenColorPicker), preview_color = Optional(ColorPreviewCallback), show_message = Function({ String }, {}) }
 
@@ -46,7 +41,7 @@ function M.create_color_chooser(o)
 		local pick_color, dialog, now = o.pick_screen_color, o.open_color_dialog, o.get_color()
 		if picked == "pick" and pick_color then return pick_color(o.set_color) end
 		if picked ~= "other" then
-			-- The one that is set already, which is listed if it isn't one of the palette.
+			-- The current color, if the palette doesn't contain it.
 			if style_sheets.parse_hex_color(picked) then return end
 			return o.select_other_choice(picked)
 		end

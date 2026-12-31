@@ -1,7 +1,6 @@
--- The behavior of controls, without their appearance. Each function returns the `is` of an element.
---
--- Sources of the keyboard behavior: ARIA Authoring Practices for buttons, checkboxes and lists; for text fields, what GTK, Qt and
--- browsers have in common on Linux.
+-- Functions that return the ControlProperties of common controls: their behavior without their appearance. Sources of the keyboard
+-- behavior: the ARIA Authoring Practices for buttons, checkboxes and lists, and for text fields what GTK, Qt and browsers on Linux have in
+-- common.
 local scroll_bars = require("ui.bar")
 local controls = require("ui.control")
 
@@ -9,7 +8,7 @@ local M = {}
 
 local max, min = math.max, math.min
 
--- stays: pressing it doesn't move the focus.
+-- should_preserve_focus: a press doesn't move the focus.
 --: ButtonOptions = { name = String, press = Function({}, {}), is_disabled = Optional(Boolean), should_preserve_focus = Optional(Boolean) }
 
 function M.create_button_control(options)
@@ -20,14 +19,14 @@ function M.create_button_control(options)
 		press = function() options.press() end,
 		on_key = function(e)
 			if e.key_name ~= "enter" and e.text ~= " " then return false end
-			-- Ignores key repeat.
+			-- Ignore repeated key events.
 			if not e.is_repeat then options.press() end
 			return true
 		end,
 	}
 end
 
--- go(): the link was activated.
+-- follow: called when the link is pressed.
 --: LinkOptions = { name = String, follow = Function({}, {}) }
 
 function M.create_link_control(options)
@@ -44,7 +43,7 @@ function M.create_link_control(options)
 	}
 end
 
--- A button that shows or hides the content below it. set(open): called with the new state.
+-- A button that shows or hides the content below it. set_open(is_open): receives the new state.
 --: DisclosureOptions = { name = String, is_open = Boolean, set_open = Function({ Boolean }, {}) }
 
 function M.create_disclosure_control(options)
@@ -55,7 +54,7 @@ function M.create_disclosure_control(options)
 	return is
 end
 
--- checked: "true", "false", or "mixed" if it represents several different values. set is called with the new state.
+-- checked_state: "true", "false", or "mixed" if it stands for several values that differ. set_checked(is_checked): receives the new state.
 --: CheckboxOptions = { name = String, checked_state = String, set_checked = Function({ Boolean }, {}), is_disabled = Optional(Boolean) }
 
 function M.create_checkbox_control(options)
@@ -73,8 +72,7 @@ function M.create_checkbox_control(options)
 	}
 end
 
--- A modal dialog. Its first control gets the focus unless another one
--- requests it. close(): called for Escape.
+-- A modal dialog. The first control inside gets the focus unless another one requests it. close: called for Escape.
 --: DialogOptions = { name = String, close = Function({}, {}) }
 
 function M.create_dialog_control(options)
@@ -87,10 +85,10 @@ function M.create_dialog_control(options)
 	end }
 end
 
--- bar: the one that was given to the view. least: the minimum size of the thumb, as when drawing it (bar.thumb). track(from, before):
--- called when the track beside the thumb is pressed, since desktops differ in what this does. from: the scroll position that would center the
--- thumb there; before: whether that is before the thumb. Returns whether the pointer holds the center of the thumb
--- from now on. across: it's horizontal.
+-- scroll_bar_state: that of the view. min_thumb_length_px: must be the same as for drawing the thumb.
+-- on_track_press(visible_start, is_before_thumb): called when the track beside the thumb is pressed, because desktops differ in what this
+-- does. visible_start: the scroll position at which the thumb would be centered there. Returns whether the pointer drags the center of the
+-- thumb from now on.
 --: ScrollBarOptions = {
 --:   is_horizontal = Optional(Boolean), name = String, scroll_bar_state = scroll_bars.ScrollBarState, min_thumb_length_px = Number, on_track_press = Function({ Number, Boolean }, { Boolean }),
 --: }

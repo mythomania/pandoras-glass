@@ -1,4 +1,3 @@
--- A title bar with a close button, for windows whose compositor doesn't draw one. title_bar(person) -> for ui.window's option frame.
 local layout_functions = require("ui.layout_functions")
 local behaviors = require("ui.behaviors")
 local elements = require("ui.elements")
@@ -20,6 +19,8 @@ end
 
 local WINDOW_LAYOUT, BAR_LAYOUT, BACKGROUND_LAYOUT = layout_functions.create_column_layout(0, { 0, 1 }), layout_functions.create_row_layout(0, { 1 }), layout_functions.create_padded_layout(0, 0)
 
+-- Returns a function that adds a title bar with a close button to the content of a window, for compositors that don't draw one. It receives
+-- the content, a function that closes the window, and the title.
 function M.create_title_bar_wrapper(user_preferences)
 	--: is(user_preferences, elements.UserPreferences)
 	--: returns(WrapInTitleBarFunction)

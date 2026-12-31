@@ -1,12 +1,8 @@
--- The default colors for code and other structured text, as data, keyed by the names of marks (writing.syntax_highlighter). Names that aren't listed use the text's color, except that
--- a name like "function.call" falls back to "function". All have a contrast of at least 4.5 to white or to 0x1e2126 (WCAG 2.2, 1.4.3).
+-- The default colors for code and other structured text by the names of the syntax highlighting (writing.syntax_highlighter). Names that
+-- aren't listed use the text color, but a name such as "function.call" falls back to "function". All colors have a contrast of at least 4.5
+-- to white or to 0x1e2126 (WCAG 2.2, 1.4.3).
 --
---   code_colors.light, code_colors.dark: for light and dark backgrounds
---   code_colors.on(ink) -> the set that fits text of this color
---   code_colors.changed(ink) -> the colors behind added and removed text
---   code_colors.marks(ink) -> the colors of the marks beside added and changed lines, and where some were removed
---   code_colors.problems(ink) -> the colors that mark problems, by their kind (writing.language_assistant)
---   code_colors.emphasis: which names are "bold" or "italic"; only for texts where these are markup, such as Markdown
+-- The functions with a text_color return the colors for the background on which such a text is readable.
 local M = {}
 
 --: NamedColorGroup = { color = Number, token_names = String }
@@ -44,7 +40,7 @@ M.SYNTAX_COLORS_ON_DARK = create_colors_by_name({
 M.EMPHASIS_BY_NAME = { ["text.strong"] = "bold", ["markup.bold"] = "bold", ["markup.strong"] = "bold", ["text.title"] = "bold", ["markup.heading"] = "bold", ["text.emphasis"] = "italic", ["markup.italic"] = "italic" }
 --: is(M.EMPHASIS_BY_NAME, Map(String, String))
 
--- Behind what differs from another version: whole lines, and more strongly the words in them.
+-- The backgrounds of changed lines, and the stronger ones of the changed words inside.
 --: DiffBackgroundColors = { added = Number, added_words = Number, removed = Number, removed_words = Number }
 local DIFF_COLORS_ON_LIGHT = { added = 0x2600a040, added_words = 0x4000a040, removed = 0x22d03030, removed_words = 0x40d03030 }
 local DIFF_COLORS_ON_DARK = { added = 0x2640d070, added_words = 0x4840d070, removed = 0x2cff6060, removed_words = 0x50ff6060 }
@@ -57,6 +53,7 @@ local function is_light_color(color)
 	return red * 3 + green * 6 + blue > 1280
 end
 
+-- Returns the backgrounds of added and removed text.
 function M.get_diff_background_colors(text_color)
 	--: is(text_color, Number)
 	--: returns(DiffBackgroundColors)
@@ -66,27 +63,30 @@ end
 --: ChangeMarkColors = { added = Number, changed = Number, removed = Number }
 local MARKS_ON_LIGHT = { added = 0xff1f8a3c, changed = 0xff1f5fc4, removed = 0xffc62828 } --: is(MARKS_ON_LIGHT, ChangeMarkColors)
 local MARKS_ON_DARK = { added = 0xff6fcf7f, changed = 0xff6fa8ff, removed = 0xffff8a80 } --: is(MARKS_ON_DARK, ChangeMarkColors)
+-- Returns the colors of the marks beside added and changed lines, and where lines were removed.
 function M.get_change_mark_colors(text_color)
 	--: is(text_color, Number)
 	--: returns(ChangeMarkColors)
 	return is_light_color(text_color) and MARKS_ON_DARK or MARKS_ON_LIGHT
 end
 
--- Behind what a search has found.
+-- The background of search results.
 function M.get_search_match_background_color(text_color)
 	--: is(text_color, Number)
 	--: returns(Number)
 	return is_light_color(text_color) and 0x80a06a00 or 0x90ffcf4d
 end
 
--- The plate of a token (text.editor's): what fills it, which is laid twice under its name, and its line. The ink, mostly transparent.
+-- Returns the fill color and the line color of a token (text.editor): the text color, mostly transparent. The fill is drawn twice below the
+-- name of the token.
 function M.get_token_colors(text_color)
 	--: is(text_color, Number)
 	--: returns(Number, Number)
 	return text_color % 0x1000000 + 0x1c000000, text_color % 0x1000000 + 0x48000000
 end
 
--- Behind other places with the selected text, and for lines and signs that aren't text: the ink, nearly transparent.
+-- The background of other occurrences of the selected text, also used for lines and symbols that aren't text: the text color, almost
+-- transparent.
 function M.get_selection_match_background_color(text_color)
 	--: is(text_color, Number)
 	--: returns(Number)
@@ -100,6 +100,7 @@ end
 
 local PROBLEMS_ON_LIGHT = { mistake = 0xffc62828, doubt = 0xff9a6200, hint = 0xff3f6fb0 } --: is(PROBLEMS_ON_LIGHT, Map(String, Number))
 local PROBLEMS_ON_DARK = { mistake = 0xffff8a80, doubt = 0xffe8b84a, hint = 0xff8fbcff } --: is(PROBLEMS_ON_DARK, Map(String, Number))
+-- Returns the colors that mark problems, by the kind of the problem (writing.language_assistant).
 function M.get_problem_colors(text_color)
 	--: is(text_color, Number)
 	--: returns(Map(String, Number))

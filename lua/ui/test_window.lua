@@ -1,17 +1,6 @@
--- Runs a UI without a window, for tests of programs. Tests use it like a user would, by the positions and names
--- of elements. After each step it checks that the UI shows what it should (tree's missed) and that no errors
--- occurred, and raises an error otherwise, so tests don't have to do that.
---
---   trial.new(options) -> trial. After each call, everything it triggered has been processed.
---   trial:press(role, name, how), trial:double(role, name): presses the center of the element with this role and name
---   trial:press_at(x, y, how), trial:key(key, mods), trial:type(text), trial:wheel(x, y, dy, dx, mods)
---   trial:drag(x, y, to_x, to_y): with the mouse, in a single move
---   trial:find(role, name) -> node, or nil; trial:need(role, name) -> node, or an error that lists the existing elements
---   trial:point(x, y): moves the mouse there; trial:wait(ms)
---   trial:settle(): has to be called after changes that weren't made through the trial
---   options.opens: whether it behaves like an opening window (tree's opens); in a browser, nothing gets the initial focus
---   options.came() -> whether something arrived from outside: called after each step, until it returns false
---   trial.clock.now: the time (ms), which only advances through the trial. trial.clipboard, trial.primary: what was copied
+-- Runs a UI without a window, for tests of programs. Tests use it like a user, with positions or the names of elements. After each step, it
+-- processes everything that the step has caused, and raises an error if the UI doesn't show the current state (UI:list_missed_changes) or
+-- if errors have occurred, so tests don't have to check that.
 local controls = require("ui.control")
 local partial_redraw = require("draw.partial_redraw")
 local elements = require("ui.elements")
@@ -24,8 +13,10 @@ local element_tree = require("ui.element_tree")
 
 local M = {}
 
--- clock: { now }, for programs that need a clock before the trial exists; their now_ms reads it.
+-- The time only advances through the test window. Programs that need a clock before the test window exists can read this one.
 --: TestClock = { now_ms = Number }
+-- should_focus_first_element: behave like a window that opens. In browsers, no element gets the initial focus.
+-- process_external_input: returns whether something has arrived from outside. Called after each step until it returns false.
 --: TestWindowOptions = {
 --:   person = elements.UserPreferences, glyphs = glyphs.M, memory = memory.Memory, ui_state = persistent_state.UiState,
 --:   create_root_element = Function({ String }, { elements.Element }), width = Number, height = Number, scale = Optional(Number), clock = TestClock,
@@ -71,6 +62,7 @@ local function show(self)
 	if #wrong > 0 then error(table.concat(wrong, "\n"), 0) end
 end
 
+-- Must be called after changes that weren't made through the test window.
 function TestWindow:process_pending_changes()
 	--: returns()
 	show(self)
@@ -111,6 +103,7 @@ local function search(node, role, name, seen)
 	return nil
 end
 
+-- Returns nil if there is no element with this role and name.
 function TestWindow:find_node(role, name)
 	--: is(role, String)
 	--: is(name, String)
@@ -118,6 +111,7 @@ function TestWindow:find_node(role, name)
 	return search(self.ui.root, role, name, {})
 end
 
+-- Raises an error that lists the existing elements if there is none with this role and name.
 function TestWindow:get_node(role, name)
 	--: is(role, String)
 	--: is(name, String)
@@ -142,6 +136,7 @@ function TestWindow:press_at(x, y, modifiers)
 	self:process_pending_changes()
 end
 
+-- Drags with the mouse in a single movement.
 function TestWindow:drag(x, y, to_x, to_y)
 	--: is(x, Number)
 	--: is(y, Number)
@@ -159,13 +154,14 @@ function TestWindow:drag(x, y, to_x, to_y)
 	self:process_pending_changes()
 end
 
+-- Presses the center of the element.
 function TestWindow:press_element(role, name, modifiers)
 	--: is(role, String)
 	--: is(name, String)
 	--: is(modifiers, Optional(PressModifiers))
 	--: returns()
 	local node = self:get_node(role, name)
-	-- Enough time passes that this doesn't count as a double click.
+	-- Let enough time pass that this doesn't count as a double click.
 	self.clock.now_ms = self.clock.now_ms + 1000
 	self:press_at(node.drawn_x + node.width / 2, node.drawn_y + node.height / 2, modifiers)
 end
@@ -196,7 +192,7 @@ local function send(self, key, text, shift, ctrl, alt)
 	return took
 end
 
--- mods: "ctrl", "alt", "shift", or several of them, such as "ctrl shift"
+-- modifier_names: "ctrl", "alt", "shift", or several of them, such as "ctrl shift".
 function TestWindow:press_key(key, modifier_names)
 	--: is(key, String)
 	--: is(modifier_names, Optional(String))

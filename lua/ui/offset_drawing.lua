@@ -1,10 +1,9 @@
--- Draws the contents of a display list into another one at an offset. Boxes are still aligned to whole pixels.
---
---   shifted(into, list, x, y). Nothing can be added to `list` afterwards.
 local display = require("draw.display_list")
 
 local M = {}
 
+-- Draws a display list into another one at an offset. Boxes are still aligned to whole pixels. After this, nothing can be added to
+-- drawn_list.
 function M.draw_with_offset(target_list, drawn_list, offset_x, offset_y)
 	--: is(target_list, display.DisplayList)
 	--: is(drawn_list, display.DisplayList)

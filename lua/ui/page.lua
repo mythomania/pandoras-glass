@@ -1,9 +1,5 @@
--- Writes a description (ui.page_description) and its look as a page: HTML and CSS as one would write them by hand. It's the same
--- description that ui.window_renderer shows in a window.
---
---   page.html(page, options) -> the document, with the elements from ui.markup. It's readable without scripts.
---   page.css(page, pictures) -> the style sheet of its look (ui.styles). page.BASE: the part that is the same for all pages, which has to be
---     loaded first.
+-- Creates HTML and CSS from a page description (ui.page_description) and its style sheet, similar to handwritten code and readable without
+-- scripts. ui.window_renderer displays the same description in a window.
 local object_fit_css = require("ui.object_fit_css")
 local markup = require("ui.markup")
 local style_sheet_css = require("ui.styles")
@@ -16,9 +12,10 @@ M.BASE_CSS, M.create_css = style_sheet_css.BASE_CSS, style_sheet_css.create_css
 --: local Piece = markup.HtmlNode
 --: local Attribute = markup.Attribute
 
--- rows: how many rows of a table to write; the page states the total. rtl: right-to-left. styles: the
--- addresses of the style sheets, in order. others: those of additional looks that a script can switch to. scripts: addresses of modules.
--- first: JSON for the scripts, in a script element of that type. pictures: as for page.css. documents: as for ui.markup.
+-- max_table_rows: the maximum number of rows per table. The page still contains the total number.
+-- style_sheet_urls: in order. alternative_style_sheet_urls: other style sheets that a script can switch to. script_urls: those of modules.
+-- initial_data_json: JSON for the scripts, written to a script element of this type.
+-- get_picture_resource: as for create_css(). get_document_url: as in ui.markup.
 --: HtmlPageOptions = {
 --:   language = String, is_right_to_left = Boolean, max_table_rows = Number, style_sheet_urls = List(String), alternative_style_sheet_urls = Optional(List(String)),
 --:   initial_data_json = Optional(String), script_urls = Optional(List(String)), get_picture_resource = Optional(object_fit_css.GetPictureResource),
@@ -46,12 +43,12 @@ end
 
 local VOID_TAGS = { input = true, meta = true, link = true, img = true }
 --: is(VOID_TAGS, Map(String, Boolean))
--- Elements whose children are on separate lines. Whitespace between those has no effect.
+-- Elements whose children are written on separate lines. Whitespace between these has no effect.
 local BLOCK_TAGS = { html = true, head = true, body = true, header = true, main = true, aside = true, table = true, thead = true, tbody = true, nav = true, div = true, menu = true, search = true,
 	fieldset = true, details = true, dialog = true, select = true, figure = true }
 --: is(BLOCK_TAGS, Map(String, Boolean))
 
--- ids: the ones already written.
+-- written_ids: the ids that were already used.
 local function write_node(node, output_parts, written_ids, line_start)
 	--: is(node, Piece)
 	--: is(output_parts, List(String))
@@ -69,16 +66,16 @@ local function write_node(node, output_parts, written_ids, line_start)
 			if written_ids[a[2]] then error("two things beside each other have the same key: " .. a[2], 0) end
 			written_ids[a[2]] = true
 		end
-		-- An empty value is equivalent to none, but for these attributes that would be confusing.
+		-- An empty value is equivalent to no value, but for these attributes, omitting it would be confusing.
 		output_parts[#output_parts + 1] = a[2] == "" and a[1] ~= "alt" and a[1] ~= "value" and " " .. a[1] or (' %s="%s"'):format(a[1], escape_attribute_value(a[2]))
 	end
 	output_parts[#output_parts + 1] = ">"
-	-- Browsers drop a newline at the very start of a textarea.
+	-- Browsers ignore a newline at the start of a textarea.
 	if node.tag == "textarea" then output_parts[#output_parts + 1] = "\n" end
 	if VOID_TAGS[node.tag] then return end
 	local deep = line_start and (BLOCK_TAGS[node.tag] or node.tag == "li" and #node.children > 1) and #node.children > 0
 	for _, child in ipairs(node.children) do
-		-- Browsers read the content of a script literally, up to "</script" (HTML, section 13.2.5.4). In JSON, "<" only occurs in strings.
+		-- Browsers read the content of a script literally up to "</script" (HTML, section 13.2.5.4). In JSON, "<" only occurs in strings.
 		if node.tag == "script" and child.discriminator == "words" then output_parts[#output_parts + 1] = (child.text:gsub("<", "\\u003c"))
 		else write_node(child, output_parts, written_ids, deep and (line_start or "") .. (node.tag == "html" and "" or "\t") or nil) end
 	end

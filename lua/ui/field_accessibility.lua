@@ -1,13 +1,10 @@
--- What a field draws besides its text, for screen readers, as there are no elements for it: folds that can be opened and, if it's compared, removed and added lines.
---
---   changes_said.of(ed, width) -> for controls.Is.inner. ed: a text.editor; width: of the field, in logical pixels
 local controls = require("ui.control")
 local editor = require("text.editor")
 local piece_tree = require("text.piece_tree")
 
 local M = {}
 
--- The maximum length of removed text that is announced, in bytes.
+-- The maximum length of removed text that is announced.
 local MAX_ANNOUNCED_BYTES = 1000
 
 local function format_line_range(first_line_number, line_count)
@@ -16,6 +13,8 @@ local function format_line_range(first_line_number, line_count)
 	return line_count == 1 and ("line %d"):format(first_line_number) or ("lines %d to %d"):format(first_line_number, first_line_number + line_count - 1)
 end
 
+-- Returns what a text field draws in addition to its text, for screen readers: folds that can be opened, and during a comparison removed
+-- and added lines. For ControlProperties.list_inner_controls. width: that of the field in logical pixels.
 function M.list_inner_controls(text_editor, width)
 	--: is(text_editor, editor.Editor); is(width, Number)
 	--: returns(List(controls.InnerControl))

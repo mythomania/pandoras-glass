@@ -1,5 +1,6 @@
--- The state that only belongs to the UI: selections, scroll positions, unfinished input and the focus. It's stored by name and separately from the elements, so it
--- doesn't matter whether they currently exist. The get_… functions create an object on first use, and then always return the same one for a name.
+-- The state that only belongs to the UI: selections, scroll positions, unfinished input and the focus. It's stored by name and separately
+-- from the elements, so it doesn't matter whether they currently exist. The get_… functions create an object on first use, and then always
+-- return the same one for a name.
 --
 -- Two UIs that use the same names share selections and positions. For an independent view of the same content, use get_scoped_state.
 local item_queries = require("ui.item_queries")
@@ -125,7 +126,8 @@ function UiState:get_plane_view(name)
 	return plane_view
 end
 
--- options.text is only used if there's no stored text. The field uses the callbacks of the last caller, so that it can be continued in another UI.
+-- options.text is only used if there's no stored text. The field uses the callbacks of the last caller, so that it can be continued in
+-- another UI.
 -- linked_field: another field that shares its text with this one.
 function UiState:get_text_field(name, options, linked_field)
 	--: is(linked_field, Optional(text_fields.Field))
@@ -158,8 +160,8 @@ function UiState:set_field_edit_callback(on_field_edited)
 	self.store.on_field_edited = on_field_edited
 end
 
--- Groups the changes of one gesture (ui.input, "Painting a value"). From "started" to "finished", fields record all changes to their text as one undo step.
--- "canceled" ends the gesture and undoes them; the caller has to restore everything else that it changed.
+-- Groups the changes of one gesture (ui.input, "Painting a value"). From "started" to "finished", fields record all changes to their text
+-- as one undo step. "canceled" ends the gesture and undoes them; the caller has to restore everything else that it changed.
 function UiState:set_stroke_phase(phase)
 	--: is(phase, controls.StrokePhase)
 	--: returns()

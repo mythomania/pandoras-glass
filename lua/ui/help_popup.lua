@@ -1,9 +1,5 @@
--- Shows the popup of a field's help (ui.field_help) below the word that it's about, in a popup of its own, as a window can be smaller than a list of suggestions. The field keeps the keyboard focus.
---
---   help_popup.new({ person, colors, scale, open }) -> popup; one for each window. colors() -> ui.marking_menu's. scale() -> device pixels per logical pixel
---     open(root, place, pointer) -> a ui.attached_popup, or nil
---   popup:show(field, x, y, w, h): call it before each frame. field: the one that has the focus, or nil; x, y: where its text begins; w, h: of the window (logical pixels)
---   popup:event(e) -> whether it was for it. popup:is_drawn(), popup:next_ms(), popup:close()
+-- Displays the help of a text field (ui.field_help) below the word that it's about. It's a separate popup because a window can be smaller
+-- than a list of suggestions. The field keeps the focus. Create it once for each window.
 local layout_functions = require("ui.layout_functions")
 local code_colors = require("ui.code_colors")
 local controls = require("ui.control")
@@ -26,19 +22,19 @@ local floor, max, min = math.floor, math.max, math.min
 --:   open_popup = Function({ Function({ String }, { elements.Element }), attached_popup.AttachedPopupPlacement, Optional(attached_popup.PointerEventCallback) }, { Optional(attached_popup.AttachedPopup) }),
 --: }
 
--- Logical pixels: the letters, the width of a list and the most of a text, the height that the items get at most, and the room around everything.
+-- In logical pixels. MAX_LIST_HEIGHT_PX: the maximum height of the items. PADDING_PX: the space around the content.
 local TEXT_SIZE_PX, LIST_WIDTH_PX, MAX_TEXT_WIDTH_PX, MAX_LIST_HEIGHT_PX, PADDING_PX = 14, 340, 460, 260, 8
 
 local function draw_popup_background(list, w, h, args) list:round_rect(0, 0, w, h, args[3] or 0, args[1], 1, args[2]) end
 --: is(draw_popup_background, elements.DrawFunction)
 local function draw_item_background(list, w, h, args, status)
 	if args[3] == 1 or status.is_hovered then list:round_rect(0, 0, w, h, args[1] or 0, args[2]) end
-	-- Not only the background says which one it is.
+	-- The background must not be the only sign of the active item.
 	if args[3] == 1 then list:round_rect(0, 3, 3, max(0, h - 6), 1.5, args[4]) end
 end
 --: is(draw_item_background, elements.DrawFunction)
 
--- The second child, with room around it, on the first; as wide as it would like to be, within these bounds.
+-- Returns a layout that places the second child with padding on the first. The width is the preferred one within these limits.
 local function create_padded_layout(across, down, least, most)
 	--: is(across, Number); is(down, Number); is(least, Number); is(most, Number)
 	--: returns(elements.LayoutManager)
@@ -57,7 +53,7 @@ local function create_padded_layout(across, down, least, most)
 end
 local LIST_LAYOUT, TEXT_LAYOUT, ITEM_LAYOUT = create_padded_layout(PADDING_PX, PADDING_PX, LIST_WIDTH_PX, LIST_WIDTH_PX), create_padded_layout(PADDING_PX, PADDING_PX, 0, MAX_TEXT_WIDTH_PX), create_padded_layout(8, 4, 0, math.huge)
 local SECTIONS_LAYOUT, ITEM_LINES_LAYOUT = layout_functions.create_column_layout(6), layout_functions.create_column_layout(1)
--- As high as the items, up to MOST_HIGH.
+-- As high as the items, up to the maximum height.
 local LIMITED_HEIGHT_LAYOUT = { measure_intrinsic_widths = function(children) return children.get_child(1):measure_intrinsic_widths() end, place_children = function(children, room)
 	local child = children.get_child(1)
 	local w, h = child:measure(room.width, MAX_LIST_HEIGHT_PX)
@@ -75,7 +71,8 @@ function M.new(options)
 	return setmetatable({ options = options, attached_popup = near, help = help, shown_content = shown, anchor_key = "" }, HelpPopup)
 end
 
--- What explains, for each popup that is shown: it's read once, although the popup is described again when the pointer enters it, and each time another item is active.
+-- The elements of the explanations in the current popup. The popup is described again when the pointer enters it or another item becomes
+-- active, so this avoids reading the Markdown each time.
 --: ExplanationCache = { text_color = Number, elements_by_markdown = Map(String, List(elements.Element)) }
 local function create_popup_element(o, help, popup, read)
 	--: is(o, HelpPopupOptions); is(help, field_help.Help); is(popup, field_help.HelpPopupContent); is(read, ExplanationCache)
@@ -92,7 +89,7 @@ local function create_popup_element(o, help, popup, read)
 	local children, explaining, by_kind = {}, {}, code_colors.get_problem_colors(colors.text_color) --: is(children, List(elements.Element)); is(explaining, List(elements.Element))
 	for i, text in ipairs(popup.popup_texts) do
 		local kind = text.problem_kind
-		-- What is wrong is a text, what explains is Markdown.
+		-- Messages of problems are plain text, and explanations are Markdown.
 		if not kind then
 			for j, el in ipairs(explained(text.text, TEXT_SIZE_PX, colors.text_color)) do explaining[#explaining + 1] = { discriminator = "group", key = "text " .. i .. " " .. j, layout_manager = ITEM_LINES_LAYOUT, children = { el } } end
 			continue
@@ -122,7 +119,7 @@ local function create_popup_element(o, help, popup, read)
 		children[#children + 1] = { discriminator = "group", layout_manager = LIMITED_HEIGHT_LAYOUT, children = { { discriminator = "view", key = "items", item_source = source, create_item_element = item, scrolling_layout = layout_functions.scrolling_list_layout, should_fit_content = true,
 			control = { role = "listbox", name = popup.kind == "completion" and "Suggestions" or "Fixes", active_item_key = popup.active_item_index > 0 and tostring(popup.active_item_index) or nil, scroll_request_id = popup.active_item_index } } } }
 	end
-	-- Fixes stand next to what they fix, however long the explanation is.
+	-- Fixes are next to the problem, however long the explanation is.
 	for _, one in ipairs(explaining) do children[#children + 1] = one end
 	return { discriminator = "group", layout_manager = #items > 0 and LIST_LAYOUT or TEXT_LAYOUT, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_popup_background, draw_arguments = { colors.background_color, colors.border_color, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", layout_manager = SECTIONS_LAYOUT, children = children } } }
 end
@@ -134,13 +131,15 @@ function HelpPopup:close()
 	if near then near:close() end
 end
 
+-- Must be called before each frame. focused_field: nil if no field has the focus. text_x, text_y: where the text of the field starts. All
+-- sizes are in logical pixels.
 function HelpPopup:update_popup(focused_field, text_x, text_y, window_width, window_height)
 	--: is(focused_field, Optional(text_fields.Field)); is(text_x, Number); is(text_y, Number); is(window_width, Number); is(window_height, Number)
 	--: returns()
 	local help = focused_field and focused_field.help
 	local now, near = help and help.popup, self.attached_popup
 	if near and near.is_closed then
-		-- The desktop has closed it.
+		-- The compositor has closed the popup.
 		if help and now and now == self.shown_content then help:close_popup() end
 		self:close()
 		return
@@ -148,14 +147,14 @@ function HelpPopup:update_popup(focused_field, text_x, text_y, window_width, win
 	if not focused_field or not help or not now then return near and self:close() end
 	local left, top, height = text_field_renderer.get_editor(focused_field):find_caret_position(now.start_byte)
 	if not left or not top or not height or text_x + left < 0 or text_x + left > window_width or text_y + top + height < 0 or text_y + top > window_height then
-		-- It was scrolled away, or is folded.
+		-- The word was scrolled out of view or is folded.
 		if near then self:close() end
 		return
 	end
 	local scale = self.options.get_pixels_per_unit()
 	local place = { anchor_rect = { x = floor((text_x + left) * scale), y = floor((text_y + top) * scale), w = 1, h = max(1, floor(height * scale)) }, anchor = "bottom_left", gravity = "bottom_right", offset_x = 0, offset_y = floor(2 * scale), constraint_adjustments = { "flip_y", "slide_x" } } --: is(place, attached_popup.AttachedPopupPlacement)
 	local at = place.anchor_rect.x .. " " .. place.anchor_rect.y
-	-- Another kind of popup is another one, so that it isn't seen in the size of the one before.
+	-- Open a new popup for another kind of content, so that it doesn't appear with the size of the previous one.
 	local shown = self.shown_content
 	if near and shown and (shown.kind ~= now.kind or help ~= self.help) then
 		self:close()
@@ -183,6 +182,7 @@ function HelpPopup:update_popup(focused_field, text_x, text_y, window_width, win
 	if near then near:draw_if_changed() end
 end
 
+-- Returns whether the event was for this popup.
 function HelpPopup:handle_event(event)
 	--: is(event, windows.WindowEvent)
 	--: returns(Boolean)
