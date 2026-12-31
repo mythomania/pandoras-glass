@@ -230,7 +230,7 @@ end
 local ItemRow = {}
 ItemRow.__index = ItemRow
 
-function ItemRow:measure_intrinsic_widths() return 0, self.w end
+function ItemRow:measure_intrinsic_widths() return 0, self.column_width end
 function ItemRow:get_min_and_empty_width()
 	--: returns(Optional(Number), Number)
 	return nil, 0
@@ -242,25 +242,25 @@ function ItemRow:measure(width, _)
 	--: returns(Number, Number)
 	local height, has_equal_heights, items = 0, true, self.items
 	--: is(items, elements.LayoutChildren)
-	for i = self.first, self.last do
-		local _, item_height = items.get_child(i):measure(self.w, nil)
-		has_equal_heights = has_equal_heights and (i == self.first or item_height == height)
+	for i = self.first_index, self.last_index do
+		local _, item_height = items.get_child(i):measure(self.column_width, nil)
+		has_equal_heights = has_equal_heights and (i == self.first_index or item_height == height)
 		height = max(height, item_height)
 	end
-	self.high = not has_equal_heights and height or nil
-	return width, height + self.below
+	self.common_item_height = not has_equal_heights and height or nil
+	return width, height + self.space_below_px
 end
 
 function ItemRow:set_position(_, y)
 	--: is(_, Number)
 	--: is(y, Number)
 	--: returns()
-	for i = self.first, self.last do
-		local column = i - self.first
+	for i = self.first_index, self.last_index do
+		local column = i - self.first_index
 		-- Items that are narrower than the column are aligned with the side where reading starts.
 		local child = self.items.get_child(i)
-		local width = child:measure(self.w, self.high)
-		child:set_position((self.rtl and self.n - 1 - column or column) * (self.w + self.gap) + (self.rtl and self.w - width or 0), y)
+		local width = child:measure(self.column_width, self.common_item_height)
+		child:set_position((self.is_right_to_left and self.column_count - 1 - column or column) * (self.column_width + self.gap_px) + (self.is_right_to_left and self.column_width - width or 0), y)
 	end
 end
 function ItemRow:get_content_height()
@@ -299,8 +299,8 @@ function M.create_scrolling_grid_layout(min_column_width_px, gap_px, leading_spa
 			--: returns(elements.LayoutChild)
 			local layout_child = rows_by_index[row_index]
 			if layout_child then return layout_child end
-			local new_row = layout_child_from_item_row(setmetatable({ items = items, first = (row_index - 1) * column_count + 1, last = min(count, row_index * column_count), w = column_width,
-				gap = gap_px, below = row_index < row_count and gap_px or 0, rtl = available_space.is_right_to_left, n = column_count, high = nil }, ItemRow))
+			local new_row = layout_child_from_item_row(setmetatable({ items = items, first_index = (row_index - 1) * column_count + 1, last_index = min(count, row_index * column_count), column_width = column_width,
+				gap_px = gap_px, space_below_px = row_index < row_count and gap_px or 0, is_right_to_left = available_space.is_right_to_left, column_count = column_count, common_item_height = nil }, ItemRow))
 			rows_by_index[row_index] = new_row
 			return new_row
 		end

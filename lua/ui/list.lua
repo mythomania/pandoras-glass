@@ -142,9 +142,9 @@ local function handle_key(self, key_event)
 	elseif key_event.key_name == "escape" and not options.should_open_on_single_press and list_selection.selected_count > 0 then run_after_pending_queries(function() list_selection:set_selected_keys({}) end)
 	elseif on_unhandled_key and on_unhandled_key(key_event) then return true
 	elseif typed_text then
-		local text, later = self.type_ahead:add_typed_text(typed_text, key_event.time_ms)
+		local text, should_try_active_last = self.type_ahead:add_typed_text(typed_text, key_event.time_ms)
 		run_after_pending_queries(function()
-			options.source_queries.find_next_by_name_prefix(text, get_current_active_key(self), later, function(found_key)
+			options.source_queries.find_next_by_name_prefix(text, get_current_active_key(self), should_try_active_last, function(found_key)
 				if found_key then list_selection:set_selected_keys_and_activate_first({ found_key }) end
 			end)
 		end)
@@ -157,13 +157,13 @@ function ListBox:get_list_control()
 	--: returns(controls.ControlProperties)
 	local options = self.list_options
 	local source, choice = options.item_source, options.list_selection
-	local _, asked = choice:get_active_key()
+	local _, scroll_request_id = choice:get_active_key()
 	local active = get_current_active_key(self)
 	local press = nil --: is(press, Optional(Function({ controls.PressEvent }, {})))
 	-- With Shift or Ctrl, the user wanted to extend the selection and missed the item, so keep the selection.
 	if not options.should_open_on_single_press then press = function(press_event) if not press_event.is_shift_pressed and not press_event.is_ctrl_pressed then options.source_queries.run_after_pending_queries(function() choice:set_selected_keys({}) end) end end end
 	return {
-		press = press, role = "listbox", name = options.name, is_focusable = true, active_item_key = active, scroll_request_id = asked, is_focus_requested = self.is_focus_requested, should_capture_key = options.should_capture_key, get_copied_text = options.get_copied_text, paste_text = options.paste_text,
+		press = press, role = "listbox", name = options.name, is_focusable = true, active_item_key = active, scroll_request_id = scroll_request_id, is_focus_requested = self.is_focus_requested, should_capture_key = options.should_capture_key, get_copied_text = options.get_copied_text, paste_text = options.paste_text,
 		item_selection = { is_multiple = true, list_selected_keys = function() return self:list_selected_keys() end, set_selected_keys = function(keys) choice:set_selected_keys(keys) end },
 		-- Only if the focus was moved with the keyboard. A press on an item already determines the start, and the list must not scroll
 		-- under the pointer.

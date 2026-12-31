@@ -2442,7 +2442,7 @@ local function collect_picture(tree_state, drawing_pass, deferred_node, group_ef
 	local previous_picture, display_list = node.picture, node.display_list
 	local backdrop, root = group_effects.backdrop, node
 	while backdrop and root.parent do root = root.parent end
-	local fresh = not previous_picture or not display_list or not are_placed_lists_equal(previous_picture.leaves, placed_lists) or previous_picture.w ~= width or previous_picture.h ~= height or previous_picture.high ~= root.height
+	local fresh = not previous_picture or not display_list or not are_placed_lists_equal(previous_picture.placed_lists, placed_lists) or previous_picture.width ~= width or previous_picture.height ~= height or previous_picture.window_height ~= root.height
 	if fresh or not display_list then
 		local content_list = display_lists.new()
 		if backdrop then
@@ -2451,17 +2451,17 @@ local function collect_picture(tree_state, drawing_pass, deferred_node, group_ef
 			moved_backdrop_list:group(backdrop_list, { translation_x = -x, translation_y = -y })
 			content_list:group(moved_backdrop_list, { clip_shape = { x = 0, y = 0, width = width, height = height } })
 		end
-		for _, leaf in ipairs(placed_lists) do
-			local target_list, is_clipped = content_list, leaf.clip_left_px > -MAX_PICTURE_EXTENT_PX or leaf.clip_top_px > -MAX_PICTURE_EXTENT_PX or leaf.clip_right_px < MAX_PICTURE_EXTENT_PX or leaf.clip_bottom_px < MAX_PICTURE_EXTENT_PX
+		for _, placed_list in ipairs(placed_lists) do
+			local target_list, is_clipped = content_list, placed_list.clip_left_px > -MAX_PICTURE_EXTENT_PX or placed_list.clip_top_px > -MAX_PICTURE_EXTENT_PX or placed_list.clip_right_px < MAX_PICTURE_EXTENT_PX or placed_list.clip_bottom_px < MAX_PICTURE_EXTENT_PX
 			if is_clipped then target_list = display_lists.new() end
-			target_list:group(leaf.display_list, { translation_x = leaf.x, translation_y = leaf.y })
+			target_list:group(placed_list.display_list, { translation_x = placed_list.x, translation_y = placed_list.y })
 			if is_clipped then
-				content_list:group(target_list, { clip_shape = { x = leaf.clip_left_px / scale, y = leaf.clip_top_px / scale, width = (leaf.clip_right_px - leaf.clip_left_px) / scale, height = (leaf.clip_bottom_px - leaf.clip_top_px) / scale } })
+				content_list:group(target_list, { clip_shape = { x = placed_list.clip_left_px / scale, y = placed_list.clip_top_px / scale, width = (placed_list.clip_right_px - placed_list.clip_left_px) / scale, height = (placed_list.clip_bottom_px - placed_list.clip_top_px) / scale } })
 			end
 		end
 		display_list = display_lists.new()
 		display_list:group(content_list, { transform = compute_effect_transform(group_effects, width, height), opacity = group_effects.opacity, blend_mode = group_effects.blend_mode, clip_shape = group_effects.clip_shape and compute_clip_shape(group_effects.clip_shape, width, height) })
-		node.display_list, node.picture = display_list, { leaves = placed_lists, w = width, h = height, high = root.height }
+		node.display_list, node.picture = display_list, { placed_lists = placed_lists, width = width, height = height, window_height = root.height }
 	end
 	if not drawing_pass.is_one_picture then update_drawn_position(tree_state, node, x, y, fresh, display_list) end
 	local placed_display_lists = drawing_pass.placed_lists
@@ -2506,9 +2506,9 @@ function UI:create_frame()
 	end
 	for _, rect in ipairs(regions.clip_to_size(tree_state.damage_rects, width, height)) do rects[#rects + 1] = rect end
 	local frame_list = display_lists.new()
-	for _, leaf in ipairs(placed_lists) do
-		local x, y = leaf.x, leaf.y
-		frame_list:group(leaf.display_list, { translation_x = x, translation_y = y, clip_rect = { x = leaf.clip_left_px / scale - x, y = leaf.clip_top_px / scale - y, width = (leaf.clip_right_px - leaf.clip_left_px) / scale, height = (leaf.clip_bottom_px - leaf.clip_top_px) / scale } })
+	for _, placed_list in ipairs(placed_lists) do
+		local x, y = placed_list.x, placed_list.y
+		frame_list:group(placed_list.display_list, { translation_x = x, translation_y = y, clip_rect = { x = placed_list.clip_left_px / scale - x, y = placed_list.clip_top_px / scale - y, width = (placed_list.clip_right_px - placed_list.clip_left_px) / scale, height = (placed_list.clip_bottom_px - placed_list.clip_top_px) / scale } })
 	end
 	tree_state.damage_rects, tree_state.damage_rect_count, tree_state.is_redraw_needed = {}, 0, false
 	return frame_list, rects

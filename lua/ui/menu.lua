@@ -283,8 +283,8 @@ local function handle_key(self, key_event)
 				return menu_item and menu_item.name or ""
 			end }
 		--: is(source, controls.ItemSource)
-		local text, later = self.type_ahead:add_typed_text(typed, key_event.time_ms)
-		self.menu_options.item_query_queue:create_queries_for_source(source).find_next_by_name_prefix(text, self.active_key, later, function(found_key)
+		local text, should_try_active_last = self.type_ahead:add_typed_text(typed, key_event.time_ms)
+		self.menu_options.item_query_queue:create_queries_for_source(source).find_next_by_name_prefix(text, self.active_key, should_try_active_last, function(found_key)
 			if found_key and self.is_menu_open then set_active_item(self, found_key) end
 		end)
 	end

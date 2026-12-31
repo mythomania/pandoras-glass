@@ -478,7 +478,7 @@ function AdjacentControls:update()
 			local used_width = used_width_by_placement[control.placement] or 0
 			if placed_popup.was_drawn then placed_popup.popup:set_trailing_space(used_width) end
 			-- A new line has its own space.
-			used_width_by_placement[control.placement] = placed_popup.line_start and 0 or used_width + placed_popup.popup.w + self.options.gap_px
+			used_width_by_placement[control.placement] = placed_popup.line_start and 0 or used_width + placed_popup.popup.width + self.options.gap_px
 		end
 	end
 end

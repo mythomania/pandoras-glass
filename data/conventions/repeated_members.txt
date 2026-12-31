@@ -4408,7 +4408,6 @@ lua/ui/menu.lua MenuItem: state_names key name run list_submenu_items checked_st
 lua/ui/menu.lua MenuOptions: name list_items timer_queue is_right_to_left item_query_queue
 lua/ui/attached_popup.lua AttachedPopupPlacement: anchor_rect anchor gravity offset_x offset_y constraint_adjustments is_pointer_transparent
 lua/ui/attached_popup.lua AttachedPopupOptions: copy_text window user_preferences now_ms ui_state create_content placement set_cursor on_pointer_event
-lua/ui/attached_popup.lua -: w
 lua/ui/page.lua HtmlPageOptions: language is_right_to_left get_picture_resource get_document_url
 lua/ui/palette.lua ItemThumbnail: image text
 lua/ui/palette.lua PaletteItem: is_destructive is_first rank is_last key label secondary_text shortcut_text run

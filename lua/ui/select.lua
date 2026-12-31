@@ -90,8 +90,8 @@ local function handle_jump_key(self, key_event)
 	if key_name == "home" then source_queries.find_key_at_delta(nil, 1, activate_found_key)
 	elseif key_name == "end" then source_queries.find_key_at_delta(nil, huge, activate_found_key)
 	elseif typed then
-		local text, later = self.type_ahead:add_typed_text(typed, key_event.time_ms)
-		source_queries.find_next_by_name_prefix(text, self.active_key, later, activate_found_key)
+		local text, should_try_active_last = self.type_ahead:add_typed_text(typed, key_event.time_ms)
+		source_queries.find_next_by_name_prefix(text, self.active_key, should_try_active_last, activate_found_key)
 	end
 	return true
 end
