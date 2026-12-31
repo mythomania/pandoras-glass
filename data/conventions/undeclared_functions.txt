@@ -265,7 +265,6 @@ lua/pdog/startup/clipboard.lua: return
 lua/pdog/startup/code_help.lua: return
 lua/pdog/startup/disk_usage.lua: return
 lua/pdog/startup/exported_files.lua: return
-lua/pdog/startup/folder_migration.lua: return
 lua/pdog/startup/fonts.lua: return
 lua/pdog/startup/global_shortcuts.lua: return
 lua/pdog/startup/indexes.lua: return

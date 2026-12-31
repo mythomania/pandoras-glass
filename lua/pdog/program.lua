@@ -400,8 +400,7 @@ function M.new(o)
 		if f.recent ~= nil then
 			for _, one in ipairs(values.expect_items(f.recent)) do
 				local r = values.expect_fields(one)
-				-- path: from before things were kept by their keys.
-				recent[#recent + 1] = { key = r.key ~= nil and values.expect_text(r.key) or kept.key(disk.entry_address_from_path(reach, values.expect_text(r.path))), is_folder = values.expect_boolean(r.is_folder) }
+				recent[#recent + 1] = { key = values.expect_text(r.key), is_folder = values.expect_boolean(r.is_folder) }
 			end
 		end
 		if f.use ~= nil then
@@ -455,13 +454,8 @@ function M.new(o)
 		o.log("Unsaved changes can't be backed up: " .. why)
 		for _, one in ipairs(all) do one.show_message("Can't back up unsaved changes: " .. why .. ". Save the file to keep them.") end
 	end }), kept, function(path) return disk.entry_address_from_path(reach, path) end, disk.path_from_address)
-	-- Its entries have a key where their address was.
+	-- Its entries have a key as their address.
 	local closed = recently_closed.new({ saved_state = type(saved) == "table" and saved.discriminator == "object" and saved.fields.closed or nil, now_unix_seconds = o.now_unix_seconds })
-	closed.update_moved_addresses(function(at)
-		local key = not require("pdog.persistent_references").is_key(at) and kept.key(at)
-		if key and key ~= at then return key, nil end
-		return nil, nil
-	end)
 	-- Windows, by id, that end without the person having closed them for good or bad: what they showed is answered, or they open anew.
 	local is_passing = {} --: is(is_passing, Set(Number))
 	-- Those that are shown in a part of another window (open_inside); whether their state is in done_in.

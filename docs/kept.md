@@ -17,7 +17,7 @@ built this and answered by the coordinating agent; they are marked so. Nothing h
   This is the shape of Cap'n Proto's capabilities and of the browser's handles: an opaque token outside, a table on the side that owns the thing. It is this source's own
   table, not a registry that every kind of thing has to use.
 - `pdog/address_references.lua`: wraps the keepers that are asked by address (unsaved texts, Back and Forward, the properties store), so that they store keys.
-- `pdog/startup/persistent_references.lua`: makes them at the start, and keeps the copies named under "What changed on disk".
+- `pdog/startup/persistent_references.lua`: makes them at the start.
 
 A record is `{ id, path, token, state, used, was }`. The lookups by id, by path, by token and by an earlier path are each one lookup in a map; nothing passes over all
 records except the start, the sweep and writing the file.
@@ -119,17 +119,7 @@ record doesn't depend on its position in the file or on any other record, and no
 - **The file is written whole by one program,** the last writer wins; two programs on one state folder would overwrite each other's records.
 - **A copied state** makes ids that can't collide with the original's new ones, but the same id can then have two different paths, and nothing decides between them.
 
-## What changed on disk
-
-The change is one way (the coordinator's answer): `open.json`, the files of unsaved texts and the properties in the store have keys where they had paths, and a version
-of the program from before can't read them. So before the first write, once, when the state folder has no `kept.json`, each of these is copied beside itself with
-`.before-kept-keys` at the end of its name, in the state folder (`~/.local/state/pdog/`, or `$XDG_STATE_HOME/pdog/`):
-
-- `open.json.before-kept-keys`, `open.new.json.before-kept-keys`
-- `stores/pdog.before-kept-keys`, `stores/pdog-wal.before-kept-keys`
-- `written.N.before-kept-keys` for each file of unsaved text
-
-The program never reads or removes them. To go back: stop the program, remove `kept.json`, and put each copy back under its name.
+## What is on disk
 
 `kept.json` has the paths of kept things, with up to 4 earlier paths of each. It is in the state folder, which only its owner can read, as `open.json` is. Nothing is
 written into the kept files or beside them: no extended attribute carries an identifier.
