@@ -447,21 +447,27 @@ function T.random_parts_are_found_as_by_looking_at_all()
 				local kind = random_of(12)
 				if kind <= 2 then one.set("title", WORDS[random_of(3)] .. random_of(9))
 				elseif kind == 3 then one.set("text", random_of(2) == 1 and WORDS[random_of(3)] or nil)
-				elseif kind <= 5 then one.add("shows", entries[random_of(3)], "a")
-				elseif kind == 6 then one.take("shows", entries[random_of(3)])
+				elseif kind <= 5 then one.add_object_link("shows", entries[random_of(3)], "a")
+				elseif kind == 6 then one.remove_link("shows", entries[random_of(3)])
 				elseif kind == 7 then one.delete()
 				elseif kind == 8 then one.restore()
 				elseif kind <= 10 then one.set_link("of", random_of(4) > 1 and other or nil)
 				else one.set("kind", random_of(3) == 1 and "mark" or "page") end
 			end
+			local asked, wanted, got = nil, nil, nil
 			pcall(store.change, { "x" }, function()
 				for _ = 1, random_of(4) do act() end
 				if random_of(5) == 1 then
-					local asked = query()
-					local list = store.find(asked)
-					eq(list_of(list), expected(function(thing) return thing end, asked), "in the middle of a change")
+					asked = query()
+					wanted = expected(function(thing) return thing end, asked)
+					got = list_of(store.find_objects(asked))
 				end
 			end)
+			-- Outside of the pcall, which is for changes that are refused and would hide a failure.
+			if asked then
+				assert(wanted, "the expected list couldn't be made")
+				eq(got, wanted, "in the middle of a change")
+			end
 			if random_of(3) == 1 then keeper.work(random_of(3)) end
 			if #lists > 8 then table.remove(lists, 1) end
 			local asked, kind = query(), random_of(5)
