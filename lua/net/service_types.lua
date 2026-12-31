@@ -122,7 +122,8 @@ local function flatten(data_type, named_types, depth)
 					-- If both parts describe the field, the more specific type wins, and the field is required if either part requires it.
 					local better_field = earlier_field.data_type.discriminator == "any" and field or earlier_field
 					fields[index] = { name = field.name, data_type = better_field.data_type, is_required = earlier_field.is_required or field.is_required, description = better_field.description or field.description,
-						default_value = better_field.default_value, is_response_only = better_field.is_response_only }
+						default_value = better_field.default_value, is_response_only = better_field.is_response_only,
+						xml_mapping = earlier_field.xml_mapping or field.xml_mapping }
 				else
 					fields[#fields + 1] = field
 					index_by_name[field.name] = #fields

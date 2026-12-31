@@ -10,6 +10,7 @@ local imap = require("net.imap")
 local ipp = require("net.ipp")
 local json = require("web.json")
 local modules = require("net.service_module_writer")
+local openapi = require("net.openapi")
 local routes = require("net.routes")
 local schema = require("net.json_schema")
 local services = require("net.service")
@@ -25,6 +26,16 @@ local function lists_of(service) return services.find_operation(service, "calend
 return {
 	yaml_as_json = function()
 		eq(json.serialize(assert(yaml.parse_yaml("a: [1, 'x']\nb:\n  - c: |\n      two\n      lines\n  - yes\nd: ~\n"))), '{"a":[1,"x"],"b":[{"c":"two\\u000alines\\u000a"},"yes"],"d":null}')
+	end,
+
+	a_field_keeps_its_xml_name_in_all_of = function()
+		local document = value('{"openapi":"3.0.0","info":{"title":"t","version":"1"},"paths":{"/p":{"post":{"operationId":"op","responses":{},"requestBody":'
+			.. '{"content":{"application/xml":{"schema":{"allOf":['
+			.. '{"type":"object","properties":{"pet":{"type":"string","xml":{"name":"Animal","attribute":true}}}},'
+			.. '{"type":"object","required":["pet"],"properties":{"pet":{"type":"string"}}}]}}}}}}}}')
+		local read = assert(openapi.service_from_document(document))
+		local request = routes.create_request(read.routes.op, { body = value('{"pet":"cat"}') }, read.service_description.named_types, "")
+		assert(request.body:find('Animal="cat"', 1, true), request.body)
 	end,
 
 	-- The example of AWS's documentation: "GET Object" in "Authenticating Requests: Using the Authorization Header".
