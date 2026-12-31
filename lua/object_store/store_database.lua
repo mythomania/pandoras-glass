@@ -37,6 +37,16 @@ local M = {}
 --:     now_ms = Function({}, { Number }), is_helped = Optional(Boolean) }
 -- What is known of a change before it's stored, some of it only once f has run. says: packed. doing: whose undo it belongs to, "" for none
 --: NewChange = { encoded_description = String, program_name = String, program_version = String, undo_name = String }
+-- has_waited: Whether the change has already waited in a queue. If another process is writing, make_change then returns at once.
+-- max_run_ms: After this time, the change is paused at the next pause_if_due(), and continue_change has to be called.
+--: ChangeTiming = { has_waited = Boolean, max_run_ms = Number }
+-- applied: It can be undone. undone: It can be redone. settled: Neither.
+--: UndoState = OneOf("applied", "undone", "settled")
+--: UndoDirection = OneOf("undo", "redo")
+-- When a value was current. ended_by_change: nil if it still is.
+--: StatementPeriod = { began_by_change = Number, ended_by_change = Optional(Number) }
+-- position_key: Sorts the item among the others of its set.
+--: SetItem = { item_number = Number, position_key = String }
 --: StoredChange = { change_number = Number, made_at_unix_seconds = Number, encoded_description = String, program_name = String, program_version = String, encoded_addresses = String }
 -- Who made a change, as far as undo has to know. doing: 0 for none
 --: ChangeOrigin = { undo_name_number = Number, undone_change = Number }
@@ -361,6 +371,7 @@ function M.open_store_database(options)
 end
 
 function StoreDatabase:close()
+	--: returns()
 	self.database:close()
 	if self.spare_connection then self.spare_connection.database:close() end
 end
@@ -374,6 +385,7 @@ function StoreDatabase:get_prepared_statement(name)
 end
 
 function StoreDatabase:get_last_change_number()
+	--: returns(Number)
 	local last = self:get_prepared_statement("last")
 	last:read_first_row({})
 	return last:get_number(1) or 0
@@ -381,6 +393,7 @@ end
 
 -- Everything until now survives a power cut from here on. False: another process is writing, and nothing was done.
 function StoreDatabase:sync_to_disk()
+	--: returns(Boolean)
 	self.database:execute("pragma synchronous = full")
 	local worked, is_done = pcall(function() return self.database:run_transaction(function() self:get_prepared_statement("settle"):execute({}) end) end)
 	self.database:execute("pragma synchronous = normal")
@@ -391,6 +404,7 @@ end
 -- Brings the log into the file and waits for the disk -> how many pages the log has, and whether all of it was. For who helps others:
 -- nobody has to wait for this, but it can take long.
 function StoreDatabase:checkpoint_log()
+	--: returns(Number, Boolean)
 	local query = self:get_prepared_statement("store_log")
 	query:read_first_row({})
 	local pages, stored = query:get_number(2) or 0, query:get_number(3) or 0
@@ -425,6 +439,7 @@ function StoreDatabase:ensure_name_number(text)
 end
 
 function StoreDatabase:list_name_numbers()
+	--: returns(List(Number))
 	local all, query = {}, self:get_prepared_statement("names")
 	--: is(all, List(Number))
 	query:for_each_row({}, function()
@@ -664,21 +679,22 @@ end
 function StoreDatabase:list_statement_periods(address, before, max_count)
 	--: is(address, Address)
 	--: is(before, Number); is(max_count, Number)
+	--: returns(List(StatementPeriod))
 	local list = {}
-	--: is(list, List({ made = Number, ended = Optional(Number) }))
+	--: is(list, List(StatementPeriod))
 	local object_number, field, source, item = address.thing, address.field, address.source, address.item
 	-- The one that was so then may have begun before it.
 	local after = self:get_prepared_statement("after")
 	if after:read_first_row({ object_number, field, source, item, before - 1 }) then
 		local written_by_change = after:get_number(1) or 0
-		if written_by_change < before then list[1] = { made = written_by_change, ended = after:get_number(2) } end
+		if written_by_change < before then list[1] = { began_by_change = written_by_change, ended_by_change = after:get_number(2) } end
 	else
 		local _, written_by_change = get_current_value(self, object_number, field, source, item)
-		if written_by_change and written_by_change < before then list[1] = { made = written_by_change, ended = nil } end
+		if written_by_change and written_by_change < before then list[1] = { began_by_change = written_by_change, ended_by_change = nil } end
 	end
 	local query = self:get_prepared_statement("before")
 	query:for_each_row({ object_number, field, source, item, before, max_count }, function()
-		list[#list + 1] = { made = query:get_number(1) or 0, ended = query:get_number(2) }
+		list[#list + 1] = { began_by_change = query:get_number(1) or 0, ended_by_change = query:get_number(2) }
 		return #list >= max_count
 	end)
 	return list
@@ -726,8 +742,9 @@ end
 function StoreDatabase:list_set_items(object_number, field, at_change)
 	--: is(object_number, Number); is(field, Number)
 	--: is(at_change, Optional(Number))
+	--: returns(List(SetItem))
 	local list, known = {}, {}
-	--: is(list, List({ item = Number, place = String }))
+	--: is(list, List(SetItem))
 	--: is(known, Map(Number, Boolean))
 	local items = {}
 	--: is(items, List(Number))
@@ -745,7 +762,7 @@ function StoreDatabase:list_set_items(object_number, field, at_change)
 			known[item] = true
 			local value = self:get_effective_value(object_number, field, item, at_change)
 			local place = value and record_encoding.decode_plain_value(value)
-			if type(place) == "string" then list[#list + 1] = { item = item, place = place } end
+			if type(place) == "string" then list[#list + 1] = { item_number = item, position_key = place } end
 		end
 	end
 	return list
@@ -917,10 +934,16 @@ local function flush_records(self, n)
 end
 
 -- What was put until now is found from here on, also in the middle of a change.
-function StoreDatabase:flush() if self.active_change then flush_records(self, self.active_change.change_number) end end
+function StoreDatabase:flush()
+	--: returns()
+	if self.active_change then flush_records(self, self.active_change.change_number) end
+end
 
 -- What is still being sorted.
-function StoreDatabase:list_unsorted_orders() return self.unsorted_orders end
+function StoreDatabase:list_unsorted_orders()
+	--: returns(List(SortOrder))
+	return self.unsorted_orders
+end
 
 -- What the things of a kind are sorted by, or being sorted by.
 function StoreDatabase:list_sort_fields(kind)
@@ -940,6 +963,7 @@ end
 
 -- The largest number that a thing has.
 function StoreDatabase:get_max_object_number()
+	--: returns(Number)
 	local query = self:get_prepared_statement("newest")
 	query:read_first_row({})
 	return query:get_number(1) or 0
@@ -956,6 +980,7 @@ end
 
 -- All kinds that there ever were.
 function StoreDatabase:list_object_types()
+	--: returns(List(Number))
 	local kinds = {}
 	--: is(kinds, List(Number))
 	for kind in pairs(self.sort_fields_by_type) do kinds[#kinds + 1] = kind end
@@ -999,6 +1024,7 @@ end
 -- Whether all that should be sorted is. As long as it isn't, whoever waits for that has to ask again: another process may be the one that
 -- sorts, and none has to say when it's done.
 function StoreDatabase:retry_requested_orders()
+	--: returns(Boolean)
 	if self.active_change then return false end
 	local wished = self.requested_orders
 	self.requested_orders = {}
@@ -1147,6 +1173,7 @@ end
 
 -- -> whether there may be more, and whether nothing was done. If another process is writing, nothing is done: who writes for a person comes first.
 function StoreDatabase:process_pending_work()
+	--: returns(Boolean, Boolean)
 	if self.active_change then return false, false end
 	-- Another process may have asked for a list by another field, which is no change that `notice` sees.
 	read_orders(self)
@@ -1200,6 +1227,7 @@ local function notify_changed_objects(self, n, wrote)
 end
 
 function StoreDatabase:detect_external_changes()
+	--: returns(Boolean)
 	-- What was sorted there is no change.
 	if self.unsorted_orders[1] then read_orders(self) end
 	local last = self:get_last_change_number()
@@ -1321,6 +1349,7 @@ end
 
 -- A change that takes long can stand still here for a while. Everybody else goes on, and sees nothing of it.
 function StoreDatabase:pause_if_due()
+	--: returns()
 	local going = self.pausable_change
 	if going and self.active_change and self.now_ms() >= going.suspend_at_ms then going.suspend() end
 end
@@ -1342,11 +1371,10 @@ end
 
 -- is_again: it waited its turn already, so if another process still writes, that's said at once. ms: for how long f may run before it stands
 -- still, nil: until it's done
-function StoreDatabase:make_change(making, f, is_again, ms)
+function StoreDatabase:make_change(making, f, timing)
 	--: is(making, NewChange)
 	--: is(f, Function({}, {}))
-	--: is(is_again, Optional(Boolean))
-	--: is(ms, Optional(Number))
+	--: is(timing, ChangeTiming)
 	--: returns(Boolean)
 	if self.active_change then error("a change inside of a change", 0) end
 	-- This process is the one that writes.
@@ -1385,7 +1413,7 @@ function StoreDatabase:make_change(making, f, is_again, ms)
 	local function finish()
 		--: returns(Boolean)
 		self.active_change = nil
-		if is_again then database:set_busy_timeout_ms(BUSY_TIMEOUT_MS) end
+		if timing.has_waited then database:set_busy_timeout_ms(BUSY_TIMEOUT_MS) end
 		if not is_done and not why then return false end
 		if why or wrote == "" then
 			-- What was read or made meanwhile may be of what isn't there now.
@@ -1405,7 +1433,7 @@ function StoreDatabase:make_change(making, f, is_again, ms)
 		end
 		return true
 	end
-	if is_again then database:set_busy_timeout_ms(0) end
+	if timing.has_waited then database:set_busy_timeout_ms(0) end
 	local function pause() end
 	local going = { resume = function() return true end, suspend = pause, suspend_at_ms = 0, written_value_count = 0, expected_value_count = nil, connection_state = nil, finish_change = finish }
 	--: is(going, PausableChange)
@@ -1414,7 +1442,7 @@ function StoreDatabase:make_change(making, f, is_again, ms)
 		run()
 	end)
 	self.pausable_change = going
-	return self:continue_change(ms or math.huge)
+	return self:continue_change(timing.max_run_ms)
 end
 
 -- Who made a change. What takes back another has no undo of its own.
@@ -1677,12 +1705,12 @@ function StoreDatabase:had_statements(object_number, at_change)
 end
 
 -- The change that undo (or, if forth, doing it again) is about next.
-function StoreDatabase:find_next_undo_step(doing, forth)
+function StoreDatabase:find_next_undo_step(doing, direction)
 	--: is(doing, String)
-	--: is(forth, Boolean)
+	--: is(direction, UndoDirection)
 	--: returns(Optional(Number))
 	local name = self:find_name_number(doing)
-	local query = self:get_prepared_statement(forth and "forth" or "back")
+	local query = self:get_prepared_statement(direction == "redo" and "forth" or "back")
 	if not name or not query:read_first_row({ name }) then return nil end
 	return query:get_number(1)
 end
@@ -1711,17 +1739,18 @@ end
 
 -- Whether this change has written anything.
 function StoreDatabase:has_written()
+	--: returns(Boolean)
 	local current = self.active_change
 	return current ~= nil and (current.address_parts[1] ~= nil or current.address_chunks[1] ~= nil)
 end
 
 -- Whose change undo (or, if forth, doing it again) would be about next, of all names for which fits(doing) says so; and the change that
 -- did it, or that took it back.
-function StoreDatabase:find_last_undo_name(fits, forth)
+function StoreDatabase:find_last_undo_name(fits, direction)
 	--: is(fits, Function({ String }, { Boolean }))
-	--: is(forth, Boolean)
+	--: is(direction, UndoDirection)
 	--: returns(Optional(String), Optional(Number))
-	local query, known, found, change = self:get_prepared_statement(forth and "all_forth" or "all_back"), {}, nil, nil
+	local query, known, found, change = self:get_prepared_statement(direction == "redo" and "all_forth" or "all_back"), {}, nil, nil
 	--: is(known, Map(Number, Boolean))
 	--: is(found, Optional(String))
 	--: is(change, Optional(Number))
@@ -1738,12 +1767,13 @@ end
 
 -- What can be done about the change n from here on: "again", as this change takes it back; "back", as it was done again; "nothing". Only
 -- inside of a change.
-function StoreDatabase:set_undo_state(n, what)
+function StoreDatabase:set_undo_state(n, undo_state)
 	--: is(n, Number)
-	--: is(what, String)
+	--: is(undo_state, UndoState)
 	--: returns()
 	local current = self.active_change
-	self:get_prepared_statement("mark"):execute({ what == "again" and 1 or what == "back" and 0 or 2, what == "again" and current and current.change_number or 0, n })
+	local stored_state = undo_state == "applied" and 0 or undo_state == "undone" and 1 or 2
+	self:get_prepared_statement("mark"):execute({ stored_state, undo_state == "undone" and current and current.change_number or 0, n })
 end
 
 M.StoreDatabase = StoreDatabase

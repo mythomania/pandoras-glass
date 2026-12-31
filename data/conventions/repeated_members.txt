@@ -4120,7 +4120,7 @@ lua/object_store/store_database.lua SortedPosition: object_number
 lua/object_store/store_database.lua SortOrder: field
 lua/object_store/store_database.lua SearchableObject: object_number properties
 lua/object_store/store_database.lua ConnectionState: database
-lua/object_store/store_database.lua -: made ended item place n wrote
+lua/object_store/store_database.lua -: n wrote
 lua/object_store/ordered_keys.lua OrderedKeys: count key_at index_of
 lua/object_store/record_encoding.lua EncodedStatement: field source made steps bytes
 lua/object_store/record_encoding.lua StatementAddress: thing field source item

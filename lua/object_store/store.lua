@@ -267,8 +267,8 @@ local function links(scope, id, field)
 	local thing, name = kept:find_object_number(id), kept:find_name_number(field)
 	if not thing or not name then return ids end
 	for _, one in ipairs(kept:list_set_items(thing, name, scope.at)) do
-		local item = kept:get_object_id(one.item)
-		ids[#ids + 1], places[item] = item, one.place
+		local item = kept:get_object_id(one.item_number)
+		ids[#ids + 1], places[item] = item, one.position_key
 	end
 	table.sort(ids, function(a, b)
 		--: is(a, String)
@@ -422,8 +422,8 @@ local function log_of(scope, ids, before, most)
 		local thing = kept:find_object_number(id)
 		for _, address in ipairs(thing and kept:list_statement_addresses(thing, nil) or {}) do
 			for _, one in ipairs(kept:list_statement_periods(address, before, most)) do
-				add(one.made)
-				add(one.ended)
+				add(one.began_by_change)
+				add(one.ended_by_change)
 			end
 		end
 	end
@@ -487,14 +487,14 @@ local function was(scope, id, field, before, most)
 	for _, address in ipairs(kept:list_statement_addresses(thing, name)) do
 		if address.item == 0 then
 			for _, one in ipairs(kept:list_statement_periods(address, before, most)) do
-				local made, change = one.made, kept:get_change(one.made)
+				local made, change = one.began_by_change, kept:get_change(one.began_by_change)
 				local function value() return (kept:get_statement_value(thing, name, address.source, 0, made)) end
 				if change then
 					local entry = { value = function()
 							local bytes = value()
 							return bytes and packed.decode_plain_value(bytes)
 						end, link = function() return linked_id(scope, value()) end, content = function() return content_of(scope, value()) end,
-						author = { program = change.program_name, version = change.program_version }, change = made, time = change.made_at_unix_seconds, says = words_of(scope, made), ended = one.ended }
+						author = { program = change.program_name, version = change.program_version }, change = made, time = change.made_at_unix_seconds, says = words_of(scope, made), ended = one.ended_by_change }
 					--: is(entry, Was)
 					all[#all + 1] = entry
 				end
@@ -648,7 +648,7 @@ local function perform(scope, doing, says, f, ended)
 					writing[kept], is_begun = scope.author, true
 					f()
 					making.encoded_description = says()
-				end, is_again, ms)
+				end, { has_waited = is_again, max_run_ms = ms })
 			end
 			return is_done and "done" or "waiting"
 		end)
@@ -951,7 +951,7 @@ local function step(scope, doing, forth, ended)
 		return "\0" .. packed.encode_leb128(#start) .. start .. "\3" .. packed.encode_leb128(target)
 	end, function()
 		-- Asked only here, as another process may have done something until now.
-		target = kept:find_next_undo_step(doing, forth) or 0
+		target = kept:find_next_undo_step(doing, forth and "redo" or "undo") or 0
 		local n = forth and kept:get_undoing_change(target) or target
 		local change = kept:get_change(n)
 		if not change then return end
@@ -960,7 +960,7 @@ local function step(scope, doing, forth, ended)
 		-- With nothing to take back, the next step is about something else, or nobody could ever get past this.
 		local has_written = kept:has_written()
 		if has_written then back.change = kept:get_last_change_number() + 1 end
-		kept:set_undo_state(target, not has_written and "nothing" or forth and "back" or "again")
+		kept:set_undo_state(target, not has_written and "settled" or forth and "applied" or "undone")
 	end, function(why)
 		kept.changes:record_change("doing/" .. doing)
 		kept.changes:record_change("doing/any")
@@ -1063,7 +1063,7 @@ local function doing_of(scope, about, name)
 		says = function()
 			kept.changes:record_read("doing/" .. doing)
 			kept.changes:record_read("doing/*")
-			local back, forth = kept:find_next_undo_step(doing, false), kept:find_next_undo_step(doing, true)
+			local back, forth = kept:find_next_undo_step(doing, "undo"), kept:find_next_undo_step(doing, "redo")
 			return back and words_of(scope, back), forth and words_of(scope, forth)
 		end,
 		step = function(forth, ended) return step(scope, doing, forth, ended) end,
@@ -1086,8 +1086,8 @@ local function doings_of(scope, name)
 		--: is(forth, Boolean)
 		--: returns(Optional(String))
 		kept.changes:record_read("doing/any")
-		local doing, change = kept:find_last_undo_name(fits, forth)
-		local _, newest = kept:find_last_undo_name(fits, false)
+		local doing, change = kept:find_last_undo_name(fits, forth and "redo" or "undo")
+		local _, newest = kept:find_last_undo_name(fits, "undo")
 		-- After something new, nobody means what was taken back before that.
 		if forth and change and newest and newest > change then return nil end
 		return doing
@@ -1095,7 +1095,7 @@ local function doings_of(scope, name)
 	return {
 		says = function()
 			local back, forth = last(false), last(true)
-			local n, other = back and kept:find_next_undo_step(back, false), forth and kept:find_next_undo_step(forth, true)
+			local n, other = back and kept:find_next_undo_step(back, "undo"), forth and kept:find_next_undo_step(forth, "redo")
 			return n and words_of(scope, n), other and words_of(scope, other)
 		end,
 		step = function(forth, ended)
